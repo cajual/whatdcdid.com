@@ -217,6 +217,8 @@ test.each([
   ["a percent-encoded parameter", "next=%2Fbill%3Fapi_key%3Dabc123 failed"],
   ["JSON", '{"api_key":"abc123","limit":250}'],
   ["a header", "X-Api-Key: abc123"],
+  ["a lowercase name with no separator", "apikey=abc123"],
+  ["a camel-case name with no separator", "apiKey=abc123"],
 ])("the API key is redacted from %s", (_form, message) => {
   const sanitized = sanitizeError(message);
   expect(sanitized).not.toContain("abc123");

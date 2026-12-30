@@ -10,7 +10,9 @@ const interruptedAfterMs = 60 * 60 * 1000;
 
 // Matches the name, the separator, and the value of a key in a URL (plain or
 // percent-encoded), in JSON, or in a header, with or without quotes around either part.
-const apiKeyPattern = /(api[_-]key["'\\]*\s*(?:=|:|%3D)\s*["'\\]*)[^&#\s"]+/gi;
+// It does not try to cover generic names such as `key=` or `token=`, because the next plan
+// adds the real key to the environment and will redact its literal value.
+const apiKeyPattern = /(api[_-]?key["'\\]*\s*(?:=|:|%3D)\s*["'\\]*)[^&#\s"]+/gi;
 
 export function sanitizeError(message: string): string {
   // Redact before cutting, so a cut can never leave part of a key unrecognised.
