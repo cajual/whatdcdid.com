@@ -94,7 +94,7 @@ Do not strengthen a claim on the way through. "The study found an association" m
 The site's tone is strictly non-partisan, and wording is where partisanship slips in.
 
 - Use neutral verbs for speech: "said", not "claimed", "admitted", "slammed", or "pointed out".
-- Describe what a bill does, not what its supporters or opponents call it. Give the official title, and attribute any characterisation to the person who made it.
+- Identify a bill by its number. Give its official title marked as a title, because sponsors choose titles and a title is often an argument for the bill. Then describe what the bill does in the site's own words. Attribute any other characterisation to the person who made it.
 - Leave out adjectives of judgment: controversial, sweeping, radical, common-sense, historic.
 - Treat both parties with the same grammar. If one side "voted against", the other did not "blocked".
 - Report missed votes as missed votes. Do not speculate about why.
@@ -121,7 +121,7 @@ The first version says nothing a reader could repeat to someone else. The second
 
 Rewritten:
 
-> The Senate vote files parse correctly, but two senators in them have no match in our table of member IDs, probably because they were sworn in recently. I have not skipped their votes, because a vote with two positions missing would show the wrong totals. The ingest run fails until the two IDs are added. I need to know where you want the mapping to come from.
+> The Senate vote files parse correctly, but two senators in them have no match in our table of member IDs, possibly because they are new members; I have not checked. I have not skipped their votes, because a vote with two positions missing would show the wrong totals. The ingest run fails until the two IDs are added. I need to know where you want the mapping to come from.
 
 **Stiff and padded.** A pull request description:
 
@@ -129,9 +129,9 @@ Rewritten:
 
 Rewritten:
 
-> Derives each bill's stage from its list of actions. When the actions do not match any known stage, the page shows the latest action as Congress.gov words it, so we never display a guessed stage.
+> Derives each bill's stage from its list of actions. When the stage cannot be determined, the page shows the latest action as Congress.gov words it, so we never display a guessed stage.
 
-The rewrites change the wording and nothing else. Each one states the same facts as its original.
+The second and third rewrites change the wording and nothing else: each states the same facts as its original, at the same strength. The first is a different case. Its original contained no facts, so the rewrite had to supply them, and every one of them (the 60 votes, the 100 senators) has to be looked up and sourced like any other claim on the site.
 
 ## Before you hand it over
 
