@@ -1,6 +1,6 @@
 # whatdcdid.com
 
-Web app served at whatdcdid.com. The stack is not chosen yet, so there are no build, test, lint, or typecheck commands. Add them here when the stack is settled, along with a committed `.tool-versions`.
+Web app served at whatdcdid.com. The stack is chosen in `docs/superpowers/specs/2026-12-30-foundation-and-congress-design.md`, but nothing is built yet, so there are no build, test, lint, or typecheck commands. Add them here with the first build step, along with a committed `.tool-versions`.
 
 ## Hard rules
 
