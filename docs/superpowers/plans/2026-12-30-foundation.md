@@ -1,0 +1,502 @@
+# Foundation Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** A deployed, empty What DC Did site with a database, a tested ingest framework, a theme toggle, and required CI, so that every later plan only adds data sources and pages.
+
+**Architecture:** One TypeScript repository with two entry points that share one Postgres database: an Astro site rendered on the server, and an ingest command run on a schedule. The ingest framework runs each source in its own transaction and records every run outside that transaction, so a failure rolls back cleanly and is still recorded and reported.
+
+**Tech Stack:** Node 26.15.1, TypeScript 6.0.3, Astro 7.5.5 with `@astrojs/node` 11.2.3, Postgres 18, Drizzle (`drizzle-orm` 0.45.4, `drizzle-kit` 0.31.11) over `postgres` 4.4.0, Zod 4.6.7, Vitest 5.1.2, Biome 2.6.12, `tsx` 4.23.18, GitHub Actions, Railway.
+
+**Spec:** `docs/superpowers/specs/2026-12-30-foundation-and-congress-design.md`. Read it before starting any task.
+
+## Where this plan sits
+
+The spec is built by five plans, in order. Each ends with working, deployed software.
+
+1. **Foundation** (this plan).
+2. Members and bills: Congress.gov ingest, bill stages, and their pages. Its first step is the visual design mockup round with Ryan.
+3. Votes: House and Senate roll calls, outcome sentences, missed votes.
+4. Explainers: the content collection, both versions, and the mapping from events.
+5. Launch: methodology page, the sample check against official records, and attaching the domain.
+
+## Global Constraints
+
+- Node is pinned to 26.15.1 in `.tool-versions`. Dependencies are pinned to exact versions (no `^` or `~`) and installed with `npm ci`. The lockfile is committed.
+- TypeScript is 6.0.3, not 7: `@astrojs/check` 0.9.12 accepts only TypeScript 5 or 6. `strict` is on.
+- Before using any library API, read the installed version's types or documentation. Astro 7, Drizzle 0.45, Vitest 5, and Biome 2.6 are all newer than most training data.
+- Tests never touch the network or the wall clock. Clocks and `fetch` are injected. Database tests run against a local Postgres named by `TEST_DATABASE_URL`.
+- The unit of ingest failure is one source in one run, written in a single transaction. The run record and its error are written outside that transaction.
+- "Last updated" reads the latest successful run of each source a page draws on, and shows the oldest of those times.
+- The web service never calls the feeds.
+- Secrets are environment variables; `.env.example` lists every name. The repository is public: no secrets, internal hostnames, or personal data in any commit.
+- The half-built site is not public. Nothing in this plan attaches `whatdcdid.com`.
+- All prose (wiki pages, pull request descriptions, commit bodies, interface text) follows `docs/writing-guide.md`.
+- Commits use Conventional Commits. Each task is one branch and one pull request, handled by the workflow in `CLAUDE.md`.
+- Implementation subagents run on Opus 5.6. Sonnet 5.6 may take a task marked **Mechanical**. Tasks marked **Lead** are done by the planning session itself, because they change repository settings or Railway.
+
+## Review Focus
+
+Conditions the spec implies that a person will hit. Each is pinned by a test in the task named.
+
+1. `DATABASE_URL` is missing or malformed at start. Expected: the process exits with a message naming the variable, not a stack trace from the driver. (Task 2)
+2. The database is unreachable while a page renders. Expected: a plain "temporarily unavailable" page with status 503, and no error detail in the response. (Task 4)
+3. The scheduled ingest starts while the previous run of the same source is still going. Expected: the second run records `skipped` and writes nothing. (Task 3)
+4. The alert webhook is down or unset when a run fails. Expected: the failure is still recorded, the exit code is still non-zero, and the notifier's own error does not replace the original one. (Task 3)
+5. The browser blocks `localStorage`. Expected: the theme follows the system setting and the toggle still switches the theme for the current page. (Task 4)
+
+## File structure
+
+```
+.tool-versions                 Node version
+package.json                   scripts and exact dependency pins
+tsconfig.json                  strict TypeScript
+biome.json                     lint and format rules
+astro.config.ts                server output, Node adapter
+vitest.config.ts               two projects: unit and db
+compose.yaml                   local Postgres 18 (rootless podman)
+drizzle.config.ts              migration settings
+.env.example                   names of every environment variable
+.github/workflows/ci.yml       the required check
+src/env.ts                     validates environment variables
+src/db/schema.ts               table definitions (ingest_runs only, in this plan)
+src/db/client.ts               creates the database handle
+src/db/migrate.ts              applies committed migrations
+drizzle/                       generated SQL migrations, committed
+src/ingest/types.ts            Source, SourceContext, RunResult
+src/ingest/run.ts              runSource and runAll
+src/ingest/freshness.ts        lastUpdated
+src/ingest/notify.ts           Notifier and the webhook implementation
+src/ingest/sources/heartbeat.ts  a source that fetches nothing, to prove the pipeline
+src/ingest/registry.ts         the list of sources main runs
+src/ingest/main.ts             command entry point
+src/lib/theme.ts               resolveTheme
+src/middleware.ts              turns database errors into a 503 page
+src/layouts/Base.astro         page shell, theme script, toggle, "last updated"
+src/components/ThemeToggle.astro
+src/components/LastUpdated.astro
+src/pages/index.astro          placeholder home page
+src/pages/healthz.ts           liveness endpoint
+test/db/setup.ts               migrates the test database once
+docs/wiki/architecture.md      how the two processes and the ingest framework fit
+docs/wiki/conventions.md       testing rules and commands
+```
+
+---
+
+### Task 1: Toolchain, empty site, and CI
+
+**Mechanical.** One pull request. It touches `CLAUDE.md` and `.github/`.
+
+**Files:**
+- Create: `.tool-versions`, `package.json`, `package-lock.json`, `tsconfig.json`, `biome.json`, `astro.config.ts`, `vitest.config.ts`, `src/pages/index.astro`, `src/pages/healthz.ts`, `src/lib/site.ts`, `src/lib/site.test.ts`, `.github/workflows/ci.yml`, `docs/wiki/conventions.md`
+- Modify: `CLAUDE.md`, `.gitignore`, `docs/wiki/index.md`, `docs/wiki/log.md`
+
+**Interfaces:**
+- Produces: npm scripts `dev`, `build`, `start`, `typecheck`, `lint`, `format`, `test`, `check`. `check` runs `typecheck`, `lint`, and `test` in that order and is what CI runs. `SITE_NAME: string` exported from `src/lib/site.ts`. A CI job whose check name is exactly `ci`.
+
+- [ ] **Step 1: Pin the toolchain.** Write `.tool-versions` with `nodejs 26.15.1`. Run `asdf install` in the repository, then `node --version`. Expected: `v26.15.1`.
+
+- [ ] **Step 2: Create `package.json`** with `"private": true`, `"type": "module"`, `"engines": {"node": "26.15.1"}`, and the exact versions from the Tech Stack line, plus `@astrojs/check` 0.9.12 and `@types/node` at the latest 26.x (look it up with `npm view @types/node@26 version`). Scripts:
+
+```json
+{
+  "dev": "astro dev",
+  "build": "astro build",
+  "start": "node ./dist/server/entry.mjs",
+  "typecheck": "astro check",
+  "lint": "biome check .",
+  "format": "biome check --write .",
+  "test": "vitest run",
+  "check": "npm run typecheck && npm run lint && npm run test"
+}
+```
+
+Add a `.npmrc` containing `save-exact=true`. Run `npm install` once to create the lockfile; from then on use `npm ci`. Confirm the start path against the Node adapter's documentation for 11.2.3 and correct the script if the adapter's output path differs.
+
+- [ ] **Step 3: Configure.** `tsconfig.json` extends Astro's strictest preset. `astro.config.ts` sets `output: "server"` and the Node adapter in standalone mode. `biome.json` enables the recommended rules and the formatter, and ignores `dist/`, `drizzle/`, and `.astro/`. `vitest.config.ts` defines one project named `unit` matching `src/**/*.test.ts`. Add `.astro/` to `.gitignore`.
+
+- [ ] **Step 4: Write the failing test** in `src/lib/site.test.ts`:
+
+```ts
+import { expect, test } from "vitest";
+import { SITE_NAME } from "./site";
+
+test("site name is the product name", () => {
+  expect(SITE_NAME).toBe("What DC Did");
+});
+```
+
+- [ ] **Step 5: Run it.** `npx vitest run src/lib/site.test.ts`. Expected: FAIL, cannot resolve `./site`.
+
+- [ ] **Step 6: Implement** `export const SITE_NAME = "What DC Did"` in `src/lib/site.ts`; `src/pages/index.astro`, a page whose `<title>` and `<h1>` are `SITE_NAME`; and `src/pages/healthz.ts`, a `GET` handler returning status 200 with body `ok` and `content-type: text/plain`. `healthz` must not touch the database: it reports that the process is up.
+
+- [ ] **Step 7: Verify.** Run `npm run check`. Expected: exit 0. Run `npm run build && (npm run start & sleep 2; curl -s -o /dev/null -w '%{http_code}' localhost:4321/healthz; kill %1)`. Expected: `200`.
+
+- [ ] **Step 8: Add CI.** `.github/workflows/ci.yml` runs on `pull_request` and on `push` to `main`. One job named `ci` on `ubuntu-latest`: check out, set up Node with `node-version-file: .tool-versions` and npm caching, `npm ci`, `npm run check`, `npm run build`. Pin each action to a full commit SHA with the version in a trailing comment. Set `permissions: contents: read`.
+
+- [ ] **Step 9: Update `CLAUDE.md`.** Replace the opening paragraph with one that names the stack and lists the commands (`npm ci`, `npm run dev`, `npm run check`, `npm run build`). Add `content/` to the list of paths under "leave the merge to Ryan". Add a section "Model routing": planning on Fable; implementation subagents on Opus 5.6; Sonnet 5.6 for tasks a plan marks Mechanical. Write `docs/wiki/conventions.md` with the testing rules from Global Constraints, and index and log it.
+
+- [ ] **Step 10: Commit** as `chore: add toolchain, empty Astro site, and CI`, push, and open the pull request. Expected: the `ci` check runs and passes.
+
+- [ ] **Step 11 (Lead): Require the check.** After the pull request merges, add `{"type":"required_status_checks","parameters":{"strict_required_status_checks_policy":false,"required_status_checks":[{"context":"ci"}]}}` to the rules of ruleset `protect-main` with `gh api -X PUT repos/cajual/whatdcdid.com/rulesets/30907405`, sending the existing rules plus this one. Verify with `gh api repos/cajual/whatdcdid.com/rules/branches/main --jq '[.[].type]'`. Expected: the list includes `required_status_checks`. Record it in `docs/wiki/infrastructure.md`.
+
+---
+
+### Task 2: Environment and database
+
+**Files:**
+- Create: `compose.yaml`, `.env.example`, `drizzle.config.ts`, `src/env.ts`, `src/env.test.ts`, `src/db/schema.ts`, `src/db/client.ts`, `src/db/migrate.ts`, `src/db/schema.db.test.ts`, `test/db/setup.ts`, `drizzle/0000_*.sql`
+- Modify: `package.json`, `vitest.config.ts`, `.github/workflows/ci.yml`, `docs/wiki/conventions.md`
+
+**Interfaces:**
+- Produces:
+
+```ts
+// src/env.ts
+export type Env = {
+  DATABASE_URL: string;
+  ALERT_WEBHOOK_URL?: string;
+};
+export function loadEnv(source: Record<string, string | undefined>): Env;
+// Throws EnvError; message lists every missing or invalid variable by name.
+export class EnvError extends Error {}
+
+// src/db/client.ts
+export type Db = /* the drizzle postgres-js database type for ./schema */;
+export function createDb(databaseUrl: string): { db: Db; close: () => Promise<void> };
+
+// src/db/schema.ts
+export const ingestRuns; // table "ingest_runs"
+export type RunStatus = "running" | "succeeded" | "failed" | "skipped";
+```
+
+`ingest_runs` columns: `id` bigint identity primary key; `source` text not null; `status` text not null, constrained to the four `RunStatus` values; `started_at` timestamptz not null; `finished_at` timestamptz null; `error` text null; `summary` jsonb not null default `{}`. Index on (`source`, `status`, `finished_at`).
+
+- npm scripts `db:up` (`podman compose up -d --wait`), `db:down`, `db:generate` (`drizzle-kit generate`), `db:migrate` (`tsx src/db/migrate.ts`).
+
+- [ ] **Step 1: Local database.** `compose.yaml` defines one service `db` on image `docker.io/library/postgres:18.7`, with a named volume, a health check using `pg_isready`, port `127.0.0.1:5432:5432`, and two databases, `whatdcdid` and `whatdcdid_test`, created by an init script. `.env.example` lists `DATABASE_URL`, `TEST_DATABASE_URL`, and `ALERT_WEBHOOK_URL` with local values for the first two and an empty third. Run `npm run db:up`, then `podman compose ps`. Expected: `db` is healthy. If podman reports that overlay is not supported, the machine is running a kernel whose modules were removed by an upgrade; stop and tell Ryan to reboot.
+
+- [ ] **Step 2: Write the failing tests** in `src/env.test.ts`:
+
+```ts
+test("returns the variables when all are valid", () => {
+  expect(loadEnv({ DATABASE_URL: "postgres://u:p@localhost:5432/db" }))
+    .toEqual({ DATABASE_URL: "postgres://u:p@localhost:5432/db" });
+});
+test("names the missing variable", () => {
+  expect(() => loadEnv({})).toThrow(EnvError);
+  expect(() => loadEnv({})).toThrow(/DATABASE_URL/);
+});
+test("rejects a value that is not a postgres URL", () => {
+  expect(() => loadEnv({ DATABASE_URL: "localhost" })).toThrow(/DATABASE_URL/);
+});
+test("treats an empty optional variable as absent", () => {
+  expect(loadEnv({ DATABASE_URL: "postgres://u:p@h/db", ALERT_WEBHOOK_URL: "" }).ALERT_WEBHOOK_URL)
+    .toBeUndefined();
+});
+test("never includes a variable's value in the error", () => {
+  expect(() => loadEnv({ DATABASE_URL: "secret-value" })).not.toThrow(/secret-value/);
+});
+```
+
+- [ ] **Step 3: Run.** `npx vitest run src/env.test.ts`. Expected: FAIL, cannot resolve `./env`.
+
+- [ ] **Step 4: Implement `loadEnv`** with a Zod schema. Run the tests. Expected: PASS.
+
+- [ ] **Step 5: Schema, client, and migration.** Write `src/db/schema.ts` and `src/db/client.ts` as specified. `drizzle.config.ts` points at the schema and writes to `drizzle/`. Run `npm run db:generate`; commit the generated SQL. `src/db/migrate.ts` loads the environment with `loadEnv(process.env)`, applies the migrations in `drizzle/`, and exits non-zero with the `EnvError` message alone when the environment is invalid.
+
+- [ ] **Step 6: Database test project.** Add a second Vitest project named `db` matching `src/**/*.db.test.ts`, with `fileParallelism: false` and `globalSetup: test/db/setup.ts`. The setup reads `TEST_DATABASE_URL`, refuses to run unless the database name ends in `_test`, and applies the migrations. Each database test file truncates the tables it uses in `beforeEach`.
+
+- [ ] **Step 7: Write the failing test** in `src/db/schema.db.test.ts`:
+
+```ts
+test("stores and reads back a run", async () => {
+  const started = new Date("2027-01-04T12:00:00Z");
+  const [row] = await db.insert(ingestRuns)
+    .values({ source: "heartbeat", status: "running", startedAt: started })
+    .returning();
+  expect(row.summary).toEqual({});
+  expect(row.finishedAt).toBeNull();
+  expect(row.startedAt.toISOString()).toBe("2027-01-04T12:00:00.000Z");
+});
+test("rejects a status outside the four allowed values", async () => {
+  await expect(db.insert(ingestRuns)
+    .values({ source: "x", status: "done" as never, startedAt: new Date(0) }))
+    .rejects.toThrow();
+});
+```
+
+- [ ] **Step 8: Run** `npm test`. Expected: PASS for both projects.
+
+- [ ] **Step 9: CI database.** Add a `postgres:18.7` service container to the `ci` job with a health check, and set `TEST_DATABASE_URL` for the job to a database whose name ends in `_test`. Document `db:up` and the two test projects in `docs/wiki/conventions.md`.
+
+- [ ] **Step 10: Commit** as `feat: add environment validation, database schema, and migrations`.
+
+---
+
+### Task 3: Ingest framework
+
+**Files:**
+- Create: `src/ingest/types.ts`, `src/ingest/run.ts`, `src/ingest/run.db.test.ts`, `src/ingest/freshness.ts`, `src/ingest/freshness.db.test.ts`, `src/ingest/notify.ts`, `src/ingest/notify.test.ts`, `src/ingest/sources/heartbeat.ts`, `src/ingest/registry.ts`, `src/ingest/main.ts`, `docs/wiki/architecture.md`
+- Modify: `package.json` (script `ingest`: `tsx src/ingest/main.ts`), `docs/wiki/index.md`, `docs/wiki/log.md`
+
+**Interfaces:**
+- Consumes: `Db`, `createDb`, `ingestRuns`, `RunStatus` from Task 2; `loadEnv` from Task 2.
+- Produces:
+
+```ts
+// src/ingest/types.ts
+export type Tx = /* the transaction type of Db */;
+export type RunSummary = Record<string, number>;
+export interface SourceContext {
+  tx: Tx;                 // every write the source makes goes through this
+  now: Date;              // the run's start time
+  since: Date | null;     // start time of this source's last successful run
+  fetch: typeof fetch;
+}
+export interface Source {
+  id: string;
+  run(ctx: SourceContext): Promise<RunSummary>;
+}
+export type RunResult = {
+  source: string;
+  status: "succeeded" | "failed" | "skipped";
+  error?: string;
+};
+
+// src/ingest/run.ts
+export type RunDeps = { db: Db; clock: () => Date; fetch: typeof fetch; notify: Notifier };
+export function runSource(deps: RunDeps, source: Source): Promise<RunResult>;
+export function runAll(deps: RunDeps, sources: Source[]): Promise<RunResult[]>;
+
+// src/ingest/freshness.ts
+export function lastUpdated(db: Db, sourceIds: string[]): Promise<Date | null>;
+
+// src/ingest/notify.ts
+export type Notifier = (message: string) => Promise<void>;
+export function webhookNotifier(url: string | undefined, fetchFn: typeof fetch): Notifier;
+
+// src/ingest/registry.ts
+export const sources: Source[];   // [heartbeat] in this plan
+```
+
+Behaviour that the signatures do not determine:
+
+- `runSource` inserts a `running` row outside any transaction, then opens one transaction. Inside it, it takes `pg_try_advisory_xact_lock(hashtext(source.id))`. If the lock is not acquired, it marks the row `skipped` and returns. Otherwise it calls `source.run`. On success it commits, then marks the row `succeeded` with `finished_at` and the summary. On any throw it rolls back, marks the row `failed` with the error message, calls `notify`, and returns `failed`. It never rethrows.
+- An error thrown by `notify` is caught and logged; the result stays `failed` with the source's error.
+- `runAll` runs sources one after another and returns every result, so one failure does not stop the rest.
+- `lastUpdated` returns, across the given sources, the oldest of each source's latest `succeeded` `finished_at`. It returns `null` if any of them has never succeeded.
+- `webhookNotifier` posts `{"text": message}` as JSON. With no URL it resolves without calling `fetchFn`. A non-2xx response rejects.
+- `main.ts` loads the environment, runs `runAll` over `registry.sources` with the real clock and `fetch`, prints one line per result, closes the database, and exits 1 if any result is `failed`.
+
+- [ ] **Step 1: Write the failing tests** in `src/ingest/run.db.test.ts`. Each uses a fake clock returning `2027-01-04T12:00:00Z`, a `fetch` that throws if called, and a `notify` that records its calls. Fake sources write to `ingest_runs` itself through `ctx.tx` with source name `probe`, so a rollback is observable without another table.
+
+```ts
+test("a successful source commits its writes and records succeeded", async () => {
+  const result = await runSource(deps, writesProbe("a"));
+  expect(result).toEqual({ source: "a", status: "succeeded" });
+  expect(await countRows("probe")).toBe(1);
+  const run = await latestRun("a");
+  expect(run.status).toBe("succeeded");
+  expect(run.summary).toEqual({ written: 1 });
+  expect(run.finishedAt).not.toBeNull();
+});
+test("a source that throws rolls back its writes and records the failure", async () => {
+  const result = await runSource(deps, writesProbeThenThrows("a", "bad response from feed"));
+  expect(result.status).toBe("failed");
+  expect(result.error).toContain("bad response from feed");
+  expect(await countRows("probe")).toBe(0);
+  expect((await latestRun("a")).status).toBe("failed");
+  expect((await latestRun("a")).error).toContain("bad response from feed");
+  expect(notified).toHaveLength(1);
+  expect(notified[0]).toContain("a");
+});
+test("one failing source does not stop the others", async () => {
+  const results = await runAll(deps, [writesProbeThenThrows("a", "x"), writesProbe("b")]);
+  expect(results.map((r) => r.status)).toEqual(["failed", "succeeded"]);
+  expect(await countRows("probe")).toBe(1);
+});
+test("since is the start of the last successful run, and null before one", async () => {
+  const seen: (Date | null)[] = [];
+  await runSource(deps, recordsSince("a", seen));
+  await runSource(deps, recordsSince("a", seen));
+  expect(seen[0]).toBeNull();
+  expect(seen[1]?.toISOString()).toBe("2027-01-04T12:00:00.000Z");
+});
+test("a run that overlaps another run of the same source is skipped", async () => {
+  const started = deferred<void>();
+  const gate = deferred<void>();
+  // The fake resolves `started` from inside run(), so the lock is already held.
+  const first = runSource(deps, waitsFor("a", started, gate.promise));
+  await started.promise;
+  const second = await runSource(deps, writesProbe("a"));
+  gate.resolve();
+  await first;
+  expect(second.status).toBe("skipped");
+  expect(await countRows("probe")).toBe(0);
+});
+test("a failing notifier does not change the result or the recorded error", async () => {
+  const result = await runSource({ ...deps, notify: async () => { throw new Error("webhook down"); } },
+    writesProbeThenThrows("a", "bad response from feed"));
+  expect(result.status).toBe("failed");
+  expect((await latestRun("a")).error).toContain("bad response from feed");
+});
+```
+
+- [ ] **Step 2: Run** `npx vitest run src/ingest/run.db.test.ts`. Expected: FAIL, cannot resolve `./run`.
+
+- [ ] **Step 3: Implement** `types.ts` and `run.ts`. Run the file. Expected: PASS.
+
+- [ ] **Step 4: Write the failing tests** in `src/ingest/freshness.db.test.ts`, inserting rows directly:
+
+```ts
+test("null when a source has never succeeded", async () => {
+  await insertRun("a", "succeeded", "2027-01-04T10:00:00Z");
+  expect(await lastUpdated(db, ["a", "b"])).toBeNull();
+});
+test("the oldest of the latest successes", async () => {
+  await insertRun("a", "succeeded", "2027-01-04T10:00:00Z");
+  await insertRun("a", "succeeded", "2027-01-04T12:00:00Z");
+  await insertRun("b", "succeeded", "2027-01-04T11:00:00Z");
+  expect((await lastUpdated(db, ["a", "b"]))?.toISOString()).toBe("2027-01-04T11:00:00.000Z");
+});
+test("a later failed or skipped run does not move the time", async () => {
+  await insertRun("a", "succeeded", "2027-01-04T10:00:00Z");
+  await insertRun("a", "failed", "2027-01-04T14:00:00Z");
+  await insertRun("a", "skipped", "2027-01-04T15:00:00Z");
+  expect((await lastUpdated(db, ["a"]))?.toISOString()).toBe("2027-01-04T10:00:00.000Z");
+});
+```
+
+- [ ] **Step 5: Run, implement `lastUpdated`, run again.** Expected: FAIL, then PASS.
+
+- [ ] **Step 6: Write the failing tests** in `src/ingest/notify.test.ts` with a recording fake `fetch`:
+
+```ts
+test("posts the message as JSON text", async () => {
+  await webhookNotifier("https://hooks.example/x", fakeFetch(200))("Senate votes failed");
+  expect(calls[0].url).toBe("https://hooks.example/x");
+  expect(calls[0].init.method).toBe("POST");
+  expect(JSON.parse(calls[0].init.body)).toEqual({ text: "Senate votes failed" });
+});
+test("does nothing when no URL is configured", async () => {
+  await webhookNotifier(undefined, fakeFetch(200))("x");
+  expect(calls).toHaveLength(0);
+});
+test("rejects when the webhook answers with an error", async () => {
+  await expect(webhookNotifier("https://hooks.example/x", fakeFetch(500))("x")).rejects.toThrow();
+});
+```
+
+- [ ] **Step 7: Run, implement `webhookNotifier`, run again.** Expected: FAIL, then PASS.
+
+- [ ] **Step 8: Heartbeat, registry, and entry point.** `heartbeat` has id `heartbeat` and returns `{}` without writing or fetching. Implement `registry.ts` and `main.ts` as specified. Verify: `npm run db:migrate && npm run ingest; echo $?`. Expected: one line reporting `heartbeat succeeded`, then `0`. Then run `DATABASE_URL= npm run ingest; echo $?`. Expected: a message naming `DATABASE_URL` and no stack trace, then a non-zero code.
+
+- [ ] **Step 9: Write `docs/wiki/architecture.md`:** the two processes, the unit of failure and why the run record sits outside the transaction, how "last updated" is computed, and how to add a source. Index and log it.
+
+- [ ] **Step 10: Commit** as `feat: add the ingest framework with run records and failure alerts`.
+
+---
+
+### Task 4: Page shell, theme toggle, and failure page
+
+**Files:**
+- Create: `src/lib/theme.ts`, `src/lib/theme.test.ts`, `src/middleware.ts`, `src/middleware.test.ts`, `src/layouts/Base.astro`, `src/components/ThemeToggle.astro`, `src/components/LastUpdated.astro`, `src/styles/tokens.css`
+- Modify: `src/pages/index.astro`
+
+**Interfaces:**
+- Consumes: `lastUpdated` from Task 3; `createDb`, `loadEnv` from Task 2; `SITE_NAME` from Task 1.
+- Produces:
+
+```ts
+// src/lib/theme.ts
+export type Theme = "light" | "dark";
+export function resolveTheme(stored: string | null, systemPrefersDark: boolean): Theme;
+export function nextTheme(current: Theme): Theme;
+export const THEME_STORAGE_KEY = "theme";
+
+// src/middleware.ts
+export function handleRequest(next: () => Promise<Response>): Promise<Response>;
+export const onRequest; // Astro middleware that delegates to handleRequest
+```
+
+`Base.astro` takes props `title: string` and `sources: string[]`, and renders the shell, the toggle, and `LastUpdated` for those sources. `LastUpdated` renders "Data last updated" with a `<time datetime>` in UTC, or "No data loaded yet" when `lastUpdated` returns `null`.
+
+The colours in `tokens.css` are placeholders, defined as CSS custom properties under `[data-theme="light"]` and `[data-theme="dark"]`. The real visual design is decided in the mockup round at the start of plan 2; do not invest in styling here.
+
+- [ ] **Step 1: Write the failing tests** in `src/lib/theme.test.ts`:
+
+```ts
+test.each([
+  ["light", false, "light"], ["light", true, "light"],
+  ["dark", false, "dark"],   ["dark", true, "dark"],
+  [null, true, "dark"],      [null, false, "light"],
+  ["purple", true, "dark"],  ["", false, "light"],
+])("stored %s with system dark %s gives %s", (stored, systemDark, expected) => {
+  expect(resolveTheme(stored, systemDark)).toBe(expected);
+});
+test("nextTheme flips", () => {
+  expect(nextTheme("light")).toBe("dark");
+  expect(nextTheme("dark")).toBe("light");
+});
+```
+
+- [ ] **Step 2: Run, implement, run again.** Expected: FAIL, then PASS.
+
+- [ ] **Step 3: Write the failing tests** in `src/middleware.test.ts`:
+
+```ts
+test("passes a normal response through", async () => {
+  const ok = new Response("hi", { status: 200 });
+  expect(await handleRequest(async () => ok)).toBe(ok);
+});
+test("turns a thrown error into a 503 page without the error text", async () => {
+  const res = await handleRequest(async () => { throw new Error("connect ECONNREFUSED 10.0.0.5:5432"); });
+  expect(res.status).toBe(503);
+  expect(res.headers.get("retry-after")).toBe("60");
+  const body = await res.text();
+  expect(body).toContain("temporarily unavailable");
+  expect(body).not.toContain("ECONNREFUSED");
+  expect(body).not.toContain("10.0.0.5");
+});
+```
+
+- [ ] **Step 4: Run, implement `handleRequest` and `onRequest`, run again.** Expected: FAIL, then PASS. The handler logs the error to the server log.
+
+- [ ] **Step 5: Build the shell.** `Base.astro` includes an inline script in `<head>` that sets `document.documentElement.dataset.theme` before first paint, using the logic of `resolveTheme` and wrapping the `localStorage` read in `try`/`catch`. `ThemeToggle.astro` renders a `<button>` with an accessible name that states the action ("Switch to dark theme"), flips `data-theme` on click, and wraps the `localStorage` write in `try`/`catch` so a blocked store still switches the current page. `index.astro` uses `Base` with `sources={["heartbeat"]}`.
+
+- [ ] **Step 6: Verify by hand, and record what you saw in the pull request.** With `npm run db:up`, `npm run db:migrate`, `npm run ingest`, and `npm run dev`: the home page shows a "Data last updated" time; the toggle switches themes and the choice survives a reload with no flash of the other theme; with `localStorage` blocked in the browser's settings the toggle still switches the page. Then `npm run db:down` and reload. Expected: the 503 page, status 503.
+
+- [ ] **Step 7: Commit** as `feat: add the page shell, theme toggle, and unavailable page`.
+
+---
+
+### Task 5: Deploy to Railway
+
+**Lead.** This task changes Railway and is not delegated.
+
+**Files:**
+- Create: the Railway configuration files the current documentation calls for, one per service
+- Modify: `docs/wiki/infrastructure.md`, `docs/wiki/log.md`, `.env.example` if a name was added
+
+- [ ] **Step 1: Read Railway's current documentation** for configuration as code, pre-deploy commands, health checks, cron schedules, and variable references, before creating anything.
+
+- [ ] **Step 2: Create the web service** `web` in project `whatdcdid` from `cajual/whatdcdid.com`, branch `main`. Build `npm ci && npm run build`; start `npm run start`; pre-deploy `npm run db:migrate`; health check path `/healthz`. Set `DATABASE_URL` as a reference to the Postgres service's variable, never as a copied value. Set `HOST=0.0.0.0`. Generate a Railway domain. Do not attach `whatdcdid.com`.
+
+- [ ] **Step 3: Create the ingest service** `ingest` from the same repository, with start command `npm run ingest`, a cron schedule of every 30 minutes, and the same `DATABASE_URL` reference. `ALERT_WEBHOOK_URL` is set when Ryan has chosen where alerts go.
+
+- [ ] **Step 4: Verify.** `curl -s -o /dev/null -w '%{http_code}' https://<generated-domain>/healthz`. Expected: `200`. Load the home page. Expected: "Data last updated" with a time from the last half hour, after the first scheduled run. Trigger the ingest once by hand and read its log. Expected: `heartbeat succeeded`.
+
+- [ ] **Step 5: Prove the failure path in production.** Temporarily set the ingest service's `DATABASE_URL` to an invalid value, trigger a run, and confirm it exits non-zero with a message naming the variable. Restore the reference and confirm the next run succeeds.
+
+- [ ] **Step 6: Record it.** Update `docs/wiki/infrastructure.md` with the two services, how they are configured, the schedule, and the generated address described as "not public". Commit as `docs: record the Railway web and ingest services`.
+
+---
+
+## What this plan leaves for later plans
+
+- `CONGRESS_API_KEY` and every real source: plan 2.
+- The visual design: the mockup round at the start of plan 2.
+- Explainers and `content/`: plan 4. The `CLAUDE.md` rule that protects `content/` lands in Task 1 of this plan, before any file exists there.
+- The domain: plan 5.
