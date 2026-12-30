@@ -15,7 +15,7 @@
 The spec is built by five plans, in order. Each ends with working, deployed software.
 
 1. **Foundation** (this plan).
-2. Members and bills: Congress.gov ingest, bill stages, and their pages. Its first step is the visual design mockup round with Ryan.
+2. Members and bills, in two plans: the data (`2026-12-30-members-and-bills-data.md`), then the pages, which start with the visual design mockup round with Ryan.
 3. Votes: House and Senate roll calls, outcome sentences, missed votes.
 4. Explainers: the content collection, both versions, and the mapping from events.
 5. Launch: methodology page, the sample check against official records, and attaching the domain.

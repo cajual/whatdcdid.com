@@ -43,3 +43,7 @@ Added to the architecture page why every query runs in a page's own frontmatter,
 ## [2026-12-30] update | Railway web and ingest services
 
 Created the `web` and `ingest` services and recorded how they are configured on the infrastructure page. The settings are declared in `.railway/railway.ts`, because Railway is retiring `railway.json`.
+
+## [2026-12-30] plan | Members and bills data
+
+Wrote the plan for ingesting members and bills. The pages are a separate plan, written after the mockup round. Recorded six API responses as fixtures. The bulk bill-status files were considered as a source and rejected because they lag the API.
