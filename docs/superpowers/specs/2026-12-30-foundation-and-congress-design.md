@@ -81,7 +81,7 @@ All verified on 2026-12-30.
 
 | Data | Source | Notes |
 |---|---|---|
-| Bills, actions, sponsors, cosponsors, CRS summaries, members | Congress.gov API v3 | Free key from `api.congress.gov/sign-up`; 5,000 requests an hour; 250 results a page; `fromDateTime`/`toDateTime` filters for incremental sync |
+| Bills, actions, sponsors, cosponsors, CRS summaries, members | Congress.gov API v3 | Free key from `api.congress.gov/sign-up`; 5,000 requests an hour as documented, 20,000 by the API's own header for our key; 250 results a page; `fromDateTime`/`toDateTime` filters for incremental sync |
 | House roll-call votes | House Clerk XML, `clerk.house.gov/evs/{year}/roll{NNN}.xml` | Every vote, each member's position including "Not Voting"; members keyed by Bioguide ID. `{year}` is the year the session began, not the date of the vote: a roll call held on 2 January can sit in the previous year's folder. Congress and session are read from the file's own fields, never from the vote's date |
 | Senate roll-call votes | Senate XML, `senate.gov/legislative/LIS/roll_call_votes/vote{congress}{session}/vote_{congress}_{session}_{NNNNN}.xml`, with a per-session list | Each senator's position including "Not Voting"; senators keyed by LIS member ID, not Bioguide ID |
 
