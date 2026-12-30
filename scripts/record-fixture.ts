@@ -24,11 +24,27 @@ async function main(): Promise<void> {
   }
 
   const url = new URL(apiRoot + apiPath);
+  if (url.searchParams.has("api_key")) {
+    throw new Error(
+      "Leave api_key out of the path. The key is sent in a header.",
+    );
+  }
   url.searchParams.set("format", "json");
-  const response = await fetch(url, { headers: { "X-Api-Key": apiKey } });
+  // A redirect is an error, so the key is never sent on to another host.
+  const response = await fetch(url, {
+    headers: { "X-Api-Key": apiKey },
+    redirect: "error",
+  });
   const body = await response.text();
   if (body.includes(apiKey)) {
     throw new Error("The response contains the API key. Nothing was written.");
+  }
+
+  // An error body is only worth keeping on purpose, and never over a good fixture.
+  if (!response.ok && !fileName.startsWith("error.")) {
+    throw new Error(
+      `The API answered ${response.status}. Nothing was written. To record an error body, give a file name that starts with "error."`,
+    );
   }
 
   await writeFile(join(fixtureDir, fileName), body);
