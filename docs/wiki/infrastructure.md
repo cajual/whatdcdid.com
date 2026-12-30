@@ -4,8 +4,8 @@
 |---|---|---|
 | Source | `github.com/cajual/whatdcdid.com` (public) | `main` is protected by a ruleset; see below |
 | Domain | `whatdcdid.com`, registered at GoDaddy on 2026-12-30, expires 2029-12-30 | WHOIS privacy is on (Domains By Proxy) |
-| DNS | GoDaddy nameservers as of 2026-12-30 | Must move before the apex can point at Railway; see below |
-| Hosting | Railway | See [decision-hosting.md](decision-hosting.md) |
+| DNS | Cloudflare (`nash` and `harleigh.ns.cloudflare.com`) since 2026-12-30 | Registration stays at GoDaddy; see below |
+| Hosting | Railway project `whatdcdid`, Hobby plan | See below and [decision-hosting.md](decision-hosting.md) |
 
 ## GitHub repository settings
 
@@ -18,10 +18,20 @@ Set on 2026-12-30 through the API, so they are not visible in the code:
 
 Signed commits are not required by the ruleset, because GitHub cannot sign rebase merges and the rule would block them.
 
+## Railway
+
+Project `whatdcdid` (ID `e891d9bd-4da8-4c01-b200-227cb4ffb148`) in the workspace "Ryan Gibbons's Projects", with one environment, `production`.
+
+- **Postgres:** a `Postgres` service (Railway's PostgreSQL 18 template) with a 5 GB volume, created 2026-12-30. Other services reach it through the `DATABASE_URL` variable it exposes; reference that variable from the app service instead of copying the value.
+- **App service:** not created yet. It waits on the stack choice, because a service pointed at a repository with no app fails its build. When it exists it deploys from `main`.
+- **Custom domain:** not attached yet. It is attached to the app service, so it waits on that too.
+
+The Railway CLI is the npm package `@railway/cli`. The Arch package named `railway` is an unrelated GNOME app.
+
 ## DNS and the apex domain
 
 Railway needs two records per custom domain: a CNAME to the target it issues and a TXT record that proves ownership. The domain does not verify with the CNAME alone.
 
-GoDaddy's nameservers cannot put a CNAME (or ALIAS) at the apex, and Railway's documentation names GoDaddy as unsupported for root domains. Railway's recommended fix is to move the nameservers to Cloudflare, which flattens a CNAME at the apex. The registration stays at GoDaddy; only the nameservers change.
+The nameservers were moved from GoDaddy to Cloudflare because GoDaddy cannot put a CNAME (or ALIAS) at the apex, and Railway's documentation names GoDaddy as unsupported for root domains. Cloudflare flattens a CNAME at the apex.
 
 If Cloudflare's proxy is turned on for the record, its SSL/TLS mode must be "Full". Railway's documentation says "Full (Strict)" does not work.
