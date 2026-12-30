@@ -30,3 +30,7 @@ Only threads opened by the review itself or by Ryan (`cajual`) are part of this 
 ## Wiki
 
 Read `docs/wiki/index.md` before non-trivial work. Update the affected pages, `index.md`, and `log.md` in the same commit as the code.
+
+## Writing
+
+Before writing prose a person will read (site text, documentation, wiki pages, pull request descriptions, commit bodies, review replies), read `docs/writing-guide.md`, and check the draft against its "Before you hand it over" section. When delegating writing to a subagent, tell it to do the same.
