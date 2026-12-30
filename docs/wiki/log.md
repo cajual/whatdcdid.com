@@ -15,3 +15,11 @@ Ryan approved the foundation and Congress design. Indexed it here; it records th
 ## [2026-12-30] create | Writing guide
 
 Added `docs/writing-guide.md` at Ryan's request and indexed it. `CLAUDE.md` now tells agents to read it before writing prose.
+
+## [2026-12-30] create | Conventions
+
+Added the conventions page along with the toolchain, the empty Astro site, and CI.
+
+## [2026-12-30] decision | Claude merges pull requests
+
+Ryan decided that Claude merges pull requests on Ryan's behalf, including ones that change project rules, CI, or deploy configuration. Explainer content, and any change that touches auth or payments or deletes data, still needs Ryan's approval before it merges. The full rule is in `CLAUDE.md`.
