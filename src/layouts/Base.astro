@@ -1,6 +1,7 @@
 ---
 import LastUpdated from "../components/LastUpdated.astro";
 import ThemeToggle from "../components/ThemeToggle.astro";
+import { themeBootScript } from "../lib/theme";
 import "../styles/tokens.css";
 
 type Props = { title: string; lastUpdated: Date | null };
@@ -13,19 +14,7 @@ const { title, lastUpdated } = Astro.props;
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width" />
-    <script is:inline>
-      // Sets the theme before the first paint. Importing a module would delay that, so this is a
-      // hand copy of readStoredTheme and resolveTheme in src/lib/theme.ts. Change them together.
-      (() => {
-        let stored = null;
-        try {
-          stored = localStorage.getItem("theme");
-        } catch {}
-        const system = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-        document.documentElement.dataset.theme =
-          stored === "light" || stored === "dark" ? stored : system;
-      })();
-    </script>
+    <script is:inline set:html={themeBootScript()} />
     <title>{title}</title>
   </head>
   <body>
