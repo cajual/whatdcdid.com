@@ -113,7 +113,7 @@ docs/wiki/conventions.md       testing rules and commands
 
 Add a `.npmrc` containing `save-exact=true`. Run `npm install` once to create the lockfile; from then on use `npm ci`. Confirm the start path against the Node adapter's documentation for 11.2.3 and correct the script if the adapter's output path differs.
 
-- [ ] **Step 3: Configure.** `tsconfig.json` extends Astro's strictest preset. `astro.config.ts` sets `output: "server"` and the Node adapter in standalone mode. `biome.json` enables the recommended rules and the formatter, and ignores `dist/`, `drizzle/`, and `.astro/`. `vitest.config.ts` defines one project named `unit` matching `src/**/*.test.ts`. Add `.astro/` to `.gitignore`.
+- [ ] **Step 3: Configure.** `tsconfig.json` extends Astro's strictest preset. `astro.config.ts` sets `output: "server"` and the Node adapter in standalone mode. `biome.json` enables the recommended rules and the formatter, and ignores `dist/`, `drizzle/`, and `.astro/`. `vitest.config.ts` defines one project named `unit` matching `src/**/*.test.ts` and excluding `src/**/*.db.test.ts`, which Task 2 gives its own project. Add `.astro/` to `.gitignore`.
 
 - [ ] **Step 4: Write the failing test** in `src/lib/site.test.ts`:
 
@@ -172,8 +172,9 @@ export type RunStatus = "running" | "succeeded" | "failed" | "skipped";
 `ingest_runs` columns: `id` bigint identity primary key; `source` text not null; `status` text not null, constrained to the four `RunStatus` values; `started_at` timestamptz not null; `finished_at` timestamptz null; `error` text null; `summary` jsonb not null default `{}`. Index on (`source`, `status`, `finished_at`).
 
 - npm scripts `db:up` (`podman compose up -d --wait`), `db:down`, `db:generate` (`drizzle-kit generate`), `db:migrate` (`tsx src/db/migrate.ts`).
+- `tsx` goes in `dependencies`, not `devDependencies`: the deployed services run `db:migrate` and `ingest` through it.
 
-- [ ] **Step 1: Local database.** `compose.yaml` defines one service `db` on image `docker.io/library/postgres:18.7`, with a named volume, a health check using `pg_isready`, port `127.0.0.1:5432:5432`, and two databases, `whatdcdid` and `whatdcdid_test`, created by an init script. `.env.example` lists `DATABASE_URL` and `TEST_DATABASE_URL` with local values. Run `npm run db:up`, then `podman compose ps`. Expected: `db` is healthy. If podman reports that overlay is not supported, the machine is running a kernel whose modules were removed by an upgrade; stop and tell Ryan to reboot.
+- [ ] **Step 1: Local database.** `compose.yaml` defines one service `db` on image `docker.io/library/postgres:18.7`, with a named volume mounted at `/var/lib/postgresql` (the Postgres 18 image moved its data directory, so the older `/var/lib/postgresql/data` path stops the container from starting; confirm against the image's documentation), a health check using `pg_isready`, port `127.0.0.1:5432:5432`, and two databases, `whatdcdid` and `whatdcdid_test`, created by an init script. `.env.example` lists `DATABASE_URL` and `TEST_DATABASE_URL` with local values. A developer copies it to `.env`, which is git-ignored. Nothing loads `.env` by default, so every npm script that needs these variables (`db:migrate`, `ingest`, `test`, `dev`) starts Node with `--env-file-if-exists=.env`; confirm how `tsx`, Vitest, and Astro each accept that flag. A variable already set in the environment wins over the file, which is what production relies on. Run `npm run db:up`, then `podman compose ps`. Expected: `db` is healthy. If podman reports that overlay is not supported, the machine is running a kernel whose modules were removed by an upgrade; stop and tell Ryan to reboot.
 
 - [ ] **Step 2: Write the failing tests** in `src/env.test.ts`:
 
@@ -181,6 +182,10 @@ export type RunStatus = "running" | "succeeded" | "failed" | "skipped";
 test("returns the variables when all are valid", () => {
   expect(loadEnv({ DATABASE_URL: "postgres://u:p@localhost:5432/db" }))
     .toEqual({ DATABASE_URL: "postgres://u:p@localhost:5432/db" });
+});
+test("accepts the postgresql scheme, which Railway uses", () => {
+  expect(loadEnv({ DATABASE_URL: "postgresql://u:p@h:5432/db" }).DATABASE_URL)
+    .toBe("postgresql://u:p@h:5432/db");
 });
 test("names the missing variable", () => {
   expect(() => loadEnv({})).toThrow(EnvError);
@@ -204,7 +209,7 @@ test("never includes a variable's value in the error", () => {
 
 - [ ] **Step 5: Schema, client, and migration.** Write `src/db/schema.ts` and `src/db/client.ts` as specified. `drizzle.config.ts` points at the schema and writes to `drizzle/`. Run `npm run db:generate`; commit the generated SQL. `src/db/migrate.ts` loads the environment with `loadEnv(process.env)`, applies the migrations in `drizzle/`, and exits non-zero with the `EnvError` message alone when the environment is invalid.
 
-- [ ] **Step 6: Database test project.** Add a second Vitest project named `db` matching `src/**/*.db.test.ts`, with `fileParallelism: false` and `globalSetup: test/db/setup.ts`. The setup reads `TEST_DATABASE_URL`, refuses to run unless the database name ends in `_test`, and applies the migrations. Each database test file truncates the tables it uses in `beforeEach`.
+- [ ] **Step 6: Database test project.** Add a second Vitest project named `db` matching `src/**/*.db.test.ts`, confirm that the `unit` project excludes that pattern so no database test runs twice, with `fileParallelism: false` and `globalSetup: test/db/setup.ts`. The setup reads `TEST_DATABASE_URL`, refuses to run unless the database name ends in `_test`, and applies the migrations. Each database test file truncates the tables it uses in `beforeEach`.
 
 - [ ] **Step 7: Write the failing test** in `src/db/schema.db.test.ts`:
 
@@ -396,7 +401,7 @@ export function handleRequest(next: () => Promise<Response>): Promise<Response>;
 export const onRequest; // Astro middleware that delegates to handleRequest
 ```
 
-`Base.astro` takes props `title: string` and `sources: string[]`, and renders the shell, the toggle, and `LastUpdated` for those sources. `LastUpdated` renders "Data last updated" with a `<time datetime>` in UTC, or "No data loaded yet" when `lastUpdated` returns `null`.
+Every database query a page needs runs in that page's own frontmatter, never inside a child component. Astro streams the response and renders child components after the status line has been sent, so an error thrown there cannot become a 503; an error thrown in the page's frontmatter can. So `Base.astro` takes props `title: string` and `lastUpdated: Date | null`, and each page calls `lastUpdated(db, sources)` itself and passes the result. `LastUpdated.astro` takes the prop `at: Date | null` and renders "Data last updated" with a `<time datetime>` in UTC, or "No data loaded yet" when it is `null`. Confirm the streaming behaviour against the Astro 7 documentation.
 
 The colours in `tokens.css` are placeholders, defined as CSS custom properties under `[data-theme="light"]` and `[data-theme="dark"]`. The real visual design is decided in the mockup round at the start of plan 2; do not invest in styling here.
 
@@ -439,9 +444,9 @@ test("turns a thrown error into a 503 page without the error text", async () => 
 
 - [ ] **Step 4: Run, implement `handleRequest` and `onRequest`, run again.** Expected: FAIL, then PASS. The handler logs the error to the server log.
 
-- [ ] **Step 5: Build the shell.** `Base.astro` includes an inline script in `<head>` that sets `document.documentElement.dataset.theme` before first paint, using the logic of `resolveTheme` and wrapping the `localStorage` read in `try`/`catch`. `ThemeToggle.astro` renders a `<button>` with an accessible name that states the action ("Switch to dark theme"), flips `data-theme` on click, and wraps the `localStorage` write in `try`/`catch` so a blocked store still switches the current page. `index.astro` uses `Base` with `sources={["heartbeat"]}`.
+- [ ] **Step 5: Build the shell.** `Base.astro` includes an inline script in `<head>` that sets `document.documentElement.dataset.theme` before first paint, using the logic of `resolveTheme` and wrapping the `localStorage` read in `try`/`catch`. `ThemeToggle.astro` renders a `<button>` with an accessible name that states the action ("Switch to dark theme"), flips `data-theme` on click, and wraps the `localStorage` write in `try`/`catch` so a blocked store still switches the current page. `index.astro` calls `lastUpdated(db, ["heartbeat"])` in its frontmatter and passes the result to `Base`.
 
-- [ ] **Step 6: Verify by hand, and record what you saw in the pull request.** With `npm run db:up`, `npm run db:migrate`, `npm run ingest`, and `npm run dev`: the home page shows a "Data last updated" time; the toggle switches themes and the choice survives a reload with no flash of the other theme; with `localStorage` blocked in the browser's settings the toggle still switches the page. Then `npm run db:down` and reload. Expected: the 503 page, status 503.
+- [ ] **Step 6: Verify by hand, and record what you saw in the pull request.** With `npm run db:up`, `npm run db:migrate`, `npm run ingest`, and `npm run dev`: the home page shows a "Data last updated" time; the toggle switches themes and the choice survives a reload with no flash of the other theme; with `localStorage` blocked in the browser's settings the toggle still switches the page. Then `npm run db:down` and run `curl -s -o /dev/null -w '%{http_code}' localhost:4321/`. Expected: `503`, and the page in a browser is the unavailable page, not a page cut off part-way.
 
 - [ ] **Step 7: Commit** as `feat: add the page shell, theme toggle, and unavailable page`.
 
@@ -455,11 +460,11 @@ test("turns a thrown error into a 503 page without the error text", async () => 
 - Create: the Railway configuration files the current documentation calls for, one per service
 - Modify: `docs/wiki/infrastructure.md`, `docs/wiki/log.md`, `.env.example` if a name was added
 
-- [ ] **Step 1: Read Railway's current documentation** for configuration as code, pre-deploy commands, health checks, cron schedules, and variable references, before creating anything.
+- [ ] **Step 1: Read Railway's current documentation** for configuration as code, pre-deploy commands, health checks, cron schedules, variable references, and whether development dependencies are kept at run time, before creating anything.
 
 - [ ] **Step 2: Create the web service** `web` in project `whatdcdid` from `cajual/whatdcdid.com`, branch `main`. Build `npm ci && npm run build`; start `npm run start`; pre-deploy `npm run db:migrate`; health check path `/healthz`. Set `DATABASE_URL` as a reference to the Postgres service's variable, never as a copied value. Set `HOST=0.0.0.0`. Generate a Railway domain. Do not attach `whatdcdid.com`.
 
-- [ ] **Step 3: Create the ingest service** `ingest` from the same repository, with start command `npm run ingest`, a cron schedule of every 30 minutes, and the same `DATABASE_URL` reference.
+- [ ] **Step 3: Create the ingest service** `ingest` from the same repository, with start command `npm run ingest`, a cron schedule of every 30 minutes, and the same `DATABASE_URL` reference. Only the web service applies migrations. An ingest run that fires while a deploy's migration is still in progress can fail once; it rolls back, is recorded as failed, and the next run succeeds. That is accepted for now and recorded in `docs/wiki/architecture.md`.
 
 - [ ] **Step 4: Verify.** `curl -s -o /dev/null -w '%{http_code}' https://<generated-domain>/healthz`. Expected: `200`. Load the home page. Expected: "Data last updated" with a time from the last half hour, after the first scheduled run. Trigger the ingest once by hand and read its log. Expected: `heartbeat succeeded`.
 
