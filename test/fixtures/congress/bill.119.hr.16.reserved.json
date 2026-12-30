@@ -1,0 +1,39 @@
+{
+    "bill": {
+        "congress": 119,
+        "introducedDate": "2025-01-03",
+        "legislationUrl": "https://www.congress.gov/bill/119th-congress/house-bill/16",
+        "number": "16",
+        "originChamber": "House",
+        "originChamberCode": "H",
+        "sponsors": [
+            {
+                "bioguideId": "J000294",
+                "district": 8,
+                "firstName": "Hakeem",
+                "fullName": "Rep. Jeffries, Hakeem S. [D-NY-8]",
+                "isByRequest": "N",
+                "lastName": "Jeffries",
+                "middleName": "S.",
+                "party": "D",
+                "state": "NY",
+                "url": "https://api.congress.gov/v3/member/J000294?format=json"
+            }
+        ],
+        "title": "Reserved for the Minority Leader.",
+        "titles": {
+            "count": 2,
+            "url": "https://api.congress.gov/v3/bill/119/hr/16/titles?format=json"
+        },
+        "type": "HR",
+        "updateDate": "2025-01-14T09:05:19Z",
+        "updateDateIncludingText": "2025-01-14T09:05:19Z"
+    },
+    "request": {
+        "billNumber": "16",
+        "billType": "hr",
+        "congress": "119",
+        "contentType": "application/json",
+        "format": "json"
+    }
+}
