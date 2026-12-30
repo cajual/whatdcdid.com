@@ -14,7 +14,7 @@ Set on 2026-12-30 through the API, so they are not visible in the code:
 - Merge commits are disabled; squash and rebase are allowed. Head branches are deleted on merge.
 - The GitHub wiki and Projects tabs are off. This directory is the wiki.
 - Secret scanning, push protection, and Dependabot alerts are on.
-- A ruleset on `main` requires a pull request (no approvals, since there is one maintainer), requires linear history, and blocks force pushes and deletion. There are no required status checks yet because there is no CI; add them to the ruleset when CI exists.
+- A ruleset on `main` requires a pull request (no approvals, since there is one maintainer), requires linear history, and blocks force pushes and deletion. CI runs as the job `ci` in `.github/workflows/ci.yml`. It is not a required status check yet; it becomes one when it is added to the ruleset, after the pull request that introduces it merges.
 
 Signed commits are not required by the ruleset, because GitHub cannot sign rebase merges and the rule would block them.
 

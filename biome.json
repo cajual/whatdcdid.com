@@ -1,7 +1,15 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "files": {
-    "includes": ["**", "!!dist", "!!drizzle", "!!.astro", "!**/*.md"]
+    "includes": [
+      "**",
+      "!!dist",
+      "!!drizzle",
+      "!!.astro",
+      "!!.claude/worktrees",
+      "!!.superpowers",
+      "!**/*.md"
+    ]
   },
   "formatter": {
     "enabled": true,
