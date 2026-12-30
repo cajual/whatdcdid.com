@@ -23,8 +23,8 @@ Signed commits are not required by the ruleset, because GitHub cannot sign rebas
 Project `whatdcdid`, with one environment, `production`.
 
 - **Postgres:** a `Postgres` service (Railway's PostgreSQL 18 template) with a 5 GB volume, created 2026-12-30. Other services reach it through the `DATABASE_URL` variable it exposes; reference that variable from the app service instead of copying the value.
-- **App service:** not created yet. It waits on the stack choice, because a service pointed at a repository with no app fails its build. When it exists it deploys from `main`.
-- **Custom domain:** not attached yet. It is attached to the app service, so it waits on that too.
+- **App service:** not created yet. It is created during the build of project 1, once there is an app to deploy; a service pointed at a repository with no app fails its build. When it exists it deploys from `main`.
+- **Custom domain:** not attached yet. The design attaches it last, at launch, so the half-built site is not public.
 
 The Railway CLI is the npm package `@railway/cli`. The Arch package named `railway` is an unrelated GNOME app.
 
