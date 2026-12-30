@@ -24,6 +24,7 @@ Project `whatdcdid`, with one environment, `production`.
 
 - **Postgres:** a `Postgres` service (Railway's PostgreSQL 18 template) with a 5 GB volume, created 2026-12-30. Other services reach it through the `DATABASE_URL` variable it exposes; reference that variable from the app service instead of copying the value.
 - **App service:** not created yet. It is created during the build of project 1, once there is an app to deploy; a service pointed at a repository with no app fails its build. When it exists it deploys from `main`.
+- **`HOST` variable:** the web service must set `HOST=0.0.0.0`. Without it the server listens on loopback only, so Railway's proxy and health check cannot reach it. The start script does not set it, because a server run on a developer's machine should not accept connections from the network.
 - **Custom domain:** not attached yet. The design attaches it last, at launch, so the half-built site is not public.
 
 The Railway CLI is the npm package `@railway/cli`. The Arch package named `railway` is an unrelated GNOME app.
