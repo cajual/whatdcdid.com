@@ -8,7 +8,7 @@ This page describes the ingest framework. The only source so far is `heartbeat`,
 
 A source is one feed, or one part of a feed, that can fail without affecting the others. The command runs the sources one after another, each in its own transaction. If a source throws, everything it wrote in that run is rolled back, and the next source still runs.
 
-Each run also has a row in `ingest_runs`, which starts as `running` and ends as `succeeded`, `failed`, or `skipped`. That row is written outside the source's transaction, because a rollback would otherwise erase the record of the failure along with the data. The recorded error starts with the underlying reason, has the value of any `api_key` parameter replaced, and is cut to 2,000 characters.
+Each run also has a row in `ingest_runs`, which starts as `running` and ends as `succeeded`, `failed`, or `skipped`. That row is written outside the source's transaction, because a rollback would otherwise erase the record of the failure along with the data. The recorded error starts with the underlying reason, has any API key replaced with `REDACTED`, and is cut to 2,000 characters.
 
 There are no alerts. Ryan decided on 2026-12-30 that a side project does not need them yet. A failed run shows in `ingest_runs`, in the service log, and in the command's exit code, which is 1 if any source failed.
 
@@ -28,7 +28,7 @@ A run that starts in that same moment does not see the other run's success yet, 
 
 1. Create a file in `src/ingest/sources/` that exports a `Source`: an `id` and a `run` function. The id is stored in `ingest_runs` and is what a page passes to `lastUpdated`, so changing it later discards the source's history.
 2. In `run`, make every write through `ctx.tx`. A write made any other way is not rolled back when the source fails.
-3. Use `ctx.fetch` and `ctx.now` instead of the global `fetch` and `new Date()`, so that tests can replace them.
+3. Use `ctx.fetch` and `ctx.now` instead of the global `fetch` and `new Date()`, so that tests can replace them. `ctx.fetch` also gives up on a request after 30 seconds, whereas the global `fetch` could wait on a feed that never answers and hold the source's lock the whole time.
 4. Use `ctx.since`, the start time of the source's last successful run, to fetch only what changed. It is `null` before the first success.
 5. Upsert by natural key, because a record can be fetched twice.
 6. Throw when a response is not what you expect. The run then fails and none of its data reaches a page.

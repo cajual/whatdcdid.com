@@ -2,7 +2,13 @@ import { and, desc, eq } from "drizzle-orm";
 import { afterAll, beforeEach, expect, test } from "vitest";
 import { createDb } from "../db/client";
 import { ingestRuns, type RunStatus } from "../db/schema";
-import { describeError, type RunDeps, runAll, runSource } from "./run";
+import {
+  describeError,
+  type RunDeps,
+  runAll,
+  runSource,
+  sanitizeError,
+} from "./run";
 import type { Source, Tx } from "./types";
 
 // test/db/setup.ts has already checked that this is set and names a test database.
@@ -203,6 +209,18 @@ test("the recorded error is redacted and cut to 2,000 characters", async () => {
   expect(error).toContain("api_key=REDACTED");
   expect(error).not.toContain("abc123");
   expect(error.length).toBe(2000);
+});
+
+test.each([
+  ["a query parameter", "GET /v3/bill?api_key=abc123&limit=250 failed"],
+  ["a quoted value", 'api_key="abc123" was rejected'],
+  ["a percent-encoded parameter", "next=%2Fbill%3Fapi_key%3Dabc123 failed"],
+  ["JSON", '{"api_key":"abc123","limit":250}'],
+  ["a header", "X-Api-Key: abc123"],
+])("the API key is redacted from %s", (_form, message) => {
+  const sanitized = sanitizeError(message);
+  expect(sanitized).not.toContain("abc123");
+  expect(sanitized).toContain("REDACTED");
 });
 
 test("the returned error is the sanitized one", async () => {

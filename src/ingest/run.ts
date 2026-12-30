@@ -8,11 +8,15 @@ export type RunDeps = { db: Db; clock: () => Date; fetch: typeof fetch };
 const maxErrorLength = 2000;
 const interruptedAfterMs = 60 * 60 * 1000;
 
+// Matches the name, the separator, and the value of a key in a URL (plain or
+// percent-encoded), in JSON, or in a header, with or without quotes around either part.
+const apiKeyPattern = /(api[_-]key["'\\]*\s*(?:=|:|%3D)\s*["'\\]*)[^&#\s"]+/gi;
+
 export function sanitizeError(message: string): string {
   // Redact before cutting, so a cut can never leave part of a key unrecognised.
   // NUL is replaced because Postgres text cannot hold it and would reject the run record.
   return message
-    .replace(/(api_key=)[^&#\s"]*/gi, "$1REDACTED")
+    .replace(apiKeyPattern, "$1REDACTED")
     .replaceAll("\u0000", "\uFFFD")
     .slice(0, maxErrorLength);
 }
