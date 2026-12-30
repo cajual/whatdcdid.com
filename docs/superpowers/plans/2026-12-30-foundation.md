@@ -4,7 +4,7 @@
 
 **Goal:** A deployed, empty What DC Did site with a database, a tested ingest framework, a theme toggle, and required CI, so that every later plan only adds data sources and pages.
 
-**Architecture:** One TypeScript repository with two entry points that share one Postgres database: an Astro site rendered on the server, and an ingest command run on a schedule. The ingest framework runs each source in its own transaction and records every run outside that transaction, so a failure rolls back cleanly and is still recorded and reported.
+**Architecture:** One TypeScript repository with two entry points that share one Postgres database: an Astro site rendered on the server, and an ingest command run on a schedule. The ingest framework runs each source in its own transaction and records every run outside that transaction, so a failure rolls back cleanly and is still recorded.
 
 **Tech Stack:** Node 26.15.1, TypeScript 6.0.3, Astro 7.5.5 with `@astrojs/node` 11.2.3, Postgres 18, Drizzle (`drizzle-orm` 0.45.4, `drizzle-kit` 0.31.11) over `postgres` 4.4.0, Zod 4.6.7, Vitest 5.1.2, Biome 2.6.12, `tsx` 4.23.18, GitHub Actions, Railway.
 
@@ -42,7 +42,7 @@ Conditions the spec implies that a person will hit. Each is pinned by a test in 
 1. `DATABASE_URL` is missing or malformed at start. Expected: the process exits with a message naming the variable, not a stack trace from the driver. (Task 2)
 2. The database is unreachable while a page renders. Expected: a plain "temporarily unavailable" page with status 503, and no error detail in the response. (Task 4)
 3. The scheduled ingest starts while the previous run of the same source is still going. Expected: the second run records `skipped` and writes nothing. (Task 3)
-4. The alert webhook is down or unset when a run fails. Expected: the failure is still recorded, the exit code is still non-zero, and the notifier's own error does not replace the original one. (Task 3)
+4. A source fails with an error whose message is very long or contains a secret-looking URL. Expected: the recorded error is cut to 2,000 characters and has any `api_key` query value replaced by `REDACTED`, because run records may later be shown on a status page. (Task 3)
 5. The browser blocks `localStorage`. Expected: the theme follows the system setting and the toggle still switches the theme for the current page. (Task 4)
 
 ## File structure
@@ -66,7 +66,6 @@ drizzle/                       generated SQL migrations, committed
 src/ingest/types.ts            Source, SourceContext, RunResult
 src/ingest/run.ts              runSource and runAll
 src/ingest/freshness.ts        lastUpdated
-src/ingest/notify.ts           Notifier and the webhook implementation
 src/ingest/sources/heartbeat.ts  a source that fetches nothing, to prove the pipeline
 src/ingest/registry.ts         the list of sources main runs
 src/ingest/main.ts             command entry point
@@ -156,7 +155,6 @@ test("site name is the product name", () => {
 // src/env.ts
 export type Env = {
   DATABASE_URL: string;
-  ALERT_WEBHOOK_URL?: string;
 };
 export function loadEnv(source: Record<string, string | undefined>): Env;
 // Throws EnvError; message lists every missing or invalid variable by name.
@@ -175,7 +173,7 @@ export type RunStatus = "running" | "succeeded" | "failed" | "skipped";
 
 - npm scripts `db:up` (`podman compose up -d --wait`), `db:down`, `db:generate` (`drizzle-kit generate`), `db:migrate` (`tsx src/db/migrate.ts`).
 
-- [ ] **Step 1: Local database.** `compose.yaml` defines one service `db` on image `docker.io/library/postgres:18.7`, with a named volume, a health check using `pg_isready`, port `127.0.0.1:5432:5432`, and two databases, `whatdcdid` and `whatdcdid_test`, created by an init script. `.env.example` lists `DATABASE_URL`, `TEST_DATABASE_URL`, and `ALERT_WEBHOOK_URL` with local values for the first two and an empty third. Run `npm run db:up`, then `podman compose ps`. Expected: `db` is healthy. If podman reports that overlay is not supported, the machine is running a kernel whose modules were removed by an upgrade; stop and tell Ryan to reboot.
+- [ ] **Step 1: Local database.** `compose.yaml` defines one service `db` on image `docker.io/library/postgres:18.7`, with a named volume, a health check using `pg_isready`, port `127.0.0.1:5432:5432`, and two databases, `whatdcdid` and `whatdcdid_test`, created by an init script. `.env.example` lists `DATABASE_URL` and `TEST_DATABASE_URL` with local values. Run `npm run db:up`, then `podman compose ps`. Expected: `db` is healthy. If podman reports that overlay is not supported, the machine is running a kernel whose modules were removed by an upgrade; stop and tell Ryan to reboot.
 
 - [ ] **Step 2: Write the failing tests** in `src/env.test.ts`:
 
@@ -191,9 +189,9 @@ test("names the missing variable", () => {
 test("rejects a value that is not a postgres URL", () => {
   expect(() => loadEnv({ DATABASE_URL: "localhost" })).toThrow(/DATABASE_URL/);
 });
-test("treats an empty optional variable as absent", () => {
-  expect(loadEnv({ DATABASE_URL: "postgres://u:p@h/db", ALERT_WEBHOOK_URL: "" }).ALERT_WEBHOOK_URL)
-    .toBeUndefined();
+test("ignores variables it does not know", () => {
+  expect(loadEnv({ DATABASE_URL: "postgres://u:p@h/db", HOME: "/root" }))
+    .toEqual({ DATABASE_URL: "postgres://u:p@h/db" });
 });
 test("never includes a variable's value in the error", () => {
   expect(() => loadEnv({ DATABASE_URL: "secret-value" })).not.toThrow(/secret-value/);
@@ -238,7 +236,7 @@ test("rejects a status outside the four allowed values", async () => {
 ### Task 3: Ingest framework
 
 **Files:**
-- Create: `src/ingest/types.ts`, `src/ingest/run.ts`, `src/ingest/run.db.test.ts`, `src/ingest/freshness.ts`, `src/ingest/freshness.db.test.ts`, `src/ingest/notify.ts`, `src/ingest/notify.test.ts`, `src/ingest/sources/heartbeat.ts`, `src/ingest/registry.ts`, `src/ingest/main.ts`, `docs/wiki/architecture.md`
+- Create: `src/ingest/types.ts`, `src/ingest/run.ts`, `src/ingest/run.db.test.ts`, `src/ingest/freshness.ts`, `src/ingest/freshness.db.test.ts`, `src/ingest/sources/heartbeat.ts`, `src/ingest/registry.ts`, `src/ingest/main.ts`, `docs/wiki/architecture.md`
 - Modify: `package.json` (script `ingest`: `tsx src/ingest/main.ts`), `docs/wiki/index.md`, `docs/wiki/log.md`
 
 **Interfaces:**
@@ -266,16 +264,13 @@ export type RunResult = {
 };
 
 // src/ingest/run.ts
-export type RunDeps = { db: Db; clock: () => Date; fetch: typeof fetch; notify: Notifier };
+export type RunDeps = { db: Db; clock: () => Date; fetch: typeof fetch };
+export function sanitizeError(message: string): string;
 export function runSource(deps: RunDeps, source: Source): Promise<RunResult>;
 export function runAll(deps: RunDeps, sources: Source[]): Promise<RunResult[]>;
 
 // src/ingest/freshness.ts
 export function lastUpdated(db: Db, sourceIds: string[]): Promise<Date | null>;
-
-// src/ingest/notify.ts
-export type Notifier = (message: string) => Promise<void>;
-export function webhookNotifier(url: string | undefined, fetchFn: typeof fetch): Notifier;
 
 // src/ingest/registry.ts
 export const sources: Source[];   // [heartbeat] in this plan
@@ -283,14 +278,14 @@ export const sources: Source[];   // [heartbeat] in this plan
 
 Behaviour that the signatures do not determine:
 
-- `runSource` inserts a `running` row outside any transaction, then opens one transaction. Inside it, it takes `pg_try_advisory_xact_lock(hashtext(source.id))`. If the lock is not acquired, it marks the row `skipped` and returns. Otherwise it calls `source.run`. On success it commits, then marks the row `succeeded` with `finished_at` and the summary. On any throw it rolls back, marks the row `failed` with the error message, calls `notify`, and returns `failed`. It never rethrows.
-- An error thrown by `notify` is caught and logged; the result stays `failed` with the source's error.
+- `runSource` inserts a `running` row outside any transaction, then opens one transaction. Inside it, it takes `pg_try_advisory_xact_lock(hashtext(source.id))`. If the lock is not acquired, it marks the row `skipped` and returns. Otherwise it calls `source.run`. On success it commits, then marks the row `succeeded` with `finished_at` and the summary. On any throw it rolls back, marks the row `failed` with `sanitizeError` of the error message, and returns `failed`. It never rethrows.
+- `sanitizeError` replaces the value of any `api_key=` query parameter with `REDACTED` and cuts the result to 2,000 characters.
+- There are no alerts. Ryan decided on 2026-12-30 that a side project does not need them yet; a failed run is visible in `ingest_runs`, in the service log, and in the exit code.
 - `runAll` runs sources one after another and returns every result, so one failure does not stop the rest.
 - `lastUpdated` returns, across the given sources, the oldest of each source's latest `succeeded` `finished_at`. It returns `null` if any of them has never succeeded.
-- `webhookNotifier` posts `{"text": message}` as JSON. With no URL it resolves without calling `fetchFn`. A non-2xx response rejects.
 - `main.ts` loads the environment, runs `runAll` over `registry.sources` with the real clock and `fetch`, prints one line per result, closes the database, and exits 1 if any result is `failed`.
 
-- [ ] **Step 1: Write the failing tests** in `src/ingest/run.db.test.ts`. Each uses a fake clock returning `2027-01-04T12:00:00Z`, a `fetch` that throws if called, and a `notify` that records its calls. Fake sources write to `ingest_runs` itself through `ctx.tx` with source name `probe`, so a rollback is observable without another table.
+- [ ] **Step 1: Write the failing tests** in `src/ingest/run.db.test.ts`. Each uses a fake clock returning `2027-01-04T12:00:00Z`, and a `fetch` that throws if called. Fake sources write to `ingest_runs` itself through `ctx.tx` with source name `probe`, so a rollback is observable without another table.
 
 ```ts
 test("a successful source commits its writes and records succeeded", async () => {
@@ -309,8 +304,6 @@ test("a source that throws rolls back its writes and records the failure", async
   expect(await countRows("probe")).toBe(0);
   expect((await latestRun("a")).status).toBe("failed");
   expect((await latestRun("a")).error).toContain("bad response from feed");
-  expect(notified).toHaveLength(1);
-  expect(notified[0]).toContain("a");
 });
 test("one failing source does not stop the others", async () => {
   const results = await runAll(deps, [writesProbeThenThrows("a", "x"), writesProbe("b")]);
@@ -336,11 +329,13 @@ test("a run that overlaps another run of the same source is skipped", async () =
   expect(second.status).toBe("skipped");
   expect(await countRows("probe")).toBe(0);
 });
-test("a failing notifier does not change the result or the recorded error", async () => {
-  const result = await runSource({ ...deps, notify: async () => { throw new Error("webhook down"); } },
-    writesProbeThenThrows("a", "bad response from feed"));
-  expect(result.status).toBe("failed");
-  expect((await latestRun("a")).error).toContain("bad response from feed");
+test("the recorded error is redacted and cut to 2,000 characters", async () => {
+  const message = "GET https://api.congress.gov/v3/bill?api_key=abc123&limit=250 failed " + "x".repeat(5000);
+  await runSource(deps, writesProbeThenThrows("a", message));
+  const error = (await latestRun("a")).error ?? "";
+  expect(error).toContain("api_key=REDACTED");
+  expect(error).not.toContain("abc123");
+  expect(error.length).toBe(2000);
 });
 ```
 
@@ -371,31 +366,11 @@ test("a later failed or skipped run does not move the time", async () => {
 
 - [ ] **Step 5: Run, implement `lastUpdated`, run again.** Expected: FAIL, then PASS.
 
-- [ ] **Step 6: Write the failing tests** in `src/ingest/notify.test.ts` with a recording fake `fetch`:
+- [ ] **Step 6: Heartbeat, registry, and entry point.** `heartbeat` has id `heartbeat` and returns `{}` without writing or fetching. Implement `registry.ts` and `main.ts` as specified. Verify: `npm run db:migrate && npm run ingest; echo $?`. Expected: one line reporting `heartbeat succeeded`, then `0`. Then run `DATABASE_URL= npm run ingest; echo $?`. Expected: a message naming `DATABASE_URL` and no stack trace, then a non-zero code.
 
-```ts
-test("posts the message as JSON text", async () => {
-  await webhookNotifier("https://hooks.example/x", fakeFetch(200))("Senate votes failed");
-  expect(calls[0].url).toBe("https://hooks.example/x");
-  expect(calls[0].init.method).toBe("POST");
-  expect(JSON.parse(calls[0].init.body)).toEqual({ text: "Senate votes failed" });
-});
-test("does nothing when no URL is configured", async () => {
-  await webhookNotifier(undefined, fakeFetch(200))("x");
-  expect(calls).toHaveLength(0);
-});
-test("rejects when the webhook answers with an error", async () => {
-  await expect(webhookNotifier("https://hooks.example/x", fakeFetch(500))("x")).rejects.toThrow();
-});
-```
+- [ ] **Step 7: Write `docs/wiki/architecture.md`:** the two processes, the unit of failure and why the run record sits outside the transaction, how "last updated" is computed, and how to add a source. Index and log it.
 
-- [ ] **Step 7: Run, implement `webhookNotifier`, run again.** Expected: FAIL, then PASS.
-
-- [ ] **Step 8: Heartbeat, registry, and entry point.** `heartbeat` has id `heartbeat` and returns `{}` without writing or fetching. Implement `registry.ts` and `main.ts` as specified. Verify: `npm run db:migrate && npm run ingest; echo $?`. Expected: one line reporting `heartbeat succeeded`, then `0`. Then run `DATABASE_URL= npm run ingest; echo $?`. Expected: a message naming `DATABASE_URL` and no stack trace, then a non-zero code.
-
-- [ ] **Step 9: Write `docs/wiki/architecture.md`:** the two processes, the unit of failure and why the run record sits outside the transaction, how "last updated" is computed, and how to add a source. Index and log it.
-
-- [ ] **Step 10: Commit** as `feat: add the ingest framework with run records and failure alerts`.
+- [ ] **Step 8: Commit** as `feat: add the ingest framework with run records`.
 
 ---
 
@@ -484,7 +459,7 @@ test("turns a thrown error into a 503 page without the error text", async () => 
 
 - [ ] **Step 2: Create the web service** `web` in project `whatdcdid` from `cajual/whatdcdid.com`, branch `main`. Build `npm ci && npm run build`; start `npm run start`; pre-deploy `npm run db:migrate`; health check path `/healthz`. Set `DATABASE_URL` as a reference to the Postgres service's variable, never as a copied value. Set `HOST=0.0.0.0`. Generate a Railway domain. Do not attach `whatdcdid.com`.
 
-- [ ] **Step 3: Create the ingest service** `ingest` from the same repository, with start command `npm run ingest`, a cron schedule of every 30 minutes, and the same `DATABASE_URL` reference. `ALERT_WEBHOOK_URL` is set when Ryan has chosen where alerts go.
+- [ ] **Step 3: Create the ingest service** `ingest` from the same repository, with start command `npm run ingest`, a cron schedule of every 30 minutes, and the same `DATABASE_URL` reference.
 
 - [ ] **Step 4: Verify.** `curl -s -o /dev/null -w '%{http_code}' https://<generated-domain>/healthz`. Expected: `200`. Load the home page. Expected: "Data last updated" with a time from the last half hour, after the first scheduled run. Trigger the ingest once by hand and read its log. Expected: `heartbeat succeeded`.
 
