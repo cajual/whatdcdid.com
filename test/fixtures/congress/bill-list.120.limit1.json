@@ -1,0 +1,11 @@
+{
+    "bills": [],
+    "pagination": {
+        "count": 0
+    },
+    "request": {
+        "congress": "120",
+        "contentType": "application/json",
+        "format": "json"
+    }
+}
