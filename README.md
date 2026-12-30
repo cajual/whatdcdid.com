@@ -2,4 +2,4 @@
 
 Source for [whatdcdid.com](https://whatdcdid.com).
 
-The stack is not chosen yet. Project knowledge lives in [docs/wiki](docs/wiki/index.md).
+The site is built with Astro, TypeScript, and Postgres. Project knowledge lives in [docs/wiki](docs/wiki/index.md).

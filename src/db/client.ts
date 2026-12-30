@@ -10,8 +10,9 @@ export function createDb(
 ): { db: Db; close: () => Promise<void> } {
   const client = postgres(databaseUrl, {
     connect_timeout: options.connectTimeoutSeconds,
-    // The driver prints every notice. Applying migrations raises two harmless
-    // "already exists" notices each time, so ask Postgres for warnings and above only.
+    // This applies to every connection made through createDb, not only to migrations:
+    // Postgres sends warnings and above, and no notices. The driver prints every notice
+    // it receives, and repeating a migration raises two harmless "already exists" ones.
     connection: { client_min_messages: "warning" },
   });
   return { db: drizzle(client, { schema }), close: () => client.end() };

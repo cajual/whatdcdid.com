@@ -28,5 +28,7 @@ test("rejects a status outside the four allowed values", async () => {
     db
       .insert(ingestRuns)
       .values({ source: "x", status: "done" as never, startedAt: new Date(0) }),
-  ).rejects.toThrow();
+  ).rejects.toMatchObject({
+    cause: { constraint_name: "ingest_runs_status_check" },
+  });
 });

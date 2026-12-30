@@ -22,6 +22,12 @@ test("rejects a value that is not a postgres URL", () => {
   expect(() => loadEnv({ DATABASE_URL: "localhost" })).toThrow(/DATABASE_URL/);
 });
 
+test("rejects a postgres URL without the slashes", () => {
+  expect(() => loadEnv({ DATABASE_URL: "postgres:user@host/db" })).toThrow(
+    /DATABASE_URL/,
+  );
+});
+
 test("ignores variables it does not know", () => {
   expect(
     loadEnv({ DATABASE_URL: "postgres://u:p@h/db", HOME: "/root" }),
