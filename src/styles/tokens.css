@@ -1,0 +1,17 @@
+/* Placeholder colours. The visual design is not decided yet. */
+[data-theme="light"] {
+  color-scheme: light;
+  --color-background: #ffffff;
+  --color-text: #1a1a1a;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --color-background: #1a1a1a;
+  --color-text: #f0f0f0;
+}
+
+body {
+  background: var(--color-background);
+  color: var(--color-text);
+}

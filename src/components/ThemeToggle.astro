@@ -1,0 +1,41 @@
+---
+// Hidden until the script names it, because the server cannot know the reader's theme.
+---
+
+<button type="button" id="theme-toggle" hidden></button>
+
+<script>
+  import { nextTheme, storeTheme, type Theme } from "../lib/theme";
+
+  const root = document.documentElement;
+  const button = document.querySelector<HTMLButtonElement>("#theme-toggle");
+
+  function currentTheme(): Theme {
+    return root.dataset.theme === "dark" ? "dark" : "light";
+  }
+
+  // Reading window.localStorage throws when the browser blocks storage.
+  function browserStorage(): Storage | undefined {
+    try {
+      return window.localStorage;
+    } catch {
+      return undefined;
+    }
+  }
+
+  if (button) {
+    const nameButton = () => {
+      button.textContent = `Switch to ${nextTheme(currentTheme())} theme`;
+    };
+
+    button.addEventListener("click", () => {
+      const theme = nextTheme(currentTheme());
+      root.dataset.theme = theme;
+      storeTheme(browserStorage(), theme);
+      nameButton();
+    });
+
+    nameButton();
+    button.hidden = false;
+  }
+</script>

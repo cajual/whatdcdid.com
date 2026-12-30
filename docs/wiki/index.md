@@ -1,6 +1,6 @@
 # Wiki index
 
-- [Architecture](architecture.md): the web server and the ingest command, how a source runs and fails, how "last updated" is computed, and how to add a source.
+- [Architecture](architecture.md): the web server and the ingest command, how a source runs and fails, how "last updated" is computed, what a page does when the database fails, and how to add a source.
 - [Infrastructure](infrastructure.md): where the repo, domain, DNS, and hosting live and how they connect.
 - [Decision: hosting on Railway](decision-hosting.md): why Railway, and what was rejected.
 - [Conventions](conventions.md): the rules for tests and dependencies, how to run the local database, and why Biome is configured as it is.
