@@ -82,7 +82,7 @@ All verified on 2026-12-30.
 | Data | Source | Notes |
 |---|---|---|
 | Bills, actions, sponsors, cosponsors, CRS summaries, members | Congress.gov API v3 | Free key from `api.congress.gov/sign-up`; 5,000 requests an hour; 250 results a page; `fromDateTime`/`toDateTime` filters for incremental sync |
-| House roll-call votes | House Clerk XML, `clerk.house.gov/evs/{year}/roll{NNN}.xml` | Every vote, each member's position including "Not Voting"; members keyed by Bioguide ID |
+| House roll-call votes | House Clerk XML, `clerk.house.gov/evs/{year}/roll{NNN}.xml` | Every vote, each member's position including "Not Voting"; members keyed by Bioguide ID. `{year}` is the year the session began, not the date of the vote: a roll call held on 2 January can sit in the previous year's folder. Congress and session are read from the file's own fields, never from the vote's date |
 | Senate roll-call votes | Senate XML, `senate.gov/legislative/LIS/roll_call_votes/vote{congress}{session}/vote_{congress}_{session}_{NNNNN}.xml`, with a per-session list | Each senator's position including "Not Voting"; senators keyed by LIS member ID, not Bioguide ID |
 
 The Congress.gov API also has a House vote endpoint, but it was labelled beta and its coverage is described inconsistently, and there is no Senate equivalent. Both chambers' own XML is used so the two are handled the same way.
@@ -100,7 +100,7 @@ Things to verify at plan time, because the documentation read was incomplete or 
 One repository, one language, two processes on Railway sharing one Postgres database.
 
 - **Web service.** Renders pages on the server from Postgres. It never calls the feeds.
-- **Ingest job.** Runs on a schedule. For each source it fetches what changed, validates every response against a schema, and upserts by natural key (bill: congress, type, number; vote: chamber, congress, session, number; member: Bioguide ID). The unit of failure is one source in one run: a scheduled run writes each source in a single transaction, so a response that fails validation, or a senator who cannot be mapped, rolls back that source's whole run and leaves the other sources alone. Bad data never reaches a page, and a problem with Senate votes does not stop bills or House votes. The one-off backfill is too large for one transaction; it runs in resumable batches, each its own transaction. Each run records what it fetched and when, which is what "last updated" on a page reads. That record, and the error when a run fails, is written outside the source's transaction so a rollback cannot erase it. A failed run notifies Ryan; the builder chooses how.
+- **Ingest job.** Runs on a schedule. For each source it fetches what changed, validates every response against a schema, and upserts by natural key (bill: congress, type, number; vote: chamber, congress, session, number; member: Bioguide ID). The unit of failure is one source in one run: a scheduled run writes each source in a single transaction, so a response that fails validation, or a senator who cannot be mapped, rolls back that source's whole run and leaves the other sources alone. Bad data never reaches a page, and a problem with Senate votes does not stop bills or House votes. The one-off backfill is too large for one transaction; it runs in resumable batches, each its own transaction. Each run records what it fetched and when, and whether it succeeded. "Last updated" on a page reads the latest successful run of each source the page draws on, and a page built from several sources shows the oldest of those times, so a failed run never makes old data look fresh. That record, and the error when a run fails, is written outside the source's transaction so a rollback cannot erase it. A failed run notifies Ryan; the builder chooses how.
 - **Provenance.** Every stored record keeps the URL it came from.
 - **Derived facts are code with tests.** A bill's stage is derived from its actions by a fixed rule set, missed-vote rates are computed from stored positions, and template sentences are pure functions of the data. The rules these must follow are in "Rules the records force" below.
 - **Backfill.** The 119th Congress is loaded once, paced to stay under the rate limit. The 120th, which convenes on 2027-01-03, is followed from its start.
@@ -116,7 +116,7 @@ The official records have cases that a simple model gets wrong. The builder comp
 - A passage vote that fails shows "failed in the House" or "failed in the Senate".
 - A joint resolution proposing a constitutional amendment never goes to the president. It has its own path, which needs two thirds of each chamber and ends at "sent to the states".
 - Simple and concurrent resolutions have their own shorter path and end at "agreed to".
-- A measure that had not finished when its Congress ended is shown as "died when the Congress ended", never as still in progress. That applies to nearly every unfinished 119th Congress measure from 2027-01-03. The exception is a measure already sent to the president: it stays at "to the president" until it is signed, vetoed, or pocket-vetoed, because the president can still sign it after the Congress ends. "Pocket vetoed" is its own final stage.
+- A measure that had not finished when its Congress ended is shown as "died when the Congress ended", never as still in progress. That applies to nearly every unfinished 119th Congress measure from 2027-01-03. The exception is a measure already sent to the president: it stays at "to the president" until it is signed, becomes law without a signature, is vetoed, or is pocket-vetoed, because the president can still sign it after the Congress ends. A measure that becomes law without a signature maps to the "law" stage. "Pocket vetoed" is its own final stage.
 
 **Roll calls**
 
@@ -124,13 +124,13 @@ The official records have cases that a simple model gets wrong. The builder comp
 - Only yes-or-no questions get a party breakdown, an outcome sentence, and a place in missed-vote counts. Quorum calls and elections are shown as what they are.
 - Most yes-or-no roll calls are not votes on passing a bill. They include nominations, cloture motions that need three fifths, and motions to table, where the motion carrying defeats the measure. So the outcome sentence takes its verb and its result from the recorded question and result text, never from comparing the counts, and when no template fits the question the page shows the official result verbatim.
 - The set of position values differs by chamber and by roll type. It is taken from the records, and a value the schema does not know fails validation instead of being coerced.
-- When the vice president breaks a tie in the Senate, that vote is recorded apart from the senators' positions. It is stored as its own field, and the sentence says so: "confirmed 51 to 50, with the vice president breaking the tie", not "50 to 50", with the verb taken from the recorded question as above. The fixtures include a tie-broken vote from 2025.
+- When the vice president breaks a tie in the Senate, that vote is recorded apart from the senators' positions. It is stored as its own field and is not one of the positions summed. The sentence uses the figures the Senate records and adds the tie-break: "confirmed 50 to 50, with the vice president voting yea to break the tie", with the verb taken from the recorded question as above. It never prints a count the record does not contain, such as "51 to 50". The fixtures include a tie-broken vote from 2025.
 
 **Members**
 
 - A missed-vote rate is the share of yes-or-no roll calls a member was recorded as "Not Voting", counted only over the roll calls held while that member was in office.
 - The delegates and the resident commissioner cannot vote on final passage. Whether they vote in the Committee of the Whole is decided by each Congress's House rules, and the 120th adopts its rules on 2027-01-03, so nothing is assumed: their positions are stored whenever the records carry them, any rate is computed only over roll calls that list them, and their page says "cannot vote on final passage in the House". The fixtures include a roll call from a Congress in which delegates voted.
-- By custom the Speaker of the House rarely votes. A bare rate would show the Speaker missing nearly every vote, so the Speaker's page shows a note explaining the custom in place of the rate. The builder confirms against a real roll call how the Speaker is recorded.
+- By custom the Speaker of the House rarely votes. A bare rate would show the Speaker missing nearly every vote, so the dates of each speakership are stored, roll calls held while a member was Speaker are left out of that member's rate, and the page shows a note explaining the custom. A member who was Speaker for only part of their service keeps a rate for the rest of it. The builder confirms against a real roll call how the Speaker is recorded.
 - A member with no roll calls yet shows no rate.
 
 **Cosponsors**
@@ -189,6 +189,6 @@ File layout, table design, the ingest schedule, caching, the driver, how the bac
 - The site is live at whatdcdid.com over HTTPS in both themes.
 - For a sample of bills, votes, and members chosen before the build, the site matches Congress.gov, the House Clerk, and the Senate exactly, and each page links to the record it came from.
 - An ingest run of one source, fed a malformed response, commits nothing from that source and changes no page.
-- For every yes-or-no roll call, the stored positions sum to the chamber's recorded totals, and a tie broken by the vice president is reported as such.
+- For every yes-or-no roll call, the stored positions sum to the chamber's recorded totals, and a tie broken by the vice president is reported as such, with the vice president's vote kept out of that sum.
 - A failed ingest run leaves a record of the failure and notifies Ryan.
 - CI is required on `main` and passes.
