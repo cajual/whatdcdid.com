@@ -52,7 +52,7 @@ One row per entry in the detail's party history, with the year the member's time
 
 One row per bill or resolution, identified by Congress, type, and number together. "Bill" in this schema covers all eight types the API uses, including resolutions. It comes from the bill list and the bill's detail.
 
-`latest_action_date` and `latest_action_text` are null for a reserved number, which is a bill number set aside for a party leader and has no actions. `laws` lists the laws the bill became, such as Public Law 119-21. `stage` is worked out from the bill's actions by our own rules and is not a field in the API. It stays null after the detail is fetched if no rule fits the actions. `source_url` is the bill's page on www.congress.gov.
+`latest_action_date` and `latest_action_text` are null for a reserved number, which is a bill number set aside for a party leader and has no actions. `laws` lists the laws the bill became, such as Public Law 119-21. `stage` is worked out from the bill's actions and its list of laws by our own rules and is not a field in the API. It stays null after the detail is fetched if no rule fits the actions. `source_url` is the bill's page on www.congress.gov.
 
 ## bill_actions
 
