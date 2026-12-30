@@ -39,7 +39,7 @@ SOURCES                The primary record. (News coverage with bias labels arriv
 - whatdcdid.com is live, with a light and dark theme toggle.
 - **Bills:** every bill and resolution of the 119th and 120th Congresses, both chambers, with where it stands, its history, sponsors and cosponsors, the official Congressional Research Service summary where one exists, and a link to the record on Congress.gov. "Proposals" in the pitch is read as introduced bills and resolutions.
 - **Votes:** every roll-call vote in both chambers for those Congresses: the question, the result, the party breakdown, and how each member voted.
-- **Members:** every current representative and senator: party, state, district, how they voted, the bills they sponsored, and their missed votes.
+- **Members:** everyone who served in a covered Congress, with current members marked: party, state, district, how they voted, the bills they sponsored, and their missed votes. This includes the six non-voting members of the House (the delegates and Puerto Rico's resident commissioner).
 - **Explainers:** a first library of about ten, linked from the events they explain, each with a standard version and a younger-reader version.
 - A methodology page that says where every number comes from and how it is computed.
 - A home page that shows what Congress did recently, newest first.
@@ -72,7 +72,7 @@ Ryan deferred these; they are Claude's calls.
 
 - **Facts publish automatically.** Counts, statuses, and positions come from official records and are shown as recorded.
 - **Sentences about facts come from templates.** "The Senate passed S. 123, 62 to 38" is filled in from the data by code. No model writes text in project 1.
-- **Explainers go live only when Ryan merges them.** Claude drafts each one with citations to the primary rule (chamber rules, the Constitution, Congressional Research Service reports, the chambers' own glossaries). `content/` is added to the list of paths in `CLAUDE.md` that Claude does not merge. This is a written rule, not a machine check: Claude's pull requests are opened from Ryan's GitHub account, so GitHub cannot tell the two apart and a required-reviewer rule would block Ryan as well.
+- **Explainers go live only when Ryan merges them.** Claude drafts each one with citations to the primary rule (chamber rules, the Constitution, Congressional Research Service reports, the chambers' own glossaries). `content/` is added to the list of paths in `CLAUDE.md` that Claude does not merge, and that change to `CLAUDE.md` is the first step of the build, before any file lands in `content/`. This is a written rule, not a machine check: Claude's pull requests are opened from Ryan's GitHub account, so GitHub cannot tell the two apart and a required-reviewer rule would block Ryan as well.
 - **When the code cannot classify something, it shows the official text instead of guessing.** A bill whose stage cannot be derived shows its latest action verbatim.
 
 ## Data sources
@@ -100,10 +100,39 @@ Things to verify at plan time, because the documentation read was incomplete or 
 One repository, one language, two processes on Railway sharing one Postgres database.
 
 - **Web service.** Renders pages on the server from Postgres. It never calls the feeds.
-- **Ingest job.** Runs on a schedule. For each source it fetches what changed, validates every response against a schema, and upserts by natural key (bill: congress, type, number; vote: chamber, congress, session, number; member: Bioguide ID). A response that fails validation fails the run and writes nothing from that response, so bad data never reaches a page. Each run records what it fetched and when, which is what "last updated" on a page reads.
+- **Ingest job.** Runs on a schedule. For each source it fetches what changed, validates every response against a schema, and upserts by natural key (bill: congress, type, number; vote: chamber, congress, session, number; member: Bioguide ID). The unit of failure is one source in one run: a scheduled run writes each source in a single transaction, so a response that fails validation, or a senator who cannot be mapped, rolls back that source's whole run and leaves the other sources alone. Bad data never reaches a page, and a problem with Senate votes does not stop bills or House votes. The one-off backfill is too large for one transaction; it runs in resumable batches, each its own transaction. Each run records what it fetched and when, which is what "last updated" on a page reads.
 - **Provenance.** Every stored record keeps the URL it came from.
-- **Derived facts are code with tests.** A bill's stage is derived from its actions by a fixed rule set. The stage list is the builder's to complete, within these rules: bills and joint resolutions follow the path to becoming law (introduced, in committee, passed one chamber, passed both, to the president, law, vetoed, veto overridden); simple and concurrent resolutions follow their own shorter path and end at "agreed to", because they never go to the president; and a measure that had not finished when its Congress ended is shown as "died when the Congress ended", never as still in progress. That last state applies to nearly every unfinished 119th Congress measure from 2027-01-03. Missed-vote rates are computed from stored positions. Template sentences are pure functions of the data.
+- **Derived facts are code with tests.** A bill's stage is derived from its actions by a fixed rule set, missed-vote rates are computed from stored positions, and template sentences are pure functions of the data. The rules these must follow are in "Rules the records force" below.
 - **Backfill.** The 119th Congress is loaded once, paced to stay under the rate limit. The 120th, which convenes on 2027-01-03, is followed from its start.
+
+### Rules the records force
+
+The official records have cases that a simple model gets wrong. The builder completes these rules, with a recorded fixture for each case, and confirms each field name and value against real responses.
+
+**Bill stages**
+
+- Bills and ordinary joint resolutions follow the path to becoming law: introduced, in committee, passed one chamber, passed both, to the president, law, vetoed, veto overridden.
+- "Passed both" means both chambers agreed to the same text. When each chamber has passed a different version, the stage is "chambers disagree", which links to the explainer on settling differences.
+- A passage vote that fails shows "failed in the House" or "failed in the Senate".
+- A joint resolution proposing a constitutional amendment never goes to the president. It has its own path, which needs two thirds of each chamber and ends at "sent to the states".
+- Simple and concurrent resolutions have their own shorter path and end at "agreed to".
+- A measure that had not finished when its Congress ended is shown as "died when the Congress ended", never as still in progress. That applies to nearly every unfinished 119th Congress measure from 2027-01-03.
+
+**Roll calls**
+
+- Not every numbered roll is a yes-or-no vote. The House sequence includes quorum calls, where members are recorded as present or not, and the election of the Speaker, where each position is a candidate's name and the totals are per candidate. Every roll is stored with its type.
+- Only yes-or-no questions get a party breakdown, a pass-or-fail sentence, and a place in missed-vote counts. Quorum calls and elections are shown as what they are.
+- The set of position values differs by chamber and by roll type. It is taken from the records, and a value the schema does not know fails validation instead of being coerced.
+- When the vice president breaks a tie in the Senate, that vote is recorded apart from the senators' positions. It is stored as its own field, and the sentence says so: "passed 51 to 50, with the vice president breaking the tie", not "50 to 50". The fixtures include a tie-broken vote from 2025.
+
+**Members**
+
+- A missed-vote rate is the share of yes-or-no roll calls a member was recorded as "Not Voting", counted only over the roll calls held while that member was in office.
+- A member who cannot vote on the House floor shows "does not vote on the House floor" in place of a rate. A member with no roll calls yet shows no rate.
+
+**Cosponsors**
+
+- A member who withdrew as a cosponsor is listed separately with the date of withdrawal and is not counted as a cosponsor.
 
 ### Explainers
 
@@ -156,6 +185,6 @@ File layout, table design, the ingest schedule, caching, the driver, how the bac
 - The first set of explainers is merged, each in both versions.
 - The site is live at whatdcdid.com over HTTPS in both themes.
 - For a sample of bills, votes, and members chosen before the build, the site matches Congress.gov, the House Clerk, and the Senate exactly, and each page links to the record it came from.
-- An ingest run fed a malformed response fails and changes no page.
-- Every roll-call vote's positions sum to the chamber's recorded totals.
+- An ingest run of one source, fed a malformed response, commits nothing from that source and changes no page.
+- For every yes-or-no roll call, the stored positions sum to the chamber's recorded totals, and a tie broken by the vice president is reported as such.
 - CI is required on `main` and passes.
