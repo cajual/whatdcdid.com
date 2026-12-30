@@ -1,0 +1,258 @@
+import { and, desc, eq } from "drizzle-orm";
+import { afterAll, beforeEach, expect, test } from "vitest";
+import { createDb } from "../db/client";
+import { ingestRuns, type RunStatus } from "../db/schema";
+import { type RunDeps, runAll, runSource } from "./run";
+import type { Source, Tx } from "./types";
+
+// test/db/setup.ts has already checked that this is set and names a test database.
+const testDatabaseUrl = process.env.TEST_DATABASE_URL ?? "";
+const { db, close } = createDb(testDatabaseUrl);
+
+const now = new Date("2027-01-04T12:00:00Z");
+const deps: RunDeps = {
+  db,
+  clock: () => now,
+  fetch: () => {
+    throw new Error("tests must not use the network");
+  },
+};
+
+beforeEach(async () => {
+  await db.execute("truncate table ingest_runs");
+});
+
+afterAll(close);
+
+// The fake sources write rows for a source named "probe" to ingest_runs, so a test can
+// see whether a source's writes were committed without needing another table.
+async function insertProbe(tx: Tx) {
+  await tx
+    .insert(ingestRuns)
+    .values({ source: "probe", status: "succeeded", startedAt: now });
+}
+
+function writesProbe(id: string): Source {
+  return {
+    id,
+    async run({ tx }) {
+      await insertProbe(tx);
+      return { written: 1 };
+    },
+  };
+}
+
+function throwsAfterProbe(id: string, error: Error): Source {
+  return {
+    id,
+    async run({ tx }) {
+      await insertProbe(tx);
+      throw error;
+    },
+  };
+}
+
+function writesProbeThenThrows(id: string, message: string): Source {
+  return throwsAfterProbe(id, new Error(message));
+}
+
+function recordsSince(id: string, seen: (Date | null)[]): Source {
+  return {
+    id,
+    async run({ since }) {
+      seen.push(since);
+      return {};
+    },
+  };
+}
+
+function waitsFor(
+  id: string,
+  started: PromiseWithResolvers<void>,
+  gate: Promise<void>,
+): Source {
+  return {
+    id,
+    async run() {
+      started.resolve();
+      await gate;
+      return {};
+    },
+  };
+}
+
+function violatesStatusConstraint(id: string): Source {
+  return {
+    id,
+    async run({ tx }) {
+      await tx
+        .insert(ingestRuns)
+        .values({ source: "probe", status: "done" as never, startedAt: now });
+      return {};
+    },
+  };
+}
+
+async function countRows(source: string): Promise<number> {
+  return db.$count(ingestRuns, eq(ingestRuns.source, source));
+}
+
+async function latestRun(source: string) {
+  const [row] = await db
+    .select()
+    .from(ingestRuns)
+    .where(eq(ingestRuns.source, source))
+    .orderBy(desc(ingestRuns.id))
+    .limit(1);
+  if (!row) throw new Error(`no run recorded for ${source}`);
+  return row;
+}
+
+async function runStartedAt(source: string, startedAt: string) {
+  const [row] = await db
+    .select()
+    .from(ingestRuns)
+    .where(
+      and(
+        eq(ingestRuns.source, source),
+        eq(ingestRuns.startedAt, new Date(startedAt)),
+      ),
+    );
+  if (!row) throw new Error(`no run of ${source} started at ${startedAt}`);
+  return row;
+}
+
+async function insertRun(
+  source: string,
+  status: RunStatus,
+  finishedAt: string | null,
+  startedAt: string,
+) {
+  await db.insert(ingestRuns).values({
+    source,
+    status,
+    startedAt: new Date(startedAt),
+    finishedAt: finishedAt === null ? null : new Date(finishedAt),
+  });
+}
+
+test("a successful source commits its writes and records succeeded", async () => {
+  const result = await runSource(deps, writesProbe("a"));
+  expect(result).toEqual({ source: "a", status: "succeeded" });
+  expect(await countRows("probe")).toBe(1);
+  const run = await latestRun("a");
+  expect(run.status).toBe("succeeded");
+  expect(run.summary).toEqual({ written: 1 });
+  expect(run.finishedAt).not.toBeNull();
+});
+
+test("a source that throws rolls back its writes and records the failure", async () => {
+  const result = await runSource(
+    deps,
+    writesProbeThenThrows("a", "bad response from feed"),
+  );
+  expect(result.status).toBe("failed");
+  expect(result.error).toContain("bad response from feed");
+  expect(await countRows("probe")).toBe(0);
+  expect((await latestRun("a")).status).toBe("failed");
+  expect((await latestRun("a")).error).toContain("bad response from feed");
+});
+
+test("one failing source does not stop the others", async () => {
+  const results = await runAll(deps, [
+    writesProbeThenThrows("a", "x"),
+    writesProbe("b"),
+  ]);
+  expect(results.map((r) => r.status)).toEqual(["failed", "succeeded"]);
+  expect(await countRows("probe")).toBe(1);
+});
+
+test("since is the start of the last successful run, and null before one", async () => {
+  const seen: (Date | null)[] = [];
+  await runSource(deps, recordsSince("a", seen));
+  await runSource(deps, recordsSince("a", seen));
+  expect(seen[0]).toBeNull();
+  expect(seen[1]?.toISOString()).toBe("2027-01-04T12:00:00.000Z");
+});
+
+test("a run that overlaps another run of the same source is skipped", async () => {
+  const started = Promise.withResolvers<void>();
+  const gate = Promise.withResolvers<void>();
+  // The fake resolves `started` from inside run(), so the lock is already held.
+  const first = runSource(deps, waitsFor("a", started, gate.promise));
+  await started.promise;
+  const second = await runSource(deps, writesProbe("a"));
+  gate.resolve();
+  await first;
+  expect(second.status).toBe("skipped");
+  expect((await latestRun("a")).status).toBe("skipped");
+  expect(await countRows("probe")).toBe(0);
+});
+
+test("the recorded error is redacted and cut to 2,000 characters", async () => {
+  const message = `GET https://api.congress.gov/v3/bill?api_key=abc123&limit=250 failed ${"x".repeat(5000)}`;
+  await runSource(deps, writesProbeThenThrows("a", message));
+  const error = (await latestRun("a")).error ?? "";
+  expect(error).toContain("api_key=REDACTED");
+  expect(error).not.toContain("abc123");
+  expect(error.length).toBe(2000);
+});
+
+test("the returned error is the sanitized one", async () => {
+  const result = await runSource(
+    deps,
+    writesProbeThenThrows(
+      "a",
+      "GET https://api.congress.gov/v3/bill?api_key=abc123 failed",
+    ),
+  );
+  expect(result.error).toContain("api_key=REDACTED");
+  expect(result.error).not.toContain("abc123");
+});
+
+test("a database error is recorded by its cause, not by the SQL", async () => {
+  await runSource(deps, violatesStatusConstraint("a"));
+  const error = (await latestRun("a")).error ?? "";
+  expect(error.indexOf("violates check constraint")).toBeGreaterThanOrEqual(0);
+  expect(error.indexOf("violates check constraint")).toBeLessThan(200);
+});
+
+test("a cause with an empty message is recorded by its code", async () => {
+  // Node reports a refused connection to a host with several addresses this way.
+  const cause = Object.assign(new AggregateError([]), { code: "ECONNREFUSED" });
+  await runSource(
+    deps,
+    throwsAfterProbe("a", new Error("fetch failed", { cause })),
+  );
+  expect((await latestRun("a")).error).toBe("ECONNREFUSED: fetch failed");
+});
+
+test("a running row left by a killed process is closed as interrupted", async () => {
+  await insertRun("a", "running", null, "2027-01-04T09:00:00Z");
+  await runSource(deps, writesProbe("a"));
+  const stale = await runStartedAt("a", "2027-01-04T09:00:00Z");
+  expect(stale.status).toBe("failed");
+  expect(stale.error).toBe("interrupted");
+});
+
+test("an interrupted row stays closed when the source then fails", async () => {
+  await insertRun("a", "running", null, "2027-01-04T09:00:00Z");
+  await runSource(deps, writesProbeThenThrows("a", "x"));
+  const stale = await runStartedAt("a", "2027-01-04T09:00:00Z");
+  expect(stale.status).toBe("failed");
+});
+
+test("a running row younger than an hour is left alone", async () => {
+  await insertRun("a", "running", null, "2027-01-04T11:50:00Z");
+  await runSource(deps, writesProbe("a"));
+  expect((await runStartedAt("a", "2027-01-04T11:50:00Z")).status).toBe(
+    "running",
+  );
+});
+
+test("returns failed without throwing when the run record cannot be written", async () => {
+  const closed = createDb(testDatabaseUrl);
+  await closed.close();
+  const result = await runSource({ ...deps, db: closed.db }, writesProbe("a"));
+  expect(result.status).toBe("failed");
+});
