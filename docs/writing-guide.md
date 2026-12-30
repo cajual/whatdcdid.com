@@ -121,15 +121,15 @@ The first version says nothing a reader could repeat to someone else. The second
 
 Rewritten:
 
-> The Senate vote files parse correctly, but two senators in them have no match in our table of member IDs, possibly because they are new members; I have not checked. I have not skipped their votes, because a vote with two positions missing would show the wrong totals. The ingest run fails until the two IDs are added. I need to know where you want the mapping to come from.
+> The Senate vote files parse correctly, but two senators in them are missing from our table that maps Senate LIS IDs to Bioguide IDs, possibly because they are new members. I have not skipped their votes, because the totals would be wrong. The ingest run fails until the two IDs are added. Where should the mapping come from?
 
 **Stiff and padded.** A pull request description:
 
-> This pull request serves to implement functionality that facilitates the derivation of bill status. It is important to note that in the event that the status cannot be determined, the system will utilize the latest action text as worded by Congress.gov in order to ensure that a guessed status is never displayed.
+> This pull request serves to implement functionality that facilitates the derivation of bill status from the list of actions. It is important to note that in the event that the status cannot be determined, the system will utilize the latest action text as worded by Congress.gov in order to ensure that a guessed status is never displayed.
 
 Rewritten:
 
-> Derives each bill's stage from its list of actions. When the stage cannot be determined, the page shows the latest action as Congress.gov words it, so we never display a guessed stage.
+> Derives each bill's status from its list of actions. When the status cannot be determined, the page shows the latest action as Congress.gov words it, so we never display a guessed status.
 
 The second and third rewrites change the wording and nothing else: each states the same facts as its original, at the same strength. The first is a different case. Its original contained no facts, so the rewrite had to supply them, and every one of them (the 60 votes, the 100 senators) has to be looked up and sourced like any other claim on the site.
 
