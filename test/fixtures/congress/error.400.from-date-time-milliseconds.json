@@ -1,0 +1,8 @@
+{
+    "error": "time data '2026-12-30T18:00:00.000Z' does not match format '%Y-%m-%dT%H:%M:%SZ' (UserInputException)",
+    "request": {
+        "congress": "119",
+        "contentType": "application/json",
+        "format": "json"
+    }
+}

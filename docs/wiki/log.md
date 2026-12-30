@@ -47,3 +47,7 @@ Created the `web` and `ingest` services and recorded how they are configured on 
 ## [2026-12-30] plan | Members and bills data
 
 Wrote the plan for ingesting members and bills. The pages are a separate plan, written after the mockup round. Recorded six API responses as fixtures. The bulk bill-status files were considered as a source and rejected because they lag the API.
+
+## [2026-12-30] update | API questions settled, domain attached, CI required
+
+Answered the plan's open questions about the Congress.gov API with a real key and wrote them into the members and bills plan. Three changed the plan: reserved bill numbers lack a latest action but have a sponsor and a date, an ascending list scan skips bills, and Congress.gov stamps unchanged bills again, which raised the bills request budget to 6,000 a run. Added `npm run fixture`. Attached `whatdcdid.com` to the `web` service, set `CONGRESS_API_KEY` on `ingest`, and made the `ci` job a required check.

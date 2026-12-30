@@ -1,0 +1,57 @@
+{
+    "bills": [
+        {
+            "congress": 119,
+            "introducedDate": "2025-01-03",
+            "latestAction": null,
+            "number": "16",
+            "originChamber": "House",
+            "originChamberCode": "H",
+            "title": "Reserved for the Minority Leader.",
+            "type": "HR",
+            "updateDate": "2025-01-14",
+            "updateDateIncludingText": "2025-01-14",
+            "url": "https://api.congress.gov/v3/bill/119/hr/16?format=json"
+        },
+        {
+            "congress": 119,
+            "introducedDate": "2025-01-03",
+            "latestAction": null,
+            "number": "19",
+            "originChamber": "House",
+            "originChamberCode": "H",
+            "title": "Reserved for the Minority Leader.",
+            "type": "HR",
+            "updateDate": "2025-01-14",
+            "updateDateIncludingText": "2025-01-14",
+            "url": "https://api.congress.gov/v3/bill/119/hr/19?format=json"
+        },
+        {
+            "congress": 119,
+            "introducedDate": "2025-01-03",
+            "latestAction": {
+                "actionDate": "2025-01-03",
+                "text": "Referred to the House Committee on Ways and Means."
+            },
+            "number": "110",
+            "originChamber": "House",
+            "originChamberCode": "H",
+            "title": "Small Business Prosperity Act of 2025",
+            "type": "HR",
+            "updateDate": "2025-01-31",
+            "updateDateIncludingText": "2025-01-31",
+            "url": "https://api.congress.gov/v3/bill/119/hr/110?format=json"
+        }
+    ],
+    "pagination": {
+        "count": 11624,
+        "next": "https://api.congress.gov/v3/bill/119/hr?sort=updateDate asc&offset=7&limit=3&format=json",
+        "prev": "https://api.congress.gov/v3/bill/119/hr?sort=updateDate asc&offset=1&limit=3&format=json"
+    },
+    "request": {
+        "billType": "hr",
+        "congress": "119",
+        "contentType": "application/json",
+        "format": "json"
+    }
+}
