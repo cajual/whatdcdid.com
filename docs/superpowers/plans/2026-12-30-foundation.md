@@ -40,7 +40,7 @@ The spec is built by five plans, in order. Each ends with working, deployed soft
 Conditions the spec implies that a person will hit. Each is pinned by a test in the task named.
 
 1. `DATABASE_URL` is missing or malformed at start. Expected: the process exits with a message naming the variable, not a stack trace from the driver. (Task 2)
-2. The database is unreachable while a page renders. Expected: a plain "temporarily unavailable" page with status 503, and no error detail in the response. (Task 4)
+2. The database is unreachable while a page renders. Expected: a plain "temporarily unavailable" page with status 503, and no error detail in the response. Any other error is a 500, not a 503. (Task 4)
 3. The scheduled ingest starts while the previous run of the same source is still going. Expected: the second run records `skipped` and writes nothing. (Task 3)
 4. A source fails with an error whose message is very long or contains a secret-looking URL. Expected: the recorded error is cut to 2,000 characters and has any `api_key` query value replaced by `REDACTED`, because run records may later be shown on a status page. (Task 3)
 5. The browser blocks `localStorage`. Expected: the theme follows the system setting and the toggle still switches the theme for the current page. (Task 4)
@@ -62,6 +62,7 @@ src/env.ts                     validates environment variables
 src/db/schema.ts               table definitions (ingest_runs only, in this plan)
 src/db/client.ts               creates the database handle
 src/db/migrate.ts              applies committed migrations
+src/db/instance.ts             the web process's one database handle
 drizzle/                       generated SQL migrations, committed
 src/ingest/types.ts            Source, SourceContext, RunResult
 src/ingest/run.ts              runSource and runAll
@@ -207,9 +208,9 @@ test("never includes a variable's value in the error", () => {
 
 - [ ] **Step 4: Implement `loadEnv`** with a Zod schema. Run the tests. Expected: PASS.
 
-- [ ] **Step 5: Schema, client, and migration.** Write `src/db/schema.ts` and `src/db/client.ts` as specified. `drizzle.config.ts` points at the schema and writes to `drizzle/`. Run `npm run db:generate`; commit the generated SQL. `src/db/migrate.ts` loads the environment with `loadEnv(process.env)`, applies the migrations in `drizzle/`, and exits non-zero with the `EnvError` message alone when the environment is invalid.
+- [ ] **Step 5: Schema, client, and migration.** Write `src/db/schema.ts` and `src/db/client.ts` as specified. `drizzle.config.ts` points at the schema and writes to `drizzle/`. Run `npm run db:generate`; commit the generated SQL. `src/db/migrate.ts` loads the environment with `loadEnv(process.env)`, applies the migrations in `drizzle/`, and exits non-zero with the `EnvError` message alone when the environment is invalid. It closes the database in a `finally`, because the driver keeps the process alive until its pool is ended. Verify: `npm run db:migrate; echo $?` returns to the prompt and prints `0`.
 
-- [ ] **Step 6: Database test project.** Add a second Vitest project named `db` matching `src/**/*.db.test.ts`, confirm that the `unit` project excludes that pattern so no database test runs twice, with `fileParallelism: false` and `globalSetup: test/db/setup.ts`. The setup reads `TEST_DATABASE_URL`, refuses to run unless the database name ends in `_test`, and applies the migrations. Each database test file truncates the tables it uses in `beforeEach`.
+- [ ] **Step 6: Database test project.** Add a second Vitest project named `db` matching `src/**/*.db.test.ts`, confirm that the `unit` project excludes that pattern so no database test runs twice, The `db` project, and only it, sets `fileParallelism: false` and `globalSetup: test/db/setup.ts`. Confirm against the Vitest 5.1.2 documentation that a project honours `fileParallelism`; if it does not, limit that project to one worker by the documented means. The setup reads `TEST_DATABASE_URL`, refuses to run unless the database name ends in `_test`, and applies the migrations. Each database test file truncates the tables it uses in `beforeEach`.
 
 - [ ] **Step 7: Write the failing test** in `src/db/schema.db.test.ts`:
 
@@ -283,12 +284,13 @@ export const sources: Source[];   // [heartbeat] in this plan
 
 Behaviour that the signatures do not determine:
 
-- `runSource` inserts a `running` row outside any transaction, then opens one transaction. Inside it, it takes `pg_try_advisory_xact_lock(hashtext(source.id))`. If the lock is not acquired, it marks the row `skipped` and returns. Otherwise it calls `source.run`. On success it commits, then marks the row `succeeded` with `finished_at` and the summary. On any throw it rolls back, marks the row `failed` with `sanitizeError` of the error message, and returns `failed`. It never rethrows.
+- `runSource` inserts a `running` row outside any transaction, then opens one transaction. Inside it, it takes `pg_try_advisory_xact_lock(hashtext(source.id))`. If the lock is not acquired, it marks the row `skipped` and returns. Otherwise it first marks any older `running` row of the same source `failed` with the error `interrupted`, because holding the lock proves no other run is alive and a killed process leaves its row behind. Then it calls `source.run`. On success it commits, then marks the row `succeeded` with `finished_at` and the summary. On any throw it rolls back, marks the row `failed` with the sanitized error, and returns `failed` with that same sanitized text in `RunResult.error`, so the raw message never reaches the log. It never rethrows: if it cannot write the run record at all, because the database is unreachable, it still returns `failed` with the sanitized error.
+- The text to sanitize is the message of the error's deepest `cause`, followed by the error's own message. Drizzle may wrap a driver error in a message that holds the SQL and its parameters and put the Postgres error on `cause`; check how 0.45.4 shapes errors, so that the recorded text leads with the reason ("duplicate key value violates unique constraint") and not with row data.
 - `sanitizeError` replaces the value of any `api_key=` query parameter with `REDACTED` and cuts the result to 2,000 characters.
 - There are no alerts. Ryan decided on 2026-12-30 that a side project does not need them yet; a failed run is visible in `ingest_runs`, in the service log, and in the exit code.
 - `runAll` runs sources one after another and returns every result, so one failure does not stop the rest.
 - `lastUpdated` returns, across the given sources, the oldest of each source's latest `succeeded` `finished_at`. It returns `null` if any of them has never succeeded.
-- `main.ts` loads the environment, runs `runAll` over `registry.sources` with the real clock and `fetch`, prints one line per result, closes the database, and exits 1 if any result is `failed`.
+- `main.ts` loads the environment, runs `runAll` over `registry.sources` with the real clock and `fetch`, prints one line per result, closes the database, and exits 1 if any result is `failed`. An unexpected rejection prints one line, closes the database, and exits 1, with no stack trace.
 
 - [ ] **Step 1: Write the failing tests** in `src/ingest/run.db.test.ts`. Each uses a fake clock returning `2027-01-04T12:00:00Z`, and a `fetch` that throws if called. Fake sources write to `ingest_runs` itself through `ctx.tx` with source name `probe`, so a rollback is observable without another table.
 
@@ -342,6 +344,31 @@ test("the recorded error is redacted and cut to 2,000 characters", async () => {
   expect(error).not.toContain("abc123");
   expect(error.length).toBe(2000);
 });
+test("the returned error is the sanitized one", async () => {
+  const result = await runSource(deps,
+    writesProbeThenThrows("a", "GET https://api.congress.gov/v3/bill?api_key=abc123 failed"));
+  expect(result.error).toContain("api_key=REDACTED");
+  expect(result.error).not.toContain("abc123");
+});
+test("a database error is recorded by its cause, not by the SQL", async () => {
+  await runSource(deps, violatesStatusConstraint("a")); // inserts a row with status "done" through ctx.tx
+  const error = (await latestRun("a")).error ?? "";
+  expect(error.indexOf("violates check constraint")).toBeGreaterThanOrEqual(0);
+  expect(error.indexOf("violates check constraint")).toBeLessThan(200);
+});
+test("a running row left by a killed process is closed as interrupted", async () => {
+  await insertRun("a", "running", null, "2027-01-04T09:00:00Z"); // source, status, finishedAt, startedAt
+  await runSource(deps, writesProbe("a"));
+  const stale = await runStartedAt("a", "2027-01-04T09:00:00Z");
+  expect(stale.status).toBe("failed");
+  expect(stale.error).toBe("interrupted");
+});
+test("returns failed without throwing when the run record cannot be written", async () => {
+  const closed = createDb(process.env.TEST_DATABASE_URL!);
+  await closed.close();
+  const result = await runSource({ ...deps, db: closed.db }, writesProbe("a"));
+  expect(result.status).toBe("failed");
+});
 ```
 
 - [ ] **Step 2: Run** `npx vitest run src/ingest/run.db.test.ts`. Expected: FAIL, cannot resolve `./run`.
@@ -382,7 +409,7 @@ test("a later failed or skipped run does not move the time", async () => {
 ### Task 4: Page shell, theme toggle, and failure page
 
 **Files:**
-- Create: `src/lib/theme.ts`, `src/lib/theme.test.ts`, `src/middleware.ts`, `src/middleware.test.ts`, `src/layouts/Base.astro`, `src/components/ThemeToggle.astro`, `src/components/LastUpdated.astro`, `src/styles/tokens.css`
+- Create: `src/db/instance.ts`, `src/lib/theme.ts`, `src/lib/theme.test.ts`, `src/middleware.ts`, `src/middleware.test.ts`, `src/layouts/Base.astro`, `src/components/ThemeToggle.astro`, `src/components/LastUpdated.astro`, `src/styles/tokens.css`
 - Modify: `src/pages/index.astro`
 
 **Interfaces:**
@@ -398,8 +425,16 @@ export const THEME_STORAGE_KEY = "theme";
 
 // src/middleware.ts
 export function handleRequest(next: () => Promise<Response>): Promise<Response>;
+export function isDatabaseUnavailable(error: unknown): boolean;
+
+// src/db/instance.ts
+export const db: Db; // loadEnv(process.env) and createDb, once per process
 export const onRequest; // Astro middleware that delegates to handleRequest
 ```
+
+`src/db/instance.ts` is the only place the web process creates a database handle; pages import `db` from it and never call `createDb`. `src/middleware.ts` imports it too, so an invalid environment throws `EnvError` when the server starts instead of on the first request, and the deploy fails its health check with the variable named in the log.
+
+Only a database that cannot be reached becomes a 503. `isDatabaseUnavailable` is true when the error, or any error on its `cause` chain, is a connection failure: a Node network code (`ECONNREFUSED`, `ENOTFOUND`, `ETIMEDOUT`, `ECONNRESET`), the driver's own connection codes (read them from the installed `postgres` package), or a Postgres SQLSTATE in class `08` or `57P`. Every other error is rethrown and becomes Astro's 500, so a bug is not reported as a short outage.
 
 Every database query a page needs runs in that page's own frontmatter, never inside a child component. Astro streams the response and renders child components after the status line has been sent, so an error thrown there cannot become a 503; an error thrown in the page's frontmatter can. So `Base.astro` takes props `title: string` and `lastUpdated: Date | null`, and each page calls `lastUpdated(db, sources)` itself and passes the result. `LastUpdated.astro` takes the prop `at: Date | null` and renders "Data last updated" with a `<time datetime>` in UTC, or "No data loaded yet" when it is `null`. Confirm the streaming behaviour against the Astro 7 documentation.
 
@@ -431,8 +466,21 @@ test("passes a normal response through", async () => {
   const ok = new Response("hi", { status: 200 });
   expect(await handleRequest(async () => ok)).toBe(ok);
 });
-test("turns a thrown error into a 503 page without the error text", async () => {
-  const res = await handleRequest(async () => { throw new Error("connect ECONNREFUSED 10.0.0.5:5432"); });
+test("rethrows an error that is not a database outage", async () => {
+  await expect(handleRequest(async () => { throw new TypeError("x is not a function"); }))
+    .rejects.toThrow(TypeError);
+});
+test("recognises a connection failure on the cause chain", () => {
+  const inner = Object.assign(new Error("connect ECONNREFUSED"), { code: "ECONNREFUSED" });
+  expect(isDatabaseUnavailable(new Error("Failed query", { cause: inner }))).toBe(true);
+  expect(isDatabaseUnavailable(Object.assign(new Error("x"), { code: "08006" }))).toBe(true);
+  expect(isDatabaseUnavailable(Object.assign(new Error("x"), { code: "23505" }))).toBe(false);
+  expect(isDatabaseUnavailable("a string")).toBe(false);
+});
+test("turns a database outage into a 503 page without the error text", async () => {
+  const res = await handleRequest(async () => {
+    throw Object.assign(new Error("connect ECONNREFUSED 10.0.0.5:5432"), { code: "ECONNREFUSED" });
+  });
   expect(res.status).toBe(503);
   expect(res.headers.get("retry-after")).toBe("60");
   const body = await res.text();
@@ -444,9 +492,9 @@ test("turns a thrown error into a 503 page without the error text", async () => 
 
 - [ ] **Step 4: Run, implement `handleRequest` and `onRequest`, run again.** Expected: FAIL, then PASS. The handler logs the error to the server log.
 
-- [ ] **Step 5: Build the shell.** `Base.astro` includes an inline script in `<head>` that sets `document.documentElement.dataset.theme` before first paint, using the logic of `resolveTheme` and wrapping the `localStorage` read in `try`/`catch`. `ThemeToggle.astro` renders a `<button>` with an accessible name that states the action ("Switch to dark theme"), flips `data-theme` on click, and wraps the `localStorage` write in `try`/`catch` so a blocked store still switches the current page. `index.astro` calls `lastUpdated(db, ["heartbeat"])` in its frontmatter and passes the result to `Base`.
+- [ ] **Step 5: Build the shell.** `Base.astro` includes an inline script in `<head>` that sets `document.documentElement.dataset.theme` before first paint, using the logic of `resolveTheme` and wrapping the `localStorage` read in `try`/`catch`. `ThemeToggle.astro` renders a `<button>` whose accessible name states the action ("Switch to dark theme" while the theme is light, "Switch to light theme" while it is dark). The server cannot know the reader's theme, so the toggle's script sets the name from the current `data-theme` when it loads and again after each click. It flips `data-theme` on click, and wraps the `localStorage` write in `try`/`catch` so a blocked store still switches the current page. `index.astro` calls `lastUpdated(db, ["heartbeat"])` in its frontmatter and passes the result to `Base`.
 
-- [ ] **Step 6: Verify by hand, and record what you saw in the pull request.** With `npm run db:up`, `npm run db:migrate`, `npm run ingest`, and `npm run dev`: the home page shows a "Data last updated" time; the toggle switches themes and the choice survives a reload with no flash of the other theme; with `localStorage` blocked in the browser's settings the toggle still switches the page. Then `npm run db:down` and run `curl -s -o /dev/null -w '%{http_code}' localhost:4321/`. Expected: `503`, and the page in a browser is the unavailable page, not a page cut off part-way.
+- [ ] **Step 6: Verify by hand, and record what you saw in the pull request.** With `npm run db:up`, `npm run db:migrate`, `npm run ingest`, and `npm run dev`: the home page shows a "Data last updated" time; the toggle switches themes, its accessible name always states the theme it will switch to, and the choice survives a reload with no flash of the other theme; with `localStorage` blocked in the browser's settings the toggle still switches the page. Then `npm run db:down` and run `curl -s -o /dev/null -w '%{http_code}' localhost:4321/`. Expected: `503`, and the page in a browser is the unavailable page, not a page cut off part-way.
 
 - [ ] **Step 7: Commit** as `feat: add the page shell, theme toggle, and unavailable page`.
 
