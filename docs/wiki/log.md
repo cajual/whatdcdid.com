@@ -39,3 +39,7 @@ Added to the architecture page that sources must use `ctx.fetch`, which gives up
 ## [2026-12-30] update | Failed pages
 
 Added to the architecture page why every query runs in a page's own frontmatter, which failures become a 503 or a 500, and what an invalid `DATABASE_URL` does.
+
+## [2026-12-30] update | Railway web and ingest services
+
+Created the `web` and `ingest` services and recorded how they are configured on the infrastructure page. The settings are declared in `.railway/railway.ts`, because Railway is retiring `railway.json`.
