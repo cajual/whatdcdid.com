@@ -39,9 +39,10 @@ Everything in the foundation plan's Global Constraints still binds. In addition:
 - The API key is the environment variable `CONGRESS_API_KEY`. Only the ingest command reads it. The web service starts without it. The key never appears in a log line, an error, a stored URL, or a fixture.
 - Every response is parsed with a Zod schema before any field is used. A response that does not match fails the run. A value the schema does not know (a bill type, a chamber name) fails validation; it is never coerced.
 - Every stored record keeps the public URL it came from: a bill's `legislationUrl`, a member's `https://bioguide.congress.gov/search/bio/{bioguideId}`. API URLs are not shown to readers.
-- A source stays under 2,000 requests in one run. The API allows 5,000 an hour, runs are 30 minutes apart, and the two sources share the key.
+- One run stays under 2,000 requests: 1,500 for `bills` and 500 for `members`. The API allows 5,000 an hour and runs are 30 minutes apart, so the worst hour is 4,000. A local run with the same key spends the same hour's allowance, so do not run the ingest locally with the production key while production is doing its first load.
+- A run finishes well inside the 30-minute schedule. The bills source stops fetching details once 20 minutes have passed since the run began, measured on the injected clock, whatever allowance remains.
 - A missing sponsor or cosponsor fails the run. It is never dropped.
-- **One bill that cannot be stored stops the whole bills source, on purpose.** The spec makes one source in one run the unit of failure, so that bad data never reaches a page. The failing bill stays first in line, so every later run fails the same way until the cause is fixed. The error must therefore name the bill (`119 hr 1`), and the sign on the site is a "Data last updated" time that stops advancing. There are no alerts yet; this is the first thing an alert should cover.
+- **One bill that cannot be stored stops the whole bills source, on purpose.** The spec makes one source in one run the unit of failure, so that bad data never reaches a page. The failing bill stays first in line, so every later run fails the same way until the cause is fixed. The error must therefore name the bill (`119 hr 1`). Until plan 2b gives bills a page, the only signs are the failed run records and the service log. There are no alerts yet; this is the first thing an alert should cover.
 - **The key reaches Railway before the code that needs it.** Task 4 makes the ingest command require `CONGRESS_API_KEY`. Merging deploys, so Task 4's pull request is not merged until Ryan has set the variable on the `ingest` service. Tasks 1 to 3 do not change what production runs.
 - `test/fixtures/` is excluded from Biome, so recorded responses stay byte for byte as received.
 - Stage names, and every sentence built from data, follow the spec's non-partisan rules and `docs/writing-guide.md`.
@@ -53,10 +54,10 @@ Conditions the spec implies that no single task's happy path exercises. Each is 
 
 1. **The same event recorded twice.** A bill whose passage appears once from the chamber and once from the Library of Congress has passed that chamber once. Task 3.
 2. **A Congress that has ended.** An unfinished 119th Congress bill reads "died when the Congress ended" from 2027-01-03, except one already sent to the president. Task 3.
-3. **A run that cannot finish.** With more changed bills than the request allowance, the run commits what it fetched and the next run continues; no bill is skipped and none is fetched twice without cause. Task 5.
+3. **A run that cannot finish.** With more changed bills than the request allowance or the 20 minutes allow, the run commits what it fetched and the next run continues; no bill is skipped and none is fetched twice without cause. Task 5.
 4. **A new Congress with no bills yet.** On 2027-01-03 the 120th Congress has an empty list. That is a successful run with nothing to do, not an error. Task 5.
 5. **Two changes in one day.** A bill fetched in the morning that passes a chamber in the afternoon is fetched again, although the list shows the same date. Task 5.
-6. **A bill larger than the allowance left.** A bill with a second page of cosponsors never leaves the source failing on every run. Task 5.
+6. **A bill larger than the allowance left.** A bill whose requests run out partway is rolled back on its own and finished by the next run; it never leaves the source failing on every run. Task 5.
 7. **A key that is missing or wrong.** The ingest exits with one line naming `CONGRESS_API_KEY`, and a 403 from the API is reported without the key. Task 2.
 
 ---
@@ -73,12 +74,12 @@ Conditions the spec implies that no single task's happy path exercises. Each is 
 - Consumes: `ingestRuns` and the Drizzle setup from the foundation.
 - Produces, all exported from `src/db/schema.ts`:
   - `members`: `bioguideId` (text, primary key), `invertedOrderName` (the list's `name`), `sourceUrl`, `listUpdateDate` (text, as the list gave it), `detailSyncedUpdateDate` (text, nullable), and four columns that are null until the detail is fetched, because the list does not carry them: `firstName`, `lastName`, `directOrderName`, `currentMember` (boolean).
-  - `memberTerms`: `bioguideId` (references `members`), `congress` (integer), `chamber` (`"house" | "senate"`), `memberType` (text, as recorded), `stateCode`, `district` (integer, nullable), `startYear`, `endYear` (nullable). Unique on `bioguideId`, `congress`, `chamber`.
-  - `memberParties`: `bioguideId`, `partyAbbreviation`, `partyName`, `startYear`. Unique on `bioguideId`, `startYear`.
+  - `memberTerms`: `bioguideId` (references `members`, cascade), `position` (integer, the term's index in the API's order), `congress` (integer), `chamber` (`"house" | "senate"`), `memberType` (text, as recorded), `stateCode`, `district` (integer, nullable), `startYear`, `endYear` (nullable). Primary key `bioguideId`, `position`. There is no unique constraint on Congress and chamber: a member can leave a chamber and return in the same Congress, and the table stores what the record says.
+  - `memberParties`: `bioguideId` (cascade), `position`, `partyAbbreviation`, `partyName`, `startYear`. Primary key `bioguideId`, `position`.
   - `bills`: `id` (identity primary key), `congress`, `type` (one of `billTypes`), `number` (integer), unique on those three; `title`, `originChamber` (`"house" | "senate"`), `introducedDate` (date), `sponsorBioguideId` (nullable, references `members`), `policyArea` (nullable), `laws` (jsonb, default `[]`), `latestActionDate` (date, nullable), `latestActionText` (nullable), `stage` (nullable, one of `billStages`), `sourceUrl` (nullable), `listUpdateDate` (text), `needsDetail` (boolean, default true), `detailUpdateDate` (text, nullable: the detail's own `updateDate` timestamp at the last full fetch). The list carries `title`, `originChamber`, `introducedDate`, and the latest action, so those are set from the first list pass. `sponsorBioguideId`, `policyArea`, `laws`, `stage`, and `sourceUrl` are null or empty until the detail is fetched.
   - `billActions`: `billId` (references `bills`, cascade), `position` (integer, the action's index in the API's order), `actionDate` (date), `actionTime` (text, nullable), `text`, `type` (nullable), `actionCode` (nullable), `sourceSystemCode` (integer, nullable), `sourceSystemName` (nullable), `recordedVotes` (jsonb, default `[]`). Primary key `billId`, `position`.
-  - `billCosponsors`: `billId`, `bioguideId` (references `members`), `sponsorshipDate` (date), `isOriginalCosponsor` (boolean), `withdrawnDate` (date, nullable). Primary key `billId`, `bioguideId`, `sponsorshipDate`, so a member who withdrew and later cosponsored again can have two rows.
-  - `billSummaries`: `billId`, `versionCode`, `actionDate` (date), `actionDesc`, `textHtml`, `updateDate` (text). Primary key `billId`, `versionCode`.
+  - `billCosponsors`: `billId`, `position` (the row's index in the API's order), `bioguideId` (references `members`), `sponsorshipDate` (date), `isOriginalCosponsor` (boolean), `withdrawnDate` (date, nullable). Primary key `billId`, `position`, so a member who withdrew and later cosponsored again can have two rows.
+  - `billSummaries`: `billId`, `position`, `versionCode`, `actionDate` (date), `actionDesc`, `textHtml`, `updateDate` (text). Primary key `billId`, `position`. Every list that hangs off a member or a bill is keyed by its position in the API's order, as `billActions` is, because no combination of its fields has been shown to be unique and a rejected row would stop the whole source.
   - `billTypes = ["hr", "s", "hjres", "sjres", "hconres", "sconres", "hres", "sres"] as const` and `type BillType`.
   - `billStages` and `type BillStage`, with exactly these values: `"introduced"`, `"in-committee"`, `"passed-house"`, `"passed-senate"`, `"failed-house"`, `"failed-senate"`, `"chambers-disagree"`, `"passed-both"`, `"to-president"`, `"law"`, `"vetoed"`, `"veto-overridden"`, `"pocket-vetoed"`, `"sent-to-states"`, `"agreed-to"`, `"died"`.
 
@@ -86,13 +87,13 @@ Text columns with a fixed set of values get a `CHECK` constraint, as `ingest_run
 
 - [ ] **Step 1: Write the failing tests** in `src/db/congress.db.test.ts`:
   - a member, a term, and a party insert and read back;
-  - a second term with the same `bioguideId`, `congress`, and `chamber` is rejected by the unique constraint, asserted by constraint name;
+  - two terms for one member with the same `congress` and `chamber` both insert, at different positions, and a second row at the same position is rejected by the primary key, asserted by constraint name;
   - a bill with `type: "hb"` is rejected by its check constraint, asserted by name;
   - a second bill with the same `congress`, `type`, and `number` is rejected;
   - a bill whose `sponsorBioguideId` names no member is rejected by the foreign key;
   - deleting a bill deletes its actions, cosponsors, and summaries;
   - a member and a bill insert with only the fields their list endpoints carry;
-  - one member can have two cosponsor rows on one bill with different `sponsorshipDate` values.
+  - one member can have two cosponsor rows on one bill, and one bill can have two summaries with the same `versionCode`.
 - [ ] **Step 2: Run** `npm test -- src/db/congress.db.test.ts`. Expected: FAIL, the tables are not exported.
 - [ ] **Step 3: Add the tables** to `src/db/schema.ts` and run `npm run db:generate`. Read the generated SQL: it must only create tables, indexes, and constraints.
 - [ ] **Step 4: Run** `npm run db:migrate`, then the test file. Expected: PASS.
@@ -141,7 +142,8 @@ Text columns with a fixed set of values get a `CHECK` constraint, as `ingest_run
 - [ ] **Step 5: Confirm how the key is sent.** Make one real request with the key in an `X-Api-Key` header and no `api_key` parameter (`DEMO_KEY` works). If it returns 200, send the key in the header only, so it can never appear in a URL. If not, send it as the parameter and strip it from every URL the client reports. Record what you found in `docs/wiki/integration-congress-api.md`.
 - [ ] **Step 6: Write `src/congress/client.ts`.** No retries: a failed request fails the run, and the next scheduled run is the retry.
 - [ ] **Step 7: Env and redaction.** Tests first: `loadIngestEnv` rejects a missing or empty `CONGRESS_API_KEY` with a message naming it; `loadEnv` still accepts an environment without it; `sanitizeError("x abc123 y", ["abc123"])` contains no `abc123`. Then implement, and add `CONGRESS_API_KEY=` to `.env.example` with a comment giving `https://api.congress.gov/sign-up/`. Do not change `main.ts`.
-- [ ] **Step 8: Check a cosponsor who came back.** Find a bill whose cosponsors page has `countIncludingWithdrawnCosponsors` above `count`, record it as a fixture, and see how a withdrawn member is listed and whether one member can appear twice. Make `billCosponsorsPage` parse it, test it, and write what you found in the integration page. If no such bill can be found within twenty requests, say so in the report.
+- [ ] **Step 8: Record the lists that could repeat.** Record a `/summaries` response with several summaries, and the detail of a member who served in both chambers or changed party, and check each parses.
+- [ ] **Step 8b: Check a cosponsor who came back.** Find a bill whose cosponsors page has `countIncludingWithdrawnCosponsors` above `count`, record it as a fixture, and see how a withdrawn member is listed and whether one member can appear twice. Make `billCosponsorsPage` parse it, test it, and write what you found in the integration page. If no such bill can be found within twenty requests, say so in the report.
 - [ ] **Step 9: Write `docs/wiki/integration-congress-api.md`:** the endpoints used, the limits, how the key is sent, how to record a fixture, and the facts under "What was checked before writing this plan".
 - [ ] **Step 10:** `npm run check`, then commit as `feat: add the Congress.gov API client and response schemas`.
 
@@ -173,7 +175,7 @@ Text columns with a fixed set of values get a `CHECK` constraint, as `ingest_run
     laws: { type: string; number: string }[];
     congressEnded: boolean;
   }
-  /** Returns null when the actions fit no rule; the page then shows the latest action verbatim. */
+  /** Returns null when the actions fit no rule and the Congress is still sitting; the page then shows the latest action verbatim. */
   export function deriveStage(input: StageInput): BillStage | null;
   ```
 
@@ -181,10 +183,10 @@ The rules are the "Bill stages" list in the spec's "Rules the records force". De
 
 - [ ] **Step 1: Record a fixture for each case** from the 119th Congress, per the fixtures README, and name the bill in the test. Needed: a bill that became law (H.R. 1, present); one still in committee; one that passed one chamber only; one whose passage vote failed; one where each chamber passed a different text; one vetoed; one whose veto was overridden, if the 119th has one; two joint resolutions proposing a constitutional amendment, one `hjres` and one `sjres`, at whatever point each reached; a simple resolution agreed to; a concurrent resolution agreed to; a bill that became law without a signature and one pocket-vetoed, if the 119th has them. Where the 119th has no example, use the most recent Congress that does, and say so in the test. This step needs a real key: `DEMO_KEY` allows ten requests an hour.
 - [ ] **Step 2: Write the failing tests,** one per fixture, each asserting the stage, plus:
-  - H.R. 1's actions with every Library of Congress row removed still give `"law"`, and with every chamber row removed still give `"law"`;
+  - the same event recorded twice counts once. Take H.R. 1's actions up to and including 2025-05-22, with `laws: []`: the House passage appears as a chamber row (`H37100`) and a Library of Congress row (`8000`). The stage is `"passed-house"` with both rows present, with the chamber row removed, and with the Library of Congress row removed. The full fixture cannot test this, because its `laws` entry gives `"law"` whatever the actions say;
   - an in-committee bill with `congressEnded: true` gives `"died"`; a bill at `"to-president"` with `congressEnded: true` stays `"to-president"`;
   - a constitutional amendment that passed both chambers gives `"sent-to-states"`, never `"to-president"`;
-  - an empty action list gives `"introduced"`; actions that fit no rule give `null`;
+  - an empty action list gives `"introduced"`; actions that fit no rule give `null` while the Congress is sitting, and `"died"` once it has ended, because the spec never shows an unfinished measure of an ended Congress as still in progress;
   - both amendment fixtures are recognised, although their titles are worded differently (see Step 4);
   - `congressEnded(119, new Date("2027-01-03T16:59:59Z"))` is false and one second later is true (noon Eastern is 17:00 UTC in January), and `congressStarted(120, ...)` is false and then true at the same two instants.
 - [ ] **Step 3: Run** the test files. Expected: FAIL, the modules do not exist.
@@ -206,9 +208,9 @@ The rules are the "Bill stages" list in the spec's "Rules the records force". De
 - Consumes: `CongressClient`, the member schemas, `coveredCongresses`, `congressStarted`, the member tables, `loadIngestEnv`, `sanitizeError`'s `secrets`.
 - **Merge gate:** this pull request is not merged until Ryan has set `CONGRESS_API_KEY` on the Railway `ingest` service. Without it every scheduled run exits before any source runs.
 - Produces:
-  - `SourceContext` gains `congress: CongressClient`. `RunDeps` gains `createCongressClient: () => CongressClient`, called once per source per run with a budget of 2,000, so each source has its own allowance. Tests pass a client built on a fake `fetch`.
+  - `SourceContext` gains `congress: CongressClient` and `clock: () => Date`. `RunDeps` gains `createCongressClient: (budget: number) => CongressClient` and `secrets: string[]`. `Source` gains an optional `requestBudget: number`; `runSource` builds the source's client with it (0 when absent, so a source that should make no requests cannot make one). `runSource` passes `secrets` to `sanitizeError` wherever it sanitizes, because that is where the stored error is written; `main.ts` passes the same list for what it prints. Tests pass a client built on a fake `fetch`.
   - `export const members: Source` with `id: "members"`, registered before any source that references members.
-  - Run summary: `{ listed, fetched, requests }`.
+  - `members.requestBudget` is 500. Run summary: `{ listed, fetched, requests }`.
 
 Behaviour: `main.ts` calls `loadIngestEnv` and passes the key to `sanitizeError` on every line it prints or stores. For each covered Congress that has started, list `/member/congress/{congress}`. Upsert each member's list fields. Fetch `/member/{bioguideId}` for every member whose `listUpdateDate` differs from `detailSyncedUpdateDate`, replace that member's terms and parties with the detail's (only terms in covered Congresses are kept), and set `detailSyncedUpdateDate`. If the budget runs out, stop fetching details and return normally: what was fetched is committed, and the next run continues. A Congress whose list is empty is not an error.
 
@@ -220,12 +222,12 @@ Behaviour: `main.ts` calls `loadIngestEnv` and passes the key to `sanitizeError`
   - with a budget that covers the lists and one detail, one member is complete, the rest have `detailSyncedUpdateDate` null, the run succeeds, and the next run fetches the rest;
   - a detail response that fails validation fails the run and leaves no member rows from that run;
   - a Congress that has not started is not requested at all, and one that has started with an empty list (the `member-list.congress120` fixture) succeeds;
-  - a failing run's stored error does not contain the key.
+  - a source that throws an error containing the bare key value, with no `api_key=` in front of it, ends with a stored error and a returned error that do not contain the key.
 - [ ] **Step 2: Run** the test file. Expected: FAIL.
 - [ ] **Step 3: Thread the client through** `types.ts`, `run.ts`, and `main.ts`. Existing run tests keep passing with a stub client.
 - [ ] **Step 4: Confirm `fromDateTime`** with two real requests to `/bill/119` (it is not needed for members, whose lists are three pages): one with `fromDateTime` set to a recent instant, and check whether every `updateDate` returned is on or after it. Record the answer in `docs/wiki/integration-congress-api.md` for Task 5.
 - [ ] **Step 5: Implement** `members.ts` and register it.
-- [ ] **Step 6: Run** the tests, then `npm run ingest` against the local database with a real key if one is in `.env`. Expected: `members succeeded`. If there is no key, say so in the report.
+- [ ] **Step 6: Run** the tests, then `npm run ingest` against the local database with a real key if one is in `.env`. Expected: `members succeeded`. Record in the report how long the run took and how many requests it made, so the time per request is known before Task 5. If there is no key, say so in the report.
 - [ ] **Step 7:** `npm run check`, then commit as `feat: ingest members of the covered Congresses`.
 
 ---
@@ -239,33 +241,37 @@ Behaviour: `main.ts` calls `loadIngestEnv` and passes the key to `sanitizeError`
 
 **Interfaces:**
 - Consumes: `CongressClient`, the bill schemas, `deriveStage`, `congressEnded`, `coveredCongresses`, the bill tables, `ctx.now`.
-- Produces: `export const bills: Source` with `id: "bills"`, registered after `members`. Run summary: `{ listed, fetched, pending, requests }`.
+- Produces: `export const bills: Source` with `id: "bills"` and `requestBudget: 1500`, registered after `members`. Run summary: `{ listed, fetched, pending, requests }`.
 
 Behaviour, in two passes inside the run's one transaction:
 
 1. **List pass.** For each covered Congress that has started, list `/bill/{congress}`. Upsert `congress`, `type`, `number`, `title`, `originChamber`, `introducedDate`, the latest action, and `listUpdateDate`, and set `needsDetail` to true on every bill the list returns. When `ctx.since` is null, list everything: about 80 pages for the 119th. Otherwise ask only for bills updated since `ctx.since` minus one hour, using `fromDateTime` as Task 4 found it to behave. If Task 4 found that `fromDateTime` only compares dates, the window is the whole day and the same bills are marked on every run that day; the next step keeps that cheap.
 2. **Detail pass.** Take bills with `needsDetail`, oldest `listUpdateDate` first, then by `congress`, `type`, `number`. For each:
-   - Stop if fewer than four requests remain.
+   - Stop if fewer than four requests remain, or if 20 minutes have passed since `ctx.now` on `ctx.clock`.
    - Fetch the detail. If its `updateDate` equals the stored `detailUpdateDate`, nothing changed: clear `needsDetail` and move on. That is how a bill marked twice in one day costs one request the second time.
-   - Otherwise work out the requests the rest needs from the detail's `actions.count`, `cosponsors.count`, and `summaries.count`, at 250 a page (a missing or null count is zero requests). If they do not fit in what remains, stop, leaving the bill marked. If they would not fit in a whole run's allowance either, fail the run with an error naming the bill, because no later run could finish it.
-   - Fetch actions, cosponsors, and summaries. Replace the stored ones, set the detail fields and `sourceUrl`, derive and store `stage`, set `detailUpdateDate`, and clear `needsDetail`. Withdrawn cosponsors are stored with their `withdrawnDate`.
-   - Any error while handling a bill is rethrown with the bill named, as `119 hr 1`.
+   - Otherwise fetch actions, cosponsors, and summaries inside a savepoint (a nested transaction). If the allowance runs out partway (`RequestBudgetExhausted`), roll back the savepoint, leave the bill marked, and stop: the run still succeeds and the next run starts with this bill. No estimate of the pages is needed, so a wrong count cannot break it. The one exception: if this bill was the first of the run's detail pass, a full allowance was not enough for it and no later run could finish it, so fail the run with an error naming the bill.
+   - Replace the stored actions, cosponsors, and summaries, set the detail fields and `sourceUrl`, derive and store `stage`, set `detailUpdateDate`, and clear `needsDetail`. Withdrawn cosponsors are stored with their `withdrawnDate`.
+   - Any other error while handling a bill is rethrown with the bill named, as `119 hr 1`.
 
-After the detail pass, re-derive the stage of every stored bill that has been fetched (`detailUpdateDate` is not null), belongs to a Congress that has ended, and has a stage that is not final, so "died when the Congress ended" appears without waiting for the API to touch the bill. A bill that has only been listed is left alone: it has no actions yet, and would wrongly read as died. This reads the stored actions and makes no requests. Final stages are `law`, `vetoed`, `veto-overridden`, `pocket-vetoed`, `sent-to-states`, `agreed-to`, `failed-house`, `failed-senate`, and `died`.
+After the detail pass, re-derive the stage of every stored bill that has been fetched (`detailUpdateDate` is not null), belongs to a Congress that has ended, and has a stage that is null or not final, so "died when the Congress ended" appears without waiting for the API to touch the bill. A bill that has only been listed is left alone: it has no actions yet, and would wrongly read as died. This reads the stored actions and makes no requests. Final stages are `law`, `vetoed`, `veto-overridden`, `pocket-vetoed`, `sent-to-states`, `agreed-to`, `failed-house`, `failed-senate`, and `died`.
 
-`pending` is the number of bills with `needsDetail` when the run ends. The first load of the 119th Congress, roughly 19,000 measures, therefore takes about 40 runs, or 20 hours, and needs no separate backfill command.
+`pending` is the number of bills with `needsDetail` when the run ends. The first load of the 119th Congress, roughly 19,000 measures at four requests each, therefore takes about 50 runs, or 25 hours, if a run's 1,500 requests fit in 20 minutes; Task 4 measures that. It needs no separate backfill command.
+
+**A run that stops early is recorded as succeeded, so the run record alone does not say a bill is current.** `needsDetail` does: a bill with it set is known to have a change that has not been loaded. This plan has no pages, so nothing is shown yet. Plan 2b must show a note on any bill with `needsDetail` set, and must not present that bill as up to date. Until plan 2b, the home page's "Data last updated" reads only the `heartbeat` source, so the signs that `members` or `bills` is failing are the run records and the service log.
 
 - [ ] **Step 1: Write the failing tests** with a fake `fetch` serving fixtures and small hand-built list pages:
   - a first run lists three bills and stores full detail for each, with actions in the API's order and the stage set;
   - a second run with nothing changed makes list requests only, and those carry `fromDateTime`;
   - a bill the list returns again with the same date and a newer detail `updateDate` is fetched in full, and an action that the new response no longer carries is gone;
   - a bill the list returns again whose detail `updateDate` is unchanged costs one request and is no longer pending;
-  - with four requests left and a next bill whose detail reports 300 cosponsors, the run stops, succeeds, leaves that bill pending, and the next run with a full allowance finishes it;
+  - with an allowance that runs out on a bill's second page of cosponsors, the run succeeds, that bill is still pending with none of its new rows stored, the bills before it are stored, and the next run finishes it;
+  - when the first bill of the detail pass exhausts a full allowance, the run fails and the error names the bill;
+  - with a clock that passes 20 minutes after the second bill, the run stops there and succeeds;
   - with a budget that finishes one bill, one bill is complete, `pending` is 2, the run succeeds, and the next run finishes the rest without fetching the first again;
   - a Congress with an empty list (the `bill-list.120` fixture) succeeds with `listed: 0`, and a Congress that has not started is not requested;
   - a cosponsor whose `bioguideId` is not in `members` fails the run, nothing from the run is stored, and the error names the bill;
   - a cosponsor with `sponsorshipWithdrawnDate` is stored with `withdrawnDate`;
-  - a stored in-committee bill of an ended Congress becomes `"died"` on a run that fetches nothing, a `"to-president"` bill does not, and a bill that has only been listed keeps a null stage;
+  - a stored in-committee bill of an ended Congress becomes `"died"` on a run that fetches nothing, a `"to-president"` bill does not, a fetched bill whose stage was null becomes `"died"`, and a bill that has only been listed keeps a null stage;
   - `sourceUrl` is the bill's `legislationUrl`, a `www.congress.gov` address.
 - [ ] **Step 2: Run** the test file. Expected: FAIL.
 - [ ] **Step 3: Implement** `bills.ts` and register it.
@@ -282,10 +288,10 @@ After the detail pass, re-derive the stage of every stored bill that has been fe
 - [ ] **Step 1:** Ryan signs up at `https://api.congress.gov/sign-up/` and sets the key himself, so it never passes through a conversation: `railway variable set --service ingest --stdin CONGRESS_API_KEY`. This comes before Task 4 merges; see Task 4's merge gate.
 - [ ] **Step 2:** Trigger a run and read its log. Expected: `members succeeded`, then `bills succeeded` with a `pending` count.
 - [ ] **Step 3:** After the scheduled runs have brought `pending` to 0, compare a sample chosen beforehand against Congress.gov: ten bills across all eight types, including H.R. 1, with their stage, sponsor, cosponsor count, and latest action; and ten members with their party, state, and chamber. Record the sample and the result in `docs/wiki/log.md`.
-- [ ] **Step 4:** Check the request count in the run summaries stays under 2,000 a source.
+- [ ] **Step 4:** Check the request counts in the run summaries stay within 500 for `members` and 1,500 for `bills`, and that each run finished inside 30 minutes.
 
 ## What this plan leaves for later plans
 
-- Every page that shows this data, the mockup round, Playwright, and HTML sanitizing for summaries: plan 2b.
+- Every page that shows this data, the mockup round, Playwright, and HTML sanitizing for summaries: plan 2b. Two requirements carry over to it: each page's "Data last updated" reads the sources it draws on (`members`, `bills`), and a bill with `needsDetail` set shows a note that an update is waiting to be loaded.
 - Roll-call votes, the Senate member ID mapping, missed votes, and the Speaker's dates: plan 3.
 - Member photographs: not stored until the reuse terms are confirmed.
