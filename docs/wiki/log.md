@@ -22,4 +22,4 @@ Added the conventions page along with the toolchain, the empty Astro site, and C
 
 ## [2026-12-30] decision | Claude merges pull requests
 
-Ryan decided that Claude merges pull requests on Ryan's behalf, including ones that change project rules, CI, or deploy configuration. Explainer content still needs Ryan's approval before it merges. The full rule is in `CLAUDE.md`.
+Ryan decided that Claude merges pull requests on Ryan's behalf, including ones that change project rules, CI, or deploy configuration. Explainer content, and any change that touches auth or payments or deletes data, still needs Ryan's approval before it merges. The full rule is in `CLAUDE.md`.
