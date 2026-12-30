@@ -6,7 +6,7 @@ Web app served at whatdcdid.com. It is an Astro site in TypeScript, rendered on 
 
 - `npm ci`: install exactly what the lockfile lists.
 - `npm run dev`: start the development server.
-- `npm run check`: typecheck, lint, and test, in that order. CI runs the same command.
+- `npm run check`: typecheck, lint, and test, in that order. CI runs the same command. On your machine it needs the local database running (`npm run db:up`) and a `.env` copied from `.env.example`.
 - `npm run build`: build the production server into `dist/`.
 
 ## Hard rules

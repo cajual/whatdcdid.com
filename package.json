@@ -6,23 +6,32 @@
     "node": "26.15.1"
   },
   "scripts": {
-    "dev": "astro dev",
+    "dev": "node --env-file-if-exists=.env node_modules/astro/bin/astro.mjs dev",
     "build": "astro build",
     "start": "node ./dist/server/entry.mjs",
     "typecheck": "astro check",
     "lint": "biome check .",
     "format": "biome check --write .",
-    "test": "vitest run",
-    "check": "npm run typecheck && npm run lint && npm run test"
+    "test": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run",
+    "check": "npm run typecheck && npm run lint && npm run test",
+    "db:up": "podman compose up -d --wait",
+    "db:down": "podman compose down",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx --env-file-if-exists=.env src/db/migrate.ts"
   },
   "dependencies": {
     "@astrojs/node": "11.2.3",
-    "astro": "7.5.5"
+    "astro": "7.5.5",
+    "drizzle-orm": "0.45.4",
+    "postgres": "4.4.0",
+    "tsx": "4.23.18",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
     "@biomejs/biome": "2.6.12",
     "@types/node": "26.6.12",
+    "drizzle-kit": "0.31.11",
     "typescript": "6.0.3",
     "vitest": "5.1.2"
   }
