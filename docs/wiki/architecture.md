@@ -42,3 +42,7 @@ A missing or invalid `DATABASE_URL` does not stop the server from starting, beca
 6. Throw when a response is not what you expect. The run then fails and none of its data reaches a page.
 7. Return the counts to keep in the run's `summary`, such as `{ bills: 12 }`.
 8. Add the source to the list in `src/ingest/registry.ts`.
+
+## Migrations and a running ingest
+
+Only the `web` service applies migrations, before each of its deploys starts. An ingest run that begins while a migration is still in progress can fail once. Its writes roll back, the run is recorded as failed, and the next run succeeds. That is accepted for now.
