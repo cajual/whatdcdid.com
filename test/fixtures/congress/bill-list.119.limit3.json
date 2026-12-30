@@ -1,0 +1,61 @@
+{
+    "bills": [
+        {
+            "congress": 119,
+            "introducedDate": "2025-08-01",
+            "latestAction": {
+                "actionDate": "2025-08-01",
+                "text": "Referred to the Committee on the Judiciary. (text: CR S5212)"
+            },
+            "number": "365",
+            "originChamber": "Senate",
+            "originChamberCode": "S",
+            "title": "A resolution designating August 1, 2025, as \"Gold Star Children's Day\".",
+            "type": "SRES",
+            "updateDate": "2026-12-30",
+            "updateDateIncludingText": "2026-12-30",
+            "url": "https://api.congress.gov/v3/bill/119/sres/365?format=json"
+        },
+        {
+            "congress": 119,
+            "introducedDate": "2025-01-23",
+            "latestAction": {
+                "actionDate": "2025-10-17",
+                "text": "Placed on the Union Calendar, Calendar No. 295."
+            },
+            "number": "647",
+            "originChamber": "House",
+            "originChamberCode": "H",
+            "title": "Ensuring Veterans’ Final Resting Place Act of 2025",
+            "type": "HR",
+            "updateDate": "2026-12-30",
+            "updateDateIncludingText": "2026-12-30",
+            "url": "https://api.congress.gov/v3/bill/119/hr/647?format=json"
+        },
+        {
+            "congress": 119,
+            "introducedDate": "2025-03-25",
+            "latestAction": {
+                "actionDate": "2026-12-16",
+                "text": "Placed on Senate Legislative Calendar under General Orders. Calendar No. 775."
+            },
+            "number": "1116",
+            "originChamber": "Senate",
+            "originChamberCode": "S",
+            "title": "Ensuring Veterans’ Final Resting Place Act of 2026",
+            "type": "S",
+            "updateDate": "2026-12-30",
+            "updateDateIncludingText": "2026-12-30",
+            "url": "https://api.congress.gov/v3/bill/119/s/1116?format=json"
+        }
+    ],
+    "pagination": {
+        "count": 3808,
+        "next": "https://api.congress.gov/v3/bill/119?fromDateTime=2026-12-01T00:00:00Z&sort=updateDate desc&offset=3&limit=3&format=json"
+    },
+    "request": {
+        "congress": "119",
+        "contentType": "application/json",
+        "format": "json"
+    }
+}

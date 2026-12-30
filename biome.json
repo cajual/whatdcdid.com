@@ -8,6 +8,7 @@
       "!!.astro",
       "!!.claude/worktrees",
       "!!.superpowers",
+      "!!test/fixtures",
       "!**/*.md"
     ]
   },
