@@ -1,13 +1,27 @@
 import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   bigint,
+  boolean,
   check,
+  date,
   index,
+  integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
+  unique,
 } from "drizzle-orm/pg-core";
+
+/**
+ * The condition for a check constraint that allows only `values`. A column's `enum`
+ * option only narrows the TypeScript type; the constraint makes Postgres enforce it.
+ */
+function isOneOf(column: AnyPgColumn, values: readonly string[]) {
+  return sql`${column} in (${sql.raw(values.map((value) => `'${value}'`).join(", "))})`;
+}
 
 const runStatuses = ["running", "succeeded", "failed", "skipped"] as const;
 
@@ -25,15 +39,188 @@ export const ingestRuns = pgTable(
     summary: jsonb().$type<Record<string, unknown>>().notNull().default({}),
   },
   (table) => [
-    // `enum` above only narrows the TypeScript type; this makes Postgres enforce it.
-    check(
-      "ingest_runs_status_check",
-      sql`${table.status} in (${sql.raw(runStatuses.map((status) => `'${status}'`).join(", "))})`,
-    ),
+    check("ingest_runs_status_check", isOneOf(table.status, runStatuses)),
     index("ingest_runs_source_status_finished_at_idx").on(
       table.source,
       table.status,
       table.finishedAt,
     ),
   ],
+);
+
+const chambers = ["house", "senate"] as const;
+
+export const billTypes = [
+  "hr",
+  "s",
+  "hjres",
+  "sjres",
+  "hconres",
+  "sconres",
+  "hres",
+  "sres",
+] as const;
+
+export type BillType = (typeof billTypes)[number];
+
+export const billStages = [
+  "introduced",
+  "in-committee",
+  "passed-house",
+  "passed-senate",
+  "failed-house",
+  "failed-senate",
+  "chambers-disagree",
+  "passed-both",
+  "to-president",
+  "law",
+  "vetoed",
+  "veto-overridden",
+  "pocket-vetoed",
+  "sent-to-states",
+  "agreed-to",
+  "died",
+] as const;
+
+export type BillStage = (typeof billStages)[number];
+
+// The tables below are described in docs/wiki/data-model.md.
+
+export const members = pgTable("members", {
+  bioguideId: text("bioguide_id").primaryKey(),
+  invertedOrderName: text("inverted_order_name").notNull(),
+  sourceUrl: text("source_url").notNull(),
+  listUpdateDate: text("list_update_date").notNull(),
+  detailSyncedUpdateDate: text("detail_synced_update_date"),
+  // Null until the detail is fetched.
+  firstName: text("first_name"),
+  lastName: text("last_name"),
+  directOrderName: text("direct_order_name"),
+  currentMember: boolean("current_member"),
+});
+
+export const memberTerms = pgTable(
+  "member_terms",
+  {
+    bioguideId: text("bioguide_id")
+      .notNull()
+      .references(() => members.bioguideId, { onDelete: "cascade" }),
+    position: integer().notNull(),
+    congress: integer().notNull(),
+    chamber: text({ enum: chambers }).notNull(),
+    memberType: text("member_type").notNull(),
+    stateCode: text("state_code").notNull(),
+    district: integer(),
+    startYear: integer("start_year").notNull(),
+    endYear: integer("end_year"),
+  },
+  (table) => [
+    primaryKey({ columns: [table.bioguideId, table.position] }),
+    check("member_terms_chamber_check", isOneOf(table.chamber, chambers)),
+  ],
+);
+
+export const memberParties = pgTable(
+  "member_parties",
+  {
+    bioguideId: text("bioguide_id")
+      .notNull()
+      .references(() => members.bioguideId, { onDelete: "cascade" }),
+    position: integer().notNull(),
+    partyAbbreviation: text("party_abbreviation").notNull(),
+    partyName: text("party_name").notNull(),
+    startYear: integer("start_year").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.bioguideId, table.position] })],
+);
+
+export const bills = pgTable(
+  "bills",
+  {
+    id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    congress: integer().notNull(),
+    type: text({ enum: billTypes }).notNull(),
+    number: integer().notNull(),
+    title: text().notNull(),
+    originChamber: text("origin_chamber", { enum: chambers }).notNull(),
+    introducedDate: date("introduced_date").notNull(),
+    // Null for a reserved bill number, which has no actions.
+    latestActionDate: date("latest_action_date"),
+    latestActionText: text("latest_action_text"),
+    listUpdateDate: text("list_update_date").notNull(),
+    // Null or empty until the detail is fetched.
+    sponsorBioguideId: text("sponsor_bioguide_id").references(
+      () => members.bioguideId,
+    ),
+    policyArea: text("policy_area"),
+    laws: jsonb()
+      .$type<{ type: string; number: string }[]>()
+      .notNull()
+      .default([]),
+    stage: text({ enum: billStages }),
+    sourceUrl: text("source_url"),
+    needsDetail: boolean("needs_detail").notNull().default(true),
+    detailVersion: text("detail_version"),
+  },
+  (table) => [
+    unique().on(table.congress, table.type, table.number),
+    check("bills_type_check", isOneOf(table.type, billTypes)),
+    check("bills_origin_chamber_check", isOneOf(table.originChamber, chambers)),
+    check("bills_stage_check", isOneOf(table.stage, billStages)),
+  ],
+);
+
+export const billActions = pgTable(
+  "bill_actions",
+  {
+    billId: bigint("bill_id", { mode: "number" })
+      .notNull()
+      .references(() => bills.id, { onDelete: "cascade" }),
+    position: integer().notNull(),
+    actionDate: date("action_date").notNull(),
+    actionTime: text("action_time"),
+    text: text().notNull(),
+    type: text(),
+    actionCode: text("action_code"),
+    sourceSystemCode: integer("source_system_code"),
+    sourceSystemName: text("source_system_name"),
+    recordedVotes: jsonb("recorded_votes")
+      .$type<Record<string, unknown>[]>()
+      .notNull()
+      .default([]),
+  },
+  (table) => [primaryKey({ columns: [table.billId, table.position] })],
+);
+
+export const billCosponsors = pgTable(
+  "bill_cosponsors",
+  {
+    billId: bigint("bill_id", { mode: "number" })
+      .notNull()
+      .references(() => bills.id, { onDelete: "cascade" }),
+    position: integer().notNull(),
+    bioguideId: text("bioguide_id")
+      .notNull()
+      .references(() => members.bioguideId),
+    sponsorshipDate: date("sponsorship_date").notNull(),
+    isOriginalCosponsor: boolean("is_original_cosponsor").notNull(),
+    withdrawnDate: date("withdrawn_date"),
+  },
+  (table) => [primaryKey({ columns: [table.billId, table.position] })],
+);
+
+export const billSummaries = pgTable(
+  "bill_summaries",
+  {
+    billId: bigint("bill_id", { mode: "number" })
+      .notNull()
+      .references(() => bills.id, { onDelete: "cascade" }),
+    position: integer().notNull(),
+    versionCode: text("version_code").notNull(),
+    actionDate: date("action_date").notNull(),
+    actionDesc: text("action_desc").notNull(),
+    textHtml: text("text_html").notNull(),
+    updateDate: text("update_date").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.billId, table.position] })],
 );
