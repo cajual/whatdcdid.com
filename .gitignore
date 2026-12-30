@@ -1,0 +1,23 @@
+# secrets and local environment
+.env
+.env.*
+!.env.example
+.envrc
+.direnv/
+
+# dependencies and build output
+node_modules/
+dist/
+build/
+coverage/
+
+# editors and OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+.DS_Store
+
+# Claude Code local state
+.claude/settings.local.json
+.claude/worktrees/
