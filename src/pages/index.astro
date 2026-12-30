@@ -1,15 +1,13 @@
 ---
+import { db } from "../db/instance";
+import { lastUpdated } from "../ingest/freshness";
+import Base from "../layouts/Base.astro";
 import { SITE_NAME } from "../lib/site";
+
+// Queries run here and not in a child component, so that a failed one can still become a 503.
+const updated = await lastUpdated(db, ["heartbeat"]);
 ---
 
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width" />
-    <title>{SITE_NAME}</title>
-  </head>
-  <body>
-    <h1>{SITE_NAME}</h1>
-  </body>
-</html>
+<Base title={SITE_NAME} lastUpdated={updated}>
+  <h1>{SITE_NAME}</h1>
+</Base>

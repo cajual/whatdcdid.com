@@ -1,0 +1,21 @@
+---
+type Props = { at: Date | null };
+
+const { at } = Astro.props;
+
+const format = new Intl.DateTimeFormat("en-US", {
+  dateStyle: "long",
+  timeStyle: "short",
+  timeZone: "UTC",
+});
+---
+
+{
+  at ? (
+    <p>
+      Data last updated <time datetime={at.toISOString()}>{format.format(at)} UTC</time>
+    </p>
+  ) : (
+    <p>No data loaded yet</p>
+  )
+}

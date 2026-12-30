@@ -35,3 +35,7 @@ Added the architecture page along with the ingest framework, and noted in the co
 ## [2026-12-30] update | Request timeout for sources
 
 Added to the architecture page that sources must use `ctx.fetch`, which gives up on a request after 30 seconds.
+
+## [2026-12-30] update | Failed pages
+
+Added to the architecture page why every query runs in a page's own frontmatter, which failures become a 503 or a 500, and what an invalid `DATABASE_URL` does.

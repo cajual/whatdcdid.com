@@ -2,7 +2,7 @@
 
 What DC Did is two processes that share one Postgres database. The web server renders pages from the database and never calls an official feed. The ingest command, `npm run ingest`, reads the feeds, writes to the database, and exits. A slow or broken feed therefore cannot slow down or break a page.
 
-This page describes the ingest framework. The only source so far is `heartbeat`, which fetches and writes nothing, and no page reads from the database yet. The schedule is not set up either: the plan is to run the command every 30 minutes on Railway.
+This page describes the ingest framework and how a page fails when the database does. The only source so far is `heartbeat`, which fetches and writes nothing. The home page reads its latest successful run to show when the data was last updated. The schedule is not set up yet: the plan is to run the command every 30 minutes on Railway.
 
 ## One transaction per source
 
@@ -23,6 +23,14 @@ A run that starts in that same moment does not see the other run's success yet, 
 ## How "last updated" is computed
 
 `lastUpdated` in `src/ingest/freshness.ts` takes the sources a page draws on, finds when the latest successful run of each one finished, and returns the oldest of those times. Failed and skipped runs do not count, so a failed run never makes old data look fresh. If any of the sources has never succeeded, the result is `null`.
+
+## When a page cannot be rendered
+
+Every database query a page needs runs in that page's own frontmatter, never in a layout or component. Astro waits for the page's frontmatter before it starts the response, but it renders the components inside the page while the response is already being sent, when the status can no longer change. A query that fails in a component would therefore cut the page off part-way instead of producing an error page.
+
+If the database cannot be reached, the reader gets a "temporarily unavailable" page with status 503. That covers a refused, lost, or timed-out connection, and a Postgres server that is out of resources, starting up, or shutting down; `src/lib/unavailable.ts` has the exact list. Any other error, such as a query on a missing table, stays a 500, so that a bug is not mistaken for a short outage.
+
+A missing or invalid `DATABASE_URL` does not stop the server from starting, because Astro loads the middleware that checks it on the first request. Every request rendered by Astro then gets a 500, including `/healthz`, and the log names the variable.
 
 ## Adding a source
 
