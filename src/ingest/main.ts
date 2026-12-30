@@ -1,7 +1,7 @@
 import { createDb } from "../db/client";
 import { loadEnv } from "../env";
 import { sources } from "./registry";
-import { runAll, sanitizeError } from "./run";
+import { describeError, runAll, sanitizeError } from "./run";
 
 /** An error can span several lines, and the log gets one line per result. */
 function oneLine(text: string): string {
@@ -26,7 +26,6 @@ async function ingest(): Promise<boolean> {
 try {
   if (!(await ingest())) process.exitCode = 1;
 } catch (error) {
-  const message = error instanceof Error ? error.message : String(error);
-  console.error(oneLine(sanitizeError(message)));
+  console.error(oneLine(sanitizeError(describeError(error))));
   process.exitCode = 1;
 }

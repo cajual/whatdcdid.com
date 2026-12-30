@@ -2,7 +2,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { afterAll, beforeEach, expect, test } from "vitest";
 import { createDb } from "../db/client";
 import { ingestRuns, type RunStatus } from "../db/schema";
-import { type RunDeps, runAll, runSource } from "./run";
+import { describeError, type RunDeps, runAll, runSource } from "./run";
 import type { Source, Tx } from "./types";
 
 // test/db/setup.ts has already checked that this is set and names a test database.
@@ -168,11 +168,18 @@ test("one failing source does not stop the others", async () => {
 });
 
 test("since is the start of the last successful run, and null before one", async () => {
+  // Every call returns a later time, so a run's start and finish differ.
+  let calls = 0;
+  const advancing: RunDeps = {
+    ...deps,
+    clock: () => new Date(now.getTime() + calls++ * 60_000),
+  };
   const seen: (Date | null)[] = [];
-  await runSource(deps, recordsSince("a", seen));
-  await runSource(deps, recordsSince("a", seen));
-  expect(seen[0]).toBeNull();
-  expect(seen[1]?.toISOString()).toBe("2027-01-04T12:00:00.000Z");
+  await runSource(advancing, recordsSince("a", seen));
+  await runSource(advancing, writesProbeThenThrows("a", "x"));
+  await runSource(advancing, recordsSince("a", seen));
+  // The first run started at the clock's first time.
+  expect(seen).toEqual([null, now]);
 });
 
 test("a run that overlaps another run of the same source is skipped", async () => {
@@ -225,6 +232,36 @@ test("a cause with an empty message is recorded by its code", async () => {
     throwsAfterProbe("a", new Error("fetch failed", { cause })),
   );
   expect((await latestRun("a")).error).toBe("ECONNREFUSED: fetch failed");
+});
+
+test("an error containing a NUL character is still recorded", async () => {
+  // Postgres text cannot hold NUL, so storing the message unchanged would fail.
+  await runSource(deps, writesProbeThenThrows("a", "bad byte \u0000 in feed"));
+  const run = await latestRun("a");
+  expect(run.status).toBe("failed");
+  expect(run.error).toBe("bad byte \uFFFD in feed");
+});
+
+test("a cycle of causes is described once", () => {
+  const inner = new Error("inner");
+  const outer = new Error("outer", { cause: inner });
+  inner.cause = outer;
+  expect(describeError(outer)).toBe("inner: outer");
+});
+
+test("a run whose success cannot be recorded after the commit is failed", async () => {
+  // jsonb cannot hold NUL, so this summary makes only the final write fail.
+  const source: Source = {
+    id: "a",
+    async run({ tx }) {
+      await insertProbe(tx);
+      return { "\u0000": 1 };
+    },
+  };
+  const result = await runSource(deps, source);
+  expect(result.status).toBe("failed");
+  expect((await latestRun("a")).status).toBe("failed");
+  expect(await countRows("probe")).toBe(1);
 });
 
 test("a running row left by a killed process is closed as interrupted", async () => {

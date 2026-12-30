@@ -10,8 +10,10 @@ const interruptedAfterMs = 60 * 60 * 1000;
 
 export function sanitizeError(message: string): string {
   // Redact before cutting, so a cut can never leave part of a key unrecognised.
+  // NUL is replaced because Postgres text cannot hold it and would reject the run record.
   return message
     .replace(/(api_key=)[^&#\s"]*/gi, "$1REDACTED")
+    .replaceAll("\u0000", "\uFFFD")
     .slice(0, maxErrorLength);
 }
 
@@ -20,10 +22,15 @@ export function sanitizeError(message: string): string {
  * the reason Postgres gave is on `cause`. The Postgres error's `detail` is left out because
  * it holds row data.
  */
-function describeError(error: unknown): string {
+export function describeError(error: unknown): string {
   if (!(error instanceof Error)) return String(error);
   let deepest = error;
-  while (deepest.cause instanceof Error) deepest = deepest.cause;
+  const seen = new Set([error]);
+  // Stop at a repeated cause, so a cycle cannot loop forever.
+  while (deepest.cause instanceof Error && !seen.has(deepest.cause)) {
+    deepest = deepest.cause;
+    seen.add(deepest);
+  }
   if (deepest === error) return error.message;
   // A refused connection can be an AggregateError with an empty message and only a code.
   const reason =
@@ -76,8 +83,9 @@ export async function runSource(
       try {
         await finish(runId, { status: "failed", error });
       } catch {
-        // The database is unreachable. The caller still gets the first error, and a later
-        // run closes the row as interrupted.
+        // This hides every reason the write can fail, most likely an unreachable database.
+        // The caller still gets the first error, and a later run closes the row as
+        // interrupted.
       }
     }
     return { source: source.id, status: "failed", error };
