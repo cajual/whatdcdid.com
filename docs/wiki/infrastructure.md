@@ -20,7 +20,7 @@ Signed commits are not required by the ruleset, because GitHub cannot sign rebas
 
 ## Railway
 
-Project `whatdcdid` (ID `e891d9bd-4da8-4c01-b200-227cb4ffb148`) in the workspace "Ryan Gibbons's Projects", with one environment, `production`.
+Project `whatdcdid`, with one environment, `production`.
 
 - **Postgres:** a `Postgres` service (Railway's PostgreSQL 18 template) with a 5 GB volume, created 2026-12-30. Other services reach it through the `DATABASE_URL` variable it exposes; reference that variable from the app service instead of copying the value.
 - **App service:** not created yet. It waits on the stack choice, because a service pointed at a repository with no app fails its build. When it exists it deploys from `main`.
