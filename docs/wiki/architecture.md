@@ -45,4 +45,9 @@ A missing or invalid `DATABASE_URL` does not stop the server from starting, beca
 
 ## Migrations and a running ingest
 
-Only the `web` service applies migrations, before each of its deploys starts. An ingest run that begins while a migration is still in progress can fail once. Its writes roll back, the run is recorded as failed, and the next run succeeds. That is accepted for now.
+Only the `web` service applies migrations, before each of its deploys starts. `npm run db:migrate` holds a Postgres advisory lock while it works, so two deploys that overlap apply migrations one after the other instead of both trying the same one.
+
+Both services deploy from the same push, and nothing makes `ingest` wait for the migration. Two things follow:
+
+- An ingest run that begins while a migration is still in progress can fail once. Its writes roll back, the run is recorded as failed, and the next run succeeds.
+- If a migration fails, Railway keeps the previous `web` deploy, but `ingest` is already on the new code. Its runs fail every 30 minutes until the migration is fixed and deployed. Nothing alerts anyone; the sign is a "Data last updated" time that stops advancing, and failed runs in `ingest_runs`. This is accepted while the site is not public, and has to be closed before launch.

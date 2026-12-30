@@ -1,6 +1,5 @@
-import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { type Env, EnvError, loadEnv } from "../env";
-import { createDb } from "./client";
+import { applyMigrations } from "./migrator";
 
 function loadEnvOrExit(): Env {
   try {
@@ -12,9 +11,4 @@ function loadEnvOrExit(): Env {
   }
 }
 
-const { db, close } = createDb(loadEnvOrExit().DATABASE_URL);
-try {
-  await migrate(db, { migrationsFolder: "drizzle" });
-} finally {
-  await close();
-}
+await applyMigrations(loadEnvOrExit().DATABASE_URL);

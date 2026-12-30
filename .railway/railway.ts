@@ -4,7 +4,8 @@ import { defineRailway, github, postgres, project, service } from "railway/iac";
 // not managed here: they are set on each service, so no value reaches this
 // public repository. docs/wiki/infrastructure.md lists their names.
 export default defineRailway(() => {
-  const region = "sin";
+  // Railway's ID for US East. The config file needs the ID; the alias "us-east" is accepted but never deploys.
+  const region = "us-east4-eqdc4a";
   const repository = github("cajual/whatdcdid.com", { branch: "main" });
 
   const database = postgres("Postgres", {

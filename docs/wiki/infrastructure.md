@@ -30,7 +30,7 @@ Project `whatdcdid`, with one environment, `production`.
 - **`HOST` variable:** the web service must set `HOST=0.0.0.0`. Without it the server listens on loopback only, so Railway's proxy and health check cannot reach it. The start script does not set it, because a server run on a developer's machine should not accept connections from the network.
 - **Address:** `web` has a Railway-generated address, which is not public and is not written here. `railway domain list --service web` prints it.
 - **Custom domain:** not attached yet. The design attaches it last, at launch, so the half-built site is not public.
-- **Region:** all three services run in Railway's Singapore region (`sin`), the region the project was created in. Most readers will be in the United States, so this is worth revisiting before launch.
+- **Region:** all three services run in Railway's US East region. The project was created in Singapore and moved on 2026-12-30, while the database was empty. `.railway/railway.ts` must name the region by its ID, `us-east4-eqdc4a`: the alias `us-east` is accepted, but a deploy to it never starts.
 - **Running the ingest by hand:** `railway cron run --service ingest --yes`, then `railway cron list --service ingest` for the result and `railway logs --service ingest` for the output.
 
 Checked on 2026-12-30: `/healthz` returned 200, a run triggered by hand logged `heartbeat succeeded` and the home page then showed its time, and a run with an invalid `DATABASE_URL` exited with an error naming the variable.
