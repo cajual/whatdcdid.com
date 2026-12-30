@@ -225,6 +225,21 @@ test.each([
   expect(sanitized).toContain("REDACTED");
 });
 
+test("a secret is redacted wherever its value appears", () => {
+  expect(sanitizeError("x abc123 y abc123", ["abc123"])).toBe(
+    "x REDACTED y REDACTED",
+  );
+});
+
+test("a secret that the length limit would cut in two is redacted whole", () => {
+  const sanitized = sanitizeError(`${"x".repeat(1997)}abc123`, ["abc123"]);
+  expect(sanitized).not.toContain("abc");
+});
+
+test("an empty secret changes nothing", () => {
+  expect(sanitizeError("x y", [""])).toBe("x y");
+});
+
 test("the returned error is the sanitized one", async () => {
   const result = await runSource(
     deps,

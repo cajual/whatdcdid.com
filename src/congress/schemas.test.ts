@@ -1,0 +1,297 @@
+import { readFileSync } from "node:fs";
+import { expect, test } from "vitest";
+import {
+  billActionsPage,
+  billCosponsorsPage,
+  billDetail,
+  billListPage,
+  billSummariesPage,
+  memberDetail,
+  memberListPage,
+} from "./schemas";
+
+function fixture(name: string) {
+  const file = new URL(`../../test/fixtures/congress/${name}`, import.meta.url);
+  return JSON.parse(readFileSync(file, "utf8"));
+}
+
+test("a member list page keeps the list's fields and the next page", () => {
+  expect(
+    memberListPage.parse(fixture("member-list.current.limit2.json")),
+  ).toEqual({
+    items: [
+      {
+        bioguideId: "H001082",
+        invertedOrderName: "Hern, Kevin",
+        listUpdateDate: "2026-12-29T18:25:59Z",
+      },
+      {
+        bioguideId: "T000493",
+        invertedOrderName: "Tedford, Mark",
+        listUpdateDate: "2026-12-29T08:40:24Z",
+      },
+    ],
+    next: "https://api.congress.gov/v3/member?currentMember=true&offset=2&limit=2&format=json",
+  });
+});
+
+test.each([
+  ["members", memberListPage, "member-list.congress120.limit1.json"],
+  ["bills", billListPage, "bill-list.120.limit1.json"],
+  ["actions", billActionsPage, "bill.119.hr.16.reserved.actions.json"],
+])("an empty page of %s has no items and no next", (_name, schema, file) => {
+  expect(schema.parse(fixture(file))).toStrictEqual({ items: [] });
+});
+
+test("a member who moved from the House to the Senate has terms in both", () => {
+  const member = memberDetail.parse(fixture("member.H001082.json"));
+  expect(member).toMatchObject({
+    bioguideId: "H001082",
+    firstName: "Kevin",
+    lastName: "Hern",
+    directOrderName: "Kevin Hern",
+    currentMember: true,
+    parties: [
+      { partyAbbreviation: "R", partyName: "Republican", startYear: 2018 },
+    ],
+  });
+  expect(member.terms).toHaveLength(6);
+  expect(member.terms.slice(4)).toEqual([
+    {
+      congress: 119,
+      chamber: "house",
+      memberType: "Representative",
+      stateCode: "OK",
+      district: 1,
+      startYear: 2025,
+      endYear: 2026,
+    },
+    {
+      congress: 119,
+      chamber: "senate",
+      memberType: "Senator",
+      stateCode: "OK",
+      district: null,
+      startYear: 2026,
+      endYear: null,
+    },
+  ]);
+});
+
+test("a former member who changed party has both parties in order", () => {
+  const member = memberDetail.parse(fixture("member.S001191.json"));
+  expect(member.currentMember).toBe(false);
+  expect(member.parties).toEqual([
+    { partyAbbreviation: "D", partyName: "Democratic", startYear: 2013 },
+    { partyAbbreviation: "I", partyName: "Independent", startYear: 2023 },
+  ]);
+  expect(member.terms.map((term) => term.chamber)).toEqual([
+    "house",
+    "house",
+    "house",
+    "senate",
+    "senate",
+    "senate",
+  ]);
+});
+
+test("a term in a chamber the schema does not know is rejected", () => {
+  const body = fixture("member.H001082.json");
+  body.member.terms[0].chamber = "Joint";
+  expect(() => memberDetail.parse(body)).toThrow(/Joint/);
+});
+
+test("a bill list page keeps the list's fields and the next page", () => {
+  const page = billListPage.parse(fixture("bill-list.119.limit3.json"));
+  expect(page.items).toHaveLength(3);
+  expect(page.items[0]).toEqual({
+    congress: 119,
+    type: "sres",
+    number: 365,
+    title:
+      'A resolution designating August 1, 2025, as "Gold Star Children\'s Day".',
+    originChamber: "senate",
+    introducedDate: "2025-08-01",
+    latestActionDate: "2025-08-01",
+    latestActionText:
+      "Referred to the Committee on the Judiciary. (text: CR S5212)",
+    listUpdateDate: "2026-12-30",
+  });
+  expect(page.next).toMatch(/^https:\/\/api\.congress\.gov\/v3\/bill\/119\?/);
+});
+
+test("a reserved number in a bill list has no latest action", () => {
+  const page = billListPage.parse(
+    fixture("bill-list.119.hr.reserved.limit3.json"),
+  );
+  expect(page.items[0]).toMatchObject({
+    number: 16,
+    latestActionDate: null,
+    latestActionText: null,
+  });
+});
+
+test("a bill detail keeps the fields the bills table stores and the counts", () => {
+  expect(billDetail.parse(fixture("bill.119.hr.1.json"))).toEqual({
+    congress: 119,
+    type: "hr",
+    number: 1,
+    title:
+      "An act to provide for reconciliation pursuant to title II of H. Con. Res. 14.",
+    originChamber: "house",
+    introducedDate: "2025-05-20",
+    latestActionDate: "2025-07-04",
+    latestActionText: "Became Public Law No: 119-21.",
+    sponsorBioguideId: "A000375",
+    policyArea: "Economics and Public Finance",
+    laws: [{ type: "Public Law", number: "119-21" }],
+    sourceUrl: "https://www.congress.gov/bill/119th-congress/house-bill/1",
+    updateDate: "2026-11-09T22:41:05Z",
+    actionCount: 59,
+    cosponsorCount: 0,
+    summaryCount: 5,
+  });
+});
+
+test("a bill's cosponsor count includes those who withdrew", () => {
+  const bill = billDetail.parse(fixture("bill.119.hr.139.json"));
+  expect(bill.cosponsorCount).toBe(35);
+});
+
+test.each([
+  ["bill.119.hr.16.reserved.json", 16],
+  ["bill.119.hr.19.reserved.json", 19],
+])("the detail of a reserved number parses: %s", (file, number) => {
+  expect(billDetail.parse(fixture(file))).toMatchObject({
+    number,
+    latestActionDate: null,
+    latestActionText: null,
+    sponsorBioguideId: "J000294",
+    policyArea: null,
+    laws: [],
+    actionCount: 0,
+    cosponsorCount: 0,
+    summaryCount: 0,
+  });
+});
+
+test.each([
+  ["empty", []],
+  ["missing", undefined],
+])("a bill whose sponsors are %s has a null sponsor", (_case, sponsors) => {
+  const body = fixture("bill.119.hr.1.json");
+  body.bill.sponsors = sponsors;
+  expect(billDetail.parse(body).sponsorBioguideId).toBeNull();
+});
+
+test("a bill with two sponsors is rejected, because only one can be stored", () => {
+  const body = fixture("bill.119.hr.1.json");
+  body.bill.sponsors.push({ bioguideId: "H001082" });
+  expect(() => billDetail.parse(body)).toThrow();
+});
+
+test.each([
+  ["type", "HB"],
+  ["type", "hr"],
+  ["originChamber", "Joint"],
+  ["number", "1a"],
+  ["legislationUrl", "javascript:alert(1)"],
+])("a bill whose %s is %s is rejected", (field, value) => {
+  const body = fixture("bill.119.hr.1.json");
+  body.bill[field] = value;
+  expect(() => billDetail.parse(body)).toThrow();
+});
+
+test("actions keep the API's order and their recorded votes", () => {
+  const { items } = billActionsPage.parse(
+    fixture("bill.119.hr.1.actions.json"),
+  );
+  expect(items).toHaveLength(59);
+  expect(items[0]).toEqual({
+    actionDate: "2025-07-04",
+    actionTime: null,
+    text: "Became Public Law No: 119-21.",
+    type: "President",
+    actionCode: "E40000",
+    sourceSystemCode: 9,
+    sourceSystemName: "Library of Congress",
+    recordedVotes: [],
+  });
+  const agreed = items.find((item) => item.actionCode === "H41610");
+  expect(agreed?.actionTime).toBe("14:31:38");
+  expect(agreed?.recordedVotes).toEqual([
+    {
+      chamber: "House",
+      congress: 119,
+      date: "2025-07-03T18:31:38Z",
+      rollNumber: 190,
+      sessionNumber: 1,
+      url: "https://clerk.house.gov/evs/2025/roll190.xml",
+    },
+  ]);
+});
+
+test("a Senate action has no code of its own and none for its source", () => {
+  const { items } = billActionsPage.parse(
+    fixture("bill.119.hr.1.actions.json"),
+  );
+  const senate = items.find((item) => item.sourceSystemName === "Senate");
+  expect(senate).toMatchObject({ actionCode: null, sourceSystemCode: null });
+});
+
+test("a cosponsor page has its items and the next page", () => {
+  const page = billCosponsorsPage.parse(
+    fixture("bill.119.s.5.cosponsors.limit20.json"),
+  );
+  expect(page.items).toHaveLength(20);
+  expect(page.items[0]).toEqual({
+    bioguideId: "R000584",
+    sponsorshipDate: "2025-01-06",
+    isOriginalCosponsor: true,
+    withdrawnDate: null,
+  });
+  expect(page.next).toBe(
+    "https://api.congress.gov/v3/bill/119/s/5/cosponsors?offset=20&limit=20&format=json",
+  );
+});
+
+test("a cosponsor who withdrew is kept, with the date", () => {
+  const { items } = billCosponsorsPage.parse(
+    fixture("bill.119.hr.139.cosponsors.json"),
+  );
+  expect(items).toHaveLength(35);
+  expect(items.filter((item) => item.withdrawnDate !== null)).toEqual([
+    {
+      bioguideId: "N000189",
+      sponsorshipDate: "2025-02-04",
+      isOriginalCosponsor: false,
+      withdrawnDate: "2026-07-14",
+    },
+  ]);
+});
+
+test("a summary's text is kept as received", () => {
+  const body = fixture("bill.119.hr.139.summaries.json");
+  expect(billSummariesPage.parse(body).items).toEqual([
+    {
+      versionCode: "00",
+      actionDate: "2025-01-03",
+      actionDesc: "Introduced in House",
+      textHtml: body.summaries[0].text,
+      updateDate: "2025-02-05T15:31:46Z",
+    },
+  ]);
+});
+
+test("a bill with several summaries keeps them in the API's order", () => {
+  const { items } = billSummariesPage.parse(
+    fixture("bill.119.hr.1.summaries.json"),
+  );
+  expect(items.map((item) => item.versionCode)).toEqual([
+    "00",
+    "07",
+    "53",
+    "55",
+    "49",
+  ]);
+});

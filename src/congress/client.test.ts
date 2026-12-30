@@ -1,0 +1,224 @@
+import { readFileSync } from "node:fs";
+import { expect, test } from "vitest";
+import { z } from "zod";
+import {
+  type CongressApiError,
+  createCongressClient,
+  RequestBudgetExhausted,
+} from "./client";
+
+const apiKey = "test-key-abc123";
+const anything = z.unknown();
+const page = z
+  .object({
+    things: z.array(z.string()),
+    pagination: z.object({ next: z.string().optional() }),
+  })
+  .transform(({ things, pagination: { next } }) =>
+    next === undefined ? { items: things } : { items: things, next },
+  );
+
+function fixture(name: string): string {
+  const file = new URL(`../../test/fixtures/congress/${name}`, import.meta.url);
+  return readFileSync(file, "utf8");
+}
+
+function json(body: unknown): Response {
+  return Response.json(body);
+}
+
+/** A client whose fetch gives `answers` in order. An Error is thrown, a Response returned. */
+function setUp(answers: (Response | Error)[], budget = 10) {
+  const requests: { url: URL; init: RequestInit | undefined }[] = [];
+  const fakeFetch: typeof fetch = async (input, init) => {
+    const answer = answers[requests.length];
+    requests.push({ url: new URL(String(input)), init });
+    if (answer === undefined) throw new Error("unexpected request");
+    if (answer instanceof Error) throw answer;
+    return answer;
+  };
+  const client = createCongressClient({ fetch: fakeFetch, apiKey, budget });
+  return { client, requests };
+}
+
+/** The error a promise rejects with. Fails the test if it resolves. */
+async function errorFrom(promise: Promise<unknown>): Promise<CongressApiError> {
+  return promise.then(
+    () => {
+      throw new Error("expected a rejection");
+    },
+    (error) => error,
+  );
+}
+
+test("a request asks for JSON and sends the key in a header only", async () => {
+  const { client, requests } = setUp([json({ bill: 1 })]);
+  const result = await client.get("/bill/119/hr/1", anything, { a: "b c" });
+  expect(result).toEqual({ bill: 1 });
+  expect(requests).toHaveLength(1);
+  const [request] = requests;
+  expect(request?.url.origin).toBe("https://api.congress.gov");
+  expect(request?.url.pathname).toBe("/v3/bill/119/hr/1");
+  expect(Object.fromEntries(request?.url.searchParams ?? [])).toEqual({
+    a: "b c",
+    format: "json",
+  });
+  expect(new Headers(request?.init?.headers).get("X-Api-Key")).toBe(apiKey);
+  expect(request?.url.href).not.toContain(apiKey);
+});
+
+test("getAll follows next across pages and keeps the order", async () => {
+  // The API leaves a space unencoded in `next`, as here.
+  const next = (offset: number) =>
+    `https://api.congress.gov/v3/bill/119?sort=updateDate desc&offset=${offset}&limit=250&format=json`;
+  const { client, requests } = setUp([
+    json({ things: ["a", "b"], pagination: { next: next(250) } }),
+    json({ things: ["c"], pagination: { next: next(500) } }),
+    json({ things: ["d"], pagination: {} }),
+  ]);
+  const items = await client.getAll("/bill/119", page, {
+    sort: "updateDate desc",
+  });
+  expect(items).toEqual(["a", "b", "c", "d"]);
+  expect(requests.map(({ url }) => url.searchParams.get("offset"))).toEqual([
+    null,
+    "250",
+    "500",
+  ]);
+  for (const { url, init } of requests) {
+    expect(url.searchParams.get("limit")).toBe("250");
+    expect(url.searchParams.get("sort")).toBe("updateDate desc");
+    expect(new Headers(init?.headers).get("X-Api-Key")).toBe(apiKey);
+  }
+});
+
+test("every request counts, and none is sent once the budget is spent", async () => {
+  const { client, requests } = setUp(
+    [
+      json({
+        things: ["a"],
+        pagination: { next: "https://api.congress.gov/v3/bill?offset=250" },
+      }),
+      new Response("", { status: 500 }),
+    ],
+    2,
+  );
+  expect(client.remaining).toBe(2);
+  // The second page fails, and still counts.
+  expect((await errorFrom(client.getAll("/bill", page))).status).toBe(500);
+  expect(client.remaining).toBe(0);
+  await expect(client.get("/bill", anything)).rejects.toThrow(
+    RequestBudgetExhausted,
+  );
+  expect(requests).toHaveLength(2);
+  expect(client.remaining).toBe(0);
+});
+
+test("a rejected key is reported by status and path, without the key", async () => {
+  const { client } = setUp([new Response("{}", { status: 403 })]);
+  const error = await errorFrom(client.get("/member/H001082", anything));
+  expect(error.name).toBe("CongressApiError");
+  expect(error.message).toContain("403");
+  expect(error.message).toContain("/member/H001082");
+  expect(error.message).not.toContain(apiKey);
+});
+
+test.each([
+  ["a 429", 429, fixture("error.429.over-rate-limit.json"), true],
+  ["a 500", 500, "", true],
+  ["a 503", 503, "", true],
+  ["a 400", 400, fixture("error.400.from-date-time-milliseconds.json"), false],
+  ["a 403", 403, "", false],
+  ["a 404", 404, "", false],
+])(
+  "%s has its status, and isTransient is right",
+  async (_name, status, body, isTransient) => {
+    const { client } = setUp([new Response(body, { status })]);
+    const error = await errorFrom(client.get("/bill", anything));
+    expect(error).toMatchObject({
+      name: "CongressApiError",
+      status,
+      isTransient,
+    });
+  },
+);
+
+test.each([
+  ["a timeout", new DOMException("timed out", "TimeoutError")],
+  ["a network error", new TypeError("fetch failed")],
+])("%s is transient and has no status", async (_name, cause) => {
+  const { client } = setUp([cause]);
+  const error = await errorFrom(client.get("/bill/119", anything));
+  expect(error).toMatchObject({
+    name: "CongressApiError",
+    status: null,
+    isTransient: true,
+    cause,
+  });
+  expect(error.message).toContain("/bill/119");
+});
+
+test("a connection lost while the body arrives is transient", async () => {
+  const cause = new TypeError("terminated");
+  const body = new ReadableStream({
+    start: (controller) => controller.error(cause),
+  });
+  const { client } = setUp([new Response(body)]);
+  expect(await errorFrom(client.get("/bill", anything))).toMatchObject({
+    name: "CongressApiError",
+    status: 200,
+    isTransient: true,
+    cause,
+  });
+});
+
+test("a body that does not match the schema names the path and the field", async () => {
+  const { client } = setUp([json({ things: [1], pagination: {} })]);
+  const error = await errorFrom(client.get("/bill/119/hr/1", page));
+  expect(error).toMatchObject({
+    name: "CongressApiError",
+    status: 200,
+    isTransient: false,
+  });
+  expect(error.message).toContain("/bill/119/hr/1");
+  expect(error.message).toContain("things.0");
+});
+
+test("a body that is not JSON is an error that names the path", async () => {
+  const { client } = setUp([new Response("<html>")]);
+  const error = await errorFrom(client.get("/bill/119", anything));
+  expect(error).toMatchObject({ status: 200, isTransient: false });
+  expect(error.message).toContain("/bill/119");
+});
+
+test.each([
+  "https://api.congress.example/v3/bill?offset=250",
+  "http://api.congress.gov/v3/bill?offset=250",
+  "/v3/bill?offset=250",
+])("a next page at %s is refused", async (next) => {
+  const { client, requests } = setUp([
+    json({ things: ["a"], pagination: { next } }),
+  ]);
+  const error = await errorFrom(client.getAll("/bill", page));
+  expect(error).toMatchObject({
+    name: "CongressApiError",
+    isTransient: false,
+  });
+  expect(error.message).toContain("/bill");
+  expect(requests).toHaveLength(1);
+});
+
+test("a redirect is an error, so the key is not sent to another host", async () => {
+  const { client, requests } = setUp([
+    new Response(null, {
+      status: 302,
+      headers: { location: "https://elsewhere.example/" },
+    }),
+  ]);
+  expect(await errorFrom(client.get("/bill", anything))).toMatchObject({
+    status: 302,
+    isTransient: false,
+  });
+  // Without this, the real fetch would follow the redirect itself.
+  expect(requests[0]?.init?.redirect).toBe("manual");
+});

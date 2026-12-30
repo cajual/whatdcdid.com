@@ -1,0 +1,80 @@
+# Congress.gov API
+
+Members and bills come from the Congress.gov API, version 3, at `https://api.congress.gov/v3`. `src/congress/client.ts` sends the requests, and `src/congress/schemas.ts` checks each response and turns it into the values the tables store. Nothing in production calls them yet. The `members` and `bills` sources in [the members and bills plan](../superpowers/plans/2026-12-30-members-and-bills-data.md) will be the first to.
+
+The facts about the API on this page were checked against the live service on 2026-12-30, unless the text says otherwise.
+
+## Endpoints
+
+| Path | What it gives | Schema |
+| --- | --- | --- |
+| `/member/congress/{congress}` | Every member of a Congress, a few fields each | `memberListPage` |
+| `/member/{bioguideId}` | One member, with terms and party history | `memberDetail` |
+| `/bill/{congress}` | Every bill of a Congress, a few fields each | `billListPage` |
+| `/bill/{congress}/{type}/{number}` | One bill, with counts of its actions, cosponsors, and summaries | `billDetail` |
+| `/bill/{congress}/{type}/{number}/actions` | The bill's actions | `billActionsPage` |
+| `/bill/{congress}/{type}/{number}/cosponsors` | The bill's cosponsors | `billCosponsorsPage` |
+| `/bill/{congress}/{type}/{number}/summaries` | The bill's official summaries | `billSummariesPage` |
+
+Lists come in pages. The client asks for 250 results a page and follows the `pagination.next` address until a page has none.
+
+## The key
+
+The key is the environment variable `CONGRESS_API_KEY`, free from [api.congress.gov/sign-up](https://api.congress.gov/sign-up/). It is sent in an `X-Api-Key` header and never as the `api_key` query parameter, so it cannot appear in a URL. The client also refuses a `next` address on any other host and does not follow redirects, because either would send the key to someone else.
+
+`loadIngestEnv` in `src/env.ts` requires the key, and `loadEnv`, which the web server uses, does not. The ingest command still calls `loadEnv`; it changes when the `members` source is added. From then on it has to pass the key to `sanitizeError` as a secret, which removes the key's value from an error wherever it appears.
+
+## Limits
+
+The `x-ratelimit-limit` header gives our key 20,000 requests an hour. The API's documentation says 5,000. Over the limit, the API answers 429 with the code `OVER_RATE_LIMIT`. The public `DEMO_KEY` works but allows ten requests an hour.
+
+Each client is created with a budget, the number of requests it may send. Every request counts, including one that fails. When none are left, the client throws `RequestBudgetExhausted` without sending anything, so a source can stop there and leave the rest for its next run.
+
+Requests are fast: over 368 sent one after another, the median took 0.11 seconds and nine in ten took under 0.6 seconds.
+
+## When a request fails
+
+The client does not retry, because the next scheduled run is the retry. It throws a `CongressApiError` that names the status and the path. Its `isTransient` is true for a 429, a 5xx, a timeout, or a lost connection, which may be gone by the next run. It is false for any other status and for a response that does not match its schema, because those need someone to look at them.
+
+The schemas reject a bill type or a chamber they do not know instead of guessing. They also reject a bill with two sponsors, because the table holds one and dropping the other would be wrong. We have not seen such a bill.
+
+## What the responses do that you might not expect
+
+**Dates**
+
+- `fromDateTime` must look like `2026-12-30T18:00:00Z`. With milliseconds the API answers 400.
+- `fromDateTime` compares exact times, although the bill list shows only a date. It appears to filter on a time later than the `updateDate` a bill shows, by up to about an hour in the bills checked. Asking for changes since an instant therefore also returns some bills stamped before it, and we saw none stamped after it that were missing.
+- A bill's `updateDate` can move when its actions and cosponsors have not changed. Of four bills read twice, 28 minutes apart, two had a newer date and nothing else new in those lists. Nobody has shown that the date moves every time a bill gains an action or a cosponsor.
+
+**Lists**
+
+- Listing bills with the oldest update first skips some. A bill that changes during the scan moves to the end and shifts the later ones up, and one scan of 21,060 bills missed 57 this way. The default order, newest first, can repeat a bill but not skip one.
+- A Congress that has not started answers 200 with an empty list. The 120th did.
+
+**Bills**
+
+- `number` is a string of digits, and `type` is in upper case.
+- A reserved number is a bill number set aside for a party leader, such as H.R. 16 of the 119th Congress. It has a sponsor and an introduced date but no latest action: `latestAction` is `null` in the list and absent from the detail. The detail also has no `actions`, `cosponsors`, `summaries`, or `policyArea`. Asking for those three lists anyway returns 200 with an empty list.
+- The same event can appear twice among a bill's actions, once from the chamber and once from the Library of Congress, with different values of `actionCode`.
+- `recordedVotes` is there only when an action has a roll-call vote. Of the other action fields we store, only `actionTime` and `actionCode` were ever missing in 1,143 actions. Inside `sourceSystem`, the Senate's actions on H.R. 1 have a name and no `code`.
+- A cosponsor who withdraws stays in the list with a `sponsorshipWithdrawnDate`. The `count` leaves them out and `countIncludingWithdrawnCosponsors` includes them. For H.R. 139 the two are 34 and 35.
+- Summary text is HTML. It is stored as received, so a page has to sanitize it before showing it.
+
+**Members**
+
+- A member's detail has one term for each Congress and chamber, so a member who moved from the House to the Senate within a Congress has two terms for it. Terms give years, not dates.
+- `partyHistory` has one entry for each party, in the order the member joined them in the one party change we recorded (Kyrsten Sinema, `S001191`).
+
+## Why not the bulk files
+
+The Government Publishing Office publishes each bill's status as one file, with no key needed. We rejected those files because they lag the API: the file for H.R. 1 was last changed on 2026-05-15, and the API had a summary of the same bill revised on 2026-11-09.
+
+## Recording a fixture
+
+Tests read recorded responses from `test/fixtures/congress/` and never call the API. To record one, put the key in `.env` and run:
+
+```
+npm run fixture -- "/bill/119/hr/139/summaries" bill.119.hr.139.summaries.json
+```
+
+The README in that folder explains how the files are named and what the unusual ones show.

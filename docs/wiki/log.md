@@ -55,3 +55,7 @@ Answered the plan's open questions about the Congress.gov API with a real key an
 ## [2026-12-30] create | Data model
 
 Added the data model page along with the tables for members and bills, and removed the "not written yet" note from the index. The ingest sources that fill the tables are not built yet.
+
+## [2026-12-30] create | Congress.gov API
+
+Added a page for the Congress.gov API along with the client and the response schemas, and copied into it the facts checked for the members and bills plan. The architecture page now points sources to the client. The conventions page no longer says that there are no recorded responses. No source calls the client yet.

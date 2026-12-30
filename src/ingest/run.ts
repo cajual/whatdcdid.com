@@ -10,14 +10,19 @@ const interruptedAfterMs = 60 * 60 * 1000;
 
 // Matches the name, the separator, and the value of a key in a URL (plain or
 // percent-encoded), in JSON, or in a header, with or without quotes around either part.
-// It does not try to cover generic names such as `key=` or `token=`, because the next plan
-// adds the real key to the environment and will redact its literal value.
+// It does not try to cover generic names such as `key=` or `token=`. A caller that knows the
+// real key passes it in `secrets`, which removes it wherever it appears.
 const apiKeyPattern = /(api[_-]?key["'\\]*\s*(?:=|:|%3D)\s*["'\\]*)[^&#\s"]+/gi;
 
-export function sanitizeError(message: string): string {
+export function sanitizeError(text: string, secrets: string[] = []): string {
   // Redact before cutting, so a cut can never leave part of a key unrecognised.
   // NUL is replaced because Postgres text cannot hold it and would reject the run record.
-  return message
+  let redacted = text;
+  for (const secret of secrets) {
+    // Replacing an empty string would insert REDACTED between all characters.
+    if (secret) redacted = redacted.replaceAll(secret, "REDACTED");
+  }
+  return redacted
     .replace(apiKeyPattern, "$1REDACTED")
     .replaceAll("\u0000", "\uFFFD")
     .slice(0, maxErrorLength);

@@ -39,9 +39,10 @@ A missing or invalid `DATABASE_URL` does not stop the server from starting, beca
 3. Use `ctx.fetch` and `ctx.now` instead of the global `fetch` and `new Date()`, so that tests can replace them. `ctx.fetch` also gives up on a request after 30 seconds, whereas the global `fetch` could wait on a feed that never answers and hold the source's lock the whole time.
 4. Use `ctx.since`, the start time of the source's last successful run, to fetch only what changed. It is `null` before the first success.
 5. Upsert by natural key, because a record can be fetched twice.
-6. Throw when a response is not what you expect. The run then fails and none of its data reaches a page.
-7. Return the counts to keep in the run's `summary`, such as `{ bills: 12 }`.
-8. Add the source to the list in `src/ingest/registry.ts`.
+6. For the Congress.gov API, use the client in `src/congress/client.ts` with the schemas beside it, instead of calling `ctx.fetch` yourself. [Congress.gov API](integration-congress-api.md) describes both. No source uses the client yet, and `ctx` does not carry one until the `members` source is built.
+7. Throw when a response is not what you expect. The run then fails and none of its data reaches a page.
+8. Return the counts to keep in the run's `summary`, such as `{ bills: 12 }`.
+9. Add the source to the list in `src/ingest/registry.ts`.
 
 ## Migrations and a running ingest
 
