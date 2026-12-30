@@ -27,3 +27,11 @@ Ryan decided that Claude merges pull requests on Ryan's behalf, including ones t
 ## [2026-12-30] update | Database tests and local database
 
 Described the two test projects, the local Postgres container, and how scripts read `.env` in the conventions page.
+
+## [2026-12-30] create | Architecture
+
+Added the architecture page along with the ingest framework, and noted in the conventions page that `ingest` reads `.env`.
+
+## [2026-12-30] update | Request timeout for sources
+
+Added to the architecture page that sources must use `ctx.fetch`, which gives up on a request after 30 seconds.

@@ -1,0 +1,162 @@
+import { and, desc, eq, lt, sql } from "drizzle-orm";
+import type { Db } from "../db/client";
+import { ingestRuns } from "../db/schema";
+import type { RunResult, RunSummary, Source } from "./types";
+
+export type RunDeps = { db: Db; clock: () => Date; fetch: typeof fetch };
+
+const maxErrorLength = 2000;
+const interruptedAfterMs = 60 * 60 * 1000;
+
+// Matches the name, the separator, and the value of a key in a URL (plain or
+// percent-encoded), in JSON, or in a header, with or without quotes around either part.
+// It does not try to cover generic names such as `key=` or `token=`, because the next plan
+// adds the real key to the environment and will redact its literal value.
+const apiKeyPattern = /(api[_-]?key["'\\]*\s*(?:=|:|%3D)\s*["'\\]*)[^&#\s"]+/gi;
+
+export function sanitizeError(message: string): string {
+  // Redact before cutting, so a cut can never leave part of a key unrecognised.
+  // NUL is replaced because Postgres text cannot hold it and would reject the run record.
+  return message
+    .replace(apiKeyPattern, "$1REDACTED")
+    .replaceAll("\u0000", "\uFFFD")
+    .slice(0, maxErrorLength);
+}
+
+/**
+ * Puts the deepest cause first. Drizzle's own message is the SQL and its parameters, and
+ * the reason Postgres gave is on `cause`. The Postgres error's `detail` is left out because
+ * it holds row data.
+ */
+export function describeError(error: unknown): string {
+  if (!(error instanceof Error)) return String(error);
+  let deepest = error;
+  const seen = new Set([error]);
+  // Stop at a repeated cause, so a cycle cannot loop forever.
+  while (deepest.cause instanceof Error && !seen.has(deepest.cause)) {
+    deepest = deepest.cause;
+    seen.add(deepest);
+  }
+  if (deepest === error) return error.message;
+  // A refused connection can be an AggregateError with an empty message and only a code.
+  const reason =
+    deepest.message ||
+    ("code" in deepest ? String(deepest.code) : deepest.name);
+  return `${reason}: ${error.message}`;
+}
+
+/** Runs one source in one transaction and records the outcome. Never throws. */
+export async function runSource(
+  deps: RunDeps,
+  source: Source,
+): Promise<RunResult> {
+  const { db, clock } = deps;
+  let runId: number | undefined;
+
+  // Writes through `db`, not the source's transaction, so a rollback cannot erase it.
+  async function finish(
+    id: number,
+    outcome: Pick<
+      typeof ingestRuns.$inferInsert,
+      "status" | "error" | "summary"
+    >,
+  ) {
+    await db
+      .update(ingestRuns)
+      .set({ ...outcome, finishedAt: clock() })
+      .where(eq(ingestRuns.id, id));
+  }
+
+  try {
+    const now = clock();
+    const [run] = await db
+      .insert(ingestRuns)
+      .values({ source: source.id, status: "running", startedAt: now })
+      .returning({ id: ingestRuns.id });
+    if (!run) throw new Error("the run record was not created");
+    runId = run.id;
+
+    const summary = await runInTransaction(deps, source, now);
+    if (summary === null) {
+      await finish(run.id, { status: "skipped" });
+      return { source: source.id, status: "skipped" };
+    }
+    await finish(run.id, { status: "succeeded", summary });
+    return { source: source.id, status: "succeeded" };
+  } catch (cause) {
+    const error = sanitizeError(describeError(cause));
+    if (runId !== undefined) {
+      try {
+        await finish(runId, { status: "failed", error });
+      } catch {
+        // This hides every reason the write can fail, most likely an unreachable database.
+        // The caller still gets the first error, and a later run closes the row as
+        // interrupted.
+      }
+    }
+    return { source: source.id, status: "failed", error };
+  }
+}
+
+/** Returns the source's summary, or null if another run of the source holds the lock. */
+function runInTransaction(
+  { db, clock, fetch }: RunDeps,
+  source: Source,
+  now: Date,
+): Promise<RunSummary | null> {
+  return db.transaction(async (tx) => {
+    const [lock] = await tx.execute<{ acquired: boolean }>(
+      sql`select pg_try_advisory_xact_lock(hashtext(${source.id})) as acquired`,
+    );
+    if (!lock?.acquired) return null;
+
+    // A killed process leaves its row at `running`. Holding the lock does not prove that a
+    // row is dead, because a run writes its final status just after its transaction
+    // releases the lock. An hour's margin does, since runs start every 30 minutes. This
+    // goes through `db` so that it stands even if the source then fails.
+    await db
+      .update(ingestRuns)
+      .set({ status: "failed", error: "interrupted", finishedAt: clock() })
+      .where(
+        and(
+          eq(ingestRuns.source, source.id),
+          eq(ingestRuns.status, "running"),
+          lt(
+            ingestRuns.startedAt,
+            new Date(clock().getTime() - interruptedAfterMs),
+          ),
+        ),
+      );
+
+    const [lastSuccess] = await tx
+      .select({ startedAt: ingestRuns.startedAt })
+      .from(ingestRuns)
+      .where(
+        and(
+          eq(ingestRuns.source, source.id),
+          eq(ingestRuns.status, "succeeded"),
+        ),
+      )
+      .orderBy(desc(ingestRuns.startedAt))
+      .limit(1);
+
+    return source.run({
+      tx,
+      now,
+      since: lastSuccess?.startedAt ?? null,
+      fetch,
+    });
+  });
+}
+
+/** Runs the sources one after another. A failure in one does not stop the rest. */
+export async function runAll(
+  deps: RunDeps,
+  sources: Source[],
+): Promise<RunResult[]> {
+  const results: RunResult[] = [];
+  for (const source of sources) {
+    results.push(await runSource(deps, source));
+  }
+  return results;
+}

@@ -17,7 +17,8 @@
     "db:up": "podman compose up -d --wait",
     "db:down": "podman compose down",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "tsx --env-file-if-exists=.env src/db/migrate.ts"
+    "db:migrate": "tsx --env-file-if-exists=.env src/db/migrate.ts",
+    "ingest": "tsx --env-file-if-exists=.env src/ingest/main.ts"
   },
   "dependencies": {
     "@astrojs/node": "11.2.3",

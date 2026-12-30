@@ -1,5 +1,6 @@
 # Wiki index
 
+- [Architecture](architecture.md): the web server and the ingest command, how a source runs and fails, how "last updated" is computed, and how to add a source.
 - [Infrastructure](infrastructure.md): where the repo, domain, DNS, and hosting live and how they connect.
 - [Decision: hosting on Railway](decision-hosting.md): why Railway, and what was rejected.
 - [Conventions](conventions.md): the rules for tests and dependencies, how to run the local database, and why Biome is configured as it is.
@@ -7,4 +8,4 @@
 - [Writing guide](../writing-guide.md): how prose in this repository and on the site is written, and the machine-writing habits to avoid.
 - [Log](log.md): append-only record of changes to this wiki.
 
-Not written yet: architecture, data model. The stack is chosen in the design above; these pages are written as the build produces what they describe.
+Not written yet: data model. The stack is chosen in the design above; this page is written once the build produces the tables it describes.
