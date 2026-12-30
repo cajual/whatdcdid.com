@@ -1,0 +1,35 @@
+# The local development database. Production uses Railway's Postgres service.
+services:
+  db:
+    image: docker.io/library/postgres:18.7
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: whatdcdid
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # From version 18 the image keeps its data in a versioned directory below this one.
+      - db-data:/var/lib/postgresql
+      # Runs once, when the volume is empty.
+      - ./test/db/create-test-database.sql:/docker-entrypoint-initdb.d/create-test-database.sql:ro
+    healthcheck:
+      # The server that runs the init script listens only on a socket, so checking over
+      # TCP keeps the container from being reported healthy before the script has finished.
+      test:
+        [
+          "CMD",
+          "pg_isready",
+          "-h",
+          "127.0.0.1",
+          "-U",
+          "postgres",
+          "-d",
+          "whatdcdid",
+        ]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  db-data:
