@@ -33,4 +33,4 @@ Read `docs/wiki/index.md` before non-trivial work. Update the affected pages, `i
 
 ## Writing
 
-Before writing prose a person will read (site text, documentation, wiki pages, pull request descriptions, commit bodies, review replies), read `docs/writing-guide.md`, and check the draft against its last section. When delegating writing to a subagent, tell it to do the same.
+Before writing prose a person will read (site text, documentation, wiki pages, pull request descriptions, commit bodies, review replies), read `docs/writing-guide.md`, and check the draft against its "Before you hand it over" section. When delegating writing to a subagent, tell it to do the same.

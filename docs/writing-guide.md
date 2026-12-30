@@ -1,6 +1,6 @@
 # Writing guide
 
-This guide is for any agent writing prose in this repository that a person will read: explainers and other site text, documentation, wiki pages, pull request descriptions, commit bodies, and review replies. Read it before you write, and check your draft against the last section before you hand it over.
+This guide is for any agent writing prose in this repository that a person will read: explainers and other site text, documentation, wiki pages, pull request descriptions, commit bodies, and review replies. Read it before you write, and check your draft against the section "Before you hand it over".
 
 It exists because machine-written prose fails in four recognisable ways. It reaches for stock phrases and stock shapes. It is stiff. It says in forty words what needs fifteen. Or it goes the other way and breaks into fragments, bullets, and shorthand that only the writer can follow. Each of these makes a reader work harder or trust the text less, and this site depends on being both easy to read and trusted.
 
@@ -117,7 +117,7 @@ The first version says nothing a reader could repeat to someone else. The second
 
 **Fractured.** A status note:
 
-> Ingest: Senate XML → parsed OK. LIS→bioguide map missing 2 (new members?). Blocked on that; votes skipped for now. Next: fallback?
+> Ingest: Senate XML → parsed OK. LIS→bioguide map missing 2 (new members?). Not skipping their votes (totals would be wrong) → run fails until IDs added. Mapping source?
 
 Rewritten:
 
@@ -125,11 +125,13 @@ Rewritten:
 
 **Stiff and padded.** A pull request description:
 
-> This pull request serves to implement functionality that facilitates the derivation of bill status. It is important to note that in the event that the status cannot be determined, the system will utilize the latest action text in order to ensure accuracy.
+> This pull request serves to implement functionality that facilitates the derivation of bill status. It is important to note that in the event that the status cannot be determined, the system will utilize the latest action text as worded by Congress.gov in order to ensure that a guessed status is never displayed.
 
 Rewritten:
 
 > Derives each bill's stage from its list of actions. When the actions do not match any known stage, the page shows the latest action as Congress.gov words it, so we never display a guessed stage.
+
+The rewrites change the wording and nothing else. Each one states the same facts as its original.
 
 ## Before you hand it over
 
