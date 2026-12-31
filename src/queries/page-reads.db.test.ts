@@ -319,6 +319,7 @@ const addVote = (
   number: number,
   cast: "yea" | "nay",
   chamber: "house" | "senate" = "house",
+  bioguideId = "M1",
 ) =>
   db.transaction((tx) =>
     storeVote(tx, {
@@ -339,8 +340,8 @@ const addVote = (
       listStamp: "x",
       positions: [
         {
-          bioguideId: "M1",
-          name: "Pat M1",
+          bioguideId,
+          name: `Pat ${bioguideId}`,
           party: "D",
           state: "OK",
           cast,
@@ -436,4 +437,21 @@ test("so are those on a member's page, with no more reads than without them", as
     sources: ["Congress.gov", "Senate.gov"],
     senateBehind: { since: null },
   });
+});
+
+test("a member without votes in a new Congress takes one more read, for those in the one before", async () => {
+  await addMembers();
+  await addMember(db, "M9", {
+    terms: [
+      { chamber: "house" },
+      { chamber: "house", congress: 120, startYear: 2027 },
+    ],
+  });
+  await addVote(1, "yea", "house", "M9");
+  const expected = await memberPage(db, "M9", 1, before);
+  const changes = commitAfterEachRead(ingestVotes);
+  const page = await memberPage(db, "M9", 1, before);
+  expect(changes()).toBe(11);
+  expect(page).toEqual(expected);
+  expect(page?.votes).toMatchObject({ congress: 120, total: 0, earlier: 119 });
 });

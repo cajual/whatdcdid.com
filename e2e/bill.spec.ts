@@ -97,7 +97,7 @@ for (const width of [1280, 390]) {
     await page.goto("/bills/119/hr/90105");
     const votes = section(page, "Roll-call votes");
     await expect(votes).toContainText(
-      `${recordedPositions} Voice votes are in the history below.`,
+      `${recordedPositions} Any voice votes are in the history below.`,
     );
     const rows = votes.getByRole("listitem");
     await expect(rows).toHaveText([

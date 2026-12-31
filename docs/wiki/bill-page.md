@@ -17,7 +17,7 @@
 | What it does | The newest summary by the Congressional Research Service (CRS) | There is no summary, or it has no text once it is sanitized. If the page cannot show it faithfully, the section says so. |
 | Sponsor | The name, title, party, and seat that are known | Congress.gov gives no sponsor, or the detail is not loaded |
 | Cosponsors | The count, the party split, and the names | The detail is not loaded, because we then do not know whether there are any |
-| Roll-call votes | Every stored vote that names the bill, oldest first, whatever its kind | No stored vote names it |
+| Roll-call votes | The stored votes that name the bill, oldest first and at most ten, whatever their kind | No stored vote names it |
 | History | Every stored action, newest first | There are no actions |
 | Sources | The bill on Congress.gov | Never |
 
@@ -25,7 +25,7 @@
 
 The votes on the page are not from the last full load, because the `votes` source loads them on its own. The note says so when the page has any.
 
-**Roll-call votes** come before the history because they tell how each member voted, and the history does not. The rows are those of [the list of votes](votes-pages.md#the-list) without the bill's number and title, which every row would repeat. A House vote on an amendment shows the amendment's number instead, since the question is the same for all of them. The sentence about voice votes "in the history below" is left out while the page has no history. All the votes are shown: H.R. 1 has the most, 47. The foot names Senate.gov only if a Senate vote is among them.
+**Roll-call votes** come before the history because they tell how each member voted, and the history does not. The rows are those of [the list of votes](votes-pages.md#the-list) without the bill's number and title, which every row would repeat. A House vote on an amendment shows the amendment's number instead, since the question is the same for all of them. The sentence about voice votes "in the history below" is left out while the page has no history. A bill with more than ten votes shows ten, because H.R. 1 has 47 and its history would start far down the page. `billVotesShown` takes the votes to pass the bill and to override a veto first, and fills up with the newest others. A line says so, and a link leads to all of them on `/votes`. On 2026-12-31 this applied to 17 bills, and each had a vote to pass it. The foot names Senate.gov if any vote on the bill was in the Senate, also one that is not shown.
 
 **A reserved number that has just been used** has a latest action from the list but no stored actions, and its stored stage is `introduced`. Nothing was introduced at the last full load, so the page says "No actions recorded as of the last full load". The bills list, the stage chart, and the stage filter say the same, because `displayStage` reads whether the last full load held any actions. If no update is waiting and there are still no stored actions, all of them say "No stage determined"; see [Data model](data-model.md#how-the-ingest-decides-what-to-fetch).
 

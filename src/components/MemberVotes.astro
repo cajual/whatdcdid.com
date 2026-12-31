@@ -8,14 +8,20 @@ import VoteRows from "./VoteRows.astro";
 // How a member voted, on their own page. The numbers are not turned into a share or set beside
 // those of others, because the record does not say why a vote was missed.
 
-type Props = { bioguideId: string; name: string; votes: MemberVotes };
+type Props = {
+  bioguideId: string;
+  name: string;
+  votes: MemberVotes;
+  /** For someone who may vote on some questions only. */
+  isDelegate: boolean;
+};
 
-const { bioguideId, name, votes } = Astro.props;
-const { congress, total, notVoting, items } = votes;
+const { bioguideId, name, votes, isDelegate } = Astro.props;
+const { congress, total, notVoting, items, earlier } = votes;
 const congressName = `the ${ordinal(congress)} Congress`;
 
 const numbers = [
-  { label: "Roll-call votes while in office", value: total },
+  { label: "Roll-call votes that list this member", value: total },
   { label: "Voted", value: total - notVoting },
   { label: "Did not vote", value: notVoting },
 ];
@@ -25,7 +31,14 @@ const numbers = [
   <h2>Votes</h2>
   {
     total === 0 ? (
-      <p>This site has no roll-call votes recorded for {name} in {congressName}.</p>
+      <div>
+        <p>This site has no roll-call votes recorded for {name} in {congressName}.</p>
+        {earlier !== null && (
+          <p>
+            <a href={votesPath({ congress: earlier, member: bioguideId })}>See {name}'s votes in the {ordinal(earlier)} Congress</a>
+          </p>
+        )}
+      </div>
     ) : (
       <div>
         <dl class="card">
@@ -38,6 +51,11 @@ const numbers = [
             </>
           ))}
         </dl>
+        {isDelegate && (
+          <p class="note">
+            Delegates and the Resident Commissioner may vote on some questions only, such as amendments, so the House's record lists them in fewer votes.
+          </p>
+        )}
         <p class="note">
           These numbers are for {congressName}. <a href="/methodology#votes">How votes are recorded</a>
         </p>

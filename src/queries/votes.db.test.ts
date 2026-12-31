@@ -246,7 +246,18 @@ describe("the list", () => {
         isBehind: true,
       };
       expect(await freshness()).toEqual(both);
-      expect(await freshness({ kind: "cloture" })).toEqual(both);
+      expect(await freshness({ kind: "passage" })).toEqual(both);
+      // Only the Senate holds these.
+      for (const kind of ["cloture", "nomination"]) {
+        expect(await freshness({ kind }), kind).toEqual({
+          sources: ["Senate.gov"],
+          isBehind: true,
+        });
+      }
+      expect(await freshness({ kind: "cloture", chamber: "house" })).toEqual({
+        sources: ["Congress.gov"],
+        isBehind: false,
+      });
       expect(await freshness({ chamber: "senate" })).toEqual({
         sources: ["Senate.gov"],
         isBehind: true,
@@ -255,6 +266,37 @@ describe("the list", () => {
         sources: ["Congress.gov"],
         isBehind: false,
       });
+    });
+
+    test("go by the chambers in which the member has votes, whatever else limits the list", async () => {
+      await run("votes", { senateStoppedBy: "fault" });
+      const of = (bioguideId: string) => ({
+        positions: [position("A One", "R", "yea", { bioguideId })],
+        bill: null,
+      });
+      await addVote(1, of("H000001"));
+      await addVote(2, { ...cloture, ...of("S000001") });
+      await addVote(3, of("B000001"));
+      await addVote(4, { ...cloture, ...of("B000001") });
+      // A vote of another Congress says nothing about this list.
+      await addVote(5, { ...cloture, ...of("H000001"), congress: 118 });
+      const house = { sources: ["Congress.gov"], isBehind: false };
+      const senate = { sources: ["Senate.gov"], isBehind: true };
+      const both = { sources: ["Congress.gov", "Senate.gov"], isBehind: true };
+      expect(await freshness({ member: "H000001" })).toEqual(house);
+      expect(await freshness({ member: "H000001", outcome: "failed" })).toEqual(
+        house,
+      );
+      expect(await freshness({ member: "S000001" })).toEqual(senate);
+      expect(await freshness({ member: "B000001" })).toEqual(both);
+      expect(await freshness({ member: "B000001", kind: "cloture" })).toEqual(
+        senate,
+      );
+      expect(await freshness({ member: "B000001", chamber: "house" })).toEqual(
+        house,
+      );
+      // Nothing says which chamber is missing the votes of someone in none.
+      expect(await freshness({ member: "N000001" })).toEqual(both);
     });
 
     test("name Congress.gov for a bill only when a row shows its title", async () => {
@@ -486,6 +528,19 @@ describe("a member's votes", () => {
       notVoting: 0,
       chambers: [],
       items: [],
+      earlier: null,
     });
+  });
+
+  test("without any in the 120th Congress, the 119th is named if they have some there", async () => {
+    await addVote(1, { positions: castOf("not-voting") });
+    await addVote(2, { congress: 118, positions: castOf("yea") });
+    const earlier = async (member: string, congress: number) =>
+      (await memberVotes(db, member, congress)).earlier;
+    expect(await earlier("A000001", 120)).toBe(119);
+    expect(await earlier("C000003", 120)).toBeNull();
+    // Not asked for beside votes, and the site does not cover the 118th.
+    expect(await earlier("A000001", 119)).toBeNull();
+    expect(await earlier("C000003", 119)).toBeNull();
   });
 });

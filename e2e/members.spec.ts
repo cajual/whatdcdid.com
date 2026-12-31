@@ -334,15 +334,15 @@ for (const width of [1280, 390]) {
     await page.goto("/members/A000371");
     const votes = section(page, "Votes");
     await expect(votes.locator("dl")).toHaveText(
-      /^\s*Roll-call votes while in office\s+5\s+Voted\s+4\s+Did not vote\s+1\s*$/,
+      /^\s*Roll-call votes that list this member\s+5\s+Voted\s+4\s+Did not vote\s+1\s*$/,
     );
     const rows = votes.getByRole("listitem");
     await expect(rows).toHaveText([
       /^\s*December 10, 2026\s+House\s+The House passed H\.R\. 90103\s.*\sDid not vote\s*$/s,
-      /On Agreeing to the Amendment\s.*\sYes\s*$/s,
-      /On Motion to Suspend the Rules and Pass\s.*\sNo\s*$/s,
-      /Election of the Speaker\s+Jeffries\s*$/,
-      /Call of the House\s+Present\s*$/,
+      /On Agreeing to the Amendment\s.*\sVoted yes\s*$/s,
+      /On Motion to Suspend the Rules and Pass\s.*\sVoted no\s*$/s,
+      /Election of the Speaker\s+Voted for Jeffries\s*$/,
+      /Call of the House\s+Voted present\s*$/,
     ]);
     expect(await sidewaysScroll(page)).toBe(0);
     // Every vote here was in the House.
@@ -356,8 +356,8 @@ for (const width of [1280, 390]) {
       .getByRole("list", { name: "Votes" })
       .getByRole("listitem");
     await expect(listed).toHaveCount(5);
-    await expect(listed.first()).toContainText("This member: Did not vote");
-    await expect(listed.nth(1)).toContainText("This member: Yes");
+    await expect(listed.first()).toContainText("Did not vote");
+    await expect(listed.nth(1)).toContainText("Voted yes");
     expect(await sidewaysScroll(page)).toBe(0);
   });
 }
@@ -365,7 +365,7 @@ for (const width of [1280, 390]) {
 test("a senator's page names the Senate as a source", async ({ page }) => {
   await page.goto("/members/H001082");
   await expect(section(page, "Votes").locator("dl")).toHaveText(
-    /in office\s+4\s+Voted\s+4\s+Did not vote\s+0\s*$/,
+    /list this member\s+4\s+Voted\s+4\s+Did not vote\s+0\s*$/,
   );
   await expect(page.getByRole("contentinfo")).toContainText(
     "Sources: Congress.gov, Senate.gov",

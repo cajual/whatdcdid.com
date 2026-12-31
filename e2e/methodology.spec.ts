@@ -54,6 +54,7 @@ test("it has a section for votes, which defines every kind and every cast", asyn
   for (const label of [
     ...Object.values(voteKindLabels),
     ...Object.values(castLabels),
+    "The House's record lists a member only in the votes they took part in or could have",
   ]) {
     await expect(votes, label).toContainText(label);
   }

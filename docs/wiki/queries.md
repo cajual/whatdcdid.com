@@ -107,7 +107,7 @@ The votes on the pages of a bill and a member were measured the same way:
 | `memberPage`, A000055 with 745 votes | 2.7 ms | 7.0 ms |
 | `memberPage`, S000033 with 999 votes | 2.5 ms | 5.4 ms |
 
-Each page makes one query more than before: 6 for a bill, or 9 if anyone is named on it, and 10 for a member. `page-reads.db.test.ts` holds these numbers. `memberVotes` gets the rows and the counts from one query, with window functions that count before the limit applies. `votesFreshness` is one query as well. No new index is needed.
+Each page makes one query more than before: 6 for a bill, or 9 if anyone is named on it, and 10 for a member. A member without votes in a new Congress takes one more, 11, for the link to those in the one before. `/votes` with `member` and no chamber also makes one more, for the chambers of that member, and took 5.2 ms for a member of the House and 4.4 ms for one of the Senate. `page-reads.db.test.ts` holds these numbers. `memberVotes` gets the rows and the counts from one query, with window functions that count before the limit applies. `votesFreshness` is one query as well. No new index is needed.
 
 The two cards on votes add one query to `homePage`, which now makes 12 instead of 11. `voteDays` gets the votes of both windows by Congress, day, and chamber from the 153 rows of 60 days, in 0.5 ms. It adds up the totals stored on each vote, so it does not read the positions, of which there are about 426,000. The time of the last update is still one query. We measured `homePage` before and after on the same database, as the median of twenty calls after a first one:
 

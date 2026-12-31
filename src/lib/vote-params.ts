@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { startedCongresses } from "../congress/congresses";
 import { type Chamber, chambers, voteKinds, voteOutcomes } from "../db/schema";
 import { isDate, isMemberId } from "../queries/bounds";
 import { congressNumber, parseBillParams, wholeNumber } from "./bill-params";
@@ -49,13 +50,14 @@ function parseBill(value: string | null) {
 
 /**
  * The Congress whose votes a list shows. A link to the votes on a bill can leave it out,
- * because the bill says which one it is.
+ * because the bill says which one it is. A value that names no Congress counts as left out.
  */
 export function congressOfVotes(params: URLSearchParams, now: Date): number {
+  const named = params.get("congress");
   const bill = parseBill(params.get("bill"));
-  return congressFromParam(
-    params.get("congress") ?? (bill ? String(bill.congress) : null),
-    now,
+  return (
+    startedCongresses(now).find((congress) => String(congress) === named) ??
+    congressFromParam(bill ? String(bill.congress) : null, now)
   );
 }
 

@@ -205,7 +205,7 @@ const stageMeanings: Record<BillStage, string> = {
         The site puts each vote in one of nine kinds by fixed rules, which go by the words of the question. Where those are not enough, the rules also use three other parts of the record: the House's own type of vote, which marks an attendance call; the Senate's title for a vote, which can say that it was on a motion to accept the House's changes; and whether an amendment is named. A vote that the rules do not cover is listed under “{voteKindLabels.other}”. The outcome comes from the words of the recorded result. The page of a vote shows that result as recorded.
       </p>
       <p>
-        “{castLabels.yea}” stands for Yea, Aye, or Guilty in the record, and “{castLabels.nay}” for Nay, No, or Not Guilty. “{castLabels.present}” means that the member was recorded as present without voting yes or no. “{castLabels["not-voting"]}” means that the record lists the member as not voting. It does not say why. In an election the members are listed under the name each of them gave.
+        “{castLabels.yea}” stands for Yea, Aye, or Guilty in the record, and “{castLabels.nay}” for Nay, No, or Not Guilty. “{castLabels.present}” means that the member was recorded as present without voting yes or no. “{castLabels["not-voting"]}” means that the record lists the member as not voting. It does not say why. The House's record lists a member only in the votes they took part in or could have, and the Speaker, who by custom votes seldom, is not listed in the others. In an election the members are listed under the name each of them gave.
       </p>
       <p>
         The numbers are counted from the list of names, so they always match it. A vote of the vice president, who can break a tie in the Senate, is not among them and is shown separately. The party and the state are those in the record of the vote, so a member who changes party later keeps the old one here.
@@ -302,7 +302,7 @@ const stageMeanings: Record<BillStage, string> = {
         </div>
         <div>
           <dt>A member's votes</dt>{" "}
-          <dd>On a member's page, the roll-call votes of the newest Congress on this site in which the member has a term. “Roll-call votes while in office” are those whose record lists the member, in either chamber. “Voted” counts the ones in which the member voted yes or no, was recorded as present, or named a person in an election. “{castLabels["not-voting"]}” counts the rest. The site does not turn these numbers into a share or a ranking, because the record does not say why a member missed a vote.</dd>
+          <dd>On a member's page, the roll-call votes of the newest Congress on this site in which the member has a term. “Roll-call votes that list this member” are those whose record lists the member, in either chamber. “Voted” counts the ones in which the member voted yes or no, was recorded as present, or named a person in an election. Attendance calls are included. “{castLabels["not-voting"]}” counts the rest. The site does not turn these numbers into a share or a ranking, because the record does not say why a member missed a vote.</dd>
         </div>
         <div>
           <dt>Members of a chamber</dt>{" "}

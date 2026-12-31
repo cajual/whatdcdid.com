@@ -413,3 +413,7 @@ The votes pages have the new label "Vote to pass", the sentence for a vote on se
 ## [2026-12-31] update | Votes on the home page
 
 The home page has what the cards "Roll-call votes" and "Members voting" count, why the share is worked out from sums, and why its line has gaps. Its footer now covers votes too. Queries for pages has the new number of queries and the times before and after, and the methodology page has an entry for each card.
+
+## [2026-12-31] fix | Votes on the pages of bills and members
+
+The bill page says which ten votes it shows when there are more. The members pages have the new label "Roll-call votes that list this member" and why the old one was wrong, the line for Delegates and the Resident Commissioner, and the link to the votes of the Congress before. The votes pages say how a member's cast is worded, which chambers the foot goes by for a member or a kind, and which Congress a list for a bill shows. The methodology page says whom the House's record lists.

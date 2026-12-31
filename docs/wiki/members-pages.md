@@ -32,7 +32,7 @@ An ID that does not match `memberIdPattern` gets a 404 before the database is re
 | Status | "As of the 119th Congress" when the seat is from a Congress other than the current one, and whether the member serves now | Neither is known or needed |
 | Loading note | That the details, or an update to them, are waiting to be loaded | The details are current |
 | Bills and resolutions | How many they sponsored and cosponsored, and what the counts cover | Never |
-| Votes | Three numbers, the 20 newest votes with what the member cast, and a link to all of them | Never. If no stored vote lists the member, one line says so |
+| Votes | Three numbers, the 20 newest votes with what the member cast, and a link to all of them | Never. If no stored vote lists the member, one line says so, with a link to their votes in the Congress before if there are any |
 | Terms | The terms in the Congresses the site covers | There are none |
 | Party history | Each entry with its first year | There are fewer than two entries |
 | Sponsored bills and resolutions | The rows of the bills list, each with its Congress, because a label such as H.R. 1 repeats in every Congress | Never |
@@ -42,12 +42,12 @@ An ID that does not match `memberIdPattern` gets a 404 before the database is re
 
 **What the counts cover.** They start with the 119th Congress, so the page says so. Otherwise a member with decades in Congress would seem to have sponsored a handful of bills. A bill has no sponsor or cosponsors until its detail is loaded, so while any bill is not loaded the page says how many the counts leave out. A loaded bill with an update waiting is counted with the sponsor and cosponsors of its last full load, and the page gives the number of those too. Both numbers cover every bill, because nothing says which of the bills that are not loaded are the member's.
 
-**The votes** are those of the newest Congress in which the member has a term, the same one the seat in the heading is from, or of the current one if no term is stored. When a new Congress starts, a returning member's page therefore says that there are no votes until the first one is loaded.
+**The votes** are those of the newest Congress in which the member has a term, the same one the seat in the heading is from, or of the current one if no term is stored. When a new Congress starts, a returning member's page therefore says that there are no votes until the first one is loaded. It then links to their votes in the Congress before, if the site covers it and has any. That takes one more query, `chambersOfMember`, which runs only for a member without votes when there is such a Congress.
 
-- "Roll-call votes while in office" counts the votes whose record lists the member, in either chamber. Someone who moved from the House to the Senate has votes in both. A vote held before they arrived or after they left does not list them.
+- "Roll-call votes that list this member" counts exactly that, in either chamber. It does not say "while in office", because the House's record leaves out members who could not or did not take part: on 2026-12-31 it listed Delegates and the Resident Commissioner in 85 of its 745 votes, and the Speaker in 581. A line on the pages of Delegates and the Resident Commissioner says why their number is low. There is none for the Speaker, because nothing we store says who that is. Someone who moved from the House to the Senate has votes in both. A vote held before they arrived or after they left does not list them.
 - "Voted" is everything but "Did not vote". It includes "Present", answers to an attendance call, and the name given in an election of the Speaker, which is stored as the cast `other`.
 - There is no share, ranking, or comparison, because the record does not say why a vote was missed.
-- A row shows the member's cast in place of the vote's result. The line on what the vote was about stays, because without it most rows of a senator would read alike.
+- A row shows the member's cast in place of the vote's result, in words such as "Voted no", so that it cannot be read as the result. The line on what the vote was about stays, because without it most rows of a senator would read alike.
 
 The foot names Senate.gov only if one of the counted votes was in the Senate.
 

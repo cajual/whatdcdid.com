@@ -50,7 +50,7 @@ for (const width of [1280, 390]) {
         "H.Amdt. 90001, H.R. 90105",
       );
       await expect(page.locator("#list")).toContainText(
-        "Titles of bills are the ones on Congress.gov. For other Senate votes, the text is the Senate's own title.",
+        "Titles of bills are the ones on Congress.gov. Where a Senate vote shows other text, it is the Senate's own title.",
       );
       // Its bill is not stored, so the number is no link.
       await expect(rows(page).nth(4)).toContainText("H.R. 90999");
@@ -323,4 +323,20 @@ test("at 1280 pixels the links are on one row beside the name", async ({
   expect(new Set(tops).size).toBe(1);
   const name = await page.locator("header .name").boundingBox();
   expect(tops[0]).toBeLessThan((name?.y ?? 0) + (name?.height ?? 0));
+});
+
+test("the foot names only the source of the chamber that a member or a kind belongs to", async ({
+  page,
+}) => {
+  for (const [query, sources] of [
+    ["member=A000371", "Source: Congress.gov"],
+    ["chamber=senate&kind=cloture", "Source: Senate.gov"],
+    ["kind=nomination", "Source: Senate.gov"],
+    ["kind=passage", "Sources: Congress.gov, Senate.gov"],
+  ]) {
+    await page.goto(`/votes?${query}`);
+    await expect(page.getByRole("contentinfo"), query).toContainText(
+      sources ?? "",
+    );
+  }
 });

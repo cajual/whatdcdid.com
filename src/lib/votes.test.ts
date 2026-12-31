@@ -7,8 +7,9 @@ import {
 } from "../db/schema";
 import { letterLabel, partyOfLetter } from "./parties";
 import {
+  billVotesShown,
   castGroups,
-  castLabel,
+  castSentence,
   excerpt,
   kindSentence,
   limitsOf,
@@ -118,7 +119,7 @@ describe("the line on what a vote was about", () => {
     const billTitles = "Titles of bills are the ones on Congress.gov.";
     expect(titlesNote([vote])).toBe(billTitles);
     expect(titlesNote([vote, own])).toBe(
-      `${billTitles} For other Senate votes, the text is the Senate's own title.`,
+      `${billTitles} Where a Senate vote shows other text, it is the Senate's own title.`,
     );
     expect(titlesNote([own])).toBe(
       "The text under a Senate vote is the Senate's own title for it.",
@@ -151,14 +152,44 @@ test("an outcome has its word, and a result that is neither keeps the source's",
   ).toBeNull();
 });
 
-test("a cast has its label, and another cast the source's words", () => {
-  expect(votePositions.map((cast) => castLabel(cast, "Jeffries"))).toEqual([
-    "Yes",
-    "No",
-    "Present",
+test("what one member cast cannot be read as the outcome of the vote", () => {
+  expect(votePositions.map((cast) => castSentence(cast, "Jeffries"))).toEqual([
+    "Voted yes",
+    "Voted no",
+    "Voted present",
     "Did not vote",
-    "Jeffries",
+    "Voted for Jeffries",
   ]);
+});
+
+describe("the votes that a bill's page shows", () => {
+  /** One vote for each letter, oldest first: a passage, a veto override, or something else. */
+  const votesOf = (letters: string) =>
+    [...letters].map((letter, index) => ({
+      number: index + 1,
+      kind:
+        ({ p: "passage", v: "veto-override" } as const)[letter] ??
+        ("procedural" as const),
+    }));
+  const shown = (letters: string) =>
+    billVotesShown(votesOf(letters)).map(({ number }) => number);
+
+  test("are all of them up to ten", () => {
+    expect(shown("")).toEqual([]);
+    expect(shown("p.........")).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  });
+
+  test("are then those to pass it and the newest others, in the order of their dates", () => {
+    expect(shown("...........")).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    expect(shown("p...v.........")).toEqual([
+      1, 5, 7, 8, 9, 10, 11, 12, 13, 14,
+    ]);
+    expect(shown("..........p.")).toEqual([3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  });
+
+  test("are the oldest of more than ten votes to pass it", () => {
+    expect(shown(".pppppppppppp.")).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+  });
 });
 
 test.each([

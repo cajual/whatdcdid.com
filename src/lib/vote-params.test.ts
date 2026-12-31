@@ -77,6 +77,13 @@ test("a list of votes on a bill is of the bill's Congress unless the address nam
   expect(congressOf("bill=119-hr-1")).toBe(119);
   expect(congressOf("bill=119-hr-1&congress=120")).toBe(120);
   expect(congressOf("bill=119-hr")).toBe(120);
+  // Neither names a Congress that the site has.
+  for (const congress of ["", "x", "118", "121"]) {
+    expect(congressOf(`bill=119-hr-1&congress=${congress}`), congress).toBe(
+      119,
+    );
+  }
+  expect(congressOf("congress=x")).toBe(120);
   expect(congressOf("congress=119")).toBe(119);
   expect(congressOf("")).toBe(120);
   // The 120th has not begun.

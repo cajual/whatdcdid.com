@@ -7,6 +7,7 @@ import { stageLabel, stageSteps } from "../lib/stages";
 import ActionText from "./ActionText.astro";
 import BillRows from "./BillRows.astro";
 import BillsListing from "./BillsListing.astro";
+import BillVotes from "./BillVotes.astro";
 import CongressColumn from "./CongressColumn.astro";
 import CongressSwitch from "./CongressSwitch.astro";
 import HomeActivity from "./HomeActivity.astro";
@@ -640,6 +641,7 @@ const noVotes = {
   notVoting: 0,
   chambers: [],
   items: [],
+  earlier: null,
 };
 
 function renderProfile(
@@ -1656,9 +1658,9 @@ test("a row in the list of one member's votes also says what the member cast", a
   ]);
   const result = "Passed Vote to pass 3 yes, 1 no";
   expect(stepsIn(html).map(({ text }) => text.split("A title ")[1])).toEqual([
-    `${result} This member: Yes`,
-    `${result} This member: Did not vote`,
-    `${result} This member: Emmer`,
+    `${result} Voted yes`,
+    `${result} Did not vote`,
+    `${result} Voted for Emmer`,
     result,
   ]);
 });
@@ -1670,7 +1672,7 @@ test("on a member's page a row has the member's cast in place of the result", as
     show: "cast",
   });
   expect(textOf(html)).toBe(
-    "February 24, 2026 House The House passed H.R. 5 H.R. 5 A title No",
+    "February 24, 2026 House The House passed H.R. 5 H.R. 5 A title Voted no",
   );
   expect(html).not.toContain("<svg");
 });
@@ -1712,7 +1714,7 @@ test("a member's page gives the three numbers, the newest votes, and a link to t
   });
   const text = textOf(html);
   expect(text).toContain(
-    "Votes Roll-call votes while in office 1,200 Voted 1,166 Did not vote 34 These numbers are for the 119th Congress.",
+    "Votes Roll-call votes that list this member 1,200 Voted 1,166 Did not vote 34 These numbers are for the 119th Congress.",
   );
   expect(text).toContain(
     `The 2 newest of these votes, each with how ${houseMember.name} voted. Titles of bills are the ones on Congress.gov.`,
@@ -1732,6 +1734,90 @@ test("a member in no stored vote gets one line and no numbers", async () => {
     `Votes This site has no roll-call votes recorded for ${houseMember.name} in the 119th Congress. Sponsored bills`,
   );
   expect(html).not.toContain("/votes?");
+});
+
+test("a member in no vote of a new Congress gets a link to those of the one before", async () => {
+  const html = await renderProfile({}, inThe120th, {
+    votes: { ...noVotes, congress: 120, earlier: 119 },
+  });
+  const link = `See ${houseMember.name}'s votes in the 119th Congress`;
+  expect(textOf(html)).toContain(
+    `This site has no roll-call votes recorded for ${houseMember.name} in the 120th Congress. ${link}`,
+  );
+  expect(linksIn(html)).toContainEqual(
+    expect.objectContaining({
+      href: `/votes?congress=119&member=${houseMember.bioguideId}`,
+      text: link,
+    }),
+  );
+});
+
+test.each([
+  ["Delegate", 119, true],
+  ["Resident Commissioner", 119, true],
+  ["Representative", 119, false],
+  // An earlier term says nothing about the votes shown.
+  ["Delegate", 118, false],
+])(
+  "under the votes of a %s of Congress %i, the note on fewer votes is shown: %s",
+  async (title, congress, isShown) => {
+    const [term] = profile.terms;
+    const terms = [
+      { ...term, congress, title },
+      ...(congress === 119 ? [] : [term]),
+    ];
+    const html = await renderProfile({ terms }, inThe119th, {
+      votes: {
+        ...noVotes,
+        total: 85,
+        chambers: ["house"],
+        items: [castRow("yea", "Aye")],
+      },
+    });
+    expect(
+      textOf(html).includes(
+        "Delegates and the Resident Commissioner may vote on some questions only, such as amendments, so the House's record lists them in fewer votes.",
+      ),
+    ).toBe(isShown);
+  },
+);
+
+describe("the votes on a bill's page", () => {
+  const recorded = "Votes in which each member's position was recorded.";
+  const which = "Showing the votes to pass it and the most recent others.";
+  const votesOn = (count: number, hasHistory = false) =>
+    render(BillVotes, {
+      bill: { congress: 119, type: "hr", number: 5 },
+      votes: Array.from({ length: count }, (_, index) => ({
+        ...voteRow,
+        number: index + 1,
+        kind: index === 0 ? "passage" : "procedural",
+      })),
+      hasHistory,
+    });
+
+  test("up to ten are all shown, without a link to more", async () => {
+    const html = await votesOn(10);
+    expect(stepsIn(html)).toHaveLength(10);
+    expect(textOf(html)).toMatch(
+      new RegExp(`^Roll-call votes ${recorded} February`),
+    );
+    expect(html).not.toContain("/votes?");
+  });
+
+  test("of more, ten are shown, with a line on which and a link to all", async () => {
+    const html = await votesOn(47, true);
+    const steps = stepsIn(html);
+    expect(steps).toHaveLength(10);
+    expect(steps[0]?.text).toContain("The House passed H.R. 5");
+    expect(textOf(html)).toContain(
+      `${recorded} ${which} Any voice votes are in the history below. `,
+    );
+    expect(linksIn(html).at(-1)).toMatchObject({
+      href: "/votes?congress=119&bill=119-hr-5",
+      text: "All 47 roll-call votes on H.R. 5",
+    });
+  });
 });
 
 const castGroup = (key: string, label: string, counts: number[]) => ({

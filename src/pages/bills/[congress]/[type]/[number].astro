@@ -1,12 +1,12 @@
 ---
 import ActionText from "../../../../components/ActionText.astro";
+import BillVotes from "../../../../components/BillVotes.astro";
 import MemberDetailNote from "../../../../components/MemberDetailNote.astro";
 import MemberName from "../../../../components/MemberName.astro";
 import PartySplit from "../../../../components/PartySplit.astro";
 import PendingNote from "../../../../components/PendingNote.astro";
 import Sources from "../../../../components/Sources.astro";
 import StageTracker from "../../../../components/StageTracker.astro";
-import VoteRows from "../../../../components/VoteRows.astro";
 import { isConstitutionalAmendment } from "../../../../congress/bill-stage";
 import { db } from "../../../../db/instance";
 import Base from "../../../../layouts/Base.astro";
@@ -25,7 +25,6 @@ import {
   stageSteps,
   whatHappened,
 } from "../../../../lib/stages";
-import { titlesNote } from "../../../../lib/votes";
 import { billPage } from "../../../../queries/bills";
 
 // What each section shows, and when it is left out, is in docs/wiki/bill-page.md.
@@ -219,17 +218,7 @@ const partyCounts = [...parties].map(([party, { length }]) => ({
     <div>
       {
         votes.length > 0 && (
-          <section>
-            <h2>Roll-call votes</h2>
-            <div>
-              <p class="note">
-                Votes in which each member's position was recorded.
-                {bill.actions.length > 0 && " Voice votes are in the history below."}{" "}
-                {titlesNote(votes, { onBillPage: true })}
-              </p>
-              <VoteRows votes={votes} label="Roll-call votes" onBillPage />
-            </div>
-          </section>
+          <BillVotes bill={bill} votes={votes} hasHistory={bill.actions.length > 0} />
         )
       }
 

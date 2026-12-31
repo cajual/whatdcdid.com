@@ -8,10 +8,10 @@
 - **A row has a line on what the vote was about.** Without it, nearly all of the 251 votes on nominations of the 119th Congress would read "The Senate confirmed a nomination" or "did not confirm". The line is cut to fit, and the vote's page has all of it. For a House vote and a vote to pass it is the bill's title on Congress.gov, and for any other Senate vote the Senate's own title. The note above the rows, from `titlesNote`, says which of the two the rows show.
 - **A House vote on an amendment names the amendment.** The question is the same for all of them, so several on one bill would otherwise read alike. In the Senate, the title names it.
 - **Rows show no parties.** The split needs numbers and labels to be read fairly, and there is no room for them in a row.
-- `bill`, `member`, `from`, and `to` have no control on the page. Other pages link with them, and the list then says which limit applies and offers to remove it. With `bill` and no `congress`, the list is of the bill's Congress.
+- `bill`, `member`, `from`, and `to` have no control on the page. Other pages link with them, and the list then says which limit applies and offers to remove it. With `bill` and without a `congress` that the site has, the list is of the bill's Congress.
 - A parameter that cannot be read is ignored, as on [the bills list](bills-list.md).
 
-- **With `member`, each row also says what that member cast**, after "This member:". Beside the outcome, a bare "No" could be read as the result.
+- **With `member`, each row also says what that member cast**, as "Voted yes", "Did not vote", or "Voted for" and a name. Beside the outcome, a bare "No" could be read as the result. `castSentence` has the words, for a member's page too.
 
 `VoteRows` draws the rows, also on [a bill's page](bill-page.md) and [a member's page](members-pages.md#a-members-page), each of which leaves out what it already says. It lays itself out by the width it is given and not by the window, so it also fits in a column.
 
@@ -49,4 +49,4 @@ All of them are in `src/lib/votes.ts`.
 
 ## The foot
 
-The foot names Congress.gov, Senate.gov, or both, depending on what the page shows. The list goes by the chambers its filters allow and not by the votes it found, because votes that are missing may be the reason why it is empty. It names Congress.gov for the sake of a bill only if a row shows the bill's title. [Architecture](architecture.md#how-last-updated-is-computed) says how the time is found when the Senate's half of a run stopped.
+The foot names Congress.gov, Senate.gov, or both, depending on what the page shows. The list goes by the chambers its filters allow and not by the votes it found, because votes that are missing may be the reason why it is empty. Votes on nominations and on ending debate are only held in the Senate. A list of one member's votes goes by the chambers in which the site has any vote of theirs in that Congress, so that the list of a House member does not name Senate.gov. If it has none, it goes by both. It names Congress.gov for the sake of a bill only if a row shows the bill's title. [Architecture](architecture.md#how-last-updated-is-computed) says how the time is found when the Senate's half of a run stopped.

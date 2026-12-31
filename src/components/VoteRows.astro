@@ -8,7 +8,7 @@ import {
 } from "../lib/format";
 import { votePath } from "../lib/site";
 import {
-  castLabel,
+  castSentence,
   outcomeLabel,
   tieLine,
   voteHeadline,
@@ -102,8 +102,7 @@ const rows = votes.map((vote) => {
           )}{" "}
           {vote.memberCast && (
             <div class="cast">
-              {showResult && <span class="kind">This member:</span>}{" "}
-              <strong>{castLabel(vote.memberCast.cast, vote.memberCast.castText)}</strong>
+              <strong>{castSentence(vote.memberCast.cast, vote.memberCast.castText)}</strong>
             </div>
           )}
         </li>
@@ -264,8 +263,7 @@ const rows = votes.map((vote) => {
       grid-column: 5;
     }
 
-    .with-cast .result > *,
-    .with-cast .cast > * {
+    .with-cast .result > * {
       display: block;
     }
   }

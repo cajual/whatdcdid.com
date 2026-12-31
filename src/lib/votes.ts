@@ -84,8 +84,14 @@ export const castLabels: Record<Exclude<VotePosition, "other">, string> = {
   "not-voting": "Did not vote",
 };
 
-export function castLabel(cast: VotePosition, castText: string): string {
-  return cast === "other" ? castText : castLabels[cast];
+/**
+ * What one member cast, beside a vote that has an outcome of its own. A bare "No" there could be
+ * read as the outcome. Only an election has another cast, which is the name the member gave.
+ */
+export function castSentence(cast: VotePosition, castText: string): string {
+  if (cast === "other") return `Voted for ${castText}`;
+  const label = castLabels[cast];
+  return cast === "not-voting" ? label : `Voted ${label.toLowerCase()}`;
 }
 
 /** The sources' everyday words for a cast, which add nothing to its label. */
@@ -162,6 +168,25 @@ export function voteHeadline(
   };
 }
 
+/** How many votes a bill's page lists. */
+const BILL_VOTES = 10;
+
+/**
+ * The votes that a bill's page lists, of all that name it. Given and returned oldest first. When
+ * there are too many, those to pass the bill come before others, and new ones before old.
+ */
+export function billVotesShown<Vote extends Pick<VoteRow, "kind">>(
+  votes: Vote[],
+): Vote[] {
+  if (votes.length <= BILL_VOTES) return votes;
+  const isToPass = ({ kind }: Vote) =>
+    kind === "passage" || kind === "veto-override";
+  const toPass = votes.filter(isToPass);
+  const others = votes.filter((vote) => !isToPass(vote)).toReversed();
+  const shown = new Set([...toPass, ...others].slice(0, BILL_VOTES));
+  return votes.filter((vote) => shown.has(vote));
+}
+
 type Titled = Pick<VoteRow, "kind" | "subject" | "bill">;
 
 /**
@@ -198,7 +223,7 @@ export function titlesNote(
   }
   const ofBills = "Titles of bills are the ones on Congress.gov.";
   return shown.has("senate")
-    ? `${ofBills} For other Senate votes, the text is the Senate's own title.`
+    ? `${ofBills} Where a Senate vote shows other text, it is the Senate's own title.`
     : ofBills;
 }
 

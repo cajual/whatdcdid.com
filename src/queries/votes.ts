@@ -11,7 +11,7 @@ import {
   type SQL,
   sql,
 } from "drizzle-orm";
-import { startedCongresses } from "../congress/congresses";
+import { coveredCongresses, startedCongresses } from "../congress/congresses";
 import type { Db } from "../db/client";
 import {
   type BillType,
@@ -324,6 +324,27 @@ export interface MemberVotes {
   chambers: Chamber[];
   /** The newest of them. */
   items: ListedVote[];
+  /** Without any, the Congress before this one if the site has votes of theirs from it. */
+  earlier: number | null;
+}
+
+/** Whether the record of any vote in a Congress lists the member, and in which chambers. */
+async function chambersOfMember(
+  db: Db,
+  bioguideId: string,
+  congress: number,
+): Promise<Chamber[]> {
+  const rows = await db
+    .selectDistinct({ chamber: votes.chamber })
+    .from(voteMemberPositions)
+    .innerJoin(votes, eq(votes.id, voteMemberPositions.voteId))
+    .where(
+      and(
+        eq(voteMemberPositions.bioguideId, bioguideId),
+        eq(votes.congress, congress),
+      ),
+    );
+  return rows.map(({ chamber }) => chamber);
 }
 
 export async function memberVotes(
@@ -358,8 +379,16 @@ export async function memberVotes(
     house: 0,
     senate: 0,
   };
+  const previous = coveredCongresses.find(
+    (covered) => covered === congress - 1,
+  );
+  const hasEarlier =
+    rows.length === 0 &&
+    previous !== undefined &&
+    (await chambersOfMember(db, bioguideId, previous)).length > 0;
   return {
     congress,
+    earlier: hasEarlier ? previous : null,
     total: held.house + held.senate,
     notVoting,
     chambers: chambers.filter((chamber) => held[chamber] > 0),
@@ -397,6 +426,27 @@ export interface VotesListPage extends VotesFreshness {
   hasVotes: boolean;
   /** Who the list is limited to. Null without that limit. */
   memberName: string | null;
+}
+
+/** The kinds of vote that only the Senate holds. */
+const senateKinds: VoteKind[] = ["cloture", "nomination"];
+
+/**
+ * The chambers whose votes a list is about. They are not those of the votes found, because votes
+ * that are missing may be why a list is empty. A member's list goes by the chambers in which the
+ * site has any vote of theirs in the Congress.
+ */
+async function chambersOfList(
+  db: Db,
+  { congress, chamber, kind, member }: VoteFilters,
+): Promise<readonly Chamber[]> {
+  if (chamber) return [chamber];
+  const allowed =
+    kind && senateKinds.includes(kind) ? ["senate" as const] : chambers;
+  const held =
+    member === undefined ? [] : await chambersOfMember(db, member, congress);
+  const both = allowed.filter((each) => held.includes(each));
+  return both.length > 0 ? both : allowed;
 }
 
 /**
@@ -443,8 +493,9 @@ export function votesListPage(
           ? await memberNameOf(snapshot, member)
           : null,
       ...(await votesFreshness(snapshot, {
-        // Not those of the votes found: votes that are missing may be why a list is empty.
-        chambers: filters.chamber ? [filters.chamber] : chambers,
+        chambers: isPossible
+          ? await chambersOfList(snapshot, filters)
+          : chambers,
         bills: list.items.some((vote) => voteTitle(vote)?.from === "bill"),
       })),
     };

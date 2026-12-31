@@ -58,6 +58,12 @@ const startYears = partyHistory.map(({ startYear }) => startYear);
 const sharedYear = new Set(startYears).size < startYears.length;
 const loadedNote = countsLoadedSentence(loading);
 
+const isDelegate = terms.some(
+  ({ congress, title }) =>
+    congress === votes.congress &&
+    (title === "Delegate" || title === "Resident Commissioner"),
+);
+
 const pagePath = (page: number) =>
   `${memberPath(member.bioguideId)}${page > 1 ? `?page=${page}` : ""}#sponsored`;
 ---
@@ -157,7 +163,7 @@ const pagePath = (page: number) =>
     </div>
 
     <div>
-      <MemberVotes bioguideId={member.bioguideId} name={name} votes={votes} />
+      <MemberVotes bioguideId={member.bioguideId} name={name} votes={votes} isDelegate={isDelegate} />
 
       <section id="sponsored">
         <h2>Sponsored bills and resolutions</h2>
