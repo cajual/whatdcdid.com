@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
-import { asc, desc, eq } from "drizzle-orm";
-import { afterAll, beforeEach, expect, test } from "vitest";
+import { asc, desc, eq, type SQL } from "drizzle-orm";
+import { afterAll, afterEach, beforeEach, expect, test, vi } from "vitest";
+import { MILESTONES_VERSION } from "../../congress/bill-stage";
 import { createCongressClient } from "../../congress/client";
 import { createDb } from "../../db/client";
 import {
@@ -13,7 +14,7 @@ import {
 } from "../../db/schema";
 import { displayStage } from "../../lib/stages";
 import { type RunDeps, runSource } from "../run";
-import type { SourceContext } from "../types";
+import type { SourceContext, Tx } from "../types";
 import { bills } from "./bills";
 
 // test/db/setup.ts has already checked that this is set and names a test database.
@@ -269,6 +270,15 @@ async function rowsOf(number: number) {
   };
 }
 
+const noMilestones = {
+  passedHouseOn: null,
+  passedSenateOn: null,
+  becameLawOn: null,
+  failedHouseOn: null,
+  failedSenateOn: null,
+  milestonesVersion: null,
+};
+
 const noRows = { actions: [], cosponsors: [], summaries: [] };
 
 /** The numbers of the bills whose detail is stored and up to date. */
@@ -303,6 +313,10 @@ beforeEach(async () => {
       listUpdateDate: "2026-12-01T00:00:00Z",
     })),
   );
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 afterAll(close);
@@ -348,6 +362,12 @@ test("a first run stores every listed bill in full", async () => {
     sponsorBioguideId: "A000375",
     laws: [{ type: "Public Law", number: "119-21" }],
     stage: "law",
+    passedHouseOn: "2025-05-22",
+    passedSenateOn: "2025-07-01",
+    becameLawOn: "2025-07-04",
+    failedHouseOn: null,
+    failedSenateOn: null,
+    milestonesVersion: MILESTONES_VERSION,
     sourceUrl: "https://www.congress.gov/bill/119th-congress/house-bill/1",
   });
   const law = await rowsOf(1);
@@ -376,6 +396,8 @@ test("a first run stores every listed bill in full", async () => {
     needsDetail: false,
     detailVersion: expect.any(String),
     detailFailedAt: null,
+    ...noMilestones,
+    milestonesVersion: MILESTONES_VERSION,
   });
   expect(await rowsOf(2)).toEqual({
     actions: [
@@ -1312,4 +1334,200 @@ test("a bill with more rows than one Postgres statement can take is stored", asy
 
 test("a run may send 6,000 requests", () => {
   expect(bills.requestBudget).toBe(6000);
+});
+
+test("the end of a Congress leaves the dates of a bill's milestones", async () => {
+  const api = manyBills(1);
+  addBill(api, 1, { actions: [passedHouseAction, introduced] });
+  await runSource(setUp(api).deps, bills);
+  const dates = { passedHouseOn: "2026-11-01", passedSenateOn: null };
+  expect(await storedBill(1)).toMatchObject({
+    stage: "passed-house",
+    ...dates,
+  });
+
+  api[list119] = page([]);
+  await runSource(setUp(api, { now: during120 }).deps, bills);
+  expect(await storedBill(1)).toMatchObject({ stage: "died", ...dates });
+});
+
+const passedHouseAction: Action = {
+  actionDate: "2026-11-01",
+  text: "Passed/agreed to in House: On motion to suspend the rules and pass the bill Agreed to by voice vote.",
+  type: "Floor",
+  actionCode: "8000",
+  sourceSystem: { code: 9, name: "Library of Congress" },
+};
+
+/**
+ * Stores H.R. 1 to `count` as an ingest from before the milestones did. Every tenth bill
+ * passed the House.
+ */
+async function storeWithoutMilestones(count: number) {
+  const rows = await db
+    .insert(billsTable)
+    .values(
+      Array.from({ length: count }, (_, index) => ({
+        congress: 119,
+        type: "hr" as const,
+        number: index + 1,
+        title: `Bill ${index + 1}`,
+        originChamber: "house" as const,
+        introducedDate: "2025-01-03",
+        listUpdateDate: "2026-12-01",
+        needsDetail: false,
+        detailVersion: "2026-12-01T08:00:00Z|1|0|0",
+      })),
+    )
+    .returning({ id: billsTable.id, number: billsTable.number });
+  const { actionDate, text, type, actionCode } = passedHouseAction;
+  await db.insert(billActions).values(
+    rows
+      .filter(({ number }) => number % 10 === 0)
+      .map(({ id }) => ({
+        billId: id,
+        position: 0,
+        actionDate,
+        text,
+        type,
+        actionCode,
+      })),
+  );
+}
+
+const nothingListed: Api = {
+  [list119]: page([]),
+  [list120]: page([]),
+};
+
+/** How many bills have their milestones, and how many of those passed the House. */
+async function filledCounts() {
+  const filled = (await storedBills()).filter(
+    (bill) => bill.milestonesVersion === MILESTONES_VERSION,
+  );
+  return {
+    filled: filled.length,
+    passed: filled.filter((bill) => bill.passedHouseOn === "2026-11-01").length,
+  };
+}
+
+test("a run fills the milestones of bills stored before there were any, once", async () => {
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  await storeWithoutMilestones(1010);
+  // H.R. 1 was filled by other rules, and H.R. 2 was only listed.
+  await db
+    .update(billsTable)
+    .set({
+      milestonesVersion: MILESTONES_VERSION + 1,
+      becameLawOn: "2026-01-01",
+    })
+    .where(eq(billsTable.number, 1));
+  await db
+    .update(billsTable)
+    .set({ detailVersion: null })
+    .where(eq(billsTable.number, 2));
+
+  expect(await runSource(setUp(nothingListed).deps, bills)).toEqual(succeeded);
+  expect(await filledCounts()).toEqual({ filled: 1009, passed: 101 });
+  expect(await storedBill(1)).toMatchObject({
+    ...noMilestones,
+    milestonesVersion: MILESTONES_VERSION,
+  });
+  expect(await storedBill(2)).toMatchObject(noMilestones);
+  expect(log.mock.calls).toEqual([["bills milestones filled for 1009 bills"]]);
+
+  const before = await storedBills();
+  expect(await runSource(setUp(nothingListed).deps, bills)).toEqual(succeeded);
+  expect(await storedBills()).toEqual(before);
+  expect(log).toHaveBeenCalledTimes(1);
+});
+
+test("filling stops at the deadline, and the next run continues", async () => {
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  await storeWithoutMilestones(1010);
+  // The clock is read before the first batch and passes the deadline before the second.
+  const clock = vi.fn(() => afterDeadline).mockReturnValueOnce(during119);
+  await runBills({ clock });
+  expect(await filledCounts()).toEqual({ filled: 1000, passed: 100 });
+  await runBills();
+  expect(await filledCounts()).toEqual({ filled: 1010, passed: 101 });
+});
+
+test("milestones filled before a run fails are kept", async () => {
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  await storeWithoutMilestones(10);
+  const { deps } = setUp({ [list119]: status(404) });
+  expect(await runSource(deps, bills)).toMatchObject({ status: "failed" });
+  expect(await filledCounts()).toEqual({ filled: 10, passed: 1 });
+});
+
+/** Runs the source with `overrides` in its context, without a row in `ingest_runs`. */
+function runBills(overrides: Partial<SourceContext> = {}) {
+  const { deps } = setUp(nothingListed);
+  return db.transaction((tx) =>
+    bills.run({
+      db,
+      tx,
+      now: during119,
+      since: null,
+      fetch: deps.fetch,
+      congress: deps.createCongressClient(10),
+      clock: deps.clock,
+      deadline,
+      ...overrides,
+    }),
+  );
+}
+
+test("the bills of a batch stay locked from the read to the write", async () => {
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  await storeWithoutMilestones(10);
+  const unlocked: number[] = [];
+  // Looks for bills another connection could change, just before each write of a batch.
+  const watched = new Proxy(db, {
+    get(target, key) {
+      if (key !== "transaction") return Reflect.get(target, key);
+      return (fill: (batch: Tx) => Promise<unknown>) =>
+        db.transaction((batch) =>
+          fill(
+            new Proxy(batch, {
+              get(inner, name) {
+                if (name !== "update") return Reflect.get(inner, name);
+                return (table: typeof billsTable) => ({
+                  set: (values: Partial<typeof billsTable.$inferInsert>) => ({
+                    where: async (condition: SQL) => {
+                      const free = await db
+                        .select({ id: billsTable.id })
+                        .from(billsTable)
+                        .for("update", { skipLocked: true });
+                      unlocked.push(free.length);
+                      await batch.update(table).set(values).where(condition);
+                    },
+                  }),
+                });
+              },
+            }),
+          ),
+        );
+    },
+  });
+  await runBills({ db: watched });
+  // One write for the bills without a date, and one for the bill that passed the House.
+  expect(unlocked).toEqual([0, 0]);
+  expect(await filledCounts()).toEqual({ filled: 10, passed: 1 });
+});
+
+test("a bill that is being written is left for the next run", async () => {
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  await storeWithoutMilestones(1010);
+  await db.transaction(async (other) => {
+    await other
+      .update(billsTable)
+      .set({ title: "Being written" })
+      .where(eq(billsTable.number, 1));
+    await runBills();
+    expect(await filledCounts()).toEqual({ filled: 1009, passed: 101 });
+  });
+  await runBills();
+  expect(await filledCounts()).toEqual({ filled: 1010, passed: 101 });
 });

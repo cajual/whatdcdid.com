@@ -3,12 +3,18 @@ import {
   asc,
   eq,
   inArray,
+  isNotNull,
   isNull,
+  ne,
   notInArray,
   or,
   sql,
 } from "drizzle-orm";
-import { deriveStage } from "../../congress/bill-stage";
+import {
+  billMilestones,
+  deriveStage,
+  MILESTONES_VERSION,
+} from "../../congress/bill-stage";
 import type { CongressClient } from "../../congress/client";
 import {
   congressEnded,
@@ -299,11 +305,90 @@ async function storeBill(
         laws,
         congressEnded: congressEnded(detail.congress, now),
       }),
+      ...billMilestones({ type, title, laws, actions }),
+      milestonesVersion: MILESTONES_VERSION,
       detailVersion: version,
       needsDetail: false,
       detailFailedAt: null,
     })
     .where(eq(billsTable.id, billId));
+}
+
+/** The stored actions of each bill, newest first. A bill without any has no entry. */
+async function loadActions(tx: Tx, billIds: number[]) {
+  const actions = await tx
+    .select()
+    .from(billActions)
+    .where(inArray(billActions.billId, billIds))
+    .orderBy(asc(billActions.billId), asc(billActions.position));
+  return Map.groupBy(actions, ({ billId }) => billId);
+}
+
+/**
+ * Fills the milestones of the bills whose detail was stored before `MILESTONES_VERSION`, from
+ * their stored actions. Each batch is committed on its own, so a run that is killed or
+ * reaches the deadline leaves the rest for the next one.
+ */
+async function fillMilestones({ db, clock, deadline }: SourceContext) {
+  let filled = 0;
+  while (clock() < deadline) {
+    const count = await db.transaction(async (batch) => {
+      const outdated = await batch
+        .select({
+          id: billsTable.id,
+          type: billsTable.type,
+          title: billsTable.title,
+          laws: billsTable.laws,
+        })
+        .from(billsTable)
+        .where(
+          and(
+            isNotNull(billsTable.detailVersion),
+            or(
+              isNull(billsTable.milestonesVersion),
+              ne(billsTable.milestonesVersion, MILESTONES_VERSION),
+            ),
+          ),
+        )
+        .orderBy(asc(billsTable.id))
+        .limit(rowsPerStatement)
+        // No other run can store new actions between the read and the write below. Skipping
+        // a bill that is being written keeps this from waiting past the deadline.
+        .for("update", { skipLocked: true });
+      const actionsByBill = await loadActions(
+        batch,
+        outdated.map(({ id }) => id),
+      );
+      // Most bills have no dates, so one statement for each set of dates is few statements.
+      const billsByDates = Map.groupBy(outdated, (bill) =>
+        JSON.stringify(
+          billMilestones({
+            ...bill,
+            actions: actionsByBill.get(bill.id) ?? [],
+          }),
+        ),
+      );
+      for (const [dates, sameDates] of billsByDates) {
+        await batch
+          .update(billsTable)
+          .set({
+            ...(JSON.parse(dates) as ReturnType<typeof billMilestones>),
+            milestonesVersion: MILESTONES_VERSION,
+          })
+          .where(
+            inArray(
+              billsTable.id,
+              sameDates.map(({ id }) => id),
+            ),
+          );
+      }
+      return outdated.length;
+    });
+    filled += count;
+    if (count < rowsPerStatement) break;
+  }
+  // Printed at once, because the run that follows can still fail or be killed.
+  if (filled > 0) console.log(`bills milestones filled for ${filled} bills`);
 }
 
 /**
@@ -337,17 +422,10 @@ async function closeEndedCongresses(tx: Tx, now: Date) {
       ),
     );
   for (const chunk of inChunks(unfinished)) {
-    const actions = await tx
-      .select()
-      .from(billActions)
-      .where(
-        inArray(
-          billActions.billId,
-          chunk.map(({ id }) => id),
-        ),
-      )
-      .orderBy(asc(billActions.billId), asc(billActions.position));
-    const actionsByBill = Map.groupBy(actions, ({ billId }) => billId);
+    const actionsByBill = await loadActions(
+      tx,
+      chunk.map(({ id }) => id),
+    );
     const changed = chunk
       .map((bill) => ({
         id: bill.id,
@@ -380,6 +458,9 @@ export const bills: Source = {
   async run(ctx) {
     const { db, tx, now, since, congress: client } = ctx;
     const budget = client.remaining;
+
+    // Commits its own batches, so it holds no lock once the requests start.
+    await fillMilestones(ctx);
 
     // Fetch everything before the first use of `tx`, so no table is locked while a request
     // is in flight.

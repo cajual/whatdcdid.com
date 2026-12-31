@@ -323,3 +323,11 @@ The page about search says that nothing else is searched when the query names a 
 ## [2026-12-31] fix | What the review of search found
 
 The page about search now says that an apostrophe matches only an apostrophe, that accents are ignored in names and not in titles, and why, and that the results page says when only the first 8 words were used. Its query times were measured again. Architecture says why the update time covers both sources when one group is empty.
+
+## [2026-12-31] update | The dates a bill passed each chamber and became law
+
+Data model says what each of the five new dates means, when one is null although the stage suggests otherwise, and when to raise `MILESTONES_VERSION`. Architecture says how a run fills the dates of bills stored earlier, why those batches are committed on their own, and how long it took.
+
+## [2026-12-31] fix | What the review of the milestone dates found
+
+Data model says that a law has a date whenever an action carries one, how the dates and the stage can differ on failed votes, and what to do about the dates after a rollback. Architecture says which locks a batch of milestone dates holds and why it skips a bill that is being written.

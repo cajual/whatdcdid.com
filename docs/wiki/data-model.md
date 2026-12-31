@@ -11,7 +11,7 @@ The API has a list endpoint, which returns a few fields for many records at once
 | Table | Null or empty until the detail is fetched |
 | --- | --- |
 | `members` | `first_name`, `last_name`, `direct_order_name`, `current_member`, `detail_synced_update_date` |
-| `bills` | `sponsor_bioguide_id`, `policy_area`, `laws` (an empty list), `stage`, `source_url`, `detail_version` |
+| `bills` | `sponsor_bioguide_id`, `policy_area`, `laws` (an empty list), `stage`, `source_url`, `detail_version`, the five [milestone dates](#milestone-dates), `milestones_version` |
 
 The tables that hang off a member or a bill have no rows for it until then.
 
@@ -131,3 +131,25 @@ One row per entry in the bill's cosponsor list. A cosponsor who withdraws stays 
 ## bill_summaries
 
 One row per official summary of the bill, taken from its summaries list. A bill can have several, written at different points in its progress. `text_html` is HTML stored as received, so a page must sanitize it before sending it to a browser.
+
+## Milestone dates
+
+Five columns on `bills` hold the dates on which a bill passed each chamber, failed a vote, or became law, so that a page can count those events by day in SQL. `billMilestones` in `src/congress/bill-stage.ts` works them out from the bill's type, title, laws, and actions. It reads the actions with the same function as `deriveStage`, and it gives a bill a law date only when `deriveStage` makes it `law` or `veto-overridden`. An event therefore counts for a date exactly when it counts for the stage, except that failed votes are kept for each chamber separately, as the first case below explains. Each date is the action's date as Congress.gov gives it, with no time zone conversion.
+
+| Column | The date it holds |
+| --- | --- |
+| `passed_house_on`, `passed_senate_on` | The passage that stands in that chamber, or for a resolution the agreement to it. A passage the chamber took back does not count, and if the chamber passed the bill again, the later date replaces the earlier one. A simple resolution has a date only in its own chamber's column |
+| `failed_house_on`, `failed_senate_on` | The latest failed vote on passage in that chamber. It is null if the chamber passed the bill later or agreed to reconsider the vote |
+| `became_law_on` | The first action that says the bill became law: the president's signature, or the record that it became law unsigned. For a law over a veto, it is the day the second chamber voted to override |
+
+A date is null when no such event stands. These cases may surprise a reader of the table:
+
+- A bill can have a passage date in one chamber and a failed date in the other. The stage has room for one of them only: a failed vote hides an earlier passage, and a passage in either chamber replaces a failed vote. A failed date goes away only when the same chamber passes the bill or agrees to reconsider, and it does so even if the stage had already moved on.
+- A bill can be `law` with a null `became_law_on`. An entry in `laws` is enough for the stage, but it carries no date, so the column stays null until an action says that the bill became law. That is the only way a law can lack the date: if the presentment to the president is listed after the signing, the entry in `laws` makes the bill `law` and the signing gives the date.
+- A bill that is `died` keeps its dates. The end of a Congress changes the stage, but the bill still passed the House on the day it did.
+
+The dates are written together with the bill's detail and stage. `milestones_version` is the value of `MILESTONES_VERSION` at that time. When it is null or another number on a bill with a stored detail, the next ingest run fills the dates again from the stored actions, as [Architecture](architecture.md#loading-bills) describes. A change to the rules in `bill-stage.ts` that can change a date therefore has to raise `MILESTONES_VERSION`, or the bills already stored keep their old dates.
+
+Rolling back to code from before these columns existed needs the same care. That code replaces a bill's actions and stage but leaves its dates and `milestones_version` as they were, so the dates go stale while the version still looks current. When rolling forward again, raise `MILESTONES_VERSION`, or set `milestones_version` to null on every bill, so that the next run fills them again.
+
+All six columns are null on a bill whose detail was never stored. A bill whose stored detail has no actions has a `milestones_version` and no dates.

@@ -1,7 +1,7 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import type { BillStage, BillType } from "../db/schema";
-import { deriveStage, type StageInput } from "./bill-stage";
+import { billMilestones, deriveStage, type StageInput } from "./bill-stage";
 import { type BillActionItem, billActionsPage, billDetail } from "./schemas";
 
 function fixture(name: string) {
@@ -793,4 +793,358 @@ test("a resolution whose introduction has no text is read from its other actions
       congressEnded: false,
     }),
   ).toBe("agreed-to");
+});
+
+describe("the dates of a bill's milestones", () => {
+  const none: ReturnType<typeof billMilestones> = {
+    passedHouseOn: null,
+    passedSenateOn: null,
+    becameLawOn: null,
+    failedHouseOn: null,
+    failedSenateOn: null,
+  };
+  /** The dates of a bill that is not a law, unless `input` says otherwise. */
+  const milestones = (
+    actions: StageInput["actions"],
+    input: Partial<StageInput> = {},
+  ) =>
+    billMilestones({
+      type: "hr",
+      title: "A bill",
+      actions,
+      laws: [],
+      ...input,
+    });
+  const passedHouse = (actionDate: string) =>
+    action("On passage Passed by voice vote.", {
+      actionDate,
+      actionCode: "H37100",
+    });
+  const failedHouse = (actionDate: string) =>
+    action("Failed of passage in House.", { actionDate, actionCode: "9000" });
+  const passedSenate = (actionDate: string) =>
+    action("Passed Senate without amendment by Voice Vote.", { actionDate });
+  const failedSenate = (actionDate: string) =>
+    action("Failed of passage in Senate by Yea-Nay Vote. 47 - 52.", {
+      actionDate,
+    });
+
+  test.each<
+    [string, BillActionItem[], Partial<ReturnType<typeof billMilestones>>]
+  >([
+    ["no actions", [], {}],
+    ["a bill in committee", recorded("119.s.982"), {}],
+    [
+      "a bill one chamber passed",
+      recordedTo("119.hr.1", "2025-05-22"),
+      { passedHouseOn: "2025-05-22" },
+    ],
+    [
+      "a bill both chambers passed",
+      recordedTo("119.hr.1", "2025-07-01"),
+      { passedHouseOn: "2025-05-22", passedSenateOn: "2025-07-01" },
+    ],
+    [
+      "a bill the president signed",
+      recorded("119.hr.9489"),
+      {
+        passedHouseOn: "2026-12-08",
+        passedSenateOn: "2026-12-11",
+        becameLawOn: "2026-12-30",
+      },
+    ],
+    [
+      "a law without a signature",
+      recorded("119.s.629"),
+      {
+        passedHouseOn: "2026-06-23",
+        passedSenateOn: "2026-03-24",
+        becameLawOn: "2026-07-12",
+      },
+    ],
+    [
+      "a law over a veto",
+      recorded("119.hr.185"),
+      {
+        passedHouseOn: "2026-12-01",
+        passedSenateOn: "2026-12-02",
+        becameLawOn: "2026-12-17",
+      },
+    ],
+    [
+      "a vetoed bill",
+      recordedTo("119.hr.185", "2026-12-16"),
+      { passedHouseOn: "2026-12-01", passedSenateOn: "2026-12-02" },
+    ],
+    ["a passage the Senate took back", recorded("116.s.94"), {}],
+  ])("%s", (_what, actions, expected) => {
+    expect(milestones(actions)).toEqual({ ...none, ...expected });
+  });
+
+  test("a simple resolution's date goes in its own chamber's column", () => {
+    const { passedHouseOn, ...others } = milestones(recorded("119.hres.4"), {
+      type: "hres",
+    });
+    expect(passedHouseOn).toBe("2025-01-03");
+    expect(others).toEqual({
+      passedSenateOn: null,
+      becameLawOn: null,
+      failedHouseOn: null,
+      failedSenateOn: null,
+    });
+    const agreed = action(
+      "Submitted in the Senate, considered, and agreed to without amendment by Unanimous Consent.",
+    );
+    expect(milestones([agreed], { type: "sres" })).toEqual({
+      ...none,
+      passedSenateOn: "2026-01-05",
+    });
+  });
+
+  test("a later passage in the same chamber replaces an earlier one", () => {
+    expect(
+      milestones([passedHouse("2026-03-01"), passedHouse("2026-02-01")]),
+    ).toEqual({ ...none, passedHouseOn: "2026-03-01" });
+  });
+
+  test("only a passage in the same chamber replaces a failed vote", () => {
+    const failed = [failedHouse("2026-02-02"), failedHouse("2026-02-01")];
+    expect(milestones(failed)).toEqual({
+      ...none,
+      failedHouseOn: "2026-02-02",
+    });
+    expect(milestones([passedHouse("2026-03-01"), ...failed])).toEqual({
+      ...none,
+      passedHouseOn: "2026-03-01",
+    });
+    expect(milestones([passedSenate("2026-03-01"), ...failed])).toEqual({
+      ...none,
+      passedSenateOn: "2026-03-01",
+      failedHouseOn: "2026-02-02",
+    });
+  });
+
+  test("a bill can have a passage in one chamber and a failed vote in the other", () => {
+    expect(
+      milestones([failedSenate("2026-03-01"), passedHouse("2026-02-01")]),
+    ).toEqual({
+      ...none,
+      passedHouseOn: "2026-02-01",
+      failedSenateOn: "2026-03-01",
+    });
+  });
+
+  test("a failed vote the chamber agreed to reconsider has no date", () => {
+    const actions = recorded("119.s.2882");
+    const reconsidered = actions.findIndex(({ text }) =>
+      text?.startsWith(
+        "Motion by Senator Schumer to reconsider the vote by which S. 2882 failed",
+      ),
+    );
+    expect(reconsidered).toBeGreaterThan(0);
+    expect(milestones(actions.slice(reconsidered))).toEqual(none);
+    // The Senate voted again and the bill failed again.
+    expect(milestones(actions).failedSenateOn).not.toBeNull();
+  });
+
+  test("a law over a veto dates from the second chamber's vote", () => {
+    const override = (actionCode: string, actionDate: string) =>
+      action("Passed over veto.", { actionCode, actionDate });
+    const law = action("Became Public Law No: 119-1.", {
+      actionCode: "36000",
+      actionDate: "2026-04-03",
+    });
+    const actions = [
+      law,
+      override("34000", "2026-04-02"),
+      override("32000", "2026-04-01"),
+    ];
+    expect(milestones(actions).becameLawOn).toBe("2026-04-02");
+  });
+
+  test("a passage after one the House vacated has the later date", () => {
+    const actions = recorded("116.hjres.28");
+    const vacating = actions.findIndex(({ text }) =>
+      text?.startsWith("VITIATION OF EARLIER"),
+    );
+    expect(vacating).toBeGreaterThan(0);
+    // The voice vote of that day has a code the rules do not read, so add one they do.
+    const voiceVote = passedHouse("2019-01-17");
+    const before = actions.slice(vacating + 1);
+    const vacated = [...actions.slice(vacating, vacating + 1), voiceVote];
+    const type = "hjres";
+    expect(milestones([voiceVote, ...before], { type }).passedHouseOn).toBe(
+      "2019-01-17",
+    );
+    expect(milestones([...vacated, ...before], { type })).toEqual(none);
+    expect(
+      milestones([...actions.slice(0, vacating), ...vacated, ...before], {
+        type,
+      }).passedHouseOn,
+    ).toBe("2019-01-23");
+  });
+
+  test("a presentment listed after the signing does not hide the law's date", () => {
+    const actions = [
+      action("Presented to President.", { actionCode: "28000" }),
+      action("Signed by President.", { actionCode: "E30000" }),
+      action("Became Public Law No: 119-1.", { actionCode: "36000" }),
+    ];
+    const laws = publicLaw("119-1");
+    expect(stage("hr", actions, { laws })).toBe("law");
+    expect(milestones(actions, { laws }).becameLawOn).toBe("2026-01-05");
+    // Without the law's number the stage goes by the latest action, and so does the date.
+    expect(stage("hr", actions)).toBe("to-president");
+    expect(milestones(actions).becameLawOn).toBeNull();
+  });
+
+  test("a signing counts for the date only if it counts for the stage", () => {
+    const signed = [action("Signed by President.", { actionCode: "E30000" })];
+    const input = { title: amendmentTitle };
+    expect(stage("hjres", signed, input)).toBe("introduced");
+    expect(milestones(signed, { type: "hjres", ...input })).toEqual(none);
+    const laws = publicLaw("119-1");
+    expect(stage("hjres", signed, { ...input, laws })).toBe("law");
+    expect(
+      milestones(signed, { type: "hjres", ...input, laws }).becameLawOn,
+    ).toBe("2026-01-05");
+  });
+
+  test("a law known only from the list of laws has no date", () => {
+    const actions = recorded("119.s.1077");
+    const input = { type: "s" as const, laws: publicLaw("119-1") };
+    expect(stage("s", actions, input)).toBe("law");
+    expect(milestones(actions, input).becameLawOn).toBeNull();
+  });
+
+  // Every recorded bill, as it stood after each of its actions.
+  const directory = new URL("../../test/fixtures/congress/", import.meta.url);
+  const bills = readdirSync(directory).flatMap((name) => {
+    const match = /^bill\.(\d+\.([a-z]+)\..+)\.actions\.json$/.exec(name);
+    if (match === null) return [];
+    const bill = match[1] as string;
+    return [{ bill, type: match[2] as BillType, all: recorded(bill) }];
+  });
+  const signedBill = recorded("119.hr.9489");
+  bills.push({
+    bill: "119.hr.9489, with its presentment listed last",
+    type: "hr",
+    all: [
+      ...signedBill.filter(({ actionCode }) => actionCode === "28000"),
+      ...signedBill.filter(({ actionCode }) => actionCode !== "28000"),
+    ],
+  });
+
+  // Each bill as it is, and as a joint resolution that proposes an amendment to the
+  // Constitution, with and without a law's number, in a sitting Congress and an ended one.
+  const variants = [false, true].flatMap((isAmendment) =>
+    [[], publicLaw("119-1")].flatMap((laws) =>
+      [false, true].map((congressEnded) => ({
+        isAmendment,
+        laws,
+        congressEnded,
+      })),
+    ),
+  );
+
+  function* statesOf({ type, all }: (typeof bills)[number]) {
+    for (const { isAmendment, laws, congressEnded } of variants) {
+      const joint = type.startsWith("h") ? "hjres" : "sjres";
+      const kind: Pick<StageInput, "type" | "title"> = isAmendment
+        ? { type: joint, title: amendmentTitle }
+        : { type, title: "A bill" };
+      for (let start = 0; start <= all.length; start++) {
+        const input = { ...kind, laws, actions: all.slice(start) };
+        yield {
+          at: `${JSON.stringify({ isAmendment, laws, congressEnded })} from action ${start}`,
+          input,
+          current: deriveStage({ ...input, congressEnded }),
+        };
+      }
+    }
+  }
+
+  /** Whether an action, and so a date, says that the bill became law. */
+  function hasLawAction(actions: StageInput["actions"]) {
+    const has = (...codes: string[]) =>
+      actions.some(({ actionCode }) => codes.includes(actionCode ?? ""));
+    return (
+      has("36000", "41000", "E40000") ||
+      (has("32000") && has("34000")) ||
+      actions.some(
+        ({ actionCode, text }) =>
+          actionCode === "E30000" && /^Signed by|unsigned/.test(text ?? ""),
+      )
+    );
+  }
+
+  test.each(bills)("agree with the stage of $bill throughout", (bill) => {
+    for (const { at, input, current } of statesOf(bill)) {
+      const dates = billMilestones(input);
+      const isLaw = current === "law" || current === "veto-overridden";
+      expect(dates.becameLawOn !== null, at).toBe(
+        isLaw && hasLawAction(input.actions),
+      );
+      if (isLaw && input.laws.length === 0) {
+        expect(dates.becameLawOn, at).not.toBeNull();
+      }
+      if (current === "introduced" || current === "in-committee") {
+        expect(dates, at).toEqual(none);
+      }
+      if (current === "passed-house") {
+        expect(dates.passedHouseOn, at).not.toBeNull();
+        expect(dates.passedSenateOn, at).toBeNull();
+        expect(dates.failedHouseOn, at).toBeNull();
+      }
+      if (current === "passed-senate") {
+        expect(dates.passedSenateOn, at).not.toBeNull();
+        expect(dates.passedHouseOn, at).toBeNull();
+        expect(dates.failedSenateOn, at).toBeNull();
+      }
+      if (current === "failed-house") {
+        expect(dates.failedHouseOn, at).not.toBeNull();
+      }
+      if (current === "failed-senate") {
+        expect(dates.failedSenateOn, at).not.toBeNull();
+      }
+      if (current === "agreed-to") {
+        expect(dates.passedHouseOn ?? dates.passedSenateOn, at).not.toBeNull();
+      }
+      if (
+        current === "passed-both" ||
+        current === "chambers-disagree" ||
+        current === "sent-to-states"
+      ) {
+        expect(dates.passedHouseOn, at).not.toBeNull();
+        expect(dates.passedSenateOn, at).not.toBeNull();
+      }
+    }
+  });
+
+  test("the recorded bills reach every stage the agreement is checked for", () => {
+    const states = bills.flatMap((bill) => [...statesOf(bill)]);
+    const reached = new Set(states.map(({ current }) => current));
+    for (const expected of [
+      "passed-house",
+      "passed-senate",
+      "failed-house",
+      "failed-senate",
+      "chambers-disagree",
+      "passed-both",
+      "law",
+      "veto-overridden",
+      "sent-to-states",
+      "agreed-to",
+      "died",
+    ] as const) {
+      expect(reached).toContain(expected);
+    }
+    // A law known only from the list of laws.
+    expect(
+      states.some(
+        ({ current, input }) =>
+          current === "law" && !hasLawAction(input.actions),
+      ),
+    ).toBe(true);
+  });
 });
