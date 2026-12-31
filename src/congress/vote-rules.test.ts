@@ -155,6 +155,14 @@ test.each<[VoteKind, KindInput]>([
       hasAmendment: true,
     }),
   ],
+  // It waives a budget rule for the motion to concur, and accepts nothing.
+  [
+    "procedural",
+    senate("On the Motion", {
+      subject:
+        "Motion to Waive All Applicable Budgetary Discipline Re: Motion to Concur in the House Amendment to H.R. 1520",
+    }),
+  ],
   [
     "procedural",
     senate("On the Motion to Table", {

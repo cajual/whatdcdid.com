@@ -70,7 +70,7 @@ A run that fails leaves no list, and the next one starts from the list of the la
 
 ## The Senate's files
 
-The files are public and need no key. The facts here come from files recorded on 2026-12-31: the menus of both sessions of the 119th Congress with their 659 and 340 votes, the member data, thirteen vote files (1, 524, and 616 of the first session, and 1, 299, 302, 316, 317, 331, 332, 338, 339, and 340 of the second), and the answer for a vote that does not exist. Nothing has been loaded from the live site by this code yet.
+The files are public and need no key. The facts here come from files recorded on 2026-12-31: the menus of both sessions of the 119th Congress with their 659 and 340 votes, the member data, fourteen vote files (1, 372, 524, and 616 of the first session, and 1, 299, 302, 316, 317, 331, 332, 338, 339, and 340 of the second), and the answer for a vote that does not exist. A trial load on the same day stored all 999 votes of the two sessions, and none failed.
 
 | Path under `https://www.senate.gov/legislative` | What it gives | Schema |
 | --- | --- | --- |
@@ -80,7 +80,7 @@ The files are public and need no key. The facts here come from files recorded on
 
 They do these things that you might not expect:
 
-- For a vote that does not exist, the site answers 200 with an HTML page. We take HTML, a redirect, and a 404 to mean that there is no such file.
+- For a vote that does not exist, the site answers 200 with an HTML page. We take that and a 404 to mean that there is no such file. A redirect does not mean that, because it can also mean that the file has moved.
 - A vote on an amendment names it in an element inside the menu's question: `<question>On the Amendment <measure>S.Amdt. 4272</measure></question>`. This was so for 60 of the 340 votes of the second session.
 - One vote can be on many nominations at once ("en bloc"). The menu then has a list of matters, each with its own issue, question, and result, and none of the three at the top. There are nine such votes in the first session and six in the second. The vote file has one question and one result, and repeats `document` and `amendment` for every nomination: 103 times in vote 331. We store one vote with no bill and no amendment, and its title says what it was on.
 - A vote on an amendment has "S.Amdt." as its document type and an empty document number. The bill is in `amendment_to_document_number`, and we take it from there whenever the document is not a bill.
@@ -88,21 +88,21 @@ They do these things that you might not expect:
 - `question` can be no more than "On the Motion". What was moved is only in `vote_title`, which we store as the subject.
 - Times are Washington's, without an offset. We store the written day and leave `voted_at` null.
 - The counts leave an element empty for 0.
-- The menu's totals leave out the vice president, who votes only to break a tie: vote 9 of the second session is 50 to 50 with the result "Well Taken". A page must therefore not take equal totals for a mistake. The vote file has a `tie_breaker` element, which was empty in all the recordings and which we do not store. We have no file of a tie that was broken. If its counts include the vice president's vote, the vote will be rejected, because the senators' positions will not add up to them.
+- The totals leave out the vice president, who votes only to break a tie. The file has that vote in `tie_breaker`, and the vice president is not among its members. The passage of H.R. 1 (vote 372 of the first session) is 50 to 50, with "Vice President of the United States" and "Yea" there. We store both texts in `tie_breaker_by` and `tie_breaker_cast` and count the vote in no total, so a page that shows equal totals for a vote that passed has to show them too. The menus have eight votes with equal totals and a result that means success: 15, 226, 370, 371, 372, 391, and 392 of the first session and 9 of the second. Of these we have only the file of 372.
 
-`src/senate/client.ts` sends the requests. It refuses any address outside `https://www.senate.gov/`, follows no redirect, and gives up after ten seconds. It starts requests at least 250 ms apart and has at most four open, which also covers the menus and the member data. The site publishes no limit; these are our choice.
+`src/senate/client.ts` sends the requests. It refuses any address outside `https://www.senate.gov/`, follows no redirect, gives up after ten seconds, and stops reading a response at 5 MB. The largest file recorded is a menu of 0.4 MB. It starts requests at least 250 ms apart and has at most four open, which also covers the menus and the member data. The site publishes no limit; these are our choice.
 
-The files are parsed with `fast-xml-parser`, which is set to keep every value as text. It decodes the five entities that XML defines, such as `&amp;`, and leaves any other one as it is written. It would also expand entities that a file's doctype defines, so the client refuses a file with a doctype. None of the recorded files has one. A file that was cut short is refused as well.
+The files are parsed with `fast-xml-parser`, which is set to keep every value as text. It decodes the five entities that XML defines, such as `&amp;`, and numeric references such as `&#225;`, each of them once. A reference to something that is not a character, such as `&#0;`, is dropped, and one beyond the range of Unicode is left as it is written. The option for numeric references is called `htmlEntities` and also decodes a few names from HTML, such as `&copy;`. The parser would also expand entities that a file's doctype defines, so the client refuses a file with a doctype. None of the recorded files has one. A file that was cut short is refused as well.
 
 ## How the Senate half works
 
-After the House's requests, a run fetches the member data and the menu of both sessions of each covered Congress that has started. A session without a menu has not begun, and `senateMenusMissing` lists it. If a session that has begun is in that list, the site has stopped serving its menu in the usual form.
+After the House's requests, a run fetches the member data and the menu of both sessions of each covered Congress that has started. A session without a menu (a 404 or an HTML page) has not begun, and `senateMenusMissing` lists it. If Senate votes of that session are already stored, it has begun, so a missing menu stops the half instead. Until the first of its votes is stored, a run cannot tell the two cases apart.
 
 The stamp of a Senate vote is its menu fields joined: number, date, issue, question, result, yeas, and nays, with the fields of each matter for a vote on several. A vote is fetched when it is not stored or its stamp has changed, oldest first and failed votes last, as for the House. A run fetches at most 300 vote files, so a first load of the 119th Congress takes several runs.
 
-**Who voted.** A vote file has the Senate's own ID for each senator and no Bioguide ID. The table `senate_lis_ids` links the two. Each run adds what the member data says to it and never deletes a link, so a senator who leaves stays linked in votes fetched later. A senator whose ID is not known is matched by a fixed rule: among the stored members with a Senate term in the vote's Congress for the vote's state, if exactly one has the same last name, that member's Bioguide ID is used and the pair is remembered in `senate_lis_ids`. Case and the space around the name do not count. If none or more than one has the name, the vote is stored with the name, party, and state the file gives and a null `bioguide_id` and counted in `senateUnmatched`. The member data decides over a match by name if it gives the ID later. The rule needs the `members` source to have loaded that member's detail, because the terms come from it.
+**Who voted.** A vote file has the Senate's own ID for each senator and no Bioguide ID. The table `senate_lis_ids` links the two. Each run adds what the member data says to it and never deletes a link, so a senator who leaves stays linked in votes fetched later. A senator whose ID is not known is matched by a fixed rule: among the stored members with a Senate term in the vote's Congress for the vote's state, if exactly one has the same last name, that member's Bioguide ID is used and the pair is remembered in `senate_lis_ids`. If more than one has it, the first name decides, provided that exactly one of them has the same first name as the vote file. Case and the space around a name do not count. If that leaves none or more than one, the vote is stored with the name, party, and state the file gives and a null `bioguide_id` and counted in `senateUnmatched`. A file's ID that is blank or not made of letters and digits goes straight to this rule and is never remembered, because two senators could share it. South Carolina needs the second step: Lindsey Graham (G000359) and Darline Graham (G000608) both have a Senate term in the 119th Congress. The member data decides over a match by name if it gives the ID later. The rule needs the `members` source to have loaded that member's detail, because the terms come from it.
 
-**When a vote is rejected.** Besides a file that does not match the schema, these are the reasons: a cast we do not know, no members, no question, no result, a date in another form, or positions that do not add up to each of the file's four counts. A file for another vote fails with the reason `mismatch`.
+**When a vote is rejected.** Besides a file that does not match the schema, these are the reasons: a cast we do not know, no members, no question, no result, a tie breaker without a vote, a date in another form, or positions that do not add up to each of the file's four counts. A file for another vote fails with the reason `mismatch`.
 
 **When the whole half stops.** The House's votes have to be kept when the Senate's files are at fault, so such a fault never fails the run. The run succeeds, and `senateStoppedBy` says what happened:
 
@@ -111,7 +111,7 @@ The stamp of a Senate vote is its menu fields joined: number, date, issue, quest
 | null | Every vote that was needed was asked for |
 | `cap` | The run fetched its 300 files, and more are waiting |
 | `deadline`, `failures` | The [limits all sources share](architecture.md#limits-on-a-run): the time was up, or five temporary failures came in a row |
-| `member data: …`, `menu 119-2: …` | That file could not be used, so no vote was fetched. The rest is a status, `invalid`, `mismatch`, or `no response` |
+| `member data: …`, `menu 119-2: …` | That file could not be used, so no vote was fetched. The rest is a status (302 if the file has moved), `invalid`, `mismatch`, `no response`, or `missing` for the menu of a session with stored votes |
 | `menus: no usable entry` | At least ten entries were malformed and none was good |
 | `fault` | The failures would have failed the run if they were the House's: ten or more and none stored, or ten or more new ones that outnumber the good votes. What could be read is stored |
 
@@ -124,7 +124,6 @@ The other fields mirror the House's with `senate` in front: `senateListed`, `sen
 - **A succeeded run does not prove that the Senate's votes are current.** A page that says when they were last updated must read `senateStoppedBy` in the run's summary as well as its status.
 - **A fault in the House half that fails the run loses the Senate votes fetched in it.** Both halves are written in one transaction. The next run fetches those files again, up to 300 of them, and as long as the House's fault lasts, no Senate vote is stored.
 - **A Senate vote stored with a null ID keeps it**, even if the senator's ID becomes known later, until the vote's stamp changes.
-- **A tie that the vice president broke may be rejected.** We have no file of one, as explained under [The Senate's files](#the-senates-files).
 - **The check for files that were cut short uses a deprecated argument.** `fast-xml-parser` 5.12.2 offers it only as the second argument of `XMLParser.parse` or as `XMLValidator`, and marks both as deprecated in favour of the package `fast-xml-validator`. Without the check, the parser accepts such a file. We kept the argument to avoid another dependency, so look at it when you upgrade.
 
 ## Fixtures

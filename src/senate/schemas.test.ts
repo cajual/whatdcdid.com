@@ -169,6 +169,7 @@ test("a nomination is stored with its title as the subject and no bill", async (
     amendment: null,
     subject:
       "Confirmation: Keith Bass, of Texas, to be an Assistant Secretary of Defense",
+    tieBreaker: null,
     sourceUrl:
       "https://www.senate.gov/legislative/LIS/roll_call_votes/vote1192/vote_119_2_00001.htm",
     listStamp: expect.stringMatching(/^1\|/),
@@ -280,6 +281,36 @@ test("a decision of the chair about nominations confirms nobody", async () => {
   });
   expect(kindOf(vote)).toBe("procedural");
   expect(voteOutcome(vote.resultText)).toBe("failed");
+});
+
+test("the vice president's vote on a tie is kept apart from the senators'", async () => {
+  const vote = await build(372, recordedVote(372, 1), 1);
+  expect(vote).toMatchObject({
+    question: "On Passage of the Bill",
+    bill: { congress: 119, type: "hr", number: 1 },
+    tieBreaker: { by: "Vice President of the United States", cast: "Yea" },
+  });
+  const { yeas, nays, notVoting } = countCasts(vote.positions);
+  expect(yeas).toBe(nays);
+  expect(vote.positions).toHaveLength(yeas + nays + notVoting);
+  expect(vote.positions.map(({ name }) => name).join()).not.toMatch(/vice/i);
+  expect(kindOf(vote)).toBe("passage");
+  expect(voteOutcome(vote.resultText)).toBe("passed");
+});
+
+test("a file without a tie breaker has none, and one without its vote is rejected", async () => {
+  const text = recordedVote(372, 1);
+  const element = /<tie_breaker>.*<\/tie_breaker>/s;
+  for (const empty of ["", "<tie_breaker/>"]) {
+    const vote = await build(372, edit(text, element, empty), 1);
+    expect(vote.tieBreaker).toBeNull();
+  }
+  const noCast = edit(
+    text,
+    "<tie_breaker_vote>Yea</tie_breaker_vote>",
+    "<tie_breaker_vote/>",
+  );
+  await expect(build(372, noCast, 1)).rejects.toThrow(VoteError);
 });
 
 test("a vote on an amendment keeps the bill that the amendment is to", async () => {

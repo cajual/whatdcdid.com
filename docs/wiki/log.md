@@ -385,3 +385,7 @@ The `votes` source now also reads the Senate's XML files. Roll-call votes descri
 ## [2026-12-31] fix | Amendment votes, votes on many nominations, and senators who have left
 
 Checked against files recorded after the first version. Roll-call votes says where the bill of an amendment vote comes from, what the file of a vote on many nominations looks like, which of the two questions is stored, and by what rule a senator who has left is matched by name. It has a new section on known limits. Data model has the changes to the rules for a vote's kind, which are now version 2.
+
+## [2026-12-31] update | Tied votes, moved menus, and blank IDs
+
+Roll-call votes says where a tie-breaking vote is stored and which votes were tied, when a missing menu stops the Senate half, which references in a file are decoded, how large a response may be, that a blank ID never links a senator, and that the first name decides between two senators of one state with the same last name. Data model has the two new columns and the narrower rule for motions to concur.

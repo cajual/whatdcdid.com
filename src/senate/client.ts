@@ -11,11 +11,13 @@ const userAgent = "whatdcdid.com (+https://whatdcdid.com/methodology)";
 const timeoutMs = 10_000;
 const gapMs = 250;
 export const maxOpenRequests = 4;
+// The largest file recorded is a menu of 0.4 MB.
+const maxBytes = 5_000_000;
 
 /** A request to senate.gov that failed. The message never quotes the body. */
 export class SenateError extends RequestError {
   override name = "SenateError";
-  /** True if the site has no such file: it answers 404, redirects, or sends an HTML page. */
+  /** True if the site says that it has no such file: a 404, or an HTML page with status 200. */
   readonly isMissing: boolean;
 
   constructor(
@@ -51,9 +53,11 @@ const parser = new XMLParser({
   // "00340" stays as it is.
   parseTagValue: false,
   parseAttributeValue: false,
-  // Only the five entities that XML itself defines are decoded. The parser would also expand
-  // those a doctype defines, so `readXml` refuses every doctype.
-  htmlEntities: false,
+  // Without this the parser leaves numeric references such as &#225; undecoded. It decodes
+  // each one once and drops those that are not characters. A few names from HTML, such as
+  // &copy;, come with it. Entities that a doctype defines do not depend on it: the parser
+  // expands them either way, so `readXml` refuses every doctype.
+  htmlEntities: true,
   isArray: (name) => repeated.has(name),
 });
 
@@ -63,6 +67,24 @@ function readXml(text: string): unknown {
   // Without `true` the parser accepts a file that was cut short. The argument is marked as
   // deprecated in favour of a separate package, which we do not need while it works.
   return parser.parse(text, true);
+}
+
+/** The body as text, or null if it is larger than `maxBytes`. Reading stops at the limit. */
+async function readBody(response: Response): Promise<string | null> {
+  if (Number(response.headers.get("content-length")) > maxBytes) {
+    await response.body?.cancel();
+    return null;
+  }
+  const decoder = new TextDecoder();
+  let text = "";
+  let bytes = 0;
+  // Leaving the loop early cancels the rest of the body.
+  for await (const chunk of response.body ?? []) {
+    bytes += chunk.byteLength;
+    if (bytes > maxBytes) return null;
+    text += decoder.decode(chunk, { stream: true });
+  }
+  return text + decoder.decode();
 }
 
 /** `delay` is replaced in tests, so that they do not wait. */
@@ -116,19 +138,26 @@ export function createSenateClient(options: {
       throw new SenateError(`${label}: ${status}`, {
         status,
         isTransient: status === 429 || status >= 500,
-        isMissing: status === 404 || (status >= 300 && status < 400),
+        isMissing: status === 404,
       });
     }
 
-    let text: string;
+    let text: string | null;
     try {
-      text = await response.text();
+      text = await readBody(response);
     } catch (cause) {
       throw new SenateError(`${label}: 200, but the body did not arrive`, {
         status,
         isTransient: true,
         cause,
       });
+    }
+
+    if (text === null) {
+      throw new SenateError(
+        `${label}: 200, but the body is larger than ${maxBytes} bytes`,
+        { status, isTransient: false },
+      );
     }
 
     // What the site sends with status 200 for a file it does not have.

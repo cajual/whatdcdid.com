@@ -403,6 +403,8 @@ test("a first run stores the recorded votes of both list pages, oldest first", a
     billNumber: 1175,
     amendment: "H.Amdt. 175",
     subject: null,
+    tieBreakerBy: null,
+    tieBreakerCast: null,
     yeas: 5,
     nays: 4,
     present: 0,
@@ -1059,6 +1061,7 @@ const senateVote: StoredVote = {
   bill: null,
   amendment: null,
   subject: "Keith Bass, of Texas, to be an Assistant Secretary of Defense",
+  tieBreaker: null,
   sourceUrl: "https://www.senate.gov/",
   listStamp: "1",
   positions: [
@@ -1267,12 +1270,11 @@ async function addTexan(
 }
 
 /** Runs one vote by S7, whose ID nobody knows, and returns the ID it was stored with. */
-async function matchSeven(lastName: string) {
+async function matchSeven(lastName: string, firstName = "Senator") {
   const site = senateSite([1], {
-    [filePath(1)]: voteXml(1, { S7: "Yea" }).replace(
-      "<last_name>S7<",
-      `<last_name>${lastName}<`,
-    ),
+    [filePath(1)]: voteXml(1, { S7: "Yea" })
+      .replace("<last_name>S7<", `<last_name>${lastName}<`)
+      .replace("<first_name>Senator<", `<first_name>${firstName}<`),
   });
   await runSource(setUp(noHouseVotes, { site }).deps, votes);
   return (await storedVote(1)).positions[0]?.bioguideId;
@@ -1319,10 +1321,39 @@ test("two terms of one senator in a Congress are still one match", async () => {
   expect(await matchSeven("Gone")).toBe("G000001");
 });
 
-test("two senators of a state with one last name are not told apart", async () => {
-  await addTexan("G000001", "Gone");
-  await addTexan("G000002", "gone");
-  expect(await matchSeven("Gone")).toBeNull();
+/** Senators named Graham of one state, as South Carolina had two in the 119th Congress. */
+async function addGrahams(firstNames: Record<string, string>) {
+  for (const [bioguideId, firstName] of Object.entries(firstNames)) {
+    await addMember(db, bioguideId, {
+      firstName,
+      lastName: "Graham",
+      terms: [{ chamber: "senate", stateCode: "TX" }],
+    });
+  }
+}
+
+test.each([
+  ["Lindsey", "G000359"],
+  ["Darline", "G000608"],
+  [" LINDSEY ", "G000359"],
+])(
+  "of two senators with one last name, %j is matched by first name",
+  async (firstName, bioguideId) => {
+    await addGrahams({ G000359: "Lindsey", G000608: "Darline" });
+    expect(await matchSeven("Graham", firstName)).toBe(bioguideId);
+    expect(await linkOfSeven()).toBe(bioguideId);
+  },
+);
+
+test("two senators with the same first and last name are not told apart", async () => {
+  await addGrahams({ G000359: "Lindsey", G000608: "lindsey" });
+  expect(await matchSeven("Graham", "Lindsey")).toBeNull();
+  expect(await linkOfSeven()).toBeUndefined();
+});
+
+test("a first name that is neither senator's gives no match", async () => {
+  await addGrahams({ G000359: "Lindsey", G000608: "Darline" });
+  expect(await matchSeven("Graham", "Pat")).toBeNull();
   expect(await linkOfSeven()).toBeUndefined();
   expect(await latestSummary()).toMatchObject({ senateUnmatched: 1 });
 });
@@ -1331,6 +1362,42 @@ test("a House member with the name and state of a senator is not matched", async
   await addTexan("G000001", "Gone", { chamber: "house" });
   expect(await matchSeven("Gone")).toBeNull();
   expect(await latestSummary()).toMatchObject({ senateUnmatched: 1 });
+});
+
+test.each(["", "S 7", "-"])(
+  "two senators whose ID is %j are matched by name and not linked",
+  async (lisId) => {
+    await addTexan("G000001", "Gone");
+    await addTexan("L000001", "Left");
+    const member = (lastName: string, cast: string) =>
+      `<member><last_name>${lastName}</last_name><first_name>Senator</first_name><party>R</party><state>TX</state><vote_cast>${cast}</vote_cast><lis_member_id>${lisId}</lis_member_id></member>`;
+    const site = senateSite([1]);
+    site[filePath(1)] = voteXml(1).replace(
+      /<members>.*<\/members>/,
+      `<members>${member("Gone", "Yea")}${member("Left", "Nay")}</members>`,
+    );
+    await runSource(setUp(noHouseVotes, { site }).deps, votes);
+    expect((await storedVote(1)).positions).toMatchObject([
+      { bioguideId: "G000001" },
+      { bioguideId: "L000001" },
+    ]);
+    // Only the two of the member data.
+    expect(
+      (await db.select().from(senateLisIds))
+        .map((row) => row.lisMemberId)
+        .sort(),
+    ).toEqual(["S1", "S2"]);
+  },
+);
+
+test("a senator without an ID element is matched by name too", async () => {
+  await addTexan("G000001", "Gone");
+  const site = senateSite([1]);
+  site[filePath(1)] = voteXml(1, { S7: "Yea" })
+    .replace("<last_name>S7<", "<last_name>Gone<")
+    .replace("<lis_member_id>S7</lis_member_id>", "");
+  await runSource(setUp(noHouseVotes, { site }).deps, votes);
+  expect((await storedVote(1)).positions[0]?.bioguideId).toBe("G000001");
 });
 
 test("the member data decides over a match by name", async () => {
@@ -1448,6 +1515,7 @@ test.each<[string, Site, string]>([
     "menu 119-2: invalid",
   ],
   ["a menu that fails", { [menuPath(1)]: status(500) }, "menu 119-1: 500"],
+  ["a menu that has moved", { [menuPath(2)]: status(302) }, "menu 119-2: 302"],
   ["a menu that is refused", { [menuPath(1)]: status(403) }, "menu 119-1: 403"],
   [
     "missing member data",
@@ -1492,6 +1560,47 @@ test.each<[string, Site, string]>([
     });
   },
 );
+
+test.each<[string, string | Response]>([
+  ["a 404", status(404)],
+  ["an HTML page", "<!DOCTYPE html><html></html>"],
+])(
+  "%s for the menu of a session with stored votes stops the Senate half",
+  async (_name, answer) => {
+    await runSource(setUp(noHouseVotes, { site: senateSite([1]) }).deps, votes);
+    const site = senateSite([1], { [menuPath(2)]: answer });
+    expect(
+      await runSource(setUp(manyVotes([7]), { site }).deps, votes),
+    ).toEqual(succeeded);
+    expect(await latestSummary()).toMatchObject({
+      fetched: 1,
+      senateListed: null,
+      senateStoppedBy: "menu 119-2: missing",
+    });
+    expect(await storedSenate()).toEqual([1]);
+  },
+);
+
+test("a tie-breaking vote is stored on the vote and not counted", async () => {
+  const site = senateSite([1, 2]);
+  site[filePath(1)] = voteXml(1).replace(
+    "<members>",
+    "<tie_breaker><by_whom>Vice President of the United States</by_whom><tie_breaker_vote>Yea</tie_breaker_vote></tie_breaker><members>",
+  );
+  await runSource(setUp(noHouseVotes, { site }).deps, votes);
+  const { vote, positions } = await storedVote(1);
+  expect(vote).toMatchObject({
+    yeas: 1,
+    nays: 1,
+    tieBreakerBy: "Vice President of the United States",
+    tieBreakerCast: "Yea",
+  });
+  expect(positions).toHaveLength(2);
+  expect((await storedVote(2)).vote).toMatchObject({
+    tieBreakerBy: null,
+    tieBreakerCast: null,
+  });
+});
 
 test("a malformed menu entry is counted, and the other votes are stored", async () => {
   const site = senateSite([1, 2]);

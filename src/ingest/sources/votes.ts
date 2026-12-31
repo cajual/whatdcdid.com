@@ -38,6 +38,7 @@ import {
   SenateError,
 } from "../../senate/client";
 import {
+  lisIdPattern,
   memberDataUrl,
   menuUrl,
   type SenateMenuItem,
@@ -311,14 +312,25 @@ async function fetchMenu(
 }
 
 /** The Senate votes of every covered Congress that has started, like `fetchLists`. */
-async function fetchMenus(client: SenateClient, now: Date) {
+async function fetchMenus(
+  client: SenateClient,
+  now: Date,
+  storedSessions: ReadonlySet<string>,
+) {
   const listed = new Map<string, SenateMenuItem>();
   const menusMissing: string[] = [];
   let listRejected = 0;
   for (const congress of startedCongresses(now)) {
     for (const session of sessions) {
       const items = await fetchMenu(client, congress, session);
-      if (items === null) menusMissing.push(`${congress}-${session}`);
+      const label = `${congress}-${session}`;
+      if (items === null) {
+        // This session has begun, so the site has stopped serving its menu.
+        if (storedSessions.has(label)) {
+          throw new SenateStopped(`menu ${label}: missing`);
+        }
+        menusMissing.push(label);
+      }
       for (const item of items ?? []) {
         if (item === null) listRejected += 1;
         else listed.set(labelOf(item), item);
@@ -331,9 +343,13 @@ async function fetchMenus(client: SenateClient, now: Date) {
   return { listed: [...listed.values()], listRejected, menusMissing };
 }
 
-/** What a match by name goes by. The name's case and the space around it do not count. */
-function nameKey(congress: number, state: string, lastName: string): string {
-  return JSON.stringify([congress, state, lastName.trim().toLowerCase()]);
+/** A name as it is compared: its case and the space around it do not count. */
+function comparableName(name: string | null): string {
+  return (name ?? "").trim().toLowerCase();
+}
+
+function nameKey(congress: number, state: string, lastName: string | null) {
+  return JSON.stringify([congress, state, comparableName(lastName)]);
 }
 
 /**
@@ -344,6 +360,7 @@ async function findSenatorsByName(db: SourceContext["db"]) {
   const rows = await db
     .selectDistinct({
       bioguideId: members.bioguideId,
+      firstName: members.firstName,
       lastName: members.lastName,
       congress: memberTerms.congress,
       state: memberTerms.stateCode,
@@ -352,7 +369,7 @@ async function findSenatorsByName(db: SourceContext["db"]) {
     .innerJoin(members, eq(members.bioguideId, memberTerms.bioguideId))
     .where(eq(memberTerms.chamber, "senate"));
   return Map.groupBy(rows, ({ congress, state, lastName }) =>
-    nameKey(congress, state, lastName ?? ""),
+    nameKey(congress, state, lastName),
   );
 }
 
@@ -368,11 +385,26 @@ async function fetchSenate(ctx: SourceContext): Promise<SenateHalf> {
     ]),
   );
   const senatorsByName = await findSenatorsByName(db);
+  const storedSessions = new Set(
+    (
+      await db
+        .selectDistinct({
+          congress: votesTable.congress,
+          session: votesTable.session,
+        })
+        .from(votesTable)
+        .where(eq(votesTable.chamber, "senate"))
+    ).map(({ congress, session }) => `${congress}-${session}`),
+  );
   const currentIds = await required(
     "member data",
     client.get(memberDataUrl, senateMembers),
   );
-  const { listed, listRejected, menusMissing } = await fetchMenus(client, now);
+  const { listed, listRejected, menusMissing } = await fetchMenus(
+    client,
+    now,
+    storedSessions,
+  );
   const outdated = await findOutdated(db, "senate", listed);
 
   const { fetched, failures, stoppedBy } = await fetchRecords(
@@ -401,13 +433,24 @@ async function fetchSenate(ctx: SourceContext): Promise<SenateHalf> {
     member: SenateVoteFile["members"][number],
   ) => {
     const { lis_member_id: lisId, state, last_name: lastName } = member;
-    const linked = bioguideIds.get(lisId);
+    // Two senators could share a blank ID, so it must not link either of them.
+    const hasId = lisIdPattern.test(lisId);
+    const linked = hasId ? bioguideIds.get(lisId) : undefined;
     if (linked !== undefined) return linked;
-    const matches =
+    const sameLastName =
       senatorsByName.get(nameKey(congress, state, lastName)) ?? [];
+    // The first name counts only if the last name leaves a choice, because the sources can
+    // write one person's first name in two ways.
+    const matches =
+      sameLastName.length > 1
+        ? sameLastName.filter(
+            ({ firstName }) =>
+              comparableName(firstName) === comparableName(member.first_name),
+          )
+        : sameLastName;
     const [match] = matches;
     if (match === undefined || matches.length > 1) return null;
-    bioguideIds.set(lisId, match.bioguideId);
+    if (hasId) bioguideIds.set(lisId, match.bioguideId);
     return match.bioguideId;
   };
   const { readable, rejected } = readVotes(
@@ -518,7 +561,7 @@ async function reclassify({ db, clock, deadline }: SourceContext) {
 
 /** Stores a vote of either chamber and replaces what was stored for it. */
 export async function storeVote(tx: Tx, vote: StoredVote): Promise<void> {
-  const { bill, positions, voteType: _voteType, ...fields } = vote;
+  const { bill, tieBreaker, positions, voteType: _voteType, ...fields } = vote;
 
   // Its party totals and positions go with it.
   await tx
@@ -540,6 +583,8 @@ export async function storeVote(tx: Tx, vote: StoredVote): Promise<void> {
       billCongress: bill?.congress ?? null,
       billType: bill?.type ?? null,
       billNumber: bill?.number ?? null,
+      tieBreakerBy: tieBreaker?.by ?? null,
+      tieBreakerCast: tieBreaker?.cast ?? null,
     })
     .returning({ id: votesTable.id });
   if (!stored) throw new Error("votes: the vote was not stored");

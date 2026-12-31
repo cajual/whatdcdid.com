@@ -27,6 +27,8 @@ export type StoredVote = {
   bill: { congress: number; type: BillType; number: number } | null;
   amendment: string | null;
   subject: string | null;
+  /** Who broke a tie and how, as the source words it. Not in the positions or the totals. */
+  tieBreaker: { by: string; cast: string } | null;
   sourceUrl: string;
   listStamp: string;
   positions: {
@@ -224,6 +226,7 @@ export function houseVote(
         ? `${amendmentType} ${amendmentNumber}`
         : null,
     subject: null,
+    tieBreaker: null,
     sourceUrl: clerkUrl(item.sourceUrl),
     // The list's, not the detail's: the next run compares it with the list's.
     listStamp: item.listStamp,

@@ -98,13 +98,13 @@ export function voteKind({
   if (/\bcloture\b/i.test(question)) return "cloture";
   // Accepting the other chamber's text is neither procedure nor a vote on an amendment, also
   // when it is done under suspension of the rules. The Senate's question can be no more than
-  // "On the Motion", and then only the title says which motion it was.
-  const motion =
-    question === "On the Motion" && subject !== null ? subject : question;
+  // "On the Motion", and then only the start of the title says which motion it was. Further
+  // on, a title can name a motion to concur that another motion is about.
   if (
     /\bconcur(ring)?\b|\bagree(ing)? to the (senate|house) amendments?\b/i.test(
-      motion,
-    )
+      question,
+    ) ||
+    (question === "On the Motion" && /^Motion to Concur\b/i.test(subject ?? ""))
   ) {
     return "other";
   }

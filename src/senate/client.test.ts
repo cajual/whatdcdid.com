@@ -65,13 +65,30 @@ test.each([
   expect(requests).toEqual([]);
 });
 
-test("the five entities of XML are decoded, and no other one is", async () => {
+test("the five entities of XML are decoded once", async () => {
   const { client } = setUp(() =>
-    xml("&lt;b&gt; A &amp; B &quot;C&quot; &apos; &eacute; &#233; &amp;lt;"),
+    xml("&lt;b&gt; A &amp; B &quot;C&quot; &apos; &unknown; &amp;lt;"),
   );
   expect(await client.get(address, schema)).toBe(
-    `<b> A & B "C" ' &eacute; &#233; &lt;`,
+    `<b> A & B "C" ' &unknown; &lt;`,
   );
+});
+
+test.each([
+  ["Luj&#225;n", "Luj\u00e1n"],
+  ["Luj&#xE1;n", "Luj\u00e1n"],
+  ["&#x1F600;", "\u{1F600}"],
+  // Decoded once: the result is not read again.
+  ["&amp;#225;", "&#225;"],
+  ["&#38;lt;", "&lt;"],
+  // Not characters that XML allows. Postgres could not store the first.
+  ["a&#0;b", "ab"],
+  ["a&#xD800;b", "ab"],
+  ["a&#x110000;b", "a&#x110000;b"],
+  ["a&#99999999999999;b", "a&#99999999999999;b"],
+])("the numeric reference in %s is read as %j", async (text, expected) => {
+  const { client } = setUp(() => xml(text));
+  expect(await client.get(address, schema)).toBe(expected);
 });
 
 test("a number stays the text it was, without the space around it", async () => {
@@ -101,7 +118,7 @@ test.each([
   [
     "a redirect",
     () => new Response("", { status: 302, headers: { location: address } }),
-    true,
+    false,
     false,
   ],
   [
@@ -148,6 +165,87 @@ test("a body that breaks off is a temporary failure", async () => {
     status: 200,
     isTransient: true,
   });
+});
+
+const limit = 5_000_000;
+/** A document of exactly `size` bytes. */
+const xmlOfSize = (size: number) =>
+  `<root><text>${"a".repeat(size - "<root><text></text></root>".length)}</text></root>`;
+
+test("a body of 5 MB is read, and one byte more is not", async () => {
+  const fits = setUp(() => new Response(xmlOfSize(limit)));
+  expect(await fits.client.get(address, schema)).toMatch(/^a+$/);
+  const tooLarge = setUp(() => new Response(xmlOfSize(limit + 1)));
+  expect(await errorFrom(tooLarge.client.get(address, schema))).toMatchObject({
+    status: 200,
+    isTransient: false,
+    isMissing: false,
+  });
+});
+
+test("reading stops at the limit", async () => {
+  const chunk = new Uint8Array(1_000_000).fill(97);
+  let sent = 0;
+  let isCancelled = false;
+  const { client } = setUp(
+    () =>
+      new Response(
+        new ReadableStream({
+          // Never ends on its own.
+          pull(controller) {
+            sent += 1;
+            controller.enqueue(chunk);
+          },
+          cancel() {
+            isCancelled = true;
+          },
+        }),
+      ),
+  );
+  expect((await errorFrom(client.get(address, schema))).message).toContain(
+    "larger than",
+  );
+  expect(isCancelled).toBe(true);
+  expect(sent).toBeLessThan(10);
+});
+
+test("a body that says it is too large is not read", async () => {
+  let isRead = false;
+  const { client } = setUp(
+    () =>
+      new Response(
+        new ReadableStream(
+          {
+            pull() {
+              isRead = true;
+            },
+          },
+          { highWaterMark: 0 },
+        ),
+        { headers: { "content-length": String(limit + 1) } },
+      ),
+  );
+  expect((await errorFrom(client.get(address, schema))).message).toContain(
+    "larger than",
+  );
+  expect(isRead).toBe(false);
+});
+
+test("a character split between two chunks is read whole", async () => {
+  const bytes = new TextEncoder().encode("<root><text>\u00e1</text></root>");
+  const { client } = setUp(
+    () =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(bytes.slice(0, 13));
+            controller.enqueue(bytes.slice(13));
+            controller.close();
+          },
+        }),
+      ),
+  );
+  expect(await client.get(address, schema)).toBe("\u00e1");
 });
 
 test("requests start 250 ms apart", async () => {

@@ -146,6 +146,7 @@ test("a resolution agreed to becomes a stored vote", () => {
     bill: { congress: 119, type: "hres", number: 1075 },
     amendment: null,
     subject: null,
+    tieBreaker: null,
     sourceUrl: "https://clerk.house.gov/evs/2026/roll074.xml",
     listStamp: "2026-02-25T14:09:11-05:00",
     positions: [
@@ -255,6 +256,7 @@ test("a vote on an amendment has the amendment, the bill that only its detail na
     bill: { congress: 119, type: "hres", number: 1175 },
     amendment: "H.Amdt. 175",
     subject: null,
+    tieBreaker: null,
   });
   expect(countCasts(vote.positions)).toEqual({
     yeas: 5,

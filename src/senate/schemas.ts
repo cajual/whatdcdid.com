@@ -124,8 +124,11 @@ export type SenateMenuItem = NonNullable<
   z.infer<typeof senateMenu>["items"][number]
 >;
 
+/** The Senate's own ID for a senator, such as "S428". */
+export const lisIdPattern = /^\w+$/;
+
 const senator = z.object({
-  "@_lis_member_id": z.string().regex(/^\w+$/),
+  "@_lis_member_id": z.string().regex(lisIdPattern),
   bioguideId: memberId,
 });
 
@@ -179,6 +182,12 @@ export const senateVoteFile = z
         present: count,
         absent: count,
       }),
+      tie_breaker: z
+        .union([
+          z.literal("").transform(() => null),
+          z.object({ by_whom: optionalText, tie_breaker_vote: optionalText }),
+        ])
+        .default(null),
       members: itemsOf(
         "member",
         z.object({
@@ -187,7 +196,8 @@ export const senateVoteFile = z
           party: z.string(),
           state: z.string(),
           vote_cast: z.string(),
-          lis_member_id: z.string(),
+          // Checked against the pattern when it is used, because a vote is complete without it.
+          lis_member_id: optionalText,
         }),
       ),
     }),
@@ -263,6 +273,17 @@ function only<Element>(elements: Element[]): Element | null {
   return elements.length === 1 ? (elements[0] ?? null) : null;
 }
 
+function readTieBreaker(
+  element: SenateVoteFile["tie_breaker"],
+): StoredVote["tieBreaker"] {
+  if (element === null || element.by_whom === "") return null;
+  const { by_whom, tie_breaker_vote } = element;
+  if (tie_breaker_vote === "") {
+    throw new VoteError("the tie-breaking vote is not given");
+  }
+  return { by: by_whom, cast: tie_breaker_vote };
+}
+
 type FileMember = SenateVoteFile["members"][number];
 
 /**
@@ -316,6 +337,7 @@ export function senateVote(
     bill: billOf(document, amendment),
     amendment: amendment?.amendment_number || null,
     subject: file.vote_title || document?.document_title || null,
+    tieBreaker: readTieBreaker(file.tie_breaker),
     sourceUrl: `${voteAddress(congress, session, number)}.htm`,
     listStamp: item.listStamp,
     positions,
