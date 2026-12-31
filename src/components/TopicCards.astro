@@ -1,0 +1,144 @@
+---
+import { updateWaitingSentence } from "../lib/bills-list";
+import { emptyListSentence } from "../lib/congress-param";
+import { formatCount } from "../lib/format";
+import {
+  type LabelCounts,
+  topicPath,
+  unlabeledSentence,
+} from "../lib/topic-pages";
+import type { TopicCount } from "../queries/topics";
+
+// Everything on the page of all topics under its heading.
+
+type Props = {
+  congress: number;
+  now: Date;
+  counts: TopicCount[];
+  labels: LabelCounts;
+};
+
+const { congress, now, counts, labels } = Astro.props;
+
+// One linear scale from zero, as in the stage chart: the largest count fills the width, and a
+// bar is never thinner than 2 pixels.
+const largest = Math.max(...counts.map(({ count }) => count));
+const unlabeled = unlabeledSentence(congress, labels);
+const updates = updateWaitingSentence(undefined, counts);
+---
+
+{
+  labels.total === 0 ? (
+    <p>{emptyListSentence(congress, now)}</p>
+  ) : (
+    <>
+      <p>
+        The Library of Congress gives each bill one policy area. This site shows it under a plainer name.{" "}
+        <a href="/methodology#topics">How topics work</a>
+      </p>
+      {(unlabeled || updates) && <p class="note">{unlabeled} {updates}</p>}
+      <section>
+        <h2>Bills and resolutions by topic</h2>
+        <ul role="list" aria-label="Topics">
+          {counts.map(({ topic, count, laws }) => (
+            <li>
+              <a class="card" href={topicPath(topic, { congress })}>
+                <span class="label">{topic.label}</span>{" "}
+                <span class="count"><b>{formatCount(count)}</b> {count === 1 ? "bill" : "bills"}</span>{" "}
+                <span class="laws">{formatCount(laws)} of these became law</span>
+                <svg aria-hidden="true">
+                  {count > 0 && (
+                    <>
+                      <rect width="2" height="100%" />
+                      <rect width={`${(100 * count) / largest}%`} height="100%" />
+                    </>
+                  )}
+                </svg>
+              </a>
+            </li>
+          ))}
+        </ul>
+        <p class="note">The topics are in alphabetical order, and every bar is drawn to the same scale.</p>
+      </section>
+    </>
+  )
+}
+
+<style>
+  .note {
+    color: var(--muted);
+    font: var(--text-sm) / 1.5 var(--sans);
+  }
+
+  ul {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.6rem;
+    padding: 0;
+    list-style: none;
+  }
+
+  a.card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: 1fr auto auto;
+    gap: var(--space-1) var(--space-3);
+    align-items: baseline;
+    height: 100%;
+    font: var(--text-sm) / 1.4 var(--sans);
+    text-decoration: none;
+  }
+
+  a.card:hover {
+    border-color: var(--ink);
+  }
+
+  .label {
+    grid-column: 1 / -1;
+    font: 700 1.2rem / 1.25 var(--head);
+    text-decoration-line: underline;
+    text-decoration-color: var(--brand);
+    text-underline-offset: 0.2em;
+  }
+
+  a.card:hover .label {
+    text-decoration-thickness: 2px;
+  }
+
+  b {
+    font: 700 1.45rem / 1.2 var(--head);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .laws {
+    color: var(--muted);
+  }
+
+  /* The line on the left is zero, where every bar starts. */
+  svg {
+    grid-column: 1 / -1;
+    display: block;
+    width: 100%;
+    height: 0.8rem;
+    border-left: 1px solid var(--ink);
+    fill: var(--muted);
+    /* Keeps the bar when a forced-colours mode replaces the colours. */
+    forced-color-adjust: none;
+  }
+
+  a.card:hover svg {
+    fill: var(--ink);
+  }
+
+  @media (min-width: 40rem) {
+    ul {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (min-width: 62rem) {
+    ul {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+</style>

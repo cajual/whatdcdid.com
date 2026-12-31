@@ -27,6 +27,8 @@ test("pages that read the database answer 503 when it is down", async ({
       "/",
       "/bills",
       "/bills/119/hr/1",
+      "/topics",
+      "/topics/taxes",
       "/members",
       "/members/A000371",
       "/search?q=tax",
@@ -38,7 +40,12 @@ test("pages that read the database answer 503 when it is down", async ({
     }
     // An unknown or malformed address is refused before any query, and so its page must not
     // need the database either.
-    for (const path of ["/nowhere", "/bills/119/hr/0", "/members/A-1"]) {
+    for (const path of [
+      "/nowhere",
+      "/bills/119/hr/0",
+      "/topics/nothing",
+      "/members/A-1",
+    ]) {
       const response = await request.get(address + path);
       expect(response.status(), path).toBe(404);
       expect(await response.text(), path).toContain("Page not found");

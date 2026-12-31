@@ -31,6 +31,7 @@ import {
   votesFreshness,
 } from "../ingest/freshness";
 import type { DisplayStage } from "../lib/stages";
+import { policyAreas } from "../lib/topics";
 import { type BillMember, membersAsOf } from "./as-of";
 import {
   type BillRow,
@@ -322,24 +323,34 @@ interface BillFilters {
   congress: number;
   stage?: StageFilter | undefined;
   type?: BillType | undefined;
+  /** One that has a topic. */
+  policyArea?: string | undefined;
   window?: EventWindow | undefined;
 }
 
-const areFilters = ({ congress, stage, type, window }: BillFilters) =>
+const areFilters = ({
+  congress,
+  stage,
+  type,
+  policyArea,
+  window,
+}: BillFilters) =>
   isStorable(congress) &&
   isFilter(type, billTypes) &&
   isFilter(stage, stageFilters) &&
+  isFilter(policyArea, policyAreas) &&
   isWindow(window);
 
-const matches = ({ congress, stage, type, window }: BillFilters) =>
+const matches = ({ congress, stage, type, policyArea, window }: BillFilters) =>
   and(
     eq(bills.congress, congress),
     type && eq(bills.type, type),
+    policyArea ? eq(bills.policyArea, policyArea) : undefined,
     stage && inArray(displayStageSql, stagesOf(stage)),
     window && happenedIn(window),
   );
 
-/** A type, stage, or window that does not exist matches nothing. The page drops such a filter. */
+/** A type, stage, policy area, or window that does not exist matches nothing. The page drops such a filter. */
 export async function listBills(
   db: Db,
   { page, ...filters }: BillFilters & { page: number },
@@ -387,7 +398,7 @@ export async function stageCounts(
 /** What the bills list shows, in one snapshot, so that its numbers agree with each other. */
 export function billsListPage(
   db: Db,
-  { page, ...list }: Parameters<typeof listBills>[1],
+  { page, ...list }: Omit<Parameters<typeof listBills>[1], "policyArea">,
 ): Promise<{
   bills: Page<BillRow>;
   /** For every type. */

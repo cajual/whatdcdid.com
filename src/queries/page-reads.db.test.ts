@@ -19,6 +19,7 @@ import { membersVotesPage } from "./member-votes";
 import { memberPage, membersListPage } from "./members";
 import { partyVotesPage } from "./party-votes";
 import { searchPage } from "./search";
+import { topicPage, topicsPage } from "./topics";
 import { votePage, votesListPage } from "./votes";
 
 // An ingest can commit between any two reads of one page. These tests commit a change after
@@ -155,6 +156,53 @@ test("a bill that is not stored has no page", async () => {
   expect(
     await billPage(db, { congress: 119, type: "hr", number: 9 }),
   ).toBeNull();
+});
+
+/** Every bill moves to another topic and becomes law, and the ingest does what it does. */
+async function ingestTopics() {
+  await ingest();
+  await db.execute(
+    sql`update bills set policy_area = 'Taxation', stage = 'law'`,
+  );
+}
+
+test("the pages of topics show one state of the database, in a fixed number of reads", async () => {
+  await db.execute(
+    sql`update bills set policy_area = 'Education' where detail_version is not null`,
+  );
+  const labels = { total: 4, labeled: 2, waiting: 2 };
+  const changes = commitAfterEachRead(ingestTopics);
+  const all = await topicsPage(db, 119);
+  // The counts by policy area and the update time.
+  expect(changes()).toBe(2);
+  expect(all.counts.filter(({ count }) => count > 0)).toEqual([
+    {
+      topic: expect.objectContaining({ policyArea: "Education" }),
+      count: 2,
+      laws: 0,
+      awaitingUpdate: 1,
+    },
+  ]);
+  expect(all).toMatchObject({ labels, updated: before });
+});
+
+test("so does the page of one topic", async () => {
+  await db.execute(
+    sql`update bills set policy_area = 'Education' where detail_version is not null`,
+  );
+  const request = { congress: 119, policyArea: "Education", page: 1 };
+  const expected = await topicPage(db, request);
+  const changes = commitAfterEachRead(ingestTopics);
+  const page = await topicPage(db, request);
+  // The bills and their total, the stages, the counts by policy area, and the update time.
+  expect(changes()).toBe(5);
+  expect(page).toEqual(expected);
+  expect(page).toMatchObject({
+    bills: { total: 2 },
+    stages: [{ stage: "in-committee", count: 2, awaitingUpdate: 1 }],
+    labels: { total: 4, labeled: 2, waiting: 2 },
+    updated: before,
+  });
 });
 
 /** Every member leaves, a new one serves in both chambers, and M1 sponsors every bill. */
