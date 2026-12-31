@@ -644,7 +644,7 @@ const longTitle = `A bill that exists only in the test data, number 90028, to sh
 /**
  * H.R. 90001 to 90061, which do not exist: enough bills for a second page of the list. All
  * are in committee, with their latest actions in February 2025, before those of the other
- * bills.
+ * bills. They are the only ones labeled with education, which gives a topic a second page too.
  */
 export const madeUpBills: { detail: BillDetail; actions: BillActionItem[] }[] =
   Array.from({ length: 61 }, (_, index) => {
@@ -666,7 +666,7 @@ export const madeUpBills: { detail: BillDetail; actions: BillActionItem[] }[] =
         latestActionText: text,
         updateDate: `${date}T00:00:00Z`,
         sponsorBioguideId: "X009002",
-        policyArea: null,
+        policyArea: "Education",
         laws: [],
         sourceUrl: `https://www.congress.gov/bill/119th-congress/house-bill/${number}`,
         actionCount: 1,
