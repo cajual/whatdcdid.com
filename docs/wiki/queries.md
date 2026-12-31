@@ -24,7 +24,7 @@ A member without a term in a Congress is left out of its list, because nothing e
 
 ## One snapshot for each call
 
-A function that reads more than once does so in one read-only transaction at the isolation level `repeatable read`, through `inSnapshot`. Every read then sees the database as it was at the first one. Without this, an ingest that commits between two reads could give a page the old row of a bill with its new actions. Each page makes one call, because two calls could see different states. `billsListPage` and `billPage` therefore gather everything their page shows, including the time of the last update in the footer. The functions they call use `inSnapshot` too, which joins a snapshot that is already open.
+A function that reads more than once does so in one read-only transaction at the isolation level `repeatable read`, through `inSnapshot`. Every read then sees the database as it was at the first one. Without this, an ingest that commits between two reads could give a page the old row of a bill with its new actions. Each page makes one call, because two calls could see different states. `billsListPage`, `billPage`, `membersListPage`, and `memberPage` therefore gather everything their page shows, including the time of the last update in the footer. The functions they call use `inSnapshot` too, which joins a snapshot that is already open.
 
 ## Values no row can have
 
@@ -47,7 +47,7 @@ Every list has a complete order, so a bill cannot appear on two pages or on none
 - `sponsoredCount` equals the total of `listSponsored`, so it includes reserved numbers, which Congress.gov records with a sponsor.
 - `stageCounts` gives two numbers for each stage: the bills at it, and `awaitingUpdate`, how many of those were loaded and have an update waiting. A bill that was never loaded is not in the second, because it has no stage that could be out of date.
 - `cosponsoredCount` leaves out the bills a member withdrew from.
-- A bill has a sponsor and cosponsors only after its detail is fetched. Until every bill's detail is stored, both counts are too low. `billsLoaded` gives how many are stored, for the sentence that says so.
+- A bill has a sponsor and cosponsors only after its detail is fetched. Until every bill's detail is stored, both counts are too low. An update that is waiting can change them as well. `loadCounts` gives the number of bills in each of those two states, for the sentence that says so.
 
 ## Indexes
 
@@ -77,5 +77,6 @@ Each is fast enough without an index of its own. `bill_cosponsors` had 14,928 ro
 
 ## Open questions
 
+- No response we have recorded gives the address of a member's page on Congress.gov, so a member's page links only to the Biographical Directory. The recorded details of two members and the member list hold the API's own addresses, the address of a photograph on www.congress.gov, and in one detail the member's own site.
 - Congress.gov gives an `endYear` on a party record that has finished, and the ingest does not store it. Storing it would settle which of two parties that start in the same year came last.
 - When the bill list shows a newer latest action than the detail holds and the detail still answers with the old version, the ingest clears `needs_detail`. The bill is then not fetched again until the list next has it as changed. A fix belongs in the ingest.

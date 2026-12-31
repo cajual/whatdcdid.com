@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { PostgresJsPreparedQuery } from "drizzle-orm/postgres-js";
 import { afterAll, afterEach, beforeEach, expect, test, vi } from "vitest";
-import { addBill, listedOnly } from "../../test/db/rows";
+import { addBill, addMember, democrat, listedOnly } from "../../test/db/rows";
 import { createDb } from "../db/client";
 import { ingestRuns } from "../db/schema";
 import { lastUpdated } from "../ingest/freshness";
@@ -13,6 +13,7 @@ import {
   type StageCount,
   stageCounts,
 } from "./bills";
+import { memberPage, membersListPage } from "./members";
 
 // An ingest can commit between any two reads of one page. These tests commit a change after
 // every read, and the page still has to show one state of the database.
@@ -140,4 +141,64 @@ test("a bill that is not stored has no page", async () => {
   expect(
     await billPage(db, { congress: 119, type: "hr", number: 9 }),
   ).toBeNull();
+});
+
+/** Every member leaves, a new one serves in both chambers, and M1 sponsors every bill. */
+async function ingestMembers() {
+  await ingest();
+  await db.execute(sql`update members set current_member = false`);
+  await db.execute(sql`update bills set sponsor_bioguide_id = 'M1'`);
+  const [{ next } = { next: 0 }] = await db.execute<{ next: number }>(
+    sql`select count(*)::int + 1 as next from members`,
+  );
+  await addMember(db, `M${next}`, {
+    terms: [{ chamber: "house" }, { chamber: "senate", startYear: 2026 }],
+  });
+}
+
+async function addMembers() {
+  await addMember(db, "M1", {
+    terms: [{ chamber: "house" }],
+    parties: [democrat(2019)],
+  });
+  await addMember(db, "M2", { terms: [{ chamber: "senate" }] });
+  await db.execute(
+    sql`update bills set sponsor_bioguide_id = 'M1' where number = 1 and type = 'hr'`,
+  );
+}
+
+test("the members list shows one state of the database", async () => {
+  await addMembers();
+  const list = { congress: 119 };
+  const expected = await membersListPage(db, list);
+  const changes = commitAfterEachRead(ingestMembers);
+  const page = await membersListPage(db, list);
+  expect(changes()).toBeGreaterThan(1);
+  expect(page).toEqual(expected);
+  const { house, senate } = page.byChamber;
+  expect(page.members).toHaveLength(2);
+  expect([...house, ...senate].map(({ serving }) => serving)).toEqual([
+    true,
+    true,
+  ]);
+  expect(page.updated).toEqual(before);
+});
+
+test("a member's page shows one state of the database", async () => {
+  await addMembers();
+  const expected = await memberPage(db, "M1", 1);
+  const changes = commitAfterEachRead(ingestMembers);
+  const page = await memberPage(db, "M1", 1);
+  expect(changes()).toBeGreaterThan(1);
+  expect(page).toEqual(expected);
+  expect(page).toMatchObject({
+    member: { currentMember: true, sponsoredCount: 1 },
+    sponsored: { total: 1 },
+    loading: { total: 4, notLoaded: 2, awaitingUpdate: 1 },
+    updated: before,
+  });
+});
+
+test("a member who is not stored has no page", async () => {
+  expect(await memberPage(db, "M1", 1)).toBeNull();
 });

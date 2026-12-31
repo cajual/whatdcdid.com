@@ -243,3 +243,7 @@ The bills list made four calls and the bill page two, so an ingest that committe
 ## [2026-12-31] create | The members pages
 
 Added `members-pages.md` along with the list at `/members` and the page of each member. It says who the party figures count, how someone who changed chambers is shown, and what a member's counts of bills cover. The names on the bill page are now links, and the conventions page lists the members added to the browser tests' data.
+
+## [2026-12-31] fix | The members' pages read once and say what their counts miss
+
+Each of the members' pages now makes one call that reads everything in one snapshot. The sentence about a member's counts also covers loaded bills with an update waiting. The page on queries has a new open question about the address of a member's page on Congress.gov.

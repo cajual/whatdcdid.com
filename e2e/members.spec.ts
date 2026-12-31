@@ -238,7 +238,7 @@ test("a member's page shows the seat, the terms, the counts, and the bills", asy
     "Both counts start with the 119th Congress, which began on January 3, 2025.",
   );
   await expect(counts).toContainText(
-    "The counts cover only the bills and resolutions whose details this site has loaded so far, which is 72 of 73.",
+    "This site has not yet loaded the details of 1 of 73 bills and resolutions, so the counts leave it out. 2 others have an update waiting and are counted as of their last full load.",
   );
 
   await expect(sponsored(page)).toHaveText([
@@ -333,6 +333,14 @@ test("the bills a member sponsored are paged, and a stage that may be behind say
   await expect(sponsored(page).filter({ hasText: "H.Res. 9003" })).toHaveText(
     /In committee as of the last full load\s+Latest action: April 2, 2025\s*$/,
   );
+  // The bills list shows these two the same way.
+  for (const [label, stage] of [
+    ["H.Res. 9004", "No actions recorded as of the last full load"],
+    ["H.Res. 9007", "No stage determined"],
+  ] as const) {
+    const row = sponsored(page).filter({ hasText: label });
+    await expect(row.locator(".status > span").first()).toHaveText(stage);
+  }
   const pages = page.getByRole("navigation", { name: "Pages" });
   await expect(pages).toContainText("Page 1 of 2");
   await pages.locator("[rel=next]").click();

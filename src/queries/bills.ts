@@ -197,6 +197,8 @@ export interface StageCount {
   awaitingUpdate: number;
 }
 
+const awaitingUpdateSql = sql<number>`(count(*) filter (where ${bills.needsDetail} and ${bills.detailVersion} is not null))::int`;
+
 /** A type or a stage that does not exist matches nothing. The page drops such a filter. */
 export async function listBills(
   db: Db,
@@ -241,7 +243,7 @@ export async function stageCounts(
     .select({
       stage: displayStageSql,
       count: count(),
-      awaitingUpdate: sql<number>`(count(*) filter (where ${bills.needsDetail} and ${bills.detailVersion} is not null))::int`,
+      awaitingUpdate: awaitingUpdateSql,
     })
     .from(bills)
     .where(and(eq(bills.congress, congress), type && eq(bills.type, type)))
@@ -278,16 +280,24 @@ export function billsListPage(
   });
 }
 
-/**
- * How many bills of the covered Congresses are stored, and how many of those have had their
- * detail loaded. A bill has no sponsor or cosponsors before that.
- */
-export async function billsLoaded(
-  db: Db,
-): Promise<{ loaded: number; total: number }> {
+export interface LoadCounts {
+  /** Every bill stored for the covered Congresses. */
+  total: number;
+  /** Without their detail, and so without a sponsor or cosponsors. */
+  notLoaded: number;
+  /** Loaded before, with an update waiting, so that their detail may be out of date. */
+  awaitingUpdate: number;
+}
+
+/** How far the loading of the covered Congresses' bills has come. */
+export async function loadCounts(db: Db): Promise<LoadCounts> {
   const [row] = await db
-    .select({ loaded: count(bills.detailVersion), total: count() })
+    .select({
+      total: count(),
+      notLoaded: sql<number>`(count(*) filter (where ${bills.detailVersion} is null))::int`,
+      awaitingUpdate: awaitingUpdateSql,
+    })
     .from(bills)
     .where(inArray(bills.congress, [...coveredCongresses]));
-  return row ?? { loaded: 0, total: 0 };
+  return row ?? { total: 0, notLoaded: 0, awaitingUpdate: 0 };
 }

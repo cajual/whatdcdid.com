@@ -468,11 +468,14 @@ test("only a member known to have left the seat is marked", async () => {
 
 test("in a Congress that has ended nobody is marked and everyone is counted", async () => {
   const text = textOf(await renderMembers(inThe120th));
-  expect(text).toContain("House 3 members");
+  // The one who left counts too, and so does the one whose last seat is not settled.
   expect(text).toContain(
-    "Everyone who served in the House during the 119th Congress",
+    "House 3 members D 2 Democrats – 1 whose party is not known Everyone who served in the House during the 119th Congress, which can be more people than the House has seats. Senate",
   );
-  expect(text).not.toMatch(/no longer|serving/i);
+  expect(text).toContain(
+    "Senate This site has no record of anyone who served in the Senate during the 119th Congress.",
+  );
+  expect(text).not.toMatch(/\bnow\b|no longer|serving/i);
 });
 
 test("a Congress without members gets one sentence, with no figures or filters", async () => {
@@ -511,7 +514,7 @@ function renderProfile(changes: Record<string, unknown>, now: Date) {
   return render(MemberProfile, {
     member: { ...profile, ...changes },
     sponsored: noBills,
-    billsLoaded: { loaded: 5, total: 5 },
+    loading: { total: 5, notLoaded: 0, awaitingUpdate: 0 },
     now,
   });
 }
@@ -533,7 +536,7 @@ test("a member's page says nothing about serving when the record does not", asyn
 test("a member's counts have no loading sentence once every bill is loaded", async () => {
   const text = textOf(await renderProfile({}, inThe119th));
   expect(text).toContain("Sponsored 0 Cosponsored 1,234");
-  expect(text).not.toContain("loaded");
+  expect(text).not.toMatch(/loaded|waiting/);
 });
 
 test("party entries from one year are not put in an order", async () => {

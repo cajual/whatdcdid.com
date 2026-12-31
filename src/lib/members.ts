@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { congressStartYear, coveredCongresses } from "../congress/congresses";
 import { type Chamber, chambers } from "../db/schema";
+import type { LoadCounts } from "../queries/bills";
 import type { MemberRow } from "../queries/members";
 import {
   chamberNames,
@@ -147,15 +148,32 @@ export function countsStartSentence(): string {
   return `Both counts start with the ${ordinal(first)} Congress, which began on January 3, ${congressStartYear(first)}.`;
 }
 
-/** Null when every bill is loaded. A bill has no sponsor or cosponsors until it is. */
+/**
+ * What a member's counts of bills miss, or null when nothing is waiting. A bill has no sponsor
+ * or cosponsors until it is loaded, and an update that is waiting can change them.
+ */
 export function countsLoadedSentence({
-  loaded,
   total,
-}: {
-  loaded: number;
-  total: number;
-}): string | null {
-  return loaded === total
-    ? null
-    : `The counts cover only the bills and resolutions whose details this site has loaded so far, which is ${formatCount(loaded)} of ${formatCount(total)}.`;
+  notLoaded,
+  awaitingUpdate,
+}: LoadCounts): string | null {
+  const sentences = [];
+  if (notLoaded > 0) {
+    sentences.push(
+      `This site has not yet loaded the details of ${formatCount(notLoaded)} of ${formatCount(total)} bills and resolutions, so the counts leave ${notLoaded === 1 ? "it" : "them"} out.`,
+    );
+  }
+  if (awaitingUpdate > 0) {
+    const one = awaitingUpdate === 1;
+    const subject =
+      notLoaded > 0
+        ? `${formatCount(awaitingUpdate)} ${one ? "other" : "others"}`
+        : `${formatCount(awaitingUpdate)} of ${formatCount(total)} bills and resolutions`;
+    sentences.push(
+      one
+        ? `${subject} has an update waiting and is counted as of its last full load.`
+        : `${subject} have an update waiting and are counted as of their last full load.`,
+    );
+  }
+  return sentences.length > 0 ? sentences.join(" ") : null;
 }

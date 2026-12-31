@@ -146,12 +146,49 @@ test.each([
   expect(termYears(start, end)).toBe(expected);
 });
 
-test("the counts of a member's bills say what they cover", () => {
+test("the counts of a member's bills say where they start", () => {
   expect(countsStartSentence()).toBe(
     "Both counts start with the 119th Congress, which began on January 3, 2025.",
   );
-  expect(countsLoadedSentence({ loaded: 5, total: 5 })).toBeNull();
-  expect(countsLoadedSentence({ loaded: 2911, total: 21060 })).toBe(
-    "The counts cover only the bills and resolutions whose details this site has loaded so far, which is 2,911 of 21,060.",
-  );
 });
+
+test.each([
+  [0, 0, null],
+  [
+    1,
+    0,
+    "This site has not yet loaded the details of 1 of 21,060 bills and resolutions, so the counts leave it out.",
+  ],
+  [
+    18149,
+    0,
+    "This site has not yet loaded the details of 18,149 of 21,060 bills and resolutions, so the counts leave them out.",
+  ],
+  [
+    0,
+    1,
+    "1 of 21,060 bills and resolutions has an update waiting and is counted as of its last full load.",
+  ],
+  [
+    0,
+    1200,
+    "1,200 of 21,060 bills and resolutions have an update waiting and are counted as of their last full load.",
+  ],
+  [
+    2,
+    1,
+    "This site has not yet loaded the details of 2 of 21,060 bills and resolutions, so the counts leave them out. 1 other has an update waiting and is counted as of its last full load.",
+  ],
+  [
+    1,
+    2,
+    "This site has not yet loaded the details of 1 of 21,060 bills and resolutions, so the counts leave it out. 2 others have an update waiting and are counted as of their last full load.",
+  ],
+])(
+  "with %i bills not loaded and %i awaiting an update, the counts say so",
+  (notLoaded, awaitingUpdate, expected) => {
+    expect(
+      countsLoadedSentence({ total: 21060, notLoaded, awaitingUpdate }),
+    ).toBe(expected);
+  },
+);

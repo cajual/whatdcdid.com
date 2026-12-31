@@ -3,14 +3,13 @@ import CongressSwitch from "../../components/CongressSwitch.astro";
 import MembersListing from "../../components/MembersListing.astro";
 import Sources from "../../components/Sources.astro";
 import { db } from "../../db/instance";
-import { lastUpdated } from "../../ingest/freshness";
 import Base from "../../layouts/Base.astro";
 import { congressFromParam } from "../../lib/congress-param";
 import { ordinal } from "../../lib/format";
 import { parseMembersParams } from "../../lib/members";
 import { now } from "../../lib/now";
 import { SITE_NAME } from "../../lib/site";
-import { listMembers } from "../../queries/members";
+import { membersListPage } from "../../queries/members";
 
 // How the counts and the filters work is in docs/wiki/members-pages.md.
 
@@ -19,14 +18,7 @@ const { searchParams } = Astro.url;
 const congress = congressFromParam(searchParams.get("congress"), time);
 const list = { congress, ...parseMembersParams(searchParams) };
 
-// A member who served in both chambers is in both of the first two lists, and once in a list
-// without a chamber, so neither can be worked out from the other.
-const [house, senate, members, updated] = await Promise.all([
-  listMembers(db, { congress, chamber: "house" }),
-  listMembers(db, { congress, chamber: "senate" }),
-  listMembers(db, list),
-  lastUpdated(db, ["members"]),
-]);
+const { members, byChamber, updated } = await membersListPage(db, list);
 
 const congressName = `${ordinal(congress)} Congress`;
 ---
@@ -42,7 +34,7 @@ const congressName = `${ordinal(congress)} Congress`;
     list={list}
     now={time}
     members={members}
-    byChamber={{ house, senate }}
+    byChamber={byChamber}
   />
   <Sources items={[{ label: "Congress.gov", href: "https://www.congress.gov/" }]} />
 </Base>

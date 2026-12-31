@@ -18,6 +18,7 @@ import {
   members,
   memberTerms,
 } from "../db/schema";
+import { lastUpdated } from "../ingest/freshness";
 import {
   describeMember,
   latestParty,
@@ -38,6 +39,7 @@ import {
   type Page,
   pageOfBills,
 } from "./bill-rows";
+import { type LoadCounts, loadCounts } from "./bills";
 import { isFilter, isMemberId, isStorable } from "./bounds";
 import { inSnapshot } from "./snapshot";
 
@@ -126,6 +128,30 @@ export async function listMembers(
       currentMember: member.currentMember,
       serving: member.currentMember === true && (last ? shown === last : null),
     };
+  });
+}
+
+/** What the members list shows, in one snapshot, so that its numbers agree with each other. */
+export function membersListPage(
+  db: Db,
+  list: Parameters<typeof listMembers>[1],
+): Promise<{
+  members: MemberRow[];
+  /** Everyone with a term in each chamber, whatever the filters. */
+  byChamber: Record<Chamber, MemberRow[]>;
+  updated: Date | null;
+}> {
+  const { congress } = list;
+  return inSnapshot(db, async (snapshot) => {
+    // A member who served in both chambers is in both of these, and once in a list without
+    // a chamber, so neither can be worked out from the other.
+    const [members, house, senate, updated] = await Promise.all([
+      listMembers(snapshot, list),
+      listMembers(snapshot, { congress, chamber: "house" }),
+      listMembers(snapshot, { congress, chamber: "senate" }),
+      lastUpdated(snapshot, ["members"]),
+    ]);
+    return { members, byChamber: { house, senate }, updated };
   });
 }
 
@@ -226,4 +252,28 @@ export async function listSponsored(
     [newestAction, desc(bills.congress), asc(bills.type), asc(bills.number)],
     page,
   );
+}
+
+/** What a member's own page shows, in one snapshot, or null without the member. */
+export function memberPage(
+  db: Db,
+  bioguideId: string,
+  page: number,
+): Promise<{
+  member: MemberPage;
+  sponsored: Page<BillRow>;
+  /** Of every bill, not only this member's. */
+  loading: LoadCounts;
+  updated: Date | null;
+} | null> {
+  return inSnapshot(db, async (snapshot) => {
+    const member = await getMember(snapshot, bioguideId);
+    if (!member) return null;
+    const [sponsored, loading, updated] = await Promise.all([
+      listSponsored(snapshot, bioguideId, page),
+      loadCounts(snapshot),
+      lastUpdated(snapshot, ["members", "bills"]),
+    ]);
+    return { member, sponsored, loading, updated };
+  });
 }

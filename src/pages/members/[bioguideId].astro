@@ -1,25 +1,19 @@
 ---
 import MemberProfile from "../../components/MemberProfile.astro";
 import { db } from "../../db/instance";
-import { lastUpdated } from "../../ingest/freshness";
 import Base from "../../layouts/Base.astro";
 import { now } from "../../lib/now";
 import { pageParam } from "../../lib/page-param";
 import { SITE_NAME } from "../../lib/site";
-import { billsLoaded } from "../../queries/bills";
 import { isMemberId } from "../../queries/bounds";
-import { getMember, listSponsored } from "../../queries/members";
+import { memberPage } from "../../queries/members";
 
 const { bioguideId = "" } = Astro.params;
-const member = isMemberId(bioguideId) && (await getMember(db, bioguideId));
-if (!member) return new Response(null, { status: 404 });
-
 const page = pageParam.parse(Astro.url.searchParams.get("page"));
-const [sponsored, loaded, updated] = await Promise.all([
-  listSponsored(db, bioguideId, page),
-  billsLoaded(db),
-  lastUpdated(db, ["members", "bills"]),
-]);
+const found =
+  isMemberId(bioguideId) && (await memberPage(db, bioguideId, page));
+if (!found) return new Response(null, { status: 404 });
+const { member, sponsored, loading, updated } = found;
 ---
 
 <Base
@@ -27,5 +21,5 @@ const [sponsored, loaded, updated] = await Promise.all([
   lastUpdated={updated}
   sources={["Congress.gov"]}
 >
-  <MemberProfile member={member} sponsored={sponsored} billsLoaded={loaded} now={now()} />
+  <MemberProfile member={member} sponsored={sponsored} loading={loading} now={now()} />
 </Base>

@@ -11,6 +11,7 @@ import {
   termYears,
 } from "../lib/members";
 import type { BillRow, Page } from "../queries/bill-rows";
+import type { LoadCounts } from "../queries/bills";
 import type { MemberPage } from "../queries/members";
 import BillRows from "./BillRows.astro";
 import Sources from "./Sources.astro";
@@ -22,11 +23,11 @@ type Props = {
   member: MemberPage;
   sponsored: Page<BillRow>;
   /** Of every bill the site covers, not only this member's. */
-  billsLoaded: { loaded: number; total: number };
+  loading: LoadCounts;
   now: Date;
 };
 
-const { member, sponsored, billsLoaded, now } = Astro.props;
+const { member, sponsored, loading, now } = Astro.props;
 const { name, terms, partyHistory } = member;
 
 // Any of these is null when the stored records do not settle it.
@@ -51,7 +52,7 @@ const serving =
 
 const startYears = partyHistory.map(({ startYear }) => startYear);
 const sharedYear = new Set(startYears).size < startYears.length;
-const loadedNote = countsLoadedSentence(billsLoaded);
+const loadedNote = countsLoadedSentence(loading);
 
 const pagePath = (page: number) =>
   `${memberPath(member.bioguideId)}${page > 1 ? `?page=${page}` : ""}#sponsored`;
