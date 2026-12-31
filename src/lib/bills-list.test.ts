@@ -287,3 +287,28 @@ test("the filter for both chambers has a label of its own", () => {
     "Agreed to by one chamber, waiting on the other",
   );
 });
+
+test("the sponsor's party is read by its letter and written back", () => {
+  const list = parseBillsParams(new URLSearchParams("party=R&type=hr"));
+  expect(list).toEqual({ party: "R", type: "hr", page: 1 });
+  expect(billsPath({ ...list, congress: 119, stage: "became-law" })).toBe(
+    "/bills?congress=119&stage=became-law&type=hr&party=R",
+  );
+  for (const wrong of ["", "r", "X", "R%00"]) {
+    const { party } = parseBillsParams(new URLSearchParams(`party=${wrong}`));
+    expect(party, wrong).toBeUndefined();
+  }
+});
+
+test("the sentences about a list name the sponsor's party", () => {
+  const list = { congress: 119, type: "hr", party: "D" } as const;
+  expect(countSentence(list, 1)).toBe(
+    "1 House bill sponsored by a Democrat in the 119th Congress.",
+  );
+  expect(countSentence({ ...list, stage: "law", party: "I" }, 2)).toBe(
+    "2 House bills sponsored by Independents in the 119th Congress listed as “Became law”.",
+  );
+  expect(nothingFoundSentence({ congress: 119, party: "R" })).toBe(
+    "This site has no bills or resolutions sponsored by Republicans in the 119th Congress.",
+  );
+});

@@ -30,8 +30,9 @@ import {
   type VotesFreshness,
   votesFreshness,
 } from "../ingest/freshness";
+import { partyLetters, type SponsorParty } from "../lib/parties";
 import type { DisplayStage } from "../lib/stages";
-import { type BillMember, membersAsOf } from "./as-of";
+import { type BillMember, membersAsOf, partiesDuring } from "./as-of";
 import {
   type BillRow,
   displayStageSql,
@@ -323,6 +324,8 @@ interface BillFilters {
   stage?: StageFilter | undefined;
   type?: BillType | undefined;
   window?: EventWindow | undefined;
+  /** The bills that one of these members sponsored. */
+  sponsors?: string[] | undefined;
 }
 
 const areFilters = ({ congress, stage, type, window }: BillFilters) =>
@@ -331,12 +334,13 @@ const areFilters = ({ congress, stage, type, window }: BillFilters) =>
   isFilter(stage, stageFilters) &&
   isWindow(window);
 
-const matches = ({ congress, stage, type, window }: BillFilters) =>
+const matches = ({ congress, stage, type, window, sponsors }: BillFilters) =>
   and(
     eq(bills.congress, congress),
     type && eq(bills.type, type),
     stage && inArray(displayStageSql, stagesOf(stage)),
     window && happenedIn(window),
+    sponsors && inArray(bills.sponsorBioguideId, sponsors),
   );
 
 /** A type, stage, or window that does not exist matches nothing. The page drops such a filter. */
@@ -359,11 +363,31 @@ export async function listBills(
  */
 async function undatedBills(
   db: Db,
-  { window, ...others }: BillFilters,
+  { window, sponsors, ...others }: BillFilters,
 ): Promise<number> {
   const undated = window && undatedFor[window.event];
   if (!undated || !areFilters(others)) return 0;
-  return db.$count(bills, and(matches(others), undated));
+  // A bill without a stored sponsor could turn out to have one of these.
+  const possible =
+    sponsors &&
+    or(
+      isNull(bills.sponsorBioguideId),
+      inArray(bills.sponsorBioguideId, sponsors),
+    );
+  return db.$count(bills, and(matches(others), possible, undated));
+}
+
+/** The members of a party during the Congress. A party that does not exist has none. */
+async function membersOf(
+  db: Db,
+  party: SponsorParty,
+  congress: number,
+): Promise<string[]> {
+  if (!partyLetters.includes(party)) return [];
+  const parties = await partiesDuring(db, congress);
+  return [...parties].flatMap(([bioguideId, { letter }]) =>
+    letter === party ? bioguideId : [],
+  );
 }
 
 /** How many bills are at each stage, by the stage's name. A stage with none is left out. */
@@ -387,31 +411,48 @@ export async function stageCounts(
 /** What the bills list shows, in one snapshot, so that its numbers agree with each other. */
 export function billsListPage(
   db: Db,
-  { page, ...list }: Parameters<typeof listBills>[1],
+  {
+    page,
+    party,
+    ...filters
+  }: Omit<Parameters<typeof listBills>[1], "sponsors"> & {
+    /** The party of the sponsor during the Congress. */
+    party?: SponsorParty | undefined;
+  },
 ): Promise<{
   bills: Page<BillRow>;
   /** For every type. */
   congressCounts: StageCount[];
-  /** For the type and the window asked for. */
+  /** For the type, the party, and the window asked for. */
   chartCounts: StageCount[];
+  /** The same for every party, because a bill that is not loaded has no sponsor yet. */
+  loadingCounts: StageCount[];
   /** How many bills the list leaves out for want of the date that the window goes by. */
   undated: number;
   updated: Date | null;
 }> {
-  const { congress, type, window } = list;
+  const { congress, type, window } = filters;
   return inSnapshot(db, async (snapshot) => {
-    const [bills, congressCounts, listCounts, undated, updated] =
+    const sponsors =
+      party === undefined
+        ? undefined
+        : await membersOf(snapshot, party, congress);
+    const list = { ...filters, sponsors };
+    const [bills, congressCounts, listCounts, partyCounts, undated, updated] =
       await Promise.all([
         listBills(snapshot, { ...list, page }),
         stageCounts(snapshot, { congress }),
         (type || window) && stageCounts(snapshot, { congress, type, window }),
+        sponsors && stageCounts(snapshot, { congress, type, window, sponsors }),
         undatedBills(snapshot, list),
-        lastUpdated(snapshot, ["bills"]),
+        lastUpdated(snapshot, party ? ["members", "bills"] : ["bills"]),
       ]);
+    const loadingCounts = listCounts ?? congressCounts;
     return {
       bills,
       congressCounts,
-      chartCounts: listCounts ?? congressCounts,
+      chartCounts: partyCounts ?? loadingCounts,
+      loadingCounts,
       undated,
       updated,
     };
