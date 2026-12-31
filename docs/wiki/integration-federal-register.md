@@ -8,7 +8,7 @@ Everything here was checked against the live API on 2026-12-31.
 
 `documentsUrl` in `src/federal-register/schemas.ts` builds the one address we use, `https://www.federalregister.gov/api/v1/documents.json`. It asks for presidential documents (`conditions[type][]=PRESDOCU`) published on or after `TERM_START`, the day the current presidential term began. That constant must move at the next inauguration, on January 20, 2029.
 
-- A page can have up to 2,000 documents; 2,001 is answered with a 400. We ask for 1,000. The term so far had 693, which is one request and 0.4 MB.
+- A page can have up to 2,000 documents; 2,001 is answered with a 400. We ask for 2,000. The term so far had 693, which is one request and 0.4 MB, so all four years should fit.
 - `next_page_url` is present only when there is another page. An empty answer has `count: 0` and no `results`.
 - A field name that does not exist is a 400. `presidential_document_type` can be used as a condition but not as a field; the kind is in `subtype`.
 
@@ -19,7 +19,7 @@ Everything here was checked against the live API on 2026-12-31.
 - **Some are the previous president's.** Three documents published after the inauguration were signed by Joseph R. Biden Jr. on January 17 and 19, 2025. They are stored, so a page that counts the current president's documents has to leave them out.
 - **A correction is a document of its own.** Executive Order 14388 was printed again as `R1-2026-03829`, with the same title, number, and signing date, and `correction_of` names the first one. We do not store such a document, because it would count one order twice. The first version's notes mention the reprint.
 - **The signing date can be missing.** One memorandum of the 693 (`2026-25681`) has none.
-- **Notes can be null or an empty text.** `disposition_notes` was null on most documents without notes and `""` on one, Executive Order 14299. The first live run rejected that order until the schema read both as no notes. Notes have line breaks and some are very long.
+- **A missing value can be null or an empty text.** `disposition_notes` was null on most documents without notes and `""` on one, Executive Order 14299. The first live run rejected that order. The schema now reads both as no value in every field that a document can lack. Notes have line breaks and some are very long.
 - **Publication comes later.** The middle value was 5 days after the signing. Nine in ten were published within 9 days, and the longest gap was 48.
 
 The subtypes were Executive Order, Proclamation, Memorandum, Determination, Notice, Presidential Order, and Other. A subtype we do not know is stored as `other` and counted in the summary.
@@ -28,20 +28,25 @@ The subtypes were Executive Order, Proclamation, Memorandum, Determination, Noti
 
 A run fetches the whole list, then writes the documents that are new or changed. `fetched_at` moves only for those. A document that is no longer listed stays.
 
-The run fails, and writes nothing, if the list is empty, has fewer documents than its own `count`, has more than 20 pages, or has no document we can read. A run that succeeds makes the pages look up to date, so a list with a gap must not succeed. One consequence is that runs fail for the first days after `TERM_START` is moved, until the new president's first document is published.
+A document counts once, even if two pages list it, because a repeated one could otherwise hide one that is missing. An unreadable document is told apart by its number, or by its whole content if it has no number we can read. If two of those had the same content they would count as one. The run could then fail without need, but it could not miss a gap.
+
+The run fails, and writes nothing, if the list is empty, has fewer different documents than its own `count`, has more than 20 pages, has no document we can read, or is still incomplete at the [deadline](architecture.md#limits-on-a-run). A run that succeeds makes the pages look up to date, so a list with a gap must not succeed. The other sources succeed when they stop at the deadline, because they keep a list of what is waiting and go on from there. This one keeps none and starts at the first page each time, so the last pages might never be loaded.
+
+A failed run leaves the stored documents as they are, and the time of the last update stays that of the last run that succeeded. One consequence is that runs fail for the first days after `TERM_START` is moved, until the new president's first document is published.
 
 | Field of the summary | What it counts |
 | --- | --- |
-| `listed` | Documents in the list |
+| `listed` | Documents in the list, each once, also those that could not be read |
 | `stored`, `unchanged` | Documents written, and those that were the same as before |
-| `rejected` | Documents that did not match the schema and were left out |
+| `rejected` | Documents left out because a field that every document needs could not be read: the number, the title, the publication date, the address, or whether it is a correction |
+| `malformedFields` | Fields of stored documents that had a value we could not read. The field is stored as null, so a malformed signing date looks like a missing one, and a malformed president leaves the document out of the counts |
 | `corrections` | Corrections and reprints, which are not stored |
+| `unlisted` | Stored documents of the term that the list no longer has, or now calls a correction. They stay, and pages still count them |
 | `unknownSubtypes` | Documents stored as `other` because we do not know their subtype |
 | `withoutPresident` | Documents that name no president, which cannot be counted for one |
 | `requests` | Requests sent |
-| `stoppedBy` | `deadline` if the run ran out of time between two pages, otherwise null |
 
-A `rejected` above zero means that a count of the stored documents is too low. Look at it when a number seems wrong.
+A `rejected` above zero means that a count of the stored documents can be too low, and an `unlisted` above zero that it can be too high. Look at it when a number seems wrong.
 
 The first complete load, on 2026-12-31, stored 692 of 693 listed documents; the other was the reprint.
 

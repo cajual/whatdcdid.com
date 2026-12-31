@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { asc } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { afterAll, beforeEach, expect, test } from "vitest";
 import { createCongressClient } from "../../congress/client";
 import { createDb } from "../../db/client";
@@ -79,11 +79,12 @@ test("a run stores every document but the reprint of one", async () => {
     stored: 11,
     unchanged: 0,
     rejected: 0,
+    malformedFields: 0,
     corrections: 1,
+    unlisted: 0,
     unknownSubtypes: 0,
     withoutPresident: 0,
     requests: 1,
-    stoppedBy: null,
   });
   expect(
     new URL(requests[0] ?? "").searchParams.get(
@@ -112,7 +113,12 @@ test("a second run writes only what changed, and deletes nothing that is no long
   await run([recorded]);
   const changed = { ...order, disposition_notes: "Revoked by: EO 14445" };
   const { summary } = await run([answer([changed, all[1]])], later);
-  expect(summary).toMatchObject({ listed: 2, stored: 1, unchanged: 1 });
+  expect(summary).toMatchObject({
+    listed: 2,
+    stored: 1,
+    unchanged: 1,
+    unlisted: 9,
+  });
   const rows = await stored();
   expect(rows).toHaveLength(11);
   expect(rows.at(-1)).toMatchObject({
@@ -133,15 +139,104 @@ test("the run follows the next page, and counts a document on both pages once", 
   expect(summary).toMatchObject({ listed: 3, stored: 3, requests: 2 });
 });
 
-test("past the deadline it keeps the first page and leaves the rest", async () => {
+const nextPage = "https://www.federalregister.gov/api/v1/documents?page=2";
+
+test("a document on two pages does not stand in for a missing one", async () => {
+  const { status, error } = await run([
+    answer(all.slice(0, 2), { count: 4, next_page_url: nextPage }),
+    answer(all.slice(1, 3), { count: 4 }),
+  ]);
+  expect(status).toBe("failed");
+  expect(error).toContain("the list has 3 of its 4 documents");
+  expect(await stored()).toEqual([]);
+});
+
+test("neither does an unreadable one, with or without its number", async () => {
+  const unreadable = [
+    { ...order, document_number: "a", title: null },
+    { title: "b" },
+  ];
+  const { status, error } = await run([
+    answer([order, ...unreadable], { count: 5, next_page_url: nextPage }),
+    answer(unreadable, { count: 5 }),
+  ]);
+  expect(status).toBe("failed");
+  expect(error).toContain("the list has 3 of its 5 documents");
+});
+
+test("a document that is readable on one of two pages is stored and not rejected", async () => {
+  const unreadable = { ...order, title: null };
+  for (const pages of [
+    [order, unreadable],
+    [unreadable, order],
+  ]) {
+    const { summary } = await run([
+      answer(pages.slice(0, 1), { count: 1, next_page_url: nextPage }),
+      answer(pages.slice(1), { count: 1 }),
+    ]);
+    expect(summary).toMatchObject({ listed: 1, rejected: 0 });
+  }
+  expect(await numbers()).toEqual(["2026-25792"]);
+});
+
+test("a run that reaches the deadline between two pages fails and stores nothing", async () => {
   const next = "https://www.federalregister.gov/api/v1/documents?page=2";
-  const { status, summary } = await run(
+  const { status, error, requests } = await run(
     [answer(all.slice(0, 2), { count: 3, next_page_url: next })],
     now,
     deadline,
   );
+  expect(status).toBe("failed");
+  expect(error).toContain("the deadline passed after page 1 of the list");
+  expect(requests).toHaveLength(1);
+  expect(await stored()).toEqual([]);
+});
+
+test("a list of one page is complete, however late it is", async () => {
+  const { status, summary } = await run([recorded], now, deadline);
   expect(status).toBe("succeeded");
-  expect(summary).toMatchObject({ stored: 2, stoppedBy: "deadline" });
+  expect(summary).toMatchObject({ stored: 11 });
+});
+
+test("a stored document that is now a correction is counted as unlisted, and an unreadable one is not", async () => {
+  const [, second = {}, third = {}] = all;
+  await run([answer([order, second, third])]);
+  // From before the term, so the list never has it.
+  await db
+    .update(presidentialDocuments)
+    .set({ publishedOn: "2025-01-19" })
+    .where(eq(presidentialDocuments.documentNumber, "2026-25792"));
+  const { summary } = await run(
+    [
+      answer([
+        { ...second, correction_of: "2026-1" },
+        { ...third, title: null },
+        all[3],
+      ]),
+    ],
+    later,
+  );
+  expect(summary).toMatchObject({ corrections: 1, rejected: 1, unlisted: 1 });
+  expect(await stored()).toHaveLength(4);
+});
+
+test("a malformed optional field is stored as null and counted, and the document is kept", async () => {
+  const { summary } = await run([
+    answer([
+      { ...order, pdf_url: "ftp://a", signing_date: "soon" },
+      { ...order, document_number: "a", pdf_url: "", signing_date: "" },
+    ]),
+  ]);
+  expect(summary).toMatchObject({
+    stored: 2,
+    rejected: 0,
+    malformedFields: 2,
+  });
+  const empty = { signedOn: null, pdfUrl: null };
+  expect(await stored()).toEqual([
+    expect.objectContaining(empty),
+    expect.objectContaining(empty),
+  ]);
 });
 
 test("a malformed document, a new subtype, and a missing president are counted", async () => {
@@ -168,7 +263,7 @@ test("a malformed document, a new subtype, and a missing president are counted",
 test.each([
   [
     "no usable document",
-    [answer([{}, {}])],
+    [answer([{}, { title: "b" }])],
     "none of the 2 listed documents could be read",
   ],
   [

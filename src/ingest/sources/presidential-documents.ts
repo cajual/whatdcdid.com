@@ -1,4 +1,4 @@
-import { getTableColumns, sql } from "drizzle-orm";
+import { and, getTableColumns, gte, notInArray, sql } from "drizzle-orm";
 import { presidentialDocuments as documentsTable } from "../../db/schema";
 import { createFederalRegisterClient } from "../../federal-register/client";
 import {
@@ -17,9 +17,8 @@ const maxPages = 20;
 async function fetchDocuments({ fetch, clock, deadline }: SourceContext) {
   const client = createFederalRegisterClient(fetch);
   const documents = new Map<string, PresidentialDocument>();
-  let entries = 0;
-  let rejected = 0;
-  let stoppedBy: string | null = null;
+  // By number, so that one on two pages does not hide one that is missing.
+  const rejected = new Set<string>();
   let next: string | undefined = documentsUrl(TERM_START);
   while (next !== undefined) {
     if (client.requests >= maxPages) {
@@ -28,30 +27,33 @@ async function fetchDocuments({ fetch, clock, deadline }: SourceContext) {
       );
     }
     if (client.requests > 0 && clock() >= deadline) {
-      stoppedBy = "deadline";
-      break;
+      // A run always starts at the first page, so a partial list could stay partial for good.
+      throw new Error(
+        `presidential-documents: the deadline passed after page ${client.requests} of the list, with more to fetch`,
+      );
     }
     const page: ReturnType<typeof documentsPage.parse> = await client.get(
       next,
       documentsPage,
     );
     for (const item of page.items) {
-      if (item === null) rejected += 1;
-      else documents.set(item.documentNumber, item);
+      if (item) documents.set(item.documentNumber, item);
     }
-    entries += page.items.length;
+    for (const key of page.rejected) rejected.add(key);
+    for (const number of documents.keys()) rejected.delete(number);
+    const listed = documents.size + rejected.size;
     next = page.next;
     // A succeeded run makes the pages look up to date, so a list with a gap must fail.
-    if (next === undefined && entries < page.count) {
+    if (next === undefined && listed < page.count) {
       throw new Error(
-        `presidential-documents: the list has ${entries} of its ${page.count} documents`,
+        `presidential-documents: the list has ${listed} of its ${page.count} documents`,
       );
     }
   }
   if (documents.size === 0) {
     throw new Error(
-      rejected > 0
-        ? `presidential-documents: none of the ${rejected} listed documents could be read`
+      rejected.size > 0
+        ? `presidential-documents: none of the ${rejected.size} listed documents could be read`
         : "presidential-documents: the list has no documents",
     );
   }
@@ -59,7 +61,6 @@ async function fetchDocuments({ fetch, clock, deadline }: SourceContext) {
     documents: [...documents.values()],
     rejected,
     requests: client.requests,
-    stoppedBy,
   };
 }
 
@@ -84,10 +85,13 @@ export async function storeDocuments(
   const written = await tx
     .insert(documentsTable)
     .values(
-      documents.map(({ isCorrection: _isCorrection, ...document }) => ({
-        ...document,
-        fetchedAt: now,
-      })),
+      documents.map(
+        ({
+          isCorrection: _isCorrection,
+          malformedFields: _malformedFields,
+          ...document
+        }) => ({ ...document, fetchedAt: now }),
+      ),
     )
     .onConflictDoUpdate({
       target: documentNumber,
@@ -106,23 +110,38 @@ export async function storeDocuments(
 /**
  * The president's documents of the current term, from the Federal Register. A correction or a
  * reprint is not stored, because it would count what the president signed once twice. A document
- * that is no longer listed stays.
+ * that is no longer listed stays, and is counted as `unlisted`.
  */
 export const presidentialDocuments: Source = {
   id: "presidential-documents",
   async run(ctx) {
     // Fetch everything before the first use of `tx`, so no table is locked while a request
     // is in flight.
-    const { documents, rejected, requests, stoppedBy } =
-      await fetchDocuments(ctx);
+    const { documents, rejected, requests } = await fetchDocuments(ctx);
     const originals = documents.filter(({ isCorrection }) => !isCorrection);
+    // Read before the first write, and outside `tx`.
+    const unlisted = await ctx.db.$count(
+      documentsTable,
+      and(
+        gte(documentsTable.publishedOn, TERM_START),
+        notInArray(documentNumber, [
+          ...originals.map((document) => document.documentNumber),
+          ...rejected,
+        ]),
+      ),
+    );
     const stored = await storeDocuments(ctx.tx, originals, ctx.now);
     return {
-      listed: documents.length + rejected,
+      listed: documents.length + rejected.size,
       stored,
       unchanged: originals.length - stored,
-      rejected,
+      rejected: rejected.size,
+      malformedFields: originals.reduce(
+        (sum, document) => sum + document.malformedFields,
+        0,
+      ),
       corrections: documents.length - originals.length,
+      unlisted,
       unknownSubtypes: originals.filter(
         ({ subtype }) => !isKnownSubtype(subtype),
       ).length,
@@ -131,7 +150,6 @@ export const presidentialDocuments: Source = {
         ({ presidentId }) => presidentId === null,
       ).length,
       requests,
-      stoppedBy,
     };
   },
 };

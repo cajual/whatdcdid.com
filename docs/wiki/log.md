@@ -470,6 +470,10 @@ A new wiki page covers `/votes/parties`: the definition of a party-line vote, th
 
 Federal Register is new: its API and the source `presidential-documents`, which loads what the president signed. The data model has the new table, and architecture the fifth source. The first complete load into the development database stored 692 documents.
 
+## [2026-12-31] fix | What a run of the Federal Register loader may claim
+
+Federal Register says that a run fails at the deadline and why the other sources do not, that the check for a gap counts each document once, which fields a document can lack, and what the new counts `malformedFields` and `unlisted` mean. Architecture names the exception to its rule on the deadline.
+
 ## [2026-12-31] update | The president's page
 
 The president's page is new: `/president`, with what counts and the source of each definition. The home page has the tracker of executive orders, and architecture the sources of both pages. Of the 692 documents in the development database, 689 are the current president's. The wording rules now let the president's page give the president's name.

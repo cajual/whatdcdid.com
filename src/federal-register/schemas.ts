@@ -30,8 +30,8 @@ export function documentsUrl(day: string): string {
     ["conditions[type][]", "PRESDOCU"],
     ["conditions[publication_date][gte]", day],
     ["order", "newest"],
-    // The API accepts up to 2,000. A whole term has fitted in one page so far.
-    ["per_page", "1000"],
+    // The most the API accepts. A term should fit in one page: two years had 693 documents.
+    ["per_page", "2000"],
     ...fields.map((field) => ["fields[]", field]),
   ]);
   return `https://www.federalregister.gov/api/v1/documents.json?${params}`;
@@ -53,52 +53,89 @@ export const isKnownSubtype = (subtype: string | null): boolean =>
 
 // Postgres text cannot hold a NUL.
 const text = z.string().regex(/^[^\0]+$/);
-/** Some documents have an empty text where others have null. */
-const optionalText = z
-  .string()
-  .regex(/^[^\0]*$/)
-  .nullish()
-  .transform((value) => value || null);
+
+/**
+ * A field that a document can lack, which the API gives as null or as an empty text. A value that
+ * is malformed is null too, but marked, so that it costs the field and not the document.
+ */
+const optional = <T>(schema: z.ZodType<T>) =>
+  z
+    .unknown()
+    .optional()
+    .transform((value) => {
+      if (value === null || value === "") {
+        return { value: null, isMalformed: false };
+      }
+      const { success, data } = schema.safeParse(value);
+      return { value: success ? data : null, isMalformed: !success };
+    });
+
+const president = z.union([
+  z
+    .object({ identifier: z.literal(""), name: z.literal("") })
+    .transform(() => null),
+  z.object({ identifier: text, name: text }),
+]);
 
 const presidentialDocument = z
   .object({
     document_number: text,
     title: text,
-    subtype: optionalText,
-    // Text such as "14444". An order whose number is anything else is still an order.
-    executive_order_number: z
-      .string()
-      .regex(/^\d{1,6}$/)
-      .transform(Number)
-      .nullable()
-      .catch(null),
-    signing_date: z.iso.date().nullable(),
+    subtype: optional(text),
+    // Text such as "14444".
+    executive_order_number: optional(
+      z
+        .string()
+        .regex(/^\d{1,6}$/)
+        .transform(Number),
+    ),
+    signing_date: optional(z.iso.date()),
     publication_date: z.iso.date(),
-    president: z.object({ identifier: text, name: text }).nullish(),
+    president: optional(president),
     // Pages link to these.
     html_url: text.startsWith("https://www.federalregister.gov/"),
-    pdf_url: text.startsWith("https://").nullish(),
-    disposition_notes: optionalText,
-    correction_of: optionalText,
+    pdf_url: optional(text.startsWith("https://")),
+    disposition_notes: optional(text),
+    // Only whether it has a value matters. Without the field a reprint would count as a second
+    // document, so it has to be there.
+    correction_of: z.unknown().refine((value) => value !== undefined),
   })
   .transform((document) => ({
     documentNumber: document.document_number,
-    kind: kindsBySubtype.get(document.subtype) ?? "other",
-    subtype: document.subtype,
+    kind: kindsBySubtype.get(document.subtype.value) ?? "other",
+    subtype: document.subtype.value,
     title: document.title,
-    executiveOrderNumber: document.executive_order_number,
-    signedOn: document.signing_date,
+    executiveOrderNumber: document.executive_order_number.value,
+    signedOn: document.signing_date.value,
     publishedOn: document.publication_date,
-    presidentId: document.president?.identifier ?? null,
-    presidentName: document.president?.name ?? null,
+    presidentId: document.president.value?.identifier ?? null,
+    presidentName: document.president.value?.name ?? null,
     htmlUrl: document.html_url,
-    pdfUrl: document.pdf_url ?? null,
-    dispositionNotes: document.disposition_notes,
+    pdfUrl: document.pdf_url.value,
+    dispositionNotes: document.disposition_notes.value,
     /** Whether it corrects or reprints a document published before, under a number of its own. */
-    isCorrection: document.correction_of !== null,
+    isCorrection:
+      document.correction_of !== null && document.correction_of !== "",
+    /** How many of the fields that are null here had a value that could not be read. */
+    malformedFields: [
+      document.subtype,
+      document.executive_order_number,
+      document.signing_date,
+      document.president,
+      document.pdf_url,
+      document.disposition_notes,
+    ].filter(({ isMalformed }) => isMalformed).length,
   }));
 
 export type PresidentialDocument = z.infer<typeof presidentialDocument>;
+
+/**
+ * What tells one unreadable document from another: its number, or all of it if even that cannot
+ * be read. Two that differ in nothing then count as one, which can fail a run but not hide a gap.
+ */
+const rejectedKey = (item: unknown): string =>
+  z.object({ document_number: text }).safeParse(item).data?.document_number ??
+  JSON.stringify(item);
 
 /** A document that is malformed is null, so that it costs one document and not the list. */
 export const documentsPage = z
@@ -107,17 +144,18 @@ export const documentsPage = z
     // An empty list has none.
     results: z
       .array(
-        z
-          .unknown()
-          .transform(
-            (item) => presidentialDocument.safeParse(item).data ?? null,
-          ),
+        z.unknown().transform((item) => ({
+          document: presidentialDocument.safeParse(item).data ?? null,
+          key: rejectedKey(item),
+        })),
       )
       .default([]),
     next_page_url: z.string().optional(),
   })
   .transform(({ count, results, next_page_url: next }) => ({
-    items: results,
+    items: results.map(({ document }) => document),
+    /** The key of each document that is null in `items`. */
+    rejected: results.flatMap(({ document, key }) => (document ? [] : key)),
     count,
     next,
   }));
