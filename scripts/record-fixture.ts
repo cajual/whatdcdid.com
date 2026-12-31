@@ -1,5 +1,5 @@
 // Records one Congress.gov API response as a test fixture, unedited.
-// Usage: npm run fixture -- "/bill/119/hr/1?limit=5" bill.119.hr.1.json
+// Usage: pnpm run fixture "/bill/119/hr/1?limit=5" bill.119.hr.1.json
 // The key comes from CONGRESS_API_KEY and is sent in a header, never in the URL.
 import { writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
@@ -15,9 +15,7 @@ async function main(): Promise<void> {
     !fileName ||
     basename(fileName) !== fileName
   ) {
-    throw new Error(
-      'Usage: npm run fixture -- "/api/path?query" file-name.json',
-    );
+    throw new Error('Usage: pnpm run fixture "/api/path?query" file-name.json');
   }
   if (!apiKey) {
     throw new Error("CONGRESS_API_KEY is not set. Put it in .env.");

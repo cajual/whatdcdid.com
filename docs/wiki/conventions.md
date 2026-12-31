@@ -10,13 +10,13 @@ Tests sit next to the file they test and run in one of three Vitest projects, ch
 - `components` runs `src/components/**/*.test.ts`, which render `.astro` components to HTML with Astro's container API. They need no database either. They are a project of their own because Astro's Vite configuration has to compile the components. The API is still marked experimental, so an Astro upgrade may change it.
 - `db` runs `src/**/*.db.test.ts` against the Postgres database named by `TEST_DATABASE_URL`. Before the first test, `test/db/setup.ts` applies the migrations. The files run one at a time because they share the database, and each file empties the tables it uses before every test. Because the tests delete data, the setup stops the run unless the database name ends in `_test`.
 
-`npm test` runs all three projects. To run one file, use `npm test -- src/env.test.ts`. Running `npx vitest` directly does not read `.env`, so database tests fail there unless `TEST_DATABASE_URL` is already set.
+`pnpm test` runs all three projects. To run one file, use `pnpm test src/env.test.ts`. Running `pnpm exec vitest` directly does not read `.env`, so database tests fail there unless `TEST_DATABASE_URL` is already set.
 
 The recorded responses so far are from the Congress.gov API; [its page](integration-congress-api.md) says how to record one. The ones for [roll-call votes](integration-votes.md#fixtures) are shortened.
 
 ## Browser tests
 
-`npm run e2e` runs the specs in `e2e/*.spec.ts` in Chromium with Playwright. It builds the site, starts the production server on port 4329, and stops it afterwards. `npm run e2e:install` downloads the browser that belongs to the pinned Playwright version into your user cache. To run one file, use `npm run e2e -- e2e/home.spec.ts`. After a failure, `npx playwright show-report` opens the report, which includes a trace of each failed test.
+`pnpm run e2e` runs the specs in `e2e/*.spec.ts` in Chromium with Playwright. It builds the site, starts the production server on port 4329, and stops it afterwards. Two specs start a second server of their own on the two ports above it. `E2E_PORT` moves all three, which `e2ePort` in `e2e/ports.ts` reads. `pnpm run e2e:install` downloads the browser that belongs to the pinned Playwright version into your user cache. To run one file, use `pnpm run e2e e2e/home.spec.ts`. After a failure, `pnpm exec playwright show-report` opens the report, which includes a trace of each failed test.
 
 **The database.** The browser tests use the database named by `E2E_DATABASE_URL`, not the one Vitest uses, because both empty their tables and would delete each other's rows if they ran at the same time. Before the first test, `e2e/global-setup.ts` creates the database if it is missing, applies the migrations, and calls `seedDatabase` in `e2e/seed.ts`. The setup stops the run unless the database name ends in `_e2e_test`, and also if `TEST_DATABASE_URL` leads to a database of the same name. `seedDatabase` checks the name again itself, so a script that passes it another database empties nothing. The database is seeded once for the whole run, so a spec must not change it.
 
@@ -30,15 +30,19 @@ The setup also prepares a second database, whose name starts with `in_120th_`. I
 
 ## Local database
 
-`npm run db:up` starts Postgres in a podman container and returns once it accepts connections; `npm run db:down` stops it and keeps the data. The container starts with two databases, `whatdcdid` for development and `whatdcdid_test` for the Vitest tests; the first `npm run e2e` adds `whatdcdid_e2e_test`. Copy `.env.example` to `.env` to point the scripts at them, then run `npm run db:migrate` to create the tables in `whatdcdid`.
+`pnpm run db:up` starts Postgres in a podman container and returns once it accepts connections; `pnpm run db:down` stops it and keeps the data. The container starts with two databases, `whatdcdid` for development and `whatdcdid_test` for the Vitest tests; the first `pnpm run e2e` adds `whatdcdid_e2e_test`. Copy `.env.example` to `.env` to point the scripts at them, then run `pnpm run db:migrate` to create the tables in `whatdcdid`.
 
 The scripts `dev`, `test`, `e2e`, `db:migrate`, and `ingest` read `.env` through Node's `--env-file-if-exists` option. A variable that is already set in the environment wins over the file. `dev`, `test`, and `e2e` start Node on the tool's own entry file, because the `astro`, `vitest`, and `playwright` commands do not pass Node's options on.
 
-To change the schema, edit `src/db/schema.ts`, run `npm run db:generate`, and commit the SQL it writes to `drizzle/`.
+To change the schema, edit `src/db/schema.ts`, run `pnpm run db:generate`, and commit the SQL it writes to `drizzle/`.
 
 ## Dependencies
 
-Every dependency is pinned to an exact version. `.npmrc` sets `save-exact=true`, so `npm install <package>` writes one.
+The package manager is pnpm, since 2026-12-31 (npm before). `.tool-versions` pins its version for asdf and `packageManager` in `package.json` names the same one for CI and Railway, so change both together. `pnpm-lock.yaml` was made from the npm lockfile with `pnpm import`, which kept every version.
+
+Every dependency is pinned to an exact version. `pnpm-workspace.yaml` sets `saveExact: true`, so `pnpm add <package>` writes one.
+
+pnpm runs no dependency's install script unless `allowBuilds` in `pnpm-workspace.yaml` allows it, and an install fails on a script that is neither allowed nor denied. esbuild's is denied: it only checks the binary, which pnpm installs as a package of its own. When a new dependency brings a script, read what it does before allowing it.
 
 TypeScript stays on version 6 because `@astrojs/check` 0.9.12, which does the typechecking, accepts only TypeScript 5 or 6.
 
@@ -50,3 +54,20 @@ Four settings in `biome.json` need a reason, which JSON has no room for:
 - Markdown is excluded. Biome would pad every table to equal column widths, so changing one cell could change every row in the diff.
 - `docs/superpowers` is excluded with `!!`, because the mockups there are kept as Ryan approved them and break the lint rules for pages.
 - `.claude/worktrees` and `.superpowers`, which hold agents' local working files, are excluded with `!!`, which keeps Biome from scanning them at all. Each git worktree under `.claude/worktrees` has its own `biome.json`, and Biome stops with an error when it finds a second root configuration inside the project.
+
+## Worktrees for work in parallel
+
+Ryan asked on 2026-12-31 to build the remaining sections in parallel, in git worktrees. `scripts/worktree.sh <name> <branch> <slot>` makes one in `.claude/worktrees/<name>`, which git ignores, on a new branch from `origin/main`. It installs the dependencies and writes the worktree's `.env` from the main checkout's, with two changes that let its tests run while others run theirs:
+
+- **Databases:** `TEST_DATABASE_URL` and `E2E_DATABASE_URL` name `whatdcdid_w<slot>_test` and `whatdcdid_w<slot>_e2e_test`. The tests create them on their first run: `test/db/setup.ts` creates a missing database whose name ends in `_test`, and the browser tests' setup does the same for theirs.
+- **Ports:** `E2E_PORT` is 4329 plus ten times the slot.
+
+The slot is a number from 1 to 9 that no other worktree in use has. Nothing checks this, so whoever starts the agents assigns the slots. The development database is shared by every checkout; only one of them at a time should load data into it. `compose.yaml` names its project `whatdcdidcom`, the name compose made from the main checkout's directory before the name was set, so every checkout means the same container and volume. Run `pnpm run db:up` and `pnpm run db:down` only in the main checkout: the container mounts `test/db/create-test-database.sql` from the checkout that created it, and one created from a worktree would not start again once that worktree is removed.
+
+What stays in one place, because two branches would collide:
+
+- **Migrations.** drizzle-kit numbers them in order, so two branches that each add one conflict. A schema change is written and merged on its own before the work that needs it starts.
+- **Files every feature touches:** the methodology page, the header's navigation, the home page, `docs/wiki/index.md`, and `docs/wiki/log.md`. A branch in a worktree leaves them alone and lists what it needs there; the edits are made when the branch is brought together with `main`.
+- **Review and merging.** `/code-review` reads the main checkout, and each merge deploys, so pull requests are reviewed and merged one at a time.
+
+The leftover databases of a removed worktree stay on the server until dropped by hand.

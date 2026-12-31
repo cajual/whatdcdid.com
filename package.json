@@ -2,6 +2,7 @@
   "name": "whatdcdid.com",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@12.31.0",
   "engines": {
     "node": "26.15.1"
   },
@@ -15,7 +16,7 @@
     "test": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run",
     "e2e": "node --env-file-if-exists=.env node_modules/@playwright/test/cli.js test",
     "e2e:install": "playwright install chromium",
-    "check": "npm run typecheck && npm run lint && npm run test",
+    "check": "pnpm run typecheck && pnpm run lint && pnpm run test",
     "db:up": "podman compose up -d --wait",
     "db:down": "podman compose down",
     "db:generate": "drizzle-kit generate",

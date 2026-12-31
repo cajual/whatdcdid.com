@@ -5,7 +5,7 @@ import { votes } from "./sources/votes";
 import type { Source } from "./types";
 
 /**
- * The sources `npm run ingest` runs, in this order. A source whose rows refer to members
+ * The sources `pnpm run ingest` runs, in this order. A source whose rows refer to members
  * goes after `members`.
  */
 export const sources: Source[] = [heartbeat, members, bills, votes];

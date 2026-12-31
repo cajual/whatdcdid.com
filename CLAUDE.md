@@ -1,14 +1,15 @@
 # whatdcdid.com
 
-Web app served at whatdcdid.com. It is an Astro site in TypeScript, rendered on the server by Astro's Node adapter, with Vitest for tests and Biome for lint and format. `.tool-versions` pins Node. The design, including the parts not built yet, is in `docs/superpowers/specs/2026-12-30-foundation-and-congress-design.md`.
+Web app served at whatdcdid.com. It is an Astro site in TypeScript, rendered on the server by Astro's Node adapter, with Vitest for tests and Biome for lint and format. `.tool-versions` pins Node and pnpm, the package manager. The design, including the parts not built yet, is in `docs/superpowers/specs/2026-12-30-foundation-and-congress-design.md`.
 
 ## Commands
 
-- `npm ci`: install exactly what the lockfile lists.
-- `npm run dev`: start the development server.
-- `npm run check`: typecheck, lint, and test, in that order. CI runs the same command. On your machine it needs the local database running (`npm run db:up`) and a `.env` copied from `.env.example`.
-- `npm run e2e`: build the site and run the browser tests against their own database, which it creates and fills. Run `npm run e2e:install` once first, and again after a Playwright upgrade, to download the browser. It needs the local database and `E2E_DATABASE_URL` in `.env`. `npm run check` does not run these tests.
-- `npm run build`: build the production server into `dist/`.
+- `pnpm install --frozen-lockfile`: install exactly what the lockfile lists.
+- `pnpm run dev`: start the development server.
+- `pnpm run check`: typecheck, lint, and test, in that order. CI runs the same command. On your machine it needs the local database running (`pnpm run db:up`) and a `.env` copied from `.env.example`.
+- `pnpm run e2e`: build the site and run the browser tests against their own database, which it creates and fills. Run `pnpm run e2e:install` once first, and again after a Playwright upgrade, to download the browser. It needs the local database and `E2E_DATABASE_URL` in `.env`. `pnpm run check` does not run these tests.
+- `pnpm run build`: build the production server into `dist/`.
+- `scripts/worktree.sh <name> <branch> <slot>`: make a git worktree in `.claude/worktrees/<name>` with test databases and ports of its own, so several agents can build and test at once. `docs/wiki/conventions.md` says how the work is divided.
 
 ## Hard rules
 

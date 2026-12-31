@@ -445,3 +445,7 @@ The home page says that its footer leaves votes out until a run of `votes` has s
 ## [2026-12-31] fix | What a votes list is missing, and bills of a Congress that has not begun
 
 The votes pages say that a `bill` of a Congress that has not begun is no limit. Before, the list of the current Congress was empty under a line that named the bill. A Congress without stored votes has a sentence about votes only, because the site can have its bills and members. Architecture says that the pages give both the votes that could not be loaded and the entries that could not be read.
+
+## [2026-12-31] update | pnpm and worktrees
+
+Conventions says that pnpm is the package manager and where its version is pinned, how install scripts are allowed, how `E2E_PORT` moves the browser tests' ports, and how worktrees get their own test databases and what stays out of them. Infrastructure says how Railway installs with pnpm and why the start commands still use npm.

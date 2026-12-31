@@ -86,7 +86,7 @@ The Government Publishing Office publishes each bill's status as one file, with 
 Tests read recorded responses from `test/fixtures/congress/` and never call the API. To record one, put the key in `.env` and run:
 
 ```
-npm run fixture -- "/bill/119/hr/139/summaries" bill.119.hr.139.summaries.json
+pnpm run fixture "/bill/119/hr/139/summaries" bill.119.hr.139.summaries.json
 ```
 
 The README in that folder explains how the files are named and what the unusual ones show.
