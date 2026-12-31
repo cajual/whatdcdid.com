@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import type { BillActionItem, BillDetail } from "../src/congress/schemas";
 
 // What the seed loads that is not in the recorded responses, written by hand with real names
-// and IDs. `seed.ts` puts it in the database together with the recorded responses.
+// and IDs, except for one made-up resolution, H.Res. 9001. `seed.ts` puts it in the database together with the recorded responses.
 
 /** The time on the server's clock during the browser tests, inside the 119th Congress. */
 export const e2eNow = "2026-12-15T12:00:00Z";
@@ -223,23 +223,30 @@ export const hres214Detail: BillDetail = {
 };
 
 /**
- * A resolution whose newest action has no text. The real H.Res. 213 was agreed to on the day
- * it was introduced. This is how it would look with only its introduction recorded, which
- * Congress.gov sends without a text. No bill we have seen ends on such an action, but the API
- * allows it.
+ * A resolution that does not exist, whose newest action has no text. The API allows such a
+ * bill, but we have not found a real one.
  */
-export const hres213Detail: BillDetail = {
-  ...hres214Detail,
-  number: 213,
+export const hres9001Detail: BillDetail = {
+  congress: 119,
+  type: "hres",
+  number: 9001,
+  title: "A resolution that exists only in the test data.",
+  originChamber: "house",
+  introducedDate: "2025-03-11",
+  latestActionDate: "2025-03-11",
   latestActionText: null,
   updateDate: "2025-03-11T00:00:00Z",
   sponsorBioguideId: "M001204",
+  policyArea: null,
+  laws: [],
   sourceUrl:
-    "https://www.congress.gov/bill/119th-congress/house-resolution/213",
+    "https://www.congress.gov/bill/119th-congress/house-resolution/9001",
   actionCount: 1,
+  cosponsorCount: 0,
+  summaryCount: 0,
 };
 
-export const hres213Actions: BillActionItem[] = [
+export const hres9001Actions: BillActionItem[] = [
   {
     actionDate: "2025-03-11",
     actionTime: null,

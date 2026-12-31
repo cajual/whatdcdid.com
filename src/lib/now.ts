@@ -4,5 +4,12 @@
  */
 export function now(): Date {
   const fixed = process.env.E2E_NOW;
-  return fixed ? new Date(fixed) : new Date();
+  if (!fixed) return new Date();
+  const time = new Date(fixed);
+  if (Number.isNaN(time.getTime())) {
+    throw new Error(
+      "E2E_NOW is not a valid time, such as 2026-12-15T12:00:00Z",
+    );
+  }
+  return time;
 }

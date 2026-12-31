@@ -28,13 +28,14 @@ import {
   dataUpdatedAt,
   e2eNow,
   hr139Actions,
-  hres213Actions,
-  hres213Detail,
   hres214Detail,
+  hres9001Actions,
+  hres9001Detail,
   recorded,
   type SeedMember,
   seedMembers,
 } from "./fixtures";
+import { requireE2eDatabase } from "./guard";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
@@ -75,7 +76,7 @@ const fetchedBills: FetchedBill[] = [
       .items,
   },
   // Its newest action has no text.
-  { detail: hres213Detail, actions: hres213Actions },
+  { detail: hres9001Detail, actions: hres9001Actions },
 ];
 
 /** H.R. 647, which has been listed and still waits for its detail. */
@@ -83,9 +84,13 @@ const listedBills = billListPage
   .parse(recorded("bill-list.119.limit3.json"))
   .items.filter(({ type, number }) => type === "hr" && number === 647);
 
-/** Empties the data tables and loads the fixed set of rows the browser tests read. */
+/**
+ * Empties the data tables and loads the fixed set of rows the browser tests read. Refuses a
+ * database that is not the browser tests' own.
+ */
 export async function seedDatabase(db: Db): Promise<void> {
   await db.transaction(async (tx) => {
+    await requireE2eDatabase(tx);
     // `cascade` also empties the tables that refer to these.
     await tx.execute(
       sql`truncate ${ingestRuns}, ${bills}, ${members} restart identity cascade`,
