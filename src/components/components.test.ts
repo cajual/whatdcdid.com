@@ -460,7 +460,8 @@ test("a list by party says how many bills have no recorded party, with rows and 
       congressCounts: counts,
       chartCounts: counts,
     };
-    const sentence = "2 more bills have a sponsor whose party is not recorded.";
+    const sentence =
+      "2 more bills have no sponsor on record, or a sponsor whose party is not recorded.";
     const text = textOf(
       await render(BillsListing, { ...props, unrecorded: 2 }),
     );

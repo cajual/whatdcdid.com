@@ -121,12 +121,12 @@ export function undatedSentence(undated: number): string | null {
     : `${formatCount(undated)} bills are left out of this list, because their dates are not loaded yet.`;
 }
 
-/** For a list by party, or null when the party of every sponsor is known. */
+/** For a list by party, or null when every loaded bill has a sponsor with a known party. */
 export function unrecordedPartySentence(unrecorded: number): string | null {
   if (unrecorded === 0) return null;
   return unrecorded === 1
-    ? "1 more bill has a sponsor whose party is not recorded."
-    : `${formatCount(unrecorded)} more bills have a sponsor whose party is not recorded.`;
+    ? "1 more bill has no sponsor on record, or a sponsor whose party is not recorded."
+    : `${formatCount(unrecorded)} more bills have no sponsor on record, or a sponsor whose party is not recorded.`;
 }
 
 /** " within the dates of this list", which `windowSentence` gives. */

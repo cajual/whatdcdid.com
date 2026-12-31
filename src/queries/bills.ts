@@ -412,7 +412,10 @@ async function membersOf(
   };
 }
 
-/** How many bills the filters allow whose sponsor is none of those with a known party. */
+/**
+ * How many loaded bills the filters allow without a stored sponsor, or with one whose party is
+ * not known. The bills that wait to be loaded have a sentence of their own.
+ */
 async function unrecordedBills(
   db: Db,
   filters: BillFilters,
@@ -423,8 +426,11 @@ async function unrecordedBills(
     bills,
     and(
       matches(filters),
-      isNotNull(bills.sponsorBioguideId),
-      notInArray(bills.sponsorBioguideId, known),
+      isNotNull(bills.detailVersion),
+      or(
+        isNull(bills.sponsorBioguideId),
+        notInArray(bills.sponsorBioguideId, known),
+      ),
     ),
   );
 }
@@ -468,7 +474,7 @@ export function billsListPage(
   loadingCounts: StageCount[];
   /** How many bills the list leaves out for want of the date that the window goes by. */
   undated: number;
-  /** How many bills a list by party leaves out because their sponsor's party is not known. */
+  /** How many bills a list by party leaves out because their sponsor or its party is not known. */
   unrecorded: number;
   updated: Date | null;
 }> {

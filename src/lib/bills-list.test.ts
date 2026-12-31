@@ -317,9 +317,9 @@ test("the sentences about a list name the sponsor's party", () => {
 test("a list by party says how many bills have a sponsor without one", () => {
   expect(unrecordedPartySentence(0)).toBeNull();
   expect(unrecordedPartySentence(1)).toBe(
-    "1 more bill has a sponsor whose party is not recorded.",
+    "1 more bill has no sponsor on record, or a sponsor whose party is not recorded.",
   );
   expect(unrecordedPartySentence(1200)).toBe(
-    "1,200 more bills have a sponsor whose party is not recorded.",
+    "1,200 more bills have no sponsor on record, or a sponsor whose party is not recorded.",
   );
 });

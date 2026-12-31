@@ -282,6 +282,22 @@ test("each party's numbers are the totals of the lists limited to it", async () 
   }
 });
 
+test("the row without a party has the loaded bills that a list by party leaves out", async () => {
+  // Without a sponsor, and with one whose party is not known.
+  await addBill(db, "hr", 1);
+  await addBill(db, "hr", 2, by("N1"));
+  await addBill(db, "hr", 3, by("D1"));
+  await addBill(db, "hr", 4, listedOnly);
+  const { rows } = await partyBillsPage(db, { congress: 119 });
+  const { unrecorded } = await billsListPage(db, {
+    congress: 119,
+    party: "D",
+    page: 1,
+  });
+  expect(rows.at(-1)).toMatchObject({ party: null, introduced: 3, loaded: 2 });
+  expect(unrecorded).toBe(2);
+});
+
 test("a cosponsor from another party counts a bill once, unless they withdrew or have no party", async () => {
   await cosponsor(await addBill(db, "hr", 1, by("D1")), "R1", "I1", "D2");
   await cosponsor(await addBill(db, "hr", 2, by("D1")), "D2");
