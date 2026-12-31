@@ -180,9 +180,12 @@ test("a source that throws rolls back its writes and records the failure", async
 test.each([
   [
     { status: "succeeded" as const, summary: { failed: 3 } },
-    "a succeeded, 3 failed",
+    'a succeeded, 3 failed {"failed":3}',
   ],
-  [{ status: "succeeded" as const, summary: { failed: 0 } }, "a succeeded"],
+  [
+    { status: "succeeded" as const, summary: { failed: 0, pending: 12 } },
+    'a succeeded {"failed":0,"pending":12}',
+  ],
   [{ status: "succeeded" as const, summary: {} }, "a succeeded"],
   [{ status: "skipped" as const }, "a skipped"],
   [{ status: "failed" as const, error: "x\n  y" }, "a failed: x y"],

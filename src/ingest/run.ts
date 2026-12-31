@@ -211,6 +211,11 @@ export function describeResult({
   if (error) line += `: ${error}`;
   // A run succeeds even when it skipped records, so say so here.
   if (Number(summary?.failed) > 0) line += `, ${summary?.failed} failed`;
+  // The summary holds counts and record IDs, never an error's text. Production's database
+  // is private, so the log is where a run's counts can be read.
+  if (summary && Object.keys(summary).length > 0) {
+    line += ` ${JSON.stringify(summary)}`;
+  }
   return oneLine(line);
 }
 
