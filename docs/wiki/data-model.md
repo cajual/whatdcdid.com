@@ -180,18 +180,20 @@ All six columns are null on a bill whose detail was never stored. A bill whose s
 | --- | --- |
 | `quorum` | Anything, if the House's type of vote is "Quorum" |
 | `election` | It starts with "Election of", as for the Speaker |
-| `veto-override` | "veto", or "objections of the President" |
+| `veto-override` | "overriding the veto", or "objections of the President" |
 | `cloture` | "cloture", which is a Senate vote to end debate |
-| `other` | "motion to concur" |
-| `amendment` | It starts with "On the Amendment" or "On Agreeing to the Amendment" |
+| `other` | "concur" or "concurring", or agreeing to "the Senate amendment" or "the House amendment", in the singular or the plural |
+| `amendment` | It starts with "On the Amendment" or "On Agreeing to the Amendment", or the plural |
 | `passage` | It starts with "On Passage", "On Agreeing to the Resolution", "On Motion to Suspend the Rules and Pass", or a similar phrase for passing or agreeing to a bill, a resolution, or a conference report |
-| `procedural` | "motion", "previous question", "point of order", "appeal", or "journal" |
+| `procedural` | "motion", "previous question", "point of order", "appeal", or "journal", or it starts with "On Consideration of" |
 | `nomination` | "nomination" |
-| `amendment` | "amendment", or the vote names an amendment |
+| `amendment` | "amendment" or "amendments", or the vote names an amendment |
 | `other` | Anything else |
 
-The order matters in three places, all taken from the Senate's recorded votes. Most cloture votes are on a nomination, and they end debate without confirming anyone. A motion to table an amendment sets it aside, so a vote that agrees to the motion must not read as an amendment that passed. A motion to concur accepts the other chamber's text, which is neither procedure nor a vote on an amendment, although its wording has both "motion" and "amendment" in it.
+The order matters in three places. Most cloture votes are on a nomination, and they end debate without confirming anyone. A motion to table an amendment sets it aside, so a vote that agrees to the motion must not read as an amendment that passed. A vote to concur in the other chamber's amendment accepts that chamber's text. That is neither procedure nor a vote on an amendment, so it is `other` in every wording, including "On Motion to Suspend the Rules and Concur in the Senate Amendment".
 
-`outcome` is `failed` if the result says that the vote was rejected, failed, was defeated, or was not agreed to, and `passed` if it says passed, agreed to, confirmed, overridden, sustained, or well taken. It is null for other wording, for every quorum call, and for every election, whose result is the winner's name.
+A motion to refer or table a veto message is `procedural`, because it does not override the veto.
+
+`outcome` is `failed` if the result says that the vote was rejected, failed, was defeated, or has "not" directly before one of the words for `passed`, and `passed` if it says passed, agreed to, confirmed, overridden, sustained, or well taken. It is null for other wording, for every quorum call, and for every election, whose result is the winner's name.
 
 Raise `VOTE_RULES_VERSION` with every change that can give a stored vote another kind or outcome. The next run then [classifies the stored votes again](integration-votes.md#how-a-run-works).

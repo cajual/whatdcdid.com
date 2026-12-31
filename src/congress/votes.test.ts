@@ -54,7 +54,7 @@ test("a list page keeps what identifies a vote, its stamp, and the next page", (
   expect(page.next).toBe(
     "https://api.congress.gov/v3/house-vote/119/2?offset=250&limit=250&format=json",
   );
-  expect(page.items.map(({ number }) => number)).toEqual([74, 72, 123, 1]);
+  expect(page.items.map((item) => item?.number)).toEqual([74, 72, 123, 1]);
   expect(page.items[0]).toEqual({
     congress: 119,
     session: 2,
@@ -73,17 +73,62 @@ test("the last page has no next, and the first session's list is read too", () =
   const first = houseVoteListPage.parse(
     fixture("house-vote-list.119.1.limit5.json"),
   );
-  expect(first.items.map(({ session }) => session)).toEqual([1, 1, 1, 1, 1]);
+  expect(first.items.map((item) => item?.session)).toEqual([1, 1, 1, 1, 1]);
 });
 
-test("a wrong type is rejected in the list, the detail, and the members", () => {
-  const { list, detail, members } = recorded(74);
+test("a malformed entry of a list is null, and the others are kept", () => {
+  const list = fixture("house-vote-list.119.2.p1.json");
   list.houseRollCallVotes[0].rollCallNumber = "74";
+  delete list.houseRollCallVotes[1].updateDate;
+  list.houseRollCallVotes[2] = null;
+  const { items } = houseVoteListPage.parse(list);
+  expect(items.map((item) => item?.number ?? null)).toEqual([
+    null,
+    null,
+    null,
+    1,
+  ]);
+});
+
+test("a list page without its list or its pagination is rejected", () => {
+  const { list } = recorded(74);
+  const { pagination: _pagination, ...unpaged } = list;
+  expect(houseVoteListPage.safeParse(unpaged).success).toBe(false);
+  expect(houseVoteListPage.safeParse({ pagination: {} }).success).toBe(false);
+});
+
+test("a wrong type is rejected in the detail and the members", () => {
+  const { detail, members } = recorded(74);
   detail.houseRollCallVote.legislationNumber = 1075;
   members.houseRollCallVoteMemberVotes.results[0].voteCast = null;
-  expect(houseVoteListPage.safeParse(list).success).toBe(false);
   expect(houseVoteDetail.safeParse(detail).success).toBe(false);
   expect(houseVoteMembers.safeParse(members).success).toBe(false);
+});
+
+test("a list of members that goes on on another page is rejected", () => {
+  const { members } = recorded(74);
+  expect(
+    houseVoteMembers.safeParse({ ...members, pagination: { count: 8 } })
+      .success,
+  ).toBe(true);
+  const next = "https://api.congress.gov/v3/house-vote/119/2/74/members";
+  expect(
+    houseVoteMembers.safeParse({ ...members, pagination: { next } }).success,
+  ).toBe(false);
+});
+
+test.each([
+  ["2026-02-24T14:18:00-05:00", true],
+  ["2026-07-15T14:18:00-04:00", true],
+  ["2026-02-24T14:18:00Z", false],
+  ["2026-02-24T14:18:00+00:00", false],
+  ["2026-02-24T14:18:00-06:00", false],
+  ["2026-02-24T14:18:00+05:00", false],
+  ["2026-02-24T14:18:00", false],
+])("a start of %s is accepted: %s", (startDate, isAccepted) => {
+  const { detail } = recorded(74);
+  detail.houseRollCallVote.startDate = startDate;
+  expect(houseVoteDetail.safeParse(detail).success).toBe(isAccepted);
 });
 
 test("a resolution agreed to becomes a stored vote", () => {
@@ -265,6 +310,22 @@ test.each(["", "Jeffries"])("a cast of %j rejects its vote", (cast) => {
 test("a vote without a single position is rejected, not stored as 0 to 0", () => {
   const answers = recorded(74);
   answers.members.houseRollCallVoteMemberVotes.results = [];
+  expect(() => build(answers)).toThrow(VoteError);
+});
+
+test("a vote with fewer or more positions than the API's totals is rejected", () => {
+  const short = recorded(74);
+  short.members.houseRollCallVoteMemberVotes.results.pop();
+  expect(() => build(short)).toThrow(VoteError);
+  const long = recorded(74);
+  const { results } = long.members.houseRollCallVoteMemberVotes;
+  results.push(results[0]);
+  expect(() => build(long)).toThrow(VoteError);
+});
+
+test("a vote without totals to check its positions against is rejected", () => {
+  const answers = recorded(74);
+  delete answers.detail.houseRollCallVote.votePartyTotal;
   expect(() => build(answers)).toThrow(VoteError);
 });
 

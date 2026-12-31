@@ -50,11 +50,13 @@ export function castOf(text: string): VotePosition {
   return cast;
 }
 
+const passed = "(passed|agreed to|confirmed|overridden|sustained|well taken)";
+const passedWords = new RegExp(`\\b${passed}\\b`, "i");
 // Tested first, because "not agreed to" also holds the words of the opposite outcome.
-const failedWords =
-  /\b(rejected|failed|not agreed to|defeated|not sustained|veto sustained|not well taken)\b/i;
-const passedWords =
-  /\b(passed|agreed to|confirmed|overridden|sustained|well taken)\b/i;
+const failedWords = new RegExp(
+  `\\b(rejected|failed|defeated|veto sustained|not\\s+${passed})\\b`,
+  "i",
+);
 
 export function voteOutcome(resultText: string): VoteOutcome | null {
   if (failedWords.test(resultText)) return "failed";
@@ -82,25 +84,37 @@ export function voteKind({
   // The question does not tell: it can be "Call of the House" or "Call By States".
   if (chamber === "house" && voteType === "Quorum") return "quorum";
   if (isElection(question)) return "election";
-  // The House's question on a veto does not use the word.
-  if (/\bveto\b|\bobjections of the president\b/i.test(question)) {
+  // The House's question on a veto does not use the word. A motion to refer or table a veto
+  // message does, and overrides nothing.
+  if (
+    /\boverriding the veto\b|\bobjections of the president\b/i.test(question)
+  ) {
     return "veto-override";
   }
   // Before nominations, because most of the Senate's cloture votes are on one.
   if (/\bcloture\b/i.test(question)) return "cloture";
-  // Accepting the other chamber's text is neither procedure nor a vote on an amendment.
-  if (/\bmotion to concur\b/i.test(question)) return "other";
-  if (/^On (Agreeing to )?the Amendment\b/i.test(question)) return "amendment";
+  // Accepting the other chamber's text is neither procedure nor a vote on an amendment, also
+  // when it is done under suspension of the rules.
+  if (
+    /\bconcur(ring)?\b|\bagree(ing)? to the (senate|house) amendments?\b/i.test(
+      question,
+    )
+  ) {
+    return "other";
+  }
+  if (/^On (Agreeing to )?the Amendments?\b/i.test(question)) {
+    return "amendment";
+  }
   if (passageQuestions.test(question)) return "passage";
   // Before the two rules below: agreeing to table an amendment does not adopt it.
   if (
-    /\b(motion|previous question|point of order|appeal|journal)\b/i.test(
+    /^On Consideration of\b|\b(motion|previous question|point of order|appeal|journal)\b/i.test(
       question,
     )
   ) {
     return "procedural";
   }
   if (subjectIsNomination) return "nomination";
-  if (hasAmendment || /\bamendment\b/i.test(question)) return "amendment";
+  if (hasAmendment || /\bamendments?\b/i.test(question)) return "amendment";
   return "other";
 }

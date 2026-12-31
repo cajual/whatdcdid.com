@@ -27,7 +27,7 @@ The members come in one answer without pages, even though there are more than th
 
 ## How a run works
 
-A run lists both sessions of each covered Congress that has started. It skips a session whose list is empty or answers 404. Any other failure of a list fails the run. It then fetches two answers for each vote that is not stored, or whose `updateDate` in the list differs from the stored `list_stamp`, oldest first. Votes that the last successful run names in its `failedIds` come after all the others, so they cannot hold up newer votes. The limits, the concurrency, and the handling of failures are the ones [`members` and `bills` use](architecture.md#limits-on-a-run). The budget is 2,000 requests, and a first load of the 119th Congress needs about 1,500.
+A run lists both sessions of each covered Congress that has started. It skips a session whose list is empty or answers 404. Any other failure of a list fails the run. It then fetches two answers for each vote that is not stored, or whose `updateDate` in the list differs from the stored `list_stamp`, oldest first. Votes that failed before come after all the others, as [Failed votes](#failed-votes) explains. The limits, the concurrency of eight votes at once, and most of the handling of failures are the ones [`members` and `bills` use](architecture.md#limits-on-a-run). The budget is 2,000 requests, and a first load of the 119th Congress needs about 1,500.
 
 A vote is replaced whole when its stamp changes: the old row goes, with its party totals and positions, and a new one with a new `id` is written. Do not use the `id` in an address.
 
@@ -37,17 +37,34 @@ The summary has these fields besides the ones all three sources share:
 
 - `unchanged`: listed votes that were stored already under the same stamp.
 - `pending`: listed votes that are still missing or out of date when the run ends. Failed votes are among them.
+- `listRejected`: malformed entries in the lists. The run goes on without them. A list page without its `houseRollCallVotes` or `pagination` still fails the run.
+- `retryLast`: the votes that failed and are still waiting, in the order in which the next run tries them.
 - `reclassified`: stored votes whose kind and outcome were worked out again.
 - `unmatched`: positions stored in this run without a Bioguide ID. It is always 0 for the House, whose records give an ID for every member.
-- `totalsDiffer`: votes stored in this run whose party totals from the API disagree with our count. We store our count, so that the totals always match the names. An election is not compared. The other six recorded votes agreed.
+- `totalsDiffer`: votes stored in this run for which the API's party totals and our count have the same number of members but divide them differently. `totalsDifferIds` names the first ten. We store our count, so that the totals always match the names. An election is not compared. The other six recorded votes agreed.
 
 ## When a vote is rejected
 
-A rejected vote is counted as failed with the reason `invalid`, and nothing of it is stored. The others are not affected. This happens when a member's cast is a word we do not know in a vote that is not an election, when `sourceDataURL` is not on `https://clerk.house.gov/`, or when the list of members is empty. An empty list would otherwise be stored as a vote of 0 to 0.
+A rejected vote is counted as failed with the reason `invalid`, and nothing of it is stored. The others are not affected. It is asked for again in the next run. Besides an answer that does not match its schema, these are the reasons:
 
-## Known limits
+- A member's cast is a word we do not know, in a vote that is not an election.
+- The number of members differs from the sum of the API's party totals, or the API gives no totals to compare with. Without this check, a list that is not complete yet would be stored as a complete vote. An election has no party totals, so only an empty list is caught there.
+- The answer with the members names a next page. All members have come in one answer so far, and a first page alone must not be stored.
+- `startDate` has an offset other than -04:00 or -05:00. We store its written day as the day in Washington, which would be wrong for another offset.
+- `sourceDataURL` is not on `https://clerk.house.gov/`.
 
-The table has no column for a failure, so a run knows only the failures that the last successful run named, and that is at most ten. Five temporary errors in a row (a 5xx, for example) stop a run. If ten or more of the oldest waiting votes got one in every run, the runs could take turns stopping at two groups of five and never reach the newer votes.
+## Failed votes
+
+The table has no column for a failure, so each successful run leaves the list `retryLast` in its summary for the next one. Votes that failed before and were not reached this time stay at the front of the list, and those that failed this time go behind them.
+
+As long as runs succeed, this guarantees two things:
+
+- A run tries every waiting vote that has not failed before it tries one that has.
+- Among the votes that failed, each one gets its turn, because the ones just tried go to the back.
+
+It does not guarantee how many runs that takes. Five temporary errors in a row (a 5xx, for example) stop a run, so if many of the oldest votes get one, each run moves only about five of them out of the way.
+
+A run that fails leaves no list, and the next one starts from the list of the last successful run. A run fails if at least ten votes failed and none was stored, or if ten listed entries were malformed and none was good. We want that, because the fault then lies in the API or in our code, and a successful run would make old votes look up to date. The cost is that such a run learns nothing about which votes to try last. If the same ten or more votes failed in every run, each run that stored no other vote would fail, even when no other vote is waiting, until someone looked at them.
 
 ## Fixtures
 

@@ -28,8 +28,8 @@ import {
   votes as votesTable,
 } from "../../db/schema";
 import {
-  compareFailedAt,
   type DetailRecord,
+  type Failure,
   type Fetched,
   fetchDetails,
   storeDetails,
@@ -41,6 +41,10 @@ const sessions = [1, 2];
 // The detail and the members, which come in one page however many there are.
 const requestsPerVote = 2;
 const votesPerBatch = 1000;
+const maxNamedVotes = 10;
+// From this many votes on, a run that can use none of them fails. The fault then lies in the
+// API or our schema, and a succeeded run would make the stored votes look up to date.
+const minUnusableToFailRun = 10;
 
 type VoteKey = Pick<HouseVoteListItem, "congress" | "session" | "number">;
 
@@ -60,7 +64,7 @@ async function fetchSession(
   client: CongressClient,
   congress: number,
   session: number,
-): Promise<HouseVoteListItem[]> {
+): Promise<(HouseVoteListItem | null)[]> {
   try {
     return await client.getAll(
       `/house-vote/${congress}/${session}`,
@@ -72,28 +76,35 @@ async function fetchSession(
   }
 }
 
-/** The House votes of every covered Congress that has started, each once. */
-async function fetchLists(
-  client: CongressClient,
-  now: Date,
-): Promise<HouseVoteListItem[]> {
+/**
+ * The House votes of every covered Congress that has started, each once, and the number of
+ * malformed entries.
+ */
+async function fetchLists(client: CongressClient, now: Date) {
   // Keyed by vote, because a vote can be on two pages when the list changes between them.
   const listed = new Map<string, HouseVoteListItem>();
+  let listRejected = 0;
   for (const congress of startedCongresses(now)) {
     for (const session of sessions) {
       for (const item of await fetchSession(client, congress, session)) {
-        listed.set(labelOf(item), item);
+        if (item === null) listRejected += 1;
+        else listed.set(labelOf(item), item);
       }
     }
   }
-  return [...listed.values()];
+  if (listRejected >= minUnusableToFailRun && listed.size === 0) {
+    throw new Error(
+      `votes: none of the ${listRejected} listed votes could be read`,
+    );
+  }
+  return { listed: [...listed.values()], listRejected };
 }
 
 /**
- * The votes that failed in the last run that kept a summary, as labels, and when it started.
- * A failed or skipped run names none, so it is passed over. The summary names at most ten.
+ * The last run that kept a summary, and the votes it left to be tried after all others, as
+ * labels in the order to try them. A failed or skipped run keeps none, so it is passed over.
  */
-async function findLastFailed(db: SourceContext["db"]) {
+async function findRetryLast(db: SourceContext["db"]) {
   const [run] = await db
     .select({ startedAt: ingestRuns.startedAt, summary: ingestRuns.summary })
     .from(ingestRuns)
@@ -102,21 +113,16 @@ async function findLastFailed(db: SourceContext["db"]) {
     )
     .orderBy(desc(ingestRuns.startedAt), desc(ingestRuns.id))
     .limit(1);
-  const failedIds = run?.summary.failedIds;
+  const labels = run?.summary.retryLast;
   return {
     startedAt: run?.startedAt ?? null,
-    // Each entry is a label and a reason, such as "119-2-74: 500".
-    labels: new Set(
-      Array.isArray(failedIds)
-        ? failedIds.map((entry) => String(entry).split(":", 1)[0])
-        : [],
-    ),
+    labels: Array.isArray(labels) ? labels.map(String) : [],
   };
 }
 
 /**
  * The listed votes that are not stored, or were stored under another stamp: oldest first, then
- * those that failed in the last run, so that they cannot hold up the others.
+ * those that failed before, in the order the last run left them.
  */
 async function findOutdated(
   db: SourceContext["db"],
@@ -132,19 +138,19 @@ async function findOutdated(
     .from(votesTable)
     .where(eq(votesTable.chamber, "house"));
   const stamps = new Map(stored.map((vote) => [labelOf(vote), vote.listStamp]));
-  const lastFailed = await findLastFailed(db);
+  const { startedAt, labels } = await findRetryLast(db);
+  const places = new Map(labels.map((label, place) => [label, place]));
+  // A vote that has not failed comes before the first place.
+  const placeOf = ({ label }: DetailRecord) => places.get(label) ?? -1;
   return listed
     .filter((item) => stamps.get(labelOf(item)) !== item.listStamp)
     .map((item) => {
       const label = labelOf(item);
-      const failedAt = lastFailed.labels.has(label)
-        ? lastFailed.startedAt
-        : null;
-      return { ...item, label, failedAt };
+      return { ...item, label, failedAt: places.has(label) ? startedAt : null };
     })
     .sort(
       (a, b) =>
-        compareFailedAt(a, b) ||
+        placeOf(a) - placeOf(b) ||
         a.congress - b.congress ||
         a.session - b.session ||
         a.number - b.number,
@@ -166,7 +172,7 @@ async function fetchHouseVote(
 /** Splits the answers into votes that can be stored and votes the rules reject. */
 function readVotes(fetched: Fetched<OutdatedVote, HouseAnswer>[]) {
   const readable: Fetched<OutdatedVote, HouseVote>[] = [];
-  const rejected: { record: OutdatedVote; reason: string }[] = [];
+  const rejected: Failure<OutdatedVote>[] = [];
   for (const { record, detail: answer } of fetched) {
     try {
       const vote = houseVote(record, answer.detail, answer.members);
@@ -312,7 +318,7 @@ export const votes: Source = {
 
     // Fetch everything before the first use of `tx`, so no table is locked while a request
     // is in flight.
-    const listed = await fetchLists(client, now);
+    const { listed, listRejected } = await fetchLists(client, now);
     const outdated = await findOutdated(db, listed);
     const { fetched, failures, stoppedBy } = await fetchDetails(
       ctx,
@@ -323,20 +329,37 @@ export const votes: Source = {
     const { readable, rejected: unreadable } = readVotes(fetched);
 
     let unmatched = 0;
-    let totalsDiffer = 0;
+    const totalsDifferIds: string[] = [];
+    const stored = new Set<string>();
     const { storedCount, rejected } = await storeDetails(
       tx,
       readable,
-      async (savepoint, _record, answer) => {
+      async (savepoint, { label }, answer) => {
         await storeVote(savepoint, answer.vote);
         // Not reached for a vote that Postgres rejects.
+        stored.add(label);
         unmatched += answer.vote.positions.filter(
           ({ bioguideId }) => bioguideId === null,
         ).length;
-        if (answer.totalsDiffer) totalsDiffer += 1;
+        if (answer.totalsDiffer) totalsDifferIds.push(label);
       },
     );
     failures.push(...unreadable, ...rejected);
+    if (storedCount === 0 && failures.length >= minUnusableToFailRun) {
+      const examples = failures
+        .slice(0, 3)
+        .map(({ record, reason }) => `${record.label}: ${reason}`);
+      throw new Error(
+        `votes: none of the ${failures.length} votes tried could be stored (${examples.join(", ")}, ...)`,
+      );
+    }
+    // Votes that failed before and were not reached keep their place. The ones that failed
+    // now go behind them, so every one of them gets its turn.
+    const failedNow = failures.map(({ record }) => record.label);
+    const notReached = outdated.filter(
+      ({ label, failedAt }) =>
+        failedAt !== null && !stored.has(label) && !failedNow.includes(label),
+    );
     const unchanged = listed.length - outdated.length;
     const { failed, failedIds } = summarizeFailures(
       "votes",
@@ -351,10 +374,13 @@ export const votes: Source = {
       reclassified,
       failed,
       failedIds,
+      retryLast: [...notReached.map(({ label }) => label), ...failedNow],
+      listRejected,
       // Failed votes are among them, because the next run asks for those again.
       pending: outdated.length - storedCount,
       unmatched,
-      totalsDiffer,
+      totalsDiffer: totalsDifferIds.length,
+      totalsDifferIds: totalsDifferIds.slice(0, maxNamedVotes),
       requests: budget - client.remaining,
       stoppedBy,
     };

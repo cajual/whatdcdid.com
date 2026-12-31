@@ -79,6 +79,26 @@ function page(items: unknown[], next?: string) {
   };
 }
 
+/** The API's totals for each party. A cast it does not know counts as a yea. */
+function totalsOf(casts: Cast[]) {
+  return [...Map.groupBy(casts, ({ voteParty }) => voteParty)].map(
+    ([voteParty, ofParty]) => {
+      const count = (...words: string[]) =>
+        ofParty.filter(({ voteCast }) => words.includes(voteCast)).length;
+      const nayTotal = count("Nay", "No");
+      const presentTotal = count("Present");
+      const notVotingTotal = count("Not Voting");
+      return {
+        voteParty,
+        yeaTotal: ofParty.length - nayTotal - presentTotal - notVotingTotal,
+        nayTotal,
+        presentTotal,
+        notVotingTotal,
+      };
+    },
+  );
+}
+
 /** Adds the two answers for a vote and returns its entry in the list. */
 function addVote(
   api: Api,
@@ -92,7 +112,11 @@ function addVote(
   const item = shared(roll, session, updateDate);
   const path = pathOf(roll, session);
   api[path] = {
-    houseRollCallVote: { ...item, voteQuestion: "On Passage" },
+    houseRollCallVote: {
+      ...item,
+      voteQuestion: "On Passage",
+      votePartyTotal: totalsOf(casts),
+    },
   };
   api[`${path}/members`] = {
     houseRollCallVoteMemberVotes: { ...item, results: casts },
@@ -207,8 +231,11 @@ const nothingWrong = {
   failed: 0,
   failedIds: [],
   pending: 0,
+  retryLast: [],
+  listRejected: 0,
   unmatched: 0,
   totalsDiffer: 0,
+  totalsDifferIds: [],
   stoppedBy: null,
 };
 
@@ -422,7 +449,7 @@ test("the totals are the counts of the positions, and the parties add up to them
   }).toEqual(counts);
 });
 
-test("party totals of the API that disagree are counted, and the counted ones are stored", async () => {
+test("party totals of the API that disagree on the same members are named, and the counted ones are stored", async () => {
   const api = manyVotes([1, 2]);
   api[pathOf(1)] = {
     houseRollCallVote: {
@@ -431,7 +458,7 @@ test("party totals of the API that disagree are counted, and the counted ones ar
       votePartyTotal: [
         {
           voteParty: "R",
-          yeaTotal: 200,
+          yeaTotal: 2,
           nayTotal: 0,
           presentTotal: 0,
           notVotingTotal: 0,
@@ -440,8 +467,56 @@ test("party totals of the API that disagree are counted, and the counted ones ar
     },
   };
   await runSource(setUp(api).deps, votes);
-  expect(await latestSummary()).toMatchObject({ fetched: 2, totalsDiffer: 1 });
+  expect(await latestSummary()).toMatchObject({
+    fetched: 2,
+    totalsDiffer: 1,
+    totalsDifferIds: ["119-2-1"],
+  });
   expect((await storedVote(1)).vote).toMatchObject({ yeas: 1, nays: 1 });
+});
+
+test("a vote whose list of members is short is not stored, and is asked for again", async () => {
+  const api = manyVotes([1, 2]);
+  const { houseRollCallVoteMemberVotes } = api[membersOf(1)] as {
+    houseRollCallVoteMemberVotes: { results: Cast[] };
+  };
+  const [first] = houseRollCallVoteMemberVotes.results;
+  api[membersOf(1)] = {
+    houseRollCallVoteMemberVotes: {
+      ...houseRollCallVoteMemberVotes,
+      results: [first],
+    },
+  };
+  await runSource(setUp(api).deps, votes);
+  expect(await storedRolls()).toEqual([2]);
+  expect(await latestSummary()).toMatchObject({
+    failedIds: ["119-2-1: invalid"],
+    pending: 1,
+    totalsDiffer: 0,
+  });
+  await runSource(setUp(manyVotes([1, 2])).deps, votes);
+  expect(await storedRolls()).toEqual([1, 2]);
+});
+
+test("a malformed entry of the list is counted, and the other votes are stored", async () => {
+  const api = manyVotes([1, 2]);
+  api[session2] = page([
+    addVote(api, 1),
+    { ...addVote(api, 3), rollCallNumber: "3" },
+    addVote(api, 2),
+  ]);
+  expect(await runSource(setUp(api).deps, votes)).toEqual(succeeded);
+  expect(await storedRolls()).toEqual([1, 2]);
+  expect(await latestSummary()).toMatchObject({ listed: 2, listRejected: 1 });
+});
+
+test("ten malformed entries and not one good one fail the run", async () => {
+  const api = manyVotes([]);
+  api[session2] = page(range(1, 10).map(() => ({})));
+  expect(await runSource(setUp(api).deps, votes)).toMatchObject({
+    status: "failed",
+    error: expect.stringContaining("none of the 10 listed votes"),
+  });
 });
 
 test("a member who is not in the members table is stored with the Bioguide ID given", async () => {
@@ -601,7 +676,7 @@ test("a vote that fails is skipped, named, and asked for again by the next run",
   expect(await storedRolls()).toEqual([1, 2, 3, 4, 5, 6, 7]);
 });
 
-test("votes that failed in the last run come after the others, oldest first in each group", async () => {
+test("votes that failed come after the others, also when a run in between did not reach them", async () => {
   // The first five always fail, which stops a run before it reaches the others.
   const broken = Object.fromEntries(
     range(1, 5).map((roll) => [roll, status(500)]),
@@ -624,15 +699,45 @@ test("votes that failed in the last run come after the others, oldest first in e
     })),
   );
 
-  // Two lists, the three votes that did not fail, and one that did.
-  const { deps, requests } = setUp(api, { budget: 10 });
-  expect(await runSource(deps, votes)).toEqual(succeeded);
-  expect(requests.slice(2)).toEqual([
-    ...[6, 7, 8].flatMap((roll) => [pathOf(roll), membersOf(roll)]),
+  // Two lists and one vote.
+  const second = setUp(api, { budget: 4 });
+  expect(await runSource(second.deps, votes)).toEqual(succeeded);
+  expect(second.requests.slice(2)).toEqual([pathOf(6), membersOf(6)]);
+  expect(await latestSummary()).toMatchObject({
+    failed: 0,
+    failedIds: [],
+    retryLast: range(1, 5).map((roll) => `119-2-${roll}`),
+    pending: 7,
+    stoppedBy: "budget",
+  });
+
+  // Two lists, the two votes that did not fail, and one that did.
+  const third = setUp(api, { budget: 8 });
+  expect(await runSource(third.deps, votes)).toEqual(succeeded);
+  expect(third.requests.slice(2)).toEqual([
+    ...[7, 8].flatMap((roll) => [pathOf(roll), membersOf(roll)]),
     pathOf(1),
   ]);
   expect(await storedRolls()).toEqual([6, 7, 8]);
-  expect(await latestSummary()).toMatchObject({ stoppedBy: "budget" });
+});
+
+test("among votes that failed, the ones just tried go to the back, so none is held up for good", async () => {
+  const labels = (rolls: number[]) => rolls.map((roll) => `119-2-${roll}`);
+  const broken = Object.fromEntries(
+    range(1, 5).map((roll) => [roll, status(500)]),
+  );
+  const allBroken = manyVotes(range(1, 6), { ...broken, 6: status(500) });
+  await runSource(setUp(allBroken).deps, votes);
+  expect((await latestSummary())?.retryLast).toEqual(labels(range(1, 5)));
+  await runSource(setUp(allBroken).deps, votes);
+  expect((await latestSummary())?.retryLast).toEqual(
+    labels([5, 6, 1, 2, 3, 4]),
+  );
+
+  // With the oldest first, votes 1 to 5 would stop this run before it reached vote 6.
+  await runSource(setUp(manyVotes(range(1, 6), broken)).deps, votes);
+  expect(await storedRolls()).toEqual([6]);
+  expect((await latestSummary())?.retryLast).toEqual(labels([5, 1, 2, 3, 4]));
 });
 
 test("votes stored under other rules are classified again before the first request", async () => {
@@ -729,6 +834,20 @@ test("ten failures and nothing good fail the run", async () => {
   expect(await runSource(deps, votes)).toMatchObject({
     status: "failed",
     error: expect.stringContaining("119-2-1: invalid"),
+  });
+});
+
+test("a run that tries ten votes and can read none fails, however many are stored", async () => {
+  await runSource(setUp(manyVotes(range(20, 40))).deps, votes);
+  const allOf = (count: number) =>
+    manyVotes(
+      [...range(1, count), ...range(20, 40)],
+      Object.fromEntries(range(1, count).map((roll) => [roll, invalid])),
+    );
+  expect(await runSource(setUp(allOf(9)).deps, votes)).toEqual(succeeded);
+  expect(await runSource(setUp(allOf(10)).deps, votes)).toMatchObject({
+    status: "failed",
+    error: expect.stringContaining("none of the 10 votes tried"),
   });
 });
 

@@ -69,6 +69,11 @@ test.each<[string, VoteOutcome | null]>([
   ["Decision of Chair Sustained", "passed"],
   ["Point of Order Not Well Taken", "failed"],
   ["Resolution Defeated", "failed"],
+  ["Not Passed", "failed"],
+  ["Bill Not Passed", "failed"],
+  ["Nomination Not Confirmed", "failed"],
+  ["Veto Not Overridden", "failed"],
+  ["Well Taken, Motion not  agreed to", "failed"],
   ["Johnson (LA)", null],
   ["", null],
 ])("a result of %j is %s", (text, outcome) => {
@@ -141,6 +146,9 @@ test.each<[VoteKind, KindInput]>([
       "Passage, Objections of the President to the Contrary Notwithstanding",
     ),
   ],
+  ["veto-override", senate("On Overriding the Veto")],
+  ["procedural", house("On Motion to Refer the Veto Message to Committee")],
+  ["procedural", senate("On the Motion to Table the Veto Message")],
   ["passage", house("On Passage")],
   ["passage", house("On Motion to Suspend the Rules and Agree, as Amended")],
   ["passage", house("On Agreeing to the Conference Report")],
@@ -149,6 +157,26 @@ test.each<[VoteKind, KindInput]>([
   ["procedural", house("On Approving the Journal")],
   ["procedural", senate("On the Decision of the Chair (Appeal of the Ruling)")],
   ["other", house("On the Election of the Speaker")],
+  // Seen in the live API on 2026-12-31.
+  ["procedural", house("On Consideration of the Resolution")],
+  ["other", house("On Motion to Concur in the Senate Amendment")],
+  ["other", house("On Motion to Concur in the Senate Amendments")],
+  ["other", house("On Retaining Division A")],
+  ["other", house("On Retaining Divisions B and C")],
+  // Other wordings for accepting the other chamber's text.
+  [
+    "other",
+    house("On Motion to Suspend the Rules and Concur in the Senate Amendment"),
+  ],
+  [
+    "other",
+    house("On Motion to Suspend the Rules and Agree to the Senate Amendments"),
+  ],
+  ["other", house("On Agreeing to the Senate Amendment", onAmendment)],
+  ["other", senate("On Agreeing to the House Amendments")],
+  ["other", house("On Concurring in the Senate Amendment")],
+  ["amendment", house("On Agreeing to the Amendments (En Bloc)")],
+  ["amendment", house("En Bloc Amendments")],
   ["other", house("")],
 ])("the kind is %s for %o", (kind, input) => {
   expect(voteKind(input)).toBe(kind);

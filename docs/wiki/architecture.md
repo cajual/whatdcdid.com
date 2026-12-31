@@ -31,7 +31,7 @@ Two limits keep one run from going on too long. A source that stops at either on
 
 The rest of this section describes `members` and `bills`, which share the code for it in `src/ingest/details.ts`. A record here is a member or a bill, and a bill's detail includes its actions, cosponsors, and summaries.
 
-`votes` uses the same code with one difference: it has no column to record a failure. It reads the `failedIds` of its last successful run instead. The votes named there, at most ten, go to the back and do not count as new failures. The stored votes that have not changed count as read without a fault, so a few votes that always fail do not fail the run.
+`votes` uses the same code, but it has no column to record a failure. Its summary carries a list of the failed votes to the next run instead, which tries them last and does not count them as new failures. The stored votes that have not changed count as read without a fault, as for `bills`, but a run in which ten or more votes failed and none was stored fails. [Failed votes](integration-votes.md#failed-votes) has the details.
 
 A source skips a record whose detail fails: a request that times out or gets an error status, a response that does not match its schema or is for another record, or a value that Postgres rejects, such as a cosponsor who is not in `members`. Nothing from that detail is stored, the record is marked with the time of the failure (`detail_failed_at`), the next run asks again, and the run still succeeds. Each record's detail is written in its own savepoint, a part of the transaction that can be undone alone.
 

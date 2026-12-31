@@ -46,37 +46,41 @@ const voteKey = {
   rollCallNumber: z.int().positive(),
 };
 
+const houseVoteListItem = z
+  .object({
+    ...voteKey,
+    updateDate: z.string(),
+    // Checked by `houseVote`, so that a vote with a wrong address is named as failed.
+    sourceDataURL: z.string().nullish(),
+  })
+  .transform((item) => ({
+    congress: item.congress,
+    session: item.sessionNumber,
+    number: item.rollCallNumber,
+    sourceUrl: item.sourceDataURL ?? null,
+    listStamp: item.updateDate,
+  }));
+
+export type HouseVoteListItem = z.infer<typeof houseVoteListItem>;
+
+/** An entry that is malformed is null, so that it costs one vote and not the list. */
 export const houseVoteListPage = z
   .object({
     houseRollCallVotes: z.array(
       z
-        .object({
-          ...voteKey,
-          updateDate: z.string(),
-          // Checked by `houseVote`, so that a wrong address costs one vote and not the list.
-          sourceDataURL: z.string().nullish(),
-        })
-        .transform((item) => ({
-          congress: item.congress,
-          session: item.sessionNumber,
-          number: item.rollCallNumber,
-          sourceUrl: item.sourceDataURL ?? null,
-          listStamp: item.updateDate,
-        })),
+        .unknown()
+        .transform((item) => houseVoteListItem.safeParse(item).data ?? null),
     ),
     pagination,
   })
   .transform((body) => toPage(body.houseRollCallVotes, body.pagination));
 
-export type HouseVoteListItem = z.infer<
-  typeof houseVoteListPage
->["items"][number];
-
 export const houseVoteDetail = z
   .object({
     houseRollCallVote: z.object({
       ...voteKey,
-      startDate: z.iso.datetime({ offset: true }),
+      // Its written day is stored as the day in Washington, so it has to be Washington's time.
+      startDate: z.iso.datetime({ offset: true }).regex(/-0[45]:00$/),
       voteQuestion: z.string(),
       voteType: z.string(),
       result: z.string(),
@@ -144,6 +148,8 @@ export const houseVoteMembers = z
         }),
       ),
     }),
+    // All members come in one answer. If that changes, the vote must not be stored in part.
+    pagination: z.object({ next: z.null().optional() }).nullish(),
   })
   .transform(
     ({
@@ -178,10 +184,20 @@ export function houseVote(
   detail: HouseVoteDetail,
   { results }: HouseVoteMembers,
 ): StoredVote {
+  const isElected = isElection(detail.voteQuestion);
   // Without this, a list the API has not filled yet would be stored as a vote of 0 to 0.
   if (results.length === 0) throw new VoteError("no member's vote is given");
+  // An election has no party totals to compare with.
+  const expected = detail.partyTotals.reduce(
+    (sum, { yeas, nays, present, notVoting }) =>
+      sum + yeas + nays + present + notVoting,
+    0,
+  );
+  if (!isElected && results.length !== expected) {
+    throw new VoteError(`${results.length} positions, not ${expected}`);
+  }
   const { congress, startDate, legislationNumber, amendmentNumber } = detail;
-  const toCast = isElection(detail.voteQuestion) ? electionCastOf : castOf;
+  const toCast = isElected ? electionCastOf : castOf;
   const billType = billTypes.find(
     (type) => type === detail.legislationType?.toLowerCase(),
   );

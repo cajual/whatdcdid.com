@@ -373,3 +373,7 @@ A new source, `votes`, loads them from the Congress.gov API. The new page Roll-c
 ## [2026-12-31] update | Elections, member IDs, and failed votes
 
 Roll-call votes says how the election of the Speaker is stored, that votes which failed in the last run are fetched last, and that stored votes are classified again when the rules change. Data model has the kind `election` and the cast `other`, and says that a position keeps its Bioguide ID when the member is not stored. Architecture names the second source that writes before its first request.
+
+## [2026-12-31] update | Incomplete and malformed votes
+
+Roll-call votes lists every reason for rejecting a vote, including a list of members that does not match the API's totals, and says what is and is not guaranteed about votes that keep failing. Data model has the tighter rules for vetoes, for accepting the other chamber's text, and for negated results. Architecture says when a run of `votes` fails.
