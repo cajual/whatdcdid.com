@@ -854,6 +854,22 @@ describe("a list limited to dates", () => {
     },
   );
 
+  test("dates filled by older rules are left out and counted as without dates", async () => {
+    const passed = {
+      passedHouseOn: "2026-12-01",
+      stage: "passed-house",
+    } as const;
+    await addBill(db, "hr", 1, { ...passed, milestonesVersion: 0 });
+    await addBill(db, "hr", 2, { ...passed, milestonesVersion: 1 });
+    const { bills, undated } = await billsListPage(db, {
+      congress: 119,
+      window: { ...window, event: "passed" },
+      page: 1,
+    });
+    expect(bills.items.map(({ number }) => number)).toEqual([2]);
+    expect(undated).toBe(1);
+  });
+
   test("a list by action leaves out only the bills that are not loaded", async () => {
     await addBill(db, "hr", 1, {
       latestActionDate: "2026-12-20",

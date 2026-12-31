@@ -22,6 +22,7 @@ import {
   type BillEvent,
   billEvents,
   type DayWindow,
+  datesNotCurrent,
   eventDays,
   happenedIn,
   type StageCount,
@@ -102,7 +103,7 @@ async function readTotals(
     ]),
   );
   // Read in the same pass, because it is one scan of the same rows.
-  const undated = sql<number>`(count(*) filter (where ${bills.detailVersion} is not null and ${bills.milestonesVersion} is null))::int`;
+  const undated = sql<number>`(count(*) filter (where ${bills.detailVersion} is not null and ${datesNotCurrent}))::int`;
   const [row] = await db
     .select({ ...columns, undated })
     .from(bills)

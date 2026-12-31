@@ -353,6 +353,27 @@ test("the newest laws and the newest bills through one chamber, by the date of t
 });
 
 describe("what is still loading", () => {
+  test("dates filled by older rules are not counted, and their bills count as without dates", async () => {
+    const days = {
+      passedHouseOn: "2026-12-01",
+      becameLawOn: "2026-12-02",
+      failedSenateOn: "2026-12-03",
+    };
+    await addBill(db, "hr", 1, { ...days, milestonesVersion: 0 });
+    await addBill(db, "hr", 2, { ...days, ...dated });
+    const { loading } = await read();
+    expect(loading.undated).toBe(1);
+    const cards = await cardsByKey();
+    for (const key of ["passed", "law", "failed"]) {
+      expect(cards[key]?.total, key).toBe(1);
+      const onDays = cards[key]?.days.reduce(
+        (sum, each) => sum + each.house + each.senate,
+        0,
+      );
+      expect(onDays, key).toBe(1);
+    }
+  });
+
   test("tells the bills not loaded from the loaded ones without dates and those with an update waiting", async () => {
     await addBill(db, "hr", 1, listedOnly);
     // Loaded before the site stored these dates.

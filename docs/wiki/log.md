@@ -343,3 +343,7 @@ The home page's page says which count each loading note uses, why only the numbe
 ## [2026-12-31] fix | Bills with an action are counted from their stored actions
 
 The first card of the home page went by each bill's latest action, so its count for the 30 days before was too low. The home page's page gives the new rule, which bills the card leaves out, and what a second passage does to the other cards. The bills list's page says why a row can show a date after the range, and Queries has the measurements for the new index.
+
+## [2026-12-31] fix | Dates from older rules are not counted
+
+The page on the home page says that the cards and the bills list count only dates filled by the current version of the rules.

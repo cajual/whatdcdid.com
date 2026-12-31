@@ -11,6 +11,7 @@ import {
   sql,
 } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
+import { MILESTONES_VERSION } from "../congress/bill-stage";
 import { coveredCongresses } from "../congress/congresses";
 import type { Db } from "../db/client";
 import {
@@ -224,12 +225,22 @@ export interface DayWindow {
 
 export type EventWindow = DayWindow & { event: BillEvent };
 
+/**
+ * The bills whose dates for passages, laws, and failed votes the current rules have not filled:
+ * never filled, or filled by an older version and waiting for the ingest to fill them again.
+ */
+export const datesNotCurrent = sql`${bills.milestonesVersion} is distinct from ${MILESTONES_VERSION}`;
+
+/** A date the current rules filled. One from older rules is not counted until it is filled again. */
+const current = (day: PgColumn) =>
+  sql`case when ${bills.milestonesVersion} = ${MILESTONES_VERSION} then ${day} end`;
+
 /** The bills whose days for an event are not stored yet. Every bill has the day of an introduction. */
 const undatedFor: Partial<Record<BillEvent, SQL>> = {
   moved: isNull(bills.detailVersion),
-  passed: isNull(bills.milestonesVersion),
-  law: isNull(bills.milestonesVersion),
-  failed: isNull(bills.milestonesVersion),
+  passed: datesNotCurrent,
+  law: datesNotCurrent,
+  failed: datesNotCurrent,
 };
 
 /**
@@ -248,13 +259,13 @@ export const eventDays: Record<
     },
   ],
   passed: [
-    { day: bills.passedHouseOn, chamber: "house" },
-    { day: bills.passedSenateOn, chamber: "senate" },
+    { day: current(bills.passedHouseOn), chamber: "house" },
+    { day: current(bills.passedSenateOn), chamber: "senate" },
   ],
-  law: [{ day: bills.becameLawOn }],
+  law: [{ day: current(bills.becameLawOn) }],
   failed: [
-    { day: bills.failedHouseOn, chamber: "house" },
-    { day: bills.failedSenateOn, chamber: "senate" },
+    { day: current(bills.failedHouseOn), chamber: "house" },
+    { day: current(bills.failedSenateOn), chamber: "senate" },
   ],
 };
 
