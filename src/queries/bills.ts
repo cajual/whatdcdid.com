@@ -4,8 +4,10 @@ import {
   type BillType,
   billActions,
   billCosponsors,
+  billStages,
   billSummaries,
   bills,
+  billTypes,
   type Chamber,
 } from "../db/schema";
 import type { DisplayStage } from "../lib/stages";
@@ -13,12 +15,13 @@ import { type MemberAsOf, membersAsOf } from "./as-of";
 import {
   type BillRow,
   displayStageSql,
+  emptyPage,
   newestAction,
   type Page,
   pageOfBills,
   withDisplayStage,
 } from "./bill-rows";
-import { clampPage, isStorable } from "./bounds";
+import { isFilter, isStorable } from "./bounds";
 import { inSnapshot } from "./snapshot";
 
 export interface BillPage extends BillRow {
@@ -52,7 +55,13 @@ export interface BillPage extends BillRow {
 type BillKey = { congress: number; type: BillType; number: number };
 
 export async function getBill(db: Db, key: BillKey): Promise<BillPage | null> {
-  if (!isStorable(key.congress) || !isStorable(key.number)) return null;
+  if (
+    !isStorable(key.congress) ||
+    !isStorable(key.number) ||
+    !billTypes.includes(key.type)
+  ) {
+    return null;
+  }
   return inSnapshot(db, (snapshot) => readBill(snapshot, key));
 }
 
@@ -151,8 +160,17 @@ async function readBill(db: Db, key: BillKey): Promise<BillPage | null> {
 }
 
 /** `became-law` is every bill that became law, whether signed or passed over a veto. */
-export type StageFilter = DisplayStage | "became-law";
+export const stageFilters = [
+  ...billStages,
+  "none",
+  "not-loaded",
+  "no-actions",
+  "became-law",
+] as const satisfies (DisplayStage | "became-law")[];
 
+export type StageFilter = (typeof stageFilters)[number];
+
+/** A type or a stage that does not exist matches nothing. The page drops such a filter. */
 export async function listBills(
   db: Db,
   {
@@ -167,8 +185,12 @@ export async function listBills(
     page: number;
   },
 ): Promise<Page<BillRow>> {
-  if (!isStorable(congress)) {
-    return { items: [], total: 0, page: clampPage(page), pages: 0 };
+  if (
+    !isStorable(congress) ||
+    !isFilter(type, billTypes) ||
+    !isFilter(stage, stageFilters)
+  ) {
+    return emptyPage(page);
   }
   const stages: DisplayStage[] | undefined =
     stage === "became-law" ? ["law", "veto-overridden"] : stage && [stage];
@@ -189,7 +211,7 @@ export async function stageCounts(
   db: Db,
   { congress, type }: { congress: number; type?: BillType | undefined },
 ): Promise<{ stage: DisplayStage; count: number }[]> {
-  if (!isStorable(congress)) return [];
+  if (!isStorable(congress) || !isFilter(type, billTypes)) return [];
   return db
     .select({ stage: displayStageSql, count: count() })
     .from(bills)

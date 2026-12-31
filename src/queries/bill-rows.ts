@@ -60,6 +60,11 @@ export function withDisplayStage<
   return { ...rest, displayStage: displayStage(row) };
 }
 
+/** The page for a request that no bill can match. */
+export function emptyPage(requestedPage: number): Page<BillRow> {
+  return { items: [], total: 0, page: clampPage(requestedPage), pages: 0 };
+}
+
 /** One page of the bills that match. `clampPage` says how a page out of range is read. */
 export async function pageOfBills(
   db: Db,

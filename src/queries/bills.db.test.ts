@@ -34,6 +34,9 @@ const hr1 = { congress: 119, type: "hr", number: 1 } as const;
 // Postgres rejects the first, second, and last for an integer column.
 const notStorable = [2_147_483_648, 119.5, 0, -1, Number.NaN];
 
+// Postgres rejects a NUL character in any text. An empty string must not mean "no filter".
+const notKnown = ["\0", "hr\0", "nonsense", ""];
+
 const labels = (items: { type: string; number: number }[]) =>
   items.map(({ type, number }) => `${type} ${number}`);
 
@@ -194,6 +197,11 @@ describe("getBill", () => {
       expect(await getBill(db, { ...hr1, number: value })).toBeNull();
     },
   );
+
+  test.each(notKnown)("null for the type %j", async (type) => {
+    await addBill(db, "hr", 1);
+    expect(await getBill(db, { ...hr1, type: type as never })).toBeNull();
+  });
 
   test("a bill that has only been listed", async () => {
     await addBill(db, "hr", 1, listedOnly);
@@ -505,6 +513,21 @@ describe("listBills", () => {
     },
   );
 
+  test.each(notKnown)(
+    "an empty list for the type or stage %j",
+    async (value) => {
+      await addBill(db, "hr", 1);
+      const empty = { items: [], total: 0, page: 2, pages: 0 };
+      const all = { congress: 119, page: 2 };
+      expect(await listBills(db, { ...all, type: value as never })).toEqual(
+        empty,
+      );
+      expect(await listBills(db, { ...all, stage: value as never })).toEqual(
+        empty,
+      );
+    },
+  );
+
   test("filters by type and stage, alone and together", async () => {
     await addBill(db, "hr", 1, { stage: "law" });
     await addBill(db, "s", 2, { stage: "law" });
@@ -615,5 +638,12 @@ describe("stageCounts", () => {
   test.each(notStorable)("nothing for a Congress of %s", async (congress) => {
     await addBill(db, "hr", 1);
     expect(await stageCounts(db, { congress })).toEqual([]);
+  });
+
+  test.each(notKnown)("nothing for the type %j", async (type) => {
+    await addBill(db, "hr", 1);
+    expect(
+      await stageCounts(db, { congress: 119, type: type as never }),
+    ).toEqual([]);
   });
 });

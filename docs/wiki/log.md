@@ -187,3 +187,7 @@ The page on queries now says that a member has no party when two different ones 
 ## [2026-12-31] update | Terms of the same year, and numbers out of range
 
 The page on queries now says how the last of two terms that start in one year is chosen, that a member has no title or seat when the years do not settle it, when `serving` is null, and what a query does with a page, a Congress, or a bill number that Postgres would reject.
+
+## [2026-12-31] update | Text values no row can have
+
+The page on queries now says what a query does with a member ID, bill type, stage, chamber, or state that cannot exist, and why it does not ignore such a filter.

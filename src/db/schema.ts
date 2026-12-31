@@ -48,7 +48,7 @@ export const ingestRuns = pgTable(
   ],
 );
 
-const chambers = ["house", "senate"] as const;
+export const chambers = ["house", "senate"] as const;
 
 export type Chamber = (typeof chambers)[number];
 

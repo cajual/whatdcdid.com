@@ -13,6 +13,7 @@ import {
   billCosponsors,
   bills,
   type Chamber,
+  chambers,
   memberParties,
   members,
   memberTerms,
@@ -32,11 +33,12 @@ import {
 } from "./as-of";
 import {
   type BillRow,
+  emptyPage,
   newestAction,
   type Page,
   pageOfBills,
 } from "./bill-rows";
-import { isStorable } from "./bounds";
+import { isFilter, isMemberId, isStorable } from "./bounds";
 import { inSnapshot } from "./snapshot";
 
 export type MemberRow = MemberAsOf & {
@@ -50,6 +52,7 @@ export type MemberRow = MemberAsOf & {
   serving: boolean | null;
 };
 
+/** A chamber or a state that does not exist matches nobody. The page drops such a filter. */
 export async function listMembers(
   db: Db,
   {
@@ -62,7 +65,13 @@ export async function listMembers(
     state?: string | undefined;
   },
 ): Promise<MemberRow[]> {
-  if (!isStorable(congress)) return [];
+  if (
+    !isStorable(congress) ||
+    !isFilter(chamber, chambers) ||
+    (state !== undefined && !/^[A-Z]{2}$/.test(state))
+  ) {
+    return [];
+  }
   const inCongress = eq(memberTerms.congress, congress);
   const [rows, parties] = await inSnapshot(db, (snapshot) =>
     Promise.all([
@@ -142,6 +151,7 @@ export async function getMember(
   db: Db,
   bioguideId: string,
 ): Promise<MemberPage | null> {
+  if (!isMemberId(bioguideId)) return null;
   const [[member], terms, parties, [sponsored], [cosponsored]] =
     await inSnapshot(db, (snapshot) =>
       Promise.all([
@@ -204,11 +214,12 @@ export async function getMember(
 }
 
 /** The bills a member sponsored, in every Congress the site covers. */
-export function listSponsored(
+export async function listSponsored(
   db: Db,
   bioguideId: string,
   page: number,
 ): Promise<Page<BillRow>> {
+  if (!isMemberId(bioguideId)) return emptyPage(page);
   return pageOfBills(
     db,
     eq(bills.sponsorBioguideId, bioguideId),

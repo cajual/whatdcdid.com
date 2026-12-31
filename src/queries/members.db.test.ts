@@ -20,6 +20,9 @@ beforeEach(async () => {
 
 afterAll(close);
 
+// Postgres rejects a NUL character in any text.
+const notAnId = ["\0", "M1\0", "M-1", "", "M".repeat(21)];
+
 const ids = (rows: { bioguideId: string }[]) =>
   rows.map(({ bioguideId }) => bioguideId);
 
@@ -257,6 +260,19 @@ describe("listMembers", () => {
     },
   );
 
+  test.each(["\0", "OK\0", "nonsense", "ZZ", "ok", ""])(
+    "nothing for the state or chamber %j",
+    async (value) => {
+      await addMember(db, "M1", { terms: [{ chamber: "house" }] });
+      expect(await listMembers(db, { congress: 119, state: value })).toEqual(
+        [],
+      );
+      expect(
+        await listMembers(db, { congress: 119, chamber: value as never }),
+      ).toEqual([]);
+    },
+  );
+
   test("a member who moved to the Senate in mid-Congress serves only there", async () => {
     await addMember(db, "M1", {
       terms: [
@@ -428,9 +444,25 @@ describe("getMember", () => {
     await addMember(db, "M1");
     expect(await getMember(db, "M2")).toBeNull();
   });
+
+  test.each(notAnId)("null for %j, which cannot be an ID", async (id) => {
+    await addMember(db, "M1");
+    expect(await getMember(db, id)).toBeNull();
+  });
 });
 
 describe("listSponsored", () => {
+  test.each([...notAnId, "M2"])("an empty page for %j", async (id) => {
+    await addMember(db, "M1");
+    await addBill(db, "hr", 1, { sponsorBioguideId: "M1" });
+    expect(await listSponsored(db, id, 2)).toEqual({
+      items: [],
+      total: 0,
+      page: 2,
+      pages: 0,
+    });
+  });
+
   test("newest action first, then newest Congress, type, and number, with a reserved number last", async () => {
     await addMember(db, "M1");
     await addMember(db, "M2");

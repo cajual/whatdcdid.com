@@ -26,9 +26,11 @@ A member without a term in a Congress is left out of its list, because nothing e
 
 A function that reads more than once does so in one read-only transaction at the isolation level `repeatable read`, through `inSnapshot`. Every read then sees the database as it was at the first one. Without this, an ingest that commits between two reads could give a page the old row of a bill with its new actions. It covers one call only: two functions called for the same page can still see different states.
 
-## Numbers out of range
+## Values no row can have
 
-A page checks its parameters before it calls a query, and the queries are also safe without that check, because Postgres rejects a number that does not fit its `integer` type. A Congress or a bill number that no row could hold gives null or an empty list. A page number is cut to a whole number from 1 to `MAX_PAGE` (10,000), and one that is not a finite number is read as page 1. These rules are in `bounds.ts`.
+A page checks its parameters before it calls a query, and the queries are also safe without that check, because Postgres rejects a number that does not fit its `integer` type and any text with a NUL character. A Congress or a bill number that no row could hold gives null or an empty list. A page number is cut to a whole number from 1 to `MAX_PAGE` (10,000), and one that is not a finite number is read as page 1. The rules for numbers and member IDs are in `bounds.ts`.
+
+A member's ID must match the pattern the ingest requires, `memberIdPattern`, and have at most 20 characters. Otherwise `getMember` returns null and `listSponsored` an empty page. A bill type, stage, chamber, or state that does not exist, including an empty string, gives null or an empty result. The query does not ignore such a filter, because a list of everything would look like the answer to the question asked. Falling back to no filter is the page's choice, made before it calls the query.
 
 ## Stages
 
