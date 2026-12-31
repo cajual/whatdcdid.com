@@ -329,30 +329,24 @@ export function isConstitutionalAmendment(
 }
 
 /**
- * Returns null when the actions do not settle the stage; the page then shows the latest
- * action verbatim. Once the Congress has ended an unfinished bill is "died" instead, with
- * one exception: a bill that both chambers passed, when the record does not say whether in
- * the same text, stays null because it may still reach the president.
+ * Reads the actions from oldest to newest and returns what stands after the last one. The
+ * stage and the milestone dates both come from this, so they follow the same rules.
  */
-export function deriveStage(input: StageInput): BillStage | null {
-  const { type } = input;
-  const isAmendment = isConstitutionalAmendment(type, input.title);
-  const isSimple = type === "hres" || type === "sres";
-  const isConcurrent = type === "hconres" || type === "sconres";
-  const canBecomeLaw = !isAmendment && !isSimple && !isConcurrent;
-  const firstChamber: Chamber = type.startsWith("h") ? "house" : "senate";
-
+function readActions(actions: StageInput["actions"], firstChamber: Chamber) {
   // Reading an event a second time changes nothing below, which is how an event that two
   // systems recorded counts once.
   const passedIn = new Map<Chamber, string>(); // with the day of the latest passage
   const conferenceIn = new Set<Chamber>();
   const overriddenIn = new Set<Chamber>();
+  const failedOn = new Map<Chamber, string>(); // the latest failed vote that stands
+  let overriddenOn: string | null = null;
+  let lawOn: string | null = null;
   let versions: Versions = "unknown";
   let failedIn: Chamber | null = null;
   let withPresident: BillStage | null = null;
   let beforeVote: BillStage | null = "introduced";
 
-  for (const received of input.actions.toReversed()) {
+  for (const received of actions.toReversed()) {
     const action = { ...received, text: received.text ?? "" };
     const event = readEvent(action);
     switch (event?.kind) {
@@ -370,11 +364,14 @@ export function deriveStage(input: StageInput): BillStage | null {
         }
         passedIn.set(event.chamber, action.actionDate);
         failedIn = null;
+        failedOn.delete(event.chamber);
         break;
       case "failed":
         failedIn = event.chamber;
+        failedOn.set(event.chamber, action.actionDate);
         break;
       case "failure-undone":
+        failedOn.delete(event.chamber);
         // The bill is back where it was before the vote, with a new vote to come.
         if (failedIn === event.chamber) {
           failedIn = null;
@@ -403,14 +400,52 @@ export function deriveStage(input: StageInput): BillStage | null {
         break;
       case "president":
         withPresident = event.stage;
+        // The signing and the law's number are separate records, and the first one counts.
+        lawOn = event.stage === "law" ? (lawOn ?? action.actionDate) : null;
         break;
       case "override":
         overriddenIn.add(event.chamber);
+        if (overriddenIn.size === 2) overriddenOn ??= action.actionDate;
         break;
       default:
         beforeVote = stageBeforeVote(beforeVote, action);
     }
   }
+
+  return {
+    passedIn,
+    failedIn,
+    failedOn,
+    overriddenIn,
+    overriddenOn,
+    withPresident,
+    lawOn,
+    versions,
+    beforeVote,
+  };
+}
+
+/**
+ * Returns null when the actions do not settle the stage; the page then shows the latest
+ * action verbatim. Once the Congress has ended an unfinished bill is "died" instead, with
+ * one exception: a bill that both chambers passed, when the record does not say whether in
+ * the same text, stays null because it may still reach the president.
+ */
+export function deriveStage(input: StageInput): BillStage | null {
+  const { type } = input;
+  const isAmendment = isConstitutionalAmendment(type, input.title);
+  const isSimple = type === "hres" || type === "sres";
+  const isConcurrent = type === "hconres" || type === "sconres";
+  const canBecomeLaw = !isAmendment && !isSimple && !isConcurrent;
+  const firstChamber: Chamber = type.startsWith("h") ? "house" : "senate";
+  const {
+    passedIn,
+    failedIn,
+    overriddenIn,
+    withPresident,
+    versions,
+    beforeVote,
+  } = readActions(input.actions, firstChamber);
 
   // These two hold whatever the title says, because the title rule can be wrong.
   if (overriddenIn.size === 2) return "veto-overridden";
@@ -432,4 +467,27 @@ export function deriveStage(input: StageInput): BillStage | null {
   if (passedIn.has("house")) return "passed-house";
   if (passedIn.has("senate")) return "passed-senate";
   return beforeVote;
+}
+
+/** Raise this when `billMilestones` changes, and the next ingest fills every bill again. */
+export const MILESTONES_VERSION = 1;
+
+/**
+ * The dates of the events that stand, as docs/wiki/data-model.md describes under "Milestone
+ * dates". Each is null when there is none.
+ */
+export function billMilestones(actions: StageInput["actions"]) {
+  // Which chamber came first matters only to whether the two texts are the same, which no
+  // date depends on.
+  const { passedIn, failedOn, overriddenOn, lawOn } = readActions(
+    actions,
+    "house",
+  );
+  return {
+    passedHouseOn: passedIn.get("house") ?? null,
+    passedSenateOn: passedIn.get("senate") ?? null,
+    becameLawOn: overriddenOn ?? lawOn,
+    failedHouseOn: failedOn.get("house") ?? null,
+    failedSenateOn: failedOn.get("senate") ?? null,
+  };
 }

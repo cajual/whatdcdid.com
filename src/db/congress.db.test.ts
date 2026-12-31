@@ -188,6 +188,12 @@ test("stores a member and a bill from their list fields alone", async () => {
       needsDetail: true,
       detailVersion: null,
       detailFailedAt: null,
+      passedHouseOn: null,
+      passedSenateOn: null,
+      becameLawOn: null,
+      failedHouseOn: null,
+      failedSenateOn: null,
+      milestonesVersion: null,
     },
   ]);
 });

@@ -18,6 +18,8 @@ A source finishes every request before it first uses its transaction. Postgres k
 
 So a source has two phases. In the first it makes its requests, reads what it needs from the database through `ctx.db`, which is outside the transaction, and keeps the results in memory. In the second it writes everything through `ctx.tx`. The writes are still one transaction, so a failed write rolls all of them back unless the source put it in a savepoint.
 
+There is one exception. Before its first request, `bills` fills [milestone dates](data-model.md#milestone-dates) from actions already stored, in short transactions of its own that are committed before any request is sent. They hold no lock while the source waits on the network, and they stay if the run then fails.
+
 The framework keeps to the same rule and reads the last successful run outside the transaction. The transaction is open during the first phase and holds only the advisory lock described under [Overlapping and interrupted runs](#overlapping-and-interrupted-runs), which is not a lock on a table.
 
 ## Limits on a run
@@ -77,6 +79,8 @@ The pass does not start a bill with fewer than four requests left. If the reques
 After the writes, `bills` works out again the stage of every bill that a finished Congress left unfinished and whose stored detail is up to date, using the stored actions. That is how a bill becomes `died` when the API no longer lists it as changed. A bill that still needs its detail is left alone. If it was only listed, it has no actions and would wrongly read as died. If it was fetched before, the change that is waiting may be a passage in the last days of the Congress, so it keeps its stage until that change is stored. The cost is that a bill whose detail always fails never reads as died.
 
 Two more fields appear in the summary of a `bills` run: `unchanged` counts the bills whose detail showed no change, and `pending` the bills that still need their detail when the run ends. A run that stops early succeeds, so a succeeded run does not mean that every bill is current. `needs_detail` on the bill does say so, and a page that shows a bill with it set has to tell the reader that an update is waiting.
+
+Before it reads the lists, a run fills the [milestone dates](data-model.md#milestone-dates) of bills whose detail was stored under an older version of the rules, or before the dates existed. It takes 1,000 bills at a time in the order of their IDs and commits each batch, so a run that a deploy kills loses at most one batch, and it checks the deadline before each one. If it filled any, it prints one line, such as `bills milestones filled for 2911 bills`. On 2026-12-31 a run that did only this took 0.2 seconds for the 2,911 loaded bills in the local database, and 1.4 seconds for 21,000 made-up bills with 500,250 actions, copied from the test fixtures.
 
 There is no separate command for the first load. The 119th Congress had 21,060 bills on 2026-12-30, and at the speed measured that evening they take about 12 runs, or 6 hours at one run every 30 minutes. The run behind that estimate stored 1,743 bills in 20 minutes, or 87 a minute, with 5,122 requests and no failures, and stopped at the deadline. An earlier run that evening, which fetched one bill at a time, stored 184 bills with 655 requests in the same time, part of which went to listing the whole Congress.
 

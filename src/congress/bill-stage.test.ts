@@ -1,7 +1,7 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import type { BillStage, BillType } from "../db/schema";
-import { deriveStage, type StageInput } from "./bill-stage";
+import { billMilestones, deriveStage, type StageInput } from "./bill-stage";
 import { type BillActionItem, billActionsPage, billDetail } from "./schemas";
 
 function fixture(name: string) {
@@ -793,4 +793,239 @@ test("a resolution whose introduction has no text is read from its other actions
       congressEnded: false,
     }),
   ).toBe("agreed-to");
+});
+
+describe("the dates of a bill's milestones", () => {
+  const none: ReturnType<typeof billMilestones> = {
+    passedHouseOn: null,
+    passedSenateOn: null,
+    becameLawOn: null,
+    failedHouseOn: null,
+    failedSenateOn: null,
+  };
+  const passedHouse = (actionDate: string) =>
+    action("On passage Passed by voice vote.", {
+      actionDate,
+      actionCode: "H37100",
+    });
+  const failedHouse = (actionDate: string) =>
+    action("Failed of passage in House.", { actionDate, actionCode: "9000" });
+  const passedSenate = (actionDate: string) =>
+    action("Passed Senate without amendment by Voice Vote.", { actionDate });
+  const failedSenate = (actionDate: string) =>
+    action("Failed of passage in Senate by Yea-Nay Vote. 47 - 52.", {
+      actionDate,
+    });
+
+  test.each<
+    [string, BillActionItem[], Partial<ReturnType<typeof billMilestones>>]
+  >([
+    ["no actions", [], {}],
+    ["a bill in committee", recorded("119.s.982"), {}],
+    [
+      "a bill one chamber passed",
+      recordedTo("119.hr.1", "2025-05-22"),
+      { passedHouseOn: "2025-05-22" },
+    ],
+    [
+      "a bill both chambers passed",
+      recordedTo("119.hr.1", "2025-07-01"),
+      { passedHouseOn: "2025-05-22", passedSenateOn: "2025-07-01" },
+    ],
+    [
+      "a bill the president signed",
+      recorded("119.hr.9489"),
+      {
+        passedHouseOn: "2026-12-08",
+        passedSenateOn: "2026-12-11",
+        becameLawOn: "2026-12-30",
+      },
+    ],
+    [
+      "a law without a signature",
+      recorded("119.s.629"),
+      {
+        passedHouseOn: "2026-06-23",
+        passedSenateOn: "2026-03-24",
+        becameLawOn: "2026-07-12",
+      },
+    ],
+    [
+      "a law over a veto",
+      recorded("119.hr.185"),
+      {
+        passedHouseOn: "2026-12-01",
+        passedSenateOn: "2026-12-02",
+        becameLawOn: "2026-12-17",
+      },
+    ],
+    [
+      "a vetoed bill",
+      recordedTo("119.hr.185", "2026-12-16"),
+      { passedHouseOn: "2026-12-01", passedSenateOn: "2026-12-02" },
+    ],
+    ["a passage the Senate took back", recorded("116.s.94"), {}],
+  ])("%s", (_what, actions, expected) => {
+    expect(billMilestones(actions)).toEqual({ ...none, ...expected });
+  });
+
+  test("a simple resolution's date goes in its own chamber's column", () => {
+    const { passedHouseOn, ...others } = billMilestones(recorded("119.hres.4"));
+    expect(passedHouseOn).toBe("2025-01-03");
+    expect(others).toEqual({
+      passedSenateOn: null,
+      becameLawOn: null,
+      failedHouseOn: null,
+      failedSenateOn: null,
+    });
+    const agreed = action(
+      "Submitted in the Senate, considered, and agreed to without amendment by Unanimous Consent.",
+    );
+    expect(billMilestones([agreed])).toEqual({
+      ...none,
+      passedSenateOn: "2026-01-05",
+    });
+  });
+
+  test("a later passage in the same chamber replaces an earlier one", () => {
+    expect(
+      billMilestones([passedHouse("2026-03-01"), passedHouse("2026-02-01")]),
+    ).toEqual({ ...none, passedHouseOn: "2026-03-01" });
+  });
+
+  test("only a passage in the same chamber replaces a failed vote", () => {
+    const failed = [failedHouse("2026-02-02"), failedHouse("2026-02-01")];
+    expect(billMilestones(failed)).toEqual({
+      ...none,
+      failedHouseOn: "2026-02-02",
+    });
+    expect(billMilestones([passedHouse("2026-03-01"), ...failed])).toEqual({
+      ...none,
+      passedHouseOn: "2026-03-01",
+    });
+    expect(billMilestones([passedSenate("2026-03-01"), ...failed])).toEqual({
+      ...none,
+      passedSenateOn: "2026-03-01",
+      failedHouseOn: "2026-02-02",
+    });
+  });
+
+  test("a bill can have a passage in one chamber and a failed vote in the other", () => {
+    expect(
+      billMilestones([failedSenate("2026-03-01"), passedHouse("2026-02-01")]),
+    ).toEqual({
+      ...none,
+      passedHouseOn: "2026-02-01",
+      failedSenateOn: "2026-03-01",
+    });
+  });
+
+  test("a failed vote the chamber agreed to reconsider has no date", () => {
+    const actions = recorded("119.s.2882");
+    const reconsidered = actions.findIndex(({ text }) =>
+      text?.startsWith(
+        "Motion by Senator Schumer to reconsider the vote by which S. 2882 failed",
+      ),
+    );
+    expect(reconsidered).toBeGreaterThan(0);
+    expect(billMilestones(actions.slice(reconsidered))).toEqual(none);
+    // The Senate voted again and the bill failed again.
+    expect(billMilestones(actions).failedSenateOn).not.toBeNull();
+  });
+
+  test("a law over a veto dates from the second chamber's vote", () => {
+    const override = (actionCode: string, actionDate: string) =>
+      action("Passed over veto.", { actionCode, actionDate });
+    const law = action("Became Public Law No: 119-1.", {
+      actionCode: "36000",
+      actionDate: "2026-04-03",
+    });
+    const actions = [
+      law,
+      override("34000", "2026-04-02"),
+      override("32000", "2026-04-01"),
+    ];
+    expect(billMilestones(actions).becameLawOn).toBe("2026-04-02");
+  });
+
+  test("a law known only from the list of laws has no date", () => {
+    const actions = recorded("119.s.1077");
+    expect(stage("s", actions, { laws: publicLaw("119-1") })).toBe("law");
+    expect(billMilestones(actions).becameLawOn).toBeNull();
+  });
+
+  // Every recorded bill, as it stood after each of its actions.
+  const directory = new URL("../../test/fixtures/congress/", import.meta.url);
+  const bills = readdirSync(directory).flatMap((name) => {
+    const match = /^bill\.(\d+\.([a-z]+)\..+)\.actions\.json$/.exec(name);
+    return match === null
+      ? []
+      : [{ bill: match[1] as string, type: match[2] as BillType }];
+  });
+
+  test.each(bills)(
+    "agree with the stage of $bill throughout",
+    ({ bill, type }) => {
+      const all = recorded(bill);
+      for (let start = 0; start <= all.length; start++) {
+        const actions = all.slice(start);
+        const at = `${bill} from action ${start}`;
+        const dates = billMilestones(actions);
+        const current = stage(type, actions);
+        const hasPassed =
+          dates.passedHouseOn !== null || dates.passedSenateOn !== null;
+
+        const isLaw = current === "law" || current === "veto-overridden";
+        expect(dates.becameLawOn !== null, at).toBe(isLaw);
+        if (current === "introduced" || current === "in-committee") {
+          expect(dates, at).toEqual(none);
+        }
+        if (current === "passed-house") {
+          expect(dates.passedHouseOn, at).not.toBeNull();
+          expect(dates.passedSenateOn, at).toBeNull();
+          expect(dates.failedHouseOn, at).toBeNull();
+        }
+        if (current === "passed-senate") {
+          expect(dates.passedSenateOn, at).not.toBeNull();
+          expect(dates.passedHouseOn, at).toBeNull();
+          expect(dates.failedSenateOn, at).toBeNull();
+        }
+        if (current === "failed-house") {
+          expect(dates.failedHouseOn, at).not.toBeNull();
+        }
+        if (current === "failed-senate") {
+          expect(dates.failedSenateOn, at).not.toBeNull();
+        }
+        if (current === "agreed-to") expect(hasPassed, at).toBe(true);
+        if (
+          current === "passed-both" ||
+          current === "chambers-disagree" ||
+          isLaw
+        ) {
+          expect(dates.passedHouseOn, at).not.toBeNull();
+          expect(dates.passedSenateOn, at).not.toBeNull();
+        }
+      }
+    },
+  );
+
+  test("the recorded bills reach every stage that has a date", () => {
+    const reached = new Set(
+      bills.flatMap(({ bill, type }) => {
+        const all = recorded(bill);
+        return all.map((_, start) => stage(type, all.slice(start)));
+      }),
+    );
+    for (const expected of [
+      "passed-house",
+      "passed-senate",
+      "failed-house",
+      "failed-senate",
+      "law",
+      "veto-overridden",
+      "agreed-to",
+    ] as const) {
+      expect(reached).toContain(expected);
+    }
+  });
 });
