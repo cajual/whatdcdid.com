@@ -62,7 +62,7 @@ Ryan asked on 2026-12-31 to build the remaining sections in parallel, in git wor
 - **Databases:** `TEST_DATABASE_URL` and `E2E_DATABASE_URL` name `whatdcdid_w<slot>_test` and `whatdcdid_w<slot>_e2e_test`. The tests create them on their first run: `test/db/setup.ts` creates a missing database whose name ends in `_test`, and the browser tests' setup does the same for theirs.
 - **Ports:** `E2E_PORT` is 4329 plus ten times the slot.
 
-The slot is a number from 1 to 9 that no other worktree in use has. Nothing checks this, so whoever starts the agents assigns the slots. The development database is shared by every checkout; only one of them at a time should load data into it.
+The slot is a number from 1 to 9 that no other worktree in use has. Nothing checks this, so whoever starts the agents assigns the slots. The development database is shared by every checkout; only one of them at a time should load data into it. `compose.yaml` names its project `whatdcdid`, so `pnpm run db:up` in a worktree finds the same container and volume as in the main checkout.
 
 What stays in one place, because two branches would collide:
 

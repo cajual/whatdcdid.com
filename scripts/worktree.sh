@@ -28,9 +28,8 @@ if [[ ! -f "$root/.env" ]]; then
 fi
 
 # The new .env is written and checked before anything else is made, so that a run which
-# stops here leaves nothing behind and can be repeated. It holds the API key, so only its
-# owner may read it, from the moment it exists.
-umask 077
+# stops here leaves nothing behind and can be repeated. It holds the API key: mktemp makes
+# the file readable by its owner only, and moving it into the worktree keeps that.
 env_file=$(mktemp)
 trap 'rm -f "$env_file"' EXIT
 # Node reads the file as it does for the scripts (quotes, comments, `export`), and the

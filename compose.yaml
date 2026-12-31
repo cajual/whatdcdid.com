@@ -1,4 +1,9 @@
 # The local development database. Production uses Railway's Postgres service.
+
+# Without a name, compose takes the directory's, and a worktree would start a second,
+# empty database of its own on the same port.
+name: whatdcdid
+
 services:
   db:
     image: docker.io/library/postgres:18.7
