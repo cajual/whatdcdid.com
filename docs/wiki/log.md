@@ -295,7 +295,6 @@ Text blocks no longer set their own narrower widths, so paragraphs, lists, and r
 ## [2026-12-31] update | The policy allows Cloudflare Web Analytics
 
 The page on security headers says which two hosts the policy now allows and why.
-||||||| parent of 9473c6c (feat: give the site the look of mockup G)
 
 ## [2026-12-31] update | The look of mockup G
 
