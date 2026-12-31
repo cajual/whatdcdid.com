@@ -1,0 +1,42 @@
+---
+// The options of one filter as links, with the one in force marked.
+
+type Props = {
+  name: string;
+  options: { label: string; href: string; current: boolean }[];
+};
+
+const { name, options } = Astro.props;
+---
+
+<nav aria-label={name}>
+  <span class="name" aria-hidden="true">{name}</span>
+  <ul role="list">
+    {
+      options.map(({ label, href, current }) => (
+        <li>
+          <a class="button" href={href} aria-current={current ? "true" : undefined}>{label}</a>
+        </li>
+      ))
+    }
+  </ul>
+</nav>
+
+<style>
+  .name {
+    display: block;
+    margin-bottom: var(--space-1);
+    font: 600 0.85rem / 1.5 var(--head);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+</style>

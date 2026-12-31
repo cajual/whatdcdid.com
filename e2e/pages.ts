@@ -31,6 +31,8 @@ export const pagePaths = [
   "/votes/119/house/2/90005",
   "/votes/119/senate/2/90003",
   "/votes/119/senate/2/90004",
+  "/votes/parties",
+  "/votes/parties?kind=passage",
   "/president",
   "/courts",
   "/agencies",
