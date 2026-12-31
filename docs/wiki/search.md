@@ -29,7 +29,7 @@ We decided not to ignore accents in titles, which are compared as written. Title
 
 ## What the page shows
 
-A named bill is shown alone. Otherwise the bills whose title matches come first, newest action first, and then the members by last name. On a wide screen the members stand beside the bills. A group without results is left out. Each group shows at most 20 and gives the full count in its heading. There are no further pages, so a reader with too many results has to add a word.
+[Topics](topics.md#in-a-search) that the query names come first, in a group of their own. They come from a fixed list in the code, so they add no query, and they do not change which bills and members are found. Below them, a named bill is shown alone. Otherwise the bills whose title matches come first, newest action first, and then the members by last name. On a wide screen the members stand beside the bills. A group without results is left out. Each group shows at most 20 and gives the full count in its heading. There are no further pages, so a reader with too many results has to add a word.
 
 The rows are `BillRows` and `MemberRows`, which the lists use too. Search pages carry `noindex`, because every query would otherwise be one more page for a search engine.
 

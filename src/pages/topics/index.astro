@@ -1,0 +1,34 @@
+---
+import CongressSwitch from "../../components/CongressSwitch.astro";
+import Sources from "../../components/Sources.astro";
+import TopicCards from "../../components/TopicCards.astro";
+import { db } from "../../db/instance";
+import Base from "../../layouts/Base.astro";
+import { congressFromParam } from "../../lib/congress-param";
+import { ordinal } from "../../lib/format";
+import { now } from "../../lib/now";
+import { SITE_NAME } from "../../lib/site";
+import { topicsPage } from "../../queries/topics";
+
+// What a topic is, and what the numbers leave out, is in docs/wiki/topics.md.
+
+const time = now();
+const congress = congressFromParam(
+  Astro.url.searchParams.get("congress"),
+  time,
+);
+const { updated, ...counted } = await topicsPage(db, congress);
+
+const congressName = `${ordinal(congress)} Congress`;
+---
+
+<Base
+  title={`Topics, ${congressName} | ${SITE_NAME}`}
+  lastUpdated={updated}
+  sources={["Congress.gov"]}
+>
+  <h1>Topics in the {congressName}</h1>
+  <CongressSwitch current={congress} now={time} />
+  <TopicCards congress={congress} now={time} {...counted} />
+  <Sources items={[{ label: "Congress.gov", href: "https://www.congress.gov/" }]} />
+</Base>
