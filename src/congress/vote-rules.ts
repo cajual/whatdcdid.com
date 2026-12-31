@@ -25,6 +25,8 @@ const casts = new Map<string, VotePosition>([
   ["No", "nay"],
   ["Not Guilty", "nay"],
   ["Present", "present"],
+  // Of a senator who would have voted, but pairs with an absent one on the other side.
+  ["Present, Giving Live Pair", "present"],
   ["Not Voting", "not-voting"],
 ]);
 

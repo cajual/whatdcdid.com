@@ -20,5 +20,6 @@ XML files recorded from `https://www.senate.gov/legislative` on 2026-12-31 and t
 - `senate-vote.119.2.331.xml` and `senate-vote.119.1.524.xml` are votes on many nominations. They keep the last three of their 103 and 48 documents and amendments, which are the first three named in `vote_question_text` and `vote_document_text`. Both texts were cut to match.
 - Each vote file keeps the first two members for each cast and party, or the only one. `count` was recounted from them. A result can therefore disagree with the counts: 338 was confirmed and has 2 yeas and 4 nays here.
 - `senate-vote.119.1.372.xml`, a tie that the vice president broke, keeps six Yeas instead of two, so that it is still a tie.
+- `senate-vote.115.2.223.xml` has a paired vote ("Present, Giving Live Pair"). There is no recorded menu of the 115th Congress.
 - `senate-members.xml` keeps the senators who are in one of the shortened vote files, with their ID, name, party, state, and Bioguide ID.
 - `senate-vote-missing.txt` is the start of the HTML page that the site sends with status 200 for a vote that does not exist.

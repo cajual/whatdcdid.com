@@ -389,3 +389,7 @@ Checked against files recorded after the first version. Roll-call votes says whe
 ## [2026-12-31] update | Tied votes, moved menus, and blank IDs
 
 Roll-call votes says where a tie-breaking vote is stored and which votes were tied, when a missing menu stops the Senate half, which references in a file are decoded, how large a response may be, that a blank ID never links a senator, and that the first name decides between two senators of one state with the same last name. Data model has the two new columns and the narrower rule for motions to concur.
+
+## [2026-12-31] fix | Paired votes, first names, and votes that keep failing
+
+Roll-call votes says how the Senate writes a paired vote, that a senator's first name is always compared when matching by name, that only votes failing for the first time can fail a run that stores none, and that a House vote whose legislation number is not a bill's number is stored without a bill. Data model has the paired vote among the casts, and Architecture the changed rule for failures.

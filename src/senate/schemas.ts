@@ -195,7 +195,13 @@ export const senateVoteFile = z
           last_name: z.string(),
           party: z.string(),
           state: z.string(),
-          vote_cast: z.string(),
+          // Only this element is known to have attributes, on the cast of a live pair.
+          vote_cast: z.union([
+            z.string(),
+            z
+              .object({ "#text": z.string() })
+              .transform((cast) => cast["#text"]),
+          ]),
           // Checked against the pattern when it is used, because a vote is complete without it.
           lis_member_id: optionalText,
         }),

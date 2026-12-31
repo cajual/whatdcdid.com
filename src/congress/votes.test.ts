@@ -105,6 +105,16 @@ test("a wrong type is rejected in the detail and the members", () => {
   expect(houseVoteMembers.safeParse(members).success).toBe(false);
 });
 
+test.each(["", "0", "12A", "-1", null])(
+  "a vote whose legislation number is %j is stored without a bill",
+  (number) => {
+    const answers = recorded(74);
+    expect(build(answers).bill).not.toBeNull();
+    answers.detail.houseRollCallVote.legislationNumber = number;
+    expect(build(answers).bill).toBeNull();
+  },
+);
+
 test("a list of members that goes on on another page is rejected", () => {
   const { members } = recorded(74);
   expect(

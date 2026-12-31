@@ -87,7 +87,7 @@ export const houseVoteDetail = z
       voteType: z.string(),
       result: z.string(),
       legislationType: z.string().nullish(),
-      legislationNumber: billNumber.nullish(),
+      legislationNumber: z.string().nullish(),
       amendmentType: z.string().nullish(),
       amendmentNumber: z.string().nullish(),
       votePartyTotal: orEmpty(
@@ -198,11 +198,13 @@ export function houseVote(
   if (!isElected && results.length !== expected) {
     throw new VoteError(`${results.length} positions, not ${expected}`);
   }
-  const { congress, startDate, legislationNumber, amendmentNumber } = detail;
+  const { congress, startDate, amendmentNumber } = detail;
   const toCast = isElected ? electionCastOf : castOf;
   const billType = billTypes.find(
     (type) => type === detail.legislationType?.toLowerCase(),
   );
+  // A vote on something other than a bill can have a number of another form.
+  const legislationNumber = billNumber.safeParse(detail.legislationNumber).data;
   const amendmentType =
     detail.amendmentType === "HAMDT" ? "H.Amdt." : detail.amendmentType;
   return {

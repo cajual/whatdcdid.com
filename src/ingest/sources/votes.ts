@@ -348,6 +348,11 @@ function comparableName(name: string | null): string {
   return (name ?? "").trim().toLowerCase();
 }
 
+/** A middle name or initial does not count, because only some sources write it. */
+function firstWord(name: string | null): string {
+  return comparableName(name).split(/\s+/)[0] ?? "";
+}
+
 function nameKey(congress: number, state: string, lastName: string | null) {
   return JSON.stringify([congress, state, comparableName(lastName)]);
 }
@@ -439,15 +444,11 @@ async function fetchSenate(ctx: SourceContext): Promise<SenateHalf> {
     if (linked !== undefined) return linked;
     const sameLastName =
       senatorsByName.get(nameKey(congress, state, lastName)) ?? [];
-    // The first name counts only if the last name leaves a choice, because the sources can
-    // write one person's first name in two ways.
-    const matches =
-      sameLastName.length > 1
-        ? sameLastName.filter(
-            ({ firstName }) =>
-              comparableName(firstName) === comparableName(member.first_name),
-          )
-        : sameLastName;
+    const firstName = firstWord(member.first_name);
+    const matches = sameLastName.filter(
+      (senator) =>
+        firstName !== "" && firstWord(senator.firstName) === firstName,
+    );
     const [match] = matches;
     if (match === undefined || matches.length > 1) return null;
     if (hasId) bioguideIds.set(lisId, match.bioguideId);
@@ -619,6 +620,8 @@ async function storeHalf(tx: Tx, half: Half) {
     },
   );
   const failures = [...half.failures, ...rejected];
+  // Votes that keep failing must not fail every run in which no other vote is waiting.
+  const newFailures = failures.filter(({ record }) => record.failedAt === null);
   // Votes that failed before and were not reached keep their place. The ones that failed
   // now go behind them, so every one of them gets its turn.
   const failedNow = failures.map(({ record }) => record.label);
@@ -631,7 +634,7 @@ async function storeHalf(tx: Tx, half: Half) {
     unchanged: listed.length - outdated.length,
     failures,
     isNothingUsable:
-      storedCount === 0 && failures.length >= minUnusableToFailRun,
+      storedCount === 0 && newFailures.length >= minUnusableToFailRun,
     retryLast: [...notReached.map(({ label }) => label), ...failedNow],
     // Failed votes are among them, because the next run asks for those again.
     pending: outdated.length - storedCount,

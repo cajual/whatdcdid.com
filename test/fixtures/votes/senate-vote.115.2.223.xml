@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?><roll_call_vote> 
+  <congress>115</congress>
+  <session>2</session>
+  <congress_year>2018</congress_year>
+  <vote_number>223</vote_number>
+  <vote_date>October 6, 2018,  03:43 PM</vote_date>
+  <modify_date>October 6, 2018,  04:11 PM</modify_date>
+  <vote_question_text>On the Nomination PN2259</vote_question_text>
+  <vote_document_text>Brett M. Kavanaugh, of Maryland, to be an Associate Justice of the Supreme Court of the United States</vote_document_text>
+  <vote_result_text>Nomination Confirmed (50-48)</vote_result_text>
+  <question>On the Nomination</question>
+  <vote_title>Confirmation Brett M. Kavanaugh, of Maryland, to be an Associate Justice of the Supreme Court of the United States</vote_title>
+  <majority_requirement>1/2</majority_requirement>
+  <vote_result>Nomination Confirmed</vote_result>
+  <document>
+    <document_congress>115</document_congress>
+    <document_type>PN</document_type>
+    <document_number>2259</document_number>
+    <document_name>PN2259</document_name>
+    <document_title>Brett M. Kavanaugh, of Maryland, to be an Associate Justice of the Supreme Court of the United States</document_title>
+    <document_short_title/>
+  </document>
+  <amendment>
+    <amendment_number/>
+    <amendment_to_amendment_number/>
+    <amendment_to_amendment_to_amendment_number/>
+    <amendment_to_document_number/>
+    <amendment_to_document_short_title/>
+    <amendment_purpose>No Statement of Purpose on File.</amendment_purpose>
+  </amendment>
+  <count>
+    <yeas>3</yeas>
+    <nays>4</nays>
+    <present>1</present>
+    <absent>1</absent>
+  </count>
+  <tie_breaker>
+    <by_whom/>
+    <tie_breaker_vote/>
+  </tie_breaker>
+  <members>
+    <member>
+      <member_full>Alexander (R-TN)</member_full>
+      <last_name>Alexander</last_name>
+      <first_name>Lamar</first_name>
+      <party>R</party>
+      <state>TN</state>
+      <vote_cast>Yea</vote_cast>
+      <lis_member_id>S289</lis_member_id>
+    </member>
+    <member>
+      <member_full>Baldwin (D-WI)</member_full>
+      <last_name>Baldwin</last_name>
+      <first_name>Tammy</first_name>
+      <party>D</party>
+      <state>WI</state>
+      <vote_cast>Nay</vote_cast>
+      <lis_member_id>S354</lis_member_id>
+    </member>
+    <member>
+      <member_full>Barrasso (R-WY)</member_full>
+      <last_name>Barrasso</last_name>
+      <first_name>John</first_name>
+      <party>R</party>
+      <state>WY</state>
+      <vote_cast>Yea</vote_cast>
+      <lis_member_id>S317</lis_member_id>
+    </member>
+    <member>
+      <member_full>Bennet (D-CO)</member_full>
+      <last_name>Bennet</last_name>
+      <first_name>Michael</first_name>
+      <party>D</party>
+      <state>CO</state>
+      <vote_cast>Nay</vote_cast>
+      <lis_member_id>S330</lis_member_id>
+    </member>
+    <member>
+      <member_full>Daines (R-MT)</member_full>
+      <last_name>Daines</last_name>
+      <first_name>Steve</first_name>
+      <party>R</party>
+      <state>MT</state>
+      <vote_cast>Not Voting</vote_cast>
+      <lis_member_id>S375</lis_member_id>
+    </member>
+    <member>
+      <member_full>King (I-ME)</member_full>
+      <last_name>King</last_name>
+      <first_name>Angus</first_name>
+      <party>I</party>
+      <state>ME</state>
+      <vote_cast>Nay</vote_cast>
+      <lis_member_id>S363</lis_member_id>
+    </member>
+    <member>
+      <member_full>Manchin (D-WV)</member_full>
+      <last_name>Manchin</last_name>
+      <first_name>Joe</first_name>
+      <party>D</party>
+      <state>WV</state>
+      <vote_cast>Yea</vote_cast>
+      <lis_member_id>S338</lis_member_id>
+    </member>
+    <member>
+      <member_full>Murkowski (R-AK)</member_full>
+      <last_name>Murkowski</last_name>
+      <first_name>Lisa</first_name>
+      <party>R</party>
+      <state>AK</state>
+      <vote_cast crp=" " pair="S375">Present, Giving Live Pair</vote_cast>
+      <lis_member_id>S288</lis_member_id>
+    </member>
+    <member>
+      <member_full>Sanders (I-VT)</member_full>
+      <last_name>Sanders</last_name>
+      <first_name>Bernie</first_name>
+      <party>I</party>
+      <state>VT</state>
+      <vote_cast>Nay</vote_cast>
+      <lis_member_id>S313</lis_member_id>
+    </member>
+  </members>
+</roll_call_vote>

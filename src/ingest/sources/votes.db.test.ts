@@ -941,17 +941,22 @@ test("ten failures and nothing good fail the run", async () => {
   });
 });
 
-test("a run that tries ten votes and can read none fails, however many are stored", async () => {
+test("a run with ten new failures that can read no vote fails, however many are stored", async () => {
   await runSource(setUp(manyVotes(range(20, 40))).deps, votes);
-  const allOf = (count: number) =>
+  const allOf = (rolls: number[]) =>
     manyVotes(
-      [...range(1, count), ...range(20, 40)],
-      Object.fromEntries(range(1, count).map((roll) => [roll, invalid])),
+      [...rolls, ...range(20, 40)],
+      Object.fromEntries(rolls.map((roll) => [roll, invalid])),
     );
-  expect(await runSource(setUp(allOf(9)).deps, votes)).toEqual(succeeded);
-  expect(await runSource(setUp(allOf(10)).deps, votes)).toMatchObject({
+  const nine = allOf(range(1, 9));
+  expect(await runSource(setUp(nine).deps, votes)).toEqual(succeeded);
+  // The nine have failed before, so only one of these ten is new.
+  const oneMore = allOf(range(1, 10));
+  expect(await runSource(setUp(oneMore).deps, votes)).toEqual(succeeded);
+  const tenMore = setUp(allOf([...range(1, 10), ...range(41, 50)]));
+  expect(await runSource(tenMore.deps, votes)).toMatchObject({
     status: "failed",
-    error: expect.stringContaining("none of the 10 votes tried"),
+    error: expect.stringContaining("none of the 20 votes tried"),
   });
 });
 
@@ -963,6 +968,25 @@ test("ten votes that always fail do not keep a new vote out once others are stor
   const { deps } = setUp(manyVotes(range(1, 21), answers));
   expect(await runSource(deps, votes)).toEqual(succeeded);
   expect(await storedRolls()).toEqual(range(11, 21));
+});
+
+test("ten votes that failed before and fail again do not fail a run without other votes", async () => {
+  const answers = Object.fromEntries(
+    range(1, 10).map((roll) => [roll, invalid]),
+  );
+  const api = manyVotes(range(1, 21), answers);
+  await runSource(setUp(api).deps, votes);
+  expect(await latestSummary()).toMatchObject({ fetched: 11, failed: 10 });
+
+  const quiet = setUp(api, { site: senateSite([5]) });
+  expect(await runSource(quiet.deps, votes)).toEqual(succeeded);
+  expect(await latestSummary()).toMatchObject({
+    fetched: 0,
+    failed: 10,
+    retryLast: range(1, 10).map((roll) => `119-2-${roll}`),
+    senateFetched: 1,
+  });
+  expect(await storedSenate()).toEqual([5]);
 });
 
 test("both sessions of every Congress that has started are listed, and none that has not", async () => {
@@ -1264,6 +1288,8 @@ async function addTexan(
   term: { chamber?: Chamber; congress?: number; stateCode?: string } = {},
 ) {
   await addMember(db, bioguideId, {
+    // The first name that voteXml gives every senator.
+    firstName: "Senator",
     lastName,
     terms: [{ chamber: "senate", stateCode: "TX", ...term }],
   });
@@ -1312,6 +1338,7 @@ test("the match ignores case and the space around a name", async () => {
 
 test("two terms of one senator in a Congress are still one match", async () => {
   await addMember(db, "G000001", {
+    firstName: "Senator",
     lastName: "Gone",
     terms: [
       { chamber: "senate", stateCode: "TX" },
@@ -1322,7 +1349,7 @@ test("two terms of one senator in a Congress are still one match", async () => {
 });
 
 /** Senators named Graham of one state, as South Carolina had two in the 119th Congress. */
-async function addGrahams(firstNames: Record<string, string>) {
+async function addGrahams(firstNames: Record<string, string | null>) {
   for (const [bioguideId, firstName] of Object.entries(firstNames)) {
     await addMember(db, bioguideId, {
       firstName,
@@ -1342,6 +1369,29 @@ test.each([
     await addGrahams({ G000359: "Lindsey", G000608: "Darline" });
     expect(await matchSeven("Graham", firstName)).toBe(bioguideId);
     expect(await linkOfSeven()).toBe(bioguideId);
+  },
+);
+
+test.each([
+  ["Angela", "Angela D."],
+  ["Angela D.", "angela"],
+])("the first name %j matches the stored %j", async (firstName, stored) => {
+  await addGrahams({ G000001: stored });
+  expect(await matchSeven("Graham", firstName)).toBe("G000001");
+});
+
+test.each([
+  ["John", "Jane"],
+  ["John", null],
+  ["", null],
+  ["", ""],
+])(
+  "the only senator with a last name is not matched if the first names are %j and %j",
+  async (firstName, stored) => {
+    await addGrahams({ G000001: stored });
+    expect(await matchSeven("Graham", firstName)).toBeNull();
+    expect(await linkOfSeven()).toBeUndefined();
+    expect(await latestSummary()).toMatchObject({ senateUnmatched: 1 });
   },
 );
 
@@ -1628,9 +1678,13 @@ test("ten Senate votes that all fail are named as a fault, and the House's are s
     senateFailed: 10,
     senateStoppedBy: "fault",
   });
-  // It stays visible while nothing else can be stored, and does not keep a new vote out.
+  // Only the run in which they are new names a fault. They stay counted, and do not keep a
+  // new vote out.
   await runSource(setUp(manyVotes([1]), { site }).deps, votes);
-  expect(await latestSummary()).toMatchObject({ senateStoppedBy: "fault" });
+  expect(await latestSummary()).toMatchObject({
+    senateFailed: 10,
+    senateStoppedBy: null,
+  });
   const later = senateSite(range(1, 11), broken);
   await runSource(setUp(manyVotes([1]), { site: later }).deps, votes);
   expect(await storedSenate()).toEqual([11]);

@@ -400,6 +400,33 @@ test("Guilty and Not Guilty count as yea and nay", async () => {
   });
 });
 
+test("a senator who gives a live pair is present, whatever attributes the cast has", async () => {
+  const file = await readFile(fixture("senate-vote.115.2.223.xml"));
+  const item = { congress: 115, session: 2, number: 223, listStamp: "223" };
+  const vote = senateVote(item, file, () => null);
+  expect(countCasts(vote.positions)).toEqual({
+    yeas: 3,
+    nays: 4,
+    present: 1,
+    notVoting: 1,
+  });
+  expect(vote.positions.find(({ cast }) => cast === "present")).toMatchObject({
+    name: "Lisa Murkowski",
+    castText: "Present, Giving Live Pair",
+  });
+});
+
+test("only a cast may have attributes, and it must have a word", async () => {
+  for (const [from, to] of [
+    ["<party>D<", '<party a="1">D<'],
+    ["<vote_cast>Nay</vote_cast>", '<vote_cast pair="S1"/>'],
+  ] as const) {
+    await expect(readFile(edit(recordedVote(1), from, to))).rejects.toThrow(
+      "does not match",
+    );
+  }
+});
+
 test.each<[string, string | RegExp, string]>([
   ["a cast we do not know", "<vote_cast>Nay<", "<vote_cast>Maybe<"],
   ["a blank cast", "<vote_cast>Nay</vote_cast>", "<vote_cast/>"],

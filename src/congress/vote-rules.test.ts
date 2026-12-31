@@ -17,21 +17,19 @@ test.each<[string, VotePosition]>([
   ["Not Guilty", "nay"],
   ["Present", "present"],
   ["Not Voting", "not-voting"],
+  // A senator who pairs with an absent colleague and does not vote.
+  ["Present, Giving Live Pair", "present"],
 ])("a cast of %j is %s", (text, cast) => {
   expect(castOf(text)).toBe(cast);
 });
 
 // "constructor" would be found on a plain object used as the table.
-test.each([
-  "",
-  " ",
-  "yea",
-  "Present, Giving Live Pair",
-  "Jeffries",
-  "constructor",
-])("a cast of %j is rejected", (text) => {
-  expect(() => castOf(text)).toThrow(VoteError);
-});
+test.each(["", " ", "yea", "Present, Giving", "Jeffries", "constructor"])(
+  "a cast of %j is rejected",
+  (text) => {
+    expect(() => castOf(text)).toThrow(VoteError);
+  },
+);
 
 test.each<[string, VotePosition]>([
   ["Present", "present"],
