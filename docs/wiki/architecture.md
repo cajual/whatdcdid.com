@@ -39,7 +39,7 @@ These fail the whole run and roll it back:
 
 - a list that cannot be read or stored, so an outage of the API shows as failed runs;
 - a database error that a bad value does not explain. Only SQLSTATE classes 22 (a value its column cannot hold) and 23 (a broken constraint) are treated as one record's fault. A missing column or a lost connection is not;
-- at least ten new failures that outnumber the details stored, because the fault then affects most records: the API changed its responses, for example. A new failure is one by a record without a mark. The rollback removes the marks as well, so the next run counts the same failures as new and fails too.
+- at least ten new failures that outnumber the details read without a fault, because the fault then affects most records: the API changed its responses, for example. For `bills` those are the bills stored and the bills whose detail showed no change, which after the first load are most of them. A new failure is one by a record without a mark. The rollback removes the marks as well, so the next run counts the same failures as new and fails too.
 
 The run's `summary` says what happened. `failed` counts the skipped records and `newFailures` those that had no mark before. `failedIds` names the first ten, each with the HTTP status, `invalid`, `mismatch`, `no response`, `too large` (for a bill, explained below), or `not stored` and the SQLSTATE. `fetched` counts only the details that were stored. `stoppedBy` is `budget`, `deadline`, or `failures`, and null when the source asked for every detail it needed. The log line also gives the count, as in `members succeeded, 3 failed`.
 

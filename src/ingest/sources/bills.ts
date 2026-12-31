@@ -418,7 +418,11 @@ export const bills: Source = {
           failures.map(({ record }) => idOf(record)),
         ),
       );
-    const failureSummary = summarizeFailures("bills", failures, storedCount);
+    const failureSummary = summarizeFailures(
+      "bills",
+      failures,
+      storedCount + unchanged.length,
+    );
     await closeEndedCongresses(tx, now);
 
     return {

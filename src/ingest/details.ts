@@ -15,7 +15,7 @@ const defaultConcurrency = 8;
 // This many temporary failures with no success between them means that the API is down.
 const maxFailuresInARow = 5;
 const maxFailedIds = 10;
-// From this many new failures on, a run with more of them than stored details fails. The
+// From this many new failures on, a run with more of them than good details fails. The
 // fault then lies in the API or our schema, and a succeeded run would hide it. A record that
 // failed before is not counted, or ten broken records would fail every run.
 const minNewFailuresToFailRun = 10;
@@ -253,21 +253,22 @@ function describeFailure({ record, reason }: Failure<DetailRecord>): string {
 /**
  * The summary's fields about failures. Throws if the new failures show a fault that affects
  * most records. `source` is the source's ID, which is also the plural of what it stores.
+ * `goodCount` is the number of details read without a fault, stored or already up to date.
  */
 export function summarizeFailures(
   source: string,
   failures: Failure<DetailRecord>[],
-  storedCount: number,
+  goodCount: number,
 ) {
   const newFailures = failures.filter(({ record }) => record.failedAt === null);
   if (
     newFailures.length >= minNewFailuresToFailRun &&
-    newFailures.length > storedCount
+    newFailures.length > goodCount
   ) {
     // This rolls back the marks too, so the next run counts the same failures as new.
     const examples = newFailures.slice(0, 3).map(describeFailure).join(", ");
     throw new Error(
-      `${source}: ${newFailures.length} ${source} failed for the first time and ${storedCount} details were stored (${examples}, ...)`,
+      `${source}: ${newFailures.length} ${source} failed for the first time and ${goodCount} details had no fault (${examples}, ...)`,
     );
   }
   return {

@@ -675,9 +675,43 @@ test("ten new failures and nine stored bills fail the run, which stores nothing"
     source: "bills",
     status: "failed",
     error:
-      "bills: 10 bills failed for the first time and 9 details were stored (119 hr 1: invalid, 119 hr 2: invalid, 119 hr 3: invalid, ...)",
+      "bills: 10 bills failed for the first time and 9 details had no fault (119 hr 1: invalid, 119 hr 2: invalid, 119 hr 3: invalid, ...)",
   });
   expect(await storedBills()).toEqual([]);
+});
+
+test("unchanged bills count as good, so new failures that outnumber only the stored ones do not fail the run", async () => {
+  const api = manyBills(167);
+  await runSource(setUp(manyBills(150)).deps, bills);
+
+  // 150 bills come back unchanged, 5 are new, and 12 have a cosponsor not yet in `members`.
+  for (let number = 156; number <= 167; number++) {
+    addBill(api, number, { cosponsors: [cosponsor("X000001")] });
+  }
+  expect(await runSource(setUp(api).deps, bills)).toEqual(succeeded);
+  expect(await latestSummary()).toMatchObject({
+    fetched: 5,
+    unchanged: 150,
+    failed: 12,
+    newFailures: 12,
+    pending: 12,
+  });
+  expect(await completeNumbers()).toHaveLength(155);
+  const marked = (await storedBills()).filter((bill) => bill.detailFailedAt);
+  expect(marked.map(({ number }) => number)).toEqual(
+    Array.from({ length: 12 }, (_, index) => 156 + index),
+  );
+});
+
+test("new failures that outnumber the stored and unchanged bills together fail the run", async () => {
+  await runSource(setUp(manyBills(4)).deps, bills);
+  const answers = Object.fromEntries(
+    Array.from({ length: 10 }, (_, index) => [index + 10, invalid]),
+  );
+  // Four unchanged bills, five new ones, and ten with an invalid detail.
+  const result = await runSource(setUp(manyBills(19, answers)).deps, bills);
+  expect(result.status).toBe("failed");
+  expect(await storedBills()).toHaveLength(4);
 });
 
 test("ten bills that failed in an earlier run do not fail the next one", async () => {

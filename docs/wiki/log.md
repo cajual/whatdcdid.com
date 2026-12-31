@@ -115,3 +115,7 @@ Added to the architecture page why `members` and `bills` fetch eight details at 
 ## [2026-12-30] update | Outages at eight records at once, and stages with a change waiting
 
 Changed on the architecture page what happens to records behind the fifth temporary failure, and added the limit on how far ahead of a slow record the sources fetch. A bill that still needs its detail no longer becomes `died` when its Congress ends; the data model page says so too.
+
+## [2026-12-30] update | Unchanged bills count as good
+
+Corrected on the architecture page which details the new failures of a run are compared with: for `bills`, unchanged bills now count along with the stored ones.

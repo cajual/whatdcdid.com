@@ -556,7 +556,7 @@ test("a run in which most details fail is failed and stores nothing", async () =
     source: "members",
     status: "failed",
     error:
-      "members: 10 members failed for the first time and 9 details were stored (A000001: invalid, A000002: invalid, A000003: invalid, ...)",
+      "members: 10 members failed for the first time and 9 details had no fault (A000001: invalid, A000002: invalid, A000003: invalid, ...)",
   });
   expect(await storedMembers()).toEqual([]);
 });
