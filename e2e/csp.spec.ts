@@ -56,7 +56,7 @@ test("every page is sent with the policy, and needs nothing inline but the theme
       .update(inline[0] ?? "")
       .digest("base64");
     expect(headers["content-security-policy"], path).toBe(
-      `default-src 'self'; script-src 'self' 'sha256-${hash}'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'`,
+      `default-src 'self'; script-src 'self' 'sha256-${hash}' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'`,
     );
     expect(headers["x-content-type-options"], path).toBe("nosniff");
     expect(headers["referrer-policy"], path).toBe(
