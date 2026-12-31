@@ -425,3 +425,7 @@ The votes pages say that the year in a vote's short name is its session's, that 
 ## [2026-12-31] fix | Late votes on the pages of bills and members, and the order of names in a vote
 
 The bill page, the members pages, and Architecture say that a chamber whose votes may be behind is named whichever votes are stored, and that a bill without a stored vote then has the section on votes. The votes pages say in which order the names in a vote are and why the House's need sorting, and so does the methodology page. Conventions says that the last run in the second database of the browser tests stopped early.
+
+## [2026-12-31] fix | Votes of two sessions on one day, and pending votes
+
+Queries for pages says that the newer session comes before the higher number on one day. Roll-call votes says exactly what makes a chamber's votes count as behind: a stop, a pending vote, or an entry of the list that could not be read. Before, a run that nothing stopped counted as complete although a vote had failed in it. The sentence in the foot now says "last loaded in full" and not "without a stop", because a run without a stop can leave votes out. Architecture and the methodology page say the same.

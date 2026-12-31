@@ -199,9 +199,9 @@ function matches(db: Db, filters: VoteFilters): SQL | undefined {
 const newestVote = [
   desc(votes.votedOn),
   asc(votes.chamber),
-  desc(votes.number),
   // Numbers start again in each session, and one day can be in both.
   desc(votes.session),
+  desc(votes.number),
 ];
 
 const castColumns = {

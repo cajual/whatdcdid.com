@@ -475,7 +475,7 @@ test.each([
 ] as const)("the %s line says no more than is known", (chamber, name) => {
   const since = new Date("2026-12-20T09:05:00Z");
   expect(votesBehindSentence({ chamber, since })).toBe(
-    `${name} votes were last loaded without a stop on December 20, 2026 at 9:05 AM UTC.`,
+    `${name} votes were last loaded in full on December 20, 2026 at 9:05 AM UTC.`,
   );
   expect(votesBehindSentence({ chamber, since: null })).toBe(
     `${name} votes may be behind.`,

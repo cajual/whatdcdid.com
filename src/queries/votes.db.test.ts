@@ -104,6 +104,18 @@ describe("the list", () => {
     ]);
   });
 
+  test("on a day in both sessions, the votes of the newer one come first", async () => {
+    const day = { votedOn: "2026-01-03" };
+    await addVote(362, { ...day, session: 1 });
+    await addVote(1, { ...day, session: 2 });
+    await addVote(2, { ...day, session: 2 });
+    expect(await list({})).toEqual(["house 2", "house 1", "house 362"]);
+    // A bill's own votes are oldest first.
+    expect((await billVotes(db, hr1)).map(({ number }) => number)).toEqual([
+      362, 1, 2,
+    ]);
+  });
+
   test("a row has the bill's title only if the bill is stored", async () => {
     await addBill(db, "hr", 1, { title: "One" });
     await addVote(1);

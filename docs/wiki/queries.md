@@ -51,7 +51,7 @@ Every list has a complete order, so a bill cannot appear on two pages or on none
 
 The two short lists on the home page go by the day of the event that put the bill at its stage, newest first, then by type and number.
 
-Votes go by day, newest first, then the House before the Senate, and then the higher number first. The time of a vote is not used, because it is not stored for the Senate. `billVotes` is the exception: it goes by day, oldest first, then the House before the Senate, and then the lower number first.
+Votes go by day, newest first, then the House before the Senate, then the newer session, and then the higher number first. The session comes before the number because numbers start again in each session, and one day can be in both. The time of a vote is not used, because it is not stored for the Senate. `billVotes` is the exception: it goes by day, oldest first, then the House before the Senate, then the older session, and then the lower number first.
 
 ## Counts
 

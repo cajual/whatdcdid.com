@@ -381,11 +381,11 @@ export function limitsOf(
   return limits;
 }
 
-/** For a page with this chamber's votes when the last run stopped before it had them all. */
+/** For a page with this chamber's votes when the last run did not get them all. */
 export function votesBehindSentence({ chamber, since }: VotesBehind): string {
   const votes = `${chamberNames[chamber]} votes`;
   return since
-    ? `${votes} were last loaded without a stop on ${formatTime(since)}.`
+    ? `${votes} were last loaded in full on ${formatTime(since)}.`
     : `${votes} may be behind.`;
 }
 

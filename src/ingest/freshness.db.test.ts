@@ -55,7 +55,14 @@ describe("the freshness of votes", () => {
       finishedAt: new Date(finishedAt),
       summary,
     });
-  const complete = { stoppedBy: null, senateStoppedBy: null };
+  const complete = {
+    stoppedBy: null,
+    pending: 0,
+    listRejected: 0,
+    senateStoppedBy: null,
+    senatePending: 0,
+    senateListRejected: 0,
+  };
   const both = { chambers: ["house", "senate"], bills: false } as const;
 
   test("names the source of each chamber, and Congress.gov once with bills", async () => {
@@ -110,15 +117,48 @@ describe("the freshness of votes", () => {
     },
   );
 
+  test.each([
+    ["house", "pending"],
+    ["house", "listRejected"],
+    ["senate", "senatePending"],
+    ["senate", "senateListRejected"],
+  ])(
+    "the %s is behind while %s is above zero, although nothing stopped the run",
+    async (chamber, field) => {
+      await votesRun("2027-01-04T08:00:00Z", complete);
+      // Such a run is not one that had everything either.
+      await votesRun("2027-01-04T09:00:00Z", { ...complete, [field]: 1 });
+      await votesRun("2027-01-04T10:00:00Z", { ...complete, [field]: 12 });
+      const since = new Date("2027-01-04T08:00:00Z");
+      expect(await votesFreshness(db, both)).toMatchObject({
+        updated: since,
+        behind: [{ chamber, since }],
+      });
+      await votesRun("2027-01-04T11:00:00Z", complete);
+      expect((await votesFreshness(db, both)).behind).toEqual([]);
+    },
+  );
+
+  test("a half that stopped before it knew what is pending is behind", async () => {
+    await votesRun("2027-01-04T10:00:00Z", {
+      ...complete,
+      senateStoppedBy: "member data: 403",
+      senatePending: null,
+    });
+    expect((await votesFreshness(db, both)).behind).toEqual([
+      { chamber: "senate", since: null },
+    ]);
+  });
+
   test("after a stop, the time is that of the last run in which that half had none", async () => {
     const at = (hour: string) => new Date(`2027-01-04T${hour}:00:00Z`);
     await votesRun("2027-01-04T07:00:00Z", complete);
     await votesRun("2027-01-04T08:00:00Z", {
+      ...complete,
       stoppedBy: "deadline",
-      senateStoppedBy: null,
     });
     await votesRun("2027-01-04T09:00:00Z", {
-      stoppedBy: null,
+      ...complete,
       senateStoppedBy: "cap",
     });
     await votesRun("2027-01-04T10:00:00Z", {

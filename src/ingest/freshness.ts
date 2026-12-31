@@ -42,9 +42,8 @@ function oldestOf(
 }
 
 /**
- * A chamber whose half of the last successful run of `votes` stopped before it had every vote.
- * `since` is when a run last finished that half without a stop, or null if no stored run is
- * known to have.
+ * A chamber whose half of the last successful run of `votes` did not get every vote. `since` is
+ * when a run last did, or null if no stored run is known to have.
  */
 export interface VotesBehind {
   chamber: Chamber;
@@ -64,29 +63,56 @@ const succeededVotes = and(
   eq(ingestRuns.status, "succeeded"),
 );
 
-/** Why this half of the last successful run stopped, or null if it did not. */
-function stopReason(db: Db, field: "stoppedBy" | "senateStoppedBy") {
-  const reason = db
+/** What the summary of a run says about each half. A vote that failed is among the pending. */
+const halfFields = {
+  house: {
+    stop: "stoppedBy",
+    pending: "pending",
+    rejected: "listRejected",
+  },
+  senate: {
+    stop: "senateStoppedBy",
+    pending: "senatePending",
+    rejected: "senateListRejected",
+  },
+} as const;
+
+const summaryText = (field: string) =>
+  sql`${ingestRuns.summary} ->> ${field}::text`;
+
+/** Whether the last successful run left votes of this half out, for any reason. */
+function isBehind(db: Db, chamber: Chamber) {
+  const { stop, pending, rejected } = halfFields[chamber];
+  const behind = db
     .select({
-      reason: sql`${ingestRuns.summary} ->> ${field}::text`.as("reason"),
+      // A field that the run does not have says nothing.
+      behind:
+        sql`coalesce((${summaryText(stop)}) is not null or (${summaryText(pending)})::int > 0 or (${summaryText(rejected)})::int > 0, false)`.as(
+          "behind",
+        ),
     })
     .from(ingestRuns)
     .where(succeededVotes)
     .orderBy(desc(ingestRuns.finishedAt))
     .limit(1);
-  return sql<string | null>`${reason}`;
+  return sql<boolean | null>`${behind}`;
 }
 
-/** When this half last finished without a stop. */
-function completeAt(db: Db, field: "stoppedBy" | "senateStoppedBy") {
+/** When a run last got every vote of this half. */
+function completeAt(db: Db, chamber: Chamber) {
+  const { stop, pending, rejected } = halfFields[chamber];
+  const has = (field: string, value: "null" | "0") =>
+    sql`${ingestRuns.summary} -> ${field}::text = ${value}::text::jsonb`;
   const finishedAt = db
     .select({ finishedAt: ingestRuns.finishedAt })
     .from(ingestRuns)
-    // A run from before the Senate's votes were loaded has no field for them, and says nothing.
+    // A run from before the Senate's votes were loaded has no fields for them, and says nothing.
     .where(
       and(
         succeededVotes,
-        sql`${ingestRuns.summary} -> ${field}::text = 'null'::jsonb`,
+        has(stop, "null"),
+        has(pending, "0"),
+        has(rejected, "0"),
       ),
     )
     .orderBy(desc(ingestRuns.finishedAt))
@@ -100,8 +126,8 @@ function completeAt(db: Db, field: "stoppedBy" | "senateStoppedBy") {
  * the page has a part on votes only when there are some. They decide which source it names, but
  * not which chamber may be behind, because votes may be missing just then.
  *
- * A run succeeds even if one of its halves stopped and left votes for a later run, so its time
- * alone would claim too much. It is one query, because a page about a bill or a member has a
+ * A run succeeds even if one of its halves left votes for a later run, so its time alone would
+ * claim too much. It is one query, because a page about a bill or a member has a
  * limit on how many it makes.
  */
 export async function votesFreshness(
@@ -130,10 +156,10 @@ export async function votesFreshness(
     .select({
       source: ingestRuns.source,
       finishedAt: max(ingestRuns.finishedAt),
-      houseStop: stopReason(db, "stoppedBy"),
-      houseSince: completeAt(db, "stoppedBy"),
-      senateStop: stopReason(db, "senateStoppedBy"),
-      senateSince: completeAt(db, "senateStoppedBy"),
+      houseBehind: isBehind(db, "house"),
+      houseSince: completeAt(db, "house"),
+      senateBehind: isBehind(db, "senate"),
+      senateSince: completeAt(db, "senate"),
     })
     .from(ingestRuns)
     .where(
@@ -146,10 +172,10 @@ export async function votesFreshness(
 
   const behind: VotesBehind[] = [];
   const run = latest.find(({ source }) => source === "votes");
-  if (run?.houseStop && chambers.includes("house")) {
+  if (run?.houseBehind && chambers.includes("house")) {
     behind.push({ chamber: "house", since: run.houseSince });
   }
-  if (run?.senateStop && chambers.includes("senate")) {
+  if (run?.senateBehind && chambers.includes("senate")) {
     behind.push({ chamber: "senate", since: run.senateSince });
   }
   // Without votes on the page or any that may be missing, their age says nothing about it.
