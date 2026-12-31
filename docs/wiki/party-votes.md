@@ -6,7 +6,7 @@
 
 A party-line vote is one in which more than half of the Democrats who voted yes or no voted one way and more than half of the Republicans who voted yes or no voted the other way. Attendance calls, elections, and votes in which either party cast no yes or no votes are left out. A database test checks that the votes on the page add up to the total of the list of votes for every chamber and kind.
 
-"With own party" is the share of yes and no votes cast the same way as more than half of the party's in that vote. The bars on the first page and the last column of the table use the same rule. The definitions left these points open:
+Every figure on the first page uses the same condition for this, `isCounted`. The bars show the share of a party's yes and no votes in the votes that count that were cast the same way as more than half of the party's in that vote. "With own party" in the table compares in the same way, but takes all of the member's yes and no votes, also in a vote in which the other party cast none: it is about the member's own party only. On 2026-12-31 no stored vote made a difference between the two. The definitions left these points open:
 
 - **An even split** has no side with more than half. Its votes stay in the total and are not in the share.
 - **Independents** have no share and no bar, because they have no party to vote with. The two Independent senators disagree with each other at times, so a "majority" of them would mean nothing. Kevin Kiley (`K000401`) voted as a Republican and later as an Independent, and has none either, because the mark beside the share would be that of an Independent.

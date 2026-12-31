@@ -85,6 +85,15 @@ describe("the members", () => {
     expect(await share("I000001")).toBeNull();
   });
 
+  test("have a share of all their yes and no votes, also where the other party cast none", async () => {
+    for (let number = 1; number <= 10; number += 1) {
+      await addVote(db, number, cast("R", 1, "yea"));
+    }
+    expect(await members()).toMatchObject([
+      { bioguideId: "R000001", withParty: { part: 10, whole: 10 } },
+    ]);
+  });
+
   test("who change party keep one row, with the newest party and the votes of both", async () => {
     const id = { bioguideId: "X000001" };
     const as = (party: string): Position[] => [

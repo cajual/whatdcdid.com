@@ -102,7 +102,7 @@ const numbersOf = (member: MemberVoteTally) => [
     <section id="list">
       <h2>{formatCount(members.length)} {members.length === 1 ? "member" : "members"}</h2>
       <p class="note">
-        “Votes” are the roll-call votes whose record lists the member, including attendance calls and elections. “With own party” is the share of the member's yes and no votes cast the same way as more than half of their party's yes and no votes in that vote. It is blank for fewer than {SHARE_MINIMUM} yes and no votes and for Independents. The record does not say why a member did not vote.{" "}
+        “Votes” are the roll-call votes whose record lists the member, including attendance calls and elections. “With own party” is the share of the member's yes and no votes cast the same way as more than half of their party's yes and no votes in that vote. It takes all of these votes, also where the other party cast none. It is blank for fewer than {SHARE_MINIMUM} yes and no votes and for Independents. The record does not say why a member did not vote.{" "}
         {chamber !== "senate" && (
           <>
             <DelegatesNote /> The Speaker, who by custom votes seldom, is listed only in the votes they took part in.{" "}
