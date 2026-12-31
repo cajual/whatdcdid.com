@@ -54,6 +54,9 @@ const stageOptions: StageFilter[] = displayStages.filter(
 );
 if (stage === "became-law") stageOptions.push(stage);
 
+/** Whether the column beside the list has anything in it. Without it the list takes the full width. */
+const aside = bars.length > 0 || loading != null || chartUpdates != null;
+
 /** Leads past the chart to the list, which a reader who follows a bar or a page wants to see. */
 const listPath = (changes: Partial<BillsList> & { page?: number }) =>
   `${billsPath({ ...list, ...changes })}#list`;
@@ -63,8 +66,8 @@ const listPath = (changes: Partial<BillsList> & { page?: number }) =>
   congressCounts.length === 0 ? (
     <p>{emptyListSentence(congress, now)}</p>
   ) : (
-    <div class="beside">
-      <div>
+    <div class={aside ? "beside" : undefined}>
+      {aside && <div>
         {bars.length > 0 && (
           <section>
             <h2>{chartSubject} at each stage</h2>
@@ -83,7 +86,7 @@ const listPath = (changes: Partial<BillsList> & { page?: number }) =>
           </p>
         )}
         {chartUpdates && <p class="note">{chartUpdates}</p>}
-      </div>
+      </div>}
 
       <section id="list">
         <h2>Bills and resolutions</h2>

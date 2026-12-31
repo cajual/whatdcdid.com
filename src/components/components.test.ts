@@ -371,6 +371,19 @@ test("a Congress without bills gets one sentence, with no chart, filters, or lis
   }
 });
 
+test("a type with no bills gets the list at full width, with no empty column beside it", async () => {
+  const html = await render(BillsListing, {
+    list: { congress: 119, type: "sconres" },
+    now: inThe120th,
+    bills: noBills,
+    congressCounts: [{ stage: "introduced", count: 2, awaitingUpdate: 0 }],
+    chartCounts: [],
+  });
+  expect(html).toContain("<form");
+  expect(html).not.toContain('class="beside"');
+  expect(html).not.toMatch(/<div[^>]*>\s*<\/div>/);
+});
+
 test("while every bill is waiting there is no chart, and the sentence links to them", async () => {
   const counts = [{ stage: "not-loaded", count: 3, awaitingUpdate: 0 }];
   const html = await render(BillsListing, {

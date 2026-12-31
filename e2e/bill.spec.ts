@@ -235,6 +235,8 @@ test("a bill without a stage shows its latest action and no guess", async ({
     /^\s*Test Member Representative, Wyoming\s*$/,
   );
   await expect(section(page, "Cosponsors")).toContainText("0 cosponsors");
+  // Every cosponsor withdrew, so there are no party bars, and no empty box in their place.
+  await expect(section(page, "Cosponsors").locator(".card")).toHaveCount(0);
 });
 
 test("a summary comes out as sanitized markup", async ({ page }) => {
