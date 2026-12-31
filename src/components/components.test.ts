@@ -471,6 +471,40 @@ test("a list by party says how many bills have no recorded party, with rows and 
   }
 });
 
+test("a party with the bills that wait to be loaded gets the reason and a way out", async () => {
+  const counts = [{ stage: "not-loaded", count: 3, awaitingUpdate: 0 }];
+  const props = {
+    list: { congress: 119, type: "hr", stage: "not-loaded", party: "D" },
+    now: inThe119th,
+    bills: noBills,
+    congressCounts: counts,
+    chartCounts: [],
+    loadingCounts: counts,
+  };
+  const html = await render(BillsListing, props);
+  expect(textOf(html)).toContain(
+    "A bill waiting to be loaded has no sponsor on this site yet, so it cannot be listed by party. Show all parties",
+  );
+  expect(textOf(html)).not.toContain("This site has no");
+  expect(linksIn(html)).toContainEqual({
+    href: "/bills?congress=119&stage=not-loaded&type=hr#list",
+    current: undefined,
+    text: "Show all parties",
+  });
+
+  // Another stage without bills of the party says something about the party.
+  const vetoed = textOf(
+    await render(BillsListing, {
+      ...props,
+      list: { ...props.list, stage: "vetoed" },
+    }),
+  );
+  expect(vetoed).toContain(
+    "This site has no House bills sponsored by Democrats",
+  );
+  expect(vetoed).not.toContain("Show all parties");
+});
+
 test("both ways of becoming law count in the list's update sentence", async () => {
   const counts = [
     { stage: "in-committee", count: 9, awaitingUpdate: 4 },

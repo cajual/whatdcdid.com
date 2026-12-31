@@ -170,7 +170,16 @@ const listPath = (changes: Partial<BillsList> & { page?: number }) =>
           </p>
         )}
         {undatedNote && <p class="note">{undatedNote}</p>}
-        {bills.total === 0 && <p>{nothingFoundSentence(list)}</p>}
+        {bills.total === 0 && (
+          party && stage === "not-loaded" ? (
+            <p>
+              A bill waiting to be loaded has no sponsor on this site yet, so it cannot be listed by party.{" "}
+              <a href={listPath({ party: undefined })}>Show all parties</a>
+            </p>
+          ) : (
+            <p>{nothingFoundSentence(list)}</p>
+          )
+        )}
         {bills.items.length === 0 && unrecordedNote && <p class="note">{unrecordedNote}</p>}
         <BillRows
           bills={bills}

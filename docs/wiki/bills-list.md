@@ -55,6 +55,7 @@ The other sentences say "within the dates of this list", because without that th
 | --- | --- |
 | The Congress has no bills at all | `emptyListSentence`, without a chart or filters |
 | No bill matches the filters | That this site has none, with the filters named |
+| A party is chosen with "Waiting to be loaded" | That such a bill has no sponsor yet, with a link that drops the party. The address keeps both, because dropping the party without a word would show a reader a list they did not ask for |
 | The page is past the end | Which page is the last, with a link to page 1 |
 
-`emptyListSentence` is not used for the last two, because it says that the site has no records from the Congress.
+`emptyListSentence` is used only for the first, because it says that the site has no records from the Congress.

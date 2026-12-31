@@ -88,3 +88,15 @@ test("a list by party says how many bills have a sponsor without a recorded part
   await page.goto("/bills?type=hres");
   await expect(page.locator("#list")).not.toContainText("more bills have");
 });
+
+test("the bills that wait to be loaded cannot be listed by party", async ({
+  page,
+}) => {
+  await page.goto("/bills?stage=not-loaded&party=D");
+  const list = page.locator("#list");
+  await expect(list).toContainText("so it cannot be listed by party.");
+  await expect(list).not.toContainText("This site has no");
+  await list.getByRole("link", { name: "Show all parties" }).click();
+  await expect(page).toHaveURL("/bills?congress=119&stage=not-loaded#list");
+  await expect(list.getByRole("listitem")).toContainText("H.R. 647");
+});
