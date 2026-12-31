@@ -38,7 +38,7 @@ const { bills, label, showCongress = false, hrefOf } = Astro.props;
     <>
       <slot />
       <p class="note">
-        The newest action comes first. Titles are the ones on Congress.gov.
+        {bills.total > 1 && "The newest action comes first."} Titles are the ones on Congress.gov.
       </p>
       <ul role="list" aria-label={label}>
         {bills.items.map((bill) => (

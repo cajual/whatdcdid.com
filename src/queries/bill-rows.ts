@@ -79,6 +79,7 @@ export async function pageOfBills(
   where: SQL | undefined,
   orderBy: SQL[],
   requestedPage: number,
+  pageSize = PAGE_SIZE,
 ): Promise<Page<BillRow>> {
   const page = clampPage(requestedPage);
   // A page past the end has no rows to carry the total, so the total is its own query.
@@ -89,8 +90,8 @@ export async function pageOfBills(
         .from(bills)
         .where(where)
         .orderBy(...orderBy)
-        .limit(PAGE_SIZE)
-        .offset((page - 1) * PAGE_SIZE),
+        .limit(pageSize)
+        .offset((page - 1) * pageSize),
       snapshot.select({ total: count() }).from(bills).where(where),
     ]),
   );
@@ -99,6 +100,6 @@ export async function pageOfBills(
     items: rows.map(withDisplayStage),
     total,
     page,
-    pages: Math.ceil(total / PAGE_SIZE),
+    pages: Math.ceil(total / pageSize),
   };
 }

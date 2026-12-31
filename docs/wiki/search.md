@@ -1,0 +1,44 @@
+# Search
+
+A reader can search for a bill by its number or its title, and for a member by name. The field is in the header of every page, and the results are at `/search?q=`. `src/lib/search.ts` reads the query and writes the page's sentences, `searchPage` in `src/queries/search.ts` does the search, and `SearchResults` draws what it found.
+
+## What a search covers
+
+**Bills** are those of one Congress. It is the one in the page's `?congress=`, which the form passes on, or else the newest that has started. A bill's own page has its Congress in the path and not in the query, so a search from there covers the newest one. The results page names the Congress, and the switch on it repeats the search in another.
+
+**Members** are those of every Congress the site covers that has started. A member is described as of the newest of these in which they have a stored term, and a seat from an earlier Congress is marked "As of the 119th Congress", as on the member's page. Someone without a stored term is not found, because no members list can show them either. The page therefore says that it searches the members it has loaded.
+
+## How a query is read
+
+The query is trimmed, runs of white space become one space, and control and invisible characters are removed, among them NUL, which Postgres rejects. It is then cut to 100 characters. If nothing is left, the page says what can be searched, reads nothing from the database, and so has no footer with an update time.
+
+Only the first 8 words are used. The page does not say so when a query has more.
+
+- **A bill's number** can be written "hr 1", "H.R. 1", or "hr1", and the same way for the other seven types. The number has the limits of a bill's address, 1 to 99,999. If the bill exists it comes first, and is not repeated among the titles. The query is also searched for as words, whether the bill exists or not.
+- **A title** matches if it contains every word, in any order and in either case. A word also matches inside a longer one, so "tax" finds "taxpayer" and "s 5" finds every title with an "s" and a "5", which was 4,079 of 21,060 on 2026-12-31.
+- **A name** matches if the stored forms of it together contain every word. The first name and the name Congress.gov displays can differ: it has "Bernie" as a first name and "Bernard Sanders" as the full name, and a search finds both.
+
+Words go to the database as bound parameters in `ILIKE` patterns, with `%`, `_`, and `\` escaped. Two kinds of character are treated as equal, because readers type one and the data has the other:
+
+- An apostrophe in a query matches any one character. On 2026-12-31, 454 titles had a curly apostrophe and 479 a straight one, and phones type the curly one.
+- Accents are left out when names are compared, so "sanchez" finds Linda Sánchez. Eight members had an accent in their name. Postgres does this with `normalize`, which is built in; the extension `unaccent` is not needed. Titles are compared with their accents.
+
+## What the page shows
+
+The named bill comes first, then the bills whose title matches, newest action first, then the members by last name. On a wide screen the members stand beside the bills. A group without results is left out. Each group shows at most 20 and gives the full count in its heading. There are no further pages, so a reader with too many results has to add a word.
+
+The rows are `BillRows` and `MemberRows`, which the lists use too. Search pages carry `noindex`, because every query would otherwise be one more page for a search engine.
+
+## Speed
+
+We ran `explain analyze` on 2026-12-31 against the local database, with 21,060 bills and 557 members, and give the median of nine runs:
+
+| Query | Time |
+| --- | --- |
+| Bills by title: the rows, for a word that few titles have | 9 to 11 ms |
+| Bills by title: the rows, for a word that many titles have | under 1 ms |
+| Bills by title: the total | 9 to 11 ms |
+| Bills by title with 8 common words: the rows, then the total | 17 ms and 17 ms |
+| Members by name: the rows, then the total | 1.2 to 1.4 ms and 1.1 to 1.3 ms |
+
+The total reads the whole table. The rows of a common word are quick because Postgres walks the index in the list's order and stops at 20. We set 50 ms as the limit above which a query gets an index, and none came near it. If the table grows until one does, the index that helps `ILIKE '%word%'` is a trigram index, which needs the extension `pg_trgm`.

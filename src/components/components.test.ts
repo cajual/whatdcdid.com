@@ -17,6 +17,8 @@ import NotBuilt from "./NotBuilt.astro";
 import Pagination from "./Pagination.astro";
 import PartySplit from "./PartySplit.astro";
 import PendingNote from "./PendingNote.astro";
+import SearchForm from "./SearchForm.astro";
+import SearchResults from "./SearchResults.astro";
 import SiteNav from "./SiteNav.astro";
 import Sources from "./Sources.astro";
 import StageChart from "./StageChart.astro";
@@ -975,4 +977,91 @@ test("the policy allows the one inline script the layout renders", async () => {
   expect(securityHeaders["content-security-policy"]).toContain(
     `script-src 'self' 'sha256-${hash}' https://static.cloudflareinsights.com;`,
   );
+});
+
+test("the search field keeps the Congress the reader chose, if the site covers it", async () => {
+  const hidden = '<input type="hidden" name="congress" value="119"';
+  const form = await render(SearchForm, {}, "/bills?congress=119&stage=law");
+  expect(form).toContain(hidden);
+  for (const address of ["/bills", "/bills?congress=118", "/?congress=%22x"]) {
+    expect(await render(SearchForm, {}, address)).not.toContain("hidden");
+  }
+});
+
+const foundBill = {
+  congress: 119,
+  type: "hr",
+  number: 1,
+  title: "A test bill",
+  latestActionDate: "2025-06-01",
+  displayStage: "in-committee",
+  pending: false,
+};
+
+function renderResults(now: Date, changes: Record<string, unknown> = {}) {
+  return render(SearchResults, {
+    congress: 119,
+    now,
+    results: {
+      bill: null,
+      bills: [],
+      billTotal: 0,
+      members: [],
+      memberTotal: 0,
+      ...changes,
+    },
+  });
+}
+
+test("a search without results says so and what can be searched", async () => {
+  const html = await renderResults(inThe119th);
+  expect(textOf(html)).toBe(
+    "Nothing matched this search. You can search the bills and resolutions of the 119th Congress by number or title, and the members this site has loaded, from any Congress it covers, by name.",
+  );
+  expect(html).not.toMatch(/<h2\b/);
+});
+
+test("the results come in order, each group with its count, and say when there are more", async () => {
+  const html = await renderResults(inThe119th, {
+    bill: foundBill,
+    bills: [{ ...foundBill, number: 2 }],
+    billTotal: 1234,
+    members: [{ ...houseMember, updateWaiting: true, congress: 119 }],
+    memberTotal: 1,
+  });
+  const headings = [...html.matchAll(/<h2\b[^>]*>([\s\S]*?)<\/h2>/g)].map(
+    ([, content = ""]) => textOf(content),
+  );
+  expect(headings).toEqual([
+    "Bill or resolution with this number (1)",
+    "Other bills and resolutions with a matching title (1,234)",
+    "Members with a matching name (1)",
+  ]);
+  expect(linksIn(html).map(({ href }) => href)).toEqual([
+    "/bills/119/hr/1",
+    "/bills/119/hr/2",
+    "/members/X000001",
+  ]);
+  const text = textOf(html);
+  expect(text.match(/This page shows the first/g)).toHaveLength(1);
+  expect(text).toContain("This page shows the first 1 of 1,234.");
+  expect(text).toContain("The details of 1 member listed here are from");
+  expect(text).not.toContain("Nothing matched");
+});
+
+test("a member found is marked as having left, or dated when the seat is from an earlier Congress", async () => {
+  const found = {
+    members: [
+      { ...houseMember, congress: 119 },
+      { ...leftTheHouse, congress: 119 },
+    ],
+    memberTotal: 2,
+  };
+  const during = textOf(await renderResults(inThe119th, found));
+  expect(during.match(/ No longer serving(?!”)/g)).toHaveLength(1);
+  expect(during).toContain("1 member listed here no longer holds the seat");
+  expect(during).not.toContain("As of the");
+  const after = textOf(await renderResults(inThe120th, found));
+  expect(after.match(/As of the 119th Congress/g)).toHaveLength(2);
+  expect(after).not.toContain("No longer serving");
 });

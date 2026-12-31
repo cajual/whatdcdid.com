@@ -1,0 +1,70 @@
+---
+import { coveredCongresses } from "../congress/congresses";
+import { MAX_QUERY } from "../lib/search";
+
+type Props = {
+  /** The query to start with, on the page of its results. */
+  query?: string | undefined;
+};
+
+const { query } = Astro.props;
+// The Congress the reader chose for this page, if any, so that the search stays in it.
+const chosen = Astro.url.searchParams.get("congress");
+const congress = coveredCongresses.find((each) => String(each) === chosen);
+---
+
+<form role="search" action="/search" method="get">
+  {congress && <input type="hidden" name="congress" value={congress} />}
+  <label for="search-query">Search bills and members</label>
+  <input
+    id="search-query"
+    type="search"
+    name="q"
+    value={query}
+    maxlength={MAX_QUERY}
+    placeholder="Bill number, title, or member"
+  />
+  <button type="submit">Search</button>
+</form>
+
+<style>
+  form {
+    position: relative;
+    display: flex;
+    min-width: 0;
+  }
+
+  /* For a screen reader only. The placeholder says the same to everyone else. */
+  label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  input[type="search"] {
+    flex: 1;
+    min-width: 0;
+    min-height: 2.75rem;
+    padding: 0.55rem 0.8rem;
+    border: 1px solid var(--rule);
+    border-right: 0;
+    border-radius: 6px 0 0 6px;
+    background: var(--field);
+    color: var(--ink);
+    font: var(--text-sm) / 1.5 var(--sans);
+    /* Safari otherwise draws its own rounded field. */
+    appearance: none;
+  }
+
+  input::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+
+  button {
+    border-radius: 0 6px 6px 0;
+  }
+</style>

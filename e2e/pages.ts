@@ -17,6 +17,9 @@ export const pagePaths = [
   "/courts",
   "/agencies",
   "/methodology",
+  "/search",
+  "/search?q=test",
+  "/search?q=nothing-has-this-in-it",
 ];
 
 /** Opens the pages that follow as a reader who has chosen this theme before. */

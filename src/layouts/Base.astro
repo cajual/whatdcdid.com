@@ -2,6 +2,7 @@
 import bold from "../assets/fonts/ArchivoNarrow-Bold.woff2?url";
 import semiBold from "../assets/fonts/ArchivoNarrow-SemiBold.woff2?url";
 import LastUpdated from "../components/LastUpdated.astro";
+import SearchForm from "../components/SearchForm.astro";
 import SiteNav from "../components/SiteNav.astro";
 import ThemeToggle from "../components/ThemeToggle.astro";
 import { themeBootScript } from "../lib/theme";
@@ -15,9 +16,14 @@ type Props = {
   lastUpdated: Date | null | undefined;
   /** Who published the data on the page, such as "Congress.gov". */
   sources: string[];
+  /** What the search field holds, on the page of its results. */
+  searchQuery?: string;
+  /** Asks search engines to leave the page out. */
+  noindex?: boolean;
 };
 
-const { title, description, lastUpdated, sources } = Astro.props;
+const { title, description, lastUpdated, sources, searchQuery, noindex } =
+  Astro.props;
 ---
 
 <!doctype html>
@@ -30,6 +36,7 @@ const { title, description, lastUpdated, sources } = Astro.props;
     <link rel="preload" href={bold} as="font" type="font/woff2" crossorigin />
     <title>{title}</title>
     {description && <meta name="description" content={description} />}
+    {noindex && <meta name="robots" content="noindex" />}
   </head>
   <body>
     <a class="skip" href="#main">Skip to main content</a>
@@ -37,6 +44,7 @@ const { title, description, lastUpdated, sources } = Astro.props;
       <div class="wrap">
         <a class="name" href="/">What <span>DC</span> Did</a>
         <SiteNav />
+        <SearchForm query={searchQuery} />
         <ThemeToggle />
       </div>
     </header>
@@ -106,6 +114,20 @@ const { title, description, lastUpdated, sources } = Astro.props;
 
   .name span {
     color: var(--brand);
+  }
+
+  header :global([role="search"]) {
+    flex: 1 1 14rem;
+    max-width: 26rem;
+  }
+
+  /* Where the whole placeholder does not fit beside the links, the field gets its own row below. */
+  @media (max-width: 103.99rem) {
+    header :global([role="search"]) {
+      order: 2;
+      flex-basis: 100%;
+      max-width: none;
+    }
   }
 
   /* On a narrow screen the button stands beside the name, and the links get the row below. */
