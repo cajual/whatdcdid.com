@@ -57,6 +57,13 @@
       "when": 1798735213485,
       "tag": "0007_bill_actions_date_index",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798739742010,
+      "tag": "0008_votes",
+      "breakpoints": true
     }
   ]
 }

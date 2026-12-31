@@ -16,7 +16,7 @@ const { db, close } = createDb(process.env.TEST_DATABASE_URL ?? "");
 
 beforeEach(async () => {
   await db.execute(
-    "truncate table members, member_terms, member_parties, bills, bill_actions, bill_cosponsors, bill_summaries",
+    "truncate table members, member_terms, member_parties, bills, bill_actions, bill_cosponsors, bill_summaries, votes, vote_party_totals, vote_positions",
   );
 });
 
