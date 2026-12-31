@@ -59,3 +59,7 @@ Added the data model page along with the tables for members and bills, and remov
 ## [2026-12-30] create | Congress.gov API
 
 Added a page for the Congress.gov API along with the client and the response schemas, and copied into it the facts checked for the members and bills plan. The architecture page now points sources to the client. The conventions page no longer says that there are no recorded responses. No source calls the client yet.
+
+## [2026-12-30] update | Merges deploy, and the domain is live
+
+Railway's GitHub App was given access to the repository, and the merge of the API client deployed both services without help. The Cloudflare records for `whatdcdid.com` now point at Railway, and the site answers there.
