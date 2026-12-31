@@ -135,7 +135,7 @@ export function noLongerServingSentence(count: number): string | null {
  * The members of a chamber by party, with what the count covers. In a Congress that has not
  * ended it counts those who serve now. `serving` says nothing about one that has ended, so
  * the count is then of everyone who served. When it is `partial`, because members may be missing
- * from it, nothing here calls it the whole chamber.
+ * from it, nothing here calls it the whole chamber. Only a Congress in session can be partial.
  */
 export function chamberFigure(
   chamber: Chamber,
@@ -148,16 +148,12 @@ export function chamberFigure(
   const counted = ended ? rows : rows.filter(({ serving }) => serving === true);
   const parties = Map.groupBy(counted, ({ party }) => party?.name ?? null);
   const during = `served in the ${name} during the ${ordinal(congress)} Congress`;
-  const seats = `can be more people than the ${name} has seats.`;
   const now = `the ${name} now, according to Congress.gov.`;
-  const loaded = "Members this site has loaded who";
   const notes = [
     ended
-      ? partial
-        ? `${loaded} ${during}. That ${seats}`
-        : `Everyone who ${during}, which ${seats}`
+      ? `Everyone who ${during}, which can be more people than the ${name} has seats.`
       : partial
-        ? `${loaded} serve in ${now}`
+        ? `Members this site has loaded who serve in ${now}`
         : `People serving in ${now}`,
   ];
   const others = Map.groupBy(

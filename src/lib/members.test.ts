@@ -202,9 +202,6 @@ test("while members may be missing, a chamber's figure is of those loaded", () =
   expect(session.notes[0]).toBe(
     "Members this site has loaded who serve in the House now, according to Congress.gov.",
   );
-  expect(chamberFigure("house", 119, house, true, true).notes[0]).toBe(
-    "Members this site has loaded who served in the House during the 119th Congress. That can be more people than the House has seats.",
-  );
 });
 
 test("members of the House with another title are named", () => {

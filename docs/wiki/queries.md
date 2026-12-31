@@ -77,6 +77,7 @@ Each is fast enough without an index of its own. `bill_cosponsors` had 14,928 ro
 
 ## Open questions
 
+- Nothing stored says which Congress's list named a member. A member of an ended Congress whose details never loaded is therefore missing from [that Congress's list](members-pages.md#the-list) without a note, and a member of the current one cannot be told from them. The complete fix is to store the Congress whose list named the member, which needs a schema change and a change to the ingest.
 - No response we have recorded gives the address of a member's page on Congress.gov, so a member's page links only to the Biographical Directory. The recorded details of two members and the member list hold the API's own addresses, the address of a photograph on www.congress.gov, and in one detail the member's own site.
 - Congress.gov gives an `endYear` on a party record that has finished, and the ingest does not store it. Storing it would settle which of two parties that start in the same year came last.
 - When the bill list shows a newer latest action than the detail holds and the detail still answers with the old version, the ingest clears `needs_detail`. The bill is then not fetched again until the list next has it as changed. A fix belongs in the ingest.

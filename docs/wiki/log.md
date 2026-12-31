@@ -259,3 +259,7 @@ An update waiting for a member of a new Congress no longer makes the list of an 
 ## [2026-12-31] fix | One note about cosponsors' details unless the numbers differ
 
 The bill page repeated the note about members whose details are waiting under the party split. It now does so only when a member who withdrew makes the numbers differ.
+
+## [2026-12-31] fix | Members never loaded count only in the Congress in session
+
+New members of a Congress whose details are not loaded yet no longer make the list of an ended one look incomplete. The members pages' wiki page gives the limit this leaves, and the page on queries has the complete fix as an open question.

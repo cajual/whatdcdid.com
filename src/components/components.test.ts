@@ -470,19 +470,17 @@ test.each([
   "while %i members are not loaded, no figure is called whole",
   async (notLoaded, count) => {
     const loading = { notLoaded, updatesWithoutTerm: 0 };
-    for (const now of [inThe119th, inThe120th]) {
-      const text = textOf(await renderMembers(now, { loading }));
-      expect(text).toContain(
-        `Members by party This site has not yet loaded the details of ${count}. The figures leave`,
-      );
-      expect(text).toMatch(/House \d members? loaded so far/);
-      expect(text).toContain("Members this site has loaded who serve");
-      expect(text).toContain(
-        "This site has so far loaded 3 members of the House",
-      );
-      expect(text).toContain(`${count}, so this list leaves`);
-      expect(text).not.toMatch(/People serving|Everyone/);
-    }
+    const text = textOf(await renderMembers(inThe119th, { loading }));
+    expect(text).toContain(
+      `Members by party This site has not yet loaded the details of ${count}. The figures leave`,
+    );
+    expect(text).toContain("House 1 member loaded so far");
+    expect(text).toContain("Members this site has loaded who serve");
+    expect(text).toContain(
+      "This site has so far loaded 3 members of the House",
+    );
+    expect(text).toContain(`${count}, so this list leaves`);
+    expect(text).not.toMatch(/People serving|Everyone/);
   },
 );
 

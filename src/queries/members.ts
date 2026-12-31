@@ -152,14 +152,14 @@ export async function listMembers(
   return selectMembers(await readCongress(db, congress), filter);
 }
 
-/** The members a list of one Congress may lack, because they have no stored term in it. */
+/**
+ * The members a list of one Congress may lack, because they have no stored term in it. Both
+ * numbers are 0 unless the Congress is in session, because no other one gains members.
+ */
 export interface MembersLeftOut {
   /** Their detail was never loaded, so nothing says which Congress or chamber they are in. */
   notLoaded: number;
-  /**
-   * Their detail was loaded without such a term, and an update that may add one is waiting.
-   * Always 0 unless the Congress is in session, because no other one gains members.
-   */
+  /** Their detail was loaded without such a term, and an update that may add one is waiting. */
   updatesWithoutTerm: number;
 }
 
@@ -194,7 +194,7 @@ export function membersListPage(
       .filter(({ bioguideId }) => !listed.has(bioguideId))
       .map(memberDetailState);
     const count = (state: MemberDetailState) =>
-      leftOut.filter((each) => each === state).length;
+      inSession ? leftOut.filter((each) => each === state).length : 0;
     return {
       members: selectMembers(everyone, filter),
       // A member who served in both chambers is in both of these, and once in a list
@@ -205,7 +205,7 @@ export function membersListPage(
       },
       loading: {
         notLoaded: count("not-loaded"),
-        updatesWithoutTerm: inSession ? count("update-waiting") : 0,
+        updatesWithoutTerm: count("update-waiting"),
       },
       updated,
     };

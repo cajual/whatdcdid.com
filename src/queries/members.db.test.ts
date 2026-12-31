@@ -338,12 +338,15 @@ describe("membersListPage", () => {
     expect(await updatesWithoutTerm(120, inThe120th)).toBe(1);
   });
 
-  test("a member never loaded is counted for every Congress", async () => {
-    await addMember(db, "M1", neverLoaded);
-    for (const congress of [119, 120]) {
-      const { loading } = await membersListPage(db, { congress }, inThe120th);
-      expect(loading).toEqual({ notLoaded: 1, updatesWithoutTerm: 0 });
-    }
+  test("a member never loaded is counted only in the Congress in session", async () => {
+    await addMember(db, "M1", { terms: [{ chamber: "house" }] });
+    await addMember(db, "M2", neverLoaded);
+    const notLoaded = async (congress: number, now: Date) =>
+      (await membersListPage(db, { congress }, now)).loading.notLoaded;
+    expect(await notLoaded(119, inThe119th)).toBe(1);
+    // A new member of the 120th does not make the list of the 119th incomplete.
+    expect(await notLoaded(119, inThe120th)).toBe(0);
+    expect(await notLoaded(120, inThe120th)).toBe(1);
   });
 
   test("nothing is waiting when every detail is loaded", async () => {
