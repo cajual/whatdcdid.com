@@ -94,7 +94,7 @@ export const members: Source = {
     }
     await upsertListed(tx, [...listed.values()]);
 
-    const outdated = await tx
+    const stored = await tx
       .select({
         bioguideId: membersTable.bioguideId,
         listUpdateDate: membersTable.listUpdateDate,
@@ -104,10 +104,16 @@ export const members: Source = {
         sql`${membersTable.detailSyncedUpdateDate} is distinct from ${membersTable.listUpdateDate}`,
       )
       .orderBy(asc(membersTable.bioguideId));
+    // A member who has left the lists may have no detail any more, and the 404 would fail
+    // every run.
+    const outdated = stored.filter(({ bioguideId }) => listed.has(bioguideId));
 
     let fetched = 0;
     // Why details were left for the next run, or null if none were.
     let stoppedBy: "budget" | "deadline" | "api-error" | null = null;
+    // The member whose request failed, and the status, which is null if no response came.
+    let stoppedAt: string | null = null;
+    let stoppedStatus: number | null = null;
     for (const { bioguideId, listUpdateDate } of outdated) {
       if (client.remaining === 0) {
         stoppedBy = "budget";
@@ -125,6 +131,8 @@ export const members: Source = {
         // the run when the API is down, so an outage shows as failed runs.
         if (error instanceof CongressApiError && error.isTransient) {
           stoppedBy = "api-error";
+          stoppedAt = bioguideId;
+          stoppedStatus = error.status;
           break;
         }
         throw error;
@@ -138,6 +146,8 @@ export const members: Source = {
       fetched,
       requests: budget - client.remaining,
       stoppedBy,
+      stoppedAt,
+      stoppedStatus,
     };
   },
 };

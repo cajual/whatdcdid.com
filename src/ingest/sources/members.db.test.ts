@@ -143,6 +143,8 @@ test("a first run stores the listed members with their terms and parties", async
     fetched: 2,
     requests: 4,
     stoppedBy: null,
+    stoppedAt: null,
+    stoppedStatus: null,
   });
   const stored = await storedMembers();
   expect(stored.map(({ bioguideId }) => bioguideId)).toEqual([
@@ -233,6 +235,8 @@ test("a second run with unchanged update dates requests only the lists", async (
     fetched: 0,
     requests: 2,
     stoppedBy: null,
+    stoppedAt: null,
+    stoppedStatus: null,
   });
   expect(await storedMembers()).toEqual(before);
   expect(await termsOf("H001082")).toHaveLength(2);
@@ -276,6 +280,8 @@ test("a member listed under both Congresses is stored and fetched once", async (
     fetched: 2,
     requests: 4,
     stoppedBy: null,
+    stoppedAt: null,
+    stoppedStatus: null,
   });
 });
 
@@ -297,6 +303,8 @@ test("a run that uses up its budget keeps what it fetched, and the next run fetc
     fetched: 1,
     requests: 3,
     stoppedBy: "budget",
+    stoppedAt: null,
+    stoppedStatus: null,
   });
 
   const second = setUp(api, { budget: 3 });
@@ -323,6 +331,8 @@ test("a run that reaches the deadline stops fetching details and succeeds", asyn
     fetched: 1,
     requests: 3,
     stoppedBy: "deadline",
+    stoppedAt: null,
+    stoppedStatus: null,
   });
 });
 
@@ -342,6 +352,8 @@ test("a transient failure on a detail keeps what was fetched, and the next run f
     fetched: 1,
     requests: 4,
     stoppedBy: "api-error",
+    stoppedAt: "T000493",
+    stoppedStatus: 503,
   });
 
   const second = setUp(api);
@@ -355,6 +367,40 @@ test("a transient failure on a detail keeps what was fetched, and the next run f
     fetched: 1,
     requests: 3,
     stoppedBy: null,
+    stoppedAt: null,
+    stoppedStatus: null,
+  });
+});
+
+test("a detail that gets no response is recorded without a status", async () => {
+  const api: Record<string, unknown> = recordedApi();
+  // The fake fetch throws for a path it has no body for.
+  delete api[tedford];
+  expect(await runSource(setUp(api).deps, members)).toEqual(succeeded);
+  expect(await latestSummary()).toMatchObject({
+    stoppedBy: "api-error",
+    stoppedAt: "T000493",
+    stoppedStatus: null,
+  });
+});
+
+test("a member waiting for a detail who has left the lists is not requested", async () => {
+  await db.insert(membersTable).values({
+    bioguideId: "A000001",
+    invertedOrderName: "Left, Member",
+    sourceUrl: "https://bioguide.congress.gov/search/bio/A000001",
+    listUpdateDate: "2026-12-01T00:00:00Z",
+  });
+  const api = {
+    ...recordedApi(),
+    "/v3/member/A000001": new Response("", { status: 404 }),
+  };
+  const { deps, requests } = setUp(api);
+  expect(await runSource(deps, members)).toEqual(succeeded);
+  expect(requests).toEqual([list119, list120, hern, tedford]);
+  expect((await storedMembers())[0]).toMatchObject({
+    bioguideId: "A000001",
+    detailSyncedUpdateDate: null,
   });
 });
 
@@ -407,6 +453,8 @@ test("a run in which every list is empty succeeds", async () => {
     fetched: 0,
     requests: 2,
     stoppedBy: null,
+    stoppedAt: null,
+    stoppedStatus: null,
   });
 });
 

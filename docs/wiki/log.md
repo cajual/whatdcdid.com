@@ -83,3 +83,7 @@ Added to the architecture page the limits on a run's requests and time, and how 
 ## [2026-12-30] update | Members source stops at a passing API failure
 
 Changed on the architecture page what `members` does when a request for a detail times out or gets a 429 or a 5xx: it keeps what it fetched and succeeds, where it used to fail. Added `stoppedBy`, the field of the run's summary that says why a run stopped.
+
+## [2026-12-30] update | Members source after review
+
+Added to the architecture page the two summary fields that name the member and the HTTP status a run of `members` stopped at. Added to the data model page that only listed members get their detail fetched, and what that leaves empty.

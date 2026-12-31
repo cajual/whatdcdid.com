@@ -21,7 +21,7 @@ Two limits keep one run from going on too long. A source that stops at either on
 
 `members` also stops, and still succeeds, when a request for a detail fails in a way that may be gone by the next run: a timeout, a lost connection, a 429, or a 5xx. Otherwise one timeout would throw away up to 497 fetched details. Any other failed detail, such as a 404 or a response that does not match its schema, fails the run and rolls it back. So does any failure while reading the lists, which means that an outage of the API still shows as failed runs.
 
-The run's `summary` says why `members` stopped: `stoppedBy` is `budget`, `deadline`, or `api-error`, and null when no member was left waiting for a detail. The next run asks for the same members in the same order, so a member whose detail always failed with a 5xx would hold up everyone after it while the runs still succeeded. The sign would be `api-error` in run after run.
+The run's `summary` says why `members` stopped: `stoppedBy` is `budget`, `deadline`, or `api-error`, and null when no listed member was left waiting for a detail. After an `api-error`, `stoppedAt` is the Bioguide ID of the member whose request failed, and `stoppedStatus` is the HTTP status, or null if no response arrived. The error's text is not kept. The next run asks for the same members in the same order, so a member whose detail always failed with a 5xx would hold up everyone after it while the runs still succeeded. The sign would be the same `stoppedAt` in run after run.
 
 The first run of `members` against the live API, on 2026-12-30, sent 500 requests in 68 seconds.
 
