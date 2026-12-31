@@ -1,9 +1,19 @@
 import { and, desc, eq, lt, sql } from "drizzle-orm";
+import type { CongressClient } from "../congress/client";
 import type { Db } from "../db/client";
 import { ingestRuns } from "../db/schema";
 import type { RunResult, RunSummary, Source } from "./types";
 
-export type RunDeps = { db: Db; clock: () => Date; fetch: typeof fetch };
+export type RunDeps = {
+  db: Db;
+  clock: () => Date;
+  fetch: typeof fetch;
+  createCongressClient: (budget: number) => CongressClient;
+  /** Values removed from every error that is stored or returned. */
+  secrets: string[];
+  /** The same for every source, so it limits the whole command. */
+  deadline: Date;
+};
 
 const maxErrorLength = 2000;
 const interruptedAfterMs = 60 * 60 * 1000;
@@ -109,7 +119,7 @@ export async function runSource(
     await finish(run.id, { status: "succeeded", summary });
     return { source: source.id, status: "succeeded" };
   } catch (cause) {
-    const error = sanitizeError(describeError(cause));
+    const error = sanitizeError(describeError(cause), deps.secrets);
     if (runId !== undefined) {
       try {
         await finish(runId, { status: "failed", error });
@@ -125,7 +135,7 @@ export async function runSource(
 
 /** Returns the source's summary, or null if another run of the source holds the lock. */
 function runInTransaction(
-  { db, clock, fetch }: RunDeps,
+  { db, clock, fetch, createCongressClient, deadline }: RunDeps,
   source: Source,
   now: Date,
 ): Promise<RunSummary | null> {
@@ -170,6 +180,9 @@ function runInTransaction(
       now,
       since: lastSuccess?.startedAt ?? null,
       fetch,
+      congress: createCongressClient(source.requestBudget ?? 0),
+      clock,
+      deadline,
     });
   });
 }

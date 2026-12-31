@@ -1,6 +1,6 @@
 # Data model
 
-The tables for members of Congress and for bills are filled from the Congress.gov API and defined in `src/db/schema.ts`. They exist but are empty: the two ingest sources that will fill them, `members` and `bills`, are planned in [the members and bills plan](../superpowers/plans/2026-12-30-members-and-bills-data.md) and not built yet. Where this page says how a row gets written, it describes that plan.
+The tables for members of Congress and for bills are filled from the Congress.gov API and defined in `src/db/schema.ts`. The `members` source fills `members`, `member_terms`, and `member_parties`. The tables for bills are still empty: the `bills` source is planned in [the members and bills plan](../superpowers/plans/2026-12-30-members-and-bills-data.md) and not built yet, so where this page says how a bill's rows get written, it describes that plan.
 
 `ingest_runs`, the table that records each ingest run, is described in [Architecture](architecture.md).
 
@@ -21,7 +21,7 @@ The tables that hang off a member or a bill have no rows for it until then.
 
 ## How the ingest decides what to fetch
 
-For a member, `detail_synced_update_date` is the `list_update_date` that was current when the detail was last fetched. The detail is fetched again whenever the two differ.
+For a member, `detail_synced_update_date` is the `list_update_date` that was current when the detail was last fetched. The detail is fetched again whenever the two differ. A member who is no longer in any list keeps the stored row.
 
 That comparison would miss changes to bills, because a bill can change twice in a day and the list shows the same date both times. Bills use two columns instead:
 
@@ -42,7 +42,7 @@ One row per person, keyed by Bioguide ID, the identifier Congress gives each mem
 
 ## member_terms
 
-One row per term in the member's detail, which has a separate term for each Congress and chamber the member served in. Only terms in the Congresses the site covers, the 119th and 120th, are kept. Terms carry years, not dates. `end_year` is null when the record gives none, and `district` is null for senators.
+One row per term in the member's detail, which has a separate term for each Congress and chamber the member served in. Only terms in the Congresses the site covers, the 119th and 120th, are kept. `position` counts the terms left out too, so a member's first stored term often has a position above 0. Terms carry years, not dates. `end_year` is null when the record gives none, and `district` is null for senators.
 
 ## member_parties
 

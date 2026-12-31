@@ -75,3 +75,7 @@ Tightened the stage rules so that only recorded wording settles a stage, and add
 ## [2026-12-30] update | Bill stages after the code review
 
 Added to the data model page what a second conference report does, when a House motion to reconsider counts, and the check against the 108th to the 115th Congresses. The design now names the third kind of bill that does not become "died" when its Congress ends: one both chambers passed when the record does not say whether in the same text.
+
+## [2026-12-30] update | Members source
+
+Added to the architecture page the limits on a run's requests and time, and how the `members` source behaves at each, along with the source itself. The ingest command now needs `CONGRESS_API_KEY`. The data model and Congress.gov API pages no longer say that nothing fills the member tables or calls the client.

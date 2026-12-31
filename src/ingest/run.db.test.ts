@@ -1,5 +1,7 @@
 import { and, desc, eq } from "drizzle-orm";
 import { afterAll, beforeEach, expect, test } from "vitest";
+import { z } from "zod";
+import { createCongressClient } from "../congress/client";
 import { createDb } from "../db/client";
 import { ingestRuns, type RunStatus } from "../db/schema";
 import {
@@ -9,19 +11,25 @@ import {
   runSource,
   sanitizeError,
 } from "./run";
-import type { Source, Tx } from "./types";
+import type { Source, SourceContext, Tx } from "./types";
 
 // test/db/setup.ts has already checked that this is set and names a test database.
 const testDatabaseUrl = process.env.TEST_DATABASE_URL ?? "";
 const { db, close } = createDb(testDatabaseUrl);
 
 const now = new Date("2027-01-04T12:00:00Z");
+const apiKey = "test-key-value";
+const noNetwork: typeof fetch = () => {
+  throw new Error("tests must not use the network");
+};
 const deps: RunDeps = {
   db,
   clock: () => now,
-  fetch: () => {
-    throw new Error("tests must not use the network");
-  },
+  fetch: noNetwork,
+  createCongressClient: (budget) =>
+    createCongressClient({ fetch: noNetwork, apiKey, budget }),
+  secrets: [apiKey],
+  deadline: new Date("2027-01-04T12:20:00Z"),
 };
 
 beforeEach(async () => {
@@ -260,6 +268,44 @@ test("the returned error is the sanitized one", async () => {
   );
   expect(result.error).toContain("api_key=REDACTED");
   expect(result.error).not.toContain("abc123");
+});
+
+test("a secret in an error is redacted even without a name in front of it", async () => {
+  const result = await runSource(
+    deps,
+    writesProbeThenThrows("a", `invalid header value ${apiKey}`),
+  );
+  expect(result.error).toBe("invalid header value REDACTED");
+  expect((await latestRun("a")).error).toBe("invalid header value REDACTED");
+});
+
+test("a source gets the clock, the deadline, and a client with its budget", async () => {
+  const seen: SourceContext[] = [];
+  const source: Source = {
+    id: "a",
+    requestBudget: 7,
+    async run(ctx) {
+      seen.push(ctx);
+      return {};
+    },
+  };
+  await runSource(deps, source);
+  expect(seen[0]?.congress.remaining).toBe(7);
+  expect(seen[0]?.clock).toBe(deps.clock);
+  expect(seen[0]?.deadline).toBe(deps.deadline);
+});
+
+test("a source without a request budget cannot make a request", async () => {
+  const source: Source = {
+    id: "a",
+    async run({ congress }) {
+      await congress.get("/member/H001082", z.unknown());
+      return {};
+    },
+  };
+  const result = await runSource(deps, source);
+  expect(result.status).toBe("failed");
+  expect(result.error).toContain("no requests left");
 });
 
 test("a database error is recorded by its cause, not by the SQL", async () => {

@@ -2,15 +2,26 @@
 
 What DC Did is two processes that share one Postgres database. The web server renders pages from the database and never calls an official feed. The ingest command, `npm run ingest`, reads the feeds, writes to the database, and exits. A slow or broken feed therefore cannot slow down or break a page.
 
-This page describes the ingest framework and how a page fails when the database does. The only source so far is `heartbeat`, which fetches and writes nothing. The home page reads its latest successful run to show when the data was last updated. The schedule is not set up yet: the plan is to run the command every 30 minutes on Railway.
+This page describes the ingest framework and how a page fails when the database does. There are two sources so far. `heartbeat` fetches and writes nothing, and the home page reads its latest successful run to show when the data was last updated. `members` loads the members of the Congresses the site covers, which no page shows yet. Railway runs the command every 30 minutes.
 
 ## One transaction per source
 
 A source is one feed, or one part of a feed, that can fail without affecting the others. The command runs the sources one after another, each in its own transaction. If a source throws, everything it wrote in that run is rolled back, and the next source still runs.
 
-Each run also has a row in `ingest_runs`, which starts as `running` and ends as `succeeded`, `failed`, or `skipped`. That row is written outside the source's transaction, because a rollback would otherwise erase the record of the failure along with the data. The recorded error starts with the underlying reason, has any API key replaced with `REDACTED`, and is cut to 2,000 characters.
+Each run also has a row in `ingest_runs`, which starts as `running` and ends as `succeeded`, `failed`, or `skipped`. That row is written outside the source's transaction, because a rollback would otherwise erase the record of the failure along with the data. The recorded error starts with the underlying reason, has the Congress.gov key, and anything else that looks like an API key, replaced with `REDACTED`, and is cut to 2,000 characters.
 
 There are no alerts. Ryan decided on 2026-12-30 that a side project does not need them yet. A failed run shows in `ingest_runs`, in the service log, and in the command's exit code, which is 1 if any source failed.
+
+## Limits on a run
+
+Two limits keep one run from going on too long. A source that stops at either one still succeeds: what it fetched is committed, and its next run continues from there.
+
+- **Requests:** a source's `requestBudget` is the most Congress.gov requests it may send in one run. A source that does not set one cannot send any. `members` has 500, which is fewer than the 557 members listed on 2026-12-30, so filling an empty database takes two runs.
+- **Time:** `ctx.deadline` is 20 minutes after the command started, and every source gets the same one. Railway skips a scheduled run while the previous one is still going, so the limit leaves ten minutes for the work in progress to finish. A source has to compare the deadline with `ctx.clock()` itself, because nothing stops it from outside. `members` checks before each detail, but not while it reads the lists.
+
+`members` succeeds only if its lists arrive whole and every detail it requests is valid. One failed request, even a timeout, fails the run and rolls back the details fetched before it, and the next run starts again from the last commit.
+
+The first run of `members` against the live API, on 2026-12-30, sent 500 requests in 68 seconds.
 
 ## Overlapping and interrupted runs
 
@@ -39,10 +50,10 @@ A missing or invalid `DATABASE_URL` does not stop the server from starting, beca
 3. Use `ctx.fetch` and `ctx.now` instead of the global `fetch` and `new Date()`, so that tests can replace them. `ctx.fetch` also gives up on a request after 30 seconds, whereas the global `fetch` could wait on a feed that never answers and hold the source's lock the whole time.
 4. Use `ctx.since`, the start time of the source's last successful run, to fetch only what changed. It is `null` before the first success.
 5. Upsert by natural key, because a record can be fetched twice.
-6. For the Congress.gov API, use the client in `src/congress/client.ts` with the schemas beside it, instead of calling `ctx.fetch` yourself. [Congress.gov API](integration-congress-api.md) describes both. No source uses the client yet, and `ctx` does not carry one until the `members` source is built.
+6. For the Congress.gov API, set `requestBudget` and use the client in `ctx.congress` with the schemas in `src/congress/schemas.ts`, instead of calling `ctx.fetch` yourself. [Congress.gov API](integration-congress-api.md) describes both. If the source makes many requests, stop when `ctx.congress.remaining` runs out or `ctx.clock()` reaches `ctx.deadline`.
 7. Throw when a response is not what you expect. The run then fails and none of its data reaches a page.
 8. Return the counts to keep in the run's `summary`, such as `{ bills: 12 }`.
-9. Add the source to the list in `src/ingest/registry.ts`.
+9. Add the source to the list in `src/ingest/registry.ts`, after `members` if its rows refer to members.
 
 ## Migrations and a running ingest
 
