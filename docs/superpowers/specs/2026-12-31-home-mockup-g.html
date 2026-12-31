@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>What DC Did: home page mockup G</title>
-<meta name="claude:search" content="A design mockup of a home page for a site that tracks the US Congress. It shows a bar chart of bills moved on each of the last 30 days, a column of latest actions, tracker cards, bill cards with coloured topic bands, and seat charts for the House and Senate drawn as half circles. It is a static picture with example links, in a bold news front page layout.">
+<meta name="claude:search" content="A design mockup of a home page for a site that tracks the US Congress. It shows cards with small trend lines and a line chart of the last 30 days, a column of latest actions, tracker cards, bill cards with coloured topic bands, and seat charts for the House and Senate drawn as half circles. It is a static picture with example links, in a bold news front page layout.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@600;700&display=swap">
 <style>
   :root {
@@ -53,10 +53,21 @@
   h1 { font: 700 clamp(2.4rem, 1.2rem + 4.2vw, 5rem)/.98 var(--head); margin: 0 0 .6rem; letter-spacing: -.005em; }
   h1 em { font-style: normal; color: var(--law); }
   .kicker { font: 700 .95rem var(--head); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 0 0 .4rem; }
-  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: .6rem; margin: 1rem 0; }
-  .stats a { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: .6rem .4rem; }
-  .stats b { display: block; font: 700 1.9rem/1 var(--head); }
-  .stats span { font-size: .8rem; color: var(--muted); }
+  @media (min-width: 40rem) { .stats { grid-template-columns: repeat(4, 1fr) !important; } }
+  .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: .6rem; margin: 1rem 0; text-align: left; }
+  .stats a { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: .6rem .75rem .5rem; display: grid; }
+  .stats a.on { border-color: var(--ink); box-shadow: inset 0 -4px 0 var(--ink); }
+  .stats span { font: 700 .72rem var(--head); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .stats b { font: 700 1.9rem/1.1 var(--head); }
+  .stats small { font-size: .72rem; color: var(--law); }
+  .spark { width: 100%; height: 1.6rem; margin-top: .2rem; }
+  .spark path { fill: none; stroke: var(--ink); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+  .eg .spark path { stroke: var(--dot); stroke-dasharray: 3 3; }
+  .charthead { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1rem; margin: 0 0 .5rem; text-align: left; }
+  .charthead b { font: 700 1.05rem var(--head); letter-spacing: .06em; text-transform: uppercase; }
+  .charthead span { font-size: .8rem; color: var(--muted); }
+  #days path { fill: none; stroke-width: 2.5; stroke-linejoin: round; }
+  #days line { stroke: var(--rule); stroke-width: 1; }
   #days text { font: 600 9px var(--head); fill: var(--muted); letter-spacing: .04em; }
   .dek { font-size: 1.1rem; color: var(--muted); margin: 0 auto 1.25rem; max-width: 34rem; }
   .waffle { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 1.25rem 1.25rem .9rem; }
@@ -131,7 +142,7 @@
 </style>
 </head>
 <body>
-<div class="mock"><div class="wrap"><b>Mockup G, second version.</b> A static picture of a new home page. The counts are the live site's from December 31, 2026. Congress is real data. Items marked “example” are for parts of the site that are not built yet. Links go nowhere.</div></div>
+<div class="mock"><div class="wrap"><b>Mockup G, third version.</b> A static picture of a new home page. The counts are the live site's from December 31, 2026. Congress is real data. Items marked “example” are for parts of the site that are not built yet. Links go nowhere.</div></div>
 
 <header><div class="wrap top">
   <a class="name" href="#">What <span>DC</span> Did</a>
@@ -156,22 +167,24 @@
     <p class="kicker">Last 30 days in Congress · December 2 to 31</p>
     <h1><em>1,198</em> bills moved</h1>
     <div class="stats">
-      <a href="#"><b>786</b><span>introduced</span></a>
-      <a href="#" class="eg"><b>—</b><span>passed the House <i class="tag">example</i></span></a>
-      <a href="#" class="eg"><b>—</b><span>passed the Senate <i class="tag">example</i></span></a>
-      <a href="#" class="eg"><b>—</b><span>became law <i class="tag">example</i></span></a>
-      <a href="#" class="eg"><b>—</b><span>roll-call votes <i class="tag">example</i></span></a>
-      <a href="#" class="eg"><b>—</b><span>average attendance <i class="tag">example</i></span></a>
+      <a href="#" class="on"><span>Bills with an action</span><b>1,198</b><svg class="spark" data-k="moved" viewBox="0 0 100 24" preserveAspectRatio="none"></svg></a>
+      <a href="#"><span>Introduced</span><b>786</b><svg class="spark" data-k="intro" viewBox="0 0 100 24" preserveAspectRatio="none"></svg><small>up 76% on the 30 days before</small></a>
+      <a href="#" class="eg"><span>Passed a chamber <i class="tag">example</i></span><b>—</b><svg class="spark" data-k="eg1" viewBox="0 0 100 24" preserveAspectRatio="none"></svg></a>
+      <a href="#" class="eg"><span>Became law <i class="tag">example</i></span><b>—</b><svg class="spark" data-k="eg2" viewBox="0 0 100 24" preserveAspectRatio="none"></svg></a>
+      <a href="#" class="eg"><span>Failed a vote <i class="tag">example</i></span><b>—</b><svg class="spark" data-k="eg3" viewBox="0 0 100 24" preserveAspectRatio="none"></svg></a>
+      <a href="#" class="eg"><span>Roll-call votes <i class="tag">example</i></span><b>—</b><svg class="spark" data-k="eg4" viewBox="0 0 100 24" preserveAspectRatio="none"></svg></a>
+      <a href="#" class="eg"><span>Members voting <i class="tag">example</i></span><b>— %</b><svg class="spark" data-k="eg5" viewBox="0 0 100 24" preserveAspectRatio="none"></svg></a>
+      <a href="#" class="eg"><span>Days in session <i class="tag">example</i></span><b>—</b><svg class="spark" data-k="eg6" viewBox="0 0 100 24" preserveAspectRatio="none"></svg></a>
     </div>
     <div class="waffle">
-      <svg id="days" viewBox="0 0 600 210" role="img" aria-label="Bars for each of the last 30 days showing how many bills had an action, split between House and Senate. The busiest day was December 16 with 144."></svg>
+      <p class="charthead"><b>Bills with an action, by day</b><span>Pick a card above to chart it here.</span></p>
+      <svg id="days" viewBox="0 0 600 200" role="img" aria-label="Two lines for the last 30 days: bills with an action that started in the House, and in the Senate. Both peak on December 16."></svg>
       <div class="legend">
         <span style="--c:var(--ink)">House bills</span>
         <span style="--c:var(--half)">Senate bills</span>
-        <span style="--c:var(--dot)">No recorded action</span>
       </div>
     </div>
-    <p class="dek" style="margin-top:.8rem">Each bar is one day. Pick a day to see what happened.</p>
+    
   </div>
 
   <div class="tracks">
@@ -252,16 +265,22 @@
     themeButton.textContent = dark ? "Dark theme" : "Light theme";
   });
   const NS = "http://www.w3.org/2000/svg";
-  // One bar per day: bills whose latest action fell on that day, House under Senate.
-  const days = {2:[41,17],3:[82,37],4:[7,0],7:[12,12],8:[51,18],9:[131,59],10:[121,49],11:[53,26],12:[1,0],14:[39,10],15:[80,27],16:[144,64],17:[94,42],18:[28,26],19:[5,5],20:[12,12],21:[66,19],22:[84,11],23:[4,0],24:[17,0],28:[23,1],30:[103,49]};
-  const chart = document.getElementById("days"), el = (n, a) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); chart.appendChild(e); return e; };
-  for (let d = 2; d <= 31; d++) {
-    const x = (d - 2) * 20 + 2, [total, senate] = days[d] ?? [0, 0], house = total - senate, k = 170 / 144;
-    if (!total) el("rect", { x, y: 176, width: 16, height: 4, rx: 1, fill: "var(--dot)" });
-    else { el("rect", { x, y: 180 - total * k, width: 16, height: senate * k, fill: "var(--half)" }); el("rect", { x, y: 180 - house * k, width: 16, height: house * k, fill: "var(--ink)" }); }
-    if (d % 7 === 2) el("text", { x: x + 8, y: 198, "text-anchor": "middle" }).textContent = "Dec " + d;
-    if (total === 144) el("text", { x: x + 8, y: 180 - total * k - 4, "text-anchor": "middle" }).textContent = "144";
+  // The last 30 days, December 2 to 31: bills with an action (total, of which Senate), and bills introduced.
+  const total = [41,82,7,0,0,12,51,131,121,53,1,0,39,80,144,94,28,5,12,66,84,4,17,0,0,0,23,0,103,0];
+  const senate = [17,37,0,0,0,12,18,59,49,26,0,0,10,27,64,42,26,5,12,19,11,0,0,0,0,0,1,0,49,0];
+  const intro = [29,59,15,0,0,9,45,70,104,49,0,0,36,71,120,87,26,5,11,36,0,0,13,0,0,0,1,0,0,0];
+  const house = total.map((n, i) => n - senate[i]);
+  const path = (v, w, h, max) => v.map((n, i) => (i ? "L" : "M") + (i * w / (v.length - 1)).toFixed(1) + " " + (h - n / max * h).toFixed(1)).join(" ");
+  const flat = "M0 16 L100 16";
+  for (const sp of document.querySelectorAll(".spark")) {
+    const v = { moved: total, intro }[sp.dataset.k], p = document.createElementNS(NS, "path");
+    p.setAttribute("d", v ? path(v, 100, 22, Math.max(...v)).replace(/ (\d)/g, " $1") : flat); sp.appendChild(p);
   }
+  const chart = document.getElementById("days"), el = (n, a) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); chart.appendChild(e); return e; };
+  for (const [y, label] of [[170, "0"], [100, "40"], [30, "80"]]) { el("line", { x1: 24, x2: 596, y1: y, y2: y }); el("text", { x: 18, y: y + 3, "text-anchor": "end" }).textContent = label; }
+  const g = document.createElementNS(NS, "g"); g.setAttribute("transform", "translate(24 30)"); chart.appendChild(g);
+  for (const [v, c] of [[senate, "var(--half)"], [house, "var(--ink)"]]) { const p = document.createElementNS(NS, "path"); p.setAttribute("d", path(v, 572, 140, 80)); p.setAttribute("stroke", c); g.appendChild(p); }
+  for (let d = 2; d <= 30; d += 7) el("text", { x: 24 + (d - 2) * 572 / 29, y: 190, "text-anchor": "middle" }).textContent = "Dec " + d;
   // Seats in half circles, filled from the left: Democrats, independents, Republicans.
   function seats(id, rows, groups) {
     const total = groups.reduce((n, g) => n + g[0], 0), radii = [];
