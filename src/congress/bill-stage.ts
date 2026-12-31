@@ -320,7 +320,10 @@ function stageBeforeVote(
  * A joint resolution that proposes a constitutional amendment. Titles vary: "Proposing an
  * amendment", "proposing amendments", "Proposing a balanced budget amendment".
  */
-function isConstitutionalAmendment({ type, title }: StageInput): boolean {
+export function isConstitutionalAmendment(
+  type: BillType,
+  title: string,
+): boolean {
   return (
     (type === "hjres" || type === "sjres") &&
     /\bproposing (\S+ ){0,4}amendments? to the constitution\b/i.test(title)
@@ -335,7 +338,7 @@ function isConstitutionalAmendment({ type, title }: StageInput): boolean {
  */
 export function deriveStage(input: StageInput): BillStage | null {
   const { type } = input;
-  const isAmendment = isConstitutionalAmendment(input);
+  const isAmendment = isConstitutionalAmendment(type, input.title);
   const isSimple = type === "hres" || type === "sres";
   const isConcurrent = type === "hconres" || type === "sconres";
   const canBecomeLaw = !isAmendment && !isSimple && !isConcurrent;

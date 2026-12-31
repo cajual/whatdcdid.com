@@ -151,3 +151,7 @@ Added `page-frame.md`: how the themes switch, the reasons for the party colours 
 ## [2026-12-31] update | Component tests, and themes without light-dark()
 
 The page frame page now says why the dark colours are written twice, what the Congress switch keeps, and how a navigation link is marked. The conventions page describes the new `components` test project.
+
+## [2026-12-31] create | Words and figures on pages
+
+Added `page-words.md` along with the functions that write the labels, dates, seats, stage tracker, and the sentence about a bill: the wording rules and the reasons behind them.

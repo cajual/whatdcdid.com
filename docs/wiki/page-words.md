@@ -1,0 +1,32 @@
+# Words and figures on pages
+
+The text the site writes about a bill or a member comes from pure functions, so a page only lays it out. `src/lib/format.ts` has the names, addresses, dates, titles, and seats. `src/lib/stages.ts` has the stage labels, the steps of the stage tracker, and the one sentence about what happened to a bill.
+
+## What a page calls a stage
+
+A page gets a `DisplayStage` from `displayStage` and never reads `bills.stage` itself. The stored stage cannot tell apart a bill waiting for its detail and a bill whose actions settle nothing, because it is null for both. It also says `introduced` for a reserved number, although nothing was introduced.
+
+## Wording rules
+
+These apply to every label and sentence, on top of the [writing guide](../writing-guide.md).
+
+- Say what the record shows and no more, with no adjectives of judgement and the same construction for both chambers.
+- The chambers pass a bill or a joint resolution. They agree to a concurrent or simple resolution. `stageLabel` does not know the type, so a concurrent resolution one chamber agreed to has the label "Passed the House", while its sentence says "agreed to".
+- A bill "became law". It was not "enacted".
+- Write "the president", in lower case and without a name.
+- A bill "failed a vote". It was not "voted down" or "voted against", because some votes in the House need two-thirds and can fail with a majority in favour.
+- When the Congress ends first, say so. Do not say the bill was killed or failed. For a joint resolution, the sentence says that the two chambers had not passed the same version. "Before it became law" would be wrong for a constitutional amendment, which never becomes a law, and the sentence does not know the title.
+- After both chambers pass a constitutional amendment, it "goes to the states". The stage comes from the two votes, and we have no record of the sending, so the site does not say that it was sent.
+- The sentence carries no date. A bill's row holds only the date of its latest action, which is often another event: the latest action of H.R. 139 is the Senate receiving it, weeks after the House passed it.
+
+## The stage tracker
+
+The current step is the last one the record shows the bill reached, not the one it is waiting for. A bill the House passed is therefore at "House", with "Senate" still to come.
+
+"Committee" is a step only while the stage is `introduced` or `in-committee`. Some measures are voted on without going to a committee, as many Senate resolutions are, and a later stage does not say whether this one went. A tick beside "Committee" could be false.
+
+There is no tracker when the stage does not say how far the bill got (`died`) or is not one a measure of that type can have.
+
+## Seats
+
+Congress.gov gives a House member no district when the state has one seat, and gives none to the five Delegates and the Resident Commissioner. We checked this on 2026-12-31 against all 557 stored members of the 119th Congress; no district is 0. `seat` adds "at large" for a state and gives only the name for a place that is not a state, where the member's title already says that they are a Delegate.
