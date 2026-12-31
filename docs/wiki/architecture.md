@@ -19,7 +19,9 @@ Two limits keep one run from going on too long. A source that stops at either on
 - **Requests:** a source's `requestBudget` is the most Congress.gov requests it may send in one run. A source that does not set one cannot send any. `members` has 500, which is fewer than the 557 members listed on 2026-12-30, so filling an empty database takes two runs.
 - **Time:** `ctx.deadline` is 20 minutes after the command started, and every source gets the same one. Railway skips a scheduled run while the previous one is still going, so the limit leaves ten minutes for the work in progress to finish. A source has to compare the deadline with `ctx.clock()` itself, because nothing stops it from outside. `members` checks before each detail, but not while it reads the lists.
 
-`members` succeeds only if its lists arrive whole and every detail it requests is valid. One failed request, even a timeout, fails the run and rolls back the details fetched before it, and the next run starts again from the last commit.
+`members` also stops, and still succeeds, when a request for a detail fails in a way that may be gone by the next run: a timeout, a lost connection, a 429, or a 5xx. Otherwise one timeout would throw away up to 497 fetched details. Any other failed detail, such as a 404 or a response that does not match its schema, fails the run and rolls it back. So does any failure while reading the lists, which means that an outage of the API still shows as failed runs.
+
+The run's `summary` says why `members` stopped: `stoppedBy` is `budget`, `deadline`, or `api-error`, and null when no member was left waiting for a detail. The next run asks for the same members in the same order, so a member whose detail always failed with a 5xx would hold up everyone after it while the runs still succeeded. The sign would be `api-error` in run after run.
 
 The first run of `members` against the live API, on 2026-12-30, sent 500 requests in 68 seconds.
 
@@ -52,7 +54,7 @@ A missing or invalid `DATABASE_URL` does not stop the server from starting, beca
 5. Upsert by natural key, because a record can be fetched twice.
 6. For the Congress.gov API, set `requestBudget` and use the client in `ctx.congress` with the schemas in `src/congress/schemas.ts`, instead of calling `ctx.fetch` yourself. [Congress.gov API](integration-congress-api.md) describes both. If the source makes many requests, stop when `ctx.congress.remaining` runs out or `ctx.clock()` reaches `ctx.deadline`.
 7. Throw when a response is not what you expect. The run then fails and none of its data reaches a page.
-8. Return the counts to keep in the run's `summary`, such as `{ bills: 12 }`.
+8. Return what to keep in the run's `summary`: counts such as `{ bills: 12 }`, and a short reason if the source stopped early.
 9. Add the source to the list in `src/ingest/registry.ts`, after `members` if its rows refer to members.
 
 ## Migrations and a running ingest

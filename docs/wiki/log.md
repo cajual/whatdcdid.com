@@ -79,3 +79,7 @@ Added to the data model page what a second conference report does, when a House 
 ## [2026-12-30] update | Members source
 
 Added to the architecture page the limits on a run's requests and time, and how the `members` source behaves at each, along with the source itself. The ingest command now needs `CONGRESS_API_KEY`. The data model and Congress.gov API pages no longer say that nothing fills the member tables or calls the client.
+
+## [2026-12-30] update | Members source stops at a passing API failure
+
+Changed on the architecture page what `members` does when a request for a detail times out or gets a 429 or a 5xx: it keeps what it fetched and succeeds, where it used to fail. Added `stoppedBy`, the field of the run's summary that says why a run stopped.

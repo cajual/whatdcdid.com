@@ -3,7 +3,7 @@ import type { Db } from "../db/client";
 
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
-export type RunSummary = Record<string, number>;
+export type RunSummary = Record<string, number | string | null>;
 
 export interface SourceContext {
   /** Every write the source makes goes through this, so a failure rolls all of them back. */

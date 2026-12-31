@@ -1,4 +1,5 @@
 import { asc, eq, sql } from "drizzle-orm";
+import { CongressApiError } from "../../congress/client";
 import { congressStarted, coveredCongresses } from "../../congress/congresses";
 import {
   type MemberDetail,
@@ -105,10 +106,29 @@ export const members: Source = {
       .orderBy(asc(membersTable.bioguideId));
 
     let fetched = 0;
+    // Why details were left for the next run, or null if none were.
+    let stoppedBy: "budget" | "deadline" | "api-error" | null = null;
     for (const { bioguideId, listUpdateDate } of outdated) {
-      // The next run fetches whatever is left.
-      if (client.remaining === 0 || clock() >= deadline) break;
-      const detail = await client.get(`/member/${bioguideId}`, memberDetail);
+      if (client.remaining === 0) {
+        stoppedBy = "budget";
+        break;
+      }
+      if (clock() >= deadline) {
+        stoppedBy = "deadline";
+        break;
+      }
+      let detail: MemberDetail;
+      try {
+        detail = await client.get(`/member/${bioguideId}`, memberDetail);
+      } catch (error) {
+        // One timeout must not roll back the details already stored. The lists still fail
+        // the run when the API is down, so an outage shows as failed runs.
+        if (error instanceof CongressApiError && error.isTransient) {
+          stoppedBy = "api-error";
+          break;
+        }
+        throw error;
+      }
       await storeDetail(tx, bioguideId, listUpdateDate, detail);
       fetched += 1;
     }
@@ -117,6 +137,7 @@ export const members: Source = {
       listed: listed.size,
       fetched,
       requests: budget - client.remaining,
+      stoppedBy,
     };
   },
 };
