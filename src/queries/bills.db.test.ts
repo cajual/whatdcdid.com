@@ -18,7 +18,13 @@ import {
 } from "../db/schema";
 import { type DisplayStage, displayStage } from "../lib/stages";
 import { displayStageSql } from "./bill-rows";
-import { getBill, listBills, loadCounts, stageCounts } from "./bills";
+import {
+  billsListPage,
+  getBill,
+  listBills,
+  loadCounts,
+  stageCounts,
+} from "./bills";
 
 // test/db/setup.ts has already checked that this is set and names a test database.
 const { db, close } = createDb(process.env.TEST_DATABASE_URL ?? "");
@@ -786,4 +792,118 @@ describe("loadCounts", () => {
       awaitingUpdate: 1,
     });
   });
+});
+
+describe("a list limited to dates", () => {
+  const window = {
+    event: "passed",
+    from: "2026-11-16",
+    to: "2026-12-15",
+  } as const;
+
+  test("keeps the other filters, the chart, and the pages together", async () => {
+    const passed = { milestonesVersion: 1, passedHouseOn: "2026-11-16" };
+    for (let number = 1; number <= 51; number += 1) {
+      await addBill(db, "hr", number, { ...passed, stage: "passed-house" });
+    }
+    await addBill(db, "hr", 52, { ...passed, stage: "law" });
+    await addBill(db, "s", 1, { ...passed, stage: "passed-house" });
+    await addBill(db, "hr", 53, { passedHouseOn: "2026-11-15" });
+    await addBill(db, "hr", 54, listedOnly);
+
+    const list = { congress: 119, type: "hr", window } as const;
+    const page = await billsListPage(db, {
+      ...list,
+      stage: "passed-house",
+      page: 2,
+    });
+    expect(page.bills).toMatchObject({ total: 51, page: 2, pages: 2 });
+    expect(page.bills.items).toHaveLength(1);
+    // Each bar is the total of the list its link opens.
+    expect(page.chartCounts).toEqual([
+      { stage: "law", count: 1, awaitingUpdate: 0 },
+      { stage: "passed-house", count: 51, awaitingUpdate: 0 },
+    ]);
+    // The bills without dates are at other stages, so this list would not hold them.
+    expect(page.undated).toBe(0);
+  });
+
+  test.each([
+    ["every type", {}, 3],
+    ["House bills", { type: "hr" }, 2],
+    ["Senate bills", { type: "s" }, 1],
+    ["a type with none waiting", { type: "sres" }, 0],
+    ["a stage that no unloaded bill is at", { type: "hr", stage: "law" }, 0],
+    ["the bills that are not loaded", { stage: "not-loaded" }, 2],
+  ] as const)(
+    "counts the bills without dates that the other filters allow: %s",
+    async (_, filters, expected) => {
+      // Loaded before the site stored these dates.
+      await addBill(db, "hr", 1, { stage: "in-committee" });
+      await addBill(db, "hr", 2, listedOnly);
+      await addBill(db, "s", 3, listedOnly);
+      await addBill(db, "sres", 4, { milestonesVersion: 1 });
+      await addBill(db, "sres", 5, { ...listedOnly, congress: 120 });
+      const { undated } = await billsListPage(db, {
+        congress: 119,
+        ...filters,
+        window,
+        page: 1,
+      });
+      expect(undated).toBe(expected);
+    },
+  );
+
+  test("dates filled by older rules are left out and counted as without dates", async () => {
+    const passed = {
+      passedHouseOn: "2026-12-01",
+      stage: "passed-house",
+    } as const;
+    await addBill(db, "hr", 1, { ...passed, milestonesVersion: 0 });
+    await addBill(db, "hr", 2, { ...passed, milestonesVersion: 1 });
+    const { bills, undated } = await billsListPage(db, {
+      congress: 119,
+      window: { ...window, event: "passed" },
+      page: 1,
+    });
+    expect(bills.items.map(({ number }) => number)).toEqual([2]);
+    expect(undated).toBe(1);
+  });
+
+  test("a list by action leaves out only the bills that are not loaded", async () => {
+    await addBill(db, "hr", 1, {
+      latestActionDate: "2026-12-20",
+      actionDays: ["2026-12-01", "2026-12-20"],
+    });
+    await addBill(db, "hr", 2, listedOnly);
+    await addBill(db, "s", 1, listedOnly);
+    const { bills, undated } = await billsListPage(db, {
+      congress: 119,
+      type: "hr",
+      window: { ...window, event: "moved" },
+      page: 1,
+    });
+    expect(bills.items.map(({ number }) => number)).toEqual([1]);
+    expect(undated).toBe(1);
+  });
+
+  test("does not call any bill undated when it goes by a date that every bill has", async () => {
+    await addBill(db, "hr", 1, listedOnly);
+    const { undated } = await billsListPage(db, {
+      congress: 119,
+      window: { ...window, event: "introduced" },
+      page: 1,
+    });
+    expect(undated).toBe(0);
+  });
+
+  test.each([{ event: "nonsense" }, { from: "2026-02-30" }, { to: "\u0000" }])(
+    "is empty for %j",
+    async (wrong) => {
+      await addBill(db, "hr", 1, { passedHouseOn: "2026-12-01" });
+      const list = { congress: 119, window: { ...window, ...wrong } as never };
+      expect((await listBills(db, { ...list, page: 1 })).total).toBe(0);
+      expect(await stageCounts(db, list)).toEqual([]);
+    },
+  );
 });

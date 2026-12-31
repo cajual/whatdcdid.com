@@ -331,3 +331,19 @@ Data model says what each of the five new dates means, when one is null although
 ## [2026-12-31] fix | What the review of the milestone dates found
 
 Data model says that a law has a date whenever an action carries one, how the dates and the stage can differ on failed votes, and what to do about the dates after a rollback. Architecture says which locks a batch of milestone dates holds and why it skips a bill that is being written.
+
+## [2026-12-31] update | The home page as the front page for all three branches
+
+The page about the home page is new: the last 30 days in eight cards and a chart, the trackers, a column for each branch, and the seats, with the reasons for what differs from the mockup. The bills list has a section on its dates, and Queries says where the meaning of each event is written. The methodology page, the members pages, the page on the frame, the table of footer sources in Architecture, and the conventions on the test data follow the change.
+
+## [2026-12-31] update | Corrections from the review of the home page
+
+The home page's page says which count each loading note uses, why only the number of laws is green, and how long the note on a new Congress stays. The bills list's page says which bills the sentence on missing dates counts.
+
+## [2026-12-31] fix | Bills with an action are counted from their stored actions
+
+The first card of the home page went by each bill's latest action, so its count for the 30 days before was too low. The home page's page gives the new rule, which bills the card leaves out, and what a second passage does to the other cards. The bills list's page says why a row can show a date after the range, and Queries has the measurements for the new index.
+
+## [2026-12-31] fix | Dates from older rules are not counted
+
+The page on the home page says that the cards and the bills list count only dates filled by the current version of the rules.

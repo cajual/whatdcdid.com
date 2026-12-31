@@ -50,6 +50,13 @@
       "when": 1798730418574,
       "tag": "0006_bill_milestones",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798735213485,
+      "tag": "0007_bill_actions_date_index",
+      "breakpoints": true
     }
   ]
 }

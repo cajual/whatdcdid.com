@@ -1,18 +1,10 @@
 ---
 import NotBuilt from "../components/NotBuilt.astro";
 import Base from "../layouts/Base.astro";
+import { notBuilt } from "../lib/not-built";
 import { SITE_NAME } from "../lib/site";
 ---
 
 <Base title={`President | ${SITE_NAME}`} lastUpdated={undefined} sources={[]}>
-  <NotBuilt
-    level={1}
-    title="President"
-    holds={[
-      "Executive orders",
-      "Bills signed and vetoed",
-      "Travel",
-      "Meetings with foreign leaders",
-    ]}
-  />
+  <NotBuilt level={1} title="President" holds={notBuilt.president} />
 </Base>

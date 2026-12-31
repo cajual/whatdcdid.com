@@ -101,6 +101,30 @@ export function formatDate(date: string): string {
   return dateFormat.format(new Date(date));
 }
 
+const shortDateFormat = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  timeZone: "UTC",
+});
+
+/** A stored YYYY-MM-DD as "Jul 4", for the axis of a chart. */
+export function formatShortDate(date: string): string {
+  return shortDateFormat.format(new Date(date));
+}
+
+/** Two stored days as "December 2 to 31, 2026", naming a month or a year twice only if it changes. */
+export function formatDateRange(from: string, to: string): string {
+  if (from.slice(0, 4) !== to.slice(0, 4)) {
+    return `${formatDate(from)} to ${formatDate(to)}`;
+  }
+  const [start = ""] = formatDate(from).split(",");
+  const end =
+    from.slice(0, 7) === to.slice(0, 7)
+      ? formatDate(to).replace(/^\S+ /, "")
+      : formatDate(to);
+  return `${start} to ${end}`;
+}
+
 /** What a member is called. In the House the stored member type is already the title. */
 export function memberTitle(chamber: Chamber, memberType: string): string {
   return chamber === "senate" ? "Senator" : memberType;

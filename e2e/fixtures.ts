@@ -5,13 +5,18 @@ import type {
   BillDetail,
   BillSummaryItem,
 } from "../src/congress/schemas";
-import type { memberParties, members, memberTerms } from "../src/db/schema";
+import type {
+  Chamber,
+  memberParties,
+  members,
+  memberTerms,
+} from "../src/db/schema";
 
 // What the seed loads that is not in the recorded responses, written by hand with real names
 // and IDs. What is made up has a title that says it is test data, and so has the member who
 // sponsors it. Its number is far above any the chamber reaches, so that no real bill gets
-// invented facts: from 9001 for resolutions and from 90001 for House bills, of which the 119th
-// Congress has more than 11,000. `seed.ts` puts it in the database together with the recorded
+// invented facts: from 9001 for resolutions and from 90001 for bills, of which the House alone has
+// introduced more than 11,000 in the 119th Congress. `seed.ts` puts it in the database together with the recorded
 // responses.
 
 /** The time on the server's clock during the browser tests, inside the 119th Congress. */
@@ -682,3 +687,110 @@ export const madeUpBills: { detail: BillDetail; actions: BillActionItem[] }[] =
       ],
     };
   });
+
+/** What happens to a made-up bill, with the Library of Congress's code for it. */
+const events = {
+  passedHouse: ["8000", "Passed the House in the test data."],
+  passedSenate: [
+    "17000",
+    "Passed the Senate without amendment in the test data.",
+  ],
+  failedHouse: ["9000", "Failed in the House in the test data."],
+  failedSenate: ["18000", "Failed in the Senate in the test data."],
+  signed: ["36000", "Became law in the test data."],
+  // An action that settles no stage.
+  debated: [null, "Debated in the test data."],
+} as const;
+
+/** A bill that does not exist, introduced on a day and with its events oldest first. */
+function windowBill(
+  chamber: Chamber,
+  number: number,
+  introducedDate: string,
+  happened: [keyof typeof events, string][] = [],
+): { detail: BillDetail; actions: BillActionItem[] } {
+  const actions = [
+    [introducedDate, "Intro-H", "Introduced in the test data."] as const,
+    ...happened.map(([event, date]) => [date, ...events[event]] as const),
+  ].map(([actionDate, actionCode, text]) => ({
+    actionDate,
+    actionTime: null,
+    text,
+    type: null,
+    actionCode,
+    sourceSystemCode: 9,
+    sourceSystemName: "Library of Congress",
+    recordedVotes: [],
+  }));
+  const latest = actions.at(-1);
+  if (!latest) throw new Error("no action");
+  const type = chamber === "house" ? "hr" : "s";
+  return {
+    detail: {
+      congress: 119,
+      type,
+      number,
+      title: `A ${chamber === "house" ? "House" : "Senate"} bill of late 2026 that exists only in the test data, number ${number}.`,
+      originChamber: chamber,
+      introducedDate,
+      latestActionDate: latest.actionDate,
+      latestActionText: latest.text,
+      updateDate: `${latest.actionDate}T00:00:00Z`,
+      sponsorBioguideId: null,
+      policyArea: null,
+      laws: happened.some(([event]) => event === "signed")
+        ? [{ type: "Public Law", number: `119-${number}` }]
+        : [],
+      sourceUrl: `https://www.congress.gov/bill/119th-congress/${chamber}-bill/${number}`,
+      actionCount: actions.length,
+      cosponsorCount: 0,
+      summaryCount: 0,
+    },
+    // The API gives the newest first.
+    actions: actions.toReversed(),
+  };
+}
+
+/**
+ * Fourteen bills that do not exist, for the last 30 days on the home page. At `e2eNow` those are
+ * November 16 to December 15, 2026, and the 30 days before start on October 17.
+ */
+export const windowBills = [
+  // Introduced on the first and the last day of the window.
+  windowBill("house", 90101, "2026-11-16"),
+  windowBill("senate", 90101, "2026-12-15"),
+  windowBill("house", 90102, "2026-12-10"),
+  windowBill("senate", 90102, "2026-12-10"),
+  windowBill("house", 90103, "2026-09-10", [["passedHouse", "2026-12-10"]]),
+  windowBill("senate", 90103, "2026-09-10", [["passedSenate", "2026-12-03"]]),
+  // Passed both chambers and became law in the window.
+  windowBill("house", 90104, "2026-08-01", [
+    ["passedHouse", "2026-11-20"],
+    // Two actions on one day.
+    ["debated", "2026-12-02"],
+    ["passedSenate", "2026-12-02"],
+    ["signed", "2026-12-10"],
+  ]),
+  // Passed both chambers before both windows, and became law in this one.
+  windowBill("senate", 90104, "2026-08-01", [
+    ["passedSenate", "2026-09-01"],
+    ["passedHouse", "2026-09-15"],
+    ["signed", "2026-11-30"],
+  ]),
+  // An action in the 30 days before, and a later one in the window.
+  windowBill("house", 90105, "2026-08-01", [
+    ["debated", "2026-11-02"],
+    ["failedHouse", "2026-12-09"],
+  ]),
+  windowBill("senate", 90105, "2026-08-01", [["failedSenate", "2026-12-03"]]),
+  // In the 30 days before, on their last and their first day among others.
+  windowBill("house", 90106, "2026-08-01", [["failedHouse", "2026-11-15"]]),
+  windowBill("senate", 90106, "2026-10-17"),
+  windowBill("senate", 90107, "2026-08-01", [
+    ["passedSenate", "2026-10-20"],
+    ["passedHouse", "2026-11-10"],
+    ["signed", "2026-11-12"],
+  ]),
+  // The day before both.
+  windowBill("house", 90107, "2026-10-16"),
+];

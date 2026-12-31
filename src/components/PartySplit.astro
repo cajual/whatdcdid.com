@@ -1,37 +1,26 @@
 ---
-/** `party` is what a member of it is called, or null for members whose party is not known. */
-type Props = { counts: { party: string | null; count: number }[] };
+import {
+  type PartyCount,
+  partiesInNameOrder,
+  partyClass,
+  partyLabel,
+} from "../lib/parties";
 
-// By name, so that the order says nothing about the counts. Those with no known party last.
-const counts = Astro.props.counts.toSorted((a, b) => {
-  if (a.party === null || b.party === null) {
-    return Number(a.party === null) - Number(b.party === null);
-  }
-  return a.party.localeCompare(b.party, "en-US");
-});
+type Props = { counts: PartyCount[] };
+
+const counts = partiesInNameOrder(Astro.props.counts);
 const total = counts.reduce((sum, { count }) => sum + count, 0);
-
-// Classes and not `style` attributes, which the Content-Security-Policy forbids.
-const partyClasses: Record<string, string> = {
-  Democrat: "democrat",
-  Republican: "republican",
-};
-
-function label(party: string | null, count: number): string {
-  if (party === null) return `${count} whose party is not known`;
-  return `${count} ${party}${count === 1 ? "" : "s"}`;
-}
 ---
 
 {
   total > 0 && (
     <ul role="list">
       {counts.map(({ party, count }) => (
-        <li class={partyClasses[party ?? ""]}>
+        <li class={partyClass(party)}>
           <span class="letter" aria-hidden="true">
             {party?.charAt(0) ?? "–"}
           </span>
-          <span>{label(party, count)}</span>
+          <span>{count} {partyLabel({ party, count })}</span>
           <svg aria-hidden="true">
             <rect width={`${(100 * count) / total}%`} height="100%" />
           </svg>

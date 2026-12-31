@@ -1,0 +1,114 @@
+---
+import { emptyListSentence } from "../lib/congress-param";
+import { formatCount, formatDateRange } from "../lib/format";
+import {
+  type CardKey,
+  cardListPath,
+  cardWords,
+  congressEdgeSentence,
+  headline,
+  milestoneSentences,
+  windowLabel,
+} from "../lib/home";
+import type { DayWindow } from "../queries/bills";
+import type { HomeCard, MilestoneLoading } from "../queries/home";
+import ActivityCards from "./ActivityCards.astro";
+import DayChart from "./DayChart.astro";
+
+// The centre of the home page: the last 30 days in Congress, with the page's heading.
+
+type Props = {
+  congress: number;
+  now: Date;
+  show: CardKey;
+  /** Whether the page's address names the Congress, which its links then keep. */
+  named?: boolean;
+  /** Whether the site has any bill of the Congress. */
+  hasBills: boolean;
+  window: DayWindow;
+  cards: HomeCard[];
+  loading: MilestoneLoading;
+};
+
+const { congress, now, show, named, hasBills, window, cards, loading } =
+  Astro.props;
+const card = cards.find(({ key }) => key === show);
+if (!card) throw new Error(`no card ${show}`);
+const edge = congressEdgeSentence(congress, now, window);
+---
+
+<section id="activity">
+  <h1>
+    <span class="kicker">
+      {windowLabel(congress, now)} · {formatDateRange(window.from, window.to)}
+    </span>{" "}
+    {hasBills && <><em class={show === "law" ? "law" : undefined}>{formatCount(card.total)}</em> {headline(show, card.total)}</>}
+  </h1>
+  {
+    hasBills ? (
+      <>
+        {edge && <p class="edge">{edge}</p>}
+        <ActivityCards cards={cards} selected={show} congress={named ? congress : undefined} />
+        <DayChart card={card} window={window} />
+        <p class="list">
+          <a class="button" href={cardListPath(congress, show, window)}>List the bills in this chart</a>
+        </p>
+        <p class="note">
+          {cardWords[show].rule} <a href="/methodology#counts">How this is counted</a>
+        </p>
+        {milestoneSentences(loading).map((sentence) => <p class="note">{sentence}</p>)}
+      </>
+    ) : (
+      <p class="edge">{emptyListSentence(congress, now)}</p>
+    )
+  }
+</section>
+
+<style>
+  section {
+    container-type: inline-size;
+    margin-top: 0;
+  }
+
+  /* Sized by the column, so that the longest of the headings fits on one line where it can. */
+  h1 {
+    margin-bottom: 0.6rem;
+    font-size: clamp(2.1rem, 8cqi, 5rem);
+    line-height: 1;
+    text-align: center;
+  }
+
+  .kicker {
+    display: block;
+    margin-bottom: 0.5rem;
+    color: var(--muted);
+    font: 700 0.95rem / 1.5 var(--head);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  em {
+    font-style: normal;
+  }
+
+  /* Green means a law on this page, so no other number has it. */
+  .law {
+    color: var(--law);
+  }
+
+  .edge,
+  .list {
+    text-align: center;
+  }
+
+  .list {
+    margin-block: var(--space-3);
+  }
+
+  .note {
+    margin-bottom: var(--space-1);
+    color: var(--muted);
+    font-size: var(--text-xs);
+    text-align: center;
+  }
+</style>

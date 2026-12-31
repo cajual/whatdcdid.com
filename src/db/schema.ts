@@ -212,7 +212,11 @@ export const billActions = pgTable(
       .notNull()
       .default([]),
   },
-  (table) => [primaryKey({ columns: [table.billId, table.position] })],
+  (table) => [
+    primaryKey({ columns: [table.billId, table.position] }),
+    // For counting the bills with an action on each day of a window, on the home page.
+    index("bill_actions_date_bill_idx").on(table.actionDate, table.billId),
+  ],
 );
 
 export const billCosponsors = pgTable(

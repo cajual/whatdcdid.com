@@ -39,11 +39,17 @@ A member's ID must match the pattern the ingest requires, `memberIdPattern`, and
 
 Every bill a query returns carries `displayStage`, worked out by the function of that name in `src/lib/stages.ts`. Counting and filtering need the same rule in SQL, which is `displayStageSql` in `bill-rows.ts`. A database test stores a bill for every combination of the columns the rule reads and fails if the two disagree, so a change to one has to be made in the other.
 
-The filter `became-law` covers both `law` and `veto-overridden`.
+The filter `became-law` covers both `law` and `veto-overridden`, and `passed-one-chamber` covers `passed-house` and `passed-senate`.
+
+## Events by day
+
+`eventDays` in `bills.ts` says which columns hold the day of each event the home page counts, and which chamber it belongs to. The exception is `moved`, which goes by the days in `bill_actions`, because a bill can have an action on many days. `happenedIn` turns an event and two dates into a condition. `listBills`, `stageCounts`, and the totals in `homePage` all use it, so a card and its list cannot disagree. Change what an event means only there. A date that Postgres could not read, such as 30 February, matches nothing.
 
 ## Order
 
-Every list has a complete order, so a bill cannot appear on two pages or on none because of a tie. Bills go by the date of the latest action, newest first, then by type and number. `listSponsored` covers several Congresses, so it puts the newer Congress first before comparing type and number. A reserved number has no latest action. It comes last in a list and is left out of `recentActivity`.
+Every list has a complete order, so a bill cannot appear on two pages or on none because of a tie. Bills go by the date of the latest action, newest first, then by type and number. `listSponsored` covers several Congresses, so it puts the newer Congress first before comparing type and number. A reserved number has no latest action. It comes last in a list.
+
+The two short lists on the home page go by the day of the event that put the bill at its stage, newest first, then by type and number.
 
 ## Counts
 
@@ -59,7 +65,6 @@ We ran `explain analyze` on 2026-12-31 against a local database with 21,060 bill
 | Index | Serves | Before | After |
 | --- | --- | --- | --- |
 | `bills_congress_latest_action_idx` | `listBills`, first page | 5.8 ms | 0.01 ms |
-| `bills_congress_latest_action_idx` | `recentActivity` | 3.7 ms | 0.01 ms |
 | `bills_sponsor_bioguide_id_idx` | `listSponsored` | 0.8 ms | 0.03 ms |
 | `bill_cosponsors_bioguide_id_idx` | The cosponsored count in `getMember` | 0.75 ms | 0.03 ms |
 
@@ -76,7 +81,9 @@ Some queries still read the whole table. We measured these the same day, after t
 | `stageCounts` | Sequential scan and hash aggregate | 2.9 ms |
 | `stageCounts` for House bills | Sequential scan and hash aggregate | 2.1 ms |
 
-Each is fast enough without an index of its own. `bill_cosponsors` had 14,928 rows when we measured, with the detail of 2,911 bills stored, and will grow as the rest load. The times of the search queries are on [the page about search](search.md#speed).
+Each is fast enough without an index of its own. `homePage` took about 37 ms on the same database on 2026-12-31, the usual time of twelve calls, with the first at 54 ms. It reads the whole `bills` table several times. `bill_cosponsors` had 14,928 rows when we measured, with the detail of 2,911 bills stored, and will grow as the rest load. The times of the search queries are on [the page about search](search.md#speed).
+
+**Actions by day.** `bill_actions_date_bill_idx`, on the date and then the bill, serves the `moved` card and its list. That database had no action within the 60 days, so we also measured with 21,000 made-up bills and 168,000 actions, 13,088 of them in the window. Every query on a range of days read those actions by this index: 6.6 ms for the totals, 9.0 ms for the days, and 3.4 ms for the list's total. The first page of the list took 0.06 ms with the list's own index and the primary key of `bill_actions`. `homePage` took about 45 ms. The condition is `id in (select …)` and not a correlated `exists`, so that the totals read each window's actions once and not once for every bill.
 
 ## Open questions
 

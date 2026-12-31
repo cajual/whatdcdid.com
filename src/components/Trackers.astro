@@ -1,0 +1,162 @@
+---
+import { updateWaitingSentence } from "../lib/bills-list";
+import { formatCount, ordinal } from "../lib/format";
+import {
+  stillPassed,
+  trackers,
+  trackersLoading,
+  trackersNotBuilt,
+} from "../lib/home";
+import { type StageCount, stagesOf } from "../queries/bills";
+
+type Props = {
+  congress: number;
+  /** Every bill of the Congress by stage. */
+  counts: StageCount[];
+};
+
+const { congress, counts } = Astro.props;
+// Without a bill there is nothing to count, and a zero would look like a record of none.
+const shown = counts.length > 0 ? trackers(congress, counts) : [];
+const loading = trackersLoading(congress, counts);
+const updates = updateWaitingSentence(
+  undefined,
+  counts.filter(({ stage }) =>
+    shown.some((tracker) => stagesOf(tracker.stage).includes(stage)),
+  ),
+);
+const kept = stillPassed(congress, counts);
+---
+
+<section>
+  <h2>Trackers</h2>
+  <ul role="list" aria-label="Trackers">
+    {
+      shown.map(({ kind, label, detail, count, href }) => (
+        <li>
+          <a class={kind} href={href}>
+            <b>{formatCount(count)}</b>{" "}
+            <span class="label">{label}</span>{" "}
+            <small>{detail}</small>
+          </a>
+        </li>
+      ))
+    }
+    {
+      trackersNotBuilt.map(({ kind, label, counts }) => (
+        <li>
+          <div class={kind}>
+            <span class="label">{label}</span>{" "}
+            <small>Not built yet. {counts}.</small>
+          </div>
+        </li>
+      ))
+    }
+  </ul>
+  {
+    shown.length > 0 && (
+      <p class="note">
+        {shown.map(({ label }) => `“${label}”`).join(" and ")} cover the {ordinal(congress)} Congress{loading && (
+          <>, without <a href={loading.href}>{loading.text}</a></>
+        )}.
+      </p>
+    )
+  }
+  {updates && <p class="note">{updates}</p>}
+  {
+    kept.length > 0 && (
+      <p class="note">
+        Bills with an update waiting keep their stage until the update is loaded, so{" "}
+        {kept.map(({ text, href }, index) => (
+          <>{index > 0 && " and "}<a href={href}>{text}</a></>
+        ))}.
+      </p>
+    )
+  }
+</section>
+
+<style>
+  section {
+    margin-top: 0;
+  }
+
+  ul {
+    display: grid;
+    gap: 0.75rem;
+    padding: 0;
+    list-style: none;
+  }
+
+  li a,
+  div {
+    display: grid;
+    align-items: center;
+    padding: 0.8rem 1rem;
+    border: 1px solid var(--rule);
+    border-left: 6px solid var(--mark, var(--ink));
+    border-radius: 8px;
+    background: var(--surface);
+    text-decoration: none;
+  }
+
+  li a {
+    grid-template-columns: auto 1fr;
+    gap: 0 0.9rem;
+  }
+
+  li a:hover {
+    border-color: var(--mark, var(--ink));
+  }
+
+  .law {
+    --mark: var(--law);
+  }
+
+  .half {
+    --mark: var(--half);
+  }
+
+  .president {
+    --mark: var(--t2);
+  }
+
+  .courts {
+    --mark: var(--t1);
+  }
+
+  .agencies {
+    --mark: var(--t3);
+  }
+
+  b {
+    grid-row: span 2;
+    min-width: 3.6rem;
+    font: 700 2.4rem / 1 var(--head);
+  }
+
+  .label {
+    align-self: end;
+    font: 700 1rem / 1.4 var(--head);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  a .label {
+    text-decoration-line: underline;
+    text-decoration-color: var(--brand);
+    text-underline-offset: 0.2em;
+  }
+
+  small {
+    align-self: start;
+    color: var(--muted);
+    font-size: 0.82rem;
+    line-height: 1.4;
+  }
+
+  .note {
+    margin-bottom: var(--space-1);
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+</style>

@@ -102,7 +102,8 @@ A page names exactly the sources whose data it shows. One source too many makes 
 
 | Page | Sources |
 | --- | --- |
-| Home, bills list | `bills` |
+| Home | `bills`, and `members` for the seats |
+| Bills list | `bills` |
 | Members list | `members` |
 | Bill | `bills`, and `members` for the sponsor and the cosponsors |
 | Member | `members`, and `bills` for the bills sponsored and cosponsored |

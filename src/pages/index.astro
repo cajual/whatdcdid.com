@@ -1,29 +1,231 @@
 ---
+import BranchHeading from "../components/BranchHeading.astro";
+import CongressColumn from "../components/CongressColumn.astro";
 import CongressSwitch from "../components/CongressSwitch.astro";
-import HomeFeed from "../components/HomeFeed.astro";
-import Sources from "../components/Sources.astro";
+import HomeActivity from "../components/HomeActivity.astro";
+import NotBuilt from "../components/NotBuilt.astro";
+import SeatCharts from "../components/SeatCharts.astro";
+import Trackers from "../components/Trackers.astro";
 import { db } from "../db/instance";
 import Base from "../layouts/Base.astro";
 import { congressFromParam } from "../lib/congress-param";
-import { ordinal } from "../lib/format";
+import { parseShow } from "../lib/home";
+import { membersPath } from "../lib/members";
+import { notBuilt } from "../lib/not-built";
 import { now } from "../lib/now";
 import { SITE_NAME } from "../lib/site";
 import { homePage } from "../queries/home";
 
-// What the figures and the list show is in docs/wiki/home-page.md.
+// What each part shows, and why the order in the markup is not the one on a wide screen, is in
+// docs/wiki/home-page.md.
 
 const time = now();
-const congress = congressFromParam(
-  Astro.url.searchParams.get("congress"),
-  time,
-);
-const { counts, activity, updated } = await homePage(db, congress);
+const { searchParams } = Astro.url;
+const congress = congressFromParam(searchParams.get("congress"), time);
+const show = parseShow(searchParams.get("show") ?? undefined);
+const { window, cards, counts, laws, halfway, loading, members, lastUpdated } =
+  await homePage(db, { congress, now: time });
+const hasBills = counts.length > 0;
+
+const newHere = [
+  {
+    label: "How this works",
+    href: "/methodology",
+    detail: "Where the facts come from, and what each number counts.",
+  },
+  {
+    label: "Bills",
+    href: "/bills",
+    detail: "Every bill and resolution, and how far it got.",
+  },
+  {
+    label: "Members",
+    href: "/members",
+    detail: "Who is in the House and the Senate.",
+  },
+  {
+    label: "Search",
+    href: "/search",
+    detail: "Find a bill or a member by name or number.",
+  },
+];
 ---
 
-<Base title={SITE_NAME} lastUpdated={updated} sources={["Congress.gov"]}>
-  <h1>What the {ordinal(congress)} Congress did</h1>
-  <p>{SITE_NAME} shows what happens to bills and resolutions in the U.S. Congress, as recorded on Congress.gov.</p>
+<Base title={SITE_NAME} lastUpdated={lastUpdated} sources={["Congress.gov"]}>
   <CongressSwitch current={congress} now={time} />
-  <HomeFeed congress={congress} now={time} counts={counts} activity={activity} />
-  <Sources items={[{ label: "Congress.gov", href: "https://www.congress.gov/" }]} />
+  <div class="lede">
+    <HomeActivity
+      congress={congress}
+      now={time}
+      show={show}
+      named={searchParams.has("congress")}
+      hasBills={hasBills}
+      window={window}
+      cards={cards}
+      loading={loading}
+    />
+    <section class="headlines">
+      <h2>Top headlines</h2>
+      <NotBuilt holds={notBuilt.headlines} />
+    </section>
+    <Trackers congress={congress} counts={counts} />
+  </div>
+
+  <div class="row branches">
+    <CongressColumn congress={congress} now={time} hasBills={hasBills} laws={laws} halfway={halfway} />
+    <section>
+      <BranchHeading
+        kind="president"
+        name="President"
+        does="carries them out"
+        link={{ label: "President page", href: "/president" }}
+      />
+      <NotBuilt holds={notBuilt.president} />
+    </section>
+    <section>
+      <BranchHeading
+        kind="courts"
+        name="Courts"
+        does="decide what they mean"
+        link={{ label: "Courts page", href: "/courts" }}
+      />
+      <NotBuilt holds={notBuilt.courts} />
+    </section>
+  </div>
+
+  <div class="row below">
+    <div>
+      <section>
+        <div class="head">
+          <h2>Agencies</h2>
+          <a class="button" href="/agencies">Agencies page</a>
+        </div>
+        <NotBuilt holds={notBuilt.agencies} />
+      </section>
+      <section>
+        <div class="head">
+          <h2>New here?</h2>
+        </div>
+        <ul role="list" aria-label="New here?">
+          {newHere.map(({ label, href, detail }) => (
+            <li>
+              <a class="card" href={href}>
+                <b>{label}</b>{" "}
+                <span>{detail}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
+    <section>
+      <div class="head">
+        <h2>Who is in Congress</h2>
+        <a class="button" href={membersPath({ congress })}>All members</a>
+      </div>
+      <SeatCharts congress={congress} now={time} {...members} />
+    </section>
+  </div>
 </Base>
+
+<style>
+  .lede,
+  .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2.5rem 2rem;
+  }
+
+  .row {
+    margin-top: var(--space-5);
+    padding-top: 1.5rem;
+    border-top: 3px solid var(--ink);
+  }
+
+  .row section,
+  .headlines {
+    margin-top: 0;
+  }
+
+  .below section + section {
+    margin-top: var(--space-5);
+  }
+
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .head h2 {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font-size: clamp(1.6rem, 1.2rem + 1vw, 2.2rem);
+    letter-spacing: normal;
+    line-height: 1.1;
+  }
+
+  .row ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr));
+    gap: 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .row li a {
+    display: block;
+    height: 100%;
+    border-top: 5px solid var(--brand);
+    text-decoration: none;
+  }
+
+  .row li a:hover {
+    border-color: var(--ink);
+  }
+
+  .row li b {
+    display: block;
+    font: 700 1.3rem / 1.3 var(--head);
+    text-decoration: underline;
+    text-decoration-color: var(--brand);
+    text-underline-offset: 0.2em;
+  }
+
+  .row li span {
+    color: var(--muted);
+    font-size: var(--text-sm);
+  }
+
+  @media (min-width: 48rem) {
+    .branches {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  @media (min-width: 62rem) {
+    .lede {
+      grid-template-columns: 17rem minmax(0, 1fr) 17rem;
+    }
+
+    /* The centre comes first in the markup, for its heading and for a phone. */
+    .headlines {
+      grid-row: 1;
+      grid-column: 1;
+    }
+
+    .lede > :global(#activity) {
+      grid-row: 1;
+      grid-column: 2;
+    }
+
+    .below {
+      grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    }
+  }
+</style>

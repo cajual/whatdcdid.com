@@ -1,50 +1,259 @@
-import { type StageCount, type StageFilter, stagesOf } from "../queries/bills";
-import { billsPath, loadingSentence, stageFilterLabel } from "./bills-list";
-import { formatCount } from "./format";
+import {
+  congressEnded,
+  congressStartYear,
+  startedCongresses,
+} from "../congress/congresses";
+import {
+  type BillEvent,
+  billEvents,
+  type DayWindow,
+  type StageCount,
+  type StageFilter,
+  stagesOf,
+} from "../queries/bills";
+import type { HomeCard, HomeDay, MilestoneLoading } from "../queries/home";
+import { billsPath, stageFilterLabel } from "./bills-list";
+import { formatCount, formatDate, formatDateRange, ordinal } from "./format";
 
-// The figures of the home page. See docs/wiki/home-page.md.
+// The addresses and the words of the home page. See docs/wiki/home-page.md.
+
+export type CardKey = BillEvent;
+
+/** The card that `?show=` names, or the first one for a value that names none. */
+export function parseShow(value: string | undefined): CardKey {
+  return billEvents.find((key) => key === value) ?? "moved";
+}
+
+/** Shows a card, and keeps the reader at the cards. `congress` only when the address had one. */
+export function showPath(show: CardKey, congress?: number): string {
+  const params = new URLSearchParams({ show });
+  if (congress !== undefined) params.set("congress", String(congress));
+  return `/?${params}#activity`;
+}
+
+/** The bills list with exactly the bills that a card counts. */
+export function cardListPath(
+  congress: number,
+  key: CardKey,
+  window: DayWindow,
+): string {
+  return `${billsPath({ congress, window: { event: key, ...window } })}#list`;
+}
+
+type CardWords = {
+  label: string;
+  /** What follows the count in the page's heading. */
+  headline: string;
+  house: string;
+  senate: string;
+  /** What one bill counts as. */
+  rule: string;
+};
+
+const byOrigin = { house: "House bills", senate: "Senate bills" };
+
+export const cardWords: Record<CardKey, CardWords> = {
+  moved: {
+    label: "Bills with an action",
+    headline: "moved",
+    ...byOrigin,
+    rule: "A bill or resolution counts once in the total, and in the chart on each day it had an action.",
+  },
+  introduced: {
+    label: "Introduced",
+    headline: "introduced",
+    ...byOrigin,
+    rule: "Each bill or resolution counts once, on the day it was introduced.",
+  },
+  passed: {
+    label: "Passed a chamber",
+    headline: "passed a chamber",
+    house: "Passed the House",
+    senate: "Passed the Senate",
+    rule: "A bill or resolution that passed both chambers counts once in the total and is in both lines.",
+  },
+  law: {
+    label: "Became law",
+    headline: "became law",
+    ...byOrigin,
+    rule: "Each bill counts once, on the day it became law.",
+  },
+  failed: {
+    label: "Failed a vote",
+    headline: "failed a vote",
+    house: "Failed a House vote",
+    senate: "Failed a Senate vote",
+    rule: "A bill or resolution that failed in both chambers counts once in the total and is in both lines.",
+  },
+};
+
+/** The cards that need roll-call votes, which the site does not have. */
+export const cardsNotBuilt = [
+  "Roll-call votes",
+  "Members voting",
+  "Days in session",
+];
+
+/** What follows the count in the page's heading, such as "bills moved". */
+export function headline(key: CardKey, total: number): string {
+  return `${total === 1 ? "bill" : "bills"} ${cardWords[key].headline}`;
+}
+
+/** What the window is called. It names the Congress once a reader can choose between two. */
+export function windowLabel(congress: number, now: Date): string {
+  return startedCongresses(now).length > 1
+    ? `Last 30 days in the ${ordinal(congress)} Congress`
+    : "Last 30 days in Congress";
+}
+
+/**
+ * When the Congress ended, or when it began if it did not exist on all of the 30 days before the
+ * window, with which the cards compare. Null for a Congress between the two.
+ */
+export function congressEdgeSentence(
+  congress: number,
+  now: Date,
+  { from }: DayWindow,
+): string | null {
+  const name = `The ${ordinal(congress)} Congress`;
+  if (congressEnded(congress, now)) {
+    return `${name} ended on January 3, ${congressStartYear(congress + 1)}.`;
+  }
+  const year = congressStartYear(congress);
+  // The days of the Congress before the window, and with them how many of the 30 it existed on.
+  const existed = (Date.parse(from) - Date.UTC(year, 0, 3)) / 86_400_000;
+  if (existed >= 30) return null;
+  return `${name} began on January 3, ${year}. The cards compare these 30 days with the 30 days before them, and the Congress existed on ${existed > 0 ? existed : "none"} of those.`;
+}
+
+const sumOf = ({ house, senate }: HomeDay) => house + senate;
+
+/** The large chart in words. */
+export function chartDescription(
+  { key, days }: Pick<HomeCard, "key" | "days">,
+  { from, to }: DayWindow,
+): string {
+  const { label, house, senate } = cardWords[key];
+  const start = `Line chart of “${label}” by day, from ${formatDateRange(from, to)}, with one line for “${house}” and one for “${senate}”.`;
+  const most = Math.max(...days.map(sumOf));
+  if (most === 0) return `${start} Both lines are at zero on every day.`;
+  const busiest = days.filter((day) => sumOf(day) === most);
+  // The newest of several, which the sentence then does not call the only one.
+  const day = busiest.at(-1);
+  if (!day) throw new Error("no day has the largest count");
+  return `${start} ${busiest.length === 1 ? "The busiest day was" : "One of the busiest days was"} ${formatDate(day.date)}: ${house} ${formatCount(day.house)}, ${senate} ${formatCount(day.senate)}.`;
+}
+
+/** What the cards that need a bill's detail leave out, and what they may have out of date. */
+export function milestoneSentences({
+  notLoaded,
+  undated,
+  awaitingUpdate,
+}: MilestoneLoading): string[] {
+  const dated = "“Passed a chamber”, “Became law”, and “Failed a vote”";
+  const cards = `“${cardWords.moved.label}”, ${dated}`;
+  const bills = (count: number, kind = "") =>
+    `${formatCount(count)} ${kind}${count === 1 ? "bill" : "bills"}`;
+  const sentences = [];
+  if (notLoaded > 0) {
+    sentences.push(`${cards} leave out ${bills(notLoaded)} still loading.`);
+  }
+  // Their actions are stored, so the first card counts them.
+  if (undated > 0) {
+    sentences.push(
+      `${dated} leave out ${bills(undated, "loaded ")} whose dates are not filled in yet.`,
+    );
+  }
+  if (awaitingUpdate > 0) {
+    sentences.push(
+      `For ${bills(awaitingUpdate)} with an update waiting, ${notLoaded > 0 ? "these four cards" : cards} go by the last full load.`,
+    );
+  }
+  return sentences;
+}
 
 type Counts = Pick<StageCount, "stage" | "count">[];
 
-const everyBill = "Bills and resolutions";
-
 /**
  * Whether the ingest has closed the Congress. It does so in its first run after the end, and
- * until then no bill is unfinished. Afterwards a bill that one chamber had passed is, so a
- * figure for "Passed the House" would show nearly none.
+ * until then no bill is unfinished. Afterwards a bill that one chamber had passed is, so
+ * "Halfway there" would count nearly none.
  */
 export function isClosed(counts: Counts): boolean {
   return counts.some(({ stage, count }) => stage === "died" && count > 0);
 }
 
-const figureStages = (counts: Counts): StageFilter[] =>
-  isClosed(counts)
-    ? ["became-law", "died"]
-    : ["became-law", "passed-house", "passed-senate"];
-
 const sum = (counts: Counts) =>
   counts.reduce((total, { count }) => total + count, 0);
 
-/** Each figure is the total of the list at its `href`, which filters by the same stages. */
-export function homeFigures(
-  congress: number,
-  counts: Counts,
-): { label: string; count: number; href: string }[] {
+export interface Tracker {
+  kind: "law" | "half" | "unfinished";
+  label: string;
+  detail: string;
+  /** Which bills it counts. */
+  stage: StageFilter;
+  count: number;
+  href: string;
+}
+
+/** Each count is the total of the list at its `href`, which filters by the same stages. */
+export function trackers(congress: number, counts: Counts): Tracker[] {
+  const tracker = (
+    kind: Tracker["kind"],
+    label: string,
+    detail: string,
+    stage: StageFilter,
+  ) => ({
+    kind,
+    label,
+    detail,
+    stage,
+    count: sum(
+      counts.filter((counted) => stagesOf(stage).includes(counted.stage)),
+    ),
+    href: `${billsPath({ congress, stage })}#list`,
+  });
   return [
-    {
-      label: everyBill,
-      count: sum(counts),
-      href: `${billsPath({ congress })}#list`,
-    },
-    ...figureStages(counts).map((stage) => ({
-      label: stageFilterLabel(stage),
-      count: sum(
-        counts.filter((counted) => stagesOf(stage).includes(counted.stage)),
-      ),
-      href: `${billsPath({ congress, stage })}#list`,
-    })),
+    tracker(
+      "law",
+      "New laws",
+      "Became law, including over a veto",
+      "became-law",
+    ),
+    isClosed(counts)
+      ? tracker(
+          "unfinished",
+          "Unfinished when it ended",
+          `Left when the ${ordinal(congress)} Congress ended`,
+          "died",
+        )
+      : tracker(
+          "half",
+          "Halfway there",
+          "Passed one chamber, waiting on the other",
+          "passed-one-chamber",
+        ),
   ];
 }
+
+/** The trackers that count what the site does not have. */
+export const trackersNotBuilt = [
+  {
+    kind: "president",
+    label: "Executive orders",
+    counts: "Orders signed this term",
+  },
+  {
+    kind: "courts",
+    label: "Supreme Court rulings",
+    counts: "Cases decided this term",
+  },
+  {
+    kind: "agencies",
+    label: "Top jobs unfilled",
+    counts: "Posts vacant or held by an acting official",
+  },
+];
 
 /**
  * The bills of a closed Congress that are still at a "Passed" stage. The ingest passes over a
@@ -54,6 +263,7 @@ export function stillPassed(
   congress: number,
   counts: Counts,
 ): { text: string; href: string }[] {
+  if (!isClosed(counts)) return [];
   return (["passed-house", "passed-senate"] as const).flatMap((stage) => {
     const count = sum(counts.filter((counted) => counted.stage === stage));
     if (count === 0) return [];
@@ -64,19 +274,15 @@ export function stillPassed(
   });
 }
 
-/**
- * The sentence of the bills list on how many bills are loaded, with an ending that says which
- * figures leave out the others. Null when all of them are loaded.
- */
-export function figuresLoadingSentence(
+/** How many bills the trackers leave out because they are not loaded, or null when none is. */
+export function trackersLoading(
   congress: number,
   counts: Counts,
-): { loaded: string; waiting: string; leftOut: string } | null {
-  const sentence = loadingSentence({ congress }, counts);
-  if (!sentence) return null;
+): { text: string; href: string } | null {
   const waiting = sum(counts.filter(({ stage }) => stage === "not-loaded"));
+  if (waiting === 0) return null;
   return {
-    ...sentence,
-    leftOut: `, so “${everyBill}” is the only figure that counts ${waiting === 1 ? "it" : "them"}.`,
+    text: `${formatCount(waiting)} ${waiting === 1 ? "bill" : "bills"} still loading`,
+    href: `${billsPath({ congress, stage: "not-loaded" })}#list`,
   };
 }

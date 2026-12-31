@@ -180,7 +180,7 @@ test("links in figures and charts are underlined without a hover", async ({
   page,
 }) => {
   for (const [path, labels] of [
-    ["/", ".figures .label"],
+    ["/", "main a .label"],
     ["/bills", ".card a .label"],
   ] as const) {
     await page.goto(path);

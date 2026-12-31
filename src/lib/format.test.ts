@@ -8,6 +8,8 @@ import {
   congressGovUrl,
   formatCount,
   formatDate,
+  formatDateRange,
+  formatShortDate,
   memberTitle,
   ordinal,
   partyLetter,
@@ -163,4 +165,16 @@ test("a count has commas between the thousands", () => {
     "1,000",
     "21,060",
   ]);
+});
+
+test.each([
+  ["2026-12-02", "2026-12-31", "December 2 to 31, 2026"],
+  ["2026-11-16", "2026-12-15", "November 16 to December 15, 2026"],
+  ["2026-12-05", "2027-01-03", "December 5, 2026 to January 3, 2027"],
+])("%s to %s is a range that repeats nothing", (from, to, expected) => {
+  expect(formatDateRange(from, to)).toBe(expected);
+});
+
+test("a day on a chart's axis is short", () => {
+  expect(formatShortDate("2026-12-02")).toBe("Dec 2");
 });

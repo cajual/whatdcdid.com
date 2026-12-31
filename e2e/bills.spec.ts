@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
-// The seed has 73 bills in the 119th Congress, 62 of them made up and in committee.
+// The seed has 87 bills in the 119th Congress. 62 are made up and in committee, and the 14 with
+// the newest actions are those of the last 30 days on the home page and of the days before.
 
 const rows = (page: Page) =>
   page
@@ -37,12 +38,27 @@ test("the list shows bills by their newest action, with a reserved number last",
     page.getByRole("navigation", { name: "Choose a Congress" }),
   ).toHaveCount(0);
   await expect(
-    page.getByText("73 bills and resolutions in the 119th Congress."),
+    page.getByText("87 bills and resolutions in the 119th Congress."),
   ).toBeVisible();
 
   await expect(rows(page)).toHaveCount(50);
   const labels = await rows(page).getByRole("link").allTextContents();
-  expect(labels.slice(0, 12)).toEqual([
+  // The rows after these are made-up bills in committee, in order of their dates.
+  expect(labels.slice(0, 26)).toEqual([
+    "S. 90101",
+    "H.R. 90102",
+    "H.R. 90103",
+    "H.R. 90104",
+    "S. 90102",
+    "H.R. 90105",
+    "S. 90103",
+    "S. 90105",
+    "S. 90104",
+    "H.R. 90101",
+    "H.R. 90106",
+    "S. 90107",
+    "S. 90106",
+    "H.R. 90107",
     "H.R. 139",
     "H.R. 647",
     "H.R. 1",
@@ -56,12 +72,12 @@ test("the list shows bills by their newest action, with a reserved number last",
     "H.Con.Res. 9006",
     "H.R. 90028",
   ]);
-  await expect(rows(page).nth(2)).toHaveText(
+  await expect(rows(page).nth(16)).toHaveText(
     /^\s*H\.R\. 1\s+An act to provide for reconciliation pursuant to title II of H\. Con\. Res\. 14\.\s+Became law\s+Latest action: July 4, 2025\s*$/,
   );
 
   await page.goto("/bills?page=2");
-  await expect(rows(page)).toHaveCount(23);
+  await expect(rows(page)).toHaveCount(37);
   // A reserved number has no action, so its row has no date.
   await expect(rows(page).last()).toContainText("H.R. 16");
   await expect(rows(page).last()).toContainText("No actions recorded");
@@ -133,29 +149,32 @@ test("the chart counts every bill once, and says how many are loaded", async ({
 }) => {
   await page.goto("/bills");
   await expect(bars(page)).toHaveText([
-    /^\s*Introduced\s+2\s*$/,
+    /^\s*Introduced\s+8\s*$/,
     /^\s*In committee\s+62\s*$/,
-    /^\s*Passed the House\s+2\s*$/,
-    /^\s*Became law\s+1\s*$/,
+    /^\s*Passed the House\s+3\s*$/,
+    /^\s*Passed the Senate\s+1\s*$/,
+    /^\s*Failed a House vote\s+2\s*$/,
+    /^\s*Failed a Senate vote\s+1\s*$/,
+    /^\s*Became law\s+4\s*$/,
     /^\s*Agreed to\s+1\s*$/,
     /^\s*No stage determined\s+2\s*$/,
     /^\s*No actions recorded\s+2\s*$/,
   ]);
   // The chart leaves out the one bill whose detail is not loaded.
-  expect(await chartTotal(page)).toBe(72);
+  expect(await chartTotal(page)).toBe(86);
   const loading =
-    "This site has loaded the details of 72 of the 73 bills and resolutions in the 119th Congress so far, and 1 is still waiting to be loaded.";
+    "This site has loaded the details of 86 of the 87 bills and resolutions in the 119th Congress so far, and 1 is still waiting to be loaded.";
   await expect(page.getByText(loading)).toBeVisible();
 
   // With a type, the chart and the sentence both cover that type.
   await page.goto("/bills?type=hr");
   await expect(
-    page.getByText("65 House bills in the 119th Congress."),
+    page.getByText("72 House bills in the 119th Congress."),
   ).toBeVisible();
-  expect(await chartTotal(page)).toBe(64);
+  expect(await chartTotal(page)).toBe(71);
   await expect(
     page.getByText(
-      "This site has loaded the details of 64 of the 65 House bills in the 119th Congress so far, and 1 is still waiting to be loaded.",
+      "This site has loaded the details of 71 of the 72 House bills in the 119th Congress so far, and 1 is still waiting to be loaded.",
     ),
   ).toBeVisible();
 
@@ -183,14 +202,16 @@ test("a bar filters the list, and keeps the type and the other bars", async ({
   await expect(page).toHaveURL(
     "/bills?congress=119&stage=passed-house&type=hr#list",
   );
-  await expect(rows(page)).toHaveCount(1);
-  await expect(rows(page)).toContainText("H.R. 139");
+  await expect(rows(page).getByRole("link")).toHaveText([
+    "H.R. 90103",
+    "H.R. 139",
+  ]);
   await expect(
     page.getByText(
-      "1 House bill in the 119th Congress listed as “Passed the House”.",
+      "2 House bills in the 119th Congress listed as “Passed the House”.",
     ),
   ).toBeVisible();
-  expect(await chartTotal(page)).toBe(64);
+  expect(await chartTotal(page)).toBe(71);
   await expect(bars(page).locator("[aria-current=true]")).toHaveText(
     /Passed the House/,
   );
@@ -231,8 +252,12 @@ test("a link to every bill that became law shows its filter in the form", async 
     page.getByRole("option", { name: "Became law, including over a veto" }),
   ).toHaveCount(0);
   await page.goto("/bills?stage=became-law");
-  await expect(rows(page)).toHaveCount(1);
-  await expect(rows(page)).toContainText("H.R. 1");
+  await expect(rows(page).getByRole("link")).toHaveText([
+    "H.R. 90104",
+    "S. 90104",
+    "S. 90107",
+    "H.R. 1",
+  ]);
   await expect(chosen(page, "Stage")).toHaveText(
     "Became law, including over a veto",
   );
@@ -307,9 +332,9 @@ for (const query of [
       "119th Congress",
     );
     await expect(
-      page.getByText("73 bills and resolutions in the 119th Congress."),
+      page.getByText("87 bills and resolutions in the 119th Congress."),
     ).toBeVisible();
-    await expect(rows(page).first()).toContainText("H.R. 139");
+    await expect(rows(page).first()).toContainText("S. 90101");
     await expect(chosen(page, "Stage")).toHaveText("All stages");
     await expect(chosen(page, "Type")).toHaveText("All types");
   });
@@ -387,5 +412,109 @@ for (const [query, inChart, inList] of [
     if (inChart)
       await expect(all.first()).toContainText(updateWaiting(inChart));
     if (inList) await expect(list).toHaveText(updateWaiting(inList));
+  });
+}
+
+const windowQuery = "event=introduced&from=2026-11-16&to=2026-12-15";
+
+test("a list limited to dates says so, and keeps them with the other filters", async ({
+  page,
+}) => {
+  await page.goto(`/bills?congress=119&${windowQuery}`);
+  const sentence =
+    "This list is limited to bills and resolutions introduced from November 16 to December 15, 2026.";
+  await expect(page.getByText(sentence)).toBeVisible();
+  await expect(rows(page)).toHaveCount(4);
+  await expect(
+    page.getByText(
+      "4 bills and resolutions in the 119th Congress within the dates of this list.",
+    ),
+  ).toBeVisible();
+  // The chart has only the bills of these dates.
+  expect(await chartTotal(page)).toBe(4);
+
+  await page
+    .getByRole("combobox", { name: "Type" })
+    .selectOption({ label: "Senate bills (S.)" });
+  await page.getByRole("button", { name: "Apply filters" }).click();
+  await expect(page).toHaveURL(
+    `/bills?congress=119&${windowQuery}&stage=&type=s#list`,
+  );
+  await expect(rows(page).getByRole("link")).toHaveText([
+    "S. 90101",
+    "S. 90102",
+  ]);
+
+  await page.getByRole("link", { name: /^Introduced/ }).click();
+  await expect(rows(page)).toHaveCount(2);
+  await expect(page.getByText(sentence)).toBeVisible();
+
+  await page.getByRole("link", { name: "Show all dates" }).click();
+  await expect(page).toHaveURL(
+    "/bills?congress=119&stage=introduced&type=s#list",
+  );
+  await expect(rows(page)).toHaveCount(3);
+  await expect(page.getByText("This list is limited")).toHaveCount(0);
+});
+
+test("the pages of a list limited to dates keep the dates", async ({
+  page,
+}) => {
+  const dates = "event=introduced&from=2025-02-01&to=2025-02-28";
+  await page.goto(`/bills?${dates}`);
+  await expect(rows(page)).toHaveCount(50);
+  await page.locator("[rel=next]").click();
+  await expect(page).toHaveURL(`/bills?congress=119&${dates}&page=2#list`);
+  await expect(rows(page)).toHaveCount(11);
+});
+
+test("a list by action has a bill that has moved again since", async ({
+  page,
+}) => {
+  // H.R. 90105 also had an action in December, which its row shows.
+  await page.goto("/bills?event=moved&from=2026-10-17&to=2026-11-15");
+  await expect(rows(page).getByRole("link")).toHaveText([
+    "H.R. 90105",
+    "H.R. 90106",
+    "S. 90107",
+    "S. 90106",
+  ]);
+  await expect(rows(page).first()).toContainText("December 9, 2026");
+  await expect(page.locator("#list")).toContainText(
+    "bills and resolutions that had an action from October 17 to November 15, 2026.",
+  );
+  await expect(page.locator("#list")).toContainText("1 bill is left out");
+});
+
+test("a list by a date that only loaded bills have says how many it leaves out", async ({
+  page,
+}) => {
+  const address = "/bills?event=law&from=2026-11-16&to=2026-12-15";
+  const list = page.locator("#list");
+  const sentence =
+    "1 bill is left out of this list, because its dates are not loaded yet.";
+  await page.goto(address);
+  await expect(rows(page)).toHaveCount(2);
+  await expect(list).toContainText(sentence);
+
+  // The bill is H.R. 647, which a list of Senate bills would never hold.
+  await page.goto(`${address}&type=hr`);
+  await expect(list).toContainText(sentence);
+  await page.goto(`${address}&type=s`);
+  await expect(rows(page)).toHaveCount(1);
+  await expect(list).not.toContainText("left out");
+});
+
+for (const query of [
+  "event=law&from=2026-02-30&to=2026-12-15",
+  "event=nonsense&from=2026-11-16&to=2026-12-15",
+  "from=2026-11-16&to=2026-12-15",
+]) {
+  test(`?${query} limits the list to no dates`, async ({ page }) => {
+    const response = await page.goto(`/bills?${query}`);
+    expect(response?.status()).toBe(200);
+    await expect(
+      page.getByText("87 bills and resolutions in the 119th Congress."),
+    ).toBeVisible();
   });
 }
