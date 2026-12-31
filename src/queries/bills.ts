@@ -1,4 +1,5 @@
 import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
+import { coveredCongresses } from "../congress/congresses";
 import type { Db } from "../db/client";
 import {
   type BillType,
@@ -275,4 +276,18 @@ export function billsListPage(
       updated,
     };
   });
+}
+
+/**
+ * How many bills of the covered Congresses are stored, and how many of those have had their
+ * detail loaded. A bill has no sponsor or cosponsors before that.
+ */
+export async function billsLoaded(
+  db: Db,
+): Promise<{ loaded: number; total: number }> {
+  const [row] = await db
+    .select({ loaded: count(bills.detailVersion), total: count() })
+    .from(bills)
+    .where(inArray(bills.congress, [...coveredCongresses]));
+  return row ?? { loaded: 0, total: 0 };
 }

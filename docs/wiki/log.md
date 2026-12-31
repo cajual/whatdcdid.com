@@ -239,3 +239,7 @@ A bill could read "No actions recorded" beside the date of its latest action, wi
 ## [2026-12-31] fix | One snapshot for each page
 
 The bills list made four calls and the bill page two, so an ingest that committed between them could give one page numbers that disagree. Each page now makes one call that reads everything in one snapshot, and the page on queries says so.
+
+## [2026-12-31] create | The members pages
+
+Added `members-pages.md` along with the list at `/members` and the page of each member. It says who the party figures count, how someone who changed chambers is shown, and what a member's counts of bills cover. The names on the bill page are now links, and the conventions page lists the members added to the browser tests' data.

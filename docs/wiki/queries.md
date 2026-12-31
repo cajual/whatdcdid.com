@@ -47,7 +47,7 @@ Every list has a complete order, so a bill cannot appear on two pages or on none
 - `sponsoredCount` equals the total of `listSponsored`, so it includes reserved numbers, which Congress.gov records with a sponsor.
 - `stageCounts` gives two numbers for each stage: the bills at it, and `awaitingUpdate`, how many of those were loaded and have an update waiting. A bill that was never loaded is not in the second, because it has no stage that could be out of date.
 - `cosponsoredCount` leaves out the bills a member withdrew from.
-- A bill has a sponsor and cosponsors only after its detail is fetched. Until every bill's detail is stored, both counts are too low.
+- A bill has a sponsor and cosponsors only after its detail is fetched. Until every bill's detail is stored, both counts are too low. `billsLoaded` gives how many are stored, for the sentence that says so.
 
 ## Indexes
 

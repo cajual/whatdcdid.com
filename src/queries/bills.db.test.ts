@@ -18,7 +18,7 @@ import {
 } from "../db/schema";
 import { type DisplayStage, displayStage } from "../lib/stages";
 import { displayStageSql } from "./bill-rows";
-import { getBill, listBills, stageCounts } from "./bills";
+import { billsLoaded, getBill, listBills, stageCounts } from "./bills";
 
 // test/db/setup.ts has already checked that this is set and names a test database.
 const { db, close } = createDb(process.env.TEST_DATABASE_URL ?? "");
@@ -736,5 +736,17 @@ describe("stageCounts", () => {
     expect(
       await stageCounts(db, { congress: 119, type: type as never }),
     ).toEqual([]);
+  });
+});
+
+describe("billsLoaded", () => {
+  test("counts the bills of the covered Congresses, and those with their detail", async () => {
+    expect(await billsLoaded(db)).toEqual({ loaded: 0, total: 0 });
+    await addBill(db, "hr", 1);
+    // An update waiting does not undo the load.
+    await addBill(db, "hr", 2, { needsDetail: true, congress: 120 });
+    await addBill(db, "hr", 3, listedOnly);
+    await addBill(db, "hr", 4, { ...listedOnly, congress: 118 });
+    expect(await billsLoaded(db)).toEqual({ loaded: 2, total: 3 });
   });
 });

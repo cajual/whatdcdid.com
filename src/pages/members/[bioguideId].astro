@@ -1,0 +1,31 @@
+---
+import MemberProfile from "../../components/MemberProfile.astro";
+import { db } from "../../db/instance";
+import { lastUpdated } from "../../ingest/freshness";
+import Base from "../../layouts/Base.astro";
+import { now } from "../../lib/now";
+import { pageParam } from "../../lib/page-param";
+import { SITE_NAME } from "../../lib/site";
+import { billsLoaded } from "../../queries/bills";
+import { isMemberId } from "../../queries/bounds";
+import { getMember, listSponsored } from "../../queries/members";
+
+const { bioguideId = "" } = Astro.params;
+const member = isMemberId(bioguideId) && (await getMember(db, bioguideId));
+if (!member) return new Response(null, { status: 404 });
+
+const page = pageParam.parse(Astro.url.searchParams.get("page"));
+const [sponsored, loaded, updated] = await Promise.all([
+  listSponsored(db, bioguideId, page),
+  billsLoaded(db),
+  lastUpdated(db, ["members", "bills"]),
+]);
+---
+
+<Base
+  title={`${member.name} | ${SITE_NAME}`}
+  lastUpdated={updated}
+  sources={["Congress.gov"]}
+>
+  <MemberProfile member={member} sponsored={sponsored} billsLoaded={loaded} now={now()} />
+</Base>

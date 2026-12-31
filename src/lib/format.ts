@@ -177,6 +177,23 @@ const placeNames: Record<string, string> = {
   VI: "U.S. Virgin Islands",
 };
 
+/** What a member can represent, by name. */
+export const places: readonly { code: string; name: string }[] = Object.entries(
+  placeNames,
+)
+  .map(([code, name]) => ({ code, name }))
+  .toSorted((a, b) => a.name.localeCompare(b.name, "en-US"));
+
+export function placeName(stateCode: string): string {
+  return placeNames[stateCode] ?? stateCode;
+}
+
+/** To follow "the". */
+export const chamberNames: Record<Chamber, string> = {
+  house: "House",
+  senate: "Senate",
+};
+
 /**
  * The place a member represents. A House term has no district when the state has one seat,
  * and in every place that is not a state. The name then stands alone, because a missing
@@ -187,7 +204,7 @@ export function seat(
   district: number | null,
   chamber: Chamber,
 ): string {
-  const place = placeNames[stateCode] ?? stateCode;
+  const place = placeName(stateCode);
   return chamber === "senate" || district === null || district < 1
     ? place
     : `${place}, ${ordinal(district)} district`;

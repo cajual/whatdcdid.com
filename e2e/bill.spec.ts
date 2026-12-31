@@ -50,10 +50,8 @@ test("H.R. 1 shows what happened, who sponsored it, and its history", async ({
 
   const sponsor = section(page, "Sponsor");
   await expect(
-    sponsor.getByText("Jodey C. Arrington", { exact: true }),
-  ).toBeVisible();
-  // The members' pages do not exist yet.
-  await expect(sponsor.getByRole("link")).toHaveCount(0);
+    sponsor.getByRole("link", { name: "Jodey C. Arrington", exact: true }),
+  ).toHaveAttribute("href", "/members/A000375");
   await expect(sponsor).toContainText(
     "Representative, Republican, Texas, 19th district",
   );
@@ -143,10 +141,32 @@ test("H.R. 139 shows its cosponsors by party, and the one who withdrew apart", a
   await expect(cosponsors.locator("details li")).toHaveCount(6);
   await expect(cosponsors.getByText(/^Withdrew /)).toHaveCount(1);
   await expect(
-    cosponsors.getByText("Darren Soto", { exact: true }),
+    cosponsors.getByRole("link", { name: "Darren Soto", exact: true }),
   ).toBeVisible();
-  await expect(cosponsors.getByRole("link")).toHaveCount(0);
+  await expect(cosponsors.getByRole("link")).toHaveCount(6);
 });
+
+for (const [role, bill, name, id] of [
+  ["sponsor", "hr/1", "Jodey C. Arrington", "A000375"],
+  ["cosponsor", "hr/139", "Darren Soto", "S001200"],
+  // Has no party record.
+  ["sponsor", "hres/9002", "Test Member", "X009002"],
+] as const) {
+  test(`the ${role} of ${bill} leads to the page of ${name}`, async ({
+    page,
+  }) => {
+    await page.goto(`/bills/119/${bill}`);
+    if (role === "cosponsor")
+      await page.getByText("Names of cosponsors").click();
+    const link = section(page, role === "sponsor" ? "Sponsor" : "Cosponsors");
+    const [response] = await Promise.all([
+      page.waitForResponse((answer) => answer.url().endsWith(`/members/${id}`)),
+      link.getByRole("link", { name, exact: true }).click(),
+    ]);
+    expect(response.status()).toBe(200);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
+  });
+}
 
 test("a bill that was only listed says it is waiting and shows no record it lacks", async ({
   page,

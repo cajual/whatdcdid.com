@@ -135,7 +135,7 @@ const partyCounts = [...parties].map(([party, { length }]) => ({
         <section>
           <h2>Sponsor</h2>
           <p>
-            <MemberName member={bill.sponsor} />
+            <MemberName member={bill.sponsor} link />
           </p>
         </section>
       )
@@ -172,7 +172,7 @@ const partyCounts = [...parties].map(([party, { length }]) => ({
                 <ul class="plain" role="list">
                   {bill.cosponsors.map((cosponsor) => (
                     <li>
-                      <MemberName member={cosponsor} />
+                      <MemberName member={cosponsor} link />
                       {cosponsor.withdrawnDate && (
                         <strong class="withdrew">
                           Withdrew {formatDate(cosponsor.withdrawnDate)}

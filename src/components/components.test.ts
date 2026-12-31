@@ -6,6 +6,8 @@ import BillsListing from "./BillsListing.astro";
 import CongressSwitch from "./CongressSwitch.astro";
 import LastUpdated from "./LastUpdated.astro";
 import MemberName from "./MemberName.astro";
+import MemberProfile from "./MemberProfile.astro";
+import MembersListing from "./MembersListing.astro";
 import Pagination from "./Pagination.astro";
 import PartySplit from "./PartySplit.astro";
 import PendingNote from "./PendingNote.astro";
@@ -406,4 +408,150 @@ test("both ways of becoming law count in the list's update sentence", async () =
   // The chart counts every stage, and the list only its own.
   expect(text).toMatch(/6 of the bills and resolutions counted here have/);
   expect(text).toMatch(/2 of the bills and resolutions counted here have/);
+});
+
+const houseMember = {
+  bioguideId: "X000001",
+  name: "Test One",
+  title: "Representative",
+  chamber: "house",
+  stateCode: "WY",
+  seat: "Wyoming",
+  party: { letter: "D", name: "Democrat" },
+  currentMember: true,
+  serving: true,
+};
+const leftTheHouse = {
+  ...houseMember,
+  bioguideId: "X000002",
+  name: "Test Two",
+  currentMember: false,
+  serving: false,
+};
+// Two records leave the seat open, so nothing says where this member serves.
+const unsettled = {
+  ...houseMember,
+  bioguideId: "X000003",
+  name: "Test Three",
+  title: null,
+  chamber: null,
+  stateCode: null,
+  seat: null,
+  party: null,
+  serving: null,
+};
+
+function renderMembers(now: Date) {
+  const members = [houseMember, leftTheHouse, unsettled];
+  return render(MembersListing, {
+    list: { congress: 119, chamber: "house" },
+    now,
+    members,
+    byChamber: { house: members, senate: [] },
+  });
+}
+
+test("only a member known to have left the seat is marked", async () => {
+  const html = await renderMembers(inThe119th);
+  const list = html.slice(html.indexOf('aria-label="Members"'));
+  expect(stepsIn(list).map(({ text }) => text)).toEqual([
+    "Test One Representative, Democrat, Wyoming",
+    "Test Two Representative, Democrat, Wyoming No longer serving",
+    "Test Three",
+  ]);
+  const text = textOf(html);
+  expect(text).toContain("House 1 member D 1 Democrat People serving");
+  expect(text).toContain(
+    "Senate This site has no record of anyone serving in the Senate now.",
+  );
+});
+
+test("in a Congress that has ended nobody is marked and everyone is counted", async () => {
+  const text = textOf(await renderMembers(inThe120th));
+  expect(text).toContain("House 3 members");
+  expect(text).toContain(
+    "Everyone who served in the House during the 119th Congress",
+  );
+  expect(text).not.toMatch(/no longer|serving/i);
+});
+
+test("a Congress without members gets one sentence, with no figures or filters", async () => {
+  const html = await render(MembersListing, {
+    list: { congress: 120, chamber: "house", state: "WY" },
+    now: inThe120th,
+    members: [],
+    byChamber: { house: [], senate: [] },
+  });
+  expect(textOf(html)).toBe(
+    "The 120th Congress began on January 3, 2027, and this site has no records from it yet.",
+  );
+  expect(html).not.toMatch(/<(form|select|ul|h2|a)\b/);
+});
+
+const profile = {
+  ...houseMember,
+  sourceUrl: "https://bioguide.congress.gov/search/bio/X000001",
+  terms: [
+    {
+      congress: 119,
+      title: "Representative",
+      chamber: "house",
+      stateCode: "WY",
+      seat: "Wyoming",
+      startYear: 2025,
+      endYear: null,
+    },
+  ],
+  partyHistory: [{ letter: "D", name: "Democrat", startYear: 2025 }],
+  sponsoredCount: 0,
+  cosponsoredCount: 1234,
+};
+
+function renderProfile(changes: Record<string, unknown>, now: Date) {
+  return render(MemberProfile, {
+    member: { ...profile, ...changes },
+    sponsored: noBills,
+    billsLoaded: { loaded: 5, total: 5 },
+    now,
+  });
+}
+
+test("a seat from an earlier Congress is dated, and is not called current", async () => {
+  const text = textOf(await renderProfile({}, inThe120th));
+  expect(text).toContain("Wyoming As of the 119th Congress Bills and");
+  expect(text).not.toContain("Serving now");
+
+  const left = await renderProfile({ currentMember: false }, inThe120th);
+  expect(textOf(left)).toContain("As of the 119th Congress No longer serving");
+});
+
+test("a member's page says nothing about serving when the record does not", async () => {
+  const text = textOf(await renderProfile({ currentMember: null }, inThe119th));
+  expect(text).not.toMatch(/serving|As of/i);
+});
+
+test("a member's counts have no loading sentence once every bill is loaded", async () => {
+  const text = textOf(await renderProfile({}, inThe119th));
+  expect(text).toContain("Sponsored 0 Cosponsored 1,234");
+  expect(text).not.toContain("loaded");
+});
+
+test("party entries from one year are not put in an order", async () => {
+  const sameYear =
+    "The record does not say which of the entries from the same year came first.";
+  const [first] = profile.partyHistory;
+  const second = { letter: "R", name: "Republican", startYear: 2025 };
+  const html = await renderProfile(
+    { party: null, partyHistory: [first, second] },
+    inThe119th,
+  );
+  expect(textOf(html)).toContain("Democrat From 2025 Republican From 2025");
+  expect(textOf(html)).toContain(sameYear);
+
+  const later = { ...second, startYear: 2026 };
+  const settled = await renderProfile(
+    { partyHistory: [first, later] },
+    inThe119th,
+  );
+  expect(textOf(settled)).not.toContain(sameYear);
 });

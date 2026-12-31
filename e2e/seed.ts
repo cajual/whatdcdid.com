@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { deriveStage } from "../src/congress/bill-stage";
-import { congressEnded } from "../src/congress/congresses";
+import { congressEnded, coveredCongresses } from "../src/congress/congresses";
 import {
   type BillActionItem,
   type BillCosponsorItem,
@@ -12,6 +12,7 @@ import {
   billDetail,
   billListPage,
   billSummariesPage,
+  memberDetail,
 } from "../src/congress/schemas";
 import type { Db } from "../src/db/client";
 import {
@@ -49,7 +50,9 @@ import {
   hres9005Detail,
   hres9005Summaries,
   hres9007Detail,
+  type MadeUpMember,
   madeUpBills,
+  madeUpMembers,
   recorded,
   type SeedMember,
   seedMembers,
@@ -141,6 +144,9 @@ const listedBills = billListPage
   .parse(recorded("bill-list.119.limit3.json"))
   .items.filter(({ type, number }) => type === "hr" && number === 647);
 
+/** Kevin Hern, who moved from the House to the Senate in 2026. */
+const hern = memberDetail.parse(recorded("member.H001082.json"));
+
 /**
  * Empties the data tables and loads the fixed set of rows the browser tests read. Refuses a
  * database that is not the browser tests' own.
@@ -153,7 +159,9 @@ export async function seedDatabase(db: Db): Promise<void> {
       sql`truncate ${ingestRuns}, ${bills}, ${members} restart identity cascade`,
     );
     // Members first, because bills refer to them.
-    for (const member of seedMembers) await insertMember(tx, member);
+    for (const member of seedMembers) await insertSeedMember(tx, member);
+    await insertHern(tx);
+    for (const member of madeUpMembers) await insertMember(tx, member);
     for (const bill of fetchedBills) await insertFetchedBill(tx, bill);
     await insertListedBills(tx, listedBills);
     await tx.insert(ingestRuns).values(
@@ -167,34 +175,70 @@ export async function seedDatabase(db: Db): Promise<void> {
   });
 }
 
-async function insertMember(tx: Tx, member: SeedMember) {
-  const { party, stateCode, district, ...names } = member;
-  const { bioguideId } = names;
+async function insertMember(tx: Tx, { member, terms, parties }: MadeUpMember) {
+  const { bioguideId } = member;
   const updateDate = "2026-12-01T00:00:00Z";
   await tx.insert(members).values({
-    ...names,
+    ...member,
     sourceUrl: `https://bioguide.congress.gov/search/bio/${bioguideId}`,
     listUpdateDate: updateDate,
-    detailSyncedUpdateDate: updateDate,
-    currentMember: true,
+    // Without a first name, the member was only listed.
+    detailSyncedUpdateDate: member.firstName ? updateDate : null,
   });
-  await tx.insert(memberTerms).values({
-    bioguideId,
-    position: 0,
-    congress: 119,
-    chamber: "house",
-    memberType: "Representative",
-    stateCode,
-    district,
-    startYear: 2025,
+  // Drizzle rejects an insert of no rows.
+  if (terms.length > 0) {
+    await tx
+      .insert(memberTerms)
+      .values(
+        terms.map((term, position) => ({ ...term, bioguideId, position })),
+      );
+  }
+  if (parties.length > 0) {
+    await tx
+      .insert(memberParties)
+      .values(
+        parties.map((party, position) => ({ ...party, bioguideId, position })),
+      );
+  }
+}
+
+async function insertSeedMember(tx: Tx, seedMember: SeedMember) {
+  const { party, stateCode, district, ...names } = seedMember;
+  await insertMember(tx, {
+    member: { ...names, currentMember: true },
+    terms: [
+      {
+        congress: 119,
+        chamber: "house",
+        memberType: "Representative",
+        stateCode,
+        district,
+        startYear: 2025,
+      },
+    ],
+    parties: party
+      ? [
+          {
+            partyAbbreviation: party.letter,
+            partyName: party.letter === "D" ? "Democratic" : "Republican",
+            startYear: party.since,
+          },
+        ]
+      : [],
   });
-  if (!party) return;
-  await tx.insert(memberParties).values({
-    bioguideId,
-    position: 0,
-    partyAbbreviation: party.letter,
-    partyName: party.letter === "D" ? "Democratic" : "Republican",
-    startYear: party.since,
+}
+
+async function insertHern(tx: Tx) {
+  const { terms, parties, ...names } = hern;
+  await insertMember(tx, {
+    member: {
+      ...names,
+      invertedOrderName: `${names.lastName}, ${names.firstName}`,
+    },
+    terms: terms.filter(({ congress }) =>
+      coveredCongresses.some((covered) => covered === congress),
+    ),
+    parties,
   });
 }
 

@@ -4,6 +4,7 @@ export const SITE_NAME = "What DC Did";
 export const navLinks = [
   { label: "Home", href: "/" },
   { label: "Bills", href: "/bills" },
+  { label: "Members", href: "/members" },
 ];
 
 /**
