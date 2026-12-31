@@ -63,8 +63,7 @@ export function createCongressClient(options: {
     }
     remaining -= 1;
 
-    let response: Response | undefined;
-    let text: string;
+    let response: Response;
     try {
       // A redirect is returned as a 3xx and fails below, so the key is never sent on to
       // another host.
@@ -72,23 +71,32 @@ export function createCongressClient(options: {
         headers: { "X-Api-Key": options.apiKey },
         redirect: "manual",
       });
-      text = await response.text();
     } catch (cause) {
-      const status = response?.status ?? null;
-      throw new CongressApiError(
-        status === null
-          ? `${label}: no response`
-          : `${label}: ${status}, but the body did not arrive`,
-        { status, isTransient: true, cause },
-      );
+      throw new CongressApiError(`${label}: no response`, {
+        status: null,
+        isTransient: true,
+        cause,
+      });
     }
 
+    // The status decides before the body is read, so a failure that cannot succeed
+    // next time is never taken for one that might.
     const { status } = response;
     if (!response.ok) {
       throw new CongressApiError(`${label}: ${status}`, {
         status,
         isTransient: status === 429 || status >= 500,
       });
+    }
+
+    let text: string;
+    try {
+      text = await response.text();
+    } catch (cause) {
+      throw new CongressApiError(
+        `${label}: ${status}, but the body did not arrive`,
+        { status, isTransient: true, cause },
+      );
     }
 
     let body: unknown;

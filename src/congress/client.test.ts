@@ -172,6 +172,18 @@ test("a connection lost while the body arrives is transient", async () => {
   });
 });
 
+test("a 403 whose body never arrives is still not transient", async () => {
+  const body = new ReadableStream({
+    start: (controller) => controller.error(new TypeError("terminated")),
+  });
+  const { client } = setUp([new Response(body, { status: 403 })]);
+  expect(await errorFrom(client.get("/bill", anything))).toMatchObject({
+    name: "CongressApiError",
+    status: 403,
+    isTransient: false,
+  });
+});
+
 test("a body that does not match the schema names the path and the field", async () => {
   const { client } = setUp([json({ things: [1], pagination: {} })]);
   const error = await errorFrom(client.get("/bill/119/hr/1", page));
