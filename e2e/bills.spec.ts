@@ -74,6 +74,23 @@ test("a stage in a row has the verb for the bill's type", async ({ page }) => {
   await expect(rows(page)).toContainText("Agreed to by the House");
 });
 
+test("a row qualifies the stage of a loaded bill with an update waiting", async ({
+  page,
+}) => {
+  await page.goto("/bills?type=hres");
+  const row = (label: string) => rows(page).filter({ hasText: label });
+  await expect(row("H.Res. 9003")).toHaveText(
+    /In committee as of the last full load\s+Latest action: April 2, 2025\s*$/,
+  );
+  await expect(row("H.Res. 9001")).toHaveText(
+    /Introduced\s+Latest action: March 11, 2025\s*$/,
+  );
+  // Never loaded, so there is no last full load.
+  await page.goto("/bills?stage=not-loaded");
+  await expect(rows(page)).toContainText("H.R. 647");
+  await expect(rows(page)).not.toContainText("last full load");
+});
+
 test("each row leads to its bill's page", async ({ page }) => {
   for (const address of ["/bills", "/bills?page=2"]) {
     await page.goto(address);
@@ -105,9 +122,9 @@ test("the chart counts every bill once, and says how many are loaded", async ({
     /^\s*Agreed to\s+1\s*$/,
     /^\s*No stage determined\s+1\s*$/,
     /^\s*No actions recorded\s+1\s*$/,
-    /^\s*Waiting to be loaded\s+1\s*$/,
   ]);
-  expect(await chartTotal(page)).toBe(72);
+  // The chart leaves out the one bill whose detail is not loaded.
+  expect(await chartTotal(page)).toBe(71);
   const loading =
     "This site has loaded the details of 71 of the 72 bills and resolutions in the 119th Congress so far, and 1 is still waiting to be loaded.";
   await expect(page.getByText(loading)).toBeVisible();
@@ -117,8 +134,16 @@ test("the chart counts every bill once, and says how many are loaded", async ({
   await expect(
     page.getByText("65 House bills in the 119th Congress."),
   ).toBeVisible();
-  expect(await chartTotal(page)).toBe(65);
+  expect(await chartTotal(page)).toBe(64);
   await expect(page.getByText(loading)).toBeVisible();
+
+  await page
+    .getByRole("link", { name: "1 is still waiting to be loaded" })
+    .click();
+  await expect(page).toHaveURL("/bills?congress=119&stage=not-loaded#list");
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page)).toContainText("H.R. 647");
+  await expect(chosen(page, "Stage")).toHaveText("Waiting to be loaded");
 });
 
 test("a bar filters the list, and keeps the type and the other bars", async ({
@@ -136,7 +161,7 @@ test("a bar filters the list, and keeps the type and the other bars", async ({
       "1 House bill in the 119th Congress listed as “Passed the House”.",
     ),
   ).toBeVisible();
-  expect(await chartTotal(page)).toBe(65);
+  expect(await chartTotal(page)).toBe(64);
   await expect(bars(page).locator("[aria-current=true]")).toHaveText(
     /Passed the House/,
   );

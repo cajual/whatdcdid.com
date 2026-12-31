@@ -38,8 +38,13 @@ test("the newest actions of one Congress, without reserved numbers", async () =>
       latestActionDate: "2025-06-05",
       latestActionText: null,
       displayStage: "in-committee",
+      pending: false,
     },
-    expect.objectContaining({ number: 4, displayStage: "not-loaded" }),
+    expect.objectContaining({
+      number: 4,
+      displayStage: "not-loaded",
+      pending: true,
+    }),
     expect.objectContaining({
       number: 2,
       latestActionText: "Referred to a committee.",

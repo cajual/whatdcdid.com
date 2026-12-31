@@ -219,3 +219,7 @@ Dropping a tag from a summary can change what it says, as when the cells of a ta
 ## [2026-12-31] create | The bills list
 
 Added `bills-list.md` along with the page at `/bills`: the scale and order of the stage chart, the filters, and the sentences for a list with nothing on it. The conventions page now lists the made-up bills that give the browser tests a second page.
+
+## [2026-12-31] update | The stage chart compares loaded bills only
+
+Bills waiting to be loaded no longer have a bar, because theirs dwarfed the rest, and a bar is now at least 2 pixels wide. The page on the bills list says how to read the chart after this. A row now marks the stage of a loaded bill with an update waiting, with the same words as the bill page.

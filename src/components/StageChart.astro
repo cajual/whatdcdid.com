@@ -19,8 +19,8 @@ type Props = {
 
 const { counts, selected, hrefOf } = Astro.props;
 
-// One linear scale from zero, on which the largest count fills the width. A count far below
-// it has a bar too thin to see, which is why every count is also written out.
+// One linear scale from zero, on which the largest count fills the width. A bar is never
+// thinner than 2 pixels, so the number beside it is what gives the exact count.
 const largest = Math.max(...counts.map(({ count }) => count));
 const bars = displayStages.flatMap((stage) =>
   counts.filter((counted) => counted.stage === stage),
@@ -46,6 +46,7 @@ const isSelected = (stage: DisplayStage) =>
               <span class="label">{stageLabel(stage)}</span>{" "}
               <span class="count">{formatCount(count)}</span>
               <svg aria-hidden="true">
+                <rect width="2" height="100%" />
                 <rect width={`${(100 * count) / largest}%`} height="100%" />
               </svg>
             </a>

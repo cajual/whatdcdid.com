@@ -1,0 +1,262 @@
+---
+import { billTypes } from "../db/schema";
+import {
+  type BillsList,
+  billsPath,
+  countSentence,
+  loadingSentence,
+  nothingFoundSentence,
+  stageFilterLabel,
+} from "../lib/bills-list";
+import { emptyListSentence } from "../lib/congress-param";
+import {
+  billLabel,
+  billPath,
+  billTypeLabel,
+  billTypeName,
+  formatCount,
+  formatDate,
+} from "../lib/format";
+import {
+  type DisplayStage,
+  displayStages,
+  stageAsOf,
+  stageLabel,
+} from "../lib/stages";
+import type { BillRow, Page } from "../queries/bill-rows";
+import type { StageFilter } from "../queries/bills";
+import Pagination from "./Pagination.astro";
+import StageChart from "./StageChart.astro";
+
+// Everything on the bills list under its heading. The page only runs the queries, so the
+// states its database cannot show in a browser test are tested here.
+
+type Counts = { stage: DisplayStage; count: number }[];
+
+type Props = {
+  list: BillsList;
+  now: Date;
+  bills: Page<BillRow>;
+  /** For every type. */
+  congressCounts: Counts;
+  /** For the type in force, or for every type. */
+  chartCounts: Counts;
+};
+
+const { list, now, bills, congressCounts, chartCounts } = Astro.props;
+const { congress, stage, type } = list;
+
+const chartSubject = type ? `${billTypeName(type)}s` : "Bills and resolutions";
+// Waiting to be loaded is not a stage, and the sentence under the chart gives its count.
+const bars = chartCounts.filter((counted) => counted.stage !== "not-loaded");
+const loading = loadingSentence(congress, congressCounts);
+
+// The stages this Congress has bills at, and the one in force, which may have none.
+const stageOptions: StageFilter[] = displayStages.filter(
+  (option) =>
+    option === stage ||
+    congressCounts.some((counted) => counted.stage === option),
+);
+if (stage === "became-law") stageOptions.push(stage);
+
+/** Leads past the chart to the list, which a reader who follows a bar or a page wants to see. */
+const listPath = (changes: Partial<BillsList> & { page?: number }) =>
+  `${billsPath({ ...list, ...changes })}#list`;
+---
+
+{
+  congressCounts.length === 0 ? (
+    <p>{emptyListSentence(congress, now)}</p>
+  ) : (
+    <>
+      {bars.length > 0 && (
+        <section>
+          <h2>{chartSubject} at each stage</h2>
+          <StageChart
+            counts={bars}
+            selected={stage}
+            hrefOf={(chosen) => listPath({ stage: chosen })}
+          />
+        </section>
+      )}
+      {loading && (
+        <p class="note">
+          {loading.loaded}{" "}
+          <a href={listPath({ stage: "not-loaded", type: undefined })}>{loading.waiting}</a>.
+        </p>
+      )}
+
+      <section id="list">
+        <h2>List</h2>
+        <form action="/bills#list" method="get">
+          <input type="hidden" name="congress" value={congress} />
+          <label>
+            Stage
+            <select name="stage">
+              <option value="">All stages</option>
+              {stageOptions.map((option) => (
+                <option value={option} selected={option === stage}>
+                  {stageFilterLabel(option)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Type
+            <select name="type">
+              <option value="">All types</option>
+              {billTypes.map((option) => (
+                <option value={option} selected={option === type}>
+                  {billTypeName(option)}s ({billTypeLabel(option)})
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="submit">Apply filters</button>
+          {(stage || type) && <a href={listPath({ stage: undefined, type: undefined })}>Clear filters</a>}
+        </form>
+
+        {bills.total === 0 && <p>{nothingFoundSentence(list)}</p>}
+        {bills.total > 0 && bills.items.length === 0 && (
+          <p>
+            This list has no page {formatCount(bills.page)}. Its last page is page {formatCount(bills.pages)}.{" "}
+            <a href={listPath({ page: 1 })}>Go to page 1</a>
+          </p>
+        )}
+        {bills.items.length > 0 && (
+          <>
+            <p class="total">{countSentence(list, bills.total)}</p>
+            <p class="note">
+              The newest action comes first. Titles are the ones on Congress.gov.
+            </p>
+            <ul class="bills" role="list" aria-label="Bills and resolutions">
+              {bills.items.map((bill) => (
+                <li>
+                  <a href={billPath(bill.congress, bill.type, bill.number)}>{billLabel(bill.type, bill.number)}</a>{" "}
+                  <cite>{bill.title}</cite>{" "}
+                  <div>
+                    <span>
+                    <span class="stage">{stageLabel(bill.displayStage, bill.type)}</span>{" "}
+                    {stageAsOf(bill)}
+                  </span>{" "}
+                    {bill.latestActionDate && (
+                      <span class="date">
+                        Latest action: <time datetime={bill.latestActionDate}>{formatDate(bill.latestActionDate)}</time>
+                      </span>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <Pagination
+              page={bills.page}
+              pages={bills.pages}
+              hrefOf={(other) => listPath({ page: other })}
+            />
+          </>
+        )}
+      </section>
+    </>
+  )
+}
+
+<style>
+  .note {
+    max-width: 45rem;
+    color: var(--muted);
+    font: var(--text-sm) / 1.5 var(--font-sans);
+  }
+
+  section + .note {
+    margin-top: var(--space-3);
+  }
+
+  form {
+    display: grid;
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+    font: var(--text-sm) / 1.5 var(--font-sans);
+  }
+
+  label {
+    display: grid;
+    gap: var(--space-1);
+    min-width: 0;
+    font-weight: 600;
+  }
+
+  select {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: var(--space-2);
+    border: 1px solid var(--muted);
+    border-radius: 0;
+    background: var(--bg);
+    color: inherit;
+    font: inherit;
+    font-weight: 400;
+  }
+
+  button {
+    border-color: var(--fg);
+    font-weight: 600;
+  }
+
+  .total {
+    margin-bottom: var(--space-1);
+    font-size: var(--text-lg);
+    font-weight: 700;
+  }
+
+  .bills {
+    padding: 0;
+    list-style: none;
+  }
+
+  .bills li {
+    display: grid;
+    gap: var(--space-1) var(--space-4);
+    padding-block: var(--space-3);
+    border-top: 1px solid var(--rule);
+  }
+
+  .bills a {
+    justify-self: start;
+    font-weight: 700;
+  }
+
+  cite {
+    min-width: 0;
+    font-style: normal;
+  }
+
+  .bills div {
+    display: grid;
+    align-content: start;
+    font: var(--text-sm) / 1.5 var(--font-sans);
+  }
+
+  .stage {
+    font-weight: 600;
+  }
+
+  .date {
+    color: var(--muted);
+  }
+
+  @media (min-width: 48rem) {
+    form {
+      grid-template-columns: minmax(0, 20rem) minmax(0, 20rem) auto auto;
+      align-items: end;
+      justify-content: start;
+    }
+
+    form a {
+      padding-block: var(--space-2);
+    }
+
+    .bills li {
+      grid-template-columns: 9rem minmax(0, 1fr) 16rem;
+    }
+  }
+</style>

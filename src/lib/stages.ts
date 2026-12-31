@@ -43,6 +43,20 @@ export function stageAtLastLoad(bill: {
     : displayStage;
 }
 
+/**
+ * What a page adds to the stage of a loaded bill with an update waiting. The bill list
+ * updates the latest action at once, but the stage waits for the full load, so until then
+ * the two can disagree.
+ */
+export function stageAsOf(bill: {
+  displayStage: DisplayStage;
+  pending: boolean;
+}): string | undefined {
+  return bill.pending && bill.displayStage !== "not-loaded"
+    ? "as of the last full load"
+    : undefined;
+}
+
 const stageLabels: Record<DisplayStage, string> = {
   introduced: "Introduced",
   "in-committee": "In committee",

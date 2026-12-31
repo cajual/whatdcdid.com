@@ -9,6 +9,7 @@ import {
 import {
   type DisplayStage,
   displayStage,
+  stageAsOf,
   stageAtLastLoad,
   stageLabel,
   stageSteps,
@@ -464,3 +465,15 @@ describe("stageAtLastLoad", () => {
     expect(stageAtLastLoad(bill)).toBe(expected);
   });
 });
+
+test.each([
+  ["in-committee", true, "as of the last full load"],
+  ["no-actions", true, "as of the last full load"],
+  ["in-committee", false, undefined],
+  ["not-loaded", true, undefined],
+] as const)(
+  "the stage %s with pending %s is qualified: %s",
+  (displayStage, pending, expected) => {
+    expect(stageAsOf({ displayStage, pending })).toBe(expected);
+  },
+);

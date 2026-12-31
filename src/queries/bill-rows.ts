@@ -17,6 +17,8 @@ export interface BillRow {
   /** Null for a reserved number. */
   latestActionDate: string | null;
   displayStage: DisplayStage;
+  /** Congress.gov may have a change that is not stored yet. */
+  pending: boolean;
 }
 
 export interface Page<Item> {
@@ -48,6 +50,7 @@ export const billRowColumns = {
   latestActionDate: bills.latestActionDate,
   stage: bills.stage,
   detailVersion: bills.detailVersion,
+  pending: bills.needsDetail,
 };
 
 /** Puts `displayStage` in place of the two columns that only it may read. */

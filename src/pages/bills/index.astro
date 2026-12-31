@@ -1,34 +1,16 @@
 ---
+import BillsListing from "../../components/BillsListing.astro";
 import CongressSwitch from "../../components/CongressSwitch.astro";
-import Pagination from "../../components/Pagination.astro";
 import Sources from "../../components/Sources.astro";
-import StageChart from "../../components/StageChart.astro";
 import { db } from "../../db/instance";
-import { billTypes } from "../../db/schema";
 import { lastUpdated } from "../../ingest/freshness";
 import Base from "../../layouts/Base.astro";
-import {
-  billsPath,
-  countSentence,
-  loadingSentence,
-  nothingFoundSentence,
-  parseBillsParams,
-  stageFilterLabel,
-} from "../../lib/bills-list";
-import { congressFromParam, emptyListSentence } from "../../lib/congress-param";
-import {
-  billLabel,
-  billPath,
-  billTypeLabel,
-  billTypeName,
-  formatCount,
-  formatDate,
-  ordinal,
-} from "../../lib/format";
+import { parseBillsParams } from "../../lib/bills-list";
+import { congressFromParam } from "../../lib/congress-param";
+import { ordinal } from "../../lib/format";
 import { now } from "../../lib/now";
 import { SITE_NAME } from "../../lib/site";
-import { displayStages, stageLabel } from "../../lib/stages";
-import { listBills, type StageFilter, stageCounts } from "../../queries/bills";
+import { listBills, stageCounts } from "../../queries/bills";
 
 // How the filters, the chart, and the empty lists work is in docs/wiki/bills-list.md.
 
@@ -44,23 +26,8 @@ const [bills, congressCounts, typeCounts, updated] = await Promise.all([
   type && stageCounts(db, { congress, type }),
   lastUpdated(db, ["bills"]),
 ]);
-const chartCounts = typeCounts ?? congressCounts;
 
 const congressName = `${ordinal(congress)} Congress`;
-const chartSubject = type ? `${billTypeName(type)}s` : "Bills and resolutions";
-const loading = loadingSentence(congress, congressCounts);
-
-// The stages this Congress has bills at, and the one in force, which may have none.
-const stageOptions: StageFilter[] = displayStages.filter(
-  (option) =>
-    option === stage ||
-    congressCounts.some((counted) => counted.stage === option),
-);
-if (stage === "became-law") stageOptions.push(stage);
-
-/** Leads past the chart to the list, which a reader who follows a bar or a page wants to see. */
-const listPath = (changes: { stage?: StageFilter; page?: number }) =>
-  `${billsPath({ ...list, ...changes })}#list`;
 ---
 
 <Base
@@ -70,194 +37,12 @@ const listPath = (changes: { stage?: StageFilter; page?: number }) =>
 >
   <h1>Bills and resolutions in the {congressName}</h1>
   <CongressSwitch current={congress} now={time} />
-
-  {
-    congressCounts.length === 0 ? (
-      <p>{emptyListSentence(congress, time)}</p>
-    ) : (
-      <>
-        {chartCounts.length > 0 && (
-          <section>
-            <h2>{chartSubject} at each stage</h2>
-            <StageChart
-              counts={chartCounts}
-              selected={stage}
-              hrefOf={(chosen) => listPath({ stage: chosen })}
-            />
-          </section>
-        )}
-        {loading && <p class="note">{loading}</p>}
-
-        <section id="list">
-          <h2>List</h2>
-          <form action="/bills#list" method="get">
-            <input type="hidden" name="congress" value={congress} />
-            <label>
-              Stage
-              <select name="stage">
-                <option value="">All stages</option>
-                {stageOptions.map((option) => (
-                  <option value={option} selected={option === stage}>
-                    {stageFilterLabel(option)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Type
-              <select name="type">
-                <option value="">All types</option>
-                {billTypes.map((option) => (
-                  <option value={option} selected={option === type}>
-                    {billTypeName(option)}s ({billTypeLabel(option)})
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button type="submit">Apply filters</button>
-            {(stage || type) && <a href={`${billsPath({ congress })}#list`}>Clear filters</a>}
-          </form>
-
-          {bills.total === 0 && <p>{nothingFoundSentence(list)}</p>}
-          {bills.total > 0 && bills.items.length === 0 && (
-            <p>
-              This list has no page {formatCount(page)}. Its last page is page {formatCount(bills.pages)}.{" "}
-              <a href={listPath({ page: 1 })}>Go to page 1</a>
-            </p>
-          )}
-          {bills.items.length > 0 && (
-            <>
-              <p class="total">{countSentence(list, bills.total)}</p>
-              <p class="note">
-                The newest action comes first. Titles are the ones on Congress.gov.
-              </p>
-              <ul class="bills" role="list" aria-label="Bills and resolutions">
-                {bills.items.map((bill) => (
-                  <li>
-                    <a href={billPath(bill.congress, bill.type, bill.number)}>{billLabel(bill.type, bill.number)}</a>{" "}
-                    <cite>{bill.title}</cite>{" "}
-                    <div>
-                      <span class="stage">{stageLabel(bill.displayStage, bill.type)}</span>{" "}
-                      {bill.latestActionDate && (
-                        <span class="date">
-                          Latest action: <time datetime={bill.latestActionDate}>{formatDate(bill.latestActionDate)}</time>
-                        </span>
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-              <Pagination
-                page={bills.page}
-                pages={bills.pages}
-                hrefOf={(other) => listPath({ page: other })}
-              />
-            </>
-          )}
-        </section>
-      </>
-    )
-  }
+  <BillsListing
+    list={list}
+    now={time}
+    bills={bills}
+    congressCounts={congressCounts}
+    chartCounts={typeCounts ?? congressCounts}
+  />
   <Sources items={[{ label: "Congress.gov", href: "https://www.congress.gov/" }]} />
 </Base>
-
-<style>
-  .note {
-    max-width: 45rem;
-    color: var(--muted);
-    font: var(--text-sm) / 1.5 var(--font-sans);
-  }
-
-  section + .note {
-    margin-top: var(--space-3);
-  }
-
-  form {
-    display: grid;
-    gap: var(--space-3);
-    margin-bottom: var(--space-4);
-    font: var(--text-sm) / 1.5 var(--font-sans);
-  }
-
-  label {
-    display: grid;
-    gap: var(--space-1);
-    min-width: 0;
-    font-weight: 600;
-  }
-
-  select {
-    width: 100%;
-    min-height: 2.75rem;
-    padding: var(--space-2);
-    border: 1px solid var(--muted);
-    border-radius: 0;
-    background: var(--bg);
-    color: inherit;
-    font: inherit;
-    font-weight: 400;
-  }
-
-  button {
-    border-color: var(--fg);
-    font-weight: 600;
-  }
-
-  .total {
-    margin-bottom: var(--space-1);
-    font-size: var(--text-lg);
-    font-weight: 700;
-  }
-
-  .bills {
-    padding: 0;
-    list-style: none;
-  }
-
-  .bills li {
-    display: grid;
-    gap: var(--space-1) var(--space-4);
-    padding-block: var(--space-3);
-    border-top: 1px solid var(--rule);
-  }
-
-  .bills a {
-    justify-self: start;
-    font-weight: 700;
-  }
-
-  cite {
-    min-width: 0;
-    font-style: normal;
-  }
-
-  .bills div {
-    display: grid;
-    align-content: start;
-    font: var(--text-sm) / 1.5 var(--font-sans);
-  }
-
-  .stage {
-    font-weight: 600;
-  }
-
-  .date {
-    color: var(--muted);
-  }
-
-  @media (min-width: 48rem) {
-    form {
-      grid-template-columns: minmax(0, 20rem) minmax(0, 20rem) auto auto;
-      align-items: end;
-      justify-content: start;
-    }
-
-    form a {
-      padding-block: var(--space-2);
-    }
-
-    .bills li {
-      grid-template-columns: 9rem minmax(0, 1fr) 16rem;
-    }
-  }
-</style>

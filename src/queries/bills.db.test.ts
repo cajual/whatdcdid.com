@@ -452,7 +452,20 @@ describe("listBills", () => {
       title: "Title of hr 1",
       latestActionDate: null,
       displayStage: "no-actions",
+      pending: false,
     });
+  });
+
+  test("says which bills have an update waiting, loaded before or not", async () => {
+    await addBill(db, "hr", 1);
+    await addBill(db, "hr", 2, { needsDetail: true });
+    await addBill(db, "hr", 3, listedOnly);
+    const { items } = await listBills(db, { congress: 119, page: 1 });
+    expect(items).toMatchObject([
+      { number: 1, displayStage: "in-committee", pending: false },
+      { number: 2, displayStage: "in-committee", pending: true },
+      { number: 3, displayStage: "not-loaded", pending: true },
+    ]);
   });
 
   test("keeps a bill whose latest action has no text", async () => {

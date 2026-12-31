@@ -2,6 +2,7 @@ import { experimental_AstroContainer as AstroContainer } from "astro/container";
 import { expect, test } from "vitest";
 import { stageLabel, stageSteps } from "../lib/stages";
 import ActionText from "./ActionText.astro";
+import BillsListing from "./BillsListing.astro";
 import CongressSwitch from "./CongressSwitch.astro";
 import LastUpdated from "./LastUpdated.astro";
 import MemberName from "./MemberName.astro";
@@ -258,7 +259,6 @@ test("the stage chart follows a bill's path, then what has no stage, on one line
       { stage: "law", count: 3 },
       { stage: "no-actions", count: 6 },
       { stage: "none", count: 60 },
-      { stage: "not-loaded", count: 6000 },
       { stage: "passed-house", count: 600 },
       { stage: "veto-overridden", count: 12 },
     ],
@@ -275,7 +275,6 @@ test("the stage chart follows a bill's path, then what has no stage, on one line
         ["veto-overridden", "true", "Became law over a veto 12"],
         ["none", undefined, "No stage determined 60"],
         ["no-actions", undefined, "No actions recorded 6"],
-        ["not-loaded", undefined, "Waiting to be loaded 6,000"],
       ] as const
     ).map(([stage, current, text]) => ({
       href: `/bills?stage=${stage}`,
@@ -283,10 +282,15 @@ test("the stage chart follows a bill's path, then what has no stage, on one line
       text,
     })),
   );
-  const widths = [...html.matchAll(/<rect[^>]* width="([\d.]+)%"/g)];
-  expect(widths.map(([, width]) => Number(width))).toEqual([
-    0.25, 100, 5, 0.025, 0.1, 0.5, 0.05, 50,
-  ]);
+  const widths = [...html.matchAll(/<rect[^>]* width="([\d.]+%?)"/g)].map(
+    ([, width]) => width,
+  );
+  // Under each bar is one 2 pixels wide, which shows when the bar itself is thinner.
+  expect(widths).toEqual(
+    ["0.25%", "100%", "5%", "0.025%", "0.1%", "0.5%", "0.05%"].flatMap(
+      (width) => ["2", width],
+    ),
+  );
   // The Content-Security-Policy to come forbids inline styles.
   expect(html).not.toContain("style=");
 });
@@ -326,4 +330,41 @@ test.each([
 test("a list of one page has no pagination", async () => {
   const props = { page: 1, pages: 1, hrefOf: () => "/list" };
   expect((await render(Pagination, props)).trim()).toBe("");
+});
+
+const noBills = { items: [], total: 0, page: 1, pages: 0 };
+
+test("a Congress without bills gets one sentence, with no chart, filters, or list", async () => {
+  // A filter in the address changes nothing: there is nothing to filter.
+  for (const filters of [{}, { stage: "law", type: "hr" }]) {
+    const html = await render(BillsListing, {
+      list: { congress: 120, ...filters },
+      now: inThe120th,
+      bills: noBills,
+      congressCounts: [],
+      chartCounts: [],
+    });
+    expect(textOf(html)).toBe(
+      "The 120th Congress began on January 3, 2027, and this site has no records from it yet.",
+    );
+    expect(html).not.toMatch(/<(svg|form|select|ul|h2|a)\b/);
+  }
+});
+
+test("while every bill is waiting there is no chart, and the sentence links to them", async () => {
+  const counts = [{ stage: "not-loaded", count: 3 }];
+  const html = await render(BillsListing, {
+    list: { congress: 120, type: "hr" },
+    now: inThe120th,
+    bills: { ...noBills, total: 3, pages: 1, page: 2 },
+    congressCounts: counts,
+    chartCounts: counts,
+  });
+  expect(html).not.toContain("<svg");
+  // Without the type, because the sentence counts every type.
+  expect(linksIn(html)[0]).toEqual({
+    href: "/bills?congress=120&stage=not-loaded#list",
+    current: undefined,
+    text: "3 are still waiting to be loaded",
+  });
 });

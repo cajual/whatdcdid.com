@@ -77,10 +77,12 @@ test("the loading sentence counts what is stored, while anything is waiting", ()
   expect(loadingSentence(119, [...loaded])).toBeNull();
   expect(
     loadingSentence(119, [...loaded, { stage: "not-loaded", count: 18149 }]),
-  ).toBe(
-    "This site has loaded the details of 2,911 of the 21,060 bills and resolutions in the 119th Congress so far, and 18,149 are still waiting to be loaded.",
-  );
+  ).toEqual({
+    loaded:
+      "This site has loaded the details of 2,911 of the 21,060 bills and resolutions in the 119th Congress so far, and",
+    waiting: "18,149 are still waiting to be loaded",
+  });
   expect(
     loadingSentence(119, [...loaded, { stage: "not-loaded", count: 1 }]),
-  ).toContain("so far, and 1 is still waiting to be loaded.");
+  ).toMatchObject({ waiting: "1 is still waiting to be loaded" });
 });

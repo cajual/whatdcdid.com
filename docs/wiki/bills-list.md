@@ -1,16 +1,22 @@
 # The bills list
 
-`src/pages/bills/index.astro` shows the bills and resolutions of one Congress at `/bills`, 50 to a page. `src/lib/bills-list.ts` reads the address and writes the page's sentences. The order of the list and the counts come from [Queries for pages](queries.md).
+`src/pages/bills/index.astro` shows the bills and resolutions of one Congress at `/bills`, 50 to a page. The page runs the queries, and `BillsListing` draws everything under the heading. They are apart so that a test can show the list of a Congress without bills, which the browser tests' clock cannot reach. `src/lib/bills-list.ts` reads the address and writes the page's sentences. The order of the list and the counts come from [Queries for pages](queries.md).
 
 ## The stage chart
 
-**Scale.** Every bar in the chart uses one linear scale that starts at zero, and the largest count fills the width. Most bills are in committee or waiting to be loaded, so the bar for a stage with a few bills can be too thin to see. We left it that way, because a logarithmic scale, a cut axis, or a minimum width would make a small count look larger than it is. The count is written beside every bar, and a thin line marks where the bars start.
+**Scale.** Every bar uses one linear scale that starts at zero, and the largest count fills the width. We rejected a logarithmic scale and a cut axis, because both make a small count look closer to a large one than it is. Most bills are in committee, so a stage with a few bills would have a bar too thin to see. Every bar is therefore at least 2 pixels wide, and two short bars can look the same although their counts differ. The number beside the bar carries the exact value.
 
-**Order.** The stages follow a bill's path, in the order of `billStages`. "No stage determined", "No actions recorded", and "Waiting to be loaded" come last, under a rule, because they are not stages. A stage without bills has no bar.
+**Order.** The stages follow a bill's path, in the order of `billStages`. "No stage determined" and "No actions recorded" come last, under a rule, because they are not stages. A stage without bills has no bar.
 
 **What it counts.** The chart follows the type filter and ignores the stage filter, so a reader can go from one stage to another and see each count against the rest. The sentence under it, which says how many bills are loaded, always covers the whole Congress and names it.
 
+**Bills waiting to be loaded** have no bar. They are not at a stage, and on 2026-12-31 the local database had 18,149 of them against 2,776 in committee, so their bar made the others hard to compare. The sentence under the chart gives their number instead and links to them. The link drops the type filter, because the number covers every type. The bars therefore add up to the bills that are loaded and not to the total above the list.
+
 **Drawing.** The widths are `width` attributes on SVG `rect` elements and not inline styles, because the `Content-Security-Policy` that is planned forbids those.
+
+## Bills with an update waiting
+
+A row shows "as of the last full load" after the stage of a loaded bill with an update waiting, as the bill's own page does; the words come from `stageAsOf` in `src/lib/stages.ts`. The latest action in the row can be newer than the stage. [The bill page](bill-page.md) explains this, and the one case where the row and the page differ: a reserved number that has just been used.
 
 ## Filters
 

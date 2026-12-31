@@ -19,6 +19,7 @@ import {
 import { readSummary } from "../../../../lib/sanitize-summary";
 import { SITE_NAME } from "../../../../lib/site";
 import {
+  stageAsOf,
   stageAtLastLoad,
   stageLabel,
   stageSteps,
@@ -46,10 +47,8 @@ const sentence = whatHappened(bill, displayStage);
 const summaryText = summary && readSummary(summary.textHtml);
 const sourceUrl = bill.sourceUrl ?? congressGovUrl(congress, type, number);
 
-// The bill list updates the latest action at once. The stage waits for the full load, so
-// until then the two can disagree, and everything about the stage says how old it is.
 const loaded = displayStage !== "not-loaded";
-const asOf = bill.pending && loaded ? "as of the last full load" : undefined;
+const asOf = stageAsOf(bill);
 const asOfLine = asOf && `${asOf.charAt(0).toUpperCase()}${asOf.slice(1)}`;
 
 const cosponsors = bill.cosponsors.filter(

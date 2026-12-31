@@ -33,8 +33,6 @@ export interface BillPage extends BillRow {
   laws: { type: string; number: string }[];
   /** Null until the detail is fetched. */
   sourceUrl: string | null;
-  /** Congress.gov may have a change that is not stored yet. */
-  pending: boolean;
   sponsor: MemberAsOf | null;
   /** Newest first. */
   actions: {
@@ -140,6 +138,7 @@ async function readBill(db: Db, key: BillKey): Promise<BillPage | null> {
       latestActionDate,
       stage,
       detailVersion,
+      pending: bill.needsDetail,
     }),
     originChamber: bill.originChamber,
     introducedDate: bill.introducedDate,
@@ -147,7 +146,6 @@ async function readBill(db: Db, key: BillKey): Promise<BillPage | null> {
     policyArea: bill.policyArea,
     laws: bill.laws,
     sourceUrl: bill.sourceUrl,
-    pending: bill.needsDetail,
     sponsor: sponsorBioguideId ? person(sponsorBioguideId) : null,
     actions,
     cosponsors: cosponsors.map((cosponsor) => ({

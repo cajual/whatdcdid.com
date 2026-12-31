@@ -79,14 +79,20 @@ export function nothingFoundSentence(list: BillsList): string {
   return `This site has no ${missing}${scope(list)}`;
 }
 
-/** How much of a Congress is loaded, from its counts for every type, or null when all of it is. */
+/**
+ * How much of a Congress is loaded, from its counts for every type, or null when all of it
+ * is. `waiting` ends the sentence, apart so that the page can make it a link.
+ */
 export function loadingSentence(
   congress: number,
   counts: { stage: DisplayStage; count: number }[],
-): string | null {
+): { loaded: string; waiting: string } | null {
   const waiting =
     counts.find(({ stage }) => stage === "not-loaded")?.count ?? 0;
   if (waiting === 0) return null;
   const total = counts.reduce((sum, { count }) => sum + count, 0);
-  return `This site has loaded the details of ${formatCount(total - waiting)} of the ${formatCount(total)} bills and resolutions in the ${ordinal(congress)} Congress so far, and ${formatCount(waiting)} ${waiting === 1 ? "is" : "are"} still waiting to be loaded.`;
+  return {
+    loaded: `This site has loaded the details of ${formatCount(total - waiting)} of the ${formatCount(total)} bills and resolutions in the ${ordinal(congress)} Congress so far, and`,
+    waiting: `${formatCount(waiting)} ${waiting === 1 ? "is" : "are"} still waiting to be loaded`,
+  };
 }
