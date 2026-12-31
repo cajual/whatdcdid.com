@@ -5,9 +5,10 @@
 ## The list
 
 - **The chart of kinds is also the filter.** Each bar's label is a link. The counts follow every filter except the kind, so they say what a click would show.
-- **A row has a line on what the vote was about.** Without it, nearly all of the 251 votes on nominations of the 119th Congress would read "The Senate confirmed a nomination" or "did not confirm". The line is cut to fit, and the vote's page has all of it.
+- **A row has a line on what the vote was about.** Without it, nearly all of the 251 votes on nominations of the 119th Congress would read "The Senate confirmed a nomination" or "did not confirm". The line is cut to fit, and the vote's page has all of it. For a House vote and a vote to pass it is the bill's title on Congress.gov, and for any other Senate vote the Senate's own title. The note above the rows, from `titlesNote`, says which of the two the rows show.
+- **A House vote on an amendment names the amendment.** The question is the same for all of them, so several on one bill would otherwise read alike. In the Senate, the title names it.
 - **Rows show no parties.** The split needs numbers and labels to be read fairly, and there is no room for them in a row.
-- `bill`, `member`, `from`, and `to` have no control on the page. Other pages link with them, and the list then says which limit applies and offers to remove it.
+- `bill`, `member`, `from`, and `to` have no control on the page. Other pages link with them, and the list then says which limit applies and offers to remove it. With `bill` and no `congress`, the list is of the bill's Congress.
 - A parameter that cannot be read is ignored, as on [the bills list](bills-list.md).
 
 - **With `member`, each row also says what that member cast**, after "This member:". Beside the outcome, a bare "No" could be read as the result.
@@ -39,12 +40,13 @@
 All of them are in `src/lib/votes.ts`.
 
 - For a resolution the heading says "agreed to" and not "passed", by [the rule for bills](page-words.md#wording-rules).
-- Votes other than final votes, nominations, and veto overrides use the recorded question as their heading. A sentence such as "The Senate ended debate" would claim more than the record of one vote says.
+- A vote on passing a measure is a "Vote to pass" and not a "final vote", because a chamber can vote on the same measure again, such as on the other chamber's changes or after a veto.
+- Votes to pass and votes on nominations get a sentence of the site's own as their heading. All others, including veto overrides, use the recorded question. A sentence such as "The Senate ended debate" would claim more than the record of one vote says.
 - The requirement `1/2` is "more than half of those voting". The words "half of those voting" would be wrong: Senate vote 358 of 2025 was 50 to 50 and failed.
 - The sentence that ending debate usually needs 60 votes appears only if the vote's requirement is `3/5`. For 244 of the 327 such votes in the 119th Congress it was `1/2`.
-- A vote on many nominations is "a group of nominations". It is recognised by "En Bloc" or "Calendar Nos" in the title.
+- A vote on many nominations is "a group of nominations", and the sentence about its kind speaks of people and posts. It is recognised by "En Bloc" or "Calendar Nos" in the title.
 - An attendance call has no outcome. The House records "Passed" for it, although nothing was decided. The page still shows the recorded result.
 
 ## The foot
 
-The foot names Congress.gov, Senate.gov, or both, depending on what the page shows. [Architecture](architecture.md#how-last-updated-is-computed) says how the time is found when the Senate's half of a run stopped.
+The foot names Congress.gov, Senate.gov, or both, depending on what the page shows. The list goes by the chambers its filters allow and not by the votes it found, because votes that are missing may be the reason why it is empty. It names Congress.gov for the sake of a bill only if a row shows the bill's title. [Architecture](architecture.md#how-last-updated-is-computed) says how the time is found when the Senate's half of a run stopped.

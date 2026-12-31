@@ -19,9 +19,11 @@ import {
   sourceCast,
   sourceLink,
   tieLine,
+  titlesNote,
   voteHeadline,
   voteKindLabels,
   voteShortName,
+  voteTitle,
 } from "./votes";
 
 const vote = {
@@ -36,7 +38,7 @@ const vote = {
 
 test("every kind has its label", () => {
   expect(voteKinds.map((kind) => voteKindLabels[kind])).toEqual([
-    "Final vote",
+    "Vote to pass",
     "Amendment",
     "Procedure",
     "Ending debate",
@@ -50,12 +52,12 @@ test("every kind has its label", () => {
 
 test("every kind but other has a sentence", () => {
   const sentence = (kind: VoteKind) =>
-    kindSentence({ kind, requirement: null });
+    kindSentence({ kind, requirement: null, subject: null });
   expect(voteKinds.map(sentence)).toEqual([
     "A vote on whether the chamber passes or agrees to the measure itself.",
     "A vote on a proposed change to a measure, not on the measure itself.",
     "A vote on how the chamber handles a measure, such as whether to take it up, set it aside, or send it back to a committee.",
-    "A vote on whether to end debate so that the Senate can move to a final vote.",
+    "A vote on whether to end debate on a matter so that the Senate can vote on it.",
     "A vote on whether the Senate confirms a person the president has named to a post.",
     "A vote on whether a bill becomes law although the president rejected it. It needs two thirds of those voting in each chamber.",
     "A call to record which members are present. Nothing is decided.",
@@ -66,12 +68,70 @@ test("every kind but other has a sentence", () => {
 
 test("ending debate is said to need 60 senators only where the record says so", () => {
   // Most of the 119th's cloture votes were on nominations, which needed a majority.
-  expect(kindSentence({ kind: "cloture", requirement: "3/5" })).toBe(
-    "A vote on whether to end debate so that the Senate can move to a final vote. It usually needs 60 of the 100 senators.",
+  expect(
+    kindSentence({ kind: "cloture", requirement: "3/5", subject: null }),
+  ).toBe(
+    "A vote on whether to end debate on a matter so that the Senate can vote on it. It usually needs 60 of the 100 senators.",
   );
-  expect(kindSentence({ kind: "cloture", requirement: "1/2" })).toBe(
-    "A vote on whether to end debate so that the Senate can move to a final vote.",
+  expect(
+    kindSentence({ kind: "cloture", requirement: "1/2", subject: null }),
+  ).toBe(
+    "A vote on whether to end debate on a matter so that the Senate can vote on it.",
   );
+});
+
+test("a vote on several nominations is said to be on people", () => {
+  const sentence = (subject: string) =>
+    kindSentence({ kind: "nomination", requirement: "1/2", subject });
+  const one =
+    "A vote on whether the Senate confirms a person the president has named to a post.";
+  expect(sentence("Confirmation: Ann One, of Ohio, to be a Judge")).toBe(one);
+  expect(sentence("Confirmation: Executive Calendar Nos: 1, 2, En Bloc")).toBe(
+    "A vote on whether the Senate confirms people the president has named to posts.",
+  );
+});
+
+describe("the line on what a vote was about", () => {
+  const senate = { ...vote, chamber: "senate" } as const;
+  const unstored = { ...vote.bill, title: null };
+
+  test("has the title of a stored bill for the House, and for a vote to pass", () => {
+    const bills = { text: "A title", from: "bill" };
+    expect(voteTitle(vote)).toEqual(bills);
+    expect(voteTitle({ ...vote, kind: "amendment" })).toEqual(bills);
+    expect(voteTitle({ ...senate, subject: "H.R. 1, As Amended" })).toEqual(
+      bills,
+    );
+  });
+
+  test("has the Senate's own title for its other votes, and without a stored bill", () => {
+    const own = { text: "Motion to Proceed", from: "senate" };
+    const subject = "Motion to Proceed";
+    expect(voteTitle({ ...senate, kind: "procedural", subject })).toEqual(own);
+    expect(voteTitle({ ...senate, bill: unstored, subject })).toEqual(own);
+    expect(voteTitle({ ...vote, bill: null })).toBeNull();
+    expect(voteTitle({ ...vote, bill: unstored })).toBeNull();
+  });
+
+  test("is explained by where the titles in the list are from", () => {
+    const own = { ...senate, kind: "cloture", subject: "Motion" } as const;
+    const billTitles = "Titles of bills are the ones on Congress.gov.";
+    expect(titlesNote([vote])).toBe(billTitles);
+    expect(titlesNote([vote, own])).toBe(
+      `${billTitles} For other Senate votes, the text is the Senate's own title.`,
+    );
+    expect(titlesNote([own])).toBe(
+      "The text under a Senate vote is the Senate's own title for it.",
+    );
+    expect(titlesNote([{ ...vote, bill: null }])).toBeNull();
+    // A bill's page does not repeat the bill's title.
+    expect(titlesNote([vote, own], { onBillPage: true })).toBe(
+      "The text under a Senate vote is the Senate's own title for it.",
+    );
+    expect(
+      titlesNote([{ ...senate, subject: "As Amended" }], { onBillPage: true }),
+    ).toBe("The text under a Senate vote is the Senate's own title for it.");
+  });
 });
 
 test("an outcome has its word, and a result that is neither keeps the source's", () => {

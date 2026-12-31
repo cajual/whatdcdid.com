@@ -3,7 +3,12 @@ import { chambers, voteKinds, voteOutcomes } from "../db/schema";
 import { emptyListSentence } from "../lib/congress-param";
 import { chamberNames, formatCount, ordinal } from "../lib/format";
 import { votesPath } from "../lib/site";
-import { limitsOf, outcomeLabels, voteKindLabels } from "../lib/votes";
+import {
+  limitsOf,
+  outcomeLabels,
+  titlesNote,
+  voteKindLabels,
+} from "../lib/votes";
 import type { VoteFilters, VotesListPage } from "../queries/votes";
 import Pagination from "./Pagination.astro";
 import VoteRows from "./VoteRows.astro";
@@ -69,6 +74,12 @@ const choices = [
   },
 ];
 
+const note = [
+  votes.total > 1 && "The newest vote comes first.",
+  titlesNote(votes.items),
+]
+  .filter(Boolean)
+  .join(" ");
 const congressName = `the ${ordinal(congress)} Congress`;
 ---
 
@@ -135,9 +146,7 @@ const congressName = `the ${ordinal(congress)} Congress`;
         )}
         {votes.items.length > 0 && (
           <>
-            <p class="note">
-              {votes.total > 1 && "The newest vote comes first."} Titles of bills are the ones on Congress.gov.
-            </p>
+            {note && <p class="note">{note}</p>}
             <VoteRows votes={votes.items} label="Votes" />
             <Pagination page={votes.page} pages={votes.pages} hrefOf={(page) => `${listPath({ page })}#list`} />
           </>

@@ -216,23 +216,69 @@ describe("the list", () => {
     expect(await nameOf("C000003")).toBe("C000003");
   });
 
-  test("names the sources of the votes it counts", async () => {
-    await db.insert(ingestRuns).values(
-      ["bills", "votes"].map((source) => ({
+  describe("sources and freshness", () => {
+    const run = (source: string, summary: Record<string, unknown> = {}) =>
+      db.insert(ingestRuns).values({
         source,
-        status: "succeeded" as const,
+        status: "succeeded",
         startedAt: now,
         finishedAt: now,
-      })),
-    );
-    await addVote(3, cloture);
-    const sources = async (filters = {}) =>
-      (await votesListPage(db, { congress: 119, page: 1, ...filters }, now))
-        .sources;
-    expect(await sources()).toEqual(["Senate.gov"]);
-    await addVote(1);
-    expect(await sources()).toEqual(["Congress.gov", "Senate.gov"]);
-    expect(await sources({ chamber: "house" })).toEqual(["Congress.gov"]);
+        summary,
+      });
+    const freshness = async (filters = {}) => {
+      const page = await votesListPage(
+        db,
+        { congress: 119, page: 1, ...filters },
+        now,
+      );
+      return {
+        sources: page.sources,
+        isBehind: page.senateBehind !== null,
+      };
+    };
+
+    test("go by the chambers the filters allow, also when no vote matches", async () => {
+      await run("bills");
+      await run("votes", { senateStoppedBy: "fault" });
+      await addVote(1);
+      const both = {
+        sources: ["Congress.gov", "Senate.gov"],
+        isBehind: true,
+      };
+      expect(await freshness()).toEqual(both);
+      expect(await freshness({ kind: "cloture" })).toEqual(both);
+      expect(await freshness({ chamber: "senate" })).toEqual({
+        sources: ["Senate.gov"],
+        isBehind: true,
+      });
+      expect(await freshness({ chamber: "house" })).toEqual({
+        sources: ["Congress.gov"],
+        isBehind: false,
+      });
+    });
+
+    test("name Congress.gov for a bill only when a row shows its title", async () => {
+      await run("bills");
+      await run("votes");
+      await addBill(db, "hr", 1);
+      // Its row has the Senate's title, and only the number of the bill.
+      await addVote(3, {
+        ...cloture,
+        bill: hr1,
+        subject: "Motion to Invoke Cloture",
+      });
+      const senate = { chamber: "senate" };
+      expect((await freshness(senate)).sources).toEqual(["Senate.gov"]);
+      await addVote(4, {
+        chamber: "senate",
+        question: "On Passage of the Bill",
+        subject: "H.R. 1, As Amended",
+      });
+      expect((await freshness(senate)).sources).toEqual([
+        "Congress.gov",
+        "Senate.gov",
+      ]);
+    });
   });
 });
 

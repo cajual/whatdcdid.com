@@ -13,6 +13,7 @@ import {
   tieLine,
   voteHeadline,
   voteKindLabels,
+  voteTitle,
 } from "../lib/votes";
 import type { MemberCast, VoteRow } from "../queries/votes";
 
@@ -42,13 +43,9 @@ const rows = votes.map((vote) => {
     headline: voteHeadline(vote).headline,
     outcome: outcomeLabel(vote),
     tie: tieLine(vote),
-    // What was voted on. A final vote is on the bill itself, and the Senate's own title for
-    // any other vote says more than the bill's.
-    about: onBillPage
-      ? (subject ?? amendment)
-      : kind === "passage"
-        ? (bill?.title ?? subject)
-        : (subject ?? bill?.title),
+    // What was voted on. The Senate's title names the amendment itself.
+    amendment: subject ? null : amendment,
+    title: onBillPage ? subject : voteTitle(vote)?.text,
     bill: onBillPage ? null : bill,
     // An election has no yes and no, and an attendance call only counts who is present.
     counts:
@@ -65,7 +62,7 @@ const rows = votes.map((vote) => {
 <div class="rows">
   <ul class={layout} role="list" aria-label={label}>
     {
-      rows.map(({ vote, headline, outcome, tie, about, bill, counts, share }) => (
+      rows.map(({ vote, headline, outcome, tie, amendment, bill, title, counts, share }) => (
         <li>
           <div class="when">
             <time datetime={vote.votedOn}>{formatDate(vote.votedOn)}</time>{" "}
@@ -73,14 +70,15 @@ const rows = votes.map((vote) => {
           </div>{" "}
           <div class="what">
             <a class="headline" href={votePath(vote)}>{headline}</a>{" "}
-            {(bill || about) && (
+            {(amendment || bill || title) && (
               <p class="about">
+                {amendment}{amendment && bill && ", "}
                 {bill && (bill.title === null ? (
                   <span class="bill">{billLabel(bill.type, bill.number)}</span>
                 ) : (
                   <a class="bill" href={billPath(bill.congress, bill.type, bill.number)}>{billLabel(bill.type, bill.number)}</a>
                 ))}{" "}
-                {about}
+                {title}
               </p>
             )}
           </div>{" "}

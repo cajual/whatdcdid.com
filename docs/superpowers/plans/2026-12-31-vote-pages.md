@@ -24,13 +24,13 @@
 
 ## Words (fixed; `src/lib/votes.ts`)
 
-- Kind labels: `passage` "Final vote", `amendment` "Amendment", `procedural` "Procedure", `cloture` "Ending debate", `nomination` "Nomination", `veto-override` "Veto override", `quorum` "Attendance call", `election` "Election", `other` "Other".
+- Kind labels: `passage` "Vote to pass", `amendment` "Amendment", `procedural` "Procedure", `cloture` "Ending debate", `nomination` "Nomination", `veto-override` "Veto override", `quorum` "Attendance call", `election` "Election", `other` "Other".
 - One sentence for each kind, shown on the vote's page under the heading "What kind of vote this is":
   - passage: "A vote on whether the chamber passes or agrees to the measure itself."
   - amendment: "A vote on a proposed change to a measure, not on the measure itself."
   - procedural: "A vote on how the chamber handles a measure, such as whether to take it up, set it aside, or send it back to a committee."
-  - cloture: "A vote on whether to end debate so that the Senate can move to a final vote. It usually needs 60 of the 100 senators."
-  - nomination: "A vote on whether the Senate confirms a person the president has named to a post."
+  - cloture: "A vote on whether to end debate on a matter so that the Senate can vote on it." When the requirement is 3/5, also: "It usually needs 60 of the 100 senators."
+  - nomination: "A vote on whether the Senate confirms a person the president has named to a post." For a vote on a group: "A vote on whether the Senate confirms people the president has named to posts."
   - veto-override: "A vote on whether a bill becomes law although the president rejected it. It needs two thirds of those voting in each chamber."
   - quorum: "A call to record which members are present. Nothing is decided."
   - election: "A vote in which each member names a person for an office, such as Speaker of the House."

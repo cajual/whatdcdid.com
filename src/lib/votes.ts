@@ -12,7 +12,7 @@ import { isAgreedTo } from "./stages";
 // The words of the pages about votes. Why each is worded so is in docs/wiki/votes-pages.md.
 
 export const voteKindLabels: Record<VoteKind, string> = {
-  passage: "Final vote",
+  passage: "Vote to pass",
   amendment: "Amendment",
   procedural: "Procedure",
   cloture: "Ending debate",
@@ -31,7 +31,7 @@ export const voteKindSentences: Record<VoteKind, string | null> = {
   procedural:
     "A vote on how the chamber handles a measure, such as whether to take it up, set it aside, or send it back to a committee.",
   cloture:
-    "A vote on whether to end debate so that the Senate can move to a final vote.",
+    "A vote on whether to end debate on a matter so that the Senate can vote on it.",
   nomination:
     "A vote on whether the Senate confirms a person the president has named to a post.",
   "veto-override":
@@ -42,11 +42,19 @@ export const voteKindSentences: Record<VoteKind, string | null> = {
   other: null,
 };
 
+/** In place of the sentence for a nomination when the vote is on several at once. */
+const severalNominationsSentence =
+  "A vote on whether the Senate confirms people the president has named to posts.";
+
 /** What kind of vote this is, or null for one of no known kind. */
 export function kindSentence({
   kind,
   requirement,
-}: Pick<VoteRow, "kind" | "requirement">): string | null {
+  subject,
+}: Pick<VoteRow, "kind" | "requirement" | "subject">): string | null {
+  if (kind === "nomination" && isOnSeveral(subject)) {
+    return severalNominationsSentence;
+  }
   const sentence = voteKindSentences[kind];
   // Not for every vote to end debate: one on a nomination needs only a majority.
   return kind === "cloture" && requirement === "3/5"
@@ -105,6 +113,9 @@ export function voteShortName({
 /** A vote on several nominations at once. The Senate's title for one uses one of these. */
 const severalNominations = /\ben bloc\b|\bcalendar nos\b/i;
 
+const isOnSeveral = (subject: string | null) =>
+  severalNominations.test(subject ?? "");
+
 /** What a vote is called, and the outcome when the headline does not say it. */
 export function voteHeadline(
   vote: Pick<
@@ -137,7 +148,7 @@ export function voteHeadline(
     };
   }
   if (kind === "nomination" && outcome) {
-    const what = severalNominations.test(vote.subject ?? "")
+    const what = isOnSeveral(vote.subject)
       ? "a group of nominations"
       : "a nomination";
     return {
@@ -149,6 +160,46 @@ export function voteHeadline(
     headline: question,
     outcome: kind === "election" ? null : outcomeLabel(vote),
   };
+}
+
+type Titled = Pick<VoteRow, "kind" | "subject" | "bill">;
+
+/**
+ * The title that a row shows for what was voted on, and whose words it is in. A vote to pass
+ * is on the bill itself, and for any other vote the Senate's own title says more than the
+ * bill's. The House gives its votes no title.
+ */
+export function voteTitle({
+  kind,
+  subject,
+  bill,
+}: Titled): { text: string; from: "bill" | "senate" } | null {
+  const ofBill = bill?.title
+    ? { text: bill.title, from: "bill" as const }
+    : null;
+  const own = subject ? { text: subject, from: "senate" as const } : null;
+  return kind === "passage" ? (ofBill ?? own) : (own ?? ofBill);
+}
+
+/** Whose titles the rows of a list show. A bill's page leaves out the title of the bill. */
+export function titlesNote(
+  votes: Titled[],
+  { onBillPage = false } = {},
+): string | null {
+  const shown = new Set(
+    votes.map((vote) =>
+      onBillPage ? vote.subject && "senate" : voteTitle(vote)?.from,
+    ),
+  );
+  if (!shown.has("bill")) {
+    return shown.has("senate")
+      ? "The text under a Senate vote is the Senate's own title for it."
+      : null;
+  }
+  const ofBills = "Titles of bills are the ones on Congress.gov.";
+  return shown.has("senate")
+    ? `${ofBills} For other Senate votes, the text is the Senate's own title.`
+    : ofBills;
 }
 
 export function requirementLine(requirement: string | null): string | null {

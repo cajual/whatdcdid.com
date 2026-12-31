@@ -2,6 +2,7 @@ import { z } from "zod";
 import { type Chamber, chambers, voteKinds, voteOutcomes } from "../db/schema";
 import { isDate, isMemberId } from "../queries/bounds";
 import { congressNumber, parseBillParams, wholeNumber } from "./bill-params";
+import { congressFromParam } from "./congress-param";
 import { pageParam } from "./page-param";
 
 const voteParams = z.object({
@@ -44,6 +45,18 @@ function parseBill(value: string | null) {
   const [congress, type, number, ...rest] = (value ?? "").split("-");
   if (rest.length > 0) return undefined;
   return parseBillParams({ congress, type, number }) ?? undefined;
+}
+
+/**
+ * The Congress whose votes a list shows. A link to the votes on a bill can leave it out,
+ * because the bill says which one it is.
+ */
+export function congressOfVotes(params: URLSearchParams, now: Date): number {
+  const bill = parseBill(params.get("bill"));
+  return congressFromParam(
+    params.get("congress") ?? (bill ? String(bill.congress) : null),
+    now,
+  );
 }
 
 export function parseVotesParams(params: URLSearchParams) {

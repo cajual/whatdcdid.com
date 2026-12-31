@@ -1,6 +1,10 @@
 import { expect, test } from "vitest";
 import { votePath, votesPath } from "./site";
-import { parseVoteParams, parseVotesParams } from "./vote-params";
+import {
+  congressOfVotes,
+  parseVoteParams,
+  parseVotesParams,
+} from "./vote-params";
 
 const address = (path: string) => {
   const [congress, chamber, session, number] = path.split("/");
@@ -64,6 +68,22 @@ test.each([
     ...none,
     ...expected,
   });
+});
+
+test("a list of votes on a bill is of the bill's Congress unless the address names one", () => {
+  const inThe120th = new Date("2027-02-01T12:00:00Z");
+  const congressOf = (query: string) =>
+    congressOfVotes(new URLSearchParams(query), inThe120th);
+  expect(congressOf("bill=119-hr-1")).toBe(119);
+  expect(congressOf("bill=119-hr-1&congress=120")).toBe(120);
+  expect(congressOf("bill=119-hr")).toBe(120);
+  expect(congressOf("congress=119")).toBe(119);
+  expect(congressOf("")).toBe(120);
+  // The 120th has not begun.
+  const inThe119th = new Date("2026-12-15T12:00:00Z");
+  expect(
+    congressOfVotes(new URLSearchParams("bill=120-hr-1"), inThe119th),
+  ).toBe(119);
 });
 
 test("the address of a list has only the filters in force, and is read back the same", () => {

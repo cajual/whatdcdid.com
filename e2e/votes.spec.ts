@@ -44,7 +44,13 @@ for (const width of [1280, 390]) {
         "senate/2/90004",
       ]);
       await expect(rows(page).first()).toHaveText(
-        /December 10, 2026\s+House\s+The House passed H\.R\. 90103\s+H\.R\. 90103\s+.*test data.*\s+Passed\s+Final vote\s+7 yes, 3 no/i,
+        /December 10, 2026\s+House\s+The House passed H\.R\. 90103\s+H\.R\. 90103\s+.*test data.*\s+Passed\s+Vote to pass\s+7 yes, 3 no/i,
+      );
+      await expect(rows(page).nth(2)).toContainText(
+        "H.Amdt. 90001, H.R. 90105",
+      );
+      await expect(page.locator("#list")).toContainText(
+        "Titles of bills are the ones on Congress.gov. For other Senate votes, the text is the Senate's own title.",
       );
       // Its bill is not stored, so the number is no link.
       await expect(rows(page).nth(4)).toContainText("H.R. 90999");
@@ -211,6 +217,10 @@ test("a tie says who broke it, on the list and on its page", async ({
     "Showing only votes on S. 90103.",
   );
   await expect(rows(page)).toHaveCount(1);
+  // The address names no Congress, so the list is of the bill's own.
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Roll-call votes in the 119th Congress",
+  );
   await expect(rows(page)).toContainText("2 yes, 2 no");
   await expect(rows(page)).toContainText(line);
   await rows(page).getByRole("link", { name: "The Senate passed" }).click();

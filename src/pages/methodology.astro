@@ -202,7 +202,7 @@ const stageMeanings: Record<BillStage, string> = {
         A roll-call vote is one for which the record says how each member voted. The site shows every such vote it has loaded. Many decisions are made without one: in a voice vote the members call out together, and with unanimous consent nobody objects. No list of names exists for those, so they are not among the votes here. A bill's history can mention them.
       </p>
       <p>
-        The site puts each vote in one of nine kinds by fixed rules on the words of the question. A question that the rules do not cover is listed under “{voteKindLabels.other}”. The outcome comes from the words of the recorded result. The page of a vote shows that result as recorded.
+        The site puts each vote in one of nine kinds by fixed rules, which go by the words of the question. Where those are not enough, the rules also use three other parts of the record: the House's own type of vote, which marks an attendance call; the Senate's title for a vote, which can say that it was on a motion to accept the House's changes; and whether an amendment is named. A vote that the rules do not cover is listed under “{voteKindLabels.other}”. The outcome comes from the words of the recorded result. The page of a vote shows that result as recorded.
       </p>
       <p>
         “{castLabels.yea}” stands for Yea, Aye, or Guilty in the record, and “{castLabels.nay}” for Nay, No, or Not Guilty. “{castLabels.present}” means that the member was recorded as present without voting yes or no. “{castLabels["not-voting"]}” means that the record lists the member as not voting. It does not say why. In an election the members are listed under the name each of them gave.
@@ -211,7 +211,7 @@ const stageMeanings: Record<BillStage, string> = {
         The numbers are counted from the list of names, so they always match it. A vote of the vice president, who can break a tie in the Senate, is not among them and is shown separately. The party and the state are those in the record of the vote, so a member who changes party later keeps the old one here.
       </p>
       <p>
-        The Senate's files name each senator by an ID that only the Senate uses. The Senate also publishes a list that links the IDs of sitting senators to those that Congress.gov uses. A senator who has left is linked if exactly one member on this site served in the Senate for that state in that Congress and has the same last name and the same first name. Otherwise the name is shown without a link.
+        The Senate's files name each senator by an ID that only the Senate uses. The Senate also publishes a list that links the IDs of sitting senators to those that Congress.gov uses. The site keeps every link it has seen, so a senator who has left since then is still linked by that ID. A senator whose ID the site has not seen is linked by name, if exactly one member on this site served in the Senate for that state in that Congress and has the same last name and the same first name, not counting middle names and initials. The site then keeps that link too. Otherwise the name is shown without a link.
       </p>
       <h3>What each kind of vote means</h3>
       <dl>

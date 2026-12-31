@@ -124,6 +124,9 @@ test("a bill with a Senate vote names both sources, and one without votes has no
   await expect(page.getByRole("contentinfo")).toContainText(
     "Sources: Congress.gov, Senate.gov",
   );
+  await expect(section(page, "Roll-call votes")).toContainText(
+    "The text under a Senate vote is the Senate's own title for it.",
+  );
   await page.goto("/bills/119/hr/139");
   await expect(section(page, "Roll-call votes")).toHaveCount(0);
 });

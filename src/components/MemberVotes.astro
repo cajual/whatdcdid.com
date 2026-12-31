@@ -1,6 +1,7 @@
 ---
 import { formatCount, ordinal } from "../lib/format";
 import { votesPath } from "../lib/site";
+import { titlesNote } from "../lib/votes";
 import type { MemberVotes } from "../queries/votes";
 import VoteRows from "./VoteRows.astro";
 
@@ -43,7 +44,8 @@ const numbers = [
         <p class="note">
           {total > items.length
             ? `The ${items.length} newest of these votes, each with how ${name} voted.`
-            : `Each vote with how ${name} voted, the newest first.`}
+            : `Each vote with how ${name} voted, the newest first.`}{" "}
+          {titlesNote(items)}
         </p>
         <VoteRows votes={items} label="Votes" show="cast" />
         <p class="all">

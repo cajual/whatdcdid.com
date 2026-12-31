@@ -1388,7 +1388,7 @@ const votesOf = (votes: object[]) =>
 test("a vote's row links its headline and its stored bill, and draws yes against no", async () => {
   const html = await votesOf([voteRow]);
   expect(textOf(html)).toBe(
-    "February 24, 2026 House The House passed H.R. 5 H.R. 5 A title Passed Final vote 3 yes, 1 no",
+    "February 24, 2026 House The House passed H.R. 5 H.R. 5 A title Passed Vote to pass 3 yes, 1 no",
   );
   expect(linksIn(html).map(({ href }) => href)).toEqual([
     "/votes/119/house/2/74",
@@ -1399,6 +1399,63 @@ test("a vote's row links its headline and its stored bill, and draws yes against
   expect(html).not.toContain("style=");
   // No party has a part in a row.
   expect(html).not.toMatch(/democrat|republican/i);
+});
+
+test("a row of a House vote on an amendment names it before the bill", async () => {
+  const html = await votesOf([
+    {
+      ...voteRow,
+      kind: "amendment",
+      question: "On Agreeing to the Amendment",
+      amendment: "H.Amdt. 87",
+    },
+    // The Senate's title says which amendment it was.
+    {
+      ...voteRow,
+      chamber: "senate",
+      kind: "amendment",
+      question: "On the Amendment",
+      amendment: "S.Amdt. 9",
+      subject: "Test Amdt. No. 9",
+    },
+  ]);
+  expect(stepsIn(html).map(({ text }) => text)).toEqual([
+    "February 24, 2026 House On Agreeing to the Amendment H.Amdt. 87, H.R. 5 A title Passed Amendment 3 yes, 1 no",
+    "February 24, 2026 Senate On the Amendment H.R. 5 Test Amdt. No. 9 Passed Amendment 3 yes, 1 no",
+  ]);
+});
+
+test("the list says whose titles its rows show", async () => {
+  const listing = async (votes: object[]) =>
+    textOf(
+      await render(VotesListing, {
+        list: { congress: 119 },
+        now: inThe119th,
+        votes: { items: votes, total: votes.length, page: 1, pages: 1 },
+        kindCounts: [{ kind: "passage", count: votes.length }],
+        hasVotes: true,
+        memberName: null,
+      }),
+    );
+  expect(await listing([voteRow])).toContain(
+    "Votes Titles of bills are the ones on Congress.gov. February",
+  );
+  expect(
+    await listing([
+      {
+        ...voteRow,
+        chamber: "senate",
+        kind: "nomination",
+        bill: null,
+        subject: "Test",
+      },
+    ]),
+  ).toContain(
+    "Votes The text under a Senate vote is the Senate&#39;s own title for it. February",
+  );
+  expect(await listing([{ ...voteRow, bill: null }])).toContain(
+    "Votes February",
+  );
 });
 
 test("a row names a bill that is not stored without a link", async () => {
@@ -1461,7 +1518,7 @@ test("a row in the list of one member's votes also says what the member cast", a
     castRow("other", "Emmer"),
     { ...voteRow, memberCast: null },
   ]);
-  const result = "Passed Final vote 3 yes, 1 no";
+  const result = "Passed Vote to pass 3 yes, 1 no";
   expect(stepsIn(html).map(({ text }) => text.split("A title ")[1])).toEqual([
     `${result} This member: Yes`,
     `${result} This member: Did not vote`,
@@ -1498,8 +1555,8 @@ test("on a bill's page a row does not repeat the bill, and tells amendments apar
     onBillPage: true,
   });
   expect(stepsIn(html).map(({ text }) => text)).toEqual([
-    "February 24, 2026 House The House passed H.R. 5 Passed Final vote 3 yes, 1 no",
-    "February 24, 2026 Senate The Senate passed H.R. 5 H.R. 5, As Amended Passed Final vote 3 yes, 1 no",
+    "February 24, 2026 House The House passed H.R. 5 Passed Vote to pass 3 yes, 1 no",
+    "February 24, 2026 Senate The Senate passed H.R. 5 H.R. 5, As Amended Passed Vote to pass 3 yes, 1 no",
     "February 24, 2026 House On Agreeing to the Amendment H.Amdt. 87 Passed Amendment 3 yes, 1 no",
   ]);
   expect(linksIn(html).every(({ href }) => href?.startsWith("/votes/"))).toBe(
@@ -1522,7 +1579,7 @@ test("a member's page gives the three numbers, the newest votes, and a link to t
     "Votes Roll-call votes while in office 1,200 Voted 1,166 Did not vote 34 These numbers are for the 119th Congress.",
   );
   expect(text).toContain(
-    `The 2 newest of these votes, each with how ${houseMember.name} voted.`,
+    `The 2 newest of these votes, each with how ${houseMember.name} voted. Titles of bills are the ones on Congress.gov.`,
   );
   expect(text).not.toMatch(/%|percent/);
   expect(linksIn(html)).toContainEqual(

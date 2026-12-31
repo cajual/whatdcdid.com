@@ -25,6 +25,7 @@ import {
   stageSteps,
   whatHappened,
 } from "../../../../lib/stages";
+import { titlesNote } from "../../../../lib/votes";
 import { billPage } from "../../../../queries/bills";
 
 // What each section shows, and when it is left out, is in docs/wiki/bill-page.md.
@@ -223,7 +224,8 @@ const partyCounts = [...parties].map(([party, { length }]) => ({
             <div>
               <p class="note">
                 Votes in which each member's position was recorded.
-                {bill.actions.length > 0 && " Voice votes are in the history below."}
+                {bill.actions.length > 0 && " Voice votes are in the history below."}{" "}
+                {titlesNote(votes, { onBillPage: true })}
               </p>
               <VoteRows votes={votes} label="Roll-call votes" onBillPage />
             </div>

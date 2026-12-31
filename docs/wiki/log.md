@@ -405,3 +405,7 @@ The new page describes the list of votes and the page of one vote. Queries for p
 ## [2026-12-31] update | Votes on the pages of bills and members
 
 The bill page has the section on roll-call votes, and says why the note about a waiting update excepts them. The members pages have the section on a member's votes: which Congress it covers, what "Voted" includes, and why there is no share. The votes pages say how a list limited to a member shows what the member cast. Queries for pages has the order of a bill's votes, the number of queries for both pages, and the measured times.
+
+## [2026-12-31] fix | The words and sources of the votes pages
+
+The votes pages have the new label "Vote to pass", the sentence for a vote on several nominations, and where the text in a row comes from. They no longer say that veto overrides get a heading of the site's own, which was wrong. They also say which Congress a list for a bill shows, and that its foot goes by the chambers the filters allow. Words and figures on pages has the rule against "final vote".

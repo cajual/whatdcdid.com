@@ -33,6 +33,7 @@ import {
   castGroups,
   groupKey,
   partiesOfVote,
+  voteTitle,
 } from "../lib/votes";
 import { emptyPage, PAGE_SIZE, type Page } from "./bill-rows";
 import type { DayWindow } from "./bills";
@@ -373,20 +374,14 @@ export function votesListPage(
   return inSnapshot(db, async (snapshot) => {
     const { congress, kind, member } = filters;
     const isPossible = areFilters(filters, now);
-    const counts = isPossible
+    const kindCounts = isPossible
       ? await snapshot
-          .select({ kind: votes.kind, chamber: votes.chamber, count: count() })
+          .select({ kind: votes.kind, count: count() })
           .from(votes)
           .where(matches(snapshot, { ...filters, kind: undefined }))
-          .groupBy(votes.kind, votes.chamber)
+          .groupBy(votes.kind)
+          .orderBy(asc(votes.kind))
       : [];
-    const byKind = Map.groupBy(counts, (counted) => counted.kind);
-    const kindCounts = [...byKind]
-      .map(([kind, parts]) => ({
-        kind,
-        count: parts.reduce((sum, part) => sum + part.count, 0),
-      }))
-      .toSorted((a, b) => (a.kind < b.kind ? -1 : 1));
     const total = kindCounts
       .filter((counted) => !kind || counted.kind === kind)
       .reduce((sum, counted) => sum + counted.count, 0);
@@ -395,8 +390,8 @@ export function votesListPage(
       ? await pageOfVotes(snapshot, filters, page, total)
       : emptyPage(page);
     const [any] =
-      counts.length > 0 || !startedCongresses(now).includes(congress)
-        ? counts
+      kindCounts.length > 0 || !startedCongresses(now).includes(congress)
+        ? kindCounts
         : await snapshot
             .select({ id: votes.id })
             .from(votes)
@@ -411,10 +406,9 @@ export function votesListPage(
           ? await memberNameOf(snapshot, member)
           : null,
       ...(await votesFreshness(snapshot, {
-        chambers: chambers.filter((chamber) =>
-          counts.some((counted) => counted.chamber === chamber),
-        ),
-        bills: list.items.some(({ bill }) => bill?.title != null),
+        // Not those of the votes found: votes that are missing may be why a list is empty.
+        chambers: filters.chamber ? [filters.chamber] : chambers,
+        bills: list.items.some((vote) => voteTitle(vote)?.from === "bill"),
       })),
     };
   });
