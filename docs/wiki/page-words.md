@@ -11,7 +11,7 @@ A page gets a `DisplayStage` from `displayStage` and never reads `bills.stage` i
 These apply to every label and sentence, on top of the [writing guide](../writing-guide.md).
 
 - Say what the record shows and no more, with no adjectives of judgement and the same construction for both chambers.
-- The chambers pass a bill or a joint resolution. They agree to a concurrent or simple resolution. `stageLabel` takes the type so that the label and the sentence use the same verb.
+- The chambers pass a bill or a joint resolution. They agree to a concurrent or simple resolution. For one bill, give `stageLabel` the type, so that the label and the sentence use the same verb. The stage chart and the stage filter cover every type at once, so they leave the type out and get the general wording, "Passed the House". Do not pass `hr` to mean "no type".
 - Do not explain a rule in a label or a sentence. That is the job of an explainer, which Ryan has to approve before it is published. "Pocket vetoed" is a term most readers will not know, and it waits for its explainer.
 - A bill "became law". It was not "enacted".
 - Write "the president", in lower case and without a name.
@@ -22,7 +22,7 @@ These apply to every label and sentence, on top of the [writing guide](../writin
 
 ## The stage tracker
 
-The current step is the last one the record shows the bill reached, not the one it is waiting for. A bill the House passed is therefore at "House", with "Senate" still to come.
+The current step is the last one the record shows the bill reached, not the one it is waiting for. A bill the House passed is therefore at "House", with "Senate" still to come. A constitutional amendment that both chambers passed is at the second chamber, with "States" still to come, because the record shows only the two votes.
 
 "Committee" is a step only while the stage is `introduced` or `in-committee`. Some measures are voted on without going to a committee, as many Senate resolutions are, and a later stage does not say whether this one went. A tick beside "Committee" could be false.
 

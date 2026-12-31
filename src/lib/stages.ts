@@ -43,9 +43,13 @@ const stageLabels: Record<DisplayStage, string> = {
   "no-actions": "No actions recorded",
 };
 
-export function stageLabel(stage: DisplayStage, type: BillType): string {
-  // The chambers agree to a concurrent resolution, and the sentence below says so too.
-  if (isConcurrent(type)) {
+/**
+ * The label for a bill's stage. With a type, it uses the verb for that type, as the
+ * sentence from `whatHappened` does: the chambers agree to a concurrent resolution. Leave
+ * the type out where one label covers bills of every type, as in the stage chart and filter.
+ */
+export function stageLabel(stage: DisplayStage, type?: BillType): string {
+  if (type !== undefined && isConcurrent(type)) {
     if (stage === "passed-house") return "Agreed to by the House";
     if (stage === "passed-senate") return "Agreed to by the Senate";
   }
@@ -116,7 +120,8 @@ export function stageSteps(
       reached.set("agreed-to", secondStep);
     } else if (isAmendment) {
       steps.push("States");
-      reached.set("sent-to-states", "States");
+      // The stage comes from the two chambers' votes, so the states are still to come.
+      reached.set("sent-to-states", secondStep);
     } else {
       steps.push("President", "Law");
       reached

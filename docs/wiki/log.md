@@ -159,3 +159,7 @@ Added `page-words.md` along with the functions that write the labels, dates, sea
 ## [2026-12-31] update | No explanations of rules in labels and sentences
 
 The page on words and figures now says that a label or a sentence does not explain a rule, that "pocket vetoed" waits for its explainer, and that a stage's label depends on the bill's type.
+
+## [2026-12-31] update | Stage labels without a type, and the tracker for amendments
+
+The page on words and figures now says when to leave the bill's type out of a stage label, and that the tracker keeps "States" still to come after both chambers pass a constitutional amendment.

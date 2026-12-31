@@ -54,41 +54,55 @@ test("the constitutional amendment rule reads the type and the title", () => {
   );
 });
 
-test.each(billTypes)("every stage of %s has its own label", (type) => {
-  const labels = displayStages.map((stage) => stageLabel(stage, type));
-  for (const label of labels) expect(label).toMatch(/^[A-Z]/);
-  expect(new Set(labels).size).toBe(displayStages.length);
-});
-
-const concurrentLabels: Partial<Record<DisplayStage, string>> = {
+const generalLabels: Record<DisplayStage, string> = {
+  introduced: "Introduced",
+  "in-committee": "In committee",
+  "passed-house": "Passed the House",
+  "passed-senate": "Passed the Senate",
+  "failed-house": "Failed a House vote",
+  "failed-senate": "Failed a Senate vote",
+  "chambers-disagree": "House and Senate versions differ",
+  "passed-both": "Passed the House and the Senate",
+  "to-president": "Sent to the president",
+  law: "Became law",
+  vetoed: "Vetoed",
+  "veto-overridden": "Became law over a veto",
+  "pocket-vetoed": "Pocket vetoed",
+  "sent-to-states": "Passed by Congress as a proposed amendment",
+  "agreed-to": "Agreed to",
+  died: "Unfinished when the Congress ended",
+  none: "No stage determined",
+  "not-loaded": "Waiting to be loaded",
+  "no-actions": "No actions recorded",
+};
+const concurrentLabels = {
+  ...generalLabels,
   "passed-house": "Agreed to by the House",
   "passed-senate": "Agreed to by the Senate",
 };
 
-test.each(billTypes)(
-  "the labels of %s differ from a bill's only where a concurrent resolution is agreed to",
-  (type) => {
-    const isConcurrent = type === "hconres" || type === "sconres";
-    for (const stage of displayStages) {
-      const expected = isConcurrent ? concurrentLabels[stage] : undefined;
-      expect(stageLabel(stage, type)).toBe(expected ?? stageLabel(stage, "hr"));
-    }
-  },
-);
+describe("stageLabel", () => {
+  test.each(displayStages)(
+    "without a type gives the general label of %s",
+    (stage) => {
+      expect(stageLabel(stage)).toBe(generalLabels[stage]);
+    },
+  );
 
-test.each([
-  ["passed-house", "Passed the House"],
-  ["passed-senate", "Passed the Senate"],
-  ["chambers-disagree", "House and Senate versions differ"],
-  ["law", "Became law"],
-  ["veto-overridden", "Became law over a veto"],
-  ["pocket-vetoed", "Pocket vetoed"],
-  ["sent-to-states", "Passed by Congress as a proposed amendment"],
-  ["none", "No stage determined"],
-  ["not-loaded", "Waiting to be loaded"],
-  ["no-actions", "No actions recorded"],
-] as const)("the label of %s", (stage, label) => {
-  expect(stageLabel(stage, "hr")).toBe(label);
+  test.each(billTypes)("gives the label of every stage for %s", (type) => {
+    const isConcurrent = type === "hconres" || type === "sconres";
+    const expected = isConcurrent ? concurrentLabels : generalLabels;
+    for (const stage of displayStages) {
+      expect(stageLabel(stage, type), stage).toBe(expected[stage]);
+    }
+  });
+
+  test("gives no two stages the same label", () => {
+    for (const type of [undefined, ...billTypes]) {
+      const labels = displayStages.map((stage) => stageLabel(stage, type));
+      expect(new Set(labels).size).toBe(displayStages.length);
+    }
+  });
 });
 
 /** The steps on one line: + done, > current, x ended, and nothing for one not reached. */
@@ -137,7 +151,7 @@ const houseAmendment: Expected = {
   "failed-house": "+Introduced xHouse Senate States",
   "failed-senate": "+Introduced +House xSenate States",
   "chambers-disagree": "+Introduced +House >Senate States",
-  "sent-to-states": "+Introduced +House +Senate >States",
+  "sent-to-states": "+Introduced +House >Senate States",
   // A law number outranks the title, as in deriveStage.
   law: "+Introduced +House +Senate +President >Law",
   "veto-overridden": "+Introduced +House +Senate +President >Law",
