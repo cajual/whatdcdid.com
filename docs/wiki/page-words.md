@@ -29,6 +29,8 @@ The current step is the last one the record shows the bill reached, not the one 
 
 A step before the current one can still be to come. If a House bill passes both chambers and the House then takes back its passage, only the Senate's stands and the stage is `passed-senate`. The tracker is then at "Senate", with "House" to come. The rules for a bill's stage allow this, but we have not seen it in a recorded bill.
 
+A step shown as still to come means only that the stage does not show it as reached. It does not say the step never happened. A stage names one thing, so a rare history can leave a standing passage out of the picture: if the House passes a bill, the Senate passes it, the House takes back its passage and then fails a new vote, the stage is `failed-house` and the tracker shows "Senate" as to come, though the Senate's passage stands. The tracker is a picture of the stage; the History list under it is the record. For the same reason the bill page draws such a step plainly, with no words like "not yet".
+
 There is no tracker when the stage does not say how far the bill got (`died`), or when a measure of that type cannot have the stage, as with a simple resolution at `law`.
 
 ## Seats

@@ -171,3 +171,7 @@ The page on words and figures now says why a member without a district gets only
 ## [2026-12-31] fix | The tracker when only the second chamber's passage stands
 
 Corrected the page on words and figures, which treated a House bill at `passed-senate` as impossible. It can happen when the House takes back its passage, and the page now says what the tracker shows then.
+
+## [2026-12-31] decision | What a tracker step still to come claims
+
+A review asked that the tracker never show a chamber as to come when its passage stands. The tracker is built from the stage alone, and a stage cannot say which other passages stand, so the page on words and figures now says what such a step means and what it does not. The alternative, passing the tracker every standing passage, would make every list query read a bill's actions for a case no recorded bill has.
