@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?><vote_summary>
+  <congress>119</congress>
+  <session>1</session>
+  <congress_year>2025</congress_year>
+  <votes>
+    <vote>
+      <vote_number>00616</vote_number>
+      <vote_date>10-Nov</vote_date>
+      <issue>H.R. 5371</issue>
+      <question>On the Amendment
+        <measure>S.Amdt. 3937</measure></question>
+      <result>Agreed to</result>
+      <vote_tally>
+        <yeas>60</yeas>
+        <nays>40</nays>
+      </vote_tally>
+      <title>Collins Amdt. No. 3937; In the nature of a substitute.</title>
+    </vote>
+    <vote>
+      <vote_number>00524</vote_number>
+      <vote_date>17-Sep</vote_date>
+      <en_bloc>
+        <matter>
+          <issue>PN12-19</issue>
+          <question>On the Decision of the Chair</question>
+          <result>Not Sustained</result>
+        </matter>
+        <matter>
+          <issue>PN25-28</issue>
+          <question>On the Decision of the Chair</question>
+          <result>Not Sustained</result>
+        </matter>
+        <matter>
+          <issue>PN12-45</issue>
+          <question>On the Decision of the Chair</question>
+          <result>Not Sustained</result>
+        </matter>
+      </en_bloc>
+      <vote_tally>
+        <yeas>47</yeas>
+        <nays>52</nays>
+      </vote_tally>
+      <title>Shall the Decision of the Chair stand as the Judgment of the Senate?</title>
+    </vote>
+    <vote>
+      <vote_number>00001</vote_number>
+      <vote_date>09-Jan</vote_date>
+      <issue>S. 5</issue>
+      <question>On Cloture on the Motion to Proceed
+         </question>
+      <result>Agreed to</result>
+      <vote_tally>
+        <yeas>84</yeas>
+        <nays>9</nays>
+      </vote_tally>
+      <title>Motion to Invoke Cloture: Motion to Proceed to S. 5; A bill to require the Secretary of Homeland Security to take into custody aliens who have been charged in the United States with theft, and for other purposes.</title>
+    </vote>
+  </votes>
+</vote_summary>

@@ -381,3 +381,7 @@ Roll-call votes lists every reason for rejecting a vote, including a list of mem
 ## [2026-12-31] add | The Senate's roll-call votes
 
 The `votes` source now also reads the Senate's XML files. Roll-call votes describes the three files, how a run fetches them, how senators are linked to members, and why a fault in them does not fail the run. Data model says what the columns hold for a Senate vote, and Architecture names the limits that differ. Nothing has been loaded from the live site yet.
+
+## [2026-12-31] fix | Amendment votes, votes on many nominations, and senators who have left
+
+Checked against files recorded after the first version. Roll-call votes says where the bill of an amendment vote comes from, what the file of a vote on many nominations looks like, which of the two questions is stored, and by what rule a senator who has left is matched by name. It has a new section on known limits. Data model has the changes to the rules for a vote's kind, which are now version 2.

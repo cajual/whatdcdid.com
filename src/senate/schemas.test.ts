@@ -18,9 +18,9 @@ function fixture(name: string): string {
   return readFileSync(file, "utf8");
 }
 
-const recordedVotes = [1, 299, 302, 316, 317, 332, 338, 339, 340];
-const recordedVote = (number: number) =>
-  fixture(`senate-vote.119.2.${number}.xml`);
+const recordedVotes = [1, 299, 302, 316, 317, 331, 332, 338, 339, 340];
+const recordedVote = (number: number, session = 2) =>
+  fixture(`senate-vote.119.${session}.${number}.xml`);
 const recordedMenu = fixture("senate-menu.119.2.xml");
 
 /** Reads the text the way a run does. */
@@ -38,12 +38,31 @@ const readFile = (text: string) =>
   clientFor(text).get(voteFileUrl(119, 2, 1), senateVoteFile);
 
 /** The stored form of a vote file, with the menu's entry for its number. */
-async function build(number: number, text = recordedVote(number)) {
-  const { items } = await readMenu();
+async function build(number: number, text = recordedVote(number), session = 2) {
+  const { items } = await readMenu(fixture(`senate-menu.119.${session}.xml`));
   const item = items.find((entry) => entry?.number === number);
   if (!item) throw new Error(`the menu has no vote ${number}`);
-  return senateVote(item, await readFile(text), await readMembers());
+  const members = await readMembers();
+  return senateVote(
+    item,
+    await readFile(text),
+    ({ lis_member_id }) => members.get(lis_member_id) ?? null,
+  );
 }
+
+const kindOf = ({
+  question,
+  subject,
+  amendment,
+}: Awaited<ReturnType<typeof build>>) =>
+  voteKind({
+    chamber: "senate",
+    question,
+    subject,
+    voteType: null,
+    hasAmendment: amendment !== null,
+    subjectIsNomination: /\bnomination\b/i.test(question),
+  });
 
 /** The text with one part replaced, which has to be there. */
 function edit(text: string, from: string | RegExp, to: string): string {
@@ -74,7 +93,6 @@ test("the menu gives each vote's number and a stamp of its fields", async () => 
     congress: 119,
     session: 2,
     number: 340,
-    isEnBloc: false,
     listStamp:
       "340|20-Dec|S. 4784|On Cloture on the Motion to Proceed|Rejected|56|42",
   });
@@ -89,7 +107,6 @@ test("an entry for several nominations at once has their fields in its stamp", a
     (await readMenu(text)).items.find((item) => item?.number === 331);
   const item = await find();
   expect(item).toMatchObject({
-    isEnBloc: true,
     listStamp:
       "331|20-Dec||||50|47|PN1479-14|On the Nomination|Confirmed|PN1430-8|On the Nomination|Confirmed",
   });
@@ -135,7 +152,7 @@ test("a senator without a Bioguide ID is left out, and data with none at all is 
   ).rejects.toThrow("does not match");
 });
 
-test("a nomination is stored with the nominee as its subject and no bill", async () => {
+test("a nomination is stored with its title as the subject and no bill", async () => {
   const vote = await build(1);
   expect(vote).toEqual({
     congress: 119,
@@ -144,13 +161,14 @@ test("a nomination is stored with the nominee as its subject and no bill", async
     number: 1,
     votedOn: "2026-01-05",
     votedAt: null,
-    question: "On the Nomination PN12-1",
+    question: "On the Nomination",
     voteType: null,
     resultText: "Nomination Confirmed",
     requirement: "1/2",
     bill: null,
     amendment: null,
-    subject: "Keith Bass, of Texas, to be an Assistant Secretary of Defense",
+    subject:
+      "Confirmation: Keith Bass, of Texas, to be an Assistant Secretary of Defense",
     sourceUrl:
       "https://www.senate.gov/legislative/LIS/roll_call_votes/vote1192/vote_119_2_00001.htm",
     listStamp: expect.stringMatching(/^1\|/),
@@ -176,22 +194,15 @@ test("every recorded vote gives its day, its bill, and wording the rules know", 
   const rows = [];
   for (const number of recordedVotes) {
     const vote = await build(number);
-    const { bill, question } = vote;
+    const { bill } = vote;
     rows.push([
       number,
       vote.votedOn,
       bill && `${bill.congress} ${bill.type} ${bill.number}`,
-      voteKind({
-        chamber: "senate",
-        question,
-        voteType: null,
-        hasAmendment: vote.amendment !== null,
-        subjectIsNomination: /\bnomination\b/i.test(question),
-      }),
+      kindOf(vote),
       voteOutcome(vote.resultText),
       vote.requirement,
     ]);
-    expect(vote.subject === null).toBe(bill !== null);
   }
   expect(rows).toEqual([
     [1, "2026-01-05", null, "nomination", "passed", "1/2"],
@@ -199,6 +210,7 @@ test("every recorded vote gives its day, its bill, and wording the rules know", 
     [302, "2026-12-10", "119 sres 932", "procedural", "failed", "1/2"],
     [316, "2026-12-17", "119 hr 185", "veto-override", "passed", "2/3"],
     [317, "2026-12-18", "119 hr 11270", "passage", "passed", "1/2"],
+    [331, "2026-12-20", null, "nomination", "passed", "1/2"],
     [332, "2026-12-20", "119 s 4668", "cloture", "passed", "3/5"],
     [338, "2026-12-20", null, "nomination", "passed", "1/2"],
     // Agreeing to the House's changes is none of the named kinds.
@@ -243,16 +255,71 @@ test("a vote on neither a bill nor a nomination has its title as the subject", a
   expect(await build(317, missing)).toMatchObject({ bill: null });
 });
 
-test("a vote on several nominations takes its title as the subject, not one nominee", async () => {
-  const text = edit(
-    recordedVote(338),
-    "<vote_number>338<",
-    "<vote_number>331<",
-  );
-  expect(await build(331, text)).toMatchObject({
+test("a vote on many nominations is one vote, named by its title and not by one nominee", async () => {
+  const vote = await build(331);
+  expect(vote).toMatchObject({
+    question: "On the Nomination",
     bill: null,
-    subject: expect.stringMatching(/^Confirmation: /),
+    amendment: null,
+    subject:
+      "Confirmation: En Bloc Nominations Provided for Under the Provisions of S. Res. 979",
   });
+  expect(kindOf(vote)).toBe("nomination");
+});
+
+test("a decision of the chair about nominations confirms nobody", async () => {
+  const vote = await build(524, recordedVote(524, 1), 1);
+  expect(vote).toMatchObject({
+    session: 1,
+    votedOn: "2025-09-17",
+    question: "On the Decision of the Chair",
+    resultText: "Decision of Chair Not Sustained",
+    bill: null,
+    subject:
+      "Shall the Decision of the Chair stand as the Judgment of the Senate?",
+  });
+  expect(kindOf(vote)).toBe("procedural");
+  expect(voteOutcome(vote.resultText)).toBe("failed");
+});
+
+test("a vote on an amendment keeps the bill that the amendment is to", async () => {
+  const vote = await build(616, recordedVote(616, 1), 1);
+  expect(vote).toMatchObject({
+    question: "On the Amendment",
+    amendment: "S.Amdt. 3937",
+    bill: { congress: 119, type: "hr", number: 5371 },
+    subject: "Collins Amdt. No. 3937",
+  });
+  expect(kindOf(vote)).toBe("amendment");
+  expect(voteOutcome(vote.resultText)).toBe("passed");
+});
+
+test.each([
+  ["S. 2", { congress: 119, type: "s", number: 2 }],
+  ["S.Con.Res. 33", { congress: 119, type: "sconres", number: 33 }],
+  ["Treaty Doc. 118-1", null],
+  ["PN12-1", null],
+  ["", null],
+])("an amendment to %j is on the bill %o", async (name, bill) => {
+  const text = edit(recordedVote(616, 1), ">H.R. 5371<", `>${name}<`);
+  expect((await build(616, text, 1)).bill).toEqual(bill);
+});
+
+test("the subject falls back to the document's title, and then to nothing", async () => {
+  const untitled = edit(
+    recordedVote(1),
+    /<vote_title>.*<\/vote_title>/,
+    "<vote_title/>",
+  );
+  expect((await build(1, untitled)).subject).toBe(
+    "Keith Bass, of Texas, to be an Assistant Secretary of Defense",
+  );
+  const nameless = edit(
+    untitled,
+    /<document_title>.*<\/document_title>/,
+    "<document_title/>",
+  );
+  expect((await build(1, nameless)).subject).toBeNull();
 });
 
 test("an amendment is named, and an empty requirement is null", async () => {
@@ -272,13 +339,13 @@ test("an amendment is named, and an empty requirement is null", async () => {
   });
 });
 
-test("the question falls back to the short one", async () => {
+test("the question falls back to the long one", async () => {
   const text = edit(
     recordedVote(1),
-    /<vote_question_text>.*<\/vote_question_text>/,
-    "<vote_question_text/>",
+    "<question>On the Nomination</question>",
+    "<question/>",
   );
-  expect((await build(1, text)).question).toBe("On the Nomination");
+  expect((await build(1, text)).question).toBe("On the Nomination PN12-1");
 });
 
 test("a senator who is not in the mapping has no Bioguide ID", async () => {
@@ -341,7 +408,7 @@ test("the page for a vote that does not exist is not a vote file", async () => {
   ).rejects.toMatchObject({ status: 200, isMissing: true });
 });
 
-// Every question and result of the full menu recorded on 2026-12-31.
+// Every question and result of the two full menus recorded on 2026-12-31.
 test.each([
   ["On the Cloture Motion", "cloture"],
   ["On the Cloture Motion S.Amdt. 1", "cloture"],
@@ -354,6 +421,11 @@ test.each([
   ["On the Motion to Table", "procedural"],
   ["On the Motion to Table S.Amdt. 1", "procedural"],
   ["On the Point of Order", "procedural"],
+  ["On the Decision of the Chair", "procedural"],
+  ["On the Decision of the Chair S.Amdt. 1", "procedural"],
+  ["On the Motion to Reconsider", "procedural"],
+  ["On the Motion to Recommit", "procedural"],
+  ["On the Motion to Adjourn", "procedural"],
   ["On the Amendment S.Amdt. 1", "amendment"],
   ["On Passage of the Bill", "passage"],
   ["On the Joint Resolution", "passage"],
@@ -365,6 +437,7 @@ test.each([
     voteKind({
       chamber: "senate",
       question,
+      subject: null,
       voteType: null,
       hasAmendment: question.includes("S.Amdt."),
       subjectIsNomination: question.includes("Nomination"),
@@ -379,6 +452,8 @@ test.each([
   ["Passed", "passed"],
   ["Well Taken", "passed"],
   ["Veto Overridden", "passed"],
+  ["Sustained", "passed"],
+  ["Not Sustained", "failed"],
 ])("the menu's result %s is %s", (result, outcome) => {
   expect(voteOutcome(result)).toBe(outcome);
 });

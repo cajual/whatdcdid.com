@@ -86,6 +86,7 @@ function house(question: string, more: Partial<KindInput> = {}): KindInput {
   return {
     chamber: "house",
     question,
+    subject: null,
     voteType: "Recorded Vote",
     hasAmendment: false,
     subjectIsNomination: false,
@@ -139,6 +140,34 @@ test.each<[VoteKind, KindInput]>([
       "On the Motion (Motion to Concur in the House Amendment to S. 1353)",
     ),
   ],
+  // The Senate's short question leaves it to the title to say which motion it was.
+  [
+    "other",
+    senate("On the Motion", {
+      subject: "Motion to Concur in the House Amendment to S. 1353",
+    }),
+  ],
+  [
+    "procedural",
+    senate("On the Motion", {
+      subject:
+        "Motion to Waive All Applicable Budgetary Discipline Re: Coons Amdt. No. 5457",
+      hasAmendment: true,
+    }),
+  ],
+  [
+    "procedural",
+    senate("On the Motion to Table", {
+      subject: "Motion to Table the Motion to Concur",
+    }),
+  ],
+  // The rest of the questions in the first session of the 119th Congress.
+  ["procedural", senate("On the Decision of the Chair")],
+  ["procedural", senate("On the Decision of the Chair", onNomination)],
+  ["procedural", senate("On the Decision of the Chair", onAmendment)],
+  ["procedural", senate("On the Motion to Reconsider", onNomination)],
+  ["procedural", senate("On the Motion to Recommit")],
+  ["procedural", senate("On the Motion to Adjourn")],
   // Not recorded.
   [
     "veto-override",

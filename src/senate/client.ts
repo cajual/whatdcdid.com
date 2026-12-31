@@ -36,7 +36,14 @@ export interface SenateClient {
 }
 
 // The elements that a file can repeat. Each is a list even when there is only one.
-const repeated = new Set(["vote", "matter", "member", "senator"]);
+const repeated = new Set([
+  "vote",
+  "matter",
+  "document",
+  "amendment",
+  "member",
+  "senator",
+]);
 
 const parser = new XMLParser({
   ignoreAttributes: false,

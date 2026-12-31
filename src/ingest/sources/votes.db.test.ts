@@ -1,10 +1,12 @@
 import { readFileSync } from "node:fs";
 import { asc, desc, eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, expect, test } from "vitest";
+import { addMember } from "../../../test/db/rows";
 import { createCongressClient } from "../../congress/client";
 import { VOTE_RULES_VERSION } from "../../congress/vote-rules";
 import type { StoredVote } from "../../congress/votes";
 import { createDb } from "../../db/client";
+import type { Chamber } from "../../db/schema";
 import {
   ingestRuns,
   senateLisIds,
@@ -1110,7 +1112,7 @@ test("a first run stores the recorded Senate votes, oldest first, with their sen
       new URL(`../../../test/fixtures/votes/${name}`, import.meta.url),
       "utf8",
     );
-  const numbers = [1, 299, 302, 316, 317, 332, 338, 339, 340];
+  const numbers = [1, 299, 302, 316, 317, 331, 332, 338, 339, 340];
   const menu = text("senate-menu.119.2.xml").replace(
     / {4}<vote>.*?<\/vote>\n/gs,
     (entry) => {
@@ -1136,8 +1138,8 @@ test("a first run stores the recorded Senate votes, oldest first, with their sen
   ]);
   expect(await latestSummary()).toMatchObject({
     ...noSenateVotes,
-    senateListed: 9,
-    senateFetched: 9,
+    senateListed: 10,
+    senateFetched: 10,
     senateMenusMissing: ["119-1"],
   });
   expect(await db.$count(senateLisIds)).toBe(27);
@@ -1151,7 +1153,8 @@ test("a first run stores the recorded Senate votes, oldest first, with their sen
     outcome: "passed",
     requirement: "1/2",
     billNumber: null,
-    subject: "Keith Bass, of Texas, to be an Assistant Secretary of Defense",
+    subject:
+      "Confirmation: Keith Bass, of Texas, to be an Assistant Secretary of Defense",
     yeas: 5,
     nays: 4,
     present: 0,
@@ -1235,6 +1238,109 @@ test("a senator who has left stays linked, and one never seen has no Bioguide ID
     { lisMemberId: "S2", bioguideId: "S000002" },
     { lisMemberId: "S9", bioguideId: "L000009" },
   ]);
+});
+
+test("a motion to concur is classified by its title, also when the rules are applied again", async () => {
+  const site = senateSite([1, 2]);
+  site[filePath(1)] = voteXml(1).replace(
+    "<vote_title>A motion<",
+    "<vote_title>Motion to Concur in the House Amendment to S. 1<",
+  );
+  await runSource(setUp(noHouseVotes, { site }).deps, votes);
+  const kinds = async () => (await storedVotes()).map(({ kind }) => kind);
+  expect(await kinds()).toEqual(["other", "procedural"]);
+  await db.update(votesTable).set({ kind: "election", rulesVersion: 0 });
+  await runSource(setUp(noHouseVotes, { site }).deps, votes);
+  expect(await kinds()).toEqual(["other", "procedural"]);
+});
+
+/** A stored member with one term, for Texas in the 119th Congress unless `term` says otherwise. */
+async function addTexan(
+  bioguideId: string,
+  lastName: string,
+  term: { chamber?: Chamber; congress?: number; stateCode?: string } = {},
+) {
+  await addMember(db, bioguideId, {
+    lastName,
+    terms: [{ chamber: "senate", stateCode: "TX", ...term }],
+  });
+}
+
+/** Runs one vote by S7, whose ID nobody knows, and returns the ID it was stored with. */
+async function matchSeven(lastName: string) {
+  const site = senateSite([1], {
+    [filePath(1)]: voteXml(1, { S7: "Yea" }).replace(
+      "<last_name>S7<",
+      `<last_name>${lastName}<`,
+    ),
+  });
+  await runSource(setUp(noHouseVotes, { site }).deps, votes);
+  return (await storedVote(1)).positions[0]?.bioguideId;
+}
+
+const linkOfSeven = async () =>
+  (
+    await db
+      .select()
+      .from(senateLisIds)
+      .where(eq(senateLisIds.lisMemberId, "S7"))
+  )[0]?.bioguideId;
+
+test("a senator without a known ID is matched by name, state, and Congress, and remembered", async () => {
+  await addTexan("G000001", "Gone");
+  // The same name elsewhere, or at another time, does not make the match unclear.
+  await addTexan("G000002", "Gone", { stateCode: "OK" });
+  await addTexan("G000003", "Gone", { congress: 120 });
+  expect(await matchSeven("Gone")).toBe("G000001");
+  expect(await linkOfSeven()).toBe("G000001");
+  expect(await latestSummary()).toMatchObject({ senateUnmatched: 0 });
+
+  // The link is enough for a later vote, whatever name it gives.
+  const site = senateSite([1, 2], {
+    [filePath(2)]: voteXml(2, { S7: "Nay" }),
+  });
+  await runSource(setUp(noHouseVotes, { site }).deps, votes);
+  expect((await storedVote(2)).positions[0]?.bioguideId).toBe("G000001");
+});
+
+test("the match ignores case and the space around a name", async () => {
+  await addTexan("G000001", " McGone ");
+  expect(await matchSeven("MCGONE")).toBe("G000001");
+});
+
+test("two terms of one senator in a Congress are still one match", async () => {
+  await addMember(db, "G000001", {
+    lastName: "Gone",
+    terms: [
+      { chamber: "senate", stateCode: "TX" },
+      { chamber: "senate", stateCode: "TX" },
+    ],
+  });
+  expect(await matchSeven("Gone")).toBe("G000001");
+});
+
+test("two senators of a state with one last name are not told apart", async () => {
+  await addTexan("G000001", "Gone");
+  await addTexan("G000002", "gone");
+  expect(await matchSeven("Gone")).toBeNull();
+  expect(await linkOfSeven()).toBeUndefined();
+  expect(await latestSummary()).toMatchObject({ senateUnmatched: 1 });
+});
+
+test("a House member with the name and state of a senator is not matched", async () => {
+  await addTexan("G000001", "Gone", { chamber: "house" });
+  expect(await matchSeven("Gone")).toBeNull();
+  expect(await latestSummary()).toMatchObject({ senateUnmatched: 1 });
+});
+
+test("the member data decides over a match by name", async () => {
+  await addTexan("G000001", "Gone");
+  expect(await matchSeven("Gone")).toBe("G000001");
+  const site = senateSite([1], {
+    [memberDataPath]: senatorsXml({ S7: "G000009" }),
+  });
+  await runSource(setUp(noHouseVotes, { site }).deps, votes);
+  expect(await linkOfSeven()).toBe("G000009");
 });
 
 test("a Senate vote that is missing, for another number, or unreadable fails alone", async () => {

@@ -162,13 +162,13 @@ All six columns are null on a bill whose detail was never stored. A bill whose s
 - `question` and `result_text` are the record's own words.
 - `requirement` is "2/3" for a House vote that needed two thirds, and otherwise null. For a Senate vote it is what the file gives, such as "1/2" or "3/5".
 - `bill_congress`, `bill_type`, and `bill_number` name the bill, which may not be stored. All three are null if the record names none.
-- `amendment` is a short name such as "H.Amdt. 175". `subject` is always null for House votes. For a Senate vote that is not on a bill, it says what the vote was on: the nominee and the office, or the title of the vote.
+- `amendment` is a short name such as "H.Amdt. 175". `subject` is always null for House votes. For a Senate vote it is the title of the vote, such as "Confirmation: Keith Bass, of Texas, to be an Assistant Secretary of Defense", or the title of the document if the vote has none.
 - `yeas`, `nays`, `present`, and `not_voting` are counted from the positions, never copied from the source's totals. A candidate named in an election is in none of them, so an election has 0 yeas and 0 nays.
 - `list_stamp` is what the list said when the vote was stored: the `updateDate` for the House, and the joined fields of the menu for the Senate.
 
 `vote_party_totals` has the same four counts for each party letter in the vote, and they add up to the vote's own.
 
-`vote_positions` has one row for each member in the vote's record, in the record's order. `name`, `party`, and `state` are what that record gives, so a member who changes party later keeps the old letter here. `bioguide_id` is stored as the source gives it and is not a foreign key, so it can name a member who is not in `members`. A page has to check before it links to one. It is null only when the source gives no ID, or for a senator whose Senate ID is not in `senate_lis_ids`. `cast` is one of five values, and `cast_text` the record's word: "Yea", "Aye", and "Guilty" are `yea`, and "Nay", "No", and "Not Guilty" are `nay`. In an election, `other` is a named candidate, and `cast_text` has the name.
+`vote_positions` has one row for each member in the vote's record, in the record's order. `name`, `party`, and `state` are what that record gives, so a member who changes party later keeps the old letter here. `bioguide_id` is stored as the source gives it and is not a foreign key, so it can name a member who is not in `members`. A page has to check before it links to one. It is null only when the source gives no ID, or for a senator whose Senate ID is not in `senate_lis_ids` and who [cannot be matched by name](integration-votes.md#how-the-senate-half-works). `cast` is one of five values, and `cast_text` the record's word: "Yea", "Aye", and "Guilty" are `yea`, and "Nay", "No", and "Not Guilty" are `nay`. In an election, `other` is a named candidate, and `cast_text` has the name.
 
 `senate_lis_ids` links the Senate's own ID for a senator to the Bioguide ID. The `votes` source adds to it in each run and never deletes from it. [How the Senate half works](integration-votes.md#how-the-senate-half-works) says why.
 
@@ -182,10 +182,10 @@ All six columns are null on a bill whose detail was never stored. A bill whose s
 | `election` | It starts with "Election of", as for the Speaker |
 | `veto-override` | "overriding the veto", or "objections of the President" |
 | `cloture` | "cloture", which is a Senate vote to end debate |
-| `other` | "concur" or "concurring", or agreeing to "the Senate amendment" or "the House amendment", in the singular or the plural |
+| `other` | "concur" or "concurring" (also in the title of a Senate vote whose question is only "On the Motion"), or agreeing to "the Senate amendment" or "the House amendment", in the singular or the plural |
 | `amendment` | It starts with "On the Amendment" or "On Agreeing to the Amendment", or the plural |
 | `passage` | It starts with "On Passage", "On Agreeing to the Resolution", "On Motion to Suspend the Rules and Pass", or a similar phrase for passing or agreeing to a bill, a resolution, or a conference report |
-| `procedural` | "motion", "previous question", "point of order", "appeal", or "journal", or it starts with "On Consideration of" |
+| `procedural` | "motion", "previous question", "point of order", "decision of the chair", "appeal", or "journal", or it starts with "On Consideration of" |
 | `nomination` | "nomination" |
 | `amendment` | "amendment" or "amendments", or the vote names an amendment |
 | `other` | Anything else |

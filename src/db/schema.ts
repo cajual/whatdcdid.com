@@ -312,7 +312,7 @@ export const votes = pgTable(
     billType: text("bill_type", { enum: billTypes }),
     billNumber: integer("bill_number"),
     amendment: text(),
-    // What the vote was on when it was not a bill, such as a nomination, as the source words it.
+    // The Senate's title for the vote. Null for the House, which gives none.
     subject: text(),
     yeas: integer().notNull(),
     nays: integer().notNull(),
@@ -367,9 +367,10 @@ export const voteMemberPositions = pgTable(
       .notNull()
       .references(() => votes.id, { onDelete: "cascade" }),
     position: integer().notNull(),
-    // The member's Bioguide ID when the source gives or links one. Nothing is guessed from a
-    // name. Not a foreign key: a vote can name a member who is not stored yet, and a page
-    // links only to one who is.
+    // The member's Bioguide ID when the source gives or links one. A senator the Senate's data
+    // does not link is matched by a fixed rule on name, state, and Congress, or left null. Not
+    // a foreign key: a vote can name a member who is not stored yet, and a page links only to
+    // one who is.
     bioguideId: text("bioguide_id"),
     // The name, party letter, and state as the vote's own record gives them.
     name: text().notNull(),

@@ -56,6 +56,14 @@ function itemsOf<Name extends string, Item extends z.ZodType>(
   ]);
 }
 
+/** An element that a file can repeat, leave empty, or leave out. The empty ones are dropped. */
+function orNone<Item extends z.ZodType>(item: Item) {
+  return z
+    .array(z.union([z.literal("").transform(() => null), item]))
+    .default([])
+    .transform((elements) => elements.filter((element) => element !== null));
+}
+
 const matter = z.object({
   issue: optionalText,
   question,
@@ -70,13 +78,12 @@ const menuEntry = z
     question,
     result: optionalText,
     vote_tally: z.object({ yeas: z.string(), nays: z.string() }),
-    // One vote on several nominations. They are listed here instead of in the three fields
-    // above.
+    // One vote on many nominations ("en bloc"). They are listed here instead of in the three
+    // fields above.
     en_bloc: itemsOf("matter", matter).optional(),
   })
   .transform((entry) => ({
     number: entry.vote_number,
-    isEnBloc: entry.en_bloc !== undefined,
     listStamp: [
       entry.vote_number,
       entry.vote_date,
@@ -151,23 +158,21 @@ export const senateVoteFile = z
       vote_title: optionalText,
       majority_requirement: optionalText,
       vote_result: optionalText,
-      document: z
-        .union([
-          z.literal("").transform(() => null),
-          z.object({
-            document_congress: optionalText,
-            document_type: optionalText,
-            document_number: optionalText,
-            document_title: optionalText,
-          }),
-        ])
-        .default(null),
-      amendment: z
-        .union([
-          z.literal("").transform(() => ({ amendment_number: "" })),
-          z.object({ amendment_number: optionalText }),
-        ])
-        .default({ amendment_number: "" }),
+      // A vote on many nominations has one of each for every nomination.
+      document: orNone(
+        z.object({
+          document_congress: optionalText,
+          document_type: optionalText,
+          document_number: optionalText,
+          document_title: optionalText,
+        }),
+      ),
+      amendment: orNone(
+        z.object({
+          amendment_number: optionalText,
+          amendment_to_document_number: optionalText,
+        }),
+      ),
       count: z.object({
         yeas: count,
         nays: count,
@@ -224,40 +229,59 @@ function readDay(voteDate: string): string {
   return date;
 }
 
-/** The bill a document names, or null if it is a nomination or anything else. */
-function billOf(document: SenateVoteFile["document"]): StoredVote["bill"] {
-  if (document === null) return null;
-  const { document_congress, document_type, document_number } = document;
+/** The bill with this type, as the Senate writes it, and number, or null if it is not one. */
+function readBill(
+  congress: string,
+  typeText: string,
+  number: string,
+): StoredVote["bill"] {
   const type = billTypes.find(
-    (billType) => billType === document_type.replaceAll(".", "").toLowerCase(),
+    (billType) => billType === typeText.replaceAll(".", "").toLowerCase(),
   );
   const isNumber = (text: string) => /^[1-9]\d*$/.test(text);
-  if (!type || !isNumber(document_congress) || !isNumber(document_number)) {
-    return null;
-  }
-  return {
-    congress: Number(document_congress),
-    type,
-    number: Number(document_number),
-  };
+  if (!type || !isNumber(congress) || !isNumber(number)) return null;
+  return { congress: Number(congress), type, number: Number(number) };
 }
 
+/** The bill voted on, or the one that the amendment voted on would change. */
+function billOf(
+  document: SenateVoteFile["document"][number] | null,
+  amendment: SenateVoteFile["amendment"][number] | null,
+): StoredVote["bill"] {
+  if (document === null) return null;
+  const { document_congress, document_type, document_number } = document;
+  const [, type = "", number = ""] =
+    /^(.+?)\s*(\d+)$/.exec(amendment?.amendment_to_document_number ?? "") ?? [];
+  return (
+    readBill(document_congress, document_type, document_number) ??
+    readBill(document_congress, type, number)
+  );
+}
+
+/** The one element of the list. A vote on many nominations is on no single one of them. */
+function only<Element>(elements: Element[]): Element | null {
+  return elements.length === 1 ? (elements[0] ?? null) : null;
+}
+
+type FileMember = SenateVoteFile["members"][number];
+
 /**
- * The vote as it is stored. `bioguideIds` has them by the Senate's own ID. Throws a VoteError
- * if the file is incomplete or holds something unexpected.
+ * The vote as it is stored. `findBioguideId` gives a senator's Bioguide ID, or null if it is
+ * not known. Throws a VoteError if the file is incomplete or holds something unexpected.
  */
 export function senateVote(
   item: SenateMenuItem,
   file: SenateVoteFile,
-  bioguideIds: ReadonlyMap<string, string>,
+  findBioguideId: (member: FileMember) => string | null,
 ): StoredVote {
   const { congress, session, number } = file;
-  const asked = file.vote_question_text || file.question;
+  // The long form also names the bill, or every one of many nominations.
+  const asked = file.question || file.vote_question_text;
   if (asked === "") throw new VoteError("the question is missing");
   if (file.vote_result === "") throw new VoteError("the result is missing");
 
   const positions = file.members.map((member) => ({
-    bioguideId: bioguideIds.get(member.lis_member_id) ?? null,
+    bioguideId: findBioguideId(member),
     name: `${member.first_name} ${member.last_name}`,
     party: member.party,
     state: member.state,
@@ -275,12 +299,8 @@ export function senateVote(
     throw new VoteError("the positions do not add up to the file's counts");
   }
 
-  // If a vote on several nominations names a document, it would be only one of them.
-  const document = item.isEnBloc ? null : file.document;
-  const bill = billOf(document);
-  const title =
-    (document?.document_type === "PN" && document.document_title) ||
-    file.vote_title;
+  const document = only(file.document);
+  const amendment = only(file.amendment);
   return {
     congress,
     chamber: "senate",
@@ -293,9 +313,9 @@ export function senateVote(
     voteType: null,
     resultText: file.vote_result,
     requirement: file.majority_requirement || null,
-    bill,
-    amendment: file.amendment.amendment_number || null,
-    subject: bill === null ? title || null : null,
+    bill: billOf(document, amendment),
+    amendment: amendment?.amendment_number || null,
+    subject: file.vote_title || document?.document_title || null,
     sourceUrl: `${voteAddress(congress, session, number)}.htm`,
     listStamp: item.listStamp,
     positions,

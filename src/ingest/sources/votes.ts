@@ -24,6 +24,8 @@ import {
 import {
   type Chamber,
   ingestRuns,
+  members,
+  memberTerms,
   senateLisIds,
   voteMemberPositions,
   votePartyTotals,
@@ -329,6 +331,31 @@ async function fetchMenus(client: SenateClient, now: Date) {
   return { listed: [...listed.values()], listRejected, menusMissing };
 }
 
+/** What a match by name goes by. The name's case and the space around it do not count. */
+function nameKey(congress: number, state: string, lastName: string): string {
+  return JSON.stringify([congress, state, lastName.trim().toLowerCase()]);
+}
+
+/**
+ * The stored members with a Senate term, by Congress, state, and last name. The member data has
+ * only the sitting senators, so this is how one who has left is linked.
+ */
+async function findSenatorsByName(db: SourceContext["db"]) {
+  const rows = await db
+    .selectDistinct({
+      bioguideId: members.bioguideId,
+      lastName: members.lastName,
+      congress: memberTerms.congress,
+      state: memberTerms.stateCode,
+    })
+    .from(memberTerms)
+    .innerJoin(members, eq(members.bioguideId, memberTerms.bioguideId))
+    .where(eq(memberTerms.chamber, "senate"));
+  return Map.groupBy(rows, ({ congress, state, lastName }) =>
+    nameKey(congress, state, lastName ?? ""),
+  );
+}
+
 /** Throws a SenateStopped if the member data or a menu cannot be used. */
 async function fetchSenate(ctx: SourceContext): Promise<SenateHalf> {
   const { db, now, clock, deadline, detailConcurrency } = ctx;
@@ -340,6 +367,7 @@ async function fetchSenate(ctx: SourceContext): Promise<SenateHalf> {
       row.bioguideId,
     ]),
   );
+  const senatorsByName = await findSenatorsByName(db);
   const currentIds = await required(
     "member data",
     client.get(memberDataUrl, senateMembers),
@@ -366,12 +394,28 @@ async function fetchSenate(ctx: SourceContext): Promise<SenateHalf> {
       return labelOf(file) === label ? file : null;
     },
   );
-  // A senator who has left is only in the links stored earlier.
+  // A senator who has left is only in the links stored earlier, or is matched by name.
   const bioguideIds = new Map([...knownIds, ...currentIds]);
+  const findBioguideId = (
+    congress: number,
+    member: SenateVoteFile["members"][number],
+  ) => {
+    const { lis_member_id: lisId, state, last_name: lastName } = member;
+    const linked = bioguideIds.get(lisId);
+    if (linked !== undefined) return linked;
+    const matches =
+      senatorsByName.get(nameKey(congress, state, lastName)) ?? [];
+    const [match] = matches;
+    if (match === undefined || matches.length > 1) return null;
+    bioguideIds.set(lisId, match.bioguideId);
+    return match.bioguideId;
+  };
   const { readable, rejected } = readVotes(
     fetched,
     (item: SenateMenuItem & DetailRecord, file: SenateVoteFile) => ({
-      vote: senateVote(item, file, bioguideIds),
+      vote: senateVote(item, file, (member) =>
+        findBioguideId(file.congress, member),
+      ),
       totalsDiffer: false,
     }),
   );
@@ -383,7 +427,7 @@ async function fetchSenate(ctx: SourceContext): Promise<SenateHalf> {
     readable,
     failures: [...failures, ...rejected],
     stoppedBy: stoppedBy ?? (outdated.length > maxSenateVotes ? "cap" : null),
-    newLisIds: [...currentIds]
+    newLisIds: [...bioguideIds]
       .filter(([lisId, bioguideId]) => knownIds.get(lisId) !== bioguideId)
       .map(([lisMemberId, bioguideId]) => ({ lisMemberId, bioguideId })),
   };
@@ -393,18 +437,21 @@ async function fetchSenate(ctx: SourceContext): Promise<SenateHalf> {
 function classify({
   chamber,
   question,
+  subject,
   voteType,
   resultText,
   amendment,
 }: Pick<
   StoredVote,
-  "chamber" | "question" | "voteType" | "resultText" | "amendment"
+  "chamber" | "question" | "subject" | "voteType" | "resultText" | "amendment"
 >) {
   const kind = voteKind({
     chamber,
     question,
+    subject,
     voteType,
     hasAmendment: amendment !== null,
+    // The Senate asks "On the Nomination" for one or many nominations and for nothing else.
     subjectIsNomination: /\bnomination\b/i.test(question),
   });
   // A quorum call has the result "Passed" but decides nothing, and an election's is a name.
@@ -430,6 +477,7 @@ async function reclassify({ db, clock, deadline }: SourceContext) {
           id: votesTable.id,
           chamber: votesTable.chamber,
           question: votesTable.question,
+          subject: votesTable.subject,
           resultText: votesTable.resultText,
           amendment: votesTable.amendment,
           kind: votesTable.kind,

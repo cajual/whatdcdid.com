@@ -10,7 +10,7 @@ import type {
 // and an unfamiliar cast rejects its vote.
 
 /** Raise this with every change that can give a stored vote another kind or outcome. */
-export const VOTE_RULES_VERSION = 1;
+export const VOTE_RULES_VERSION = 2;
 
 /** A vote whose record holds something the rules cannot store. Only that vote is skipped. */
 export class VoteError extends Error {
@@ -70,12 +70,15 @@ const passageQuestions =
 export function voteKind({
   chamber,
   question,
+  subject,
   voteType,
   hasAmendment,
   subjectIsNomination,
 }: {
   chamber: Chamber;
   question: string;
+  /** The Senate's title for the vote. Null for the House, which gives none. */
+  subject: string | null;
   /** The House's type of vote. Only "Quorum" matters. Null for the Senate, which has none. */
   voteType: string | null;
   hasAmendment: boolean;
@@ -94,10 +97,13 @@ export function voteKind({
   // Before nominations, because most of the Senate's cloture votes are on one.
   if (/\bcloture\b/i.test(question)) return "cloture";
   // Accepting the other chamber's text is neither procedure nor a vote on an amendment, also
-  // when it is done under suspension of the rules.
+  // when it is done under suspension of the rules. The Senate's question can be no more than
+  // "On the Motion", and then only the title says which motion it was.
+  const motion =
+    question === "On the Motion" && subject !== null ? subject : question;
   if (
     /\bconcur(ring)?\b|\bagree(ing)? to the (senate|house) amendments?\b/i.test(
-      question,
+      motion,
     )
   ) {
     return "other";
@@ -108,7 +114,7 @@ export function voteKind({
   if (passageQuestions.test(question)) return "passage";
   // Before the two rules below: agreeing to table an amendment does not adopt it.
   if (
-    /^On Consideration of\b|\b(motion|previous question|point of order|appeal|journal)\b/i.test(
+    /^On Consideration of\b|\b(motion|previous question|point of order|decision of the chair|appeal|journal)\b/i.test(
       question,
     )
   ) {
