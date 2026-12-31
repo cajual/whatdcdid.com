@@ -16,10 +16,7 @@ import {
   formatDate,
   ordinal,
 } from "../../../../lib/format";
-import {
-  sanitizeSummary,
-  splitSummary,
-} from "../../../../lib/sanitize-summary";
+import { readSummary } from "../../../../lib/sanitize-summary";
 import { SITE_NAME } from "../../../../lib/site";
 import {
   stageAtLastLoad,
@@ -46,8 +43,8 @@ const steps = stageSteps(
   displayStage,
 );
 const sentence = whatHappened(bill, displayStage);
-const cleanSummary = summary && sanitizeSummary(summary.textHtml);
-const summaryHtml = cleanSummary ? splitSummary(cleanSummary) : null;
+const summaryText = summary && readSummary(summary.textHtml);
+const sourceUrl = bill.sourceUrl ?? congressGovUrl(congress, type, number);
 
 // The bill list updates the latest action at once. The stage waits for the full load, so
 // until then the two can disagree, and everything about the stage says how old it is.
@@ -107,7 +104,7 @@ const partyCounts = [...parties].map(([party, { length }]) => ({
     }
 
     {
-      summary && summaryHtml && (
+      summary && summaryText && summaryText.kind !== "empty" && (
         <section>
           <h2>What it does</h2>
           <div>
@@ -116,12 +113,20 @@ const partyCounts = [...parties].map(([party, { length }]) => ({
               <br />
               Version summarized: {summary.actionDesc}, {formatDate(summary.actionDate)}
             </p>
-            <div class="summary-text" set:html={summaryHtml.lead} />
-            {summaryHtml.rest && (
-              <details>
-                <summary>Read the rest of the summary</summary>
-                <div class="summary-text" set:html={summaryHtml.rest} />
-              </details>
+            {summaryText.kind === "unshowable" ? (
+              <p>
+                <a href={sourceUrl}>Congress.gov</a> has a summary of {label} in a form that this site does not show.
+              </p>
+            ) : (
+              <>
+                <div class="summary-text" set:html={summaryText.lead} />
+                {summaryText.rest && (
+                  <details>
+                    <summary>Read the rest of the summary</summary>
+                    <div class="summary-text" set:html={summaryText.rest} />
+                  </details>
+                )}
+              </>
             )}
           </div>
         </section>
@@ -209,7 +214,7 @@ const partyCounts = [...parties].map(([party, { length }]) => ({
       items={[
         {
           label: `${label} on Congress.gov`,
-          href: bill.sourceUrl ?? congressGovUrl(congress, type, number),
+          href: sourceUrl,
         },
       ]}
     />

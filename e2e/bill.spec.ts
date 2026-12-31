@@ -276,6 +276,24 @@ test("a bill without an update waiting carries no such qualification", async ({
   }
 });
 
+test("a summary the page cannot show faithfully is named and linked instead", async ({
+  page,
+}) => {
+  await page.goto("/bills/119/hres/9005");
+  const summary = section(page, "What it does");
+  await expect(summary.locator("p")).toHaveText([
+    /Summary by the Congressional Research Service\s*Version summarized: Introduced in House, March 14, 2025/,
+    "Congress.gov has a summary of H.Res. 9005 in a form that this site does not show.",
+  ]);
+  await expect(
+    summary.getByRole("link", { name: "Congress.gov" }),
+  ).toHaveAttribute(
+    "href",
+    "https://www.congress.gov/bill/119th-congress/house-resolution/9005",
+  );
+  await expect(page.getByRole("main")).not.toContainText("Fiscal year");
+});
+
 test("a summary without text gets no section", async ({ page }) => {
   await page.goto("/bills/119/hres/9001");
   await expect(section(page, "History")).toBeVisible();
@@ -330,6 +348,7 @@ const seededPaths = [
   "hres/9002",
   "hres/9003",
   "hres/9004",
+  "hres/9005",
 ];
 
 for (const theme of ["light", "dark"] as const) {

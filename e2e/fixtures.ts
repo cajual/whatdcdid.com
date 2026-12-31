@@ -7,8 +7,8 @@ import type {
 } from "../src/congress/schemas";
 
 // What the seed loads that is not in the recorded responses, written by hand with real names
-// and IDs, except for four made-up resolutions, H.Res. 9001 to 9004, and a made-up member who
-// sponsors the last three. `seed.ts` puts it in the database together with the recorded responses.
+// and IDs, except for five made-up resolutions, H.Res. 9001 to 9005, and a made-up member who
+// sponsors the last four. `seed.ts` puts it in the database together with the recorded responses.
 
 /** The time on the server's clock during the browser tests, inside the 119th Congress. */
 export const e2eNow = "2026-12-15T12:00:00Z";
@@ -320,7 +320,7 @@ export const hres9002Summaries: BillSummaryItem[] = [
     actionDate: "2025-03-12",
     actionDesc: "Introduced in House",
     textHtml:
-      '<p onclick="document.title=1">A summary with <a href="javascript:document.title=1">a link</a><img src="x" onerror="document.title=1"> in it.</p><script>document.title = "changed"</script><ul class="x"><li>One item</li></ul>',
+      '<p onclick="document.title=1">A summary with <a href="javascript:document.title=1">a link</a> <span onmouseover="document.title=1">in it</span>.</p><script>document.title = "changed"</script><ul class="x"><li>One item</li></ul>',
     updateDate: "2025-03-14T00:00:00Z",
   },
 ];
@@ -406,3 +406,48 @@ export const hres9004ListedAction = {
   latestActionDate: "2025-04-03",
   latestActionText: "A first action that exists only in the test data.",
 };
+
+/** A fifth resolution that does not exist. Its summary has a table. */
+export const hres9005Detail: BillDetail = {
+  congress: 119,
+  type: "hres",
+  number: 9005,
+  title: "A fifth resolution that exists only in the test data.",
+  originChamber: "house",
+  introducedDate: "2025-03-14",
+  latestActionDate: "2025-03-14",
+  latestActionText: "Introduced in House",
+  updateDate: "2025-03-14T00:00:00Z",
+  sponsorBioguideId: "X009002",
+  policyArea: null,
+  laws: [],
+  sourceUrl:
+    "https://www.congress.gov/bill/119th-congress/house-resolution/9005",
+  actionCount: 1,
+  cosponsorCount: 0,
+  summaryCount: 1,
+};
+
+export const hres9005Actions: BillActionItem[] = [
+  {
+    actionDate: "2025-03-14",
+    actionTime: null,
+    text: "Introduced in House",
+    type: "IntroReferral",
+    actionCode: "Intro-H",
+    sourceSystemCode: 9,
+    sourceSystemName: "Library of Congress",
+    recordedVotes: [],
+  },
+];
+
+export const hres9005Summaries: BillSummaryItem[] = [
+  {
+    versionCode: "00",
+    actionDate: "2025-03-14",
+    actionDesc: "Introduced in House",
+    textHtml:
+      "<p>An invented summary.</p><table><tr><th>Fiscal year</th><th>Amount</th></tr><tr><td>2026</td><td>$5</td></tr></table>",
+    updateDate: "2025-03-14T00:00:00Z",
+  },
+];

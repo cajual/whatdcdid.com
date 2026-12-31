@@ -14,7 +14,7 @@
 | Pending note | That an update is waiting, and what on the page may be behind it | `needsDetail` is false |
 | Stage tracker | The steps from `stageSteps` | The stage gives no steps |
 | What happened | The sentence from `whatHappened`, then the latest action as recorded | There is neither, as for a reserved number |
-| What it does | The newest summary by the Congressional Research Service (CRS) | There is no summary, or it has no text once it is sanitized |
+| What it does | The newest summary by the Congressional Research Service (CRS) | There is no summary, or it has no text once it is sanitized. If the page cannot show it faithfully, the section says so. |
 | Sponsor | The name, title, party, and seat that are known | Congress.gov gives no sponsor, or the detail is not loaded |
 | Cosponsors | The count, the party split, and the names | The detail is not loaded, because we then do not know whether there are any |
 | History | Every stored action, newest first | There are no actions |
@@ -40,8 +40,18 @@
 
 ## Outside HTML
 
-CRS summaries are the only outside text the site renders as HTML. `sanitizeSummary` in `src/lib/sanitize-summary.ts` keeps `p`, `ul`, `ol`, `li`, `b`, `strong`, `i`, `em`, and `br`, all without attributes. It removes every other tag and keeps its text, except that `script` and `style` lose their text as well.
+CRS summaries are the only outside text the site renders as HTML. `readSummary` in `src/lib/sanitize-summary.ts` puts every tag in one of three classes:
 
-Links are not on the list, so a link to a CRS report, as in some summaries of H.R. 1, becomes plain text. With no attributes allowed at all, there is no address to check and no handler to miss.
+| Class | Tags | What happens |
+| --- | --- | --- |
+| Shown | `p`, `ul`, `ol`, `li`, `b`, `strong`, `i`, `em`, `br` | Kept, without attributes |
+| Removed safely | `a`, `span`, `font`, `u`; `script` and `style` | The first four are dropped and their text stays, so a link to a CRS report becomes plain text. `script` and `style` go with their contents. |
+| Everything else | Tables, headings, `div`, `sup`, `img`, and any tag we do not know | The summary is not shown. The page says that Congress.gov has it and links there. |
+
+The third class exists because dropping a tag can change what the text says. The cells of a table run together, and 10<sup>6</sup> becomes 106. A summary with such a tag is unsafe to quote even though its HTML is harmless.
+
+On 2026-12-31 the local database had 800 summaries, from 2,911 loaded bills. They used every tag of the first class except `ol`, no other tag, and no attributes. The recorded summaries of H.R. 1 also have links. So no summary we have seen is hidden. If Congress.gov starts to use another tag, decide whether the page can draw it as it is, and if so add it to the first class.
+
+With no attributes allowed at all, there is no address to check and no handler to miss.
 
 The work is done by `sanitize-html`, which parses the HTML and writes it out again from an allowlist. It was added for this page, pinned like every other dependency. `parse5` would have been smaller, but it only parses, and we would have had to write and maintain the filter ourselves.

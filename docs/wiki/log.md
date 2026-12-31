@@ -211,3 +211,7 @@ The bill page now says which parts are from the last full load when an update is
 ## [2026-12-31] fix | A reserved number that has just been used
 
 The bill page no longer calls such a bill introduced before its detail loads. The page on the bill page says why the list and the chart still count it as introduced.
+
+## [2026-12-31] decision | A summary is shown faithfully or not at all
+
+Dropping a tag from a summary can change what it says, as when the cells of a table run together. The bill page now shows a summary only if every tag in it can be shown or removed without changing the words, and otherwise links to Congress.gov. No summary stored so far is affected. The page on the bill page lists the tags.

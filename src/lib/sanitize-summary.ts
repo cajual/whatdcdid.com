@@ -2,21 +2,57 @@ import sanitizeHtml from "sanitize-html";
 
 // The reasons behind the allowlist are in docs/wiki/bill-page.md.
 
+// Every tag is one of three kinds. The page shows the first as they are.
+const shownTags = ["p", "ul", "ol", "li", "b", "strong", "i", "em", "br"];
+
+// Removing one of these leaves the words around it unchanged. `script` and `style` go
+// with their contents, which a reader never sees.
+const unwrappedTags = ["a", "span", "font", "u"];
+const removedTags = ["script", "style"];
+
+// Removing any other tag can change what the text says: the cells of a table run together,
+// and 10 with a superscript 6 becomes 106.
+const faithfulTags = new Set([...shownTags, ...unwrappedTags, ...removedTags]);
+
 /**
- * A Congressional Research Service summary, safe to put in a page as HTML. It keeps the
- * tags listed here without their attributes, and the text of every other tag except
- * `script` and `style`. A summary without any text comes out as an empty string.
+ * A Congressional Research Service summary, safe to put in a page as HTML. It keeps
+ * `shownTags` without their attributes, and the text of every other tag except
+ * `removedTags`. A summary without any text comes out as an empty string. It does not say
+ * whether the text still reads as it did, so a page calls `readSummary`.
  */
-export function sanitizeSummary(html: string): string {
+export function sanitizeSummary(
+  html: string,
+  onTag?: (name: string) => void,
+): string {
   const clean = sanitizeHtml(html, {
-    allowedTags: ["p", "ul", "ol", "li", "b", "strong", "i", "em", "br"],
+    allowedTags: shownTags,
     allowedAttributes: {},
     // The tags that lose their text too. The library's own list also has `textarea`,
     // `option`, and `xmp`.
-    nonTextTags: ["script", "style"],
+    nonTextTags: removedTags,
+    ...(onTag && { onOpenTag: onTag }),
   });
   const text = clean.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ");
   return text.trim() === "" ? "" : clean;
+}
+
+export type Summary =
+  /** `lead` and `rest` are safe HTML, from `splitSummary`. */
+  | { kind: "shown"; lead: string; rest: string }
+  /** It has a tag whose removal could change what it says. */
+  | { kind: "unshowable" }
+  | { kind: "empty" };
+
+/** What a page can show of a summary as received. */
+export function readSummary(html: string): Summary {
+  let faithful = true;
+  const clean = sanitizeSummary(html, (name) => {
+    if (!faithfulTags.has(name)) faithful = false;
+  });
+  if (!faithful) return { kind: "unshowable" };
+  return clean === ""
+    ? { kind: "empty" }
+    : { kind: "shown", ...splitSummary(clean) };
 }
 
 const leadLength = 600;

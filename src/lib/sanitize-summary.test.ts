@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { sanitizeSummary, splitSummary } from "./sanitize-summary";
+import { readSummary, sanitizeSummary, splitSummary } from "./sanitize-summary";
 
 /** The HTML of each summary in a recorded response. */
 function recordedSummaries(name: string): string[] {
@@ -233,4 +233,65 @@ describe("splitSummary", () => {
     expectBalanced(lead);
     expectBalanced(rest);
   });
+});
+
+describe("readSummary", () => {
+  test("a recorded summary is shown, in the two parts of splitSummary", () => {
+    for (const name of [
+      "bill.119.hr.1.summaries.json",
+      "bill.119.hr.139.summaries.json",
+    ]) {
+      for (const summary of recordedSummaries(name)) {
+        expect(readSummary(summary)).toEqual({
+          kind: "shown",
+          ...splitSummary(sanitizeSummary(summary)),
+        });
+      }
+    }
+  });
+
+  test.each([
+    [
+      "a table",
+      "<table><tr><th>Fiscal year</th><th>Amount</th></tr><tr><td>2026</td><td>$5</td></tr></table>",
+    ],
+    ["a heading", "<h2>Title I</h2><p>a</p>"],
+    ["blocks", "<div>a</div><div>b</div>"],
+    ["a superscript", "<p>10<sup>6</sup></p>"],
+    ["a subscript", "<p>CO<sub>2</sub></p>"],
+    ["struck text", "<p>The limit is <s>5</s> 6.</p>"],
+    ["an image alone", '<img src="chart.png">'],
+    ["a tag in upper case", "<P>a</P><HR><P>b</P>"],
+    ["an unknown tag", "<p>a<constructor>b</constructor></p>"],
+    ["a drawing", "<p>a</p><svg><script>alert(1)</script></svg>"],
+  ])("a summary with %s cannot be shown faithfully", (_name, html) => {
+    expect(readSummary(html)).toEqual({ kind: "unshowable" });
+  });
+
+  test("links and spans are unwrapped with their words and spaces as they were", () => {
+    expect(
+      readSummary(
+        '<p>See <a href="https://www.congress.gov/">the <span class="x">long</span> report</a>, page <span>4</span>5 .</p>',
+      ),
+    ).toEqual({
+      kind: "shown",
+      lead: "<p>See the long report, page 45 .</p>",
+      rest: "",
+    });
+  });
+
+  test("a script, a style, or a comment does not hide the summary", () => {
+    expect(
+      readSummary(
+        "<style>p{}</style><p>a</p><!-- <table> --><script>'<table>'</script>",
+      ),
+    ).toEqual({ kind: "shown", lead: "<p>a</p>", rest: "" });
+  });
+
+  test.each(["", "<p> </p>", "<script>alert(1)</script>"])(
+    "a summary without text is empty: %j",
+    (html) => {
+      expect(readSummary(html)).toEqual({ kind: "empty" });
+    },
+  );
 });

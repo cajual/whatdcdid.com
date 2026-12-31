@@ -41,6 +41,9 @@ import {
   hres9003ListedAction,
   hres9004Detail,
   hres9004ListedAction,
+  hres9005Actions,
+  hres9005Detail,
+  hres9005Summaries,
   recorded,
   type SeedMember,
   seedMembers,
@@ -104,6 +107,12 @@ const fetchedBills: FetchedBill[] = [
   },
   // A reserved number when it was loaded, and used since.
   { detail: hres9004Detail, listedSince: hres9004ListedAction },
+  // Its summary has a table, which the page cannot show faithfully.
+  {
+    detail: hres9005Detail,
+    actions: hres9005Actions,
+    summaries: hres9005Summaries,
+  },
   // Its actions settle no stage, and its sponsor has no party record.
   {
     detail: hres9002Detail,
