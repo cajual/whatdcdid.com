@@ -87,3 +87,7 @@ Changed on the architecture page what `members` does when a request for a detail
 ## [2026-12-30] update | Members source after review
 
 Added to the architecture page the two summary fields that name the member and the HTTP status a run of `members` stopped at. Added to the data model page that only listed members get their detail fetched, and what that leaves empty.
+
+## [2026-12-30] update | Sources fetch before they write, and members skips a bad record
+
+Added to the architecture page the rule that a source makes every request before it touches a table, and what it means for a migration that runs during an ingest. The `members` source now skips a member whose detail fails and stops only after five failures in a row, so the summary fields `stoppedAt` and `stoppedStatus` are replaced by `failed` and `failedIds`. Noted that nothing alerts on a record that fails in every run, which has to be closed before launch.

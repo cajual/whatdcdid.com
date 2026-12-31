@@ -6,6 +6,7 @@ import { createDb } from "../db/client";
 import { ingestRuns, type RunStatus } from "../db/schema";
 import {
   describeError,
+  describeResult,
   type RunDeps,
   runAll,
   runSource,
@@ -152,7 +153,11 @@ async function insertRun(
 
 test("a successful source commits its writes and records succeeded", async () => {
   const result = await runSource(deps, writesProbe("a"));
-  expect(result).toEqual({ source: "a", status: "succeeded" });
+  expect(result).toEqual({
+    source: "a",
+    status: "succeeded",
+    summary: { written: 1 },
+  });
   expect(await countRows("probe")).toBe(1);
   const run = await latestRun("a");
   expect(run.status).toBe("succeeded");
@@ -170,6 +175,19 @@ test("a source that throws rolls back its writes and records the failure", async
   expect(await countRows("probe")).toBe(0);
   expect((await latestRun("a")).status).toBe("failed");
   expect((await latestRun("a")).error).toContain("bad response from feed");
+});
+
+test.each([
+  [
+    { status: "succeeded" as const, summary: { failed: 3 } },
+    "a succeeded, 3 failed",
+  ],
+  [{ status: "succeeded" as const, summary: { failed: 0 } }, "a succeeded"],
+  [{ status: "succeeded" as const, summary: {} }, "a succeeded"],
+  [{ status: "skipped" as const }, "a skipped"],
+  [{ status: "failed" as const, error: "x\n  y" }, "a failed: x y"],
+])("a result is described on one line: %j", (result, line) => {
+  expect(describeResult({ source: "a", ...result })).toBe(line);
 });
 
 test("one failing source does not stop the others", async () => {
@@ -291,6 +309,7 @@ test("a source gets the clock, the deadline, and a client with its budget", asyn
   };
   await runSource(deps, source);
   expect(seen[0]?.congress.remaining).toBe(7);
+  expect(seen[0]?.db).toBe(db);
   expect(seen[0]?.clock).toBe(deps.clock);
   expect(seen[0]?.deadline).toBe(deps.deadline);
 });

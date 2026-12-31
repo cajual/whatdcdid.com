@@ -65,6 +65,34 @@ function recordedApi() {
 }
 
 /**
+ * A list of members "A000001" and up with a detail for each, in the order they should be
+ * fetched. An `answers` entry replaces the detail of the member at that index.
+ */
+function manyMembers(count: number, answers: Record<number, unknown> = {}) {
+  const api: Record<string, unknown> = recordedApi();
+  const ids = Array.from(
+    { length: count },
+    (_, index) => `A${String(index + 1).padStart(6, "0")}`,
+  );
+  api[list119] = {
+    members: ids.map((bioguideId) => ({
+      bioguideId,
+      name: bioguideId,
+      updateDate: "2026-12-01T00:00:00Z",
+    })),
+    pagination: {},
+  };
+  ids.forEach((bioguideId, index) => {
+    const detail = fixture<Detail>("member.H001082.json");
+    detail.member.bioguideId = bioguideId;
+    api[`/v3/member/${bioguideId}`] = answers[index] ?? detail;
+  });
+  return api;
+}
+
+const status = (code: number) => new Response("", { status: code });
+
+/**
  * Deps whose client answers from `api` and records the path of each request. A body is sent
  * as JSON with status 200, and a Response is sent as it is.
  */
@@ -116,6 +144,14 @@ async function partiesOf(bioguideId: string) {
     .orderBy(asc(memberParties.position));
 }
 
+/** The IDs of the members whose detail is stored. */
+async function completeIds() {
+  const stored = await storedMembers();
+  return stored
+    .filter((member) => member.detailSyncedUpdateDate !== null)
+    .map((member) => member.bioguideId);
+}
+
 async function latestSummary() {
   const [run] = await db
     .select({ summary: ingestRuns.summary })
@@ -125,7 +161,10 @@ async function latestSummary() {
   return run?.summary;
 }
 
-const succeeded = { source: "members", status: "succeeded" };
+const succeeded = expect.objectContaining({
+  source: "members",
+  status: "succeeded",
+});
 
 beforeEach(async () => {
   await db.execute("truncate table ingest_runs, members cascade");
@@ -141,10 +180,10 @@ test("a first run stores the listed members with their terms and parties", async
   expect(await latestSummary()).toEqual({
     listed: 2,
     fetched: 2,
+    failed: 0,
+    failedIds: [],
     requests: 4,
     stoppedBy: null,
-    stoppedAt: null,
-    stoppedStatus: null,
   });
   const stored = await storedMembers();
   expect(stored.map(({ bioguideId }) => bioguideId)).toEqual([
@@ -233,10 +272,10 @@ test("a second run with unchanged update dates requests only the lists", async (
   expect(await latestSummary()).toEqual({
     listed: 2,
     fetched: 0,
+    failed: 0,
+    failedIds: [],
     requests: 2,
     stoppedBy: null,
-    stoppedAt: null,
-    stoppedStatus: null,
   });
   expect(await storedMembers()).toEqual(before);
   expect(await termsOf("H001082")).toHaveLength(2);
@@ -278,10 +317,10 @@ test("a member listed under both Congresses is stored and fetched once", async (
   expect(await latestSummary()).toEqual({
     listed: 2,
     fetched: 2,
+    failed: 0,
+    failedIds: [],
     requests: 4,
     stoppedBy: null,
-    stoppedAt: null,
-    stoppedStatus: null,
   });
 });
 
@@ -301,10 +340,10 @@ test("a run that uses up its budget keeps what it fetched, and the next run fetc
   expect(await latestSummary()).toEqual({
     listed: 2,
     fetched: 1,
+    failed: 0,
+    failedIds: [],
     requests: 3,
     stoppedBy: "budget",
-    stoppedAt: null,
-    stoppedStatus: null,
   });
 
   const second = setUp(api, { budget: 3 });
@@ -329,58 +368,10 @@ test("a run that reaches the deadline stops fetching details and succeeds", asyn
   expect(await latestSummary()).toEqual({
     listed: 2,
     fetched: 1,
+    failed: 0,
+    failedIds: [],
     requests: 3,
     stoppedBy: "deadline",
-    stoppedAt: null,
-    stoppedStatus: null,
-  });
-});
-
-test("a transient failure on a detail keeps what was fetched, and the next run fetches the rest", async () => {
-  const api = recordedApi();
-  const first = setUp({ ...api, [tedford]: new Response("", { status: 503 }) });
-  expect(await runSource(first.deps, members)).toEqual(succeeded);
-  expect(first.requests).toEqual([list119, list120, hern, tedford]);
-  const stored = await storedMembers();
-  expect(stored.map((m) => m.detailSyncedUpdateDate)).toEqual([
-    "2026-12-29T18:25:59Z",
-    null,
-  ]);
-  expect(await termsOf("H001082")).toHaveLength(2);
-  expect(await latestSummary()).toEqual({
-    listed: 2,
-    fetched: 1,
-    requests: 4,
-    stoppedBy: "api-error",
-    stoppedAt: "T000493",
-    stoppedStatus: 503,
-  });
-
-  const second = setUp(api);
-  expect(await runSource(second.deps, members)).toEqual(succeeded);
-  expect(second.requests).toEqual([list119, list120, tedford]);
-  expect((await storedMembers())[1]?.detailSyncedUpdateDate).toBe(
-    "2026-12-29T08:40:24Z",
-  );
-  expect(await latestSummary()).toEqual({
-    listed: 2,
-    fetched: 1,
-    requests: 3,
-    stoppedBy: null,
-    stoppedAt: null,
-    stoppedStatus: null,
-  });
-});
-
-test("a detail that gets no response is recorded without a status", async () => {
-  const api: Record<string, unknown> = recordedApi();
-  // The fake fetch throws for a path it has no body for.
-  delete api[tedford];
-  expect(await runSource(setUp(api).deps, members)).toEqual(succeeded);
-  expect(await latestSummary()).toMatchObject({
-    stoppedBy: "api-error",
-    stoppedAt: "T000493",
-    stoppedStatus: null,
   });
 });
 
@@ -404,15 +395,163 @@ test("a member waiting for a detail who has left the lists is not requested", as
   });
 });
 
-test("a failure on a detail that is not transient fails the run and leaves no rows", async () => {
-  const api = {
-    ...recordedApi(),
-    [tedford]: new Response("", { status: 404 }),
+test("a member whose detail fails is skipped, and the next run asks for it again", async () => {
+  const bad = manyMembers(4, { 0: status(404), 2: { member: {} } });
+  const first = setUp(bad);
+  const result = await runSource(first.deps, members);
+  const summary = {
+    listed: 4,
+    fetched: 2,
+    failed: 2,
+    failedIds: ["A000001: 404", "A000003: invalid"],
+    requests: 6,
+    stoppedBy: null,
   };
+  expect(result).toEqual({ source: "members", status: "succeeded", summary });
+  expect(await latestSummary()).toEqual(summary);
+  expect(await storedMembers()).toHaveLength(4);
+  expect(await completeIds()).toEqual(["A000002", "A000004"]);
+  expect(await termsOf("A000001")).toEqual([]);
+
+  const second = setUp(manyMembers(4));
+  expect(await runSource(second.deps, members)).toEqual(succeeded);
+  expect(second.requests).toEqual([
+    list119,
+    list120,
+    "/v3/member/A000001",
+    "/v3/member/A000003",
+  ]);
+  expect(await completeIds()).toHaveLength(4);
+});
+
+test("a member whose new detail fails keeps the detail stored before", async () => {
+  const api = recordedApi();
+  await runSource(setUp(api).deps, members);
+  const [before] = await storedMembers();
+
+  const updateDate = "2027-01-04T09:00:00Z";
+  for (const member of api[list119].members) {
+    if (member.bioguideId === "H001082") member.updateDate = updateDate;
+  }
+  const { deps } = setUp({ ...api, [hern]: status(404) });
+  expect(await runSource(deps, members)).toEqual(succeeded);
+  expect((await storedMembers())[0]).toEqual({
+    ...before,
+    listUpdateDate: updateDate,
+  });
+  expect(await termsOf("H001082")).toHaveLength(2);
+});
+
+test("a server error or a lost connection on one detail does not stop the members after it", async () => {
+  const api = manyMembers(4, { 0: status(500) });
+  // The fake fetch throws for a path it has no body for.
+  delete api["/v3/member/A000002"];
+  expect(await runSource(setUp(api).deps, members)).toEqual(succeeded);
+  expect(await completeIds()).toEqual(["A000003", "A000004"]);
+  expect(await latestSummary()).toMatchObject({
+    failed: 2,
+    failedIds: ["A000001: 500", "A000002: no response"],
+    stoppedBy: null,
+  });
+});
+
+test("five failures in a row stop the run, which keeps what it fetched before them", async () => {
+  const down = status(500);
+  const api = manyMembers(7, { 1: down, 2: down, 3: down, 4: down, 5: down });
+  const { deps, requests } = setUp(api);
+  expect(await runSource(deps, members)).toEqual(succeeded);
+  expect(requests.at(-1)).toBe("/v3/member/A000006");
+  expect(await completeIds()).toEqual(["A000001"]);
+  expect(await latestSummary()).toMatchObject({
+    fetched: 1,
+    failed: 5,
+    stoppedBy: "failures",
+  });
+});
+
+test("a success between failures starts the count again", async () => {
+  const down = status(500);
+  const api = manyMembers(7, { 0: down, 2: down, 3: down, 4: down, 5: down });
+  expect(await runSource(setUp(api).deps, members)).toEqual(succeeded);
+  expect(await completeIds()).toEqual(["A000002", "A000007"]);
+  expect(await latestSummary()).toMatchObject({ failed: 5, stoppedBy: null });
+});
+
+test("the summary names the first ten failed members", async () => {
+  const answers: Record<number, unknown> = {};
+  // Every third member succeeds, so there are never five failures in a row.
+  for (let index = 0; index < 18; index++) {
+    if (index % 3 !== 2) answers[index] = status(500);
+  }
+  const { deps } = setUp(manyMembers(18, answers));
+  expect(await runSource(deps, members)).toEqual(succeeded);
+  const summary = await latestSummary();
+  expect(summary?.failed).toBe(12);
+  expect(summary?.failedIds).toHaveLength(10);
+});
+
+test("the newest changes are fetched first, so members that keep failing cannot hold them up", async () => {
+  const down = status(500);
+  const api = manyMembers(5, { 0: down, 1: down, 2: down, 3: down, 4: down });
+  await runSource(setUp(api).deps, members);
+
+  const list = api[list119] as List;
+  list.members.push(...recordedList().members);
+  const { deps } = setUp(api);
+  expect(await runSource(deps, members)).toEqual(succeeded);
+  expect(await completeIds()).toEqual(["H001082", "T000493"]);
+});
+
+test("no table is locked while a request is in flight", async () => {
+  const { deps } = setUp(recordedApi());
+  const lockErrors: unknown[] = [];
+  let requests = 0;
+  const client = deps.createCongressClient(10);
+  // Runs on another connection, because the source's transaction holds its own.
+  const lockTables = async () => {
+    requests += 1;
+    try {
+      await db.transaction((tx) =>
+        tx.execute(
+          "lock table members, member_terms, member_parties, ingest_runs in access exclusive mode nowait",
+        ),
+      );
+    } catch (error) {
+      lockErrors.push(error);
+    }
+  };
+  const locking: RunDeps = {
+    ...deps,
+    createCongressClient: () => ({
+      get: async (...args) => {
+        await lockTables();
+        return client.get(...args);
+      },
+      getAll: async (...args) => {
+        await lockTables();
+        return client.getAll(...args);
+      },
+      get remaining() {
+        return client.remaining;
+      },
+    }),
+  };
+  expect(await runSource(locking, members)).toEqual(succeeded);
+  expect(requests).toBe(4);
+  expect(lockErrors).toEqual([]);
+});
+
+test("a failed write rolls back every member", async () => {
+  const api = recordedApi();
+  // Postgres text cannot hold NUL, so storing this detail fails after the first one.
+  const [term] = fixture<Detail>("member.H001082.json").member.terms.slice(-1);
+  api[tedford].member.terms = [
+    { ...term, congress: 119, chamber: "Senate", stateCode: "\u0000" } as never,
+  ];
   const result = await runSource(setUp(api).deps, members);
   expect(result.status).toBe("failed");
-  expect(result.error).toContain("404");
   expect(await storedMembers()).toEqual([]);
+  expect(await termsOf("H001082")).toEqual([]);
 });
 
 test("a transient failure on a list fails the run", async () => {
@@ -424,18 +563,6 @@ test("a transient failure on a list fails the run", async () => {
   expect(result.status).toBe("failed");
   expect(result.error).toContain("503");
   expect(await storedMembers()).toEqual([]);
-});
-
-test("an invalid detail fails the run and leaves none of its rows", async () => {
-  const api = { ...recordedApi(), [tedford]: { member: {} } };
-  const { deps, requests } = setUp(api);
-  const result = await runSource(deps, members);
-  expect(result.status).toBe("failed");
-  expect(result.error).toContain("/member/T000493");
-  // The first member's detail had been stored when the second one failed.
-  expect(requests).toEqual([list119, list120, hern, tedford]);
-  expect(await storedMembers()).toEqual([]);
-  expect(await termsOf("H001082")).toEqual([]);
 });
 
 test("a Congress that has not started is not requested", async () => {
@@ -451,10 +578,10 @@ test("a run in which every list is empty succeeds", async () => {
   expect(await latestSummary()).toEqual({
     listed: 0,
     fetched: 0,
+    failed: 0,
+    failedIds: [],
     requests: 2,
     stoppedBy: null,
-    stoppedAt: null,
-    stoppedStatus: null,
   });
 });
 

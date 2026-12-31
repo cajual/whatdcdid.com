@@ -117,7 +117,7 @@ export async function runSource(
       return { source: source.id, status: "skipped" };
     }
     await finish(run.id, { status: "succeeded", summary });
-    return { source: source.id, status: "succeeded" };
+    return { source: source.id, status: "succeeded", summary };
   } catch (cause) {
     const error = sanitizeError(describeError(cause), deps.secrets);
     if (runId !== undefined) {
@@ -163,7 +163,9 @@ function runInTransaction(
         ),
       );
 
-    const [lastSuccess] = await tx
+    // Through `db`, because a read through `tx` would keep `ingest_runs` locked against a
+    // migration until the source finishes.
+    const [lastSuccess] = await db
       .select({ startedAt: ingestRuns.startedAt })
       .from(ingestRuns)
       .where(
@@ -176,6 +178,7 @@ function runInTransaction(
       .limit(1);
 
     return source.run({
+      db,
       tx,
       now,
       since: lastSuccess?.startedAt ?? null,
@@ -185,6 +188,25 @@ function runInTransaction(
       deadline,
     });
   });
+}
+
+/** One line for the log. The error in a result has already been sanitized. */
+export function describeResult({
+  source,
+  status,
+  error,
+  summary,
+}: RunResult): string {
+  let line = `${source} ${status}`;
+  if (error) line += `: ${error}`;
+  // A run succeeds even when it skipped records, so say so here.
+  if (Number(summary?.failed) > 0) line += `, ${summary?.failed} failed`;
+  return oneLine(line);
+}
+
+/** An error can span several lines, and the log gets one line per result. */
+export function oneLine(text: string): string {
+  return text.replace(/\s+/g, " ");
 }
 
 /** Runs the sources one after another. A failure in one does not stop the rest. */

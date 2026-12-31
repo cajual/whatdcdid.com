@@ -1,5 +1,5 @@
-import { asc, eq, sql } from "drizzle-orm";
-import { CongressApiError } from "../../congress/client";
+import { eq, inArray, sql } from "drizzle-orm";
+import { CongressApiError, type CongressClient } from "../../congress/client";
 import { congressStarted, coveredCongresses } from "../../congress/congresses";
 import {
   type MemberDetail,
@@ -12,7 +12,11 @@ import {
   members as membersTable,
   memberTerms,
 } from "../../db/schema";
-import type { Source, Tx } from "../types";
+import type { Source, SourceContext, Tx } from "../types";
+
+// This many in a row means that the API or our schema is broken, not one record.
+const maxFailuresInARow = 5;
+const maxFailedIds = 10;
 
 const isCovered = (congress: number) =>
   coveredCongresses.some((covered) => covered === congress);
@@ -74,80 +78,136 @@ async function storeDetail(
     .where(eq(membersTable.bioguideId, bioguideId));
 }
 
+/** The members of every covered Congress that has started, each once. */
+async function fetchLists(
+  client: CongressClient,
+  now: Date,
+): Promise<MemberListItem[]> {
+  // Keyed by ID, because one insert cannot write the same row twice and a member can be
+  // in both Congresses. The later answer wins.
+  const listed = new Map<string, MemberListItem>();
+  for (const congress of coveredCongresses) {
+    if (!congressStarted(congress, now)) continue;
+    const items = await client.getAll(
+      `/member/congress/${congress}`,
+      memberListPage,
+    );
+    for (const item of items) listed.set(item.bioguideId, item);
+  }
+  return [...listed.values()];
+}
+
+/**
+ * The listed members whose stored detail is missing or out of date. The newest change comes
+ * first, so members whose detail keeps failing cannot hold up a later change.
+ */
+async function findOutdated(
+  db: SourceContext["db"],
+  listed: MemberListItem[],
+): Promise<MemberListItem[]> {
+  const stored = await db
+    .select({
+      bioguideId: membersTable.bioguideId,
+      syncedDate: membersTable.detailSyncedUpdateDate,
+    })
+    .from(membersTable)
+    .where(
+      inArray(
+        membersTable.bioguideId,
+        listed.map(({ bioguideId }) => bioguideId),
+      ),
+    );
+  const syncedDates = new Map(
+    stored.map(({ bioguideId, syncedDate }) => [bioguideId, syncedDate]),
+  );
+  // Sorting keeps the list's order for members with the same date.
+  return listed
+    .filter(
+      ({ bioguideId, listUpdateDate }) =>
+        syncedDates.get(bioguideId) !== listUpdateDate,
+    )
+    .sort((a, b) => compareText(b.listUpdateDate, a.listUpdateDate));
+}
+
+function compareText(a: string, b: string): number {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+}
+
+/** Why a detail failed, in a word or a status that is safe to store in the summary. */
+function failureReason({ status, isTransient }: CongressApiError): string {
+  const isSuccess = status !== null && status >= 200 && status < 300;
+  // A success that is an error here had a body that did not match, or that never arrived.
+  if (isSuccess && !isTransient) return "invalid";
+  return status === null || isSuccess ? "no response" : String(status);
+}
+
+type FetchedDetail = { member: MemberListItem; detail: MemberDetail };
+
+/** Fetches details until none are left or a limit stops it, and skips one that fails. */
+async function fetchDetails(
+  { congress: client, clock, deadline }: SourceContext,
+  outdated: MemberListItem[],
+) {
+  const fetched: FetchedDetail[] = [];
+  const failures: string[] = [];
+  let failuresInARow = 0;
+  // Why details were left for the next run, or null if every one was asked for.
+  let stoppedBy: "budget" | "deadline" | "failures" | null = null;
+
+  for (const member of outdated) {
+    if (client.remaining === 0) {
+      stoppedBy = "budget";
+      break;
+    }
+    if (clock() >= deadline) {
+      stoppedBy = "deadline";
+      break;
+    }
+    const { bioguideId } = member;
+    try {
+      const detail = await client.get(`/member/${bioguideId}`, memberDetail);
+      fetched.push({ member, detail });
+      failuresInARow = 0;
+    } catch (error) {
+      if (!(error instanceof CongressApiError)) throw error;
+      failures.push(`${bioguideId}: ${failureReason(error)}`);
+      failuresInARow += 1;
+      if (failuresInARow === maxFailuresInARow) {
+        stoppedBy = "failures";
+        break;
+      }
+    }
+  }
+  return { fetched, failures, stoppedBy };
+}
+
 /** The members of the covered Congresses, with their terms and parties. */
 export const members: Source = {
   id: "members",
   requestBudget: 500,
-  async run({ tx, now, clock, deadline, congress: client }) {
+  async run(ctx) {
+    const { db, tx, now, congress: client } = ctx;
     const budget = client.remaining;
 
-    // Keyed by ID, because one insert cannot write the same row twice and a member can be
-    // in both Congresses. The later answer wins.
-    const listed = new Map<string, MemberListItem>();
-    for (const congress of coveredCongresses) {
-      if (!congressStarted(congress, now)) continue;
-      const items = await client.getAll(
-        `/member/congress/${congress}`,
-        memberListPage,
-      );
-      for (const item of items) listed.set(item.bioguideId, item);
-    }
-    await upsertListed(tx, [...listed.values()]);
+    // Fetch everything before the first use of `tx`, so no table is locked while a request
+    // is in flight.
+    const listed = await fetchLists(client, now);
+    const outdated = await findOutdated(db, listed);
+    const { fetched, failures, stoppedBy } = await fetchDetails(ctx, outdated);
 
-    const stored = await tx
-      .select({
-        bioguideId: membersTable.bioguideId,
-        listUpdateDate: membersTable.listUpdateDate,
-      })
-      .from(membersTable)
-      .where(
-        sql`${membersTable.detailSyncedUpdateDate} is distinct from ${membersTable.listUpdateDate}`,
-      )
-      .orderBy(asc(membersTable.bioguideId));
-    // A member who has left the lists may have no detail any more, and the 404 would fail
-    // every run.
-    const outdated = stored.filter(({ bioguideId }) => listed.has(bioguideId));
-
-    let fetched = 0;
-    // Why details were left for the next run, or null if none were.
-    let stoppedBy: "budget" | "deadline" | "api-error" | null = null;
-    // The member whose request failed, and the status, which is null if no response came.
-    let stoppedAt: string | null = null;
-    let stoppedStatus: number | null = null;
-    for (const { bioguideId, listUpdateDate } of outdated) {
-      if (client.remaining === 0) {
-        stoppedBy = "budget";
-        break;
-      }
-      if (clock() >= deadline) {
-        stoppedBy = "deadline";
-        break;
-      }
-      let detail: MemberDetail;
-      try {
-        detail = await client.get(`/member/${bioguideId}`, memberDetail);
-      } catch (error) {
-        // One timeout must not roll back the details already stored. The lists still fail
-        // the run when the API is down, so an outage shows as failed runs.
-        if (error instanceof CongressApiError && error.isTransient) {
-          stoppedBy = "api-error";
-          stoppedAt = bioguideId;
-          stoppedStatus = error.status;
-          break;
-        }
-        throw error;
-      }
-      await storeDetail(tx, bioguideId, listUpdateDate, detail);
-      fetched += 1;
+    await upsertListed(tx, listed);
+    for (const { member, detail } of fetched) {
+      await storeDetail(tx, member.bioguideId, member.listUpdateDate, detail);
     }
 
     return {
-      listed: listed.size,
-      fetched,
+      listed: listed.length,
+      fetched: fetched.length,
+      failed: failures.length,
+      failedIds: failures.slice(0, maxFailedIds),
       requests: budget - client.remaining,
       stoppedBy,
-      stoppedAt,
-      stoppedStatus,
     };
   },
 };

@@ -12,6 +12,14 @@ Each run also has a row in `ingest_runs`, which starts as `running` and ends as 
 
 There are no alerts. Ryan decided on 2026-12-30 that a side project does not need them yet. A failed run shows in `ingest_runs`, in the service log, and in the command's exit code, which is 1 if any source failed.
 
+## Fetch first, write last
+
+A source finishes every request before it first uses its transaction. Postgres keeps a lock on each table a transaction has touched, even one it only read, until the transaction ends. A source that wrote as it fetched could therefore hold its tables for the full 20 minutes a run may take. A deploy whose migration alters one of them would wait for the run or deadlock with it, and page reads of that table would queue behind the migration.
+
+So a source has two phases. In the first it makes its requests, reads what it needs from the database through `ctx.db`, which is outside the transaction, and keeps the results in memory. In the second it writes everything through `ctx.tx`. The writes are still one transaction, so a failed write rolls all of them back.
+
+The framework keeps to the same rule and reads the last successful run outside the transaction. The transaction is open during the first phase and holds only the advisory lock described under [Overlapping and interrupted runs](#overlapping-and-interrupted-runs), which is not a lock on a table.
+
 ## Limits on a run
 
 Two limits keep one run from going on too long. A source that stops at either one still succeeds: what it fetched is committed, and its next run continues from there.
@@ -19,9 +27,11 @@ Two limits keep one run from going on too long. A source that stops at either on
 - **Requests:** a source's `requestBudget` is the most Congress.gov requests it may send in one run. A source that does not set one cannot send any. `members` has 500, which is fewer than the 557 members listed on 2026-12-30, so filling an empty database takes two runs.
 - **Time:** `ctx.deadline` is 20 minutes after the command started, and every source gets the same one. Railway skips a scheduled run while the previous one is still going, so the limit leaves ten minutes for the work in progress to finish. A source has to compare the deadline with `ctx.clock()` itself, because nothing stops it from outside. `members` checks before each detail, but not while it reads the lists.
 
-`members` also stops, and still succeeds, when a request for a detail fails in a way that may be gone by the next run: a timeout, a lost connection, a 429, or a 5xx. Otherwise one timeout would throw away up to 497 fetched details. Any other failed detail, such as a 404 or a response that does not match its schema, fails the run and rolls it back. So does any failure while reading the lists, which means that an outage of the API still shows as failed runs.
+`members` skips a member whose detail fails, for whatever reason: a timeout, an error status, or a response that does not match its schema. Nothing from that detail is stored, the next run asks for it again, and the run still succeeds. Five failures in a row stop the fetching, because that means the API or our schema is broken and not one record. A failure while reading the lists fails the run, so an outage of the API still shows as failed runs. Members with the newest changes are fetched first, so members whose detail always fails cannot hold up the others.
 
-The run's `summary` says why `members` stopped: `stoppedBy` is `budget`, `deadline`, or `api-error`, and null when no listed member was left waiting for a detail. After an `api-error`, `stoppedAt` is the Bioguide ID of the member whose request failed, and `stoppedStatus` is the HTTP status, or null if no response arrived. The error's text is not kept. The next run asks for the same members in the same order, so a member whose detail always failed with a 5xx would hold up everyone after it while the runs still succeeded. The sign would be the same `stoppedAt` in run after run.
+The run's `summary` says what happened. `failed` counts the skipped members, and `failedIds` names the first ten, each with the HTTP status, `invalid`, or `no response`. `stoppedBy` is `budget`, `deadline`, or `failures`, and null when the source asked for every detail it needed. The log line also gives the count, as in `members succeeded, 3 failed`.
+
+A member that can never be read shows only as `failed` above zero in run after run, while the runs succeed. Nothing alerts on that yet, and it has to be closed before launch.
 
 The first run of `members` against the live API, on 2026-12-30, sent 500 requests in 68 seconds.
 
@@ -48,12 +58,12 @@ A missing or invalid `DATABASE_URL` does not stop the server from starting, beca
 ## Adding a source
 
 1. Create a file in `src/ingest/sources/` that exports a `Source`: an `id` and a `run` function. The id is stored in `ingest_runs` and is what a page passes to `lastUpdated`, so changing it later discards the source's history.
-2. In `run`, make every write through `ctx.tx`. A write made any other way is not rolled back when the source fails.
+2. In `run`, make every request first and write last, for the reason given under [Fetch first, write last](#fetch-first-write-last). Before the writes, read the database through `ctx.db`. Make every write through `ctx.tx`: a write made any other way is not rolled back when the source fails.
 3. Use `ctx.fetch` and `ctx.now` instead of the global `fetch` and `new Date()`, so that tests can replace them. `ctx.fetch` also gives up on a request after 30 seconds, whereas the global `fetch` could wait on a feed that never answers and hold the source's lock the whole time.
 4. Use `ctx.since`, the start time of the source's last successful run, to fetch only what changed. It is `null` before the first success.
 5. Upsert by natural key, because a record can be fetched twice.
 6. For the Congress.gov API, set `requestBudget` and use the client in `ctx.congress` with the schemas in `src/congress/schemas.ts`, instead of calling `ctx.fetch` yourself. [Congress.gov API](integration-congress-api.md) describes both. If the source makes many requests, stop when `ctx.congress.remaining` runs out or `ctx.clock()` reaches `ctx.deadline`.
-7. Throw when a response is not what you expect. The run then fails and none of its data reaches a page.
+7. Never store a response that is not what you expect. Throw, so that the run fails and none of its data reaches a page, or skip the one record and count it in the summary as `failed`, which the log line then shows.
 8. Return what to keep in the run's `summary`: counts such as `{ bills: 12 }`, and a short reason if the source stopped early.
 9. Add the source to the list in `src/ingest/registry.ts`, after `members` if its rows refer to members.
 
@@ -61,7 +71,8 @@ A missing or invalid `DATABASE_URL` does not stop the server from starting, beca
 
 Only the `web` service applies migrations, before each of its deploys starts. `npm run db:migrate` holds a Postgres advisory lock while it works, so two deploys that overlap apply migrations one after the other instead of both trying the same one.
 
-Both services deploy from the same push, and nothing makes `ingest` wait for the migration. Two things follow:
+Both services deploy from the same push, and nothing makes `ingest` wait for the migration. Three things follow:
 
 - An ingest run that begins while a migration is still in progress can fail once. Its writes roll back, the run is recorded as failed, and the next run succeeds.
+- A migration that alters a table can start while an ingest run is in progress. It waits only if the run is in its write phase, which is short, because sources [fetch first and write last](#fetch-first-write-last). The two can still deadlock in that phase. Postgres then cancels one of them: the next run makes up for a cancelled ingest, but a cancelled migration stops the deploy.
 - If a migration fails, Railway keeps the previous `web` deploy, but `ingest` is already on the new code. Its runs fail every 30 minutes until the migration is fixed and deployed. Nothing alerts anyone; the sign is a "Data last updated" time that stops advancing, and failed runs in `ingest_runs`. This is accepted while the site is not public, and has to be closed before launch.

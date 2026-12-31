@@ -3,10 +3,18 @@ import type { Db } from "../db/client";
 
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
-export type RunSummary = Record<string, number | string | null>;
+export type RunSummary = Record<string, number | string | string[] | null>;
 
 export interface SourceContext {
-  /** Every write the source makes goes through this, so a failure rolls all of them back. */
+  /**
+   * For reads before the write phase. It is outside the source's transaction, so it leaves
+   * no table locked while the source waits on the network. All writes go through `tx`.
+   */
+  db: Db;
+  /**
+   * Every write the source makes goes through this, so a failure rolls all of them back. A
+   * table it touches stays locked until the run ends, so finish every request first.
+   */
   tx: Tx;
   /** The run's start time. */
   now: Date;
@@ -32,4 +40,6 @@ export type RunResult = {
   source: string;
   status: "succeeded" | "failed" | "skipped";
   error?: string;
+  /** Present when the run succeeded. */
+  summary?: RunSummary;
 };
