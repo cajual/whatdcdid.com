@@ -1,0 +1,30 @@
+---
+type Props = { items: { label: string; href: string }[] };
+
+const { items } = Astro.props;
+---
+
+<section>
+  <h2>Sources</h2>
+  <ul>
+    {
+      items.map(({ label, href }) => (
+        <li>
+          <a href={href}>{label}</a>
+        </li>
+      ))
+    }
+  </ul>
+</section>
+
+<style>
+  ul {
+    padding: 0;
+    list-style: none;
+    font: var(--text-sm) / 1.5 var(--font-sans);
+  }
+
+  li + li {
+    margin-top: var(--space-2);
+  }
+</style>

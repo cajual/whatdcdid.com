@@ -1,17 +1,62 @@
-/* Placeholder colours. The visual design is not decided yet. */
-[data-theme="light"] {
+/*
+ * The inline script in Base.astro sets data-theme before the first paint, from the reader's
+ * choice or else the system's preference. Without scripts there is no attribute, and the media
+ * query follows the system. The dark values therefore stand here twice; tokens.test.ts checks
+ * that both copies are the same and match the light theme's list.
+ */
+:root {
   color-scheme: light;
-  --color-background: #ffffff;
-  --color-text: #1a1a1a;
+  --bg: #ffffff;
+  --fg: #111111;
+  --muted: #555555;
+  --rule: #cfcfcf;
+
+  /* Never the only cue: a mark in one of these also carries a letter or a label. */
+  --party-d: #1f5fae;
+  --party-r: #b8322a;
+  --party-other: #666666;
+
+  /* System fonts only. The serif is for headings and text, the sans for labels and figures. */
+  --font-serif:
+    Charter, "Bitstream Charter", "Sitka Text", Cambria, "Noto Serif", Georgia,
+    serif;
+  --font-sans: system-ui, sans-serif;
+
+  --text-xs: 0.8125rem;
+  --text-sm: 0.9375rem;
+  --text-base: 1.125rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.875rem;
+  --text-2xl: clamp(2rem, 1.5rem + 2vw, 2.75rem);
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 1rem;
+  --space-4: 1.5rem;
+  --space-5: 2.5rem;
+  --space-6: 4rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --bg: #141414;
+    --fg: #f2f2f2;
+    --muted: #b0b0b0;
+    --rule: #444444;
+    --party-d: #7fb2f5;
+    --party-r: #f59a92;
+    --party-other: #a0a0a0;
+  }
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --color-background: #1a1a1a;
-  --color-text: #f0f0f0;
-}
-
-body {
-  background: var(--color-background);
-  color: var(--color-text);
+  --bg: #141414;
+  --fg: #f2f2f2;
+  --muted: #b0b0b0;
+  --rule: #444444;
+  --party-d: #7fb2f5;
+  --party-r: #f59a92;
+  --party-other: #a0a0a0;
 }

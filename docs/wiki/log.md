@@ -143,3 +143,11 @@ Added the `e2e` job to `.github/workflows/ci.yml`: its own Postgres service, the
 ## [2026-12-31] update | Stricter checks around the browser tests' database
 
 The conventions page now says that the browser tests' database name must end in `_e2e_test`, that the run stops if Vitest uses a database of the same name, and that `E2E_NOW` must never be set on a deployed service. The seed's bill without action text is now a made-up resolution, H.Res. 9001, instead of an altered H.Res. 213. Fixed the order of two sentences about CI on the infrastructure page.
+
+## [2026-12-31] change | The page frame and design tokens
+
+Added `page-frame.md`: how the themes switch, the reasons for the party colours and the fonts, and what a new page passes to the layout.
+
+## [2026-12-31] update | Component tests, and themes without light-dark()
+
+The page frame page now says why the dark colours are written twice, what the Congress switch keeps, and how a navigation link is marked. The conventions page describes the new `components` test project.
