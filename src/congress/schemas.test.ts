@@ -312,3 +312,44 @@ test.each([
   action.recordedVotes[0].url = url;
   expect(() => billActionsPage.parse(body)).toThrow();
 });
+
+test("a bill detail with null where a key may be absent parses like one without the key", () => {
+  const body = fixture("bill.119.hr.16.reserved.json");
+  Object.assign(body.bill, {
+    sponsors: null,
+    policyArea: null,
+    laws: null,
+    actions: null,
+    cosponsors: null,
+    summaries: null,
+  });
+  expect(billDetail.parse(body)).toMatchObject({
+    sponsorBioguideId: null,
+    policyArea: null,
+    laws: [],
+    actionCount: 0,
+    cosponsorCount: 0,
+    summaryCount: 0,
+  });
+});
+
+test("an action with null where a key may be absent parses like one without the key", () => {
+  const body = fixture("bill.119.hr.1.actions.json");
+  Object.assign(body.actions[0], { sourceSystem: null, recordedVotes: null });
+  body.pagination.next = null;
+  const page = billActionsPage.parse(body);
+  expect(page.items[0]).toMatchObject({
+    sourceSystemCode: null,
+    sourceSystemName: null,
+    recordedVotes: [],
+  });
+  expect(page).not.toHaveProperty("next");
+});
+
+test("a link is stored in the form a browser resolves it to", () => {
+  const body = fixture("bill.119.hr.1.json");
+  body.bill.legislationUrl = "https://www.congress.gov\\@evil.example/";
+  expect(billDetail.parse(body).sourceUrl).toBe(
+    "https://www.congress.gov/@evil.example/",
+  );
+});

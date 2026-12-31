@@ -39,14 +39,32 @@ const billNumber = z
   .regex(/^[1-9]\d*$/)
   .transform(Number);
 
-const pagination = z.object({ next: z.string().optional() });
+// Where the API may leave a key out, a null is accepted too and means the same. The API
+// already uses both forms for one field, a reserved bill's latest action, and one null
+// would otherwise fail a whole response.
+const pagination = z.object({ next: z.string().nullish() });
 
 /** Leaves `next` out on the last page, so that "absent" has one form. */
 function toPage<Item>(
   items: Item[],
   { next }: z.infer<typeof pagination>,
 ): { items: Item[]; next?: string } {
-  return next === undefined ? { items } : { items, next };
+  return next == null ? { items } : { items, next };
+}
+
+/** An absent or null list is an empty one. */
+function orEmpty<Item>(list: z.ZodType<Item[]>) {
+  return list.nullish().transform((items) => items ?? []);
+}
+
+/**
+ * An https address on a host that matches `hostname`, stored in the form a browser
+ * resolves it to, so the stored text is exactly what was checked. Pages link to it.
+ */
+function webAddress(hostname: RegExp) {
+  return z
+    .url({ protocol: /^https$/, hostname })
+    .transform((value) => new URL(value).href);
 }
 
 export const memberListPage = z
@@ -145,25 +163,18 @@ export const billDetail = z
     bill: z.object({
       ...billFields,
       // The table holds one sponsor, so a second one is an error and is never dropped.
-      sponsors: z
-        .array(z.object({ bioguideId: z.string() }))
-        .max(1)
-        .default([]),
-      policyArea: z.object({ name: z.string() }).optional(),
-      laws: z
-        .array(z.object({ type: z.string(), number: z.string() }))
-        .default([]),
-      // Pages link to this address, so only an https address on Congress.gov is accepted.
-      legislationUrl: z.url({
-        protocol: /^https$/,
-        hostname: /^www\.congress\.gov$/,
-      }),
+      sponsors: orEmpty(z.array(z.object({ bioguideId: z.string() })).max(1)),
+      policyArea: z.object({ name: z.string() }).nullish(),
+      laws: orEmpty(
+        z.array(z.object({ type: z.string(), number: z.string() })),
+      ),
+      legislationUrl: webAddress(/^www\.congress\.gov$/),
       // The API leaves out the key of a list that is empty.
-      actions: listCount.optional(),
+      actions: listCount.nullish(),
       cosponsors: z
         .object({ countIncludingWithdrawnCosponsors: z.int() })
-        .optional(),
-      summaries: listCount.optional(),
+        .nullish(),
+      summaries: listCount.nullish(),
     }),
   })
   .transform(
@@ -206,25 +217,21 @@ export const billActionsPage = z
           actionCode: z.string().nullable().default(null),
           // Actions recorded by the Senate name their source and give no code for it.
           sourceSystem: z
-            .object({ code: z.int().optional(), name: z.string().optional() })
-            .optional(),
-          recordedVotes: z
-            .array(
+            .object({ code: z.int().nullish(), name: z.string().nullish() })
+            .nullish(),
+          recordedVotes: orEmpty(
+            z.array(
               z.object({
                 chamber: z.string(),
                 congress: z.int(),
                 date: z.string(),
                 rollNumber: z.int(),
                 sessionNumber: z.int(),
-                // Pages link to this address too. These are the two hosts that publish
-                // roll-call votes.
-                url: z.url({
-                  protocol: /^https$/,
-                  hostname: /^(clerk\.house\.gov|www\.senate\.gov)$/,
-                }),
+                // These are the two hosts that publish roll-call votes.
+                url: webAddress(/^(clerk\.house\.gov|www\.senate\.gov)$/),
               }),
-            )
-            .default([]),
+            ),
+          ),
         })
         .transform(({ sourceSystem, ...action }) => ({
           ...action,

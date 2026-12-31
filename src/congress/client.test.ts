@@ -201,6 +201,8 @@ test("a body that is not JSON is an error that names the path", async () => {
   const error = await errorFrom(client.get("/bill/119", anything));
   expect(error).toMatchObject({ status: 200, isTransient: false });
   expect(error.message).toContain("/bill/119");
+  // The parser's own error quotes the start of the body, so it is not kept.
+  expect(error.cause).toBeUndefined();
 });
 
 test.each([

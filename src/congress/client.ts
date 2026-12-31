@@ -34,7 +34,12 @@ export interface CongressClient {
     schema: z.ZodType<T>,
     params?: Record<string, string>,
   ): Promise<T>;
-  /** Follows `pagination.next` until it is absent, 250 results a page. */
+  /**
+   * Follows `pagination.next` until it is absent, 250 results a page. It returns the whole
+   * list or throws: if a page fails or the budget runs out partway, the pages already
+   * fetched are discarded and their requests stay spent. So a caller's budget must cover
+   * its longest list, with room to spare.
+   */
   getAll<Item>(
     path: string,
     pageSchema: z.ZodType<{ items: Item[]; next?: string }>,
@@ -102,10 +107,11 @@ export function createCongressClient(options: {
     let body: unknown;
     try {
       body = JSON.parse(text);
-    } catch (cause) {
+    } catch {
+      // The parser's error is not attached as the cause: it quotes the start of the body.
       throw new CongressApiError(
         `${label}: ${status}, but the body is not JSON`,
-        { status, isTransient: false, cause },
+        { status, isTransient: false },
       );
     }
 
