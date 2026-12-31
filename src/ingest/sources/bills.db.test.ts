@@ -1,0 +1,996 @@
+import { readFileSync } from "node:fs";
+import { asc, desc, eq } from "drizzle-orm";
+import { afterAll, beforeEach, expect, test } from "vitest";
+import { createCongressClient } from "../../congress/client";
+import { createDb } from "../../db/client";
+import {
+  billActions,
+  billCosponsors,
+  billSummaries,
+  bills as billsTable,
+  ingestRuns,
+  members as membersTable,
+} from "../../db/schema";
+import { type RunDeps, runSource } from "../run";
+import type { SourceContext } from "../types";
+import { bills } from "./bills";
+
+// test/db/setup.ts has already checked that this is set and names a test database.
+const { db, close } = createDb(process.env.TEST_DATABASE_URL ?? "");
+
+const during119 = new Date("2026-12-30T12:00:00Z");
+const during120 = new Date("2027-01-04T12:00:00Z");
+const deadline = new Date("2027-01-04T12:20:00Z");
+const afterDeadline = new Date("2027-01-04T12:20:01Z");
+
+const list119 = "/v3/bill/119";
+const list120 = "/v3/bill/120";
+const pathOf = (number: number) => `/v3/bill/119/hr/${number}`;
+
+type Api = Record<string, unknown>;
+type Action = {
+  actionDate: string;
+  text: string;
+  type: string;
+  actionCode?: string;
+  sourceSystem?: { code?: number; name: string };
+};
+type Cosponsor = {
+  bioguideId: string;
+  sponsorshipDate: string;
+  isOriginalCosponsor: boolean;
+  sponsorshipWithdrawnDate?: string;
+};
+type Detail = {
+  bill: {
+    updateDate: string;
+    sponsors: { bioguideId: string }[];
+    actions?: { count: number };
+    cosponsors?: { count: number; countIncludingWithdrawnCosponsors: number };
+    summaries?: { count: number };
+  };
+};
+type List = { bills: unknown[]; pagination: { next?: string } };
+
+function fixture<T>(name: string): T {
+  const file = new URL(
+    `../../../test/fixtures/congress/${name}`,
+    import.meta.url,
+  );
+  return JSON.parse(readFileSync(file, "utf8"));
+}
+
+const referred: Action = {
+  actionDate: "2025-01-04",
+  text: "Referred to the House Committee on Ways and Means.",
+  type: "IntroReferral",
+  actionCode: "H11100",
+  sourceSystem: { code: 2, name: "House floor actions" },
+};
+const introduced: Action = {
+  actionDate: "2025-01-03",
+  text: "Introduced in House",
+  type: "IntroReferral",
+  actionCode: "Intro-H",
+  sourceSystem: { code: 9, name: "Library of Congress" },
+};
+
+function cosponsor(bioguideId: string): Cosponsor {
+  return {
+    bioguideId,
+    sponsorshipDate: "2025-01-09",
+    isOriginalCosponsor: false,
+  };
+}
+
+/** The entry of H.R. `number` in the list. */
+function listed(number: number, updateDate = "2026-12-01") {
+  return {
+    congress: 119,
+    type: "HR",
+    number: String(number),
+    title: `Bill ${number}`,
+    originChamber: "House",
+    introducedDate: "2025-01-03",
+    latestAction: { actionDate: "2025-01-04", text: referred.text },
+    updateDate,
+  };
+}
+
+function page(items: unknown[], next?: string): List {
+  return {
+    bills: items,
+    pagination:
+      next === undefined ? {} : { next: `https://api.congress.gov${next}` },
+  };
+}
+
+/** Adds the answers for H.R. `number`, which takes four requests. */
+function addBill(
+  api: Api,
+  number: number,
+  {
+    actions = [referred, introduced],
+    cosponsors = [cosponsor("A000002")],
+    updateDate = "2026-12-01T08:00:00Z",
+  }: {
+    actions?: Action[];
+    cosponsors?: Cosponsor[];
+    updateDate?: string;
+  } = {},
+): Detail {
+  const path = pathOf(number);
+  const detail = {
+    bill: {
+      ...listed(number, updateDate),
+      sponsors: [{ bioguideId: "A000001" }],
+      policyArea: { name: "Taxation" },
+      legislationUrl: `https://www.congress.gov/bill/119th-congress/house-bill/${number}`,
+      actions: { count: actions.length },
+      cosponsors: {
+        count: cosponsors.length,
+        countIncludingWithdrawnCosponsors: cosponsors.length,
+      },
+      summaries: { count: 1 },
+    },
+  };
+  api[path] = detail;
+  api[`${path}/actions`] = { actions, pagination: {} };
+  api[`${path}/cosponsors`] = { cosponsors, pagination: {} };
+  api[`${path}/summaries`] = {
+    summaries: [
+      {
+        versionCode: "00",
+        actionDate: "2025-01-03",
+        actionDesc: "Introduced in House",
+        text: `<p>Summary of ${number}</p>`,
+        updateDate: "2025-02-05T15:31:46Z",
+      },
+    ],
+    pagination: {},
+  };
+  return detail;
+}
+
+/**
+ * H.R. 1 to `count`, in the order they should be fetched. An `answers` entry replaces the
+ * detail of the bill with that number.
+ */
+function manyBills(count: number, answers: Record<number, unknown> = {}): Api {
+  const numbers = Array.from({ length: count }, (_, index) => index + 1);
+  const api: Api = {
+    [list119]: page(numbers.map((number) => listed(number))),
+    [list120]: fixture<List>("bill-list.120.limit1.json"),
+  };
+  for (const number of numbers) {
+    addBill(api, number);
+    if (number in answers) api[pathOf(number)] = answers[number];
+  }
+  return api;
+}
+
+const status = (code: number) => new Response("", { status: code });
+const invalid = { bill: {} };
+
+/**
+ * Deps whose client answers from `api` and records the path of each request. A key with an
+ * `offset` answers that page of a list. A body is sent as JSON with status 200, and a
+ * Response is sent as it is.
+ */
+function setUp(
+  api: Api,
+  { now = during119, budget }: { now?: Date; budget?: number } = {},
+) {
+  const requests: string[] = [];
+  const urls: URL[] = [];
+  const fakeFetch: typeof fetch = async (input) => {
+    const url = new URL(String(input));
+    const offset = url.searchParams.get("offset");
+    const key = url.pathname + (offset === null ? "" : `?offset=${offset}`);
+    requests.push(key);
+    urls.push(url);
+    const body = api[key];
+    if (body === undefined) throw new Error(`unexpected request: ${key}`);
+    return body instanceof Response ? body.clone() : Response.json(body);
+  };
+  const deps: RunDeps = {
+    db,
+    clock: () => now,
+    fetch: fakeFetch,
+    createCongressClient: (sourceBudget) =>
+      createCongressClient({
+        fetch: fakeFetch,
+        apiKey: "test-key",
+        budget: budget ?? sourceBudget,
+      }),
+    secrets: ["test-key"],
+    deadline,
+  };
+  return { deps, requests, urls };
+}
+
+/** The requests for bill details, as bill numbers in the order they were made. */
+function detailsIn(requests: string[]): number[] {
+  return requests.flatMap((path) => {
+    const number = /^\/v3\/bill\/119\/hr\/(\d+)$/.exec(path)?.[1];
+    return number === undefined ? [] : [Number(number)];
+  });
+}
+
+async function storedBills() {
+  return db
+    .select()
+    .from(billsTable)
+    .orderBy(
+      asc(billsTable.congress),
+      asc(billsTable.type),
+      asc(billsTable.number),
+    );
+}
+
+async function storedBill(number: number) {
+  const bill = (await storedBills()).find((row) => row.number === number);
+  if (!bill) throw new Error(`H.R. ${number} is not stored`);
+  return bill;
+}
+
+/** The rows that hang off a bill, each list in order. */
+async function rowsOf(number: number) {
+  const { id } = await storedBill(number);
+  return {
+    actions: await db
+      .select()
+      .from(billActions)
+      .where(eq(billActions.billId, id))
+      .orderBy(asc(billActions.position)),
+    cosponsors: await db
+      .select()
+      .from(billCosponsors)
+      .where(eq(billCosponsors.billId, id))
+      .orderBy(asc(billCosponsors.position)),
+    summaries: await db
+      .select()
+      .from(billSummaries)
+      .where(eq(billSummaries.billId, id))
+      .orderBy(asc(billSummaries.position)),
+  };
+}
+
+const noRows = { actions: [], cosponsors: [], summaries: [] };
+
+/** The numbers of the bills whose detail is stored and up to date. */
+async function completeNumbers() {
+  return (await storedBills())
+    .filter((bill) => bill.detailVersion !== null && !bill.needsDetail)
+    .map((bill) => bill.number);
+}
+
+async function latestSummary() {
+  const [run] = await db
+    .select({ summary: ingestRuns.summary })
+    .from(ingestRuns)
+    .orderBy(desc(ingestRuns.id))
+    .limit(1);
+  return run?.summary;
+}
+
+const succeeded = expect.objectContaining({
+  source: "bills",
+  status: "succeeded",
+});
+
+beforeEach(async () => {
+  await db.execute("truncate table ingest_runs, members, bills cascade");
+  // A000375 sponsored H.R. 1 and J000294 holds the reserved numbers, in the fixtures.
+  await db.insert(membersTable).values(
+    ["A000001", "A000002", "A000375", "J000294"].map((bioguideId) => ({
+      bioguideId,
+      invertedOrderName: bioguideId,
+      sourceUrl: `https://bioguide.congress.gov/search/bio/${bioguideId}`,
+      listUpdateDate: "2026-12-01T00:00:00Z",
+    })),
+  );
+});
+
+afterAll(close);
+
+test("a first run stores every listed bill in full", async () => {
+  const api = manyBills(3);
+  // H.R. 1 is the recorded law. It has no cosponsors, so they must not be requested.
+  api[pathOf(1)] = fixture("bill.119.hr.1.json");
+  const actions = fixture<{ actions: Action[] }>("bill.119.hr.1.actions.json");
+  api[`${pathOf(1)}/actions`] = { ...actions, pagination: {} };
+  api[`${pathOf(1)}/summaries`] = fixture("bill.119.hr.1.summaries.json");
+  delete api[`${pathOf(1)}/cosponsors`];
+  const { deps, requests, urls } = setUp(api);
+  expect(await runSource(deps, bills)).toEqual(succeeded);
+
+  expect(requests).toEqual([
+    list119,
+    pathOf(1),
+    `${pathOf(1)}/actions`,
+    `${pathOf(1)}/summaries`,
+    ...[2, 3].flatMap((number) => [
+      pathOf(number),
+      `${pathOf(number)}/actions`,
+      `${pathOf(number)}/cosponsors`,
+      `${pathOf(number)}/summaries`,
+    ]),
+  ]);
+  expect(urls[0]?.searchParams.has("fromDateTime")).toBe(false);
+  expect(urls[0]?.searchParams.has("sort")).toBe(false);
+  expect(await latestSummary()).toEqual({
+    listed: 3,
+    fetched: 3,
+    unchanged: 0,
+    failed: 0,
+    newFailures: 0,
+    failedIds: [],
+    pending: 0,
+    requests: 12,
+    stoppedBy: null,
+  });
+
+  expect(await storedBill(1)).toMatchObject({
+    sponsorBioguideId: "A000375",
+    laws: [{ type: "Public Law", number: "119-21" }],
+    stage: "law",
+    sourceUrl: "https://www.congress.gov/bill/119th-congress/house-bill/1",
+  });
+  const law = await rowsOf(1);
+  expect(law.actions.map(({ text }) => text)).toEqual(
+    actions.actions.map(({ text }) => text),
+  );
+  expect(law.summaries).toHaveLength(5);
+
+  const second = await storedBill(2);
+  expect(second).toEqual({
+    id: expect.any(Number),
+    congress: 119,
+    type: "hr",
+    number: 2,
+    title: "Bill 2",
+    originChamber: "house",
+    introducedDate: "2025-01-03",
+    latestActionDate: "2025-01-04",
+    latestActionText: referred.text,
+    listUpdateDate: "2026-12-01",
+    sponsorBioguideId: "A000001",
+    policyArea: "Taxation",
+    laws: [],
+    stage: "in-committee",
+    sourceUrl: "https://www.congress.gov/bill/119th-congress/house-bill/2",
+    needsDetail: false,
+    detailVersion: expect.any(String),
+    detailFailedAt: null,
+  });
+  expect(await rowsOf(2)).toEqual({
+    actions: [
+      {
+        billId: second.id,
+        position: 0,
+        actionDate: "2025-01-04",
+        actionTime: null,
+        text: referred.text,
+        type: "IntroReferral",
+        actionCode: "H11100",
+        sourceSystemCode: 2,
+        sourceSystemName: "House floor actions",
+        recordedVotes: [],
+      },
+      expect.objectContaining({ position: 1, text: "Introduced in House" }),
+    ],
+    cosponsors: [
+      {
+        billId: second.id,
+        position: 0,
+        bioguideId: "A000002",
+        sponsorshipDate: "2025-01-09",
+        isOriginalCosponsor: false,
+        withdrawnDate: null,
+      },
+    ],
+    summaries: [
+      {
+        billId: second.id,
+        position: 0,
+        versionCode: "00",
+        actionDate: "2025-01-03",
+        actionDesc: "Introduced in House",
+        textHtml: "<p>Summary of 2</p>",
+        updateDate: "2025-02-05T15:31:46Z",
+      },
+    ],
+  });
+});
+
+test("a run with nothing changed asks only for the lists, from an hour before the last success", async () => {
+  const api = manyBills(1);
+  const later = new Date("2027-01-05T12:00:00Z");
+  const first = setUp(api, { now: new Date("2027-01-05T10:30:00.123Z") });
+  await runSource({ ...first.deps, deadline: later }, bills);
+  const before = await storedBills();
+
+  api[list119] = page([]);
+  const { deps, requests, urls } = setUp(api, {
+    now: new Date("2027-01-05T11:00:00Z"),
+  });
+  expect(await runSource({ ...deps, deadline: later }, bills)).toEqual(
+    succeeded,
+  );
+  expect(requests).toEqual([list119, list120]);
+  expect(urls.map((url) => url.searchParams.get("fromDateTime"))).toEqual([
+    "2027-01-05T09:30:00Z",
+    "2027-01-05T09:30:00Z",
+  ]);
+  expect(await storedBills()).toEqual(before);
+  expect(await latestSummary()).toMatchObject({
+    listed: 0,
+    fetched: 0,
+    pending: 0,
+  });
+});
+
+test("a bill whose detail is newer is fetched in full, although the list shows the same date", async () => {
+  const api = manyBills(1);
+  await runSource(setUp(api).deps, bills);
+
+  // The new response has the same number of actions and no longer carries the referral.
+  const reported = { ...referred, text: "Reported by the Committee." };
+  addBill(api, 1, {
+    actions: [reported, introduced],
+    updateDate: "2026-12-01T17:00:00Z",
+  });
+  const { deps, requests } = setUp(api);
+  expect(await runSource(deps, bills)).toEqual(succeeded);
+  expect(requests).toHaveLength(5);
+  const { actions } = await rowsOf(1);
+  expect(actions.map(({ text }) => text)).toEqual([
+    "Reported by the Committee.",
+    "Introduced in House",
+  ]);
+});
+
+test("a listed bill whose detail is unchanged costs one request and is no longer pending", async () => {
+  const api = manyBills(1);
+  await runSource(setUp(api).deps, bills);
+  const rows = await rowsOf(1);
+  const { detailVersion } = await storedBill(1);
+
+  // The mark of an earlier failure goes too.
+  await db.update(billsTable).set({ detailFailedAt: during119 });
+  api[list119] = page([listed(1, "2026-12-02")]);
+  const { deps, requests } = setUp(api);
+  expect(await runSource(deps, bills)).toEqual(succeeded);
+  expect(requests).toEqual([list119, pathOf(1)]);
+  expect(await storedBill(1)).toMatchObject({
+    listUpdateDate: "2026-12-02",
+    needsDetail: false,
+    detailVersion,
+    detailFailedAt: null,
+  });
+  expect(await rowsOf(1)).toEqual(rows);
+  expect(await latestSummary()).toMatchObject({
+    fetched: 0,
+    unchanged: 1,
+    pending: 0,
+    requests: 2,
+  });
+});
+
+test("a bill with the same update date and one more cosponsor is fetched in full", async () => {
+  const api = manyBills(1);
+  await runSource(setUp(api).deps, bills);
+
+  addBill(api, 1, { cosponsors: [cosponsor("A000002"), cosponsor("A000375")] });
+  const { deps, requests } = setUp(api);
+  expect(await runSource(deps, bills)).toEqual(succeeded);
+  expect(requests).toHaveLength(5);
+  expect((await rowsOf(1)).cosponsors).toHaveLength(2);
+});
+
+test("an allowance that runs out inside a bill leaves the whole bill for the next run", async () => {
+  const api = manyBills(3);
+  const cosponsors = `${pathOf(2)}/cosponsors`;
+  const secondPage = `${cosponsors}?offset=250`;
+  addBill(api, 2, { cosponsors: [cosponsor("A000001"), cosponsor("A000002")] });
+  api[cosponsors] = {
+    cosponsors: [cosponsor("A000001")],
+    pagination: {
+      next: `https://api.congress.gov${secondPage}&limit=250&format=json`,
+    },
+  };
+  api[secondPage] = { cosponsors: [cosponsor("A000002")], pagination: {} };
+
+  // The list, four requests for H.R. 1, and H.R. 2 up to its first page of cosponsors. The
+  // fourth request left when it starts is a second page of actions.
+  const actions = `${pathOf(2)}/actions`;
+  api[actions] = {
+    actions: [referred],
+    pagination: {
+      next: `https://api.congress.gov${actions}?offset=250&limit=250&format=json`,
+    },
+  };
+  api[`${actions}?offset=250`] = { actions: [introduced], pagination: {} };
+  const first = setUp(api, { budget: 9 });
+  expect(await runSource(first.deps, bills)).toEqual(succeeded);
+  expect(first.requests.at(-1)).toBe(cosponsors);
+  expect(await completeNumbers()).toEqual([1]);
+  expect(await storedBill(2)).toMatchObject({
+    needsDetail: true,
+    detailVersion: null,
+    detailFailedAt: null,
+  });
+  expect(await rowsOf(2)).toEqual(noRows);
+  expect(await latestSummary()).toMatchObject({
+    fetched: 1,
+    failed: 0,
+    pending: 2,
+    requests: 9,
+    stoppedBy: "budget",
+  });
+
+  api[list119] = page([]);
+  const second = setUp(api);
+  expect(await runSource(second.deps, bills)).toEqual(succeeded);
+  expect(detailsIn(second.requests)).toEqual([2, 3]);
+  expect(await completeNumbers()).toEqual([1, 2, 3]);
+  expect((await rowsOf(2)).cosponsors).toHaveLength(2);
+});
+
+test("a bill that a full allowance cannot finish goes to the back of the queue", async () => {
+  const api = manyBills(3);
+  const actions = `${pathOf(1)}/actions`;
+  const next = (offset: number) =>
+    `https://api.congress.gov${actions}?offset=${offset}&limit=250&format=json`;
+  api[actions] = { actions: [referred], pagination: { next: next(250) } };
+  for (const offset of [250, 500, 750]) {
+    api[`${actions}?offset=${offset}`] = {
+      actions: [introduced],
+      pagination: { next: next(offset + 250) },
+    };
+  }
+  expect(await runSource(setUp(api, { budget: 5 }).deps, bills)).toEqual(
+    succeeded,
+  );
+  expect(await latestSummary()).toMatchObject({
+    fetched: 0,
+    failed: 1,
+    newFailures: 1,
+    failedIds: ["119 hr 1: too large"],
+    pending: 3,
+    stoppedBy: "budget",
+  });
+  expect((await storedBill(1)).detailFailedAt).toEqual(during119);
+
+  addBill(api, 1);
+  const { deps, requests } = setUp(api);
+  expect(await runSource(deps, bills)).toEqual(succeeded);
+  expect(detailsIn(requests)).toEqual([2, 3, 1]);
+});
+
+test("a run that reaches the deadline stops fetching bills and succeeds", async () => {
+  const { deps, requests } = setUp(manyBills(3));
+  const clock = () =>
+    requests.includes(pathOf(2)) ? afterDeadline : during119;
+  expect(await runSource({ ...deps, clock }, bills)).toEqual(succeeded);
+  expect(detailsIn(requests)).toEqual([1, 2]);
+  expect(await completeNumbers()).toEqual([1, 2]);
+  expect(await latestSummary()).toMatchObject({
+    fetched: 2,
+    pending: 1,
+    stoppedBy: "deadline",
+  });
+});
+
+test("a bill whose actions cannot be fetched is skipped, and the others are stored", async () => {
+  const api = manyBills(3);
+  api[`${pathOf(2)}/actions`] = status(503);
+  expect(await runSource(setUp(api).deps, bills)).toEqual(succeeded);
+  expect(await completeNumbers()).toEqual([1, 3]);
+  expect(await storedBill(2)).toMatchObject({
+    needsDetail: true,
+    detailVersion: null,
+    detailFailedAt: during119,
+  });
+  expect(await latestSummary()).toMatchObject({
+    fetched: 2,
+    failed: 1,
+    newFailures: 1,
+    failedIds: ["119 hr 2: 503"],
+    pending: 1,
+    stoppedBy: null,
+  });
+});
+
+test("five temporary failures in a row stop the run", async () => {
+  const down = status(503);
+  const api = manyBills(7, { 2: down, 3: down, 4: down, 5: down, 6: down });
+  const { deps, requests } = setUp(api);
+  expect(await runSource(deps, bills)).toEqual(succeeded);
+  expect(detailsIn(requests)).toEqual([1, 2, 3, 4, 5, 6]);
+  expect(await latestSummary()).toMatchObject({
+    fetched: 1,
+    failed: 5,
+    stoppedBy: "failures",
+  });
+});
+
+test("missing, invalid, and mismatched details neither count towards the five nor reset them", async () => {
+  const down = status(503);
+  const api = manyBills(10, {
+    1: down,
+    2: down,
+    3: status(404),
+    4: invalid,
+    5: down,
+    7: down,
+    8: down,
+  });
+  // H.R. 6 is answered with H.R. 9's detail.
+  api[pathOf(6)] = api[pathOf(9)];
+  const { deps, requests } = setUp(api);
+  expect(await runSource(deps, bills)).toEqual(succeeded);
+  expect(detailsIn(requests).at(-1)).toBe(8);
+  expect(await latestSummary()).toMatchObject({
+    failed: 8,
+    failedIds: [
+      "119 hr 1: 503",
+      "119 hr 2: 503",
+      "119 hr 3: 404",
+      "119 hr 4: invalid",
+      "119 hr 5: 503",
+      "119 hr 6: mismatch",
+      "119 hr 7: 503",
+      "119 hr 8: 503",
+    ],
+    stoppedBy: "failures",
+  });
+});
+
+/** `bad` bills with an invalid detail, then `good` ones. */
+function invalidThenGood(bad: number, good: number) {
+  const numbers = Array.from({ length: bad }, (_, index) => index + 1);
+  return manyBills(
+    bad + good,
+    Object.fromEntries(numbers.map((number) => [number, invalid])),
+  );
+}
+
+test("ten new failures and nine stored bills fail the run, which stores nothing", async () => {
+  const result = await runSource(setUp(invalidThenGood(10, 9)).deps, bills);
+  expect(result).toEqual({
+    source: "bills",
+    status: "failed",
+    error:
+      "bills: 10 bills failed for the first time and 9 details were stored (119 hr 1: invalid, 119 hr 2: invalid, 119 hr 3: invalid, ...)",
+  });
+  expect(await storedBills()).toEqual([]);
+});
+
+test("ten bills that failed in an earlier run do not fail the next one", async () => {
+  const api = invalidThenGood(10, 10);
+  expect(await runSource(setUp(api).deps, bills)).toEqual(succeeded);
+
+  api[list119] = page([]);
+  expect(await runSource(setUp(api).deps, bills)).toEqual(succeeded);
+  expect(await latestSummary()).toMatchObject({
+    fetched: 0,
+    failed: 10,
+    newFailures: 0,
+    pending: 10,
+  });
+});
+
+test("bills are fetched oldest change first, and those that failed come last, oldest failure first", async () => {
+  const api = manyBills(5);
+  api[list119] = page([
+    listed(4, "2026-12-03"),
+    listed(5, "2026-12-02"),
+    listed(3, "2026-12-02"),
+    listed(2, "2026-11-02"),
+    listed(1, "2026-11-01"),
+  ]);
+  await runSource(setUp(api, { budget: 1 }).deps, bills);
+  const failures = { 1: "2026-12-29T12:00:00Z", 2: "2026-12-28T12:00:00Z" };
+  for (const [number, failedAt] of Object.entries(failures)) {
+    await db
+      .update(billsTable)
+      .set({ detailFailedAt: new Date(failedAt) })
+      .where(eq(billsTable.number, Number(number)));
+  }
+
+  const { deps, requests } = setUp(api);
+  expect(await runSource(deps, bills)).toEqual(succeeded);
+  expect(detailsIn(requests)).toEqual([3, 5, 4, 2, 1]);
+  const marks = (await storedBills()).map((bill) => bill.detailFailedAt);
+  expect(marks).toEqual([null, null, null, null, null]);
+});
+
+test("no table is locked while a request is in flight", async () => {
+  const { deps } = setUp(manyBills(2));
+  const lockErrors: unknown[] = [];
+  let calls = 0;
+  const client = deps.createCongressClient(20);
+  // Runs on another connection, because the source's transaction holds its own.
+  const lockTables = async () => {
+    calls += 1;
+    try {
+      await db.transaction((tx) =>
+        tx.execute(
+          "lock table bills, bill_actions, bill_cosponsors, bill_summaries, members, ingest_runs in access exclusive mode nowait",
+        ),
+      );
+    } catch (error) {
+      lockErrors.push(error);
+    }
+  };
+  const locking: RunDeps = {
+    ...deps,
+    createCongressClient: () => ({
+      get: async (...args) => {
+        await lockTables();
+        return client.get(...args);
+      },
+      getAll: async (...args) => {
+        await lockTables();
+        return client.getAll(...args);
+      },
+      get remaining() {
+        return client.remaining;
+      },
+    }),
+  };
+  expect(await runSource(locking, bills)).toEqual(succeeded);
+  expect(calls).toBe(9);
+  expect(lockErrors).toEqual([]);
+});
+
+test("a database error that no bad value explains fails the run", async () => {
+  const { deps } = setUp(manyBills(1));
+  const undo = new Error("undo the rename");
+  let outcome: unknown;
+  await db
+    .transaction(async (tx) => {
+      // Without this table no bill can be stored.
+      await tx.execute(
+        "alter table bill_summaries rename to renamed_summaries",
+      );
+      const ctx: SourceContext = {
+        db,
+        tx,
+        now: during119,
+        since: null,
+        fetch: deps.fetch,
+        congress: deps.createCongressClient(10),
+        clock: deps.clock,
+        deadline,
+      };
+      outcome = await bills.run(ctx).catch((error: unknown) => error);
+      // Always thrown, so the rename is never committed, whatever the source did.
+      throw undo;
+    })
+    .catch((error: unknown) => {
+      if (error !== undo) throw error;
+    });
+  expect(outcome).toMatchObject({ cause: { code: "42P01" } });
+});
+
+test("a reserved number costs one request and is stored with its sponsor and no rows", async () => {
+  const list = fixture<List>("bill-list.119.hr.reserved.limit3.json");
+  // The third entry is an ordinary bill with no recorded detail.
+  const { deps, requests } = setUp({
+    [list119]: page(list.bills.slice(0, 2)),
+    [pathOf(16)]: fixture("bill.119.hr.16.reserved.json"),
+    [pathOf(19)]: fixture("bill.119.hr.19.reserved.json"),
+  });
+  expect(await runSource(deps, bills)).toEqual(succeeded);
+  expect(requests).toEqual([list119, pathOf(16), pathOf(19)]);
+  for (const number of [16, 19]) {
+    expect(await storedBill(number)).toMatchObject({
+      latestActionDate: null,
+      latestActionText: null,
+      sponsorBioguideId: "J000294",
+      policyArea: null,
+      needsDetail: false,
+    });
+    expect(await rowsOf(number)).toEqual(noRows);
+  }
+});
+
+test("a bill without a sponsor is stored with a null sponsor", async () => {
+  const detail = fixture<Detail>("bill.119.hr.16.reserved.json");
+  detail.bill.sponsors = [];
+  const list = fixture<List>("bill-list.119.hr.reserved.limit3.json");
+  const { deps } = setUp({
+    [list119]: page(list.bills.slice(0, 1)),
+    [pathOf(16)]: detail,
+  });
+  expect(await runSource(deps, bills)).toEqual(succeeded);
+  expect(await storedBill(16)).toMatchObject({
+    sponsorBioguideId: null,
+    needsDetail: false,
+  });
+});
+
+test("a bill that two list pages carry is stored and fetched once", async () => {
+  const api = manyBills(3);
+  const secondPage = `${list119}?offset=250`;
+  api[list119] = page([listed(1), listed(2)], `${secondPage}&limit=250`);
+  api[secondPage] = page([listed(2), listed(3)]);
+  const { deps, requests } = setUp(api);
+  expect(await runSource(deps, bills)).toEqual(succeeded);
+  expect(detailsIn(requests)).toEqual([1, 2, 3]);
+  expect(await storedBills()).toHaveLength(3);
+  expect(await latestSummary()).toMatchObject({ listed: 3, fetched: 3 });
+});
+
+test("a run that uses up its budget keeps what it fetched, and the next run fetches the rest", async () => {
+  const api = manyBills(3);
+  // The list, one bill, and three requests that are too few to start another.
+  const first = setUp(api, { budget: 8 });
+  expect(await runSource(first.deps, bills)).toEqual(succeeded);
+  expect(first.requests).toHaveLength(5);
+  expect(await completeNumbers()).toEqual([1]);
+  expect(await latestSummary()).toMatchObject({
+    listed: 3,
+    fetched: 1,
+    failed: 0,
+    pending: 2,
+    requests: 5,
+    stoppedBy: "budget",
+  });
+
+  api[list119] = page([]);
+  const second = setUp(api);
+  expect(await runSource(second.deps, bills)).toEqual(succeeded);
+  expect(detailsIn(second.requests)).toEqual([2, 3]);
+  expect(await completeNumbers()).toEqual([1, 2, 3]);
+});
+
+test("a Congress with no bills succeeds, and one that has not started is not requested", async () => {
+  const empty = fixture<List>("bill-list.120.limit1.json");
+  const api = { [list119]: empty, [list120]: empty };
+  const before = setUp(api, { now: during119 });
+  expect(await runSource(before.deps, bills)).toEqual(succeeded);
+  expect(before.requests).toEqual([list119]);
+  expect(await latestSummary()).toMatchObject({ listed: 0, pending: 0 });
+
+  const after = setUp(api, { now: during120 });
+  expect(await runSource(after.deps, bills)).toEqual(succeeded);
+  expect(after.requests).toEqual([list119, list120]);
+});
+
+test("a list that cannot be read fails the run and stores nothing", async () => {
+  const api = { ...manyBills(1), [list120]: status(503) };
+  const { deps, requests } = setUp(api, { now: during120 });
+  const result = await runSource(deps, bills);
+  expect(result.status).toBe("failed");
+  expect(result.error).toContain("503");
+  expect(requests).toEqual([list119, list120]);
+  expect(await storedBills()).toEqual([]);
+});
+
+test("a bill with an unknown cosponsor is skipped and keeps the rows stored before", async () => {
+  const api = manyBills(3);
+  await runSource(setUp(api).deps, bills);
+  const before = await storedBill(1);
+  const rows = await rowsOf(1);
+
+  for (const number of [1, 2, 3]) {
+    addBill(api, number, {
+      actions: [introduced],
+      cosponsors: [cosponsor(number === 1 ? "X000001" : "A000002")],
+      updateDate: "2026-12-02T08:00:00Z",
+    });
+  }
+  expect(await runSource(setUp(api).deps, bills)).toEqual(succeeded);
+  expect(await latestSummary()).toMatchObject({
+    fetched: 2,
+    failed: 1,
+    failedIds: ["119 hr 1: not stored (23503)"],
+    pending: 1,
+  });
+  expect(await storedBill(1)).toEqual({
+    ...before,
+    needsDetail: true,
+    detailFailedAt: during119,
+  });
+  expect(await rowsOf(1)).toEqual(rows);
+  expect(await completeNumbers()).toEqual([2, 3]);
+  expect((await rowsOf(2)).actions).toHaveLength(1);
+});
+
+test("a cosponsor who withdrew is requested and stored, even when no other is left", async () => {
+  const api = manyBills(1);
+  const withdrawn = {
+    ...cosponsor("A000002"),
+    sponsorshipWithdrawnDate: "2025-02-03",
+  };
+  const detail = addBill(api, 1, { cosponsors: [withdrawn] });
+  detail.bill.cosponsors = { count: 0, countIncludingWithdrawnCosponsors: 1 };
+  const { deps, requests } = setUp(api);
+  expect(await runSource(deps, bills)).toEqual(succeeded);
+  expect(requests).toContain(`${pathOf(1)}/cosponsors`);
+  expect((await rowsOf(1)).cosponsors).toEqual([
+    expect.objectContaining({
+      bioguideId: "A000002",
+      withdrawnDate: "2025-02-03",
+    }),
+  ]);
+});
+
+test("unfinished bills die when their Congress ends, without a request", async () => {
+  const passedHouse: Action = {
+    actionDate: "2026-11-01",
+    text: "Passed/agreed to in House: On motion to suspend the rules and pass the bill Agreed to by voice vote.",
+    type: "Floor",
+    actionCode: "8000",
+    sourceSystem: { code: 9, name: "Library of Congress" },
+  };
+  const passedSenate: Action = {
+    ...passedHouse,
+    actionDate: "2026-12-01",
+    text: "Passed/agreed to in Senate: Passed Senate without amendment by Unanimous Consent.",
+    actionCode: "17000",
+  };
+  const presented: Action = {
+    ...passedHouse,
+    actionDate: "2026-12-20",
+    text: "Presented to President.",
+    type: "President",
+    actionCode: "28000",
+  };
+  const reported: Action = {
+    ...referred,
+    text: "Placed on the Union Calendar, Calendar No. 1.",
+    type: "Calendars",
+    actionCode: "H12410",
+  };
+  const api = manyBills(5);
+  addBill(api, 2, {
+    actions: [presented, passedSenate, passedHouse, introduced],
+  });
+  addBill(api, 3, { actions: [passedSenate, passedHouse, introduced] });
+  addBill(api, 4, { actions: [reported, introduced] });
+  // Enough for the list and four bills, so H.R. 5 is only listed.
+  await runSource(setUp(api, { budget: 17 }).deps, bills);
+  const stages = async () => (await storedBills()).map((bill) => bill.stage);
+  expect(await stages()).toEqual([
+    "in-committee",
+    "to-president",
+    "passed-both",
+    null,
+    null,
+  ]);
+
+  api[list119] = page([]);
+  const { deps, requests } = setUp(api, { now: during120, budget: 2 });
+  expect(await runSource(deps, bills)).toEqual(succeeded);
+  expect(requests).toEqual([list119, list120]);
+  expect(await stages()).toEqual([
+    "died",
+    "to-president",
+    "passed-both",
+    "died",
+    null,
+  ]);
+});
+
+test("a list with more values than one Postgres statement can take is stored", async () => {
+  const numbers = Array.from({ length: 10_000 }, (_, index) => index + 1);
+  const api = { [list119]: page(numbers.map((number) => listed(number))) };
+  expect(await runSource(setUp(api, { budget: 1 }).deps, bills)).toEqual(
+    succeeded,
+  );
+  expect(await db.$count(billsTable)).toBe(10_000);
+  expect(await latestSummary()).toMatchObject({
+    listed: 10_000,
+    pending: 10_000,
+    stoppedBy: "budget",
+  });
+});
+
+test("a run may send 6,000 requests", () => {
+  expect(bills.requestBudget).toBe(6000);
+});

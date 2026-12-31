@@ -2,7 +2,7 @@
 
 What DC Did is two processes that share one Postgres database. The web server renders pages from the database and never calls an official feed. The ingest command, `npm run ingest`, reads the feeds, writes to the database, and exits. A slow or broken feed therefore cannot slow down or break a page.
 
-This page describes the ingest framework and how a page fails when the database does. There are two sources so far. `heartbeat` fetches and writes nothing, and the home page reads its latest successful run to show when the data was last updated. `members` loads the members of the Congresses the site covers, which no page shows yet. Railway runs the command every 30 minutes.
+This page describes the ingest framework and how a page fails when the database does. There are three sources so far. `heartbeat` fetches and writes nothing, and the home page reads its latest successful run to show when the data was last updated. `members` loads the members of the Congresses the site covers, and `bills` loads their bills with actions, cosponsors, and summaries. No page shows either yet. Railway runs the command every 30 minutes.
 
 ## One transaction per source
 
@@ -24,26 +24,44 @@ The framework keeps to the same rule and reads the last successful run outside t
 
 Two limits keep one run from going on too long. A source that stops at either one still succeeds: what it fetched is committed, and its next run continues from there.
 
-- **Requests:** a source's `requestBudget` is the most Congress.gov requests it may send in one run. A source that does not set one cannot send any. `members` has 500, which is fewer than the 557 members listed on 2026-12-30, so filling an empty database takes two runs.
-- **Time:** `ctx.deadline` is 20 minutes after the command started, and every source gets the same one. Railway skips a scheduled run while the previous one is still going, so the limit leaves ten minutes for the work in progress to finish. A source has to compare the deadline with `ctx.clock()` itself, because nothing stops it from outside. `members` checks before each detail, but not while it reads the lists.
+- **Requests:** a source's `requestBudget` is the most Congress.gov requests it may send in one run. A source that does not set one cannot send any. `members` has 500, which is fewer than the 557 members listed on 2026-12-30, so filling an empty database takes two runs. `bills` has 6,000; [Loading bills](#loading-bills) explains how it spends them.
+- **Time:** `ctx.deadline` is 20 minutes after the command started, and every source gets the same one. Railway skips a scheduled run while the previous one is still going, so the limit leaves ten minutes for the work in progress to finish. A source has to compare the deadline with `ctx.clock()` itself, because nothing stops it from outside. `members` and `bills` check before each record's detail, but not while they read the lists.
 
-`members` skips a member whose detail fails: a request that times out or gets an error status, a response that does not match its schema or is for another member, or a value that Postgres rejects. Nothing from that detail is stored, the member is marked with the time of the failure (`detail_failed_at`), the next run asks again, and the run still succeeds. Each member's detail is written in its own savepoint, a part of the transaction that can be undone alone.
+The rest of this section holds for both of these sources, which share the code for it in `src/ingest/details.ts`. A record here is a member or a bill, and a bill's detail includes its actions, cosponsors, and summaries.
 
-The mark decides the order. Members that have not failed come first, newest change first. Members that failed before come after all of them, oldest failure first, so a member that always fails can hold up only others like it.
+A source skips a record whose detail fails: a request that times out or gets an error status, a response that does not match its schema or is for another record, or a value that Postgres rejects, such as a cosponsor who is not in `members`. Nothing from that detail is stored, the record is marked with the time of the failure (`detail_failed_at`), the next run asks again, and the run still succeeds. Each record's detail is written in its own savepoint, a part of the transaction that can be undone alone.
 
-Five temporary failures (a 429, a 5xx, or no response) with no success between them stop the fetching, because that means the API is in trouble. A 404, an invalid response, or a response for another member is a fault in one record, so it does not count towards the five.
+The mark decides the order. Records that have not failed come first: members with the newest change first, bills with the oldest. Records that failed before come after all of them, oldest failure first, so a record that always fails can hold up only others like it.
+
+Five temporary failures (a 429, a 5xx, or no response) with no success between them stop the fetching, because that means the API is in trouble. A 404, an invalid response, or a response for another record is a fault in one record, so it does not count towards the five.
 
 These fail the whole run and roll it back:
 
 - a list that cannot be read or stored, so an outage of the API shows as failed runs;
 - a database error that a bad value does not explain. Only SQLSTATE classes 22 (a value its column cannot hold) and 23 (a broken constraint) are treated as one record's fault. A missing column or a lost connection is not;
-- at least ten new failures that outnumber the details stored, because the fault then affects most records: the API changed its responses, for example. A new failure is one by a member without a mark. The rollback removes the marks as well, so the next run counts the same failures as new and fails too.
+- at least ten new failures that outnumber the details stored, because the fault then affects most records: the API changed its responses, for example. A new failure is one by a record without a mark. The rollback removes the marks as well, so the next run counts the same failures as new and fails too.
 
-The run's `summary` says what happened. `failed` counts the skipped members and `newFailures` those that had no mark before. `failedIds` names the first ten, each with the HTTP status, `invalid`, `mismatch`, `no response`, or `not stored` and the SQLSTATE. `fetched` counts only the details that were stored. `stoppedBy` is `budget`, `deadline`, or `failures`, and null when the source asked for every detail it needed. The log line also gives the count, as in `members succeeded, 3 failed`.
+The run's `summary` says what happened. `failed` counts the skipped records and `newFailures` those that had no mark before. `failedIds` names the first ten, each with the HTTP status, `invalid`, `mismatch`, `no response`, `too large` (for a bill, explained below), or `not stored` and the SQLSTATE. `fetched` counts only the details that were stored. `stoppedBy` is `budget`, `deadline`, or `failures`, and null when the source asked for every detail it needed. The log line also gives the count, as in `members succeeded, 3 failed`.
 
-A fault in a few records does not fail the run, and neither does one that reaches fewer than ten new members in each run. It shows only as `failed` above zero in run after run, while the runs succeed. Nothing alerts on that yet, and it has to be closed before launch.
+A fault in a few records does not fail the run, and neither does one that reaches fewer than ten new records in each run. It shows only as `failed` above zero in run after run, while the runs succeed. Nothing alerts on that yet, and it has to be closed before launch.
 
 The first run of `members` against the live API, on 2026-12-30, sent 500 requests in 68 seconds.
+
+## Loading bills
+
+`bills` works in two passes. The first reads the list of each covered Congress that has started, in the API's default order, because [the other order skips bills](integration-congress-api.md#what-the-responses-do-that-you-might-not-expect). Until a run has succeeded, it lists every bill. After that it asks only for bills updated since an hour before the last successful run started. Every listed bill is marked as needing its detail (`needs_detail`).
+
+The second pass fetches details, for the bills just listed and for those still waiting from earlier runs. A bill costs one request if its detail shows that nothing changed, and usually four if something did: the detail, the actions, the cosponsors, and the summaries. A list that the detail counts as empty is not requested, and a list of more than 250 entries takes one request for each 250.
+
+The pass does not start a bill with fewer than four requests left. If the requests run out inside a bill with long lists, what was fetched for that bill is dropped, and the bill waits for the next run. The exception is the first bill of the pass. It had the whole allowance, so the next run could not finish it either; it is marked as failed with the reason `too large` and moves to the back of the queue.
+
+After the writes, `bills` works out again the stage of every fetched bill that a finished Congress left unfinished, using the stored actions. That is how a bill becomes `died` when the API no longer lists it as changed. A bill that was only listed is left alone, because without its actions it would wrongly read as died.
+
+Two more fields appear in the summary of a `bills` run: `unchanged` counts the bills whose detail showed no change, and `pending` the bills that still need their detail when the run ends. A run that stops early succeeds, so a succeeded run does not mean that every bill is current. `needs_detail` on the bill does say so, and a page that shows a bill with it set has to tell the reader that an update is waiting.
+
+There is no separate command for the first load. The 119th Congress had 21,060 bills on 2026-12-30. At up to four requests each, they need about 14 runs of 6,000 requests, or 7 hours at one run every 30 minutes. That holds only if 6,000 requests fit in 20 minutes, which takes an average below 0.2 seconds a request. When the API is slower, the deadline ends each run sooner and the load takes more runs.
+
+That happened on the first live run, on the evening of 2026-12-30. In 20 minutes it sent 655 requests, an average of 1.8 seconds each. It listed all 21,060 bills and stored the detail of 184, with no failures. At that speed the first load would take about two days of runs.
 
 ## Overlapping and interrupted runs
 

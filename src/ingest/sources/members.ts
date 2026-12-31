@@ -1,6 +1,5 @@
 import { eq, inArray, sql } from "drizzle-orm";
-import { PostgresError } from "postgres";
-import { CongressApiError, type CongressClient } from "../../congress/client";
+import type { CongressClient } from "../../congress/client";
 import { congressStarted, coveredCongresses } from "../../congress/congresses";
 import {
   type MemberDetail,
@@ -13,15 +12,15 @@ import {
   members as membersTable,
   memberTerms,
 } from "../../db/schema";
+import {
+  compareFailedAt,
+  compareText,
+  type DetailRecord,
+  fetchDetails,
+  storeDetails,
+  summarizeFailures,
+} from "../details";
 import type { Source, SourceContext, Tx } from "../types";
-
-// This many temporary failures with no success between them means that the API is down.
-const maxFailuresInARow = 5;
-const maxFailedIds = 10;
-// From this many new failures on, a run with more of them than stored details fails. The
-// fault then lies in the API or our schema, and a succeeded run would hide it. A member that
-// failed before is not counted, or ten broken records would fail every run.
-const minNewFailuresToFailRun = 10;
 
 const isCovered = (congress: number) =>
   coveredCongresses.some((covered) => covered === congress);
@@ -103,10 +102,7 @@ async function fetchLists(
   return [...listed.values()];
 }
 
-type OutdatedMember = MemberListItem & {
-  /** When the detail last failed, or null if it has not failed since it was last stored. */
-  failedAt: Date | null;
-};
+type OutdatedMember = MemberListItem & DetailRecord;
 
 /**
  * The listed members whose stored detail is missing or out of date, in the order to fetch
@@ -138,104 +134,32 @@ async function findOutdated(
     )
     .map((member) => ({
       ...member,
+      label: member.bioguideId,
       failedAt: storedById.get(member.bioguideId)?.failedAt ?? null,
     }))
     .sort(
       (a, b) =>
-        // Null counts as 0, which puts the members that have not failed first.
-        Number(a.failedAt) - Number(b.failedAt) ||
+        compareFailedAt(a, b) ||
         compareText(b.listUpdateDate, a.listUpdateDate),
     );
 }
 
-function compareText(a: string, b: string): number {
-  if (a === b) return 0;
-  return a < b ? -1 : 1;
+/** The member's detail, or null if the answer is for another member. */
+async function fetchMember(client: CongressClient, bioguideId: string) {
+  const detail = await client.get(`/member/${bioguideId}`, memberDetail);
+  return detail.bioguideId === bioguideId ? detail : null;
 }
 
-/** Why a detail failed, in a word or a status that is safe to store in the summary. */
-function failureReason({ status, isTransient }: CongressApiError): string {
-  const isSuccess = status !== null && status >= 200 && status < 300;
-  // A success that is an error here had a body that did not match, or that never arrived.
-  if (isSuccess && !isTransient) return "invalid";
-  return status === null || isSuccess ? "no response" : String(status);
-}
-
-/**
- * The SQLSTATE of an error caused by the values being written: class 22 (a value its column
- * cannot hold) or 23 (a broken constraint). Null for any other error, such as a missing
- * column or a lost connection, which is not one record's fault.
- */
-function badValueCode(error: unknown): string | null {
-  // Drizzle wraps the driver's error and keeps it as the cause.
-  const cause = error instanceof Error ? (error.cause ?? error) : error;
-  if (!(cause instanceof PostgresError)) return null;
-  return /^2[23]/.test(cause.code) ? cause.code : null;
-}
-
-type FetchedDetail = { member: OutdatedMember; detail: MemberDetail };
-
-/** `reason` is stored in the summary, so it never holds an error's text. */
-type Failure = { member: OutdatedMember; reason: string };
-
-/** Fetches details until none are left or a limit stops it, and skips one that fails. */
-async function fetchDetails(
-  { congress: client, clock, deadline }: SourceContext,
-  outdated: OutdatedMember[],
-) {
-  const fetched: FetchedDetail[] = [];
-  const failures: Failure[] = [];
-  let failuresInARow = 0;
-  // Why details were left for the next run, or null if every one was asked for.
-  let stoppedBy: "budget" | "deadline" | "failures" | null = null;
-
-  for (const member of outdated) {
-    if (client.remaining === 0) {
-      stoppedBy = "budget";
-      break;
-    }
-    if (clock() >= deadline) {
-      stoppedBy = "deadline";
-      break;
-    }
-    const { bioguideId } = member;
-    try {
-      const detail = await client.get(`/member/${bioguideId}`, memberDetail);
-      if (detail.bioguideId !== bioguideId) {
-        failures.push({ member, reason: "mismatch" });
-        continue;
-      }
-      fetched.push({ member, detail });
-      failuresInARow = 0;
-    } catch (error) {
-      if (!(error instanceof CongressApiError)) throw error;
-      failures.push({ member, reason: failureReason(error) });
-      // A record that is missing or invalid says nothing about the API, so it neither
-      // counts nor starts the count again. Otherwise a few of them could stop every run.
-      if (error.isTransient) failuresInARow += 1;
-      if (failuresInARow === maxFailuresInARow) {
-        stoppedBy = "failures";
-        break;
-      }
-    }
-  }
-  return { fetched, failures, stoppedBy };
-}
-
-async function markFailed(tx: Tx, failures: Failure[], now: Date) {
+async function markFailed(tx: Tx, failed: OutdatedMember[], now: Date) {
   await tx
     .update(membersTable)
     .set({ detailFailedAt: now })
     .where(
       inArray(
         membersTable.bioguideId,
-        failures.map(({ member }) => member.bioguideId),
+        failed.map(({ bioguideId }) => bioguideId),
       ),
     );
-}
-
-function describeFailure({ member, reason }: Failure): string {
-  return `${member.bioguideId}: ${reason}`;
 }
 
 /** The members of the covered Congresses, with their terms and parties. */
@@ -250,46 +174,31 @@ export const members: Source = {
     // is in flight.
     const listed = await fetchLists(client, now);
     const outdated = await findOutdated(db, listed);
-    const { fetched, failures, stoppedBy } = await fetchDetails(ctx, outdated);
+    const { fetched, failures, stoppedBy } = await fetchDetails(
+      ctx,
+      outdated,
+      1,
+      ({ bioguideId }) => fetchMember(client, bioguideId),
+    );
 
     await upsertListed(tx, listed);
-    let storedCount = 0;
-    for (const { member, detail } of fetched) {
-      const { bioguideId, listUpdateDate } = member;
-      try {
-        // A nested transaction is a savepoint, so this undoes one member only.
-        await tx.transaction((savepoint) =>
-          storeDetail(savepoint, bioguideId, listUpdateDate, detail),
-        );
-        storedCount += 1;
-      } catch (error) {
-        const code = badValueCode(error);
-        if (code === null) throw error;
-        failures.push({ member, reason: `not stored (${code})` });
-      }
-    }
-    await markFailed(tx, failures, now);
-
-    const newFailures = failures.filter(
-      ({ member }) => member.failedAt === null,
+    const { storedCount, rejected } = await storeDetails(
+      tx,
+      fetched,
+      (savepoint, { bioguideId, listUpdateDate }, detail) =>
+        storeDetail(savepoint, bioguideId, listUpdateDate, detail),
     );
-    if (
-      newFailures.length >= minNewFailuresToFailRun &&
-      newFailures.length > storedCount
-    ) {
-      // This rolls back the marks too, so the next run counts the same failures as new.
-      const examples = newFailures.slice(0, 3).map(describeFailure).join(", ");
-      throw new Error(
-        `members: ${newFailures.length} members failed for the first time and ${storedCount} details were stored (${examples}, ...)`,
-      );
-    }
+    failures.push(...rejected);
+    await markFailed(
+      tx,
+      failures.map(({ record }) => record),
+      now,
+    );
 
     return {
       listed: listed.length,
       fetched: storedCount,
-      failed: failures.length,
-      newFailures: newFailures.length,
-      failedIds: failures.slice(0, maxFailedIds).map(describeFailure),
+      ...summarizeFailures("members", failures, storedCount),
       requests: budget - client.remaining,
       stoppedBy,
     };

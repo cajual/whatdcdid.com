@@ -187,6 +187,7 @@ test("stores a member and a bill from their list fields alone", async () => {
       sourceUrl: null,
       needsDetail: true,
       detailVersion: null,
+      detailFailedAt: null,
     },
   ]);
 });

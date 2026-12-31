@@ -1,6 +1,6 @@
 # Data model
 
-The tables for members of Congress and for bills are filled from the Congress.gov API and defined in `src/db/schema.ts`. The `members` source fills `members`, `member_terms`, and `member_parties`. The tables for bills are still empty: the `bills` source is planned in [the members and bills plan](../superpowers/plans/2026-12-30-members-and-bills-data.md) and not built yet, so where this page says how a bill's rows get written, it describes that plan.
+The tables for members of Congress and for bills are filled from the Congress.gov API and defined in `src/db/schema.ts`. The `members` source fills `members`, `member_terms`, and `member_parties`. The `bills` source fills `bills`, `bill_actions`, `bill_cosponsors`, and `bill_summaries`.
 
 `ingest_runs`, the table that records each ingest run, is described in [Architecture](architecture.md).
 
@@ -34,6 +34,8 @@ That comparison would miss changes to bills, because a bill can change twice in 
 
 The counts are in the version because nobody has shown that a bill's update time moves every time it gains an action or a cosponsor.
 
+`detail_failed_at` works for bills as it does for members. A bill that has it also has `needs_detail` set, and keeps the detail, actions, cosponsors, and summaries stored before the failure. Unlike a member, a bill that still needs its detail stays in the queue until it succeeds, whether or not the current run's list has it.
+
 ## Rows are keyed by position
 
 Terms, parties, actions, cosponsors, and summaries are lists in the API. Each row's key is its member or bill plus `position`, the row's index in the API's order. No combination of the other fields has been shown to be unique, and a unique constraint that a real record broke would stop the whole source. A member can leave a chamber and return within one Congress, for example, which gives two terms with the same Congress and chamber.
@@ -54,7 +56,7 @@ One row per entry in the detail's party history, with the year the member's time
 
 ## bills
 
-One row per bill or resolution, identified by Congress, type, and number together. "Bill" in this schema covers all eight types the API uses, including resolutions. It comes from the bill list and the bill's detail.
+One row per bill or resolution, identified by Congress, type, and number together. "Bill" in this schema covers all eight types the API uses, including resolutions. It comes from the bill list and the bill's detail. Both give the title and the latest action. Storing the detail overwrites the list's, so that they match the actions stored with them.
 
 `latest_action_date` and `latest_action_text` are null for a reserved number, which is a bill number set aside for a party leader and has no actions. The text alone is null when the latest action is one the API sends without its text. `laws` lists the laws the bill became, such as Public Law 119-21. `stage` is worked out from the bill's actions and its list of laws by our own rules and is not a field in the API. [Bill stages](#bill-stages) lists the rules. It stays null after the detail is fetched if they do not settle the stage. `source_url` is the bill's page on www.congress.gov.
 

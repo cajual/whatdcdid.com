@@ -1,0 +1,433 @@
+import {
+  and,
+  asc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  notInArray,
+  or,
+  sql,
+} from "drizzle-orm";
+import { deriveStage } from "../../congress/bill-stage";
+import type { CongressClient } from "../../congress/client";
+import {
+  congressEnded,
+  congressStarted,
+  coveredCongresses,
+} from "../../congress/congresses";
+import {
+  type BillActionItem,
+  type BillCosponsorItem,
+  type BillDetail,
+  type BillListItem,
+  type BillSummaryItem,
+  billActionsPage,
+  billCosponsorsPage,
+  billDetail,
+  billListPage,
+  billSummariesPage,
+} from "../../congress/schemas";
+import {
+  type BillStage,
+  billActions,
+  billCosponsors,
+  billSummaries,
+  bills as billsTable,
+} from "../../db/schema";
+import {
+  compareFailedAt,
+  compareText,
+  type DetailRecord,
+  type Fetched,
+  fetchDetails,
+  storeDetails,
+  summarizeFailures,
+} from "../details";
+import type { Source, SourceContext, Tx } from "../types";
+
+// The detail and its three lists, when each list fits on one page.
+const minRequestsPerBill = 4;
+// Asking again for the last hour covers a change that was not in the list yet.
+const listOverlapMs = 60 * 60 * 1000;
+// Postgres takes at most 65,535 values in one statement, and the first list has 21,000 bills.
+const rowsPerStatement = 1000;
+
+// The end of a Congress does not change these: the bill is finished, or it can still reach
+// the president or be signed.
+const stagesThatOutliveCongress: BillStage[] = [
+  "law",
+  "vetoed",
+  "veto-overridden",
+  "pocket-vetoed",
+  "sent-to-states",
+  "agreed-to",
+  "failed-house",
+  "failed-senate",
+  "died",
+  "passed-both",
+  "to-president",
+];
+
+type BillKey = Pick<BillListItem, "congress" | "type" | "number">;
+
+type Candidate = BillKey &
+  DetailRecord & {
+    listUpdateDate: string;
+    /** What the detail looked like when it was last stored, or null if it never was. */
+    detailVersion: string | null;
+  };
+
+/** A bill's detail and lists, or "unchanged" if the stored ones are up to date. */
+type BillAnswer = ChangedBill | "unchanged";
+
+type ChangedBill = {
+  detail: BillDetail;
+  version: string;
+  actions: BillActionItem[];
+  cosponsors: BillCosponsorItem[];
+  summaries: BillSummaryItem[];
+};
+
+/** The bill's name in summaries, such as "119 hr 1", which also serves as a map key. */
+function labelOf({ congress, type, number }: BillKey): string {
+  return `${congress} ${type} ${number}`;
+}
+
+/** `items` in groups that fit in one statement. There are none if `items` is empty. */
+function* inChunks<Item>(items: Item[]): Generator<Item[]> {
+  for (let start = 0; start < items.length; start += rowsPerStatement) {
+    yield items.slice(start, start + rowsPerStatement);
+  }
+}
+
+/** The bills of every covered Congress that has started, each once. */
+async function fetchLists(
+  client: CongressClient,
+  now: Date,
+  since: Date | null,
+): Promise<BillListItem[]> {
+  const params: Record<string, string> = {};
+  if (since !== null) {
+    const from = new Date(since.getTime() - listOverlapMs);
+    // The API rejects milliseconds.
+    params.fromDateTime = `${from.toISOString().slice(0, 19)}Z`;
+  }
+  // Keyed by bill, because one insert cannot write the same row twice and a bill can be on
+  // two pages when the list changes between them. The later answer wins. The API's default
+  // order, newest first, is kept because a scan in the other order skips bills.
+  const listed = new Map<string, BillListItem>();
+  for (const congress of coveredCongresses) {
+    if (!congressStarted(congress, now)) continue;
+    const items = await client.getAll(
+      `/bill/${congress}`,
+      billListPage,
+      params,
+    );
+    for (const item of items) listed.set(labelOf(item), item);
+  }
+  return [...listed.values()];
+}
+
+/**
+ * The listed bills and the stored ones still waiting for their detail, in the order to fetch
+ * them: the oldest change first, then the bills that failed before, oldest failure first.
+ */
+async function findCandidates(
+  db: SourceContext["db"],
+  listed: BillListItem[],
+): Promise<Candidate[]> {
+  const stored = await db
+    .select({
+      congress: billsTable.congress,
+      type: billsTable.type,
+      number: billsTable.number,
+      listUpdateDate: billsTable.listUpdateDate,
+      needsDetail: billsTable.needsDetail,
+      detailVersion: billsTable.detailVersion,
+      failedAt: billsTable.detailFailedAt,
+    })
+    .from(billsTable);
+  const candidates = new Map<string, Candidate>();
+  const storedByLabel = new Map(stored.map((bill) => [labelOf(bill), bill]));
+  for (const [label, { needsDetail, ...bill }] of storedByLabel) {
+    if (needsDetail) candidates.set(label, { ...bill, label });
+  }
+  for (const { congress, type, number, listUpdateDate } of listed) {
+    const label = labelOf({ congress, type, number });
+    const known = storedByLabel.get(label);
+    candidates.set(label, {
+      congress,
+      type,
+      number,
+      listUpdateDate,
+      label,
+      detailVersion: known?.detailVersion ?? null,
+      failedAt: known?.failedAt ?? null,
+    });
+  }
+  return [...candidates.values()].sort(
+    (a, b) =>
+      compareFailedAt(a, b) ||
+      compareText(a.listUpdateDate, b.listUpdateDate) ||
+      a.congress - b.congress ||
+      compareText(a.type, b.type) ||
+      a.number - b.number,
+  );
+}
+
+/**
+ * Changes whenever the bill does, as far as the detail shows. The counts are in it because
+ * nobody has shown that the update date moves with every new action or cosponsor.
+ */
+function versionOf(detail: BillDetail): string {
+  const { updateDate, actionCount, cosponsorCount, summaryCount } = detail;
+  return [updateDate, actionCount, cosponsorCount, summaryCount].join("|");
+}
+
+/** The bill's answer, or null if it is for another bill. */
+async function fetchBill(
+  client: CongressClient,
+  candidate: Candidate,
+): Promise<BillAnswer | null> {
+  const { congress, type, number, label, detailVersion } = candidate;
+  const path = `/bill/${congress}/${type}/${number}`;
+  const detail = await client.get(path, billDetail);
+  if (labelOf(detail) !== label) return null;
+  const version = versionOf(detail);
+  if (version === detailVersion) return "unchanged";
+  // A list the detail counts as empty is not worth a request.
+  return {
+    detail,
+    version,
+    actions:
+      detail.actionCount > 0
+        ? await client.getAll(`${path}/actions`, billActionsPage)
+        : [],
+    cosponsors:
+      detail.cosponsorCount > 0
+        ? await client.getAll(`${path}/cosponsors`, billCosponsorsPage)
+        : [],
+    summaries:
+      detail.summaryCount > 0
+        ? await client.getAll(`${path}/summaries`, billSummariesPage)
+        : [],
+  };
+}
+
+async function upsertListed(tx: Tx, listed: BillListItem[]) {
+  for (const chunk of inChunks(listed)) {
+    await tx
+      .insert(billsTable)
+      .values(chunk.map((bill) => ({ ...bill, needsDetail: true })))
+      .onConflictDoUpdate({
+        target: [billsTable.congress, billsTable.type, billsTable.number],
+        set: {
+          title: sql`excluded.title`,
+          originChamber: sql`excluded.origin_chamber`,
+          introducedDate: sql`excluded.introduced_date`,
+          latestActionDate: sql`excluded.latest_action_date`,
+          latestActionText: sql`excluded.latest_action_text`,
+          listUpdateDate: sql`excluded.list_update_date`,
+          needsDetail: true,
+        },
+      });
+  }
+}
+
+/** Finds the row ID of a candidate. Call it after the listed bills are stored. */
+async function loadIds(tx: Tx): Promise<(candidate: Candidate) => number> {
+  // Every candidate is waiting for its detail at this point.
+  const pending = await tx
+    .select({
+      id: billsTable.id,
+      congress: billsTable.congress,
+      type: billsTable.type,
+      number: billsTable.number,
+    })
+    .from(billsTable)
+    .where(eq(billsTable.needsDetail, true));
+  const ids = new Map(pending.map((bill) => [labelOf(bill), bill.id]));
+  return ({ label }) => {
+    const id = ids.get(label);
+    if (id === undefined) throw new Error(`bills: ${label} is not stored`);
+    return id;
+  };
+}
+
+async function storeBill(
+  tx: Tx,
+  billId: number,
+  { detail, version, actions, cosponsors, summaries }: ChangedBill,
+  now: Date,
+) {
+  const toRow = <Item>(item: Item, position: number) => ({
+    ...item,
+    billId,
+    position,
+  });
+  await tx.delete(billActions).where(eq(billActions.billId, billId));
+  for (const rows of inChunks(actions.map(toRow))) {
+    await tx.insert(billActions).values(rows);
+  }
+  await tx.delete(billCosponsors).where(eq(billCosponsors.billId, billId));
+  for (const rows of inChunks(cosponsors.map(toRow))) {
+    await tx.insert(billCosponsors).values(rows);
+  }
+  await tx.delete(billSummaries).where(eq(billSummaries.billId, billId));
+  for (const rows of inChunks(summaries.map(toRow))) {
+    await tx.insert(billSummaries).values(rows);
+  }
+
+  const { type, title, laws } = detail;
+  await tx
+    .update(billsTable)
+    .set({
+      // The list gave these too, but the detail is newer and matches the actions.
+      title,
+      latestActionDate: detail.latestActionDate,
+      latestActionText: detail.latestActionText,
+      sponsorBioguideId: detail.sponsorBioguideId,
+      policyArea: detail.policyArea,
+      laws,
+      sourceUrl: detail.sourceUrl,
+      stage: deriveStage({
+        type,
+        title,
+        actions,
+        laws,
+        congressEnded: congressEnded(detail.congress, now),
+      }),
+      detailVersion: version,
+      needsDetail: false,
+      detailFailedAt: null,
+    })
+    .where(eq(billsTable.id, billId));
+}
+
+/**
+ * Works out again the stage of each fetched bill that its Congress left unfinished, so that
+ * it becomes "died" even if the API never lists the bill again.
+ */
+async function closeEndedCongresses(tx: Tx, now: Date) {
+  const ended = coveredCongresses.filter((congress) =>
+    congressEnded(congress, now),
+  );
+  const unfinished = await tx
+    .select({
+      id: billsTable.id,
+      type: billsTable.type,
+      title: billsTable.title,
+      laws: billsTable.laws,
+      stage: billsTable.stage,
+    })
+    .from(billsTable)
+    .where(
+      and(
+        inArray(billsTable.congress, ended),
+        // A bill that was only listed has no actions yet and would wrongly read as died.
+        isNotNull(billsTable.detailVersion),
+        or(
+          isNull(billsTable.stage),
+          notInArray(billsTable.stage, stagesThatOutliveCongress),
+        ),
+      ),
+    );
+  for (const chunk of inChunks(unfinished)) {
+    const actions = await tx
+      .select()
+      .from(billActions)
+      .where(
+        inArray(
+          billActions.billId,
+          chunk.map(({ id }) => id),
+        ),
+      )
+      .orderBy(asc(billActions.billId), asc(billActions.position));
+    const actionsByBill = Map.groupBy(actions, ({ billId }) => billId);
+    const changed = chunk
+      .map((bill) => ({
+        id: bill.id,
+        before: bill.stage,
+        stage: deriveStage({
+          ...bill,
+          actions: actionsByBill.get(bill.id) ?? [],
+          congressEnded: true,
+        }),
+      }))
+      .filter(({ before, stage }) => stage !== before);
+    for (const [stage, rows] of Map.groupBy(changed, (bill) => bill.stage)) {
+      await tx
+        .update(billsTable)
+        .set({ stage })
+        .where(
+          inArray(
+            billsTable.id,
+            rows.map(({ id }) => id),
+          ),
+        );
+    }
+  }
+}
+
+/** The bills of the covered Congresses, with their actions, cosponsors, and summaries. */
+export const bills: Source = {
+  id: "bills",
+  requestBudget: 6000,
+  async run(ctx) {
+    const { db, tx, now, since, congress: client } = ctx;
+    const budget = client.remaining;
+
+    // Fetch everything before the first use of `tx`, so no table is locked while a request
+    // is in flight.
+    const listed = await fetchLists(client, now, since);
+    const candidates = await findCandidates(db, listed);
+    const { fetched, failures, stoppedBy } = await fetchDetails(
+      ctx,
+      candidates,
+      minRequestsPerBill,
+      (candidate) => fetchBill(client, candidate),
+    );
+    const unchanged: Candidate[] = [];
+    const changed: Fetched<Candidate, ChangedBill>[] = [];
+    for (const { record, detail } of fetched) {
+      if (detail === "unchanged") unchanged.push(record);
+      else changed.push({ record, detail });
+    }
+
+    await upsertListed(tx, listed);
+    const idOf = await loadIds(tx);
+    await tx
+      .update(billsTable)
+      .set({ needsDetail: false, detailFailedAt: null })
+      .where(inArray(billsTable.id, unchanged.map(idOf)));
+    const { storedCount, rejected } = await storeDetails(
+      tx,
+      changed,
+      (savepoint, candidate, bill) =>
+        storeBill(savepoint, idOf(candidate), bill, now),
+    );
+    failures.push(...rejected);
+    await tx
+      .update(billsTable)
+      .set({ detailFailedAt: now })
+      .where(
+        inArray(
+          billsTable.id,
+          failures.map(({ record }) => idOf(record)),
+        ),
+      );
+    const failureSummary = summarizeFailures("bills", failures, storedCount);
+    await closeEndedCongresses(tx, now);
+
+    return {
+      listed: listed.length,
+      fetched: storedCount,
+      unchanged: unchanged.length,
+      ...failureSummary,
+      pending: await tx.$count(billsTable, eq(billsTable.needsDetail, true)),
+      requests: budget - client.remaining,
+      stoppedBy,
+    };
+  },
+};

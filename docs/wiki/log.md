@@ -103,3 +103,7 @@ Added to the architecture page that a run of `members` fails when at least ten d
 ## [2026-12-30] update | Members source remembers failures
 
 Added `detail_failed_at` to the data model page with migration `0003`, and rewrote on the architecture page the order in which `members` fetches details, what it skips, and what fails a run. Recorded on the Congress.gov API page that the member list of a Congress includes former members, and which Bioguide IDs the schemas accept.
+
+## [2026-12-30] update | Bills source
+
+Added to the architecture page how the `bills` source lists and fetches bills, what its summary holds, and how long a first load takes, with the numbers of its first live run. The rules for a record that fails now cover members and bills together, as the code does in `src/ingest/details.ts`. Added `detail_failed_at` for bills to the data model page with migration `0004`, and the slow evening to the Congress.gov API page.

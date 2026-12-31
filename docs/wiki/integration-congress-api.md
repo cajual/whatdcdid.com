@@ -1,6 +1,6 @@
 # Congress.gov API
 
-Members and bills come from the Congress.gov API, version 3, at `https://api.congress.gov/v3`. `src/congress/client.ts` sends the requests, and `src/congress/schemas.ts` checks each response and turns it into the values the tables store. The `members` source uses both. The `bills` source in [the members and bills plan](../superpowers/plans/2026-12-30-members-and-bills-data.md) will too, but is not built yet.
+Members and bills come from the Congress.gov API, version 3, at `https://api.congress.gov/v3`. `src/congress/client.ts` sends the requests, and `src/congress/schemas.ts` checks each response and turns it into the values the tables store. The `members` and `bills` sources use both.
 
 The facts about the API on this page were checked against the live service on 2026-12-30, unless the text says otherwise.
 
@@ -30,7 +30,7 @@ The `x-ratelimit-limit` header gives our key 20,000 requests an hour. The API's 
 
 Each client is created with a budget, the number of requests it may send. Every request counts, including one that fails. When none are left, the client throws `RequestBudgetExhausted` without sending anything, so a source can stop there and leave the rest for its next run. A list is fetched whole or not at all: if a page fails or the budget runs out partway, the pages already fetched are discarded and their requests stay spent. A source's budget therefore has to cover its longest list with room to spare. The longest is the bill list of a whole Congress, about 85 pages, against a bills budget of 6,000.
 
-Requests are fast: over 368 sent one after another, the median took 0.11 seconds and nine in ten took under 0.6 seconds. The first run of `members`, the same day, averaged 0.14 seconds a request over 500, including the time to store the results.
+Requests are fast: over 368 sent one after another, the median took 0.11 seconds and nine in ten took under 0.6 seconds. The first run of `members`, the same day, averaged 0.14 seconds a request over 500, including the time to store the results. The API can be much slower: that evening the first run of `bills` averaged 1.8 seconds a request over 655.
 
 ## When a request fails
 
