@@ -221,13 +221,15 @@ test("each party's numbers are the totals of the lists limited to it", async () 
   }
   for (const type of [undefined, "hr", "s"] as const) {
     const { rows } = await partyBillsPage(db, { congress: 119, type });
-    expect(rows.map(({ party, filter }) => [party, filter])).toEqual([
-      ["Democrat", "D"],
-      ["Independent", "I"],
-      ["Independent Democrat", null],
-      ["Reform", null],
-      ["Republican", "R"],
-      [null, null],
+    expect(
+      rows.map(({ party, filter, letter }) => [party, filter, letter]),
+    ).toEqual([
+      ["Democrat", "D", "D"],
+      ["Independent", "I", "I"],
+      ["Independent Democrat", null, null],
+      ["Reform", null, null],
+      ["Republican", "R", "R"],
+      [null, null, null],
     ]);
     for (const { filter, introduced, reached } of rows) {
       if (filter === null) continue;

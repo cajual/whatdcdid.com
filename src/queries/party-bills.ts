@@ -112,9 +112,6 @@ export function partyBillsPage(
       stageCounts(snapshot, { congress, type }),
     ]);
 
-    const letters = new Map(
-      [...parties.values()].map(({ name, letter }) => [name, letter]),
-    );
     const byParty = new Map(counted.map((row) => [row.party, row]));
     const inOrder = partiesInNameOrder(
       counted.map(({ party, introduced }) => ({ party, count: introduced })),
@@ -125,7 +122,7 @@ export function partyBillsPage(
         if (!row || row.introduced === 0) return [];
         return {
           party,
-          letter: party === null ? null : (letters.get(party) ?? null),
+          letter: sponsorPartyOf(party),
           filter: sponsorPartyOf(party),
           introduced: row.introduced,
           loaded: row.loaded,
