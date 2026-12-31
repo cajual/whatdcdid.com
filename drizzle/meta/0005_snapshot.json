@@ -1,5 +1,5 @@
 {
-  "id": "fe1f69d1-1363-4317-be5f-79069149004f",
+  "id": "1979262e-bcd4-4dc0-b3ce-41f6e97966c2",
   "prevId": "4a209122-d20d-41cb-a025-88011897b892",
   "version": "7",
   "dialect": "postgresql",
@@ -141,7 +141,23 @@
           "notNull": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "bill_cosponsors_bioguide_id_idx": {
+          "name": "bill_cosponsors_bioguide_id_idx",
+          "columns": [
+            {
+              "expression": "bioguide_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "bill_cosponsors_bill_id_bills_id_fk": {
           "name": "bill_cosponsors_bill_id_bills_id_fk",

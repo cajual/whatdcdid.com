@@ -17,6 +17,7 @@ import {
   bills,
 } from "../db/schema";
 import { type DisplayStage, displayStage } from "../lib/stages";
+import { displayStageSql } from "./bill-rows";
 import { getBill, listBills, stageCounts } from "./bills";
 
 // test/db/setup.ts has already checked that this is set and names a test database.
@@ -304,6 +305,36 @@ describe("getBill", () => {
     expect((await getBill(db, hr1))?.sponsor?.party?.letter).toBe("R");
   });
 
+  test("two parties that start in one year leave the party unknown", async () => {
+    // Congress.gov does not say which came first, and later records do not count.
+    await addMember(db, "S1", {
+      parties: [democrat(2019), democrat(2026), republican(2026)],
+    });
+    await addBill(db, "hr", 1, { sponsorBioguideId: "S1" });
+    expect((await getBill(db, hr1))?.sponsor?.party).toBeNull();
+  });
+
+  test("one party recorded twice in a year is that party", async () => {
+    await addMember(db, "S1", {
+      parties: [democrat(2019), republican(2026), republican(2026)],
+    });
+    await addBill(db, "hr", 1, { sponsorBioguideId: "S1" });
+    expect((await getBill(db, hr1))?.sponsor?.party?.letter).toBe("R");
+  });
+
+  test("terms stored newest first are read by their years", async () => {
+    await addMember(db, "S1", {
+      terms: [
+        { chamber: "senate", stateCode: "TX", startYear: 2026 },
+        { chamber: "senate", stateCode: "OK", startYear: 2025 },
+      ],
+    });
+    await addBill(db, "s", 1, { sponsorBioguideId: "S1" });
+    expect((await getBill(db, { ...hr1, type: "s" }))?.sponsor?.stateCode).toBe(
+      "TX",
+    );
+  });
+
   test("a sponsor who moved to the Senate in mid-Congress is in the bill's chamber", async () => {
     await addMember(db, "S1", {
       terms: [
@@ -451,36 +482,62 @@ describe("listBills", () => {
 });
 
 describe("the stage grouping in SQL", () => {
-  test("agrees with displayStage for every combination of what it reads", async () => {
-    const rows = [null, ...billStages].flatMap((stage) =>
-      [null, "v1"].flatMap((detailVersion) =>
-        [null, "2025-06-01"].map((latestActionDate) => ({
-          stage,
-          detailVersion,
-          latestActionDate,
-        })),
-      ),
-    );
-    await db
-      .insert(bills)
-      .values(rows.map((row, index) => billRow("hr", index + 1, row)));
+  test("agrees with displayStage for every combination of a bill's columns", async () => {
+    // Neither side reads the last four. They vary so that a rule which starts to read one
+    // on one side only fails here.
+    let number = 0;
+    const rows = [];
+    for (const stage of [null, ...billStages]) {
+      for (const detailVersion of [null, "v1"]) {
+        for (const latestActionDate of [null, "2025-06-01"]) {
+          for (const needsDetail of [false, true]) {
+            for (const detailFailedAt of [null, new Date(0)]) {
+              for (const latestActionText of [null, "Text"]) {
+                for (const laws of [
+                  [],
+                  [{ type: "Public Law", number: "1" }],
+                ]) {
+                  number += 1;
+                  rows.push(
+                    billRow("hr", number, {
+                      stage,
+                      detailVersion,
+                      latestActionDate,
+                      needsDetail,
+                      detailFailedAt,
+                      latestActionText,
+                      laws,
+                    }),
+                  );
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    await db.insert(bills).values(rows);
 
-    const numbers = new Map<DisplayStage, number[]>();
-    rows.forEach((row, index) => {
-      const stage = displayStage(row);
-      numbers.set(stage, [...(numbers.get(stage) ?? []), index + 1]);
-    });
+    const stored = await db
+      .select({ bill: bills, inSql: displayStageSql })
+      .from(bills);
+    expect(stored).toHaveLength(rows.length);
+    expect(
+      stored.filter(({ bill, inSql }) => displayStage(bill) !== inSql),
+    ).toEqual([]);
 
+    const expected = new Map<DisplayStage, number>();
+    for (const { bill } of stored) {
+      const stage = displayStage(bill);
+      expected.set(stage, (expected.get(stage) ?? 0) + 1);
+    }
     const counts = await stageCounts(db, { congress: 119 });
     expect(new Map(counts.map(({ stage, count }) => [stage, count]))).toEqual(
-      new Map([...numbers].map(([stage, { length }]) => [stage, length])),
+      expected,
     );
-    for (const [stage, expected] of numbers) {
+    for (const [stage, total] of expected) {
       const list = await listBills(db, { congress: 119, stage, page: 1 });
-      expect(list.total).toBe(expected.length);
-      expect(
-        list.items.map(({ number }) => number).sort((a, b) => a - b),
-      ).toEqual(expected);
+      expect(list.total).toBe(total);
       expect(new Set(list.items.map((item) => item.displayStage))).toEqual(
         new Set([stage]),
       );

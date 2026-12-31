@@ -18,6 +18,7 @@ import {
   pageOfBills,
   withDisplayStage,
 } from "./bill-rows";
+import { inSnapshot } from "./snapshot";
 
 export interface BillPage extends BillRow {
   originChamber: Chamber;
@@ -47,10 +48,13 @@ export interface BillPage extends BillRow {
   summary: { actionDate: string; actionDesc: string; textHtml: string } | null;
 }
 
-export async function getBill(
-  db: Db,
-  key: { congress: number; type: BillType; number: number },
-): Promise<BillPage | null> {
+type BillKey = { congress: number; type: BillType; number: number };
+
+export function getBill(db: Db, key: BillKey): Promise<BillPage | null> {
+  return inSnapshot(db, (snapshot) => readBill(snapshot, key));
+}
+
+async function readBill(db: Db, key: BillKey): Promise<BillPage | null> {
   const [bill] = await db
     .select()
     .from(bills)

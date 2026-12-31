@@ -26,15 +26,22 @@ export interface Office {
   seat: string;
 }
 
-/** A field is null when nothing is stored to fill it. */
+/** A field is null when the stored records do not settle it. */
 export type MemberAsOf = {
   bioguideId: string;
   name: string;
   party: Party | null;
 } & (Office | { [Field in keyof Office]: null });
 
+/** Oldest first, by year and then by the order Congress.gov gives. */
+export const termsInOrder = [
+  asc(memberTerms.startYear),
+  asc(memberTerms.position),
+];
+
 /**
- * Oldest first. By year and not by position alone, because Congress.gov gives some members'
+ * Oldest first. Within a year this is the stored order, which does not say which came
+ * first. By year and not by position alone, because Congress.gov gives some members'
  * party history newest first.
  */
 export const partiesInOrder = [
@@ -43,15 +50,28 @@ export const partiesInOrder = [
 ];
 
 /**
- * The party a member was last in before the next Congress started. Takes the records in the
- * order of `partiesInOrder`.
+ * The newest of these records. Undefined when there are none, and when different parties
+ * start in the newest year, because nothing stored says which came last.
  */
+export function latestParty(parties: PartyRecord[]): PartyRecord | undefined {
+  const newestYear = Math.max(...parties.map(({ startYear }) => startYear));
+  const [first, ...others] = parties.filter(
+    ({ startYear }) => startYear === newestYear,
+  );
+  return others.every(
+    ({ partyAbbreviation }) => partyAbbreviation === first?.partyAbbreviation,
+  )
+    ? first
+    : undefined;
+}
+
+/** The party a member was last in before the next Congress started. */
 export function partyDuring(
   parties: PartyRecord[],
   congress: number,
 ): PartyRecord | undefined {
   const nextStart = congressStartYear(congress + 1);
-  return parties.findLast(({ startYear }) => startYear < nextStart);
+  return latestParty(parties.filter(({ startYear }) => startYear < nextStart));
 }
 
 export function toParty(record: PartyRecord): Party {
@@ -108,7 +128,7 @@ export async function membersAsOf(
       .select()
       .from(memberTerms)
       .where(inArray(memberTerms.bioguideId, bioguideIds))
-      .orderBy(asc(memberTerms.position)),
+      .orderBy(...termsInOrder),
     db
       .select()
       .from(memberParties)

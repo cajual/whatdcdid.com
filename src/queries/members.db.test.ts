@@ -144,6 +144,34 @@ describe("listMembers", () => {
     ]);
   });
 
+  test("two parties that start in one year leave the party unknown", async () => {
+    await addMember(db, "M1", {
+      terms: [{ chamber: "house" }],
+      parties: [republican(2026), democrat(2026)],
+    });
+    expect(await listMembers(db, { congress: 119 })).toMatchObject([
+      { bioguideId: "M1", party: null },
+    ]);
+  });
+
+  test("terms given newest first are read by their years", async () => {
+    await addMember(db, "M1", {
+      terms: [
+        { chamber: "senate", startYear: 2026 },
+        { chamber: "house", startYear: 2025 },
+      ],
+    });
+    expect(await listMembers(db, { congress: 119 })).toMatchObject([
+      { title: "Senator", serving: true },
+    ]);
+    const member = await getMember(db, "M1");
+    expect(member?.title).toBe("Senator");
+    expect(member?.terms.map(({ title }) => title)).toEqual([
+      "Representative",
+      "Senator",
+    ]);
+  });
+
   test("a member who moved to the Senate in mid-Congress serves only there", async () => {
     await addMember(db, "M1", {
       terms: [
@@ -246,6 +274,38 @@ describe("getMember", () => {
       party: { letter: "R" },
       partyHistory: [{ letter: "D" }, { letter: "R" }],
     });
+  });
+
+  test("two parties that start in one year keep their stored order, and neither is current", async () => {
+    const parties = [republican(2026), democrat(2026), democrat(2019)];
+    // One is placed by a term and the other has none.
+    await addMember(db, "M1", { terms: [{ chamber: "house" }], parties });
+    await addMember(db, "M2", { parties });
+    for (const id of ["M1", "M2"]) {
+      expect(await getMember(db, id)).toMatchObject({
+        party: null,
+        partyHistory: [
+          { letter: "D", startYear: 2019 },
+          { letter: "R", startYear: 2026 },
+          { letter: "D", startYear: 2026 },
+        ],
+      });
+    }
+  });
+
+  test("a bill that lists the member twice as a cosponsor counts once", async () => {
+    await addMember(db, "M1");
+    const billId = await addBill(db, "hr", 1);
+    await db.insert(billCosponsors).values(
+      [0, 1].map((position) => ({
+        billId,
+        position,
+        bioguideId: "M1",
+        sponsorshipDate: "2025-01-03",
+        isOriginalCosponsor: false,
+      })),
+    );
+    expect((await getMember(db, "M1"))?.cosponsoredCount).toBe(1);
   });
 
   test("a member whose detail is not stored", async () => {

@@ -179,3 +179,7 @@ A review asked that the tracker never show a chamber as to come when its passage
 ## [2026-12-31] create | Queries for pages
 
 Added `queries.md` with the functions in `src/queries/`: which Congress a member is described as of, the order of each list, and the two new indexes on `bills` with their measurements. Corrected the Congress.gov API page, which suggested that `partyHistory` runs oldest first: for two current members it runs newest first. The data model page now says that `position` does not give the order of a member's parties.
+
+## [2026-12-31] update | No guessed party, and one snapshot for each query call
+
+The page on queries now says that a member has no party when two different ones start in the same year, that terms also go by their start year, that a function with several reads takes them from one snapshot, and why `bill_cosponsors` has an index on the member. Added the open question of storing a party record's `endYear`. The entry above speaks of two indexes on `bills`; the same migration now also adds this third one.

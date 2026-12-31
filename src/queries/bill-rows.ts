@@ -2,6 +2,7 @@ import { count, type SQL, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { type BillType, bills } from "../db/schema";
 import { type DisplayStage, displayStage } from "../lib/stages";
+import { inSnapshot } from "./snapshot";
 
 // What the queries that list bills share. The rules are in docs/wiki/queries.md.
 
@@ -67,16 +68,18 @@ export async function pageOfBills(
 ): Promise<Page<BillRow>> {
   const page = Math.max(1, requestedPage);
   // A page past the end has no rows to carry the total, so the total is its own query.
-  const [rows, [counted]] = await Promise.all([
-    db
-      .select(billRowColumns)
-      .from(bills)
-      .where(where)
-      .orderBy(...orderBy)
-      .limit(PAGE_SIZE)
-      .offset((page - 1) * PAGE_SIZE),
-    db.select({ total: count() }).from(bills).where(where),
-  ]);
+  const [rows, [counted]] = await inSnapshot(db, (snapshot) =>
+    Promise.all([
+      snapshot
+        .select(billRowColumns)
+        .from(bills)
+        .where(where)
+        .orderBy(...orderBy)
+        .limit(PAGE_SIZE)
+        .offset((page - 1) * PAGE_SIZE),
+      snapshot.select({ total: count() }).from(bills).where(where),
+    ]),
+  );
   const total = counted?.total ?? 0;
   return {
     items: rows.map(withDisplayStage),

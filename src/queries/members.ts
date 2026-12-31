@@ -19,11 +19,13 @@ import {
 } from "../db/schema";
 import {
   describeMember,
+  latestParty,
   type MemberAsOf,
   type Office,
   type Party,
   partiesInOrder,
   partyDuring,
+  termsInOrder,
   toOffice,
   toParty,
 } from "./as-of";
@@ -33,6 +35,7 @@ import {
   type Page,
   pageOfBills,
 } from "./bill-rows";
+import { inSnapshot } from "./snapshot";
 
 export type MemberRow = MemberAsOf &
   Office & {
@@ -58,32 +61,34 @@ export async function listMembers(
   },
 ): Promise<MemberRow[]> {
   const inCongress = eq(memberTerms.congress, congress);
-  const [rows, parties] = await Promise.all([
-    db
-      .select({ member: members, term: memberTerms })
-      .from(memberTerms)
-      .innerJoin(members, eq(members.bioguideId, memberTerms.bioguideId))
-      .where(inCongress)
-      .orderBy(
-        asc(members.lastName),
-        asc(members.firstName),
-        asc(members.bioguideId),
-        asc(memberTerms.position),
-      ),
-    db
-      .select()
-      .from(memberParties)
-      .where(
-        inArray(
-          memberParties.bioguideId,
-          db
-            .select({ bioguideId: memberTerms.bioguideId })
-            .from(memberTerms)
-            .where(inCongress),
+  const [rows, parties] = await inSnapshot(db, (snapshot) =>
+    Promise.all([
+      snapshot
+        .select({ member: members, term: memberTerms })
+        .from(memberTerms)
+        .innerJoin(members, eq(members.bioguideId, memberTerms.bioguideId))
+        .where(inCongress)
+        .orderBy(
+          asc(members.lastName),
+          asc(members.firstName),
+          asc(members.bioguideId),
+          ...termsInOrder,
         ),
-      )
-      .orderBy(...partiesInOrder),
-  ]);
+      snapshot
+        .select()
+        .from(memberParties)
+        .where(
+          inArray(
+            memberParties.bioguideId,
+            snapshot
+              .select({ bioguideId: memberTerms.bioguideId })
+              .from(memberTerms)
+              .where(inCongress),
+          ),
+        )
+        .orderBy(...partiesInOrder),
+    ]),
+  );
   const partiesById = Map.groupBy(parties, ({ bioguideId }) => bioguideId);
 
   // The filters apply here and not in the query, because `serving` needs the last term of
@@ -116,7 +121,7 @@ export type MemberPage = MemberAsOf & {
     startYear: number;
     endYear: number | null;
   })[];
-  /** Oldest first. */
+  /** Oldest first. Within a year, the order says nothing about which came first. */
   partyHistory: (Party & { startYear: number })[];
   /** The total of `listSponsored`. Only a bill whose detail is stored has a sponsor. */
   sponsoredCount: number;
@@ -129,37 +134,44 @@ export async function getMember(
   bioguideId: string,
 ): Promise<MemberPage | null> {
   const [[member], terms, parties, [sponsored], [cosponsored]] =
-    await Promise.all([
-      db.select().from(members).where(eq(members.bioguideId, bioguideId)),
-      db
-        .select()
-        .from(memberTerms)
-        .where(eq(memberTerms.bioguideId, bioguideId))
-        .orderBy(asc(memberTerms.congress), asc(memberTerms.position)),
-      db
-        .select()
-        .from(memberParties)
-        .where(eq(memberParties.bioguideId, bioguideId))
-        .orderBy(...partiesInOrder),
-      db
-        .select({ total: count() })
-        .from(bills)
-        .where(eq(bills.sponsorBioguideId, bioguideId)),
-      db
-        .select({ total: countDistinct(billCosponsors.billId) })
-        .from(billCosponsors)
-        .where(
-          and(
-            eq(billCosponsors.bioguideId, bioguideId),
-            isNull(billCosponsors.withdrawnDate),
+    await inSnapshot(db, (snapshot) =>
+      Promise.all([
+        snapshot
+          .select()
+          .from(members)
+          .where(eq(members.bioguideId, bioguideId)),
+        snapshot
+          .select()
+          .from(memberTerms)
+          .where(eq(memberTerms.bioguideId, bioguideId))
+          .orderBy(asc(memberTerms.congress), ...termsInOrder),
+        snapshot
+          .select()
+          .from(memberParties)
+          .where(eq(memberParties.bioguideId, bioguideId))
+          .orderBy(...partiesInOrder),
+        snapshot
+          .select({ total: count() })
+          .from(bills)
+          .where(eq(bills.sponsorBioguideId, bioguideId)),
+        snapshot
+          .select({ total: countDistinct(billCosponsors.billId) })
+          .from(billCosponsors)
+          .where(
+            and(
+              eq(billCosponsors.bioguideId, bioguideId),
+              isNull(billCosponsors.withdrawnDate),
+            ),
           ),
-        ),
-    ]);
+      ]),
+    );
   if (!member) return null;
 
   const newest = terms.at(-1);
   // Without a term there is no Congress to place them in, so the party is the last one.
-  const party = newest ? partyDuring(parties, newest.congress) : parties.at(-1);
+  const party = newest
+    ? partyDuring(parties, newest.congress)
+    : latestParty(parties);
   return {
     ...describeMember(member, newest, party),
     sourceUrl: member.sourceUrl,
