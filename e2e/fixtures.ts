@@ -7,8 +7,11 @@ import type {
 } from "../src/congress/schemas";
 
 // What the seed loads that is not in the recorded responses, written by hand with real names
-// and IDs, except for five made-up resolutions, H.Res. 9001 to 9005, and a made-up member who
-// sponsors the last four. `seed.ts` puts it in the database together with the recorded responses.
+// and IDs. What is made up has a title that says it is test data, and so has the member who
+// sponsors it. Its number is far above any the chamber reaches, so that no real bill gets
+// invented facts: from 9001 for resolutions and from 90001 for House bills, of which the 119th
+// Congress has more than 11,000. `seed.ts` puts it in the database together with the recorded
+// responses.
 
 /** The time on the server's clock during the browser tests, inside the 119th Congress. */
 export const e2eNow = "2026-12-15T12:00:00Z";
@@ -426,6 +429,22 @@ export const hres9004ListedAction = {
   latestActionText: "A first action that exists only in the test data.",
 };
 
+/**
+ * Another resolution that does not exist. Its detail has a latest action but no actions, and
+ * no update is waiting, so nothing stored says what its stage is.
+ */
+export const hres9007Detail: BillDetail = {
+  ...hres9004Detail,
+  number: 9007,
+  title: "A resolution without actions that exists only in the test data.",
+  introducedDate: "2025-03-15",
+  latestActionDate: "2025-03-15",
+  latestActionText: "A latest action that exists only in the test data.",
+  updateDate: "2025-03-15T00:00:00Z",
+  sourceUrl:
+    "https://www.congress.gov/bill/119th-congress/house-resolution/9007",
+};
+
 /** A fifth resolution that does not exist. Its summary has a table. */
 export const hres9005Detail: BillDetail = {
   congress: 119,
@@ -470,3 +489,91 @@ export const hres9005Summaries: BillSummaryItem[] = [
     updateDate: "2025-03-14T00:00:00Z",
   },
 ];
+
+/**
+ * A concurrent resolution that does not exist, which the House agreed to. The label of its
+ * stage has the verb for its type.
+ */
+export const hconres9006Detail: BillDetail = {
+  congress: 119,
+  type: "hconres",
+  number: 9006,
+  title: "A concurrent resolution that exists only in the test data.",
+  originChamber: "house",
+  introducedDate: "2025-03-10",
+  latestActionDate: "2025-03-10",
+  latestActionText: "A vote that exists only in the test data.",
+  updateDate: "2025-03-10T00:00:00Z",
+  sponsorBioguideId: "X009002",
+  policyArea: null,
+  laws: [],
+  sourceUrl:
+    "https://www.congress.gov/bill/119th-congress/house-concurrent-resolution/9006",
+  actionCount: 1,
+  cosponsorCount: 0,
+  summaryCount: 0,
+};
+
+export const hconres9006Actions: BillActionItem[] = [
+  {
+    actionDate: "2025-03-10",
+    actionTime: null,
+    text: "A vote that exists only in the test data.",
+    type: "Floor",
+    // The Library of Congress's code for passing or agreeing to a measure in the House.
+    actionCode: "8000",
+    sourceSystemCode: 9,
+    sourceSystemName: "Library of Congress",
+    recordedVotes: [],
+  },
+];
+
+/** As long as many real titles, with a word that no narrow screen can hold on one line. */
+const longTitle = `A bill that exists only in the test data, number 90028, to show that a title of several lines, in which one word is far wider than the screen of a phone, does not make the page scroll sideways: ${"testdata".repeat(15)}.`;
+
+/**
+ * H.R. 90001 to 90061, which do not exist: enough bills for a second page of the list. All
+ * are in committee, with their latest actions in February 2025, before those of the other
+ * bills.
+ */
+export const madeUpBills: { detail: BillDetail; actions: BillActionItem[] }[] =
+  Array.from({ length: 61 }, (_, index) => {
+    const number = 90001 + index;
+    const date = `2025-02-${String((index % 28) + 1).padStart(2, "0")}`;
+    const text = "Referred to the committee that exists only in the test data.";
+    return {
+      detail: {
+        congress: 119,
+        type: "hr",
+        number,
+        title:
+          number === 90028
+            ? longTitle
+            : `A bill that exists only in the test data, number ${number}.`,
+        originChamber: "house",
+        introducedDate: date,
+        latestActionDate: date,
+        latestActionText: text,
+        updateDate: `${date}T00:00:00Z`,
+        sponsorBioguideId: "X009002",
+        policyArea: null,
+        laws: [],
+        sourceUrl: `https://www.congress.gov/bill/119th-congress/house-bill/${number}`,
+        actionCount: 1,
+        cosponsorCount: 0,
+        summaryCount: 0,
+      },
+      actions: [
+        {
+          actionDate: date,
+          actionTime: null,
+          text,
+          type: "IntroReferral",
+          actionCode: null,
+          sourceSystemCode: null,
+          sourceSystemName: null,
+          recordedVotes: [],
+        },
+      ],
+    };
+  });

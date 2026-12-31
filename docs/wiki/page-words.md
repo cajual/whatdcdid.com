@@ -4,14 +4,14 @@ The text the site writes about a bill or a member comes from pure functions, so 
 
 ## What a page calls a stage
 
-A page gets a `DisplayStage` from `displayStage` and never reads `bills.stage` itself. The stored stage cannot tell apart a bill waiting for its detail and a bill whose actions settle nothing, because it is null for both. It also says `introduced` for a reserved number, although nothing was introduced.
+A page gets a `DisplayStage` from `displayStage` and never reads `bills.stage` itself. The stored stage cannot tell apart a bill waiting for its detail and a bill whose actions settle nothing, because it is null for both. It also says `introduced` for a reserved number, although nothing was introduced. `displayStage` calls that `no-actions`, or `none` if the bill has a latest action and no update is waiting. It reads the count of actions in `detail_version`; [Data model](data-model.md#how-the-ingest-decides-what-to-fetch) has the rule.
 
 ## Wording rules
 
 These apply to every label and sentence, on top of the [writing guide](../writing-guide.md).
 
 - Say what the record shows and no more, with no adjectives of judgement and the same construction for both chambers.
-- The chambers pass a bill or a joint resolution. They agree to a concurrent or simple resolution. For one bill, give `stageLabel` the type, so that the label and the sentence use the same verb. The stage chart and the stage filter cover every type at once, so they leave the type out and get the general wording, "Passed the House". Do not pass `hr` to mean "no type".
+- The chambers pass a bill or a joint resolution. They agree to a concurrent or simple resolution. For one bill, give `stageLabel` the type, so that the label and the sentence use the same verb. The stage chart and the stage filter pass the type that the list is filtered by. Without one they cover every type at once, so they leave it out and get the general wording, "Passed the House". Do not pass `hr` to mean "no type".
 - Do not explain a rule in a label or a sentence. That is the job of an explainer, which Ryan has to approve before it is published. "Pocket vetoed" is a term most readers will not know, and it waits for its explainer.
 - A bill "became law". It was not "enacted".
 - Write "the president", in lower case and without a name.

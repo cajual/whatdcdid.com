@@ -2,13 +2,16 @@ import { experimental_AstroContainer as AstroContainer } from "astro/container";
 import { expect, test } from "vitest";
 import { stageLabel, stageSteps } from "../lib/stages";
 import ActionText from "./ActionText.astro";
+import BillsListing from "./BillsListing.astro";
 import CongressSwitch from "./CongressSwitch.astro";
 import LastUpdated from "./LastUpdated.astro";
 import MemberName from "./MemberName.astro";
+import Pagination from "./Pagination.astro";
 import PartySplit from "./PartySplit.astro";
 import PendingNote from "./PendingNote.astro";
 import SiteNav from "./SiteNav.astro";
 import Sources from "./Sources.astro";
+import StageChart from "./StageChart.astro";
 import StageTracker from "./StageTracker.astro";
 
 const container = await AstroContainer.create();
@@ -245,4 +248,162 @@ test("an action is shown as recorded, escaped, or with the phrase for no text", 
       "Congress.gov recorded no text for this action",
     );
   }
+});
+
+test("the stage chart follows a bill's path, then what has no stage, on one linear scale", async () => {
+  const html = await render(StageChart, {
+    // By name, as the query gives them.
+    counts: [
+      { stage: "in-committee", count: 12000 },
+      { stage: "introduced", count: 30 },
+      { stage: "law", count: 3 },
+      { stage: "no-actions", count: 6 },
+      { stage: "none", count: 60 },
+      { stage: "passed-house", count: 600 },
+      { stage: "veto-overridden", count: 12 },
+    ],
+    selected: "became-law",
+    hrefOf: (stage: string) => `/bills?stage=${stage}`,
+  });
+  expect(linksIn(html)).toEqual(
+    (
+      [
+        ["introduced", undefined, "Introduced 30"],
+        ["in-committee", undefined, "In committee 12,000"],
+        ["passed-house", undefined, "Passed the House 600"],
+        ["law", "true", "Became law 3"],
+        ["veto-overridden", "true", "Became law over a veto 12"],
+        ["none", undefined, "No stage determined 60"],
+        ["no-actions", undefined, "No actions recorded 6"],
+      ] as const
+    ).map(([stage, current, text]) => ({
+      href: `/bills?stage=${stage}`,
+      current,
+      text,
+    })),
+  );
+  const widths = [...html.matchAll(/<rect[^>]* width="([\d.]+%?)"/g)].map(
+    ([, width]) => width,
+  );
+  // Under each bar is one 2 pixels wide, which shows when the bar itself is thinner.
+  expect(widths).toEqual(
+    ["0.25%", "100%", "5%", "0.025%", "0.1%", "0.5%", "0.05%"].flatMap(
+      (width) => ["2", width],
+    ),
+  );
+  // The Content-Security-Policy to come forbids inline styles.
+  expect(html).not.toContain("style=");
+});
+
+test("the stage chart has the verb for the type it is given", async () => {
+  const html = await render(StageChart, {
+    counts: [{ stage: "passed-house", count: 1 }],
+    selected: undefined,
+    type: "hconres",
+    hrefOf: () => "/bills",
+  });
+  expect(textOf(html)).toBe("Agreed to by the House 1");
+});
+
+test("the stage chart has no group without a stage when every bill has one", async () => {
+  const html = await render(StageChart, {
+    counts: [{ stage: "law", count: 1 }],
+    selected: undefined,
+    hrefOf: () => "/bills",
+  });
+  expect(textOf(html)).toBe("Became law 1");
+});
+
+test.each([
+  [1, [["next", "/list?page=2"]]],
+  [
+    2,
+    [
+      ["prev", "/list?page=1"],
+      ["next", "/list?page=3"],
+    ],
+  ],
+  [3, [["prev", "/list?page=2"]]],
+])("page %i of 3 links to the pages beside it", async (page, expected) => {
+  const html = await render(Pagination, {
+    page,
+    pages: 3,
+    hrefOf: (other: number) => `/list?page=${other}`,
+  });
+  expect(textOf(html)).toContain(`Page ${page} of 3`);
+  const rels = [...html.matchAll(/\brel="([^"]*)"/g)].map(([, rel]) => rel);
+  expect(linksIn(html).map(({ href }, index) => [rels[index], href])).toEqual(
+    expected,
+  );
+});
+
+test("a list of one page has no pagination", async () => {
+  const props = { page: 1, pages: 1, hrefOf: () => "/list" };
+  expect((await render(Pagination, props)).trim()).toBe("");
+});
+
+const noBills = { items: [], total: 0, page: 1, pages: 0 };
+
+test("a Congress without bills gets one sentence, with no chart, filters, or list", async () => {
+  // A filter in the address changes nothing: there is nothing to filter.
+  for (const filters of [{}, { stage: "law", type: "hr" }]) {
+    const html = await render(BillsListing, {
+      list: { congress: 120, ...filters },
+      now: inThe120th,
+      bills: noBills,
+      congressCounts: [],
+      chartCounts: [],
+    });
+    expect(textOf(html)).toBe(
+      "The 120th Congress began on January 3, 2027, and this site has no records from it yet.",
+    );
+    expect(html).not.toMatch(/<(svg|form|select|ul|h2|a)\b/);
+  }
+});
+
+test("while every bill is waiting there is no chart, and the sentence links to them", async () => {
+  const counts = [{ stage: "not-loaded", count: 3, awaitingUpdate: 0 }];
+  const html = await render(BillsListing, {
+    list: { congress: 120, type: "hr" },
+    now: inThe120th,
+    bills: { ...noBills, total: 3, pages: 1, page: 2 },
+    congressCounts: counts,
+    chartCounts: counts,
+  });
+  expect(html).not.toContain("<svg");
+  expect(textOf(html)).toContain(
+    "The details of the 3 House bills in the 120th Congress",
+  );
+  expect(linksIn(html)[0]).toEqual({
+    href: "/bills?congress=120&stage=not-loaded&type=hr#list",
+    current: undefined,
+    text: "are still waiting to be loaded",
+  });
+});
+
+test("both ways of becoming law count in the list's update sentence", async () => {
+  const counts = [
+    { stage: "in-committee", count: 9, awaitingUpdate: 4 },
+    { stage: "law", count: 5, awaitingUpdate: 1 },
+    { stage: "veto-overridden", count: 2, awaitingUpdate: 1 },
+  ];
+  const row = { congress: 119, type: "hr", title: "A title", pending: false };
+  const html = await render(BillsListing, {
+    list: { congress: 119, stage: "became-law" },
+    now: inThe119th,
+    bills: {
+      items: [
+        { ...row, number: 1, latestActionDate: null, displayStage: "law" },
+      ],
+      total: 7,
+      page: 1,
+      pages: 1,
+    },
+    congressCounts: counts,
+    chartCounts: counts,
+  });
+  const text = textOf(html);
+  // The chart counts every stage, and the list only its own.
+  expect(text).toMatch(/6 of the bills and resolutions counted here have/);
+  expect(text).toMatch(/2 of the bills and resolutions counted here have/);
 });

@@ -1,6 +1,6 @@
 # The bill page
 
-`src/pages/bills/[congress]/[type]/[number].astro` shows one bill, at an address such as `/bills/119/hr/1`. Everything on it comes from one call to `getBill`; see [Queries for pages](queries.md). The site's own words come from the functions described in [Words and figures on pages](page-words.md).
+`src/pages/bills/[congress]/[type]/[number].astro` shows one bill, at an address such as `/bills/119/hr/1`. Everything on it comes from one call to `billPage`; see [Queries for pages](queries.md). The site's own words come from the functions described in [Words and figures on pages](page-words.md).
 
 ## Addresses
 
@@ -22,7 +22,7 @@
 
 **A bill with an update waiting.** The bill list replaces a bill's title and latest action at once, while the stage, the actions, and everything else wait for the full load. In between, a page could say "H.R. 5 is in committee." above a latest action that records its passage. If the bill was loaded in full before, the page therefore says which parts are from the last full load, and repeats "as of the last full load" with the stage, the tracker, the sentence, the summary, the cosponsors, and the history. We kept the stage instead of leaving it out, because a bill whose stage is undetermined has no sentence, and the page has to say so somewhere. The note says that the latest action "may be newer", not that it is, because Congress.gov also marks bills as updated when nothing in them changed. It gives no date, because no column holds the time of the last full load: `detail_version` starts with Congress.gov's own update time, and `list_update_date` moves with the list.
 
-**A reserved number that has just been used** has a latest action from the list but no stored actions, and its stored stage is `introduced`. Nothing was introduced at the last full load, so `stageAtLastLoad` makes the page say "No actions recorded as of the last full load". The bills list and the stage chart still count such a bill as introduced until its detail loads. We left that because their rule is in SQL and does not read a bill's actions, and because the next full load corrects it.
+**A reserved number that has just been used** has a latest action from the list but no stored actions, and its stored stage is `introduced`. Nothing was introduced at the last full load, so the page says "No actions recorded as of the last full load". The bills list, the stage chart, and the stage filter say the same, because `displayStage` reads whether the last full load held any actions. If no update is waiting and there are still no stored actions, all of them say "No stage determined"; see [Data model](data-model.md#how-the-ingest-decides-what-to-fetch).
 
 **The title** is labelled "Title on Congress.gov" and never "Official title". The API gives one `title` for each bill, and it is often the short title, such as "Sunshine Protection Act of 2025". For a reserved number it is a note, such as "Reserved for the Minority Leader."
 

@@ -9,7 +9,7 @@ import {
 import {
   type DisplayStage,
   displayStage,
-  stageAtLastLoad,
+  stageAsOf,
   stageLabel,
   stageSteps,
   whatHappened,
@@ -21,8 +21,9 @@ const displayStages: DisplayStage[] = [...billStages, ...withoutStage];
 describe("displayStage", () => {
   const loaded = {
     stage: "in-committee",
-    detailVersion: "v1",
+    detailVersion: "2026-12-01T00:00:00Z|10|0|0",
     latestActionDate: "2025-01-03",
+    needsDetail: false,
   } as const;
 
   test("is the stored stage of a loaded bill", () => {
@@ -33,20 +34,41 @@ describe("displayStage", () => {
     expect(displayStage({ ...loaded, stage: null })).toBe("none");
   });
 
-  test("is no-actions for a reserved number, though it is stored as introduced", () => {
-    expect(
-      displayStage({ ...loaded, stage: "introduced", latestActionDate: null }),
-    ).toBe("no-actions");
-  });
-
-  test.each(["2025-01-03", null])(
-    "is not-loaded without the detail, with the latest action %s",
-    (latestActionDate) => {
+  // The stage stored for a bill without actions is introduced, and none of these shows it.
+  test.each([
+    ["no latest action", null, false, "no-actions"],
+    ["no latest action and an update waiting", null, true, "no-actions"],
+    [
+      "a latest action listed since, with its update waiting",
+      "2025-06-01",
+      true,
+      "no-actions",
+    ],
+    ["a latest action and no update waiting", "2025-06-01", false, "none"],
+  ] as const)(
+    "a bill loaded without actions, with %s",
+    (_name, latestActionDate, needsDetail, expected) => {
       expect(
-        displayStage({ stage: null, detailVersion: null, latestActionDate }),
-      ).toBe("not-loaded");
+        displayStage({
+          stage: "introduced",
+          detailVersion: "2026-12-01T00:00:00Z|0|2|1",
+          latestActionDate,
+          needsDetail,
+        }),
+      ).toBe(expected);
     },
   );
+
+  test("is not-loaded without the detail", () => {
+    expect(
+      displayStage({
+        ...loaded,
+        stage: null,
+        detailVersion: null,
+        needsDetail: true,
+      }),
+    ).toBe("not-loaded");
+  });
 });
 
 test("the constitutional amendment rule reads the type and the title", () => {
@@ -441,26 +463,14 @@ describe("whatHappened", () => {
   });
 });
 
-describe("stageAtLastLoad", () => {
-  const reserved = {
-    displayStage: "introduced",
-    pending: true,
-    actions: [],
-  } as const;
-
-  test("a reserved number that was used after its last load had no actions then", () => {
-    expect(stageAtLastLoad(reserved)).toBe("no-actions");
-  });
-
-  test.each([
-    ["with a stored action", { ...reserved, actions: [{}] }, "introduced"],
-    ["with no update waiting", { ...reserved, pending: false }, "introduced"],
-    [
-      "that was never loaded",
-      { ...reserved, displayStage: "not-loaded" },
-      "not-loaded",
-    ],
-  ] as const)("a bill %s keeps its stage", (_name, bill, expected) => {
-    expect(stageAtLastLoad(bill)).toBe(expected);
-  });
-});
+test.each([
+  ["in-committee", true, "as of the last full load"],
+  ["no-actions", true, "as of the last full load"],
+  ["in-committee", false, undefined],
+  ["not-loaded", true, undefined],
+] as const)(
+  "the stage %s with pending %s is qualified: %s",
+  (displayStage, pending, expected) => {
+    expect(stageAsOf({ displayStage, pending })).toBe(expected);
+  },
+);

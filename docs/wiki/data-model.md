@@ -34,6 +34,16 @@ That comparison would miss changes to bills, because a bill can change twice in 
 
 The counts are in the version because nobody has shown that a bill's update time moves every time it gains an action or a cosponsor.
 
+Pages also read one part of it. When its count of actions is 0, the last full load held no actions, and pages do not use `stage`. It is then `introduced`, although nothing stored shows an introduction, or `died` once the Congress has ended. What they say depends on two other columns:
+
+| `latest_action_date` | `needs_detail` | What pages say |
+| --- | --- | --- |
+| Null | Either | "No actions recorded" |
+| Set | True | "No actions recorded", as of the last full load. The bill list gives a reserved number its first action before the detail is fetched again. |
+| Set | False | "No stage determined". There is an action, but none is stored to work a stage out from. |
+
+The last case arises when the detail has a latest action but no actions, or when it still answers with the old version after the list gave a new action. On 2026-12-31 the count in `detail_version` matched the number of stored actions for all 2,911 loaded bills in the local database, and the format has not changed since the first version of the ingest. If it changes, `displayStage` and `displayStageSql` have to change too; tests of the ingest and of the queries fail if they do not.
+
 `detail_failed_at` works for bills as it does for members. A bill that has it also has `needs_detail` set, and keeps the detail, actions, cosponsors, and summaries stored before the failure. Unlike a member, a bill that still needs its detail stays in the queue until it succeeds, whether or not the current run's list has it.
 
 ## Rows are keyed by position
@@ -58,7 +68,7 @@ One row per entry in the detail's party history, with the year the member's time
 
 One row per bill or resolution, identified by Congress, type, and number together. "Bill" in this schema covers all eight types the API uses, including resolutions. It comes from the bill list and the bill's detail. Both give the title and the latest action. Storing the detail overwrites the list's, so that they match the actions stored with them.
 
-`latest_action_date` and `latest_action_text` are null for a reserved number, which is a bill number set aside for a party leader and has no actions. The text alone is null when the latest action is one the API sends without its text. `laws` lists the laws the bill became, such as Public Law 119-21. `stage` is worked out from the bill's actions and its list of laws by our own rules and is not a field in the API. [Bill stages](#bill-stages) lists the rules. It stays null after the detail is fetched if they do not settle the stage. `source_url` is the bill's page on www.congress.gov.
+`latest_action_date` and `latest_action_text` are null for a reserved number, which is a bill number set aside for a party leader and has no actions until it is used. The text alone is null when the latest action is one the API sends without its text. `laws` lists the laws the bill became, such as Public Law 119-21. `stage` is worked out from the bill's actions and its list of laws by our own rules and is not a field in the API. [Bill stages](#bill-stages) lists the rules. It stays null after the detail is fetched if they do not settle the stage. `source_url` is the bill's page on www.congress.gov.
 
 ## Bill stages
 

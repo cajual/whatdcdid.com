@@ -1,4 +1,9 @@
-import type { BillStage, BillType, Chamber } from "../db/schema";
+import {
+  type BillStage,
+  type BillType,
+  billStages,
+  type Chamber,
+} from "../db/schema";
 import { billLabel } from "./format";
 
 // The wording rules are in docs/wiki/page-words.md.
@@ -6,8 +11,9 @@ import { billLabel } from "./format";
 /**
  * What a page calls a bill's stage: the stored stage, or
  * - `not-loaded`: the bill was only listed, and its detail has not been fetched;
- * - `no-actions`: Congress.gov records no action, as for a reserved bill number;
- * - `none`: the actions do not settle a stage.
+ * - `no-actions`: the detail held no action when it was last loaded, as for a reserved bill
+ *   number;
+ * - `none`: the actions do not settle a stage, or there is a latest action but none is stored.
  */
 export type DisplayStage = BillStage | "none" | "not-loaded" | "no-actions";
 
@@ -15,27 +21,32 @@ export function displayStage(bill: {
   stage: BillStage | null;
   detailVersion: string | null;
   latestActionDate: string | null;
+  needsDetail: boolean;
 }): DisplayStage {
   if (bill.detailVersion === null) return "not-loaded";
-  if (bill.latestActionDate === null) return "no-actions";
+  // Its second part is the count of actions. See versionOf in src/ingest/sources/bills.ts.
+  if (bill.detailVersion.split("|")[1] === "0") {
+    // The bill list can give a latest action before the detail is loaded again. With no
+    // update waiting, there is an action, but none is stored to work a stage out from.
+    return bill.latestActionDate === null || bill.needsDetail
+      ? "no-actions"
+      : "none";
+  }
   return bill.stage ?? "none";
 }
 
 /**
- * The stage for a bill's own page. A reserved number that has been used since its last full
- * load has a latest action from the bill list but no stored actions. Its stored stage then
- * says that it was introduced, although nothing was when it was loaded.
+ * What a page adds to the stage of a loaded bill with an update waiting. The bill list
+ * updates the latest action at once, but the stage waits for the full load, so until then
+ * the two can disagree.
  */
-export function stageAtLastLoad(bill: {
+export function stageAsOf(bill: {
   displayStage: DisplayStage;
   pending: boolean;
-  actions: readonly unknown[];
-}): DisplayStage {
-  const { displayStage, pending, actions } = bill;
-  const loaded = displayStage !== "not-loaded";
-  return loaded && pending && actions.length === 0
-    ? "no-actions"
-    : displayStage;
+}): string | undefined {
+  return bill.pending && bill.displayStage !== "not-loaded"
+    ? "as of the last full load"
+    : undefined;
 }
 
 const stageLabels: Record<DisplayStage, string> = {
@@ -63,7 +74,8 @@ const stageLabels: Record<DisplayStage, string> = {
 /**
  * The label for a bill's stage. With a type, it uses the verb for that type, as the
  * sentence from `whatHappened` does: the chambers agree to a concurrent resolution. Leave
- * the type out where one label covers bills of every type, as in the stage chart and filter.
+ * the type out where one label covers bills of several types, as the stage chart and filter
+ * do unless a type is in force.
  */
 export function stageLabel(stage: DisplayStage, type?: BillType): string {
   if (type !== undefined && isConcurrent(type)) {
@@ -72,6 +84,19 @@ export function stageLabel(stage: DisplayStage, type?: BillType): string {
   }
   return stageLabels[stage];
 }
+
+/** What a page calls a bill that is at no stage, in the order a page lists them. */
+export const withoutStage: readonly DisplayStage[] = [
+  "none",
+  "no-actions",
+  "not-loaded",
+];
+
+/** Every value of `DisplayStage`: the stages along a bill's path, then the others. */
+export const displayStages: readonly DisplayStage[] = [
+  ...billStages,
+  ...withoutStage,
+];
 
 const chamberNames: Record<Chamber, string> = {
   house: "House",

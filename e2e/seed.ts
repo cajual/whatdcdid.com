@@ -27,6 +27,8 @@ import {
 import {
   dataUpdatedAt,
   e2eNow,
+  hconres9006Actions,
+  hconres9006Detail,
   hr139Actions,
   hres214Detail,
   hres9001Actions,
@@ -46,6 +48,8 @@ import {
   hres9005Actions,
   hres9005Detail,
   hres9005Summaries,
+  hres9007Detail,
+  madeUpBills,
   recorded,
   type SeedMember,
   seedMembers,
@@ -111,6 +115,8 @@ const fetchedBills: FetchedBill[] = [
   },
   // A reserved number when it was loaded, and used since.
   { detail: hres9004Detail, listedSince: hres9004ListedAction },
+  // A latest action without any stored actions, and no update waiting.
+  { detail: hres9007Detail },
   // Its summary has a table, which the page cannot show faithfully.
   {
     detail: hres9005Detail,
@@ -124,6 +130,10 @@ const fetchedBills: FetchedBill[] = [
     cosponsors: hres9002Cosponsors,
     summaries: hres9002Summaries,
   },
+  // Agreed to by the House.
+  { detail: hconres9006Detail, actions: hconres9006Actions },
+  // In committee.
+  ...madeUpBills,
 ];
 
 /** H.R. 647, which has been listed and still waits for its detail. */

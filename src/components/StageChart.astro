@@ -1,0 +1,125 @@
+---
+import type { BillType } from "../db/schema";
+import { formatCount } from "../lib/format";
+import {
+  type DisplayStage,
+  displayStages,
+  stageLabel,
+  withoutStage,
+} from "../lib/stages";
+import { type StageFilter, stagesOf } from "../queries/bills";
+
+type Props = {
+  /** In any order. A stage that is left out has no bar. */
+  counts: { stage: DisplayStage; count: number }[];
+  /** The type of every bill counted, when they have one type. */
+  type?: BillType | undefined;
+  /** The stage the list is filtered by. */
+  selected: StageFilter | undefined;
+  /** The address of the list filtered by a stage. */
+  hrefOf: (stage: DisplayStage) => string;
+};
+
+const { counts, type, selected, hrefOf } = Astro.props;
+
+// One linear scale from zero, on which the largest count fills the width. A bar is never
+// thinner than 2 pixels, so the number beside it is what gives the exact count.
+const largest = Math.max(...counts.map(({ count }) => count));
+const bars = displayStages.flatMap((stage) =>
+  counts.filter((counted) => counted.stage === stage),
+);
+const groups = [
+  bars.filter(({ stage }) => !withoutStage.includes(stage)),
+  bars.filter(({ stage }) => withoutStage.includes(stage)),
+].filter((group) => group.length > 0);
+
+const selectedStages = selected ? stagesOf(selected) : [];
+---
+
+<div>
+  {
+    groups.map((group) => (
+      <ul role="list">
+        {group.map(({ stage, count }) => (
+          <li>
+            <a href={hrefOf(stage)} aria-current={selectedStages.includes(stage) ? "true" : undefined}>
+              <span class="label">{stageLabel(stage, type)}</span>{" "}
+              <span class="count">{formatCount(count)}</span>
+              <svg aria-hidden="true">
+                <rect width="2" height="100%" />
+                <rect width={`${(100 * count) / largest}%`} height="100%" />
+              </svg>
+            </a>
+          </li>
+        ))}
+      </ul>
+    ))
+  }
+</div>
+
+<style>
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font: var(--text-sm) / 1.4 var(--font-sans);
+  }
+
+  /* Sets apart the bills that are at no stage. */
+  ul + ul {
+    margin-top: var(--space-2);
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--rule);
+  }
+
+  a {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-1) var(--space-3);
+    align-items: center;
+    padding-block: var(--space-2);
+    text-decoration: none;
+  }
+
+  .label {
+    text-decoration: underline;
+  }
+
+  [aria-current] {
+    font-weight: 700;
+  }
+
+  .count {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  /* The line on the left is zero, where every bar starts. */
+  svg {
+    grid-column: 1 / -1;
+    display: block;
+    width: 100%;
+    height: 0.75rem;
+    border-left: 1px solid var(--fg);
+    fill: var(--muted);
+    /* Keeps the bar when a forced-colours mode replaces the colours. */
+    forced-color-adjust: none;
+  }
+
+  a:hover svg,
+  [aria-current] svg {
+    fill: var(--fg);
+  }
+
+  @media (min-width: 48rem) {
+    a {
+      grid-template-columns: 17rem 4rem minmax(0, 1fr);
+      padding-block: var(--space-1);
+    }
+
+    svg {
+      grid-column: auto;
+      height: 1.125rem;
+    }
+  }
+</style>

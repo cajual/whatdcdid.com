@@ -1,0 +1,41 @@
+# The bills list
+
+`src/pages/bills/index.astro` shows the bills and resolutions of one Congress at `/bills`, 50 to a page. The page makes one call, to `billsListPage`, and `BillsListing` draws everything under the heading. They are apart so that a test can show the list of a Congress without bills, which the browser tests' clock cannot reach. `src/lib/bills-list.ts` reads the address and writes the page's sentences. The order of the list and the counts come from [Queries for pages](queries.md).
+
+## The stage chart
+
+**Scale.** Every bar uses one linear scale that starts at zero, and the largest count fills the width. We rejected a logarithmic scale and a cut axis, because both make a small count look closer to a large one than it is. Most bills are in committee, so a stage with a few bills would have a bar too thin to see. Every bar is therefore at least 2 pixels wide, and two short bars can look the same although their counts differ. The number beside the bar carries the exact value.
+
+**Order.** The stages follow a bill's path, in the order of `billStages`. "No stage determined" and "No actions recorded" come last, under a rule, because they are not stages. A stage without bills has no bar.
+
+**What it counts.** The chart follows the type filter and ignores the stage filter, so a reader can go from one stage to another and see each count against the rest. The sentence under it, which says how many bills are loaded, covers the same bills as the bars and names the type in force. When all of them are loaded there is no sentence, even if bills of other types are still waiting.
+
+**Bills waiting to be loaded** have no bar. They are not at a stage, and on 2026-12-31 the local database had 18,149 of them against 2,776 in committee, so their bar made the others hard to compare. The sentence under the chart gives their number instead and links to them. The link keeps the type filter. The bars therefore add up to the first number in the sentence, the bills that are loaded, and not to the total above the list.
+
+**Drawing.** The widths are `width` attributes on SVG `rect` elements and not inline styles, because the `Content-Security-Policy` that is planned forbids those.
+
+## Bills with an update waiting
+
+A row shows "as of the last full load" after the stage of a loaded bill with an update waiting, as the bill's own page does; the words come from `stageAsOf` in `src/lib/stages.ts`. The latest action in the row can be newer than the stage. [The bill page](bill-page.md) explains this.
+
+The chart and the count above the list include such bills under their old stage. A sentence under each therefore says how many of the bills counted there have an update waiting. The one above the list covers every bill that matches the filters, not only the 50 on the page. Both come from `stageCounts`, and `updateWaitingSentence` writes them.
+
+## Filters
+
+The form uses `GET` and needs no script. It sends a filter that is not chosen as an empty value, and the page drops an empty or unknown value before it calls a query. Every link the page writes names the Congress, so that page 2 of a list stays in the same Congress when a new one starts.
+
+The stage filter offers only the stages at which the Congress has bills, whatever the type, plus the one in force. `became-law`, which covers `law` and `veto-overridden`, is offered only while it is in force. It is there for links from other pages, and beside "Became law" it would be hard to tell apart.
+
+With a type in force, the chart, the filter, and the count above the list use the wording of a stage for that type, as every row does. Without one they use the general wording, so a concurrent resolution under "Passed the House" reads "Agreed to by the House" in its row; see [Words and figures on pages](page-words.md).
+
+The bars, the form, and the page links lead to `#list`, so that a reader who follows one sees the list and not the chart again.
+
+## When there is nothing to list
+
+| Case | What the page says |
+| --- | --- |
+| The Congress has no bills at all | `emptyListSentence`, without a chart or filters |
+| No bill matches the filters | That this site has none, with the filters named |
+| The page is past the end | Which page is the last, with a link to page 1 |
+
+`emptyListSentence` is not used for the last two, because it says that the site has no records from the Congress.

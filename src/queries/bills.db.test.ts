@@ -229,6 +229,50 @@ describe("getBill", () => {
     });
   });
 
+  test("a reserved number used since its last full load still has no actions, on its page, in the list, and in the counts", async () => {
+    // The bill list gives the latest action before the detail is fetched again.
+    await addBill(db, "hr", 1, {
+      ...reserved,
+      needsDetail: true,
+      latestActionDate: "2025-06-01",
+      latestActionText: "Introduced in House",
+    });
+    const expected = { displayStage: "no-actions", pending: true };
+    expect(await getBill(db, hr1)).toMatchObject(expected);
+    const all = { congress: 119, page: 1 };
+    expect((await listBills(db, all)).items).toMatchObject([expected]);
+    expect(await listBills(db, { ...all, stage: "no-actions" })).toMatchObject({
+      total: 1,
+    });
+    expect(await stageCounts(db, { congress: 119 })).toEqual([
+      { stage: "no-actions", count: 1, awaitingUpdate: 1 },
+    ]);
+  });
+
+  test("a bill with a latest action, no stored actions, and no update waiting has no stage", async () => {
+    await addBill(db, "hr", 1, {
+      ...reserved,
+      latestActionDate: "2025-06-01",
+      latestActionText: "Introduced in House",
+    });
+    const expected = {
+      displayStage: "none",
+      pending: false,
+      latestActionDate: "2025-06-01",
+    };
+    expect(await getBill(db, hr1)).toMatchObject(expected);
+    const all = { congress: 119, page: 1 };
+    expect(
+      (await listBills(db, { ...all, stage: "none" })).items,
+    ).toMatchObject([expected]);
+    expect((await listBills(db, { ...all, stage: "no-actions" })).total).toBe(
+      0,
+    );
+    expect(await stageCounts(db, { congress: 119 })).toEqual([
+      { stage: "none", count: 1, awaitingUpdate: 0 },
+    ]);
+  });
+
   test("a stored bill with a change waiting is pending and keeps its stage", async () => {
     await addBill(db, "hr", 1, { needsDetail: true });
     expect(await getBill(db, hr1)).toMatchObject({
@@ -452,7 +496,20 @@ describe("listBills", () => {
       title: "Title of hr 1",
       latestActionDate: null,
       displayStage: "no-actions",
+      pending: false,
     });
+  });
+
+  test("says which bills have an update waiting, loaded before or not", async () => {
+    await addBill(db, "hr", 1);
+    await addBill(db, "hr", 2, { needsDetail: true });
+    await addBill(db, "hr", 3, listedOnly);
+    const { items } = await listBills(db, { congress: 119, page: 1 });
+    expect(items).toMatchObject([
+      { number: 1, displayStage: "in-committee", pending: false },
+      { number: 2, displayStage: "in-committee", pending: true },
+      { number: 3, displayStage: "not-loaded", pending: true },
+    ]);
   });
 
   test("keeps a bill whose latest action has no text", async () => {
@@ -557,12 +614,24 @@ describe("listBills", () => {
 
 describe("the stage grouping in SQL", () => {
   test("agrees with displayStage for every combination of a bill's columns", async () => {
-    // Neither side reads the last four. They vary so that a rule which starts to read one
-    // on one side only fails here.
+    // Both sides read the stage, the date of the latest action, whether an update waits, and
+    // the count of actions, the second part of the version. Neither reads the rest, which varies so that a rule which starts to read some of it on
+    // one side only fails here.
+    const versions = [
+      null,
+      ...["0|0|0", "0|2|1", "1|0|0", "10|0|0"].map(
+        (counts) => `2026-12-01T00:00:00Z|${counts}`,
+      ),
+      // Not in the format the ingest writes.
+      "",
+      "v1",
+      "x|abc|0",
+      "2025-01-01T00:00:00Z||0|0",
+    ];
     let number = 0;
     const rows = [];
     for (const stage of [null, ...billStages]) {
-      for (const detailVersion of [null, "v1"]) {
+      for (const detailVersion of versions) {
         for (const latestActionDate of [null, "2025-06-01"]) {
           for (const needsDetail of [false, true]) {
             for (const detailFailedAt of [null, new Date(0)]) {
@@ -590,7 +659,10 @@ describe("the stage grouping in SQL", () => {
         }
       }
     }
-    await db.insert(bills).values(rows);
+    // Postgres takes at most 65,535 parameters in one statement.
+    for (let start = 0; start < rows.length; start += 1000) {
+      await db.insert(bills).values(rows.slice(start, start + 1000));
+    }
 
     const stored = await db
       .select({ bill: bills, inSql: displayStageSql })
@@ -620,6 +692,25 @@ describe("the stage grouping in SQL", () => {
 });
 
 describe("stageCounts", () => {
+  test("counts the loaded bills with an update waiting at each stage", async () => {
+    const waiting = { needsDetail: true };
+    await addBill(db, "hr", 1, waiting);
+    await addBill(db, "hr", 2, waiting);
+    await addBill(db, "hr", 3);
+    await addBill(db, "hr", 4, listedOnly);
+    await addBill(db, "s", 1, { ...reserved, ...waiting });
+    await addBill(db, "s", 2, { ...waiting, congress: 120 });
+    expect(await stageCounts(db, { congress: 119 })).toEqual([
+      { stage: "in-committee", count: 3, awaitingUpdate: 2 },
+      { stage: "no-actions", count: 1, awaitingUpdate: 1 },
+      // It has no stage that could be out of date.
+      { stage: "not-loaded", count: 1, awaitingUpdate: 0 },
+    ]);
+    expect(await stageCounts(db, { congress: 119, type: "s" })).toEqual([
+      { stage: "no-actions", count: 1, awaitingUpdate: 1 },
+    ]);
+  });
+
   test("counts one Congress, and one type when asked", async () => {
     await addBill(db, "hr", 1);
     await addBill(db, "hr", 2);
@@ -627,11 +718,11 @@ describe("stageCounts", () => {
     await addBill(db, "s", 1);
     await addBill(db, "s", 2, { congress: 120 });
     expect(await stageCounts(db, { congress: 119 })).toEqual([
-      { stage: "in-committee", count: 3 },
-      { stage: "none", count: 1 },
+      { stage: "in-committee", count: 3, awaitingUpdate: 0 },
+      { stage: "none", count: 1, awaitingUpdate: 0 },
     ]);
     expect(await stageCounts(db, { congress: 119, type: "s" })).toEqual([
-      { stage: "in-committee", count: 1 },
+      { stage: "in-committee", count: 1, awaitingUpdate: 0 },
     ]);
   });
 

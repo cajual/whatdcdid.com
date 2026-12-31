@@ -215,3 +215,27 @@ The bill page no longer calls such a bill introduced before its detail loads. Th
 ## [2026-12-31] decision | A summary is shown faithfully or not at all
 
 Dropping a tag from a summary can change what it says, as when the cells of a table run together. The bill page now shows a summary only if every tag in it can be shown or removed without changing the words, and otherwise links to Congress.gov. No summary stored so far is affected. The page on the bill page lists the tags.
+
+## [2026-12-31] create | The bills list
+
+Added `bills-list.md` along with the page at `/bills`: the scale and order of the stage chart, the filters, and the sentences for a list with nothing on it. The conventions page now lists the made-up bills that give the browser tests a second page.
+
+## [2026-12-31] update | The stage chart compares loaded bills only
+
+Bills waiting to be loaded no longer have a bar, because theirs dwarfed the rest, and a bar is now at least 2 pixels wide. The page on the bills list says how to read the chart after this. A row now marks the stage of a loaded bill with an update waiting, with the same words as the bill page.
+
+## [2026-12-31] fix | A reserved number that has been used has one stage everywhere
+
+The bills list and the chart called such a bill introduced until its detail loaded, while its own page said "No actions recorded". The rule now reads the count of actions in `detail_version`, so all of them say the latter. The data model page explains the rule, and the bill page no longer has one of its own. Under a type filter, the sentence about loaded bills now counts that type, as the bars do.
+
+## [2026-12-31] fix | Counts of stages that may be behind, and made-up bills with real numbers
+
+The bills list now says how many of the bills it counts have an update waiting, and uses the wording for the type in force. The page on queries has new measurements, taken after the stage rule began to read `detail_version`. The made-up House bills of the browser tests had numbers that real bills have, so they moved to 90001 and up; the conventions page says how to choose a number.
+
+## [2026-12-31] fix | A latest action without any stored actions
+
+A bill could read "No actions recorded" beside the date of its latest action, with nothing to say that an update was waiting. Such a bill now reads "No stage determined". The data model page has the three cases, and the page on queries has a new open question about how the ingest gets into this state.
+
+## [2026-12-31] fix | One snapshot for each page
+
+The bills list made four calls and the bill page two, so an ingest that committed between them could give one page numbers that disagree. Each page now makes one call that reads everything in one snapshot, and the page on queries says so.

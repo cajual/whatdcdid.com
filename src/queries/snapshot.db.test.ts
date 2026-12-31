@@ -32,3 +32,14 @@ test("refuses a write", async () => {
     inSnapshot(db, (snapshot) => addBill(snapshot, "hr", 1)),
   ).rejects.toMatchObject({ cause: { code: "25006" } });
 });
+
+test("a snapshot inside a snapshot reads the same rows", async () => {
+  await inSnapshot(db, async (outer) => {
+    expect(await countBills(outer)).toBe(0);
+    await addBill(db, "hr", 1);
+    await inSnapshot(outer, async (inner) => {
+      expect(inner).toBe(outer);
+      expect(await countBills(inner)).toBe(0);
+    });
+  });
+});
