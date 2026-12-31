@@ -31,6 +31,9 @@ afterAll(close);
 
 const hr1 = { congress: 119, type: "hr", number: 1 } as const;
 
+// Postgres rejects the first, second, and last for an integer column.
+const notStorable = [2_147_483_648, 119.5, 0, -1, Number.NaN];
+
 const labels = (items: { type: string; number: number }[]) =>
   items.map(({ type, number }) => `${type} ${number}`);
 
@@ -183,6 +186,15 @@ describe("getBill", () => {
     expect(await getBill(db, { ...hr1, congress: 120 })).toBeNull();
   });
 
+  test.each(notStorable)(
+    "null for a Congress or a number of %s",
+    async (value) => {
+      await addBill(db, "hr", 1);
+      expect(await getBill(db, { ...hr1, congress: value })).toBeNull();
+      expect(await getBill(db, { ...hr1, number: value })).toBeNull();
+    },
+  );
+
   test("a bill that has only been listed", async () => {
     await addBill(db, "hr", 1, listedOnly);
     expect(await getBill(db, hr1)).toMatchObject({
@@ -303,6 +315,30 @@ describe("getBill", () => {
     await addMember(db, "S1", { parties: [republican(2020), democrat(2019)] });
     await addBill(db, "hr", 1, { sponsorBioguideId: "S1" });
     expect((await getBill(db, hr1))?.sponsor?.party?.letter).toBe("R");
+  });
+
+  test("a chamber left in the year the term began is not the last one", async () => {
+    // Neither term is in the bill's chamber, so the last one is used.
+    await addMember(db, "S1", {
+      terms: [
+        { chamber: "senate", stateCode: "TX" },
+        { chamber: "senate", stateCode: "OK", endYear: 2025 },
+      ],
+    });
+    await addBill(db, "hr", 1, { sponsorBioguideId: "S1" });
+    expect((await getBill(db, hr1))?.sponsor?.stateCode).toBe("TX");
+  });
+
+  test("two terms of the same years give the one in the bill's chamber", async () => {
+    await addMember(db, "S1", {
+      terms: [{ chamber: "senate" }, { chamber: "house", district: 1 }],
+    });
+    await addBill(db, "hr", 1, { sponsorBioguideId: "S1" });
+    await addBill(db, "s", 1, { sponsorBioguideId: "S1" });
+    expect((await getBill(db, hr1))?.sponsor?.title).toBe("Representative");
+    expect((await getBill(db, { ...hr1, type: "s" }))?.sponsor?.title).toBe(
+      "Senator",
+    );
   });
 
   test("two parties that start in one year leave the party unknown", async () => {
@@ -441,8 +477,10 @@ describe("listBills", () => {
       page: 9999,
       pages: 2,
     });
-    expect(await page(0)).toEqual(first);
-    expect(await page(-3)).toEqual(first);
+    for (const number of [0, -3, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(await page(number)).toEqual(first);
+    }
+    expect(await page(1e300)).toMatchObject({ items: [], page: 10_000 });
   });
 
   test("a Congress with no bills", async () => {
@@ -453,6 +491,19 @@ describe("listBills", () => {
       pages: 0,
     });
   });
+
+  test.each(notStorable)(
+    "an empty list for a Congress of %s",
+    async (congress) => {
+      await addBill(db, "hr", 1);
+      expect(await listBills(db, { congress, page: 1 })).toEqual({
+        items: [],
+        total: 0,
+        page: 1,
+        pages: 0,
+      });
+    },
+  );
 
   test("filters by type and stage, alone and together", async () => {
     await addBill(db, "hr", 1, { stage: "law" });
@@ -559,5 +610,10 @@ describe("stageCounts", () => {
     expect(await stageCounts(db, { congress: 119, type: "s" })).toEqual([
       { stage: "in-committee", count: 1 },
     ]);
+  });
+
+  test.each(notStorable)("nothing for a Congress of %s", async (congress) => {
+    await addBill(db, "hr", 1);
+    expect(await stageCounts(db, { congress })).toEqual([]);
   });
 });

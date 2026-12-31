@@ -2,6 +2,7 @@ import { count, type SQL, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { type BillType, bills } from "../db/schema";
 import { type DisplayStage, displayStage } from "../lib/stages";
+import { clampPage } from "./bounds";
 import { inSnapshot } from "./snapshot";
 
 // What the queries that list bills share. The rules are in docs/wiki/queries.md.
@@ -59,14 +60,14 @@ export function withDisplayStage<
   return { ...rest, displayStage: displayStage(row) };
 }
 
-/** One page of the bills that match. A page below 1 is read as page 1. */
+/** One page of the bills that match. `clampPage` says how a page out of range is read. */
 export async function pageOfBills(
   db: Db,
   where: SQL | undefined,
   orderBy: SQL[],
   requestedPage: number,
 ): Promise<Page<BillRow>> {
-  const page = Math.max(1, requestedPage);
+  const page = clampPage(requestedPage);
   // A page past the end has no rows to carry the total, so the total is its own query.
   const [rows, [counted]] = await inSnapshot(db, (snapshot) =>
     Promise.all([

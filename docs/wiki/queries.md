@@ -1,6 +1,6 @@
 # Queries for pages
 
-Each page about bills or members calls a function in `src/queries/`, which reads the database and returns plain objects. `bills.ts`, `members.ts`, and `home.ts` hold the functions that pages call. `bill-rows.ts`, `as-of.ts`, and `snapshot.ts` hold what those three share. The functions leave dates as stored, and the page formats them.
+Each page about bills or members calls a function in `src/queries/`, which reads the database and returns plain objects. `bills.ts`, `members.ts`, and `home.ts` hold the functions that pages call. `bill-rows.ts`, `as-of.ts`, `snapshot.ts`, and `bounds.ts` hold what those three share. The functions leave dates as stored, and the page formats them.
 
 ## A member as of a Congress
 
@@ -14,15 +14,21 @@ A member can change party or move from the House to the Senate, and an old bill 
 
 The party is the last one that started before the year in which the next Congress starts. For the 119th Congress that means 2026 or earlier. Congress.gov gives only the year of a change, so a member who changed party on January 1 or 2, 2027, would still be shown in the 119th under the old party.
 
-For terms and parties alike, "last" goes by the start year and not by the stored position, because Congress.gov does not keep to one order. It gives the party history of Kyrsten Sinema oldest first. For Jefferson Van Drew (`V000133`) and Kevin Kiley (`K000401`), the two stored members with more than one party on 2026-12-31, it gives the newest first. When different parties start in the newest year that counts, nothing we store says which came last, so the query returns no party and the page shows the member without one. `partyHistory` keeps such records in their stored order, which does not say which came first. Two terms in one Congress that start in the same year are also taken in their stored order. On 2026-12-31 no stored member had two parties that started in one year.
+For terms and parties alike, "last" goes by the start year and not by the stored position, because Congress.gov does not keep to one order. It gives the party history of Kyrsten Sinema oldest first. For Jefferson Van Drew (`V000133`) and Kevin Kiley (`K000401`), the two stored members with more than one party on 2026-12-31, it gives the newest first. When different parties start in the newest year that counts, nothing we store says which came last, so the query returns no party and the page shows the member without one. `partyHistory` keeps such records in their stored order, which does not say which came first. On 2026-12-31 no stored member had two parties that started in one year.
+
+For two terms that start in the same year, the one with the later end year is the last, and a term with no end year comes after one that has it, because it is still open. If both years are the same and the terms are for different seats, the last term is unknown and the query returns no title, chamber, state, or seat. In `listMembers` such a member is still in the list of each chamber they served in, with the title and seat they had there. We have not seen such a record. The one stored member with two terms in a Congress, Kevin Hern (`H001082`), has a House term from 2025 to 2026 and then a Senate term from 2026 with no end year.
 
 A member without a term in a Congress is left out of its list, because nothing else says which Congress they served in. If a member has no stored term at all, `getMember` still returns them, with no title or seat and with the newest party in their history.
 
-`serving` in `listMembers` is true when Congress.gov lists the person as a member now and the seat shown is from their last term in the Congress asked for. It says nothing about a Congress that has ended, so a page must check `congressEnded` before using it.
+`serving` in `listMembers` is true when Congress.gov lists the person as a member now and the seat shown is from their last term in the Congress asked for. It is null for a current member whose last term is unknown, and a page must not mark that member as "No longer serving". It says nothing about a Congress that has ended, so a page must check `congressEnded` before using it.
 
 ## One snapshot for each call
 
 A function that reads more than once does so in one read-only transaction at the isolation level `repeatable read`, through `inSnapshot`. Every read then sees the database as it was at the first one. Without this, an ingest that commits between two reads could give a page the old row of a bill with its new actions. It covers one call only: two functions called for the same page can still see different states.
+
+## Numbers out of range
+
+A page checks its parameters before it calls a query, and the queries are also safe without that check, because Postgres rejects a number that does not fit its `integer` type. A Congress or a bill number that no row could hold gives null or an empty list. A page number is cut to a whole number from 1 to `MAX_PAGE` (10,000), and one that is not a finite number is read as page 1. These rules are in `bounds.ts`.
 
 ## Stages
 

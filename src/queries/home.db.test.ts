@@ -61,3 +61,11 @@ test("breaks a tie on the date by type, then number", async () => {
   expect(await read()).toEqual(["hr 9", "hr 10", "s 1"]);
   expect(await read()).toEqual(["hr 9", "hr 10", "s 1"]);
 });
+
+test.each([2_147_483_648, 119.5, 0, -1, Number.NaN])(
+  "nothing for a Congress of %s",
+  async (congress) => {
+    await addBill(db, "hr", 1);
+    expect(await recentActivity(db, { congress, limit: 10 })).toEqual([]);
+  },
+);

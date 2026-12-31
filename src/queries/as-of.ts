@@ -33,9 +33,14 @@ export type MemberAsOf = {
   party: Party | null;
 } & (Office | { [Field in keyof Office]: null });
 
-/** Oldest first, by year and then by the order Congress.gov gives. */
+/**
+ * Oldest first. Of two that start in one year, the one that ended first comes first, and an
+ * open one comes last, where Postgres puts nulls in an ascending sort. Terms with the same
+ * years keep the stored order, which does not say which came first.
+ */
 export const termsInOrder = [
   asc(memberTerms.startYear),
+  asc(memberTerms.endYear),
   asc(memberTerms.position),
 ];
 
@@ -48,6 +53,24 @@ export const partiesInOrder = [
   asc(memberParties.startYear),
   asc(memberParties.position),
 ];
+
+/**
+ * The last of these terms, given in the order of `termsInOrder`. Undefined when there are
+ * none, and when terms for different seats have its years, because nothing stored says
+ * which came last.
+ */
+export function latestTerm(terms: Term[]): Term | undefined {
+  const last = terms.at(-1);
+  const settled = terms.every(
+    (term) =>
+      term.startYear !== last?.startYear ||
+      term.endYear !== last.endYear ||
+      (term.chamber === last.chamber &&
+        term.stateCode === last.stateCode &&
+        term.district === last.district),
+  );
+  return settled ? last : undefined;
+}
 
 /**
  * The newest of these records. Undefined when there are none, and when different parties
@@ -143,8 +166,8 @@ export async function membersAsOf(
       const during = (termsById.get(bioguideId) ?? []).filter(
         (term) => term.congress === congress,
       );
-      const term =
-        during.findLast((term) => term.chamber === chamber) ?? during.at(-1);
+      const inChamber = during.filter((term) => term.chamber === chamber);
+      const term = latestTerm(inChamber.length > 0 ? inChamber : during);
       const party = partyDuring(partiesById.get(bioguideId) ?? [], congress);
       return [bioguideId, describeMember(member, term, party)];
     }),

@@ -172,6 +172,91 @@ describe("listMembers", () => {
     ]);
   });
 
+  test("a member who changed chamber in the year the term began has the open seat", async () => {
+    await addMember(db, "M1", {
+      terms: [
+        { chamber: "senate" },
+        { chamber: "house", district: 1, endYear: 2025 },
+      ],
+    });
+    expect(await listMembers(db, { congress: 119 })).toMatchObject([
+      { title: "Senator", serving: true },
+    ]);
+    expect(
+      await listMembers(db, { congress: 119, chamber: "house" }),
+    ).toMatchObject([{ title: "Representative", serving: false }]);
+    const member = await getMember(db, "M1");
+    expect(member?.title).toBe("Senator");
+    expect(member?.terms.map(({ title }) => title)).toEqual([
+      "Representative",
+      "Senator",
+    ]);
+  });
+
+  test.each([null, 2026])(
+    "two seats with the same start year and an end year of %s leave the last one unknown",
+    async (endYear) => {
+      await addMember(db, "M1", {
+        terms: [
+          { chamber: "senate", endYear },
+          { chamber: "house", district: 1, endYear },
+        ],
+        parties: [republican(2018)],
+      });
+      const unknown = {
+        party: { letter: "R" },
+        title: null,
+        chamber: null,
+        stateCode: null,
+        seat: null,
+      };
+      expect(await listMembers(db, { congress: 119 })).toMatchObject([
+        { ...unknown, serving: null },
+      ]);
+      expect(await getMember(db, "M1")).toMatchObject(unknown);
+      // Each chamber's list knows the seat, but not whether it is the last one.
+      for (const [chamber, title] of [
+        ["house", "Representative"],
+        ["senate", "Senator"],
+      ] as const) {
+        expect(await listMembers(db, { congress: 119, chamber })).toMatchObject(
+          [{ title, serving: null }],
+        );
+      }
+      expect(
+        await listMembers(db, { congress: 119, state: "OK" }),
+      ).toHaveLength(1);
+      expect(await listMembers(db, { congress: 119, state: "TX" })).toEqual([]);
+    },
+  );
+
+  test("a former member with two such seats is not serving", async () => {
+    await addMember(db, "M1", {
+      terms: [{ chamber: "senate" }, { chamber: "house" }],
+      currentMember: false,
+    });
+    expect(await listMembers(db, { congress: 119 })).toMatchObject([
+      { serving: false },
+    ]);
+  });
+
+  test("one seat recorded twice is that seat", async () => {
+    await addMember(db, "M1", {
+      terms: [{ chamber: "house" }, { chamber: "house" }],
+    });
+    expect(await listMembers(db, { congress: 119 })).toMatchObject([
+      { title: "Representative", serving: true },
+    ]);
+  });
+
+  test.each([2_147_483_648, 119.5, 0, -1, Number.NaN])(
+    "nothing for a Congress of %s",
+    async (congress) => {
+      await addMember(db, "M1", { terms: [{ chamber: "house" }] });
+      expect(await listMembers(db, { congress })).toEqual([]);
+    },
+  );
+
   test("a member who moved to the Senate in mid-Congress serves only there", async () => {
     await addMember(db, "M1", {
       terms: [
@@ -387,6 +472,10 @@ describe("listSponsored", () => {
     expect(second).toMatchObject({ total: 51, page: 2, pages: 2 });
     expect(second.items.map(({ number }) => number)).toEqual([51]);
     expect((await listSponsored(db, "M1", 3)).items).toEqual([]);
-    expect((await listSponsored(db, "M1", 0)).page).toBe(1);
+    const first = await listSponsored(db, "M1", 1);
+    for (const page of [0, -3, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(await listSponsored(db, "M1", page)).toEqual(first);
+    }
+    expect((await listSponsored(db, "M1", 1e300)).page).toBe(10_000);
   });
 });

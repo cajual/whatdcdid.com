@@ -20,6 +20,7 @@ import {
 import {
   describeMember,
   latestParty,
+  latestTerm,
   type MemberAsOf,
   type Office,
   type Party,
@@ -35,18 +36,19 @@ import {
   type Page,
   pageOfBills,
 } from "./bill-rows";
+import { isStorable } from "./bounds";
 import { inSnapshot } from "./snapshot";
 
-export type MemberRow = MemberAsOf &
-  Office & {
-    /** Whether Congress.gov lists them as a member now, whichever Congress is asked for. */
-    currentMember: boolean | null;
-    /**
-     * Whether they still hold the seat shown: they are a member now, and it is from their
-     * last term in the Congress. It says nothing about a Congress that has ended.
-     */
-    serving: boolean;
-  };
+export type MemberRow = MemberAsOf & {
+  /** Whether Congress.gov lists them as a member now, whichever Congress is asked for. */
+  currentMember: boolean | null;
+  /**
+   * Whether they still hold the seat shown: they are a member now, and it is from their
+   * last term in the Congress. It says nothing about a Congress that has ended. Null when
+   * the record does not say which of their terms is the last.
+   */
+  serving: boolean | null;
+};
 
 export async function listMembers(
   db: Db,
@@ -60,6 +62,7 @@ export async function listMembers(
     state?: string | undefined;
   },
 ): Promise<MemberRow[]> {
+  if (!isStorable(congress)) return [];
   const inCongress = eq(memberTerms.congress, congress);
   const [rows, parties] = await inSnapshot(db, (snapshot) =>
     Promise.all([
@@ -95,18 +98,24 @@ export async function listMembers(
   // all. A Map keeps the order in which its keys were added.
   const rowsById = Map.groupBy(rows, ({ member }) => member.bioguideId);
   return [...rowsById].flatMap(([bioguideId, own]) => {
-    const last = own.at(-1);
-    const shown = chamber
-      ? own.findLast(({ term }) => term.chamber === chamber)
-      : last;
-    if (!shown || (state && shown.term.stateCode !== state)) return [];
-    const { member, term } = shown;
+    const terms = own.map(({ term }) => term);
+    const candidates = chamber
+      ? terms.filter((term) => term.chamber === chamber)
+      : terms;
+    const shown = latestTerm(candidates);
+    const member = own[0]?.member;
+    if (!member || candidates.length === 0) return [];
+    const places = shown ? [shown] : candidates;
+    if (state && !places.some(({ stateCode }) => stateCode === state)) {
+      return [];
+    }
+
+    const last = latestTerm(terms);
     const party = partyDuring(partiesById.get(bioguideId) ?? [], congress);
     return {
-      ...describeMember(member, term, party),
-      ...toOffice(term),
+      ...describeMember(member, shown, party),
       currentMember: member.currentMember,
-      serving: member.currentMember === true && shown === last,
+      serving: member.currentMember === true && (last ? shown === last : null),
     };
   });
 }
@@ -167,13 +176,16 @@ export async function getMember(
     );
   if (!member) return null;
 
-  const newest = terms.at(-1);
+  const newestCongress = terms.at(-1)?.congress;
+  const term = latestTerm(
+    terms.filter(({ congress }) => congress === newestCongress),
+  );
   // Without a term there is no Congress to place them in, so the party is the last one.
-  const party = newest
-    ? partyDuring(parties, newest.congress)
+  const party = newestCongress
+    ? partyDuring(parties, newestCongress)
     : latestParty(parties);
   return {
-    ...describeMember(member, newest, party),
+    ...describeMember(member, term, party),
     sourceUrl: member.sourceUrl,
     currentMember: member.currentMember,
     terms: terms.map((term) => ({

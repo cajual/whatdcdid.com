@@ -18,6 +18,7 @@ import {
   pageOfBills,
   withDisplayStage,
 } from "./bill-rows";
+import { clampPage, isStorable } from "./bounds";
 import { inSnapshot } from "./snapshot";
 
 export interface BillPage extends BillRow {
@@ -50,7 +51,8 @@ export interface BillPage extends BillRow {
 
 type BillKey = { congress: number; type: BillType; number: number };
 
-export function getBill(db: Db, key: BillKey): Promise<BillPage | null> {
+export async function getBill(db: Db, key: BillKey): Promise<BillPage | null> {
+  if (!isStorable(key.congress) || !isStorable(key.number)) return null;
   return inSnapshot(db, (snapshot) => readBill(snapshot, key));
 }
 
@@ -165,6 +167,9 @@ export async function listBills(
     page: number;
   },
 ): Promise<Page<BillRow>> {
+  if (!isStorable(congress)) {
+    return { items: [], total: 0, page: clampPage(page), pages: 0 };
+  }
   const stages: DisplayStage[] | undefined =
     stage === "became-law" ? ["law", "veto-overridden"] : stage && [stage];
   return pageOfBills(
@@ -184,6 +189,7 @@ export async function stageCounts(
   db: Db,
   { congress, type }: { congress: number; type?: BillType | undefined },
 ): Promise<{ stage: DisplayStage; count: number }[]> {
+  if (!isStorable(congress)) return [];
   return db
     .select({ stage: displayStageSql, count: count() })
     .from(bills)

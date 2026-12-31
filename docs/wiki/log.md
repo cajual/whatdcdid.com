@@ -183,3 +183,7 @@ Added `queries.md` with the functions in `src/queries/`: which Congress a member
 ## [2026-12-31] update | No guessed party, and one snapshot for each query call
 
 The page on queries now says that a member has no party when two different ones start in the same year, that terms also go by their start year, that a function with several reads takes them from one snapshot, and why `bill_cosponsors` has an index on the member. Added the open question of storing a party record's `endYear`. The entry above speaks of two indexes on `bills`; the same migration now also adds this third one.
+
+## [2026-12-31] update | Terms of the same year, and numbers out of range
+
+The page on queries now says how the last of two terms that start in one year is chosen, that a member has no title or seat when the years do not settle it, when `serving` is null, and what a query does with a page, a Congress, or a bill number that Postgres would reject.

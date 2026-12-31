@@ -7,6 +7,7 @@ import {
   newestAction,
   withDisplayStage,
 } from "./bill-rows";
+import { isStorable } from "./bounds";
 
 export interface ActivityRow extends BillRow {
   /** Null when Congress.gov gives the action no text. */
@@ -18,6 +19,7 @@ export async function recentActivity(
   db: Db,
   { congress, limit }: { congress: number; limit: number },
 ): Promise<ActivityRow[]> {
+  if (!isStorable(congress)) return [];
   const rows = await db
     .select({ ...billRowColumns, latestActionText: bills.latestActionText })
     .from(bills)
