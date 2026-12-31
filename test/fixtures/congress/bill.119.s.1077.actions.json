@@ -1,0 +1,73 @@
+{
+    "actions": [
+        {
+            "actionCode": "H15000",
+            "actionDate": "2025-03-18",
+            "actionTime": "12:03:50",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "Held at the desk.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H14000",
+            "actionDate": "2025-03-18",
+            "actionTime": "12:03:36",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "Received in the House.",
+            "type": "Floor"
+        },
+        {
+            "actionDate": "2025-03-17",
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Message on Senate action sent to the House.",
+            "type": "Floor"
+        },
+        {
+            "actionDate": "2025-03-14",
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Introduced in the Senate, read twice, considered, read the third time, and passed without amendment by Voice Vote. (consideration: CR S1772-1773; text: CR S1772-1773)",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "17000",
+            "actionDate": "2025-03-14",
+            "sourceSystem": {
+                "code": 9,
+                "name": "Library of Congress"
+            },
+            "text": "Passed/agreed to in Senate: Introduced in the Senate, read twice, considered, read the third time, and passed without amendment by Voice Vote.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "10000",
+            "actionDate": "2025-03-14",
+            "sourceSystem": {
+                "code": 9,
+                "name": "Library of Congress"
+            },
+            "text": "Introduced in Senate",
+            "type": "IntroReferral"
+        }
+    ],
+    "pagination": {
+        "count": 6
+    },
+    "request": {
+        "billNumber": "1077",
+        "billType": "s",
+        "billUrl": "https://api.congress.gov/v3/bill/119/s/1077?format=json",
+        "congress": "119",
+        "contentType": "application/json",
+        "format": "json"
+    }
+}

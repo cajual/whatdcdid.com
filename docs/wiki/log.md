@@ -63,3 +63,7 @@ Added a page for the Congress.gov API along with the client and the response sch
 ## [2026-12-30] update | Merges deploy, and the domain is live
 
 Railway's GitHub App was given access to the repository, and the merge of the API client deployed both services without help. The Cloudflare records for `whatdcdid.com` now point at Railway, and the site answers there.
+
+## [2026-12-30] update | Bill stages
+
+Added the rules for a bill's stage to the data model page along with the code that applies them, and noted on the Congress.gov API page that an action can have no text, which the response schema does not accept yet.

@@ -1,0 +1,40 @@
+{
+    "actions": [
+        {
+            "actionDate": "2025-01-07",
+            "committees": [
+                {
+                    "name": "Judiciary Committee",
+                    "systemCode": "ssju00",
+                    "url": "https://api.congress.gov/v3/committee/senate/ssju00?format=json"
+                }
+            ],
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Read twice and referred to the Committee on the Judiciary.",
+            "type": "IntroReferral"
+        },
+        {
+            "actionCode": "10000",
+            "actionDate": "2025-01-07",
+            "sourceSystem": {
+                "code": 9,
+                "name": "Library of Congress"
+            },
+            "text": "Introduced in Senate",
+            "type": "IntroReferral"
+        }
+    ],
+    "pagination": {
+        "count": 2
+    },
+    "request": {
+        "billNumber": "1",
+        "billType": "sjres",
+        "billUrl": "https://api.congress.gov/v3/bill/119/sjres/1?format=json",
+        "congress": "119",
+        "contentType": "application/json",
+        "format": "json"
+    }
+}
