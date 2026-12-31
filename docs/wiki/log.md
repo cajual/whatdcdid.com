@@ -449,3 +449,12 @@ The votes pages say that a `bill` of a Congress that has not begun is no limit. 
 ## [2026-12-31] update | pnpm and worktrees
 
 Conventions says that pnpm is the package manager and where its version is pinned, how install scripts are allowed, how `E2E_PORT` moves the browser tests' ports, and how worktrees get their own test databases and what stays out of them. Infrastructure says how Railway installs with pnpm and why the start commands still use npm.
+
+## [2026-12-31] check | Vote pages live
+
+After pull request 37 was deployed: `/votes`, two vote pages, three filtered lists, a bill's page, a member's page, and the methodology page answered 200. The home page, the votes list, a vote, a bill, and a member were opened at 2560 and 390 pixels wide with no sideways scroll and no console error. `/votes` counts 1,744 votes, the 745 House and 999 Senate votes the loader stored. The first load in production took four runs for the Senate, from 15:00 to 16:30 local time; 29 Senate votes failed in the third run and were stored in the fourth. The dark theme, Safari, and screen readers were not checked on the live site.
+
+## [2026-12-31] update | The first pnpm deploy
+
+Infrastructure says what the build log of the first pnpm deploy shows: where Railpack takes pnpm's version from and the install command it runs. Both services built and started, and five pages answered 200 afterwards. `scripts/worktree.sh` was run for the first time after the merge: the worktree it made passed `pnpm run check` and `pnpm run e2e` while using its own databases and ports.
+
