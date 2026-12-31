@@ -938,6 +938,6 @@ test("the policy allows the one inline script the layout renders", async () => {
     .update(inline[0] ?? "")
     .digest("base64");
   expect(securityHeaders["content-security-policy"]).toContain(
-    `script-src 'self' 'sha256-${hash}';`,
+    `script-src 'self' 'sha256-${hash}' https://static.cloudflareinsights.com;`,
   );
 });

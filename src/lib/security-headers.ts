@@ -12,7 +12,10 @@ const themeScriptHash = createHash("sha256")
 export const securityHeaders = {
   "content-security-policy": [
     "default-src 'self'",
-    `script-src 'self' 'sha256-${themeScriptHash}'`,
+    // Cloudflare Web Analytics: Cloudflare adds its script to each page and the script
+    // reports to cloudflareinsights.com. These are the two hosts Cloudflare documents.
+    `script-src 'self' 'sha256-${themeScriptHash}' https://static.cloudflareinsights.com`,
+    "connect-src 'self' https://cloudflareinsights.com",
     "object-src 'none'",
     "base-uri 'self'",
     "frame-ancestors 'none'",

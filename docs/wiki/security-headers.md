@@ -14,6 +14,10 @@ The policy is a second layer. The first is the sanitizing of summaries, describe
 
 The theme script has to be inline, because a separate file would arrive after the first paint and the page could flash in the wrong theme. The policy allows it by its SHA-256 hash. The server works the hash out when it starts, from `themeBootScript()`, the same function whose text the layout puts in the page, so a change to the script needs no other change. A component test renders the layout and fails if the hash of its inline script is not the one in the policy. `e2e/csp.spec.ts` checks the same on the built site.
 
+## The one outside script
+
+Ryan asked on 2026-12-31 to allow Cloudflare Web Analytics. Cloudflare adds its script to every page it serves for the site, so the script is not in this repository. The policy allows the two hosts Cloudflare documents for it: `static.cloudflareinsights.com` in `script-src`, for the script, and `cloudflareinsights.com` in `connect-src`, where the script sends its report. No other outside host is allowed. Before this the policy blocked the script, which logged an error on every page and collected nothing. Cloudflare describes the product as using no cookies; the methodology page does not mention it yet.
+
 ## Nothing else is inline
 
 By default Astro writes small stylesheets and scripts into the page. `astro.config.ts` turns both off, with `inlineStylesheets: "never"` and `assetsInlineLimit: 0`. The cost is a few more small requests on a first visit.

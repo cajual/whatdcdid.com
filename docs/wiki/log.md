@@ -291,3 +291,7 @@ The home page also read the time of the `members` source, so a failure there wou
 ## [2026-12-31] fix | One width for every page
 
 Text blocks no longer set their own narrower widths, so paragraphs, lists, and rules share the page's edges. The page on the frame records the rule and why.
+
+## [2026-12-31] update | The policy allows Cloudflare Web Analytics
+
+The page on security headers says which two hosts the policy now allows and why.
