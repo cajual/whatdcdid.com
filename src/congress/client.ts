@@ -122,13 +122,20 @@ export function createCongressClient(options: {
   }
 
   function firstUrl(path: string, params: Record<string, string>): URL {
+    // Setting the query below would silently drop one written into the path.
+    if (/[?#]/.test(path)) {
+      throw new TypeError(
+        `"${path}" carries a query or a fragment; pass the query as params`,
+      );
+    }
     const url = new URL(apiRoot + path);
     url.search = new URLSearchParams({ ...params, format: "json" }).toString();
     return url;
   }
 
   return {
-    get: (path, schema, params = {}) => request(firstUrl(path, params), schema),
+    get: async (path, schema, params = {}) =>
+      request(firstUrl(path, params), schema),
 
     async getAll<Item>(
       path: string,

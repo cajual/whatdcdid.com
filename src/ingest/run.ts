@@ -18,7 +18,9 @@ export function sanitizeError(text: string, secrets: string[] = []): string {
   // Redact before cutting, so a cut can never leave part of a key unrecognised.
   // NUL is replaced because Postgres text cannot hold it and would reject the run record.
   let redacted = text;
-  for (const secret of secrets) {
+  // Longest first, so a secret that contains another is replaced whole.
+  const longestFirst = [...secrets].sort((a, b) => b.length - a.length);
+  for (const secret of longestFirst) {
     // Replacing an empty string would insert REDACTED between all characters.
     if (secret) redacted = redacted.replaceAll(secret, "REDACTED");
   }

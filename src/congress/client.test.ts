@@ -234,3 +234,16 @@ test("a redirect is an error, so the key is not sent to another host", async () 
   // Without this, the real fetch would follow the redirect itself.
   expect(requests[0]?.init?.redirect).toBe("manual");
 });
+
+test.each(["/bill/119?fromDateTime=2026-12-30T18:00:00Z", "/bill/119#top"])(
+  "a path that carries its own query or fragment, %s, is refused before any request",
+  async (path) => {
+    const { client, requests } = setUp([]);
+    await expect(client.get(path, anything)).rejects.toThrow(/params/);
+    await expect(client.getAll(path, anything as never)).rejects.toThrow(
+      /params/,
+    );
+    expect(requests).toHaveLength(0);
+    expect(client.remaining).toBe(10);
+  },
+);

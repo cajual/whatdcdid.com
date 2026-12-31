@@ -196,6 +196,9 @@ test.each([
   ["originChamber", "Joint"],
   ["number", "1a"],
   ["legislationUrl", "javascript:alert(1)"],
+  ["legislationUrl", "https:foo"],
+  ["legislationUrl", "https://elsewhere.example/bill/1"],
+  ["legislationUrl", "http://www.congress.gov/bill/1"],
 ])("a bill whose %s is %s is rejected", (field, value) => {
   const body = fixture("bill.119.hr.1.json");
   body.bill[field] = value;
@@ -294,4 +297,18 @@ test("a bill with several summaries keeps them in the API's order", () => {
     "55",
     "49",
   ]);
+});
+
+test.each([
+  "javascript:alert(1)",
+  "https:foo",
+  "https://elsewhere.example/vote",
+  "http://clerk.house.gov/evs/2025/roll145.xml",
+])("an action whose recorded vote links to %s is rejected", (url) => {
+  const body = fixture("bill.119.hr.1.actions.json");
+  const action = body.actions.find(
+    (candidate: { recordedVotes?: unknown[] }) => candidate.recordedVotes,
+  );
+  action.recordedVotes[0].url = url;
+  expect(() => billActionsPage.parse(body)).toThrow();
 });

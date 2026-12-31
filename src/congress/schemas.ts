@@ -153,8 +153,11 @@ export const billDetail = z
       laws: z
         .array(z.object({ type: z.string(), number: z.string() }))
         .default([]),
-      // Pages link to this address, so only a web address is accepted.
-      legislationUrl: z.url({ protocol: /^https$/ }),
+      // Pages link to this address, so only an https address on Congress.gov is accepted.
+      legislationUrl: z.url({
+        protocol: /^https$/,
+        hostname: /^www\.congress\.gov$/,
+      }),
       // The API leaves out the key of a list that is empty.
       actions: listCount.optional(),
       cosponsors: z
@@ -213,7 +216,12 @@ export const billActionsPage = z
                 date: z.string(),
                 rollNumber: z.int(),
                 sessionNumber: z.int(),
-                url: z.string(),
+                // Pages link to this address too. These are the two hosts that publish
+                // roll-call votes.
+                url: z.url({
+                  protocol: /^https$/,
+                  hostname: /^(clerk\.house\.gov|www\.senate\.gov)$/,
+                }),
               }),
             )
             .default([]),

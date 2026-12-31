@@ -236,6 +236,12 @@ test("a secret that the length limit would cut in two is redacted whole", () => 
   expect(sanitized).not.toContain("abc");
 });
 
+test("a secret that contains another secret is redacted whole", () => {
+  expect(sanitizeError("key abcdef here", ["abc", "abcdef"])).toBe(
+    "key REDACTED here",
+  );
+});
+
 test("an empty secret changes nothing", () => {
   expect(sanitizeError("x y", [""])).toBe("x y");
 });
