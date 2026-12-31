@@ -12,7 +12,7 @@ Tests sit next to the file they test and run in one of three Vitest projects, ch
 
 `pnpm test` runs all three projects. To run one file, use `pnpm test src/env.test.ts`. Running `pnpm exec vitest` directly does not read `.env`, so database tests fail there unless `TEST_DATABASE_URL` is already set.
 
-The recorded responses so far are from the Congress.gov API; [its page](integration-congress-api.md) says how to record one. The ones for [roll-call votes](integration-votes.md#fixtures) are shortened.
+Most recorded responses are from the Congress.gov API; [its page](integration-congress-api.md) says how to record one. The ones for [roll-call votes](integration-votes.md#fixtures) and [the president's documents](integration-federal-register.md#fixtures) are shortened.
 
 ## Browser tests
 

@@ -1,6 +1,6 @@
 # Federal Register
 
-The source `presidential-documents` loads what the president has signed from the Federal Register, the government's daily journal of official documents. Its API needs no key. What the page does with the documents is in [The president's page](president-page.md), and the table is described in the [data model](data-model.md#presidential_documents).
+The source `presidential-documents` loads what the president has signed from the Federal Register, the government's daily journal of official documents. Its API needs no key. The table is described in the [data model](data-model.md#presidential_documents).
 
 Everything here was checked against the live API on 2026-12-31.
 
@@ -16,7 +16,7 @@ Everything here was checked against the live API on 2026-12-31.
 
 ## What the documents do that you might not expect
 
-- **Some are the previous president's.** Three documents published after the inauguration were signed by Joseph R. Biden Jr. on January 17 and 19, 2025. They are stored, and the page does not count them.
+- **Some are the previous president's.** Three documents published after the inauguration were signed by Joseph R. Biden Jr. on January 17 and 19, 2025. They are stored, so a page that counts the current president's documents has to leave them out.
 - **A correction is a document of its own.** Executive Order 14388 was printed again as `R1-2026-03829`, with the same title, number, and signing date, and `correction_of` names the first one. We do not store such a document, because it would count one order twice. The first version's notes mention the reprint.
 - **The signing date can be missing.** One memorandum of the 693 (`2026-25681`) has none.
 - **Notes can be null or an empty text.** `disposition_notes` was null on most documents without notes and `""` on one, Executive Order 14299. The first live run rejected that order until the schema read both as no notes. Notes have line breaks and some are very long.
@@ -37,11 +37,11 @@ The run fails, and writes nothing, if the list is empty, has fewer documents tha
 | `rejected` | Documents that did not match the schema and were left out |
 | `corrections` | Corrections and reprints, which are not stored |
 | `unknownSubtypes` | Documents stored as `other` because we do not know their subtype |
-| `withoutPresident` | Documents that name no president, which the page leaves out |
+| `withoutPresident` | Documents that name no president, which cannot be counted for one |
 | `requests` | Requests sent |
 | `stoppedBy` | `deadline` if the run ran out of time between two pages, otherwise null |
 
-A `rejected` above zero means that the counts on the page are too low, and nothing on the page says so. Look at it when a number seems wrong.
+A `rejected` above zero means that a count of the stored documents is too low. Look at it when a number seems wrong.
 
 The first complete load, on 2026-12-31, stored 692 of 693 listed documents; the other was the reprint.
 

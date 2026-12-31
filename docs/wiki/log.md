@@ -461,3 +461,7 @@ Infrastructure says what the build log of the first pnpm deploy shows: where Rai
 ## [2026-12-31] add | Topics
 
 Topics is new: 32 plain labels, one for each of the Library of Congress's policy areas, the pages `/topics` and `/topics/<slug>`, and the topics a search finds. Search, The bills list, The bill page, The methodology page, and Queries for pages say where they appear.
+
+## [2026-12-31] add | The Federal Register
+
+Federal Register is new: its API and the source `presidential-documents`, which loads what the president signed. The data model has the new table, and architecture the fifth source. The first complete load into the development database stored 692 documents.
