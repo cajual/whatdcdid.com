@@ -816,6 +816,61 @@ test("the home feed says what its figures leave out and which may be behind", as
   ]);
 });
 
+test("once the Congress has ended, the home feed counts what was left unfinished", async () => {
+  const html = await render(HomeFeed, {
+    congress: 119,
+    now: inThe120th,
+    counts: [
+      { stage: "died", count: 1500, awaitingUpdate: 0 },
+      { stage: "law", count: 4, awaitingUpdate: 0 },
+      // Its update is waiting, so it keeps the stage it had.
+      { stage: "passed-house", count: 1, awaitingUpdate: 1 },
+    ],
+    activity: [action],
+  });
+  expect(
+    linksIn(html)
+      .slice(0, 3)
+      .map(({ href, text }) => [href, text]),
+  ).toEqual([
+    ["/bills?congress=119#list", "1,505 Bills and resolutions"],
+    [
+      "/bills?congress=119&stage=became-law#list",
+      "4 Became law, including over a veto",
+    ],
+    [
+      "/bills?congress=119&stage=died#list",
+      "1,500 Unfinished when the Congress ended",
+    ],
+  ]);
+  const text = textOf(html);
+  expect(text).toContain(
+    "When the Congress ended, the bills listed as “Passed the House” or “Passed the Senate” moved to “Unfinished when the Congress ended”.",
+  );
+  expect(text).toContain("1 of the bills and resolutions counted here has");
+  expect(text).not.toContain("later reached another stage");
+});
+
+test("a full list of latest actions says that others may be missing", async () => {
+  const activity = Array.from({ length: 30 }, (_, index) => ({
+    ...action,
+    number: index + 1,
+  }));
+  const props = {
+    congress: 119,
+    now: inThe119th,
+    counts: [{ stage: "in-committee", count: 40, awaitingUpdate: 0 }],
+  };
+  const missing = "The list stops at 30.";
+  const full = await render(HomeFeed, { ...props, activity });
+  expect(textOf(full)).toContain(missing);
+  const short = await render(HomeFeed, {
+    ...props,
+    activity: activity.slice(1),
+  });
+  expect(textOf(short)).not.toContain(missing);
+});
+
 test("the home feed has no list of actions when no bill has one", async () => {
   const html = await render(HomeFeed, {
     congress: 119,

@@ -6,12 +6,16 @@
 
 Each figure is a link to the bills list, filtered to exactly the bills it counts. The figure and the total of that list come from the same rule in SQL, `displayStageSql`, and a browser test follows every link and compares the two.
 
-**The labels** are those of the bills list and its stage filter. The plan called two of the figures "passed the House and waiting on the Senate" and the reverse. The stage shows only the passage, so the page says "Passed the House" and "Passed the Senate". A sentence under the figures says that they leave out bills that later reached another stage, because a reader could otherwise take them for every bill a chamber ever passed.
+**The labels** are those of the bills list and its stage filter. The plan called two of the figures "passed the House and waiting on the Senate" and the reverse. The stage shows only the passage, so the page says "Passed the House" and "Passed the Senate". A sentence under the figures says that they leave out bills that later reached another stage, because a reader could otherwise take them for every bill a chamber ever passed. Another says that a resolution only one chamber votes on is under "Agreed to".
+
+**After a Congress ends**, the ingest moves every loaded bill at one of those two stages to `died`, so their figures would fall to about zero and suggest that the chambers passed nothing. The page then shows one figure in their place, "Unfinished when the Congress ended". There is no figure for the bills among them that one chamber had passed, because the stage no longer says so. `isClosed` decides by whether any bill is at `died` and not by the clock. The Congress ends at noon, the ingest closes it some time later, and in between the old figures are still the right ones.
 
 **While bills are waiting to be loaded**, only the first figure counts them. The page says so with the bills list's own sentence, from `loadingSentence`, and a different ending. `updateWaitingSentence` adds how many loaded bills have an update waiting. Its number covers every bill, as it does under the chart on the bills list.
 
 ## The latest actions
 
 These come from the bill's row, which the bill list updates at once, so an action here can be newer than the bill's stage. The rows therefore show no stage. The action is in the words of Congress.gov, and the note above the list says so.
+
+The list stops at 30, and bills with one date are in order of type and number. On a busy day some are therefore missing, and when the list is full the note says that and links to the bills list.
 
 A bill without a latest action, such as an unused reserved number, is not in the list. If no bill has one, the section is left out.

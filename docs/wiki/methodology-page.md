@@ -14,7 +14,8 @@ The labels of the stages come from `stageLabel`, and TypeScript fails if a stage
 | --- | --- |
 | How often it is updated | The schedule in `.railway/railway.ts` and `lastUpdated` |
 | What "Waiting to be loaded" means | The two passes in [Architecture](architecture.md#loading-bills) |
-| The two sections on stages | `deriveStage` and `displayStage`; see [Data model](data-model.md#bill-stages) |
+| The two sections on stages | `deriveStage`, `displayStage`, and `closeEndedCongresses`, which decides what the end of a Congress changes; see [Data model](data-model.md#bill-stages) |
+| How the site words things | The order of every list; see [Queries for pages](queries.md#order) |
 | What the stage tracker shows | `stageSteps`; see [Words and figures on pages](page-words.md#the-stage-tracker) |
 | A member's party, office, and seat | [Queries for pages](queries.md#a-member-as-of-a-congress) |
 | What each number counts | The figures on every page. A new figure needs an entry. |

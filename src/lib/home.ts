@@ -7,11 +7,19 @@ type Counts = Pick<StageCount, "stage" | "count">[];
 
 const everyBill = "Bills and resolutions";
 
-const figureStages: StageFilter[] = [
-  "became-law",
-  "passed-house",
-  "passed-senate",
-];
+/**
+ * Whether the ingest has closed the Congress. It does so in its first run after the end, and
+ * until then no bill is unfinished. Afterwards a bill that one chamber had passed is, so a
+ * figure for "Passed the House" would show nearly none.
+ */
+export function isClosed(counts: Counts): boolean {
+  return counts.some(({ stage, count }) => stage === "died" && count > 0);
+}
+
+const figureStages = (counts: Counts): StageFilter[] =>
+  isClosed(counts)
+    ? ["became-law", "died"]
+    : ["became-law", "passed-house", "passed-senate"];
 
 const sum = (counts: Counts) =>
   counts.reduce((total, { count }) => total + count, 0);
@@ -27,7 +35,7 @@ export function homeFigures(
       count: sum(counts),
       href: `${billsPath({ congress })}#list`,
     },
-    ...figureStages.map((stage) => ({
+    ...figureStages(counts).map((stage) => ({
       label: stageFilterLabel(stage),
       count: sum(
         counts.filter((counted) => stagesOf(stage).includes(counted.stage)),

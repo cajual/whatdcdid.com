@@ -77,6 +77,21 @@ test.each([2_147_483_648, 119.5, 0, -1, Number.NaN])(
   },
 );
 
+/** Reads the home page's figures, and checks each against the list its link opens. */
+async function checkedFigures(congress: number): Promise<number[]> {
+  const { counts } = await homePage(db, congress);
+  const figures = homeFigures(congress, counts);
+  for (const { count, href } of figures) {
+    const { searchParams } = new URL(href, "https://example.test");
+    const stage = (searchParams.get("stage") ?? undefined) as
+      | StageFilter
+      | undefined;
+    const list = { congress: Number(searchParams.get("congress")), stage };
+    expect((await listBills(db, { ...list, page: 1 })).total, href).toBe(count);
+  }
+  return figures.map(({ count }) => count);
+}
+
 test("each figure on the home page is the total of the list its link opens", async () => {
   await addBill(db, "hr", 1, reserved);
   await addBill(db, "hr", 2, listedOnly);
@@ -86,18 +101,19 @@ test("each figure on the home page is the total of the list its link opens", asy
   await addBill(db, "hconres", 6, { stage: "passed-house", needsDetail: true });
   await addBill(db, "s", 7, { stage: "passed-senate" });
   await addBill(db, "s", 8, { congress: 120, stage: "law" });
+  expect(await checkedFigures(119)).toEqual([7, 2, 2, 1]);
+});
 
-  const { counts } = await homePage(db, 119);
-  const figures = homeFigures(119, counts);
-  expect(figures.map(({ count }) => count)).toEqual([7, 2, 2, 1]);
-  for (const { count, href } of figures) {
-    const { searchParams } = new URL(href, "https://example.test");
-    const stage = (searchParams.get("stage") ?? undefined) as
-      | StageFilter
-      | undefined;
-    const list = { congress: Number(searchParams.get("congress")), stage };
-    expect((await listBills(db, { ...list, page: 1 })).total, href).toBe(count);
-  }
+test("so is each figure of a Congress that has ended", async () => {
+  await addBill(db, "hr", 1, { stage: "died" });
+  await addBill(db, "s", 2, { stage: "died" });
+  // A reserved number that nobody used has no stage, whatever is stored.
+  await addBill(db, "hr", 3, { ...reserved, stage: "died" });
+  await addBill(db, "hr", 4, { stage: "law" });
+  await addBill(db, "hr", 5, { stage: "passed-house", needsDetail: true });
+  await addBill(db, "hr", 6, { congress: 120, stage: "passed-house" });
+  expect(await checkedFigures(119)).toEqual([5, 1, 2]);
+  expect(await checkedFigures(120)).toEqual([1, 0, 1, 0]);
 });
 
 test("the home page lists the bills with the 30 newest actions", async () => {

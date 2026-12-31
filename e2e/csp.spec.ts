@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { expect, test } from "@playwright/test";
+import { securityHeaders } from "../src/lib/security-headers";
 
 // Every kind of page: H.R. 1 has a summary, H.R. 139 has cosponsors too, H.Res. 9005 has a
 // note about members' details, and the members list draws the most party bars.
@@ -83,10 +84,24 @@ test("the browser refuses a script and a style that the policy does not allow", 
   expect(refused).toHaveLength(2);
 });
 
-test("the theme is set before the first paint", async ({ page }) => {
+test("the inline script sets the theme without the site's other scripts", async ({
+  page,
+}) => {
   await page.emulateMedia({ colorScheme: "dark" });
-  // Without its other files the page still has the theme, so it waited for nothing.
   await page.route(/\/_astro\/.*\.js$/, (route) => route.abort());
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+});
+
+test("a HEAD request gets the status and the headers of the page", async ({
+  request,
+}) => {
+  for (const [path, status] of [
+    ["/", 200],
+    ["/nowhere", 404],
+  ] as const) {
+    const response = await request.head(path);
+    expect(response.status(), path).toBe(status);
+    expect(response.headers(), path).toMatchObject(securityHeaders);
+  }
 });

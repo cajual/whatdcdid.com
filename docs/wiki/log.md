@@ -274,3 +274,7 @@ Added `security-headers.md` along with the `Content-Security-Policy` header. It 
 ## [2026-12-31] fix | The methodology page on members whose details are waiting
 
 The page now says that a bill's page also marks such members, that a cosponsor who is not loaded is still counted, and which members a chamber's number leaves out.
+
+## [2026-12-31] fix | What the end of a Congress changes on the home and methodology pages
+
+When a Congress ends, the home page now shows the bills left unfinished in place of the two figures that would fall to zero. The methodology page says which bills keep their stage then, defines each stage by the votes that stand, and gives the exact order of every list. The wiki pages on both explain the choices.
