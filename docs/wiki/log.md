@@ -300,3 +300,7 @@ The page on security headers says which two hosts the policy now allows and why.
 ## [2026-12-31] update | The look of mockup G
 
 The page on the frame now describes the light first view, the font and its licence, type and width that grow with the window, and the pages that are not built yet. The page on design decisions records why the first look was replaced. Conventions says why Biome leaves out the mockups.
+
+## [2026-12-31] fix | What the review of the new frame found
+
+The page on the frame now says that type follows the text size set in the browser, that a page without data has no footer, where the brand colour may be used for text, and in which order the header is focused on a narrow screen.

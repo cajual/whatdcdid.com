@@ -85,8 +85,13 @@ const selectedStages = selected ? stagesOf(selected) : [];
     font-weight: 700;
   }
 
+  .label {
+    text-decoration: underline var(--brand);
+    text-underline-offset: 0.2em;
+  }
+
   a:hover .label {
-    text-decoration: underline;
+    text-decoration-thickness: 2px;
   }
 
   .count {

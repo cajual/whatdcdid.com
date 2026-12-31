@@ -20,8 +20,12 @@
 }
 
 html {
-  /* Type grows with the window, and with it every length in rem, so a wide screen gets a bigger page. */
-  font-size: clamp(16px, 9px + 0.55vw, 23px);
+  /*
+   * Type grows with the window, and with it every length in rem, so a wide screen gets a bigger
+   * page. In rem, so that it also follows the text size set in the browser: 16px to 23px when
+   * that is the usual 16px.
+   */
+  font-size: clamp(1rem, 0.5625rem + 0.55vw, 1.4375rem);
   /* Phones otherwise enlarge some text when turned sideways. */
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
@@ -121,7 +125,9 @@ a:hover {
 /* A link to a page of a list or to another list looks like a button. */
 button,
 .button {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: 2.75rem;
   padding: 0.6rem 0.9rem;
   border: 1px solid var(--rule);
@@ -130,10 +136,14 @@ button,
   color: inherit;
   font: 700 0.85rem / 1.5 var(--head);
   letter-spacing: 0.08em;
-  text-align: center;
   text-decoration: none;
   text-transform: uppercase;
   cursor: pointer;
+}
+
+/* The rule above would otherwise show it. */
+button[hidden] {
+  display: none;
 }
 
 button:hover,

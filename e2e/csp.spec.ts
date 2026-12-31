@@ -16,7 +16,8 @@ for (const theme of ["light", "dark"] as const) {
     await storeThemeChoice(page, theme);
     for (const path of paths) {
       await page.goto(path);
-      // Both scripts ran: the inline one, and the one that shows the button.
+      // The inline script ran in the dark run. In the light one it has nothing to set, so that
+      // it was allowed shows only in the console. The button shows that the other script ran.
       await expect(page.locator("html")).toHaveCSS("color-scheme", theme);
       await expect(
         page.getByRole("button", { name: /^Switch to / }),

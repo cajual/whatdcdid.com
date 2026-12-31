@@ -165,7 +165,7 @@ test("with a filter in force, the figures say that it does not change them", asy
 }) => {
   await page.goto("/members?state=WY");
   await expect(section(page, "Members by party")).toContainText(
-    "The filters below change the list and not these figures.",
+    "The filters change the list and not these figures.",
   );
   await expect(chamberSplit(page, "House").locator(".count")).toHaveText(
     "11 members loaded so far",

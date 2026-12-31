@@ -346,9 +346,16 @@ const stageMeanings: Record<BillStage, string> = {
       column-gap: 2rem;
     }
 
-    p {
-      orphans: 3;
-      widows: 3;
+    p,
+    ul,
+    li {
+      break-inside: avoid;
+    }
+
+    /* A heading, and a sentence that introduces a list, stay with what follows. */
+    h3,
+    p:has(+ ul) {
+      break-after: avoid;
     }
   }
 </style>

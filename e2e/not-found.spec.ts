@@ -25,7 +25,7 @@ for (const path of [
 
     await expect(page.getByRole("banner")).toBeVisible();
     // It shows no data, so it says nothing about when the data was updated.
-    await expect(page.getByRole("contentinfo")).toHaveText("");
+    await expect(page.getByRole("contentinfo")).toHaveCount(0);
     await expect(page.getByText("Astro")).toHaveCount(0);
   });
 }

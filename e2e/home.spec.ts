@@ -243,6 +243,7 @@ function resolvedColors(page: Page) {
     return {
       background: getComputedStyle(document.body).backgroundColor,
       surface: mark("--surface"),
+      chip: mark("--surface2"),
       header: getComputedStyle(find("header")).backgroundColor,
       name: colorOf(find(".name")),
       brand: colorOf(find(".name span")),
@@ -268,7 +269,7 @@ for (const theme of ["light", "dark"] as const) {
   }) => {
     await storeThemeChoice(page, theme);
     await page.goto("/");
-    const { background, surface, header, name, brand, text, parties } =
+    const { background, surface, chip, header, name, brand, text, parties } =
       await resolvedColors(page);
     expect(background).toBe(palettes[theme].background);
     expect(text.body).toBe(palettes[theme].text);
@@ -283,9 +284,14 @@ for (const theme of ["light", "dark"] as const) {
     ];
     expect(new Set(distinct).size).toBe(distinct.length);
 
+    // What each colour may be used for. docs/wiki/page-frame.md says why the brand, green, and
+    // amber are not on every background.
     const pairs = [
       ["name", name, "header", header],
       ["brand", brand, "header", header],
+      ["brand", brand, "card", surface],
+      ["body", text.body, "chip", chip],
+      ["muted", text.muted, "chip", chip],
       ...Object.entries({ ...text, ...parties }).flatMap(([what, color]) => [
         [what, color, "page", background],
         [what, color, "card", surface],

@@ -94,7 +94,7 @@ const listUpdates = memberUpdatesSentence(
         {figures.some(({ total }) => total > 0) && (
           <p class="note under">
             Each bar shows a party's share of the members counted in its chamber.{" "}
-            {(chamber || state) && "The filters below change the list and not these figures."}
+            {(chamber || state) && "The filters change the list and not these figures."}
           </p>
         )}
         {figuresUpdates && <p class="note">{figuresUpdates}</p>}

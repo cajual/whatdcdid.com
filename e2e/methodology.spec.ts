@@ -14,11 +14,11 @@ test("the navigation leads to the methodology page", async ({ page }) => {
   );
 });
 
-test("it shows no data, so its footer gives no time for any", async ({
+test("it shows no data, so it has no footer to give a time", async ({
   page,
 }) => {
   await page.goto("/methodology");
-  await expect(page.getByRole("contentinfo")).not.toContainText("updated");
+  await expect(page.getByRole("contentinfo")).toHaveCount(0);
 });
 
 test("it has a section for stages, which defines every label the site uses", async ({
