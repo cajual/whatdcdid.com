@@ -36,7 +36,7 @@ Requests are fast: over 368 sent one after another, the median took 0.11 seconds
 
 The client does not retry, because the next scheduled run is the retry. It throws a `CongressApiError` that names the status and the path. Its `isTransient` is true for a 429, a 5xx, a timeout, or a lost connection, which may be gone by the next run. It is false for any other status and for a response that does not match its schema, because those need someone to look at them.
 
-The schemas reject a bill type or a chamber they do not know instead of guessing. They also reject a bill with two sponsors, because the table holds one and dropping the other would be wrong. We have not seen such a bill.
+The schemas reject a bill type or a chamber they do not know instead of guessing. The member schemas reject a Bioguide ID with anything but letters and digits, because the ID becomes part of a request's path and of a link. They do not require the usual letter and six digits, which the API does not promise. They also reject a bill with two sponsors, because the table holds one and dropping the other would be wrong. We have not seen such a bill.
 
 ## What the responses do that you might not expect
 
@@ -61,6 +61,13 @@ The schemas reject a bill type or a chamber they do not know instead of guessing
 - Summary text is HTML. It is stored as received, so a page has to sanitize it before showing it.
 
 **Members**
+
+- The list of a Congress includes members who have since left it, without asking for them. Checked on 2026-12-30, by the value of the `currentMember` parameter:
+
+  | List | No parameter | `false` | `true` |
+  | --- | --- | --- | --- |
+  | `/member/congress/119` | 557 | 557 | 537 |
+  | `/member/congress/118` | 554 | 554 | 454 |
 
 - A member's detail has one term for each Congress and chamber, so a member who moved from the House to the Senate within a Congress has two terms for it. Terms give years, not dates.
 - `partyHistory` has one entry for each party, in the order the member joined them in the one party change we recorded (Kyrsten Sinema, `S001191`).

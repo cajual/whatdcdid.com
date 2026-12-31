@@ -67,6 +67,7 @@ test("stores and reads back a member with a term and a party", async () => {
     lastName: "Hern",
     directOrderName: "Kevin Hern",
     currentMember: true,
+    detailFailedAt: null,
   };
   const party = {
     bioguideId: "H001082",
@@ -170,6 +171,7 @@ test("stores a member and a bill from their list fields alone", async () => {
       lastName: null,
       directOrderName: null,
       currentMember: null,
+      detailFailedAt: null,
     },
   ]);
   expect(await db.select().from(bills)).toEqual([

@@ -1,4 +1,5 @@
 import { eq, inArray, sql } from "drizzle-orm";
+import { PostgresError } from "postgres";
 import { CongressApiError, type CongressClient } from "../../congress/client";
 import { congressStarted, coveredCongresses } from "../../congress/congresses";
 import {
@@ -17,9 +18,10 @@ import type { Source, SourceContext, Tx } from "../types";
 // This many temporary failures with no success between them means that the API is down.
 const maxFailuresInARow = 5;
 const maxFailedIds = 10;
-// From this many failures on, a run with more failures than stored details fails. The fault
-// then lies in the API, our schema, or our tables, and a succeeded run would hide it.
-const minFailuresToFailRun = 10;
+// From this many new failures on, a run with more of them than stored details fails. The
+// fault then lies in the API or our schema, and a succeeded run would hide it. A member that
+// failed before is not counted, or ten broken records would fail every run.
+const minNewFailuresToFailRun = 10;
 
 const isCovered = (congress: number) =>
   coveredCongresses.some((covered) => covered === congress);
@@ -77,6 +79,7 @@ async function storeDetail(
       currentMember,
       // The list's date, not the detail's: the next run compares it with the list's.
       detailSyncedUpdateDate: listUpdateDate,
+      detailFailedAt: null,
     })
     .where(eq(membersTable.bioguideId, bioguideId));
 }
@@ -100,18 +103,25 @@ async function fetchLists(
   return [...listed.values()];
 }
 
+type OutdatedMember = MemberListItem & {
+  /** When the detail last failed, or null if it has not failed since it was last stored. */
+  failedAt: Date | null;
+};
+
 /**
- * The listed members whose stored detail is missing or out of date. The newest change comes
- * first, so members whose detail keeps failing cannot hold up a later change.
+ * The listed members whose stored detail is missing or out of date, in the order to fetch
+ * them: the newest change first, then the members that failed before, oldest failure first.
+ * So a member that always fails can hold up only others like it.
  */
 async function findOutdated(
   db: SourceContext["db"],
   listed: MemberListItem[],
-): Promise<MemberListItem[]> {
+): Promise<OutdatedMember[]> {
   const stored = await db
     .select({
       bioguideId: membersTable.bioguideId,
       syncedDate: membersTable.detailSyncedUpdateDate,
+      failedAt: membersTable.detailFailedAt,
     })
     .from(membersTable)
     .where(
@@ -120,16 +130,22 @@ async function findOutdated(
         listed.map(({ bioguideId }) => bioguideId),
       ),
     );
-  const syncedDates = new Map(
-    stored.map(({ bioguideId, syncedDate }) => [bioguideId, syncedDate]),
-  );
-  // Sorting keeps the list's order for members with the same date.
+  const storedById = new Map(stored.map((row) => [row.bioguideId, row]));
   return listed
     .filter(
       ({ bioguideId, listUpdateDate }) =>
-        syncedDates.get(bioguideId) !== listUpdateDate,
+        storedById.get(bioguideId)?.syncedDate !== listUpdateDate,
     )
-    .sort((a, b) => compareText(b.listUpdateDate, a.listUpdateDate));
+    .map((member) => ({
+      ...member,
+      failedAt: storedById.get(member.bioguideId)?.failedAt ?? null,
+    }))
+    .sort(
+      (a, b) =>
+        // Null counts as 0, which puts the members that have not failed first.
+        Number(a.failedAt) - Number(b.failedAt) ||
+        compareText(b.listUpdateDate, a.listUpdateDate),
+    );
 }
 
 function compareText(a: string, b: string): number {
@@ -145,15 +161,30 @@ function failureReason({ status, isTransient }: CongressApiError): string {
   return status === null || isSuccess ? "no response" : String(status);
 }
 
-type FetchedDetail = { member: MemberListItem; detail: MemberDetail };
+/**
+ * The SQLSTATE of an error caused by the values being written: class 22 (a value its column
+ * cannot hold) or 23 (a broken constraint). Null for any other error, such as a missing
+ * column or a lost connection, which is not one record's fault.
+ */
+function badValueCode(error: unknown): string | null {
+  // Drizzle wraps the driver's error and keeps it as the cause.
+  const cause = error instanceof Error ? (error.cause ?? error) : error;
+  if (!(cause instanceof PostgresError)) return null;
+  return /^2[23]/.test(cause.code) ? cause.code : null;
+}
+
+type FetchedDetail = { member: OutdatedMember; detail: MemberDetail };
+
+/** `reason` is stored in the summary, so it never holds an error's text. */
+type Failure = { member: OutdatedMember; reason: string };
 
 /** Fetches details until none are left or a limit stops it, and skips one that fails. */
 async function fetchDetails(
   { congress: client, clock, deadline }: SourceContext,
-  outdated: MemberListItem[],
+  outdated: OutdatedMember[],
 ) {
   const fetched: FetchedDetail[] = [];
-  const failures: string[] = [];
+  const failures: Failure[] = [];
   let failuresInARow = 0;
   // Why details were left for the next run, or null if every one was asked for.
   let stoppedBy: "budget" | "deadline" | "failures" | null = null;
@@ -170,11 +201,15 @@ async function fetchDetails(
     const { bioguideId } = member;
     try {
       const detail = await client.get(`/member/${bioguideId}`, memberDetail);
+      if (detail.bioguideId !== bioguideId) {
+        failures.push({ member, reason: "mismatch" });
+        continue;
+      }
       fetched.push({ member, detail });
       failuresInARow = 0;
     } catch (error) {
       if (!(error instanceof CongressApiError)) throw error;
-      failures.push(`${bioguideId}: ${failureReason(error)}`);
+      failures.push({ member, reason: failureReason(error) });
       // A record that is missing or invalid says nothing about the API, so it neither
       // counts nor starts the count again. Otherwise a few of them could stop every run.
       if (error.isTransient) failuresInARow += 1;
@@ -185,6 +220,22 @@ async function fetchDetails(
     }
   }
   return { fetched, failures, stoppedBy };
+}
+
+async function markFailed(tx: Tx, failures: Failure[], now: Date) {
+  await tx
+    .update(membersTable)
+    .set({ detailFailedAt: now })
+    .where(
+      inArray(
+        membersTable.bioguideId,
+        failures.map(({ member }) => member.bioguideId),
+      ),
+    );
+}
+
+function describeFailure({ member, reason }: Failure): string {
+  return `${member.bioguideId}: ${reason}`;
 }
 
 /** The members of the covered Congresses, with their terms and parties. */
@@ -206,25 +257,30 @@ export const members: Source = {
     for (const { member, detail } of fetched) {
       const { bioguideId, listUpdateDate } = member;
       try {
-        // A nested transaction is a savepoint, so a value Postgres rejects undoes this
-        // member only. A lost connection still fails the run, because it ends the outer
-        // transaction too.
+        // A nested transaction is a savepoint, so this undoes one member only.
         await tx.transaction((savepoint) =>
           storeDetail(savepoint, bioguideId, listUpdateDate, detail),
         );
         storedCount += 1;
-      } catch {
-        failures.push(`${bioguideId}: not stored`);
+      } catch (error) {
+        const code = badValueCode(error);
+        if (code === null) throw error;
+        failures.push({ member, reason: `not stored (${code})` });
       }
     }
+    await markFailed(tx, failures, now);
 
+    const newFailures = failures.filter(
+      ({ member }) => member.failedAt === null,
+    );
     if (
-      failures.length >= minFailuresToFailRun &&
-      failures.length > storedCount
+      newFailures.length >= minNewFailuresToFailRun &&
+      newFailures.length > storedCount
     ) {
-      const examples = failures.slice(0, 3).join(", ");
+      // This rolls back the marks too, so the next run counts the same failures as new.
+      const examples = newFailures.slice(0, 3).map(describeFailure).join(", ");
       throw new Error(
-        `members: ${failures.length} details failed and ${storedCount} were stored (${examples}, ...)`,
+        `members: ${newFailures.length} members failed for the first time and ${storedCount} details were stored (${examples}, ...)`,
       );
     }
 
@@ -232,7 +288,8 @@ export const members: Source = {
       listed: listed.length,
       fetched: storedCount,
       failed: failures.length,
-      failedIds: failures.slice(0, maxFailedIds),
+      newFailures: newFailures.length,
+      failedIds: failures.slice(0, maxFailedIds).map(describeFailure),
       requests: budget - client.remaining,
       stoppedBy,
     };

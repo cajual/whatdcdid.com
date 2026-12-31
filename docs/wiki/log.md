@@ -99,3 +99,7 @@ Changed on the architecture page which failures stop the `members` source: only 
 ## [2026-12-30] update | Members source fails when most details fail
 
 Added to the architecture page that a run of `members` fails when at least ten details fail and they outnumber the ones stored, so that a fault in every record shows as failed runs.
+
+## [2026-12-30] update | Members source remembers failures
+
+Added `detail_failed_at` to the data model page with migration `0003`, and rewrote on the architecture page the order in which `members` fetches details, what it skips, and what fails a run. Recorded on the Congress.gov API page that the member list of a Congress includes former members, and which Bioguide IDs the schemas accept.

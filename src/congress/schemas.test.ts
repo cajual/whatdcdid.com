@@ -43,6 +43,18 @@ test.each([
   expect(schema.parse(fixture(file))).toStrictEqual({ items: [] });
 });
 
+test.each(["A000001?x", "A000001/x", "..", ""])(
+  "the Bioguide ID %j is rejected in the list and in the detail",
+  (bioguideId) => {
+    const list = fixture("member-list.current.limit2.json");
+    list.members[0].bioguideId = bioguideId;
+    expect(memberListPage.safeParse(list).success).toBe(false);
+    const detail = fixture("member.H001082.json");
+    detail.member.bioguideId = bioguideId;
+    expect(memberDetail.safeParse(detail).success).toBe(false);
+  },
+);
+
 test("a member who moved from the House to the Senate has terms in both", () => {
   const member = memberDetail.parse(fixture("member.H001082.json"));
   expect(member).toMatchObject({

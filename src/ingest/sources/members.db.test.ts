@@ -10,6 +10,7 @@ import {
   memberTerms,
 } from "../../db/schema";
 import { type RunDeps, runSource } from "../run";
+import type { SourceContext } from "../types";
 import { members } from "./members";
 
 // test/db/setup.ts has already checked that this is set and names a test database.
@@ -181,6 +182,7 @@ test("a first run stores the listed members with their terms and parties", async
     listed: 2,
     fetched: 2,
     failed: 0,
+    newFailures: 0,
     failedIds: [],
     requests: 4,
     stoppedBy: null,
@@ -200,6 +202,7 @@ test("a first run stores the listed members with their terms and parties", async
     lastName: "Hern",
     directOrderName: "Kevin Hern",
     currentMember: true,
+    detailFailedAt: null,
   });
   // The record's first four terms are in Congresses the site does not cover.
   expect(await termsOf("H001082")).toEqual([
@@ -273,6 +276,7 @@ test("a second run with unchanged update dates requests only the lists", async (
     listed: 2,
     fetched: 0,
     failed: 0,
+    newFailures: 0,
     failedIds: [],
     requests: 2,
     stoppedBy: null,
@@ -318,6 +322,7 @@ test("a member listed under both Congresses is stored and fetched once", async (
     listed: 2,
     fetched: 2,
     failed: 0,
+    newFailures: 0,
     failedIds: [],
     requests: 4,
     stoppedBy: null,
@@ -341,6 +346,7 @@ test("a run that uses up its budget keeps what it fetched, and the next run fetc
     listed: 2,
     fetched: 1,
     failed: 0,
+    newFailures: 0,
     failedIds: [],
     requests: 3,
     stoppedBy: "budget",
@@ -369,6 +375,7 @@ test("a run that reaches the deadline stops fetching details and succeeds", asyn
     listed: 2,
     fetched: 1,
     failed: 0,
+    newFailures: 0,
     failedIds: [],
     requests: 3,
     stoppedBy: "deadline",
@@ -403,6 +410,7 @@ test("a member whose detail fails is skipped, and the next run asks for it again
     listed: 4,
     fetched: 2,
     failed: 2,
+    newFailures: 2,
     failedIds: ["A000001: 404", "A000003: invalid"],
     requests: 6,
     stoppedBy: null,
@@ -411,6 +419,8 @@ test("a member whose detail fails is skipped, and the next run asks for it again
   expect(await latestSummary()).toEqual(summary);
   expect(await storedMembers()).toHaveLength(4);
   expect(await completeIds()).toEqual(["A000002", "A000004"]);
+  const marks = (await storedMembers()).map((member) => member.detailFailedAt);
+  expect(marks).toEqual([during120, null, during120, null]);
   expect(await termsOf("A000001")).toEqual([]);
 
   const second = setUp(manyMembers(4));
@@ -421,7 +431,15 @@ test("a member whose detail fails is skipped, and the next run asks for it again
     "/v3/member/A000001",
     "/v3/member/A000003",
   ]);
+  const stored = await storedMembers();
   expect(await completeIds()).toHaveLength(4);
+  // A stored detail clears the mark.
+  expect(stored.map((member) => member.detailFailedAt)).toEqual([
+    null,
+    null,
+    null,
+    null,
+  ]);
 });
 
 test("a member whose new detail fails keeps the detail stored before", async () => {
@@ -438,6 +456,7 @@ test("a member whose new detail fails keeps the detail stored before", async () 
   expect((await storedMembers())[0]).toEqual({
     ...before,
     listUpdateDate: updateDate,
+    detailFailedAt: during120,
   });
   expect(await termsOf("H001082")).toHaveLength(2);
 });
@@ -535,7 +554,7 @@ test("a run in which most details fail is failed and stores nothing", async () =
     source: "members",
     status: "failed",
     error:
-      "members: 10 details failed and 9 were stored (A000001: invalid, A000002: invalid, A000003: invalid, ...)",
+      "members: 10 members failed for the first time and 9 details were stored (A000001: invalid, A000002: invalid, A000003: invalid, ...)",
   });
   expect(await storedMembers()).toEqual([]);
 });
@@ -550,16 +569,117 @@ test.each([
   expect(await storedMembers()).toHaveLength(bad + good);
 });
 
-test("the newest changes are fetched first, so members that keep failing cannot hold them up", async () => {
+/** A stored member whose detail has not been fetched. */
+async function insertPending(bioguideId: string, detailFailedAt: Date | null) {
+  await db.insert(membersTable).values({
+    bioguideId,
+    invertedOrderName: bioguideId,
+    sourceUrl: `https://bioguide.congress.gov/search/bio/${bioguideId}`,
+    listUpdateDate: "2026-11-01T00:00:00Z",
+    detailFailedAt,
+  });
+}
+
+test("members that failed before come last, oldest failure first, and the rest newest first", async () => {
+  await insertPending("A000001", new Date("2027-01-03T12:00:00Z"));
+  await insertPending("A000002", new Date("2027-01-02T12:00:00Z"));
+  const api = manyMembers(4);
+  const dates = ["2027-01-04", "2027-01-03", "2026-12-01", "2026-12-02"];
+  (api[list119] as List).members.forEach((member, index) => {
+    member.updateDate = `${dates[index]}T00:00:00Z`;
+  });
+  const { deps, requests } = setUp(api);
+  expect(await runSource(deps, members)).toEqual(succeeded);
+  expect(requests.slice(2)).toEqual([
+    "/v3/member/A000004",
+    "/v3/member/A000003",
+    "/v3/member/A000002",
+    "/v3/member/A000001",
+  ]);
+});
+
+test("members that always fail do not keep a new one from being fetched", async () => {
   const down = status(500);
-  const api = manyMembers(5, { 0: down, 1: down, 2: down, 3: down, 4: down });
+  const answers = { 0: down, 1: down, 2: down, 3: down, 4: down };
+  await runSource(setUp(manyMembers(5, answers)).deps, members);
+
+  // The sixth member is the oldest change, so only its clean record puts it first.
+  const api = manyMembers(6, answers);
+  const added = (api[list119] as List).members.at(-1);
+  if (added) added.updateDate = "2026-11-01T00:00:00Z";
+  expect(await runSource(setUp(api).deps, members)).toEqual(succeeded);
+  expect(await completeIds()).toEqual(["A000006"]);
+  expect(await latestSummary()).toMatchObject({
+    failed: 5,
+    newFailures: 0,
+    stoppedBy: "failures",
+  });
+});
+
+test("ten members that failed before do not fail a run", async () => {
+  const api = invalidThenGood(10, 10);
   await runSource(setUp(api).deps, members);
 
-  const list = api[list119] as List;
-  list.members.push(...recordedList().members);
-  const { deps } = setUp(api);
-  expect(await runSource(deps, members)).toEqual(succeeded);
-  expect(await completeIds()).toEqual(["H001082", "T000493"]);
+  const listed = (api[list119] as List).members;
+  for (const member of listed) member.name = "New, Name";
+  expect(await runSource(setUp(api).deps, members)).toEqual(succeeded);
+  expect(await latestSummary()).toMatchObject({
+    fetched: 0,
+    failed: 10,
+    newFailures: 0,
+  });
+  const names = (await storedMembers()).map((m) => m.invertedOrderName);
+  expect(names).toEqual(Array(20).fill("New, Name"));
+});
+
+test("a detail for another member is skipped", async () => {
+  const api = recordedApi();
+  api[tedford] = api[hern];
+  expect(await runSource(setUp(api).deps, members)).toEqual(succeeded);
+  expect(await completeIds()).toEqual(["H001082"]);
+  expect(await termsOf("T000493")).toEqual([]);
+  expect(await latestSummary()).toMatchObject({
+    failedIds: ["T000493: mismatch"],
+  });
+});
+
+test("an unsafe ID in a list fails the run before any detail is requested", async () => {
+  const api = recordedApi();
+  for (const member of api[list119].members) {
+    if (member.bioguideId === "T000493") member.bioguideId = "A000001?x";
+  }
+  const { deps, requests } = setUp(api);
+  expect((await runSource(deps, members)).status).toBe("failed");
+  expect(requests).toEqual([list119]);
+  expect(await storedMembers()).toEqual([]);
+});
+
+test("a database error that no bad value explains fails the run", async () => {
+  const { deps } = setUp(recordedApi());
+  const undo = new Error("undo the rename");
+  let outcome: unknown;
+  await db
+    .transaction(async (tx) => {
+      // Without this table no member can be stored.
+      await tx.execute("alter table member_parties rename to renamed_parties");
+      const ctx: SourceContext = {
+        db,
+        tx,
+        now: during120,
+        since: null,
+        fetch: deps.fetch,
+        congress: deps.createCongressClient(10),
+        clock: deps.clock,
+        deadline,
+      };
+      outcome = await members.run(ctx).catch((error: unknown) => error);
+      // Always thrown, so the rename is never committed, whatever the source did.
+      throw undo;
+    })
+    .catch((error: unknown) => {
+      if (error !== undo) throw error;
+    });
+  expect(outcome).toMatchObject({ cause: { code: "42P01" } });
 });
 
 test("no table is locked while a request is in flight", async () => {
@@ -623,7 +743,8 @@ test("a detail that Postgres rejects is skipped, and the other members are store
     listed: 2,
     fetched: 1,
     failed: 1,
-    failedIds: ["H001082: not stored"],
+    newFailures: 1,
+    failedIds: ["H001082: not stored (22021)"],
     requests: 4,
     stoppedBy: null,
   });
@@ -635,6 +756,22 @@ test("a detail that Postgres rejects is skipped, and the other members are store
     [updateDate, updateDate],
   ]);
   expect(await termsOf("H001082")).toEqual(termsBefore);
+});
+
+test("a number too large for its column is reported by its code", async () => {
+  const api = recordedApi();
+  api[tedford].member.partyHistory = [
+    {
+      partyAbbreviation: "R",
+      partyName: "Republican",
+      startYear: 3_000_000_000,
+    },
+  ];
+  expect(await runSource(setUp(api).deps, members)).toEqual(succeeded);
+  expect(await latestSummary()).toMatchObject({
+    fetched: 1,
+    failedIds: ["T000493: not stored (22003)"],
+  });
 });
 
 test("a list that Postgres rejects fails the run and stores no member", async () => {
@@ -672,6 +809,7 @@ test("a run in which every list is empty succeeds", async () => {
     listed: 0,
     fetched: 0,
     failed: 0,
+    newFailures: 0,
     failedIds: [],
     requests: 2,
     stoppedBy: null,

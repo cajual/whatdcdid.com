@@ -97,6 +97,8 @@ export const members = pgTable("members", {
   lastName: text("last_name"),
   directOrderName: text("direct_order_name"),
   currentMember: boolean("current_member"),
+  // When the latest attempt to fetch or store the detail failed. Null after a success.
+  detailFailedAt: timestamp("detail_failed_at", { withTimezone: true }),
 });
 
 export const memberTerms = pgTable(

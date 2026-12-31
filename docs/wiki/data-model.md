@@ -23,6 +23,8 @@ The tables that hang off a member or a bill have no rows for it until then.
 
 For a member, `detail_synced_update_date` is the `list_update_date` that was current when the detail was last fetched. The detail is fetched again whenever the two differ. If the detail cannot be fetched, is not valid, or is rejected by Postgres, the member is skipped: the list fields are updated, the detail columns, terms, and parties stay as they were, and the next run tries again.
 
+`detail_failed_at` is the start time of the latest run in which that happened, and storing a detail sets it back to null. A member that has it is asked for after every member that does not, as [Architecture](architecture.md#limits-on-a-run) explains. The columns from an earlier detail are still there, so a page can show them, but they may be out of date.
+
 Only members in the current run's lists are fetched. A member who is no longer in any list keeps the stored row, and if the detail was still waiting to be fetched, it never is, so the empty columns stay empty. We accept that because such a member's detail may no longer exist, and every run would ask for it and fail to get it.
 
 That comparison would miss changes to bills, because a bill can change twice in a day and the list shows the same date both times. Bills use two columns instead:
