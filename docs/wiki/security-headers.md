@@ -22,7 +22,7 @@ Ryan asked on 2026-12-31 to allow Cloudflare Web Analytics. Cloudflare adds its 
 
 By default Astro writes small stylesheets and scripts into the page. `astro.config.ts` turns both off, with `inlineStylesheets: "never"` and `assetsInlineLimit: 0`. The cost is a few more small requests on a first visit.
 
-A `style` attribute is refused too. Draw a bar as an SVG `rect` with a `width` attribute, as `PartySplit` and `StageChart` do, and choose a colour with a class. A script may still set a style through `element.style`. `e2e/csp.spec.ts` visits every kind of page in both themes and fails on any message in the browser's console, so add a new kind of page to its list.
+A `style` attribute is refused too. Draw a bar as an SVG `rect` with a `width` attribute, as `PartySplit` and `StageChart` do, and choose a colour with a class. A script may still set a style through `element.style`. `e2e/csp.spec.ts` visits every kind of page in both themes and fails on any message in the browser's console, so add a new kind of page to the list in `e2e/pages.ts`.
 
 ## Why not Astro's own support
 

@@ -102,7 +102,7 @@ A page names exactly the sources whose data it shows. One source too many makes 
 | Members list | `members` |
 | Bill | `bills`, and `members` for the sponsor and the cosponsors |
 | Member | `members`, and `bills` for the bills sponsored and cosponsored |
-| Methodology, 404 | none, because they show no data |
+| Methodology, President, Courts, Agencies, 404 | none, because they show no data |
 
 ## When a page cannot be rendered
 

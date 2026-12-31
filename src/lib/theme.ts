@@ -6,13 +6,9 @@ function isTheme(value: string | null): value is Theme {
   return value === "light" || value === "dark";
 }
 
-/** The reader's saved choice if there is a valid one, otherwise the system's preference. */
-export function resolveTheme(
-  stored: string | null,
-  systemPrefersDark: boolean,
-): Theme {
-  if (isTheme(stored)) return stored;
-  return systemPrefersDark ? "dark" : "light";
+/** Light unless the reader chose dark earlier. What the system asks for does not count. */
+export function resolveTheme(stored: string | null): Theme {
+  return stored === "dark" ? "dark" : "light";
 }
 
 export function nextTheme(current: Theme): Theme {
@@ -44,18 +40,16 @@ export function storeTheme(
 }
 
 /**
- * The script that sets the theme before the first paint. It must be inline, because importing a
- * module would delay the paint, so it repeats readStoredTheme and resolveTheme as text. The
- * tests check that it gives the same answers as they do.
+ * The script that sets a stored dark theme before the first paint. It must be inline, because
+ * importing a module would delay the paint, so it repeats readStoredTheme and resolveTheme as
+ * text. The tests check that it gives the same answers as they do.
  */
 export function themeBootScript(): string {
   return `(() => {
-  let stored = null;
   try {
-    stored = window.localStorage.getItem(${JSON.stringify(THEME_STORAGE_KEY)});
+    if (window.localStorage.getItem(${JSON.stringify(THEME_STORAGE_KEY)}) === "dark") {
+      document.documentElement.dataset.theme = "dark";
+    }
   } catch {}
-  const system = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-  document.documentElement.dataset.theme =
-    stored === "light" || stored === "dark" ? stored : system;
 })();`;
 }

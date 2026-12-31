@@ -42,8 +42,9 @@ TypeScript stays on version 6 because `@astrojs/check` 0.9.12, which does the ty
 
 ## Biome
 
-Three settings in `biome.json` need a reason, which JSON has no room for:
+Four settings in `biome.json` need a reason, which JSON has no room for:
 
 - The unused-import and unused-variable rules are off for `.astro` files. Biome reads only the JavaScript and TypeScript in the file, not the markup, so it reports an import that only the markup uses as unused. `astro check` reads the whole file and still fails on code that is unused.
 - Markdown is excluded. Biome would pad every table to equal column widths, so changing one cell could change every row in the diff.
+- `docs/superpowers` is excluded with `!!`, because the mockups there are kept as Ryan approved them and break the lint rules for pages.
 - `.claude/worktrees` and `.superpowers`, which hold agents' local working files, are excluded with `!!`, which keeps Biome from scanning them at all. Each git worktree under `.claude/worktrees` has its own `biome.json`, and Biome stops with an error when it finds a second root configuration inside the project.

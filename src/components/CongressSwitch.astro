@@ -16,6 +16,7 @@ const congresses = startedCongresses(now);
         {congresses.map((congress) => (
           <li>
             <a
+              class="button"
               href={congressQuery(Astro.url.searchParams, congress)}
               aria-current={congress === current ? "page" : undefined}
             >
@@ -35,20 +36,5 @@ const congresses = startedCongresses(now);
     gap: var(--space-2);
     padding: 0;
     list-style: none;
-    font: var(--text-sm) / 1.5 var(--font-sans);
-  }
-
-  a {
-    display: block;
-    padding: var(--space-2) var(--space-3);
-    border: 1px solid var(--rule);
-  }
-
-  a[aria-current] {
-    border-color: var(--fg);
-    background: var(--fg);
-    color: var(--bg);
-    font-weight: 600;
-    text-decoration: none;
   }
 </style>

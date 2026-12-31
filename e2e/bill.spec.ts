@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { storeThemeChoice } from "./pages";
 
 const recordedTwice =
   "Congress.gov often lists the same event more than once, and every entry is shown as recorded.";
@@ -431,11 +432,11 @@ for (const theme of ["light", "dark"] as const) {
   test(`every seeded bill's page is well formed in the ${theme} theme`, async ({
     page,
   }) => {
-    await page.emulateMedia({ colorScheme: theme });
+    await storeThemeChoice(page, theme);
     await page.setViewportSize({ width: 320, height: 800 });
     for (const path of seededPaths) {
       await page.goto(`/bills/119/${path}`);
-      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      await expect(page.locator("html")).toHaveCSS("color-scheme", theme);
       await page.locator("details").evaluateAll((all) => {
         for (const details of all) details.setAttribute("open", "");
       });

@@ -26,4 +26,4 @@ The labels of the stages come from `stageLabel`, and TypeScript fails if a stage
 
 ## Links to it
 
-The page is in the navigation. A bill's "No stage determined" links to `#no-stage`, the cosponsors to `#cosponsors`, and the figures on the home page to `#counts`. A browser test fails if one of these links leads to no section.
+The page is in the navigation as "How this works". A bill's "No stage determined" links to `#no-stage`, the cosponsors to `#cosponsors`, and the figures on the home page to `#counts`. A browser test fails if one of these links leads to no section.

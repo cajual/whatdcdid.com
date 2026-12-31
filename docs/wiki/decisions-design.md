@@ -1,6 +1,6 @@
 # Decisions: visual design
 
-The spec asked for a mockup round with Ryan before any page was built. It happened on 2026-12-30.
+The spec asked for a mockup round with Ryan before any page was built. It happened on 2026-12-30, and the site was built in direction D. On 2026-12-31 Ryan rejected that look and approved another, mockup G, which the last section describes. The requirements under "What Ryan chose" still hold; the colours do not.
 
 ## What was shown
 
@@ -24,10 +24,14 @@ Three requirements came with the choice:
 - **Diagrams and short summaries**, so a lay reader can take in what happened quickly. He described the aim as full transparency in the simplest format.
 - **Plain prose.** He said all the prose needed a second look, except text copied from a source. The pages therefore write sentences only from fixed templates and stored fields, and show a source's text as the source wrote it. `docs/writing-guide.md` governs the rest.
 
-## Colours
+## Colours of direction D
 
-Light: background `#ffffff`, text `#111111`, muted `#555555`, rules `#cfcfcf`. Dark: background `#141414`, text `#f2f2f2`, muted `#b0b0b0`, rules `#444444`. Party colours follow convention and are never the only cue.
+Replaced by those of mockup G. Light: background `#ffffff`, text `#111111`, muted `#555555`, rules `#cfcfcf`. Dark: background `#141414`, text `#f2f2f2`, muted `#b0b0b0`, rules `#444444`. Party colours follow convention and are never the only cue.
 
 ## Not decided here
 
 Board E belongs to the votes plan. Ryan has not commented on it yet.
+
+## Mockup G
+
+Ryan's objections to the first look were that it was "way too stark/contrasting", that text ran in a narrow column with everything stacked, and that full-width bands of colour are "NOT good". He asked for a light theme by default and a dark one in grey and black, "not blue". Of [mockup G](../superpowers/specs/2026-12-31-home-mockup-g.html) he said "this new design is much better". It has a warm off-white page with white cards, a narrow bold typeface for headings, type that grows with the window, and sections side by side. How the site applies it is in [Page frame and design tokens](page-frame.md).

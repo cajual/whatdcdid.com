@@ -295,3 +295,8 @@ Text blocks no longer set their own narrower widths, so paragraphs, lists, and r
 ## [2026-12-31] update | The policy allows Cloudflare Web Analytics
 
 The page on security headers says which two hosts the policy now allows and why.
+||||||| parent of 9473c6c (feat: give the site the look of mockup G)
+
+## [2026-12-31] update | The look of mockup G
+
+The page on the frame now describes the light first view, the font and its licence, type and width that grow with the window, and the pages that are not built yet. The page on design decisions records why the first look was replaced. Conventions says why Biome leaves out the mockups.

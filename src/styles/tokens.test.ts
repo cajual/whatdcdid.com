@@ -6,6 +6,8 @@ const css = readFileSync(
   "utf8",
 ).replace(/\/\*[\s\S]*?\*\//g, "");
 
+const base = readFileSync(new URL("./base.css", import.meta.url), "utf8");
+
 /** The declarations of the one rule with this selector. */
 function declarations(selector: string): Map<string, string> {
   const [, body, ...others] = css.split(`${selector} {`);
@@ -32,6 +34,6 @@ test("the dark theme sets every colour the light theme sets, and nothing else", 
   ]);
 });
 
-test("the dark theme is the same with and without scripts", () => {
-  expect(declarations(":root:not([data-theme])")).toEqual(dark);
+test("no style asks for the system's theme", () => {
+  expect(css + base).not.toContain("prefers-color-scheme");
 });

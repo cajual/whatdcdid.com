@@ -5,7 +5,7 @@ test("the navigation leads to the methodology page", async ({ page }) => {
   await page.goto("/");
   await page
     .getByRole("navigation")
-    .getByRole("link", { name: "Methodology" })
+    .getByRole("link", { name: "How this works" })
     .click();
   await expect(page).toHaveURL("/methodology");
   await expect(page).toHaveTitle("Methodology | What DC Did");

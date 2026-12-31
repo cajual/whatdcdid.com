@@ -123,7 +123,7 @@ test("each row leads to its bill's page", async ({ page }) => {
   await expect(page).toHaveURL("/bills/119/hr/139");
   await expect(
     page.getByRole("navigation", { name: "Main" }).getByRole("link", {
-      name: "Bills",
+      name: "Congress",
     }),
   ).toHaveAttribute("aria-current", "true");
 });

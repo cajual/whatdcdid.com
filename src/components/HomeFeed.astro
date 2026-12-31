@@ -40,7 +40,7 @@ const updates = updateWaitingSentence(undefined, counts);
         <ul class="figures" role="list" aria-label="Figures">
           {homeFigures(congress, counts).map(({ label, count, href }) => (
             <li>
-              <a href={href}>
+              <a class="card" href={href}>
                 <span class="count">{formatCount(count)}</span>{" "}
                 <span class="label">{label}</span>
               </a>
@@ -109,41 +109,36 @@ const updates = updateWaitingSentence(undefined, counts);
   .note {
     margin-bottom: var(--space-2);
     color: var(--muted);
-    font: var(--text-sm) / 1.5 var(--font-sans);
+    font: var(--text-sm) / 1.5 var(--sans);
   }
 
   .figures {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0 var(--space-4);
+    gap: var(--space-3);
     padding: 0;
-    border-bottom: 1px solid var(--rule);
     list-style: none;
-  }
-
-  .figures li {
-    border-top: 1px solid var(--rule);
   }
 
   .figures a {
     display: block;
     height: 100%;
-    padding-block: var(--space-3);
     text-decoration: none;
+  }
+
+  .figures a:hover {
+    border-color: var(--ink);
   }
 
   .count {
     display: block;
-    font-size: var(--text-2xl);
-    font-weight: 700;
-    line-height: 1.15;
+    font: 700 var(--text-2xl) / 1.15 var(--head);
     font-variant-numeric: tabular-nums;
   }
 
   .label {
-    font: var(--text-sm) / 1.4 var(--font-sans);
-    text-decoration: underline;
-    text-underline-offset: 0.15em;
+    color: var(--muted);
+    font-size: var(--text-sm);
   }
 
   .actions {
@@ -159,13 +154,13 @@ const updates = updateWaitingSentence(undefined, counts);
   }
 
   .bill a {
-    font-weight: 700;
+    font: 700 1.2rem / 1.25 var(--head);
   }
 
   time {
     display: block;
     color: var(--muted);
-    font: var(--text-sm) / 1.5 var(--font-sans);
+    font: var(--text-sm) / 1.5 var(--sans);
   }
 
   .action {
@@ -175,7 +170,7 @@ const updates = updateWaitingSentence(undefined, counts);
   cite {
     display: block;
     color: var(--muted);
-    font: var(--text-sm) / 1.5 var(--font-sans);
+    font: var(--text-sm) / 1.5 var(--sans);
   }
 
   .action p {

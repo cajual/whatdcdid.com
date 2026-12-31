@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { dataUpdatedAt } from "./fixtures";
+import { storeThemeChoice } from "./pages";
 
 const figures = (page: Page) =>
   page.getByRole("list", { name: "Figures" }).getByRole("listitem");
@@ -140,8 +141,7 @@ test("the theme button switches the theme, and the choice survives a reload", as
 }) => {
   await page.goto("/");
   const root = page.locator("html");
-  // The browser asks for a light theme, as playwright.config.ts tells it to.
-  await expect(root).toHaveAttribute("data-theme", "light");
+  await expect(root).toHaveCSS("color-scheme", "light");
 
   await page.getByRole("button", { name: "Switch to dark theme" }).click();
   await expect(root).toHaveAttribute("data-theme", "dark");
@@ -202,11 +202,11 @@ test("the navigation marks the page being shown", async ({ page }) => {
 });
 
 const palettes = {
-  light: { background: "rgb(255, 255, 255)", text: "rgb(17, 17, 17)" },
-  dark: { background: "rgb(20, 20, 20)", text: "rgb(242, 242, 242)" },
+  light: { background: "rgb(245, 244, 239)", text: "rgb(23, 24, 26)" },
+  dark: { background: "rgb(20, 21, 23)", text: "rgb(243, 241, 234)" },
 };
 
-/** WCAG 2 contrast between two colours as getComputedStyle gives them, such as "rgb(17, 17, 17)". */
+/** WCAG 2 contrast between two colours as getComputedStyle gives them, such as "rgb(23, 24, 26)". */
 function contrast(first: string, second: string): number {
   const luminance = (color: string) => {
     const channels = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(color)?.slice(1);
@@ -225,7 +225,7 @@ function contrast(first: string, second: string): number {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-/** The colours the page resolves. The home page shows no party, so the test adds a mark for each. */
+/** The colours the page resolves. The home page does not use every token, so the test adds a mark for each. */
 function resolvedColors(page: Page) {
   return page.evaluate(() => {
     const colorOf = (element: Element) => getComputedStyle(element).color;
@@ -242,15 +242,21 @@ function resolvedColors(page: Page) {
     };
     return {
       background: getComputedStyle(document.body).backgroundColor,
+      surface: mark("--surface"),
+      header: getComputedStyle(find("header")).backgroundColor,
+      name: colorOf(find(".name")),
+      brand: colorOf(find(".name span")),
       text: {
         heading: colorOf(find("h1")),
         body: colorOf(find("main")),
         muted: colorOf(find("footer p")),
+        law: mark("--law"),
+        half: mark("--half"),
       },
       parties: {
-        democratic: mark("--party-d"),
-        republican: mark("--party-r"),
-        other: mark("--party-other"),
+        democratic: mark("--dem"),
+        republican: mark("--rep"),
+        other: mark("--ind"),
       },
     };
   });
@@ -260,49 +266,38 @@ for (const theme of ["light", "dark"] as const) {
   test(`text and party marks meet AA contrast in the ${theme} theme`, async ({
     page,
   }) => {
-    await page.emulateMedia({ colorScheme: theme });
+    await storeThemeChoice(page, theme);
     await page.goto("/");
-    const { background, text, parties } = await resolvedColors(page);
+    const { background, surface, header, name, brand, text, parties } =
+      await resolvedColors(page);
     expect(background).toBe(palettes[theme].background);
     expect(text.body).toBe(palettes[theme].text);
     // A missing token would leave its element with the text colour, which passes on contrast.
-    const distinct = [text.body, text.muted, ...Object.values(parties)];
+    const { heading, ...others } = text;
+    expect(heading).toBe(text.body);
+    const distinct = [
+      ...Object.values(others),
+      ...Object.values(parties),
+      background,
+      surface,
+    ];
     expect(new Set(distinct).size).toBe(distinct.length);
 
-    for (const [name, color] of Object.entries({ ...text, ...parties })) {
-      const ratio = contrast(color, background);
+    const pairs = [
+      ["name", name, "header", header],
+      ["brand", brand, "header", header],
+      ...Object.entries({ ...text, ...parties }).flatMap(([what, color]) => [
+        [what, color, "page", background],
+        [what, color, "card", surface],
+      ]),
+    ] as [string, string, string, string][];
+    for (const [what, color, where, behind] of pairs) {
+      const ratio = contrast(color, behind);
       test.info().annotations.push({
-        type: `${theme} ${name}`,
+        type: `${theme} ${what} on the ${where}`,
         description: `${color} ${ratio.toFixed(2)}`,
       });
-      expect(ratio, `${name} ${color}`).toBeGreaterThanOrEqual(4.5);
+      expect(ratio, `${what} ${color} on ${where}`).toBeGreaterThanOrEqual(4.5);
     }
   });
-
-  test(`without scripts the page follows the system's ${theme} theme`, async ({
-    browser,
-  }) => {
-    const context = await browser.newContext({
-      javaScriptEnabled: false,
-      colorScheme: theme,
-    });
-    const page = await context.newPage();
-    await page.goto("/");
-    await expect(page.locator("html")).not.toHaveAttribute("data-theme");
-    await expect(page.locator("body")).toHaveCSS(
-      "background-color",
-      palettes[theme].background,
-    );
-    await context.close();
-  });
 }
-
-test("a stored choice wins over the system's theme", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Switch to dark theme" }).click();
-  await page.reload();
-  await expect(page.locator("body")).toHaveCSS(
-    "background-color",
-    palettes.dark.background,
-  );
-});

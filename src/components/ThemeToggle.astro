@@ -25,7 +25,9 @@
 
   if (button) {
     const nameButton = () => {
-      button.textContent = `Switch to ${nextTheme(currentTheme())} theme`;
+      const next = nextTheme(currentTheme());
+      button.textContent = `${next} theme`;
+      button.setAttribute("aria-label", `Switch to ${next} theme`);
     };
 
     button.addEventListener("click", () => {

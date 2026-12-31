@@ -15,7 +15,7 @@ const { page, pages, hrefOf } = Astro.props;
   pages > 1 && (
     <nav aria-label="Pages">
       {page > 1 && (
-        <a rel="prev" href={hrefOf(page - 1)}>
+        <a class="button" rel="prev" href={hrefOf(page - 1)}>
           Previous page
         </a>
       )}
@@ -23,7 +23,7 @@ const { page, pages, hrefOf } = Astro.props;
         Page {formatCount(page)} of {formatCount(pages)}
       </span>
       {page < pages && (
-        <a rel="next" href={hrefOf(page + 1)}>
+        <a class="button" rel="next" href={hrefOf(page + 1)}>
           Next page
         </a>
       )}
@@ -38,15 +38,6 @@ const { page, pages, hrefOf } = Astro.props;
     gap: var(--space-2) var(--space-3);
     align-items: center;
     margin-top: var(--space-4);
-    font: var(--text-sm) / 1.5 var(--font-sans);
-  }
-
-  a {
-    padding: var(--space-2) var(--space-3);
-    border: 1px solid var(--rule);
-  }
-
-  a:hover {
-    border-color: var(--fg);
+    font: var(--text-sm) / 1.5 var(--sans);
   }
 </style>

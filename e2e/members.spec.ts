@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { storeThemeChoice } from "./pages";
 
 // The seed has 14 members with a term in the 119th Congress: 11 Representatives who serve
 // now, one who left (Test Former), Kevin Hern, who moved to the Senate, and Test Senator. A
@@ -437,7 +438,7 @@ for (const theme of ["light", "dark"] as const) {
   test(`the members' pages are well formed at 320 pixels in the ${theme} theme`, async ({
     page,
   }) => {
-    await page.emulateMedia({ colorScheme: theme });
+    await storeThemeChoice(page, theme);
     await page.setViewportSize({ width: 320, height: 800 });
     for (const path of [
       "/members",

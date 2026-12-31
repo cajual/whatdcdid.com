@@ -1,33 +1,48 @@
 /*
- * The inline script in Base.astro sets data-theme before the first paint, from the reader's
- * choice or else the system's preference. Without scripts there is no attribute, and the media
- * query follows the system. The dark values therefore stand here twice; tokens.test.ts checks
- * that both copies are the same and match the light theme's list.
+ * The light theme is the default, whatever the reader's system asks for. The inline script in
+ * Base.astro sets data-theme="dark" before the first paint when the reader chose it earlier.
  */
 :root {
   color-scheme: light;
-  --bg: #ffffff;
-  --fg: #111111;
-  --muted: #555555;
-  --rule: #cfcfcf;
+  --bg: #f5f4ef;
+  --surface: #ffffff;
+  --surface2: #eceae3;
+  --rule: #dcdad1;
+  --ink: #17181a;
+  --muted: #5b5a55;
+
+  /* Green for what became law, amber for what passed one chamber. */
+  --law: #15803d;
+  --half: #b45309;
+  /* A mark that stands for nothing, such as a day without an action. */
+  --dot: #cfccc2;
+
+  --bar: #ffffff;
+  --bar-ink: #17181a;
+  --brand: #a26b1b;
+  --field: #f5f4ef;
 
   /* Never the only cue: a mark in one of these also carries a letter or a label. */
-  --party-d: #1f5fae;
-  --party-r: #b8322a;
-  --party-other: #666666;
+  --dem: #1f5fae;
+  --rep: #b8322a;
+  --ind: #666666;
 
-  /* System fonts only. The serif is for headings and text, the sans for labels and figures. */
-  --font-serif:
-    Charter, "Bitstream Charter", "Sitka Text", Cambria, "Noto Serif", Georgia,
-    serif;
-  --font-sans: system-ui, sans-serif;
+  /* The parts of the site besides Congress. Those with a second t are for text. */
+  --t1: #0f766e;
+  --t2: #6d28d9;
+  --t3: #c2410c;
+  --t1t: #0f766e;
+  --t2t: #6d28d9;
 
-  --text-xs: 0.8125rem;
-  --text-sm: 0.9375rem;
-  --text-base: 1.125rem;
-  --text-lg: 1.25rem;
-  --text-xl: 1.875rem;
-  --text-2xl: clamp(2rem, 1.5rem + 2vw, 2.75rem);
+  --head: "Archivo Narrow", "Arial Narrow", system-ui, sans-serif;
+  --sans: system-ui, sans-serif;
+
+  --text-xs: 0.8rem;
+  --text-sm: 0.9rem;
+  --text-base: 1rem;
+  --text-lg: 1.2rem;
+  --text-xl: 1.9rem;
+  --text-2xl: clamp(2.1rem, 1.2rem + 2vw, 3.2rem);
 
   --space-1: 0.25rem;
   --space-2: 0.5rem;
@@ -36,30 +51,34 @@
   --space-5: 2.5rem;
   --space-6: 4rem;
 
-  /* The width of the column on every page, without the gutters. Each block fills it, so text and rules line up. */
-  --page-width: 64rem;
-}
+  --radius: 10px;
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) {
-    color-scheme: dark;
-    --bg: #141414;
-    --fg: #f2f2f2;
-    --muted: #b0b0b0;
-    --rule: #444444;
-    --party-d: #7fb2f5;
-    --party-r: #f59a92;
-    --party-other: #a0a0a0;
-  }
+  /* The widest a page gets, with its gutters. It grows with the root font size in base.css. */
+  --page-width: 100rem;
+  --gutter: clamp(1rem, 3vw, 2.5rem);
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #141414;
-  --fg: #f2f2f2;
-  --muted: #b0b0b0;
-  --rule: #444444;
-  --party-d: #7fb2f5;
-  --party-r: #f59a92;
-  --party-other: #a0a0a0;
+  --bg: #141517;
+  --surface: #1e2023;
+  --surface2: #26292d;
+  --rule: #383c42;
+  --ink: #f3f1ea;
+  --muted: #b0aea6;
+  --law: #4ade80;
+  --half: #fbbf24;
+  --dot: #474b52;
+  --bar: #1e2023;
+  --bar-ink: #f3f1ea;
+  --brand: #f2b632;
+  --field: #141517;
+  --dem: #6ea8f7;
+  --rep: #f2857b;
+  --ind: #a3a3a3;
+  --t1: #0f766e;
+  --t2: #6d28d9;
+  --t3: #c2410c;
+  --t1t: #5eead4;
+  --t2t: #c4b5fd;
 }
