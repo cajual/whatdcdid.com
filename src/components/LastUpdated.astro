@@ -1,7 +1,7 @@
 ---
-type Props = { at: Date | null };
+type Props = { at: Date | null; sources: string[] };
 
-const { at } = Astro.props;
+const { at, sources } = Astro.props;
 
 const format = new Intl.DateTimeFormat("en-US", {
   dateStyle: "long",
@@ -19,3 +19,12 @@ const format = new Intl.DateTimeFormat("en-US", {
     <p>No data loaded yet</p>
   )
 }
+{sources.length > 0 && <p>{sources.length > 1 ? "Sources" : "Source"}: {sources.join(", ")}</p>}
+
+<style>
+  p {
+    margin-bottom: var(--space-1);
+    color: var(--muted);
+    font: var(--text-xs) / 1.5 var(--font-sans);
+  }
+</style>

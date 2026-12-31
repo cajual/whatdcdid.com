@@ -8,6 +8,6 @@ import { SITE_NAME } from "../lib/site";
 const updated = await lastUpdated(db, ["heartbeat"]);
 ---
 
-<Base title={SITE_NAME} lastUpdated={updated}>
+<Base title={SITE_NAME} lastUpdated={updated} sources={[]}>
   <h1>{SITE_NAME}</h1>
 </Base>
