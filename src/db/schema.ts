@@ -306,6 +306,10 @@ export const votes = pgTable(
     // Null when the result is neither, as for a quorum call.
     outcome: text({ enum: voteOutcomes }),
     requirement: text(),
+    // Who broke a tie and how, in the source's words, such as the vice president in the
+    // Senate. That vote is not among the positions or the totals.
+    tieBreakerBy: text("tie_breaker_by"),
+    tieBreakerCast: text("tie_breaker_cast"),
     // The bill voted on, if the source names one. Not a foreign key: a vote can name a bill
     // that is not stored.
     billCongress: integer("bill_congress"),

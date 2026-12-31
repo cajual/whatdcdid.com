@@ -71,6 +71,13 @@
       "when": 1798740343547,
       "tag": "0009_vote_elections",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798742441848,
+      "tag": "0010_vote_tie_breaker",
+      "breakpoints": true
     }
   ]
 }
