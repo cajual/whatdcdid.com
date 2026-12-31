@@ -1,10 +1,45 @@
 ---
-import NotBuilt from "../components/NotBuilt.astro";
+import PresidentListing from "../components/PresidentListing.astro";
+import Sources from "../components/Sources.astro";
+import { db } from "../db/instance";
+import { TERM_START } from "../federal-register/schemas";
 import Base from "../layouts/Base.astro";
-import { notBuilt } from "../lib/not-built";
+import { congressFromParam } from "../lib/congress-param";
+import { formatDate } from "../lib/format";
+import { now } from "../lib/now";
+import { parsePresidentParams } from "../lib/president";
 import { SITE_NAME } from "../lib/site";
+import { voteSources } from "../lib/votes";
+import { presidentPage } from "../queries/president";
+
+// What counts, and where the sentences on the kinds come from, is in docs/wiki/president-page.md.
+
+const time = now();
+const { searchParams } = Astro.url;
+const congress = congressFromParam(searchParams.get("congress"), time);
+const { kind, page } = parsePresidentParams(searchParams);
+const { updated, sources, ...listing } = await presidentPage(db, {
+  kind,
+  page,
+  congress,
+});
 ---
 
-<Base title={`President | ${SITE_NAME}`} lastUpdated={undefined} sources={[]}>
-  <NotBuilt level={1} title="President" holds={notBuilt.president} />
+<Base title={`President | ${SITE_NAME}`} lastUpdated={updated} sources={sources}>
+  <h1>President</h1>
+  {
+    listing.president && (
+      <p>
+        What President {listing.president} has signed since the term began on {formatDate(TERM_START)}, as published in the Federal Register, the government's daily journal of official documents.
+      </p>
+    )
+  }
+  <PresidentListing
+    kind={kind}
+    congress={congress}
+    named={searchParams.has("congress")}
+    now={time}
+    {...listing}
+  />
+  <Sources items={voteSources(sources)} />
 </Base>

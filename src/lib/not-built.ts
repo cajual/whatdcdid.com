@@ -5,12 +5,7 @@ export const notBuilt = {
     "One line of context for each",
     "A link to the source of each",
   ],
-  president: [
-    "Executive orders",
-    "Bills signed and vetoed",
-    "Travel",
-    "Meetings with foreign leaders",
-  ],
+  president: ["Travel", "Meetings with foreign leaders"],
   courts: [
     "Cases the Supreme Court agreed to hear",
     "Decisions, and how each justice voted",

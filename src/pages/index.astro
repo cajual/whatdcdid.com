@@ -24,8 +24,16 @@ const { searchParams } = Astro.url;
 const congress = congressFromParam(searchParams.get("congress"), time);
 const show = parseShow(searchParams.get("show") ?? undefined);
 const named = searchParams.has("congress");
-const { counts, laws, halfway, members, lastUpdated, sources, ...activity } =
-  await homePage(db, { congress, now: time, named });
+const {
+  counts,
+  orders,
+  laws,
+  halfway,
+  members,
+  lastUpdated,
+  sources,
+  ...activity
+} = await homePage(db, { congress, now: time, named });
 
 const newHere = [
   {
@@ -65,7 +73,7 @@ const newHere = [
       <h2>Top headlines</h2>
       <NotBuilt holds={notBuilt.headlines} />
     </section>
-    <Trackers congress={congress} counts={counts} />
+    <Trackers congress={congress} counts={counts} orders={orders} />
   </div>
 
   <div class="row branches">

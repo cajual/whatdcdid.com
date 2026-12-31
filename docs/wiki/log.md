@@ -458,3 +458,7 @@ After pull request 37 was deployed: `/votes`, two vote pages, three filtered lis
 
 Infrastructure says what the build log of the first pnpm deploy shows: where Railpack takes pnpm's version from and the install command it runs. Both services built and started, and five pages answered 200 afterwards. `scripts/worktree.sh` was run for the first time after the merge: the worktree it made passed `pnpm run check` and `pnpm run e2e` while using its own databases and ports.
 
+
+## [2026-12-31] update | The president's documents
+
+Two new pages: one on the Federal Register's API and the source `presidential-documents`, and one on `/president`, with the source of each definition. The data model has the new table, and architecture the fifth source and the sources of two pages. The home page has the tracker of executive orders. The first complete load into the development database stored 692 documents, of which 689 are the current president's. The wording rules now let the president's page give the president's name.

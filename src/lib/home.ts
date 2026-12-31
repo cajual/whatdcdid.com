@@ -396,11 +396,6 @@ export function trackers(congress: number, counts: Counts): Tracker[] {
 /** The trackers that count what the site does not have. */
 export const trackersNotBuilt = [
   {
-    kind: "president",
-    label: "Executive orders",
-    counts: "Orders signed this term",
-  },
-  {
     kind: "courts",
     label: "Supreme Court rulings",
     counts: "Cases decided this term",

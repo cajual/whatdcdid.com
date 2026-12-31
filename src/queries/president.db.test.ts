@@ -1,0 +1,144 @@
+import { afterAll, beforeEach, expect, test } from "vitest";
+import { addBill, addDocument } from "../../test/db/rows";
+import { createDb } from "../db/client";
+import { ingestRuns } from "../db/schema";
+import { presidentPage, signedOrders } from "./president";
+
+// test/db/setup.ts has already checked that this is set and names a test database.
+const { db, close } = createDb(process.env.TEST_DATABASE_URL ?? "");
+
+const read = (list: Partial<Parameters<typeof presidentPage>[1]> = {}) =>
+  presidentPage(db, { congress: 119, page: 1, ...list });
+const numbers = async (list?: Parameters<typeof read>[0]) =>
+  (await read(list)).documents.items.map(
+    ({ documentNumber }) => documentNumber,
+  );
+
+beforeEach(async () => {
+  await db.execute(
+    "truncate table presidential_documents, bills, ingest_runs cascade",
+  );
+});
+
+afterAll(close);
+
+test("without a document there is no president and no count of orders", async () => {
+  expect(await read()).toMatchObject({
+    president: null,
+    months: [],
+    documents: { items: [], total: 0 },
+    updated: null,
+  });
+  expect(await signedOrders(db)).toBeNull();
+});
+
+test("the president is the one who signed last, and only their documents of the term count", async () => {
+  // Published after the new president's first order, but signed before the term.
+  await addDocument(db, "outgoing", {
+    presidentId: "a",
+    presidentName: "President A",
+    signedOn: "2025-01-19",
+    publishedOn: "2025-02-24",
+  });
+  // On the first day of the term, by the president whose term ended on it.
+  await addDocument(db, "last day", {
+    presidentId: "a",
+    presidentName: "President A",
+    signedOn: "2025-01-20",
+  });
+  await addDocument(db, "first", { signedOn: "2025-01-20" });
+  await addDocument(db, "second", { signedOn: "2025-01-21" });
+  await addDocument(db, "an earlier term", { signedOn: "2021-01-19" });
+  await addDocument(db, "nobody", { presidentId: null, presidentName: null });
+  expect(await numbers()).toEqual(["second", "first"]);
+  expect((await read()).president).toBe("President B");
+  expect(await signedOrders(db)).toBe(2);
+});
+
+test("the documents are counted by month and kind, by the day published without one signed", async () => {
+  await addDocument(db, "a", { signedOn: "2025-01-31" });
+  await addDocument(db, "b", { signedOn: "2025-01-20" });
+  await addDocument(db, "c", { signedOn: "2025-02-01", kind: "notice" });
+  await addDocument(db, "d", {
+    signedOn: null,
+    publishedOn: "2025-03-02",
+    kind: "memorandum",
+  });
+  const { months, documents } = await read({ kind: "notice" });
+  // Whatever the filter.
+  expect(months).toEqual([
+    { month: "2025-01", kind: "executive-order", count: 2 },
+    { month: "2025-02", kind: "notice", count: 1 },
+    { month: "2025-03", kind: "memorandum", count: 1 },
+  ]);
+  expect(documents).toMatchObject({ total: 1, pages: 1 });
+  expect(await signedOrders(db)).toBe(2);
+});
+
+test("the list is newest first, and one day's documents always have the same order", async () => {
+  await addDocument(db, "2026-1", {
+    signedOn: "2026-05-01",
+    executiveOrderNumber: 9,
+  });
+  await addDocument(db, "2026-2", {
+    signedOn: "2026-05-01",
+    executiveOrderNumber: 10,
+  });
+  await addDocument(db, "2026-3", { signedOn: "2026-05-01", kind: "notice" });
+  await addDocument(db, "2026-4", { signedOn: "2026-05-01", kind: "notice" });
+  await addDocument(db, "2026-5", {
+    signedOn: null,
+    publishedOn: "2026-05-02",
+  });
+  await addDocument(db, "2026-6", { signedOn: "2026-05-03" });
+  const all = ["2026-6", "2026-5", "2026-2", "2026-1", "2026-4", "2026-3"];
+  expect(await numbers()).toEqual(all);
+  expect(await numbers({ kind: "notice" })).toEqual(["2026-4", "2026-3"]);
+});
+
+test("a page has 50 documents, and one past the end none", async () => {
+  for (let index = 1; index <= 51; index += 1) {
+    await addDocument(db, `2026-${String(index).padStart(2, "0")}`);
+  }
+  expect(await numbers()).toHaveLength(50);
+  expect(await numbers({ page: 2 })).toEqual(["2026-01"]);
+  expect((await read({ page: 3 })).documents).toMatchObject({
+    items: [],
+    total: 51,
+    page: 3,
+    pages: 2,
+  });
+});
+
+test("the bills are those of the Congress asked for", async () => {
+  await addBill(db, "hr", 1, { stage: "law" });
+  await addBill(db, "hr", 2, { stage: "vetoed" });
+  await addBill(db, "hr", 1, { stage: "law", congress: 118 });
+  expect((await read()).billCounts).toEqual([
+    { stage: "law", count: 1, awaitingUpdate: 0 },
+    { stage: "vetoed", count: 1, awaitingUpdate: 0 },
+  ]);
+  // A number no Congress can have.
+  expect((await read({ congress: 0.5 })).billCounts).toEqual([]);
+});
+
+test("the page is as old as the older of its sources, and names the documents' once loaded", async () => {
+  const older = new Date("2026-12-01T00:00:00Z");
+  const newer = new Date("2026-12-02T00:00:00Z");
+  const run = (source: string, at: Date) => ({
+    source,
+    status: "succeeded" as const,
+    startedAt: at,
+    finishedAt: at,
+  });
+  await db.insert(ingestRuns).values(run("bills", newer));
+  expect(await read()).toMatchObject({
+    updated: newer,
+    sources: ["Congress.gov"],
+  });
+  await db.insert(ingestRuns).values(run("presidential-documents", older));
+  expect(await read()).toMatchObject({
+    updated: older,
+    sources: ["Congress.gov", "Federal Register"],
+  });
+});

@@ -26,6 +26,7 @@ export const pagePaths = [
   "/votes/119/senate/2/90003",
   "/votes/119/senate/2/90004",
   "/president",
+  "/president?kind=executive-order",
   "/courts",
   "/agencies",
   "/methodology",

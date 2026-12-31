@@ -47,6 +47,7 @@ import {
 } from "./bills";
 import { isStorable } from "./bounds";
 import { membersListPage } from "./members";
+import { signedOrders } from "./president";
 import { inSnapshot } from "./snapshot";
 import { type VoteDay, voteDays } from "./votes";
 
@@ -346,6 +347,8 @@ export function homePage(
   cards: HomeCard[];
   /** Every bill of the Congress by stage, for the trackers. */
   counts: StageCount[];
+  /** The executive orders of the president's term, or null before any document is loaded. */
+  orders: number | null;
   laws: HomeBill[];
   /** Passed by one chamber and waiting on the other. */
   halfway: HomeBill[];
@@ -368,6 +371,8 @@ export function homePage(
       halfway,
       members,
       { updated, sources, behind },
+      orders,
+      documentsUpdated,
     ] = await Promise.all([
       readBillCards(snapshot, counted, now),
       readVoteCards(snapshot, counted, now),
@@ -388,12 +393,19 @@ export function homePage(
       ),
       membersListPage(snapshot, { congress }, now),
       votesFreshness(snapshot, { chambers, bills: true, members: true }),
+      signedOrders(snapshot),
+      lastUpdated(snapshot, ["presidential-documents"]),
     ]);
     // Until votes are first loaded, the page is as old as the rest of it.
     const withoutVotes =
       updated === null
         ? await lastUpdated(snapshot, ["bills", "members"])
         : null;
+    const congressUpdated = updated ?? withoutVotes;
+    const congressSources = withoutVotes ? ["Congress.gov"] : sources;
+    // The same goes for the president's documents.
+    const isOlder =
+      documentsUpdated && congressUpdated && documentsUpdated < congressUpdated;
     return {
       window: homeWindow(now).window,
       counted,
@@ -402,11 +414,14 @@ export function homePage(
       hasRecords:
         hasBills || voteCards.some(({ total, previous }) => total || previous),
       counts,
+      orders,
       laws,
       halfway,
       members: { byChamber: members.byChamber, loading: members.loading },
-      lastUpdated: updated ?? withoutVotes,
-      sources: withoutVotes ? ["Congress.gov"] : sources,
+      lastUpdated: isOlder ? documentsUpdated : congressUpdated,
+      sources: documentsUpdated
+        ? [...congressSources, "Federal Register"]
+        : congressSources,
       behind,
     };
   });

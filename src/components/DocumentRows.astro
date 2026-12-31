@@ -1,0 +1,109 @@
+---
+import { formatDate } from "../lib/format";
+import { documentLabel, notesOf } from "../lib/president";
+import type { DocumentRow } from "../queries/president";
+
+type Props = { documents: DocumentRow[] };
+
+const rows = Astro.props.documents.map((document) => ({
+  ...document,
+  label: documentLabel(document),
+  notes: notesOf(document.dispositionNotes),
+}));
+---
+
+<ul role="list" aria-label="Documents">
+  {
+    rows.map(({ label, title, signedOn, publishedOn, htmlUrl, pdfUrl, notes }) => (
+      <li>
+        <div class="when">
+          {signedOn ? "Signed" : "Published"}{" "}
+          <time datetime={signedOn ?? publishedOn}>{formatDate(signedOn ?? publishedOn)}</time>
+          {!signedOn && <>{" "}<span>(no signing date given)</span></>}
+        </div>{" "}
+        <div>
+          <span class="label">{label}</span>{" "}
+          <h3>{title}</h3>{" "}
+          <p class="links">
+            <a href={htmlUrl} aria-label={`Federal Register page of ${title}`}>Federal Register page</a>{" "}
+            {pdfUrl && <a href={pdfUrl} aria-label={`PDF of ${title}`}>PDF</a>}
+          </p>
+          {notes && (notes.isLong ? (
+            <details>
+              <summary>The Federal Register's notes on this document</summary>
+              {notes.lines.map((line) => <p>{line}</p>)}
+            </details>
+          ) : (
+            <p class="notes">The Federal Register notes: {notes.lines.join("; ")}</p>
+          ))}
+        </div>
+      </li>
+    ))
+  }
+</ul>
+
+<style>
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1) 2rem;
+    padding-block: var(--space-3);
+    border-top: 1px solid var(--rule);
+    font: var(--text-sm) / 1.5 var(--sans);
+  }
+
+  .when,
+  .notes,
+  details {
+    color: var(--muted);
+  }
+
+  .label {
+    font: 700 0.9rem / 1.5 var(--head);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  h3 {
+    margin: 0;
+    font-size: 1.2rem;
+    line-height: 1.25;
+    text-wrap: pretty;
+  }
+
+  p {
+    margin: var(--space-1) 0 0;
+  }
+
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1.25rem;
+  }
+
+  details {
+    margin-top: var(--space-1);
+  }
+
+  summary {
+    width: fit-content;
+    cursor: pointer;
+  }
+
+  /* The first column is as wide as that of a bill's history. */
+  @media (min-width: 48rem) {
+    li {
+      grid-template-columns: 9rem minmax(0, 1fr);
+    }
+
+    .when > * {
+      display: block;
+    }
+  }
+</style>

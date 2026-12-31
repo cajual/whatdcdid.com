@@ -14,7 +14,7 @@ These apply to every label and sentence, on top of the [writing guide](../writin
 - The chambers pass a bill or a joint resolution. They agree to a concurrent or simple resolution. For one bill, give `stageLabel` the type, so that the label and the sentence use the same verb. The stage chart and the stage filter pass the type that the list is filtered by. Without one they cover every type at once, so they leave it out and get the general wording, "Passed the House". Do not pass `hr` to mean "no type".
 - Do not explain a rule in a label or a sentence. That is the job of an explainer, which Ryan has to approve before it is published. "Pocket vetoed" is a term most readers will not know, and it waits for its explainer.
 - A bill "became law". It was not "enacted".
-- Write "the president", in lower case and without a name.
+- Write "the president", in lower case and without a name. Only [the president's page](president-page.md#what-counts) gives the name, to say whose documents it lists.
 - A vote on passing a measure is a "vote to pass", and not a "final vote". The chamber can vote on the measure again later.
 - A bill "failed a vote". It was not "voted down" or "voted against", because some votes in the House need two-thirds and can fail with a majority in favour.
 - When the Congress ends first, say so. Do not say the bill was killed or failed. For a joint resolution, the sentence says that the two chambers had not passed the same version. "Without becoming law" would mislead for a constitutional amendment, which never becomes a law, and the sentence does not know the title. Write "without" and not "before", because "ended before it became law" can be read as saying that it became law later.

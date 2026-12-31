@@ -1,0 +1,267 @@
+---
+import type { PresidentialDocumentKind } from "../db/schema";
+import { presidentialDocumentKinds } from "../db/schema";
+import { updateWaitingSentence } from "../lib/bills-list";
+import { emptyListSentence } from "../lib/congress-param";
+import { formatCount, ordinal } from "../lib/format";
+import { trackersLoading } from "../lib/home";
+import {
+  billOutcomes,
+  chartMonths,
+  countOf,
+  documentsHeading,
+  kindWords,
+  presidentPath,
+} from "../lib/president";
+import { stagesOf } from "../queries/bills";
+import type { presidentPage } from "../queries/president";
+import CongressSwitch from "./CongressSwitch.astro";
+import DocumentRows from "./DocumentRows.astro";
+import MonthChart from "./MonthChart.astro";
+import Pagination from "./Pagination.astro";
+
+// Everything on the president's page under its introduction. The page only runs the query.
+
+type Props = Pick<
+  Awaited<ReturnType<typeof presidentPage>>,
+  "president" | "months" | "documents" | "billCounts"
+> & {
+  kind: PresidentialDocumentKind | undefined;
+  congress: number;
+  /** Whether the address has the Congress, so that the links keep it. */
+  named: boolean;
+  now: Date;
+};
+
+const { president, months, documents, billCounts, kind, congress, named, now } =
+  Astro.props;
+
+const listPath = (changes: { kind?: typeof kind; page?: number }) =>
+  `${presidentPath({ kind, congress: named ? congress : undefined, ...changes })}#list`;
+
+// One linear scale from zero, on which the largest count fills the width, as in the stage chart.
+const counted = presidentialDocumentKinds.map((value) => ({
+  value,
+  count: countOf(months, value),
+}));
+const largest = Math.max(1, ...counted.map(({ count }) => count));
+const hasNotes = documents.items.some(
+  ({ dispositionNotes }) => dispositionNotes,
+);
+
+const outcomes = billOutcomes(congress, billCounts);
+const loading = trackersLoading(congress, billCounts);
+const updates = updateWaitingSentence(
+  undefined,
+  billCounts.filter(({ stage }) =>
+    outcomes.some((outcome) => stagesOf(outcome.stage).includes(stage)),
+  ),
+);
+---
+
+<div class="beside">
+  <div>
+    {
+      president && (
+        <section>
+          <h2>Kinds of document</h2>
+          <nav class="card" aria-label="Kind of document">
+            <ul class="kinds" role="list">
+              <li>
+                <a href={listPath({ kind: undefined })} aria-current={kind ? undefined : "true"}>
+                  <span class="label">All kinds</span>{" "}
+                  <span class="count">{formatCount(countOf(months))}</span>
+                </a>
+              </li>
+              {counted.map(({ value, count }) => (
+                <li>
+                  <a href={listPath({ kind: value })} aria-current={value === kind ? "true" : undefined}>
+                    <span class="label">{kindWords[value].many}</span>{" "}
+                    <span class="count">{formatCount(count)}</span>
+                    <svg aria-hidden="true">
+                      {count > 0 && (
+                        <>
+                          <rect width="2" height="100%" />
+                          <rect width={`${(100 * count) / largest}%`} height="100%" />
+                        </>
+                      )}
+                    </svg>
+                  </a>
+                  <p>{kindWords[value].sentence}</p>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </section>
+      )
+    }
+    <section>
+      <h2>Bills of the {ordinal(congress)} Congress</h2>
+      <CongressSwitch current={congress} now={now} />
+      {
+        billCounts.length === 0 ? (
+          <p>{emptyListSentence(congress, now)}</p>
+        ) : (
+          <>
+            <div class="card">
+<ul class="outcomes" role="list">
+              {outcomes.map(({ label, detail, count, href }) => (
+                <li>
+                  <a href={href}>
+                    <b>{formatCount(count)}</b>{" "}
+                    <span class="label">{label}</span>
+                  </a>{" "}
+                  <p>{detail}</p>
+                </li>
+              ))}
+            </ul>
+</div>
+            {loading && (
+              <p class="note">
+                These numbers leave out <a href={loading.href}>{loading.text}</a>.
+              </p>
+            )}
+            {updates && <p class="note">{updates}</p>}
+          </>
+        )
+      }
+    </section>
+  </div>
+
+  <div>
+    {
+      president ? (
+        <>
+          <section>
+            <h2>Documents signed each month</h2>
+            <MonthChart months={chartMonths(months, now)} counts={months} />
+            <p class="note">
+              Each document counts once, in the month it was signed, or published if the Federal Register gives no signing date. It appears here only after it is published, usually some days after the signing. <a href="/methodology#president">How documents are counted</a>
+            </p>
+          </section>
+          <section id="list">
+            <h2>{kind ? kindWords[kind].many : "All documents"}</h2>
+            <p class="total">{documentsHeading(documents.total, kind)}</p>
+            {documents.total > 0 && documents.items.length === 0 && (
+              <p>
+                This list has no page {formatCount(documents.page)}. Its last page is page {formatCount(documents.pages)}.{" "}
+                <a href={listPath({})}>Go to page 1</a>
+              </p>
+            )}
+            {documents.items.length > 0 && (
+              <>
+                <p class="note">
+                  The newest comes first. Titles are the Federal Register's own.{hasNotes && " In its notes, “EO” stands for executive order and “Proc.” for proclamation."}
+                </p>
+                <DocumentRows documents={documents.items} />
+                <Pagination page={documents.page} pages={documents.pages} hrefOf={(page) => listPath({ page })} />
+              </>
+            )}
+          </section>
+        </>
+      ) : (
+        <p>This site has no presidential documents from the current term yet.</p>
+      )
+    }
+  </div>
+</div>
+
+<style>
+  .beside > div > section:first-child {
+    margin-top: 0;
+  }
+
+  ul {
+    padding: 0;
+    list-style: none;
+    font: var(--text-sm) / 1.4 var(--sans);
+  }
+
+  .kinds,
+  .outcomes {
+    margin: 0;
+  }
+
+  li {
+    padding-block: var(--space-2);
+  }
+
+  li + li {
+    border-top: 1px solid var(--rule);
+  }
+
+  li p {
+    margin: var(--space-1) 0 0;
+    color: var(--muted);
+  }
+
+  .kinds a {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-1) var(--space-3);
+    align-items: center;
+    text-decoration: none;
+  }
+
+  .kinds [aria-current] {
+    font-weight: 700;
+  }
+
+  .label {
+    text-decoration-line: underline;
+    text-decoration-color: var(--brand);
+    text-underline-offset: 0.2em;
+  }
+
+  a:hover .label {
+    text-decoration-thickness: 2px;
+  }
+
+  .count {
+    font: 700 1.2rem / 1 var(--head);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* The line on the left is zero, where every bar starts. */
+  svg {
+    grid-column: 1 / -1;
+    display: block;
+    width: 100%;
+    height: 0.8rem;
+    border-left: 1px solid var(--ink);
+    fill: var(--muted);
+    /* Keeps the bar when a forced-colours mode replaces the colours. */
+    forced-color-adjust: none;
+  }
+
+  a:hover svg,
+  [aria-current] svg {
+    fill: var(--ink);
+  }
+
+  .outcomes a {
+    display: flex;
+    gap: 0.75rem;
+    align-items: baseline;
+    text-decoration: none;
+  }
+
+  .outcomes b {
+    font: 700 1.9rem / 1 var(--head);
+  }
+
+  .total {
+    margin-bottom: var(--space-1);
+    font: 700 1.45rem / 1.2 var(--head);
+  }
+
+  .note {
+    margin-top: var(--space-3);
+    color: var(--muted);
+    font: var(--text-sm) / 1.5 var(--sans);
+  }
+
+  .total + .note {
+    margin-top: 0;
+  }
+</style>

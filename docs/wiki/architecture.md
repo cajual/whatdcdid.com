@@ -2,7 +2,7 @@
 
 What DC Did is two processes that share one Postgres database. The web server renders pages from the database and never calls an official feed. The ingest command, `pnpm run ingest`, reads the feeds, writes to the database, and exits. A slow or broken feed therefore cannot slow down or break a page.
 
-This page describes the ingest framework and how a page fails when the database does. There are four sources so far. `heartbeat` fetches and writes nothing, and no page reads it. `members` loads the members of the Congresses the site covers, `bills` loads their bills with actions, cosponsors, and summaries, and `votes` loads the [roll-call votes](integration-votes.md) of both chambers. Railway runs the command every 30 minutes.
+This page describes the ingest framework and how a page fails when the database does. There are five sources so far. `heartbeat` fetches and writes nothing, and no page reads it. `members` loads the members of the Congresses the site covers, `bills` loads their bills with actions, cosponsors, and summaries, `votes` loads the [roll-call votes](integration-votes.md) of both chambers, and `presidential-documents` loads what the president signed from the [Federal Register](integration-federal-register.md). Railway runs the command every 30 minutes.
 
 ## One transaction per source
 
@@ -26,7 +26,7 @@ The framework keeps to the same rule and reads the last successful run outside t
 
 Two limits keep one run from going on too long. A source that stops at either one still succeeds: what it fetched is committed, and its next run continues from there.
 
-- **Requests:** a source's `requestBudget` is the most Congress.gov requests it may send in one run. A source that does not set one cannot send any. `members` has 500, which is fewer than the 557 members listed on 2026-12-30, so filling an empty database takes two runs. `bills` has 6,000; [Loading bills](#loading-bills) explains how it spends them. `votes` has 2,000 for the House. The Senate's files are not part of the API, and a run fetches at most 300 of them besides the lists.
+- **Requests:** a source's `requestBudget` is the most Congress.gov requests it may send in one run. A source that does not set one cannot send any. `members` has 500, which is fewer than the 557 members listed on 2026-12-30, so filling an empty database takes two runs. `bills` has 6,000; [Loading bills](#loading-bills) explains how it spends them. `votes` has 2,000 for the House. The Senate's files are not part of the API, and a run fetches at most 300 of them besides the lists. `presidential-documents` sends no request to that API and at most 20 to the Federal Register; so far it has needed one.
 - **Time:** `ctx.deadline` is 20 minutes after the command started, and every source gets the same one. Railway skips a scheduled run while the previous one is still going, so the limit leaves ten minutes for the work in progress to finish. A source has to compare the deadline with `ctx.clock()` itself, because nothing stops it from outside. `members`, `bills`, and `votes` check before each record's detail, but not while they read the lists.
 
 The rest of this section describes `members` and `bills`, which share the code for it in `src/ingest/details.ts`. A record here is a member or a bill, and a bill's detail includes its actions, cosponsors, and summaries.
@@ -111,13 +111,14 @@ A page names exactly the sources whose data it shows. One source too many makes 
 
 | Page | Sources |
 | --- | --- |
-| Home | `bills`, `members` for the seats, and `votes` for two of the cards once it has been loaded |
+| Home | `bills`, `members` for the seats, `votes` for two of the cards once it has been loaded, and `presidential-documents` for a tracker once it has been loaded |
 | Bills list | `bills` |
 | Members list | `members` |
 | Bill | `bills`, `members` for the sponsor and the cosponsors, and `votes` if the bill has any |
 | Member | `members`, `bills` for the bills sponsored and cosponsored, and `votes` if the member has any |
 | Search | `bills` for a named bill, which is shown alone. Otherwise `members` and `bills`, even when only one group has results, because what the page shows, including the absence of the other group, depends on both |
-| Methodology, President, Courts, Agencies, 404, search without a query | none, because they show no data |
+| President | `bills`, and `presidential-documents` once it has been loaded |
+| Methodology, Courts, Agencies, 404, search without a query | none, because they show no data |
 
 ## When a page cannot be rendered
 

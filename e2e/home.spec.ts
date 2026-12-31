@@ -66,7 +66,7 @@ test("each card has its total and the one before, and the last has no figure", a
   ]);
   await expect(cards(page).getByRole("link")).toHaveCount(7);
   await expect(page.getByRole("contentinfo")).toContainText(
-    "Sources: Congress.gov, Senate.gov",
+    "Sources: Congress.gov, Senate.gov, Federal Register",
   );
 });
 
@@ -368,11 +368,11 @@ test("each tracker equals the total of the list its link opens", async ({
   await expect(trackerItems(page)).toHaveText([
     /^\s*4\s+New laws\s+Became law, including over a veto\s*$/,
     /^\s*4\s+Halfway there\s+Passed one chamber, waiting on the other\s*$/,
-    /^\s*Executive orders\s+Not built yet\. [^\d—–]*$/,
+    /^\s*4\s+Executive orders\s+Signed since the president's term began on January 20, 2025\s*$/,
     /^\s*Supreme Court rulings\s+Not built yet\. [^\d—–]*$/,
     /^\s*Top jobs unfilled\s+Not built yet\. [^\d—–]*$/,
   ]);
-  await expect(trackerItems(page).getByRole("link")).toHaveCount(2);
+  await expect(trackerItems(page).getByRole("link")).toHaveCount(3);
   for (const name of ["New laws", "Halfway there"]) {
     await page.goto("/");
     await trackerItems(page).getByRole("link", { name }).click();
@@ -380,6 +380,12 @@ test("each tracker equals the total of the list its link opens", async ({
       /^4 bills and resolutions in the 119th Congress listed as/,
     );
   }
+  await page.goto("/");
+  await trackerItems(page)
+    .getByRole("link", { name: "Executive orders" })
+    .click();
+  await expect(page).toHaveURL("/president?kind=executive-order#list");
+  await expect(page.locator("#list .total")).toHaveText("4 executive orders");
 });
 
 test("the page says what is still loading, in short", async ({ page }) => {
@@ -448,7 +454,6 @@ test("each part that is not built says so, what it will hold, and nothing else",
   }
   // The same lists as on their own pages.
   for (const [name, path] of [
-    ["President", "/president"],
     ["Courts", "/courts"],
     ["Agencies", "/agencies"],
   ] as const) {

@@ -1,21 +1,25 @@
 ---
+import { TERM_START } from "../federal-register/schemas";
 import { updateWaitingSentence } from "../lib/bills-list";
-import { formatCount, ordinal } from "../lib/format";
+import { formatCount, formatDate, ordinal } from "../lib/format";
 import {
   stillPassed,
   trackers,
   trackersLoading,
   trackersNotBuilt,
 } from "../lib/home";
+import { presidentPath } from "../lib/president";
 import { type StageCount, stagesOf } from "../queries/bills";
 
 type Props = {
   congress: number;
   /** Every bill of the Congress by stage. */
   counts: StageCount[];
+  /** The executive orders of the term, or null before any document of the president is loaded. */
+  orders: number | null;
 };
 
-const { congress, counts } = Astro.props;
+const { congress, counts, orders } = Astro.props;
 // Without a bill there is nothing to count, and a zero would look like a record of none.
 const shown = counts.length > 0 ? trackers(congress, counts) : [];
 const loading = trackersLoading(congress, counts);
@@ -42,6 +46,20 @@ const kept = stillPassed(congress, counts);
         </li>
       ))
     }
+    <li>
+      {orders === null ? (
+        <div class="president">
+          <span class="label">Executive orders</span>{" "}
+          <small>Not loaded yet.</small>
+        </div>
+      ) : (
+        <a class="president" href={`${presidentPath({ kind: "executive-order" })}#list`}>
+          <b>{formatCount(orders)}</b>{" "}
+          <span class="label">Executive orders</span>{" "}
+          <small>Signed since the president's term began on {formatDate(TERM_START)}</small>
+        </a>
+      )}
+    </li>
     {
       trackersNotBuilt.map(({ kind, label, counts }) => (
         <li>

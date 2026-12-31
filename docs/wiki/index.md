@@ -1,9 +1,10 @@
 # Wiki index
 
 - [Architecture](architecture.md): the web server and the ingest command, how a source runs and fails, why it fetches before it writes, the limits on a run, why eight records are fetched at once, how bills are loaded, how "last updated" is computed, what a page does when the database fails, and how to add a source.
-- [Data model](data-model.md): what each table for members, bills, and votes holds and where it comes from, which columns stay empty until the detail is fetched, the rules for a bill's stage, for the dates of its milestones, and for the kind and outcome of a vote, and how the ingest decides what to fetch.
+- [Data model](data-model.md): what each table for members, bills, votes, and the president's documents holds and where it comes from, which columns stay empty until the detail is fetched, the rules for a bill's stage, for the dates of its milestones, and for the kind and outcome of a vote, and how the ingest decides what to fetch.
 - [Congress.gov API](integration-congress-api.md): the endpoints used, how the key is sent, the limits, what a failed request does, and how the responses differ from what you might expect.
 - [Roll-call votes](integration-votes.md): the endpoints for House votes and the Senate's XML files, what they do that you might not expect, how a run decides what to fetch, when a vote is rejected, how senators are linked to members, also after they have left, what a fault in the Senate's files does, and the known limits.
+- [Federal Register](integration-federal-register.md): the one request for the president's documents, what the documents do that you might not expect, such as reprints and missing dates, and when a run fails.
 - [Infrastructure](infrastructure.md): where the repo, domain, DNS, and hosting live and how they connect.
 - [Security headers](security-headers.md): the three headers and where they are set, how the hash of the theme script stays right, why nothing else may be inline, and why Astro's own setting was not used.
 - [Decision: hosting on Railway](decision-hosting.md): why Railway, and what was rejected.
@@ -21,5 +22,6 @@
 - [The bills list](bills-list.md): how the stage chart is scaled and what it leaves out, how a row marks a stage that may be behind, what the filters and the dates accept, and what the page says when a list is empty.
 - [The members pages](members-pages.md): who the party figures count, when a member is marked as no longer serving, what a member's page shows and leaves out, and what its counts of bills and votes cover.
 - [The votes pages](votes-pages.md): what the list of votes and the page of one vote show, when a part is left out, the words for each kind, outcome, and cast, how the bars are drawn, and what the foot says when the Senate's votes may be behind.
+- [The president's page](president-page.md): whose documents count and from which day, how the list is ordered, why the bills go by Congress, and the source of the sentence on each kind of document.
 - [Search](search.md): which bills and members a search covers, how a query is read, what counts as a match, and how long the queries take.
 - [Queries for pages](queries.md): which Congress a member is described as of, how the stage rule and the events by day are kept the same in SQL, how lists are ordered, what the counts leave out, why each call reads from one snapshot, what a query does with a value no row can have, and what the indexes are for.
