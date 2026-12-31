@@ -14,7 +14,7 @@ import {
 } from "../../db/schema";
 import type { Source, SourceContext, Tx } from "../types";
 
-// This many in a row means that the API or our schema is broken, not one record.
+// This many temporary failures with no success between them means that the API is down.
 const maxFailuresInARow = 5;
 const maxFailedIds = 10;
 
@@ -172,7 +172,9 @@ async function fetchDetails(
     } catch (error) {
       if (!(error instanceof CongressApiError)) throw error;
       failures.push(`${bioguideId}: ${failureReason(error)}`);
-      failuresInARow += 1;
+      // A record that is missing or invalid says nothing about the API, so it neither
+      // counts nor starts the count again. Otherwise a few of them could stop every run.
+      if (error.isTransient) failuresInARow += 1;
       if (failuresInARow === maxFailuresInARow) {
         stoppedBy = "failures";
         break;
@@ -197,13 +199,25 @@ export const members: Source = {
     const { fetched, failures, stoppedBy } = await fetchDetails(ctx, outdated);
 
     await upsertListed(tx, listed);
+    let storedCount = 0;
     for (const { member, detail } of fetched) {
-      await storeDetail(tx, member.bioguideId, member.listUpdateDate, detail);
+      const { bioguideId, listUpdateDate } = member;
+      try {
+        // A nested transaction is a savepoint, so a value Postgres rejects undoes this
+        // member only. A lost connection still fails the run, because it ends the outer
+        // transaction too.
+        await tx.transaction((savepoint) =>
+          storeDetail(savepoint, bioguideId, listUpdateDate, detail),
+        );
+        storedCount += 1;
+      } catch {
+        failures.push(`${bioguideId}: not stored`);
+      }
     }
 
     return {
       listed: listed.length,
-      fetched: fetched.length,
+      fetched: storedCount,
       failed: failures.length,
       failedIds: failures.slice(0, maxFailedIds),
       requests: budget - client.remaining,

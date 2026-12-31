@@ -91,3 +91,7 @@ Added to the architecture page the two summary fields that name the member and t
 ## [2026-12-30] update | Sources fetch before they write, and members skips a bad record
 
 Added to the architecture page the rule that a source makes every request before it touches a table, and what it means for a migration that runs during an ingest. The `members` source now skips a member whose detail fails and stops only after five failures in a row, so the summary fields `stoppedAt` and `stoppedStatus` are replaced by `failed` and `failedIds`. Noted that nothing alerts on a record that fails in every run, which has to be closed before launch.
+
+## [2026-12-30] update | Members source and broken records
+
+Changed on the architecture page which failures stop the `members` source: only temporary ones count, so broken records cannot stall the queue. A detail that Postgres rejects is now skipped too, where it used to fail the run.

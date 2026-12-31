@@ -469,6 +469,39 @@ test("five failures in a row stop the run, which keeps what it fetched before th
   });
 });
 
+test("records that are missing or invalid do not stop the run, however many there are", async () => {
+  const invalid = { member: {} };
+  const api = manyMembers(6, {
+    0: status(404),
+    1: invalid,
+    2: status(404),
+    3: invalid,
+    4: invalid,
+  });
+  expect(await runSource(setUp(api).deps, members)).toEqual(succeeded);
+  expect(await completeIds()).toEqual(["A000006"]);
+  expect(await latestSummary()).toMatchObject({ failed: 5, stoppedBy: null });
+});
+
+test("a missing record between temporary failures does not start the count again", async () => {
+  const down = status(503);
+  const api = manyMembers(7, {
+    0: down,
+    1: down,
+    2: status(404),
+    3: down,
+    4: down,
+    5: down,
+  });
+  const { deps, requests } = setUp(api);
+  expect(await runSource(deps, members)).toEqual(succeeded);
+  expect(requests.at(-1)).toBe("/v3/member/A000006");
+  expect(await latestSummary()).toMatchObject({
+    failed: 6,
+    stoppedBy: "failures",
+  });
+});
+
 test("a success between failures starts the count again", async () => {
   const down = status(500);
   const api = manyMembers(7, { 0: down, 2: down, 3: down, 4: down, 5: down });
@@ -541,17 +574,50 @@ test("no table is locked while a request is in flight", async () => {
   expect(lockErrors).toEqual([]);
 });
 
-test("a failed write rolls back every member", async () => {
+test("a detail that Postgres rejects is skipped, and the other members are stored", async () => {
   const api = recordedApi();
-  // Postgres text cannot hold NUL, so storing this detail fails after the first one.
-  const [term] = fixture<Detail>("member.H001082.json").member.terms.slice(-1);
-  api[tedford].member.terms = [
-    { ...term, congress: 119, chamber: "Senate", stateCode: "\u0000" } as never,
+  await runSource(setUp(api).deps, members);
+  const termsBefore = await termsOf("H001082");
+
+  const updateDate = "2027-01-04T09:00:00Z";
+  for (const member of api[list119].members) member.updateDate = updateDate;
+  // Postgres text cannot hold NUL. The parties are written after the terms, so the terms
+  // written for this member have to be rolled back.
+  api[hern].member.terms = [];
+  api[hern].member.partyHistory = [
+    { partyAbbreviation: "R", partyName: "\u0000", startYear: 2018 },
   ];
+  const { deps, requests } = setUp(api);
+  expect(await runSource(deps, members)).toEqual(succeeded);
+
+  // The rejected member is stored first, so the transaction has to survive the error.
+  expect(requests).toEqual([list119, list120, hern, tedford]);
+  expect(await latestSummary()).toEqual({
+    listed: 2,
+    fetched: 1,
+    failed: 1,
+    failedIds: ["H001082: not stored"],
+    requests: 4,
+    stoppedBy: null,
+  });
+  const stored = await storedMembers();
+  expect(
+    stored.map((m) => [m.listUpdateDate, m.detailSyncedUpdateDate]),
+  ).toEqual([
+    [updateDate, "2026-12-29T18:25:59Z"],
+    [updateDate, updateDate],
+  ]);
+  expect(await termsOf("H001082")).toEqual(termsBefore);
+});
+
+test("a list that Postgres rejects fails the run and stores no member", async () => {
+  const api = recordedApi();
+  for (const member of api[list119].members) {
+    if (member.bioguideId === "T000493") member.name = "\u0000";
+  }
   const result = await runSource(setUp(api).deps, members);
   expect(result.status).toBe("failed");
   expect(await storedMembers()).toEqual([]);
-  expect(await termsOf("H001082")).toEqual([]);
 });
 
 test("a transient failure on a list fails the run", async () => {
