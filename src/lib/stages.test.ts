@@ -54,20 +54,41 @@ test("the constitutional amendment rule reads the type and the title", () => {
   );
 });
 
-test("every stage has its own label", () => {
-  const labels = displayStages.map(stageLabel);
+test.each(billTypes)("every stage of %s has its own label", (type) => {
+  const labels = displayStages.map((stage) => stageLabel(stage, type));
   for (const label of labels) expect(label).toMatch(/^[A-Z]/);
   expect(new Set(labels).size).toBe(displayStages.length);
 });
 
+const concurrentLabels: Partial<Record<DisplayStage, string>> = {
+  "passed-house": "Agreed to by the House",
+  "passed-senate": "Agreed to by the Senate",
+};
+
+test.each(billTypes)(
+  "the labels of %s differ from a bill's only where a concurrent resolution is agreed to",
+  (type) => {
+    const isConcurrent = type === "hconres" || type === "sconres";
+    for (const stage of displayStages) {
+      const expected = isConcurrent ? concurrentLabels[stage] : undefined;
+      expect(stageLabel(stage, type)).toBe(expected ?? stageLabel(stage, "hr"));
+    }
+  },
+);
+
 test.each([
+  ["passed-house", "Passed the House"],
+  ["passed-senate", "Passed the Senate"],
+  ["chambers-disagree", "House and Senate versions differ"],
   ["law", "Became law"],
   ["veto-overridden", "Became law over a veto"],
+  ["pocket-vetoed", "Pocket vetoed"],
+  ["sent-to-states", "Passed by Congress as a proposed amendment"],
   ["none", "No stage determined"],
   ["not-loaded", "Waiting to be loaded"],
   ["no-actions", "No actions recorded"],
 ] as const)("the label of %s", (stage, label) => {
-  expect(stageLabel(stage)).toBe(label);
+  expect(stageLabel(stage, "hr")).toBe(label);
 });
 
 /** The steps on one line: + done, > current, x ended, and nothing for one not reached. */
@@ -221,16 +242,16 @@ describe("whatHappened", () => {
       "S.Con.Res. 5 became law after the House and the Senate voted to override the president's veto.",
     ],
     "pocket-vetoed": [
-      "The president pocket vetoed H.R. 5, which means leaving it unsigned while Congress was adjourned.",
-      "The president pocket vetoed S.Con.Res. 5, which means leaving it unsigned while Congress was adjourned.",
+      "The president pocket vetoed H.R. 5.",
+      "The president pocket vetoed S.Con.Res. 5.",
     ],
     "sent-to-states": [
-      "The House and the Senate passed H.R. 5, so its proposed amendment to the Constitution goes to the states for approval.",
-      "The House and the Senate agreed to S.Con.Res. 5, so its proposed amendment to the Constitution goes to the states for approval.",
+      "The House and the Senate passed H.R. 5, which proposes an amendment to the Constitution.",
+      "The House and the Senate agreed to S.Con.Res. 5, which proposes an amendment to the Constitution.",
     ],
     "agreed-to": [
-      "H.R. 5 was agreed to by the House and the Senate.",
-      "S.Con.Res. 5 was agreed to by the House and the Senate.",
+      "The House and the Senate agreed to H.R. 5.",
+      "The House and the Senate agreed to S.Con.Res. 5.",
     ],
     died: [
       "The Congress ended before H.R. 5 became law.",
@@ -247,8 +268,8 @@ describe("whatHappened", () => {
 
   test.each([
     ["hr", 1, "law", "H.R. 1 became law."],
-    ["hres", 214, "agreed-to", "H.Res. 214 was agreed to by the House."],
-    ["sres", 29, "agreed-to", "S.Res. 29 was agreed to by the Senate."],
+    ["hres", 214, "agreed-to", "The House agreed to H.Res. 214."],
+    ["sres", 29, "agreed-to", "The Senate agreed to S.Res. 29."],
     ["hjres", 93, "passed-house", "The House passed H.J.Res. 93."],
     [
       "hres",

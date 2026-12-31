@@ -155,3 +155,7 @@ The page frame page now says why the dark colours are written twice, what the Co
 ## [2026-12-31] create | Words and figures on pages
 
 Added `page-words.md` along with the functions that write the labels, dates, seats, stage tracker, and the sentence about a bill: the wording rules and the reasons behind them.
+
+## [2026-12-31] update | No explanations of rules in labels and sentences
+
+The page on words and figures now says that a label or a sentence does not explain a rule, that "pocket vetoed" waits for its explainer, and that a stage's label depends on the bill's type.

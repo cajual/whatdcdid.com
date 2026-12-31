@@ -11,12 +11,13 @@ A page gets a `DisplayStage` from `displayStage` and never reads `bills.stage` i
 These apply to every label and sentence, on top of the [writing guide](../writing-guide.md).
 
 - Say what the record shows and no more, with no adjectives of judgement and the same construction for both chambers.
-- The chambers pass a bill or a joint resolution. They agree to a concurrent or simple resolution. `stageLabel` does not know the type, so a concurrent resolution one chamber agreed to has the label "Passed the House", while its sentence says "agreed to".
+- The chambers pass a bill or a joint resolution. They agree to a concurrent or simple resolution. `stageLabel` takes the type so that the label and the sentence use the same verb.
+- Do not explain a rule in a label or a sentence. That is the job of an explainer, which Ryan has to approve before it is published. "Pocket vetoed" is a term most readers will not know, and it waits for its explainer.
 - A bill "became law". It was not "enacted".
 - Write "the president", in lower case and without a name.
 - A bill "failed a vote". It was not "voted down" or "voted against", because some votes in the House need two-thirds and can fail with a majority in favour.
 - When the Congress ends first, say so. Do not say the bill was killed or failed. For a joint resolution, the sentence says that the two chambers had not passed the same version. "Before it became law" would be wrong for a constitutional amendment, which never becomes a law, and the sentence does not know the title.
-- After both chambers pass a constitutional amendment, it "goes to the states". The stage comes from the two votes, and we have no record of the sending, so the site does not say that it was sent.
+- The stage `sent-to-states` comes from the two chambers' votes and not from a record of the sending. The site therefore says that Congress passed the proposed amendment, and does not say that it was sent to the states.
 - The sentence carries no date. A bill's row holds only the date of its latest action, which is often another event: the latest action of H.R. 139 is the Senate receiving it, weeks after the House passed it.
 
 ## The stage tracker

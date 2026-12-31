@@ -35,7 +35,7 @@ const stageLabels: Record<DisplayStage, string> = {
   vetoed: "Vetoed",
   "veto-overridden": "Became law over a veto",
   "pocket-vetoed": "Pocket vetoed",
-  "sent-to-states": "Goes to the states",
+  "sent-to-states": "Passed by Congress as a proposed amendment",
   "agreed-to": "Agreed to",
   died: "Unfinished when the Congress ended",
   none: "No stage determined",
@@ -43,7 +43,12 @@ const stageLabels: Record<DisplayStage, string> = {
   "no-actions": "No actions recorded",
 };
 
-export function stageLabel(stage: DisplayStage): string {
+export function stageLabel(stage: DisplayStage, type: BillType): string {
+  // The chambers agree to a concurrent resolution, and the sentence below says so too.
+  if (isConcurrent(type)) {
+    if (stage === "passed-house") return "Agreed to by the House";
+    if (stage === "passed-senate") return "Agreed to by the Senate";
+  }
   return stageLabels[stage];
 }
 
@@ -181,11 +186,13 @@ export function whatHappened(
     case "veto-overridden":
       return `${label} became law after the House and the Senate voted to override the president's veto.`;
     case "pocket-vetoed":
-      return `The president pocket vetoed ${label}, which means leaving it unsigned while Congress was adjourned.`;
+      return `The president pocket vetoed ${label}.`;
     case "sent-to-states":
-      return `The House and the Senate ${passed} ${label}, so its proposed amendment to the Constitution goes to the states for approval.`;
+      return `The House and the Senate ${passed} ${label}, which proposes an amendment to the Constitution.`;
     case "agreed-to":
-      return `${label} was agreed to by ${isSimple(type) ? chamber : "the House and the Senate"}.`;
+      return isSimple(type)
+        ? `The ${chamberNames[chambersInOrder(type)[0]]} agreed to ${label}.`
+        : `The House and the Senate agreed to ${label}.`;
     case "died":
       if (type === "hr" || type === "s") {
         return `The Congress ended before ${label} became law.`;
