@@ -3,7 +3,6 @@ import {
   asc,
   eq,
   inArray,
-  isNotNull,
   isNull,
   notInArray,
   or,
@@ -307,7 +306,8 @@ async function storeBill(
 
 /**
  * Works out again the stage of each fetched bill that its Congress left unfinished, so that
- * it becomes "died" even if the API never lists the bill again.
+ * it becomes "died" even if the API never lists the bill again. A bill whose detail always
+ * fails keeps its last stage.
  */
 async function closeEndedCongresses(tx: Tx, now: Date) {
   const ended = coveredCongresses.filter((congress) =>
@@ -325,8 +325,9 @@ async function closeEndedCongresses(tx: Tx, now: Date) {
     .where(
       and(
         inArray(billsTable.congress, ended),
-        // A bill that was only listed has no actions yet and would wrongly read as died.
-        isNotNull(billsTable.detailVersion),
+        // The stored actions have to be all of them. A bill with a change waiting may have
+        // passed since, and one that was only listed has no actions yet.
+        eq(billsTable.needsDetail, false),
         or(
           isNull(billsTable.stage),
           notInArray(billsTable.stage, stagesThatOutliveCongress),

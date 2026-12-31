@@ -989,6 +989,24 @@ test("unfinished bills die when their Congress ends, without a request", async (
   ]);
 });
 
+test("a bill with a change waiting keeps its stage after its Congress ends", async () => {
+  const api = manyBills(1);
+  await runSource(setUp(api).deps, bills);
+  const { stage } = await storedBill(1);
+  expect(stage).toBe("in-committee");
+
+  api[pathOf(1)] = status(404);
+  await runSource(setUp(api, { now: during120 }).deps, bills);
+  expect(await storedBill(1)).toMatchObject({ stage, needsDetail: true });
+
+  addBill(api, 1, { updateDate: "2027-01-02T08:00:00Z" });
+  await runSource(setUp(api, { now: during120 }).deps, bills);
+  expect(await storedBill(1)).toMatchObject({
+    stage: "died",
+    needsDetail: false,
+  });
+});
+
 test("a list with more values than one Postgres statement can take is stored", async () => {
   const numbers = Array.from({ length: 10_000 }, (_, index) => index + 1);
   const api = { [list119]: page(numbers.map((number) => listed(number))) };
@@ -1107,6 +1125,87 @@ test("five temporary failures at the front stop new bills and keep those in flig
     failed: 5,
     stoppedBy: "failures",
   });
+});
+
+/** `count` bills whose details are all answered with 503, except those in `answers`. */
+function outage(count: number, answers: Record<number, unknown> = {}) {
+  const down = Array.from({ length: count }, (_, index) => [
+    index + 1,
+    status(503),
+  ]);
+  return manyBills(count, { ...Object.fromEntries(down), ...answers });
+}
+
+const firstFiveDown = [1, 2, 3, 4, 5].map((number) => `119 hr ${number}: 503`);
+
+/** Answers the first bill only when no other request is held. */
+const firstBillLast = (held: string[]) =>
+  Math.max(
+    held.findIndex((key) => key !== pathOf(1)),
+    0,
+  );
+
+test.each([
+  ["oldest first", oldestFirst],
+  ["newest first", newestFirst],
+  ["the first bill last", firstBillLast],
+])(
+  "an outage records five failures and keeps the list, answers %s",
+  async (_, pick) => {
+    const { result, requests } = await runHeld(outage(40), pick);
+    expect(result).toMatchObject({
+      status: "succeeded",
+      summary: {
+        listed: 40,
+        fetched: 0,
+        failed: 5,
+        newFailures: 5,
+        failedIds: firstFiveDown,
+        pending: 40,
+        stoppedBy: "failures",
+      },
+    });
+    // A slow first bill holds back all but the 15 after it.
+    expect(detailsIn(requests).length).toBeLessThanOrEqual(16);
+    const marked = (await storedBills()).filter((bill) => bill.detailFailedAt);
+    expect(marked.map(({ number }) => number)).toEqual([1, 2, 3, 4, 5]);
+  },
+);
+
+test.each([
+  ["oldest", oldestFirst],
+  ["newest", newestFirst],
+])(
+  "past the stop, a success and a missing bill count and a 503 does not, %s answer first",
+  async (_, pick) => {
+    const api = outage(40, { 7: status(404) });
+    addBill(api, 8);
+    const { result } = await runHeld(api, pick);
+    expect(result.summary).toMatchObject({
+      fetched: 1,
+      failed: 6,
+      failedIds: [...firstFiveDown, "119 hr 7: 404"],
+      stoppedBy: "failures",
+    });
+    expect(await completeNumbers()).toEqual([8]);
+    expect(await storedBill(6)).toMatchObject({
+      needsDetail: true,
+      detailFailedAt: null,
+    });
+  },
+);
+
+test("once a slow bill is finished, eight bills are in flight again", async () => {
+  let isFirstFinished = false;
+  let mostAfterFirst = 0;
+  const { result } = await runHeld(manyBills(40), (held) => {
+    if (isFirstFinished) mostAfterFirst = Math.max(mostAfterFirst, held.length);
+    const index = firstBillLast(held);
+    if (held[index] === `${pathOf(1)}/summaries`) isFirstFinished = true;
+    return index;
+  });
+  expect(result.summary).toMatchObject({ fetched: 40, stoppedBy: null });
+  expect(mostAfterFirst).toBe(8);
 });
 
 test("failures in a row are counted in the order of the bills, not of the answers", async () => {

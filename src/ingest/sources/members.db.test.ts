@@ -821,3 +821,20 @@ test("a run in which every list is empty succeeds", async () => {
 test("a run may send 500 requests", () => {
   expect(members.requestBudget).toBe(500);
 });
+
+test("an outage records five failures at the normal concurrency and keeps the list", async () => {
+  const down = Array.from({ length: 40 }, (_, index) => [index, status(503)]);
+  const { deps } = setUp(manyMembers(40, Object.fromEntries(down)));
+  const run = { ...deps, detailConcurrency: undefined };
+  expect(await runSource(run, members)).toEqual(succeeded);
+  expect(await latestSummary()).toMatchObject({
+    listed: 40,
+    fetched: 0,
+    failed: 5,
+    newFailures: 5,
+    failedIds: [1, 2, 3, 4, 5].map((number) => `A00000${number}: 503`),
+    stoppedBy: "failures",
+  });
+  const marks = (await storedMembers()).map((member) => member.detailFailedAt);
+  expect(marks).toEqual([...Array(5).fill(during120), ...Array(35).fill(null)]);
+});

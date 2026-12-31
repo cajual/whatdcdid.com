@@ -136,6 +136,8 @@ export async function fetchDetails<R extends DetailRecord, D>(
   // Why a record was last not started. A later start makes it out of date.
   let refusedBy: StopReason | null = null;
   const bugs: unknown[] = [];
+  // Workers waiting for the first unsettled record. Woken whenever a record finishes.
+  let wakeWaiting: (() => void)[] = [];
 
   /** Reads outcomes in the order of `records`, up to the first one still in flight. */
   function countFailuresInARow() {
@@ -166,6 +168,11 @@ export async function fetchDetails<R extends DetailRecord, D>(
       if (record === undefined) return;
       refusedBy = whyNotStart();
       if (refusedBy !== null) return;
+      // Failures behind a slow record cannot be counted yet, so do not run far ahead of it.
+      if (index >= settled + 2 * detailConcurrency) {
+        await new Promise<void>((resolve) => wakeWaiting.push(resolve));
+        continue;
+      }
       started += 1;
       inFlight += 1;
       try {
@@ -176,22 +183,30 @@ export async function fetchDetails<R extends DetailRecord, D>(
         bugs.push(error);
       }
       inFlight -= 1;
+      for (const wake of wakeWaiting) wake();
+      wakeWaiting = [];
     }
   }
   await Promise.all(Array.from({ length: detailConcurrency }, work));
   if (bugs.length > 0) throw bugs[0];
 
+  const isStopped = failuresInARow === maxFailuresInARow;
   const fetched: Fetched<R, D>[] = [];
   const failures: Failure<R>[] = [];
   let largestDropped: { record: R; requests: number } | null = null;
   for (const [index, record] of records.slice(0, started).entries()) {
     const outcome = outcomes[index];
+    // Past the fifth failure only what says something about the record itself is kept. The
+    // rest was in flight when the API was already in trouble, and counts as not tried.
+    const isPastStop = isStopped && index >= settled;
     if (outcome?.kind === "fetched") {
       fetched.push({ record, detail: outcome.detail });
     } else if (outcome?.kind === "failed") {
+      if (isPastStop && outcome.isTransient) continue;
       failures.push({ record, reason: outcome.reason });
     } else if (
       outcome?.kind === "dropped" &&
+      !isPastStop &&
       outcome.requests > (largestDropped?.requests ?? 0)
     ) {
       largestDropped = { record, requests: outcome.requests };
@@ -205,7 +220,7 @@ export async function fetchDetails<R extends DetailRecord, D>(
 
   // Why details were left for the next run, or null if every one was asked for.
   let stoppedBy: StopReason | null = null;
-  if (failuresInARow === maxFailuresInARow) stoppedBy = "failures";
+  if (isStopped) stoppedBy = "failures";
   else if (largestDropped !== null) stoppedBy = "budget";
   else if (started < records.length) stoppedBy = refusedBy;
   return { fetched, failures, stoppedBy };

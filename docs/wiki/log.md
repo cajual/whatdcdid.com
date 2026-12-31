@@ -111,3 +111,7 @@ Added to the architecture page how the `bills` source lists and fetches bills, w
 ## [2026-12-30] update | Sources fetch eight records at once
 
 Added to the architecture page why `members` and `bills` fetch eight details at the same time, with the measurements behind it, and what that changes in the rules for stopping. The estimate for the first load of bills is now about 6 hours, from a live run at that setting.
+
+## [2026-12-30] update | Outages at eight records at once, and stages with a change waiting
+
+Changed on the architecture page what happens to records behind the fifth temporary failure, and added the limit on how far ahead of a slow record the sources fetch. A bill that still needs its detail no longer becomes `died` when its Congress ends; the data model page says so too.
