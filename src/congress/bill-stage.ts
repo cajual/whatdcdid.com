@@ -339,10 +339,11 @@ export function deriveStage(input: StageInput): BillStage | null {
   const isSimple = type === "hres" || type === "sres";
   const isConcurrent = type === "hconres" || type === "sconres";
   const canBecomeLaw = !isAmendment && !isSimple && !isConcurrent;
+  const firstChamber: Chamber = type.startsWith("h") ? "house" : "senate";
 
   // Reading an event a second time changes nothing below, which is how an event that two
   // systems recorded counts once.
-  const passedIn = new Set<Chamber>();
+  const passedIn = new Map<Chamber, string>(); // with the day of the latest passage
   const conferenceIn = new Set<Chamber>();
   const overriddenIn = new Set<Chamber>();
   let versions: Versions = "unknown";
@@ -355,9 +356,19 @@ export function deriveStage(input: StageInput): BillStage | null {
     const event = readEvent(action);
     switch (event?.kind) {
       case "passed":
-        passedIn.add(event.chamber);
+        // Only the second chamber's wording compares the two versions. The first chamber
+        // passing the bill again on a later day may be accepting the second's changes, as
+        // the House did with H.R. 5641 of the 117th, and the wording does not say.
+        if (event.chamber !== firstChamber) {
+          versions = event.versions;
+        } else if (
+          passedIn.size === 2 &&
+          passedIn.get(event.chamber) !== action.actionDate
+        ) {
+          versions = "unknown";
+        }
+        passedIn.set(event.chamber, action.actionDate);
         failedIn = null;
-        versions = event.versions;
         break;
       case "failed":
         failedIn = event.chamber;
@@ -400,11 +411,10 @@ export function deriveStage(input: StageInput): BillStage | null {
     }
   }
 
-  if (canBecomeLaw) {
-    if (overriddenIn.size === 2) return "veto-overridden";
-    if (input.laws.length > 0) return "law";
-    if (withPresident !== null) return withPresident;
-  }
+  // These two hold whatever the title says, because the title rule can be wrong.
+  if (overriddenIn.size === 2) return "veto-overridden";
+  if (input.laws.length > 0) return "law";
+  if (canBecomeLaw && withPresident !== null) return withPresident;
   if (failedIn !== null) return `failed-${failedIn}`;
   if (isSimple && passedIn.size > 0) return "agreed-to";
   if (passedIn.size === 2) {

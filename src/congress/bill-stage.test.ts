@@ -365,6 +365,42 @@ describe("whether both chambers passed the same text", () => {
     expect(stage("s", housePassage, { congressEnded: true })).toBeNull();
   });
 
+  test.each<[string, string, BillStage]>([
+    [
+      "On motion to suspend the rules and pass the bill, as amended Agreed to by voice vote.",
+      "Passed Senate without amendment by Unanimous Consent.",
+      "passed-both",
+    ],
+    [
+      "On motion to suspend the rules and pass the bill Agreed to by voice vote.",
+      "Passed Senate with an amendment by Unanimous Consent.",
+      "chambers-disagree",
+    ],
+  ])(
+    "depends on the second chamber, whichever passage is listed first: %s %s",
+    (houseText, senateText, expected) => {
+      const house = [
+        action(houseText, { actionCode: "H37300" }),
+        action(`Passed/agreed to in House: ${houseText}`, {
+          actionCode: "8000",
+        }),
+      ];
+      const senate = action(senateText);
+      expect(stage("hr", [senate, ...house])).toBe(expected);
+      expect(stage("hr", [...house, senate])).toBe(expected);
+    },
+  );
+
+  test("is not determined when the first chamber passes the bill again later", () => {
+    // From H.R. 5641 of the 117th, which the House passed, the Senate amended, and the
+    // House took up again in one motion that covered many bills.
+    const again = action(
+      "Passed/agreed to in House: Pursuant to section 10 of H. Res. 1396, and the motion offered by Mr. Hoyer, the following bills passed under suspension of the rules: H.R. 1638",
+      { actionDate: "2026-12-20", actionCode: "8000" },
+    );
+    expect(stage("hr", [again, ...recorded("119.hr.3937")])).toBeNull();
+  });
+
   test("is settled by the message on the House's action", () => {
     expect(stage("s", recordedTo("119.s.4668", "2026-12-16"))).toBe(
       "chambers-disagree",
@@ -619,16 +655,16 @@ describe("whether both chambers passed the same text", () => {
 
 describe("a constitutional amendment", () => {
   // None has passed both chambers since 1978, so this gives an amendment's title to the
-  // actions of a bill the Senate passed unchanged.
+  // actions of a bill that the second chamber passed unchanged.
   const passedBoth = recorded("119.hr.7432");
 
-  test.each(["hjres", "sjres"] as const)(
-    "is recognised by the title of a recorded %s",
-    (type) => {
-      const { title } = billDetail.parse(fixture(`bill.119.${type}.1.json`));
-      expect(stage(type, passedBoth, { title })).toBe("sent-to-states");
-    },
-  );
+  test.each<["hjres" | "sjres", BillActionItem[]]>([
+    ["hjres", passedBoth],
+    ["sjres", recordedTo("119.s.629", "2026-06-23")],
+  ])("is recognised by the title of a recorded %s", (type, actions) => {
+    const { title } = billDetail.parse(fixture(`bill.119.${type}.1.json`));
+    expect(stage(type, actions, { title })).toBe("sent-to-states");
+  });
 
   test.each([
     "Proposing a balanced budget amendment to the Constitution of the United States.",
@@ -650,6 +686,17 @@ describe("a constitutional amendment", () => {
         title: amendmentTitle,
       }),
     ).toBe("sent-to-states");
+  });
+
+  test("is not assumed from the title of a measure that became law", () => {
+    const title =
+      "A joint resolution marking the anniversary of Congress proposing the 19th amendment to the Constitution.";
+    const actions = recorded("119.s.1077");
+    const laws = publicLaw("119-1");
+    expect(stage("sjres", actions, { title, laws })).toBe("law");
+    expect(stage("sjres", actions, { title, laws, congressEnded: true })).toBe(
+      "law",
+    );
   });
 
   test("H.J. Res. 1 failed in the House and S.J. Res. 1 is in committee", () => {
