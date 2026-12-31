@@ -365,7 +365,7 @@ describe("the cards on votes", () => {
     }
   });
 
-  test("the page says whose data it shows and whether the Senate's votes may be behind", async () => {
+  test("the page says whose data it shows and which chamber's votes may be behind", async () => {
     const run = (source: string, summary = {}) => ({
       source,
       status: "succeeded" as const,
@@ -382,12 +382,12 @@ describe("the cards on votes", () => {
       ]);
     expect(await read()).toMatchObject({
       sources: ["Congress.gov", "Senate.gov"],
-      senateBehind: { since: null },
+      behind: [{ chamber: "senate", since: null }],
     });
     await db.execute(
-      `update ingest_runs set summary = '{"senateStoppedBy": "cap"}' where source = 'votes'`,
+      `update ingest_runs set summary = '{"stoppedBy": "budget", "senateStoppedBy": null}' where source = 'votes'`,
     );
-    expect((await read()).senateBehind).toBeNull();
+    expect((await read()).behind).toEqual([{ chamber: "house", since: null }]);
   });
 });
 

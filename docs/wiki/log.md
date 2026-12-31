@@ -417,3 +417,7 @@ The home page has what the cards "Roll-call votes" and "Members voting" count, w
 ## [2026-12-31] fix | Votes on the pages of bills and members
 
 The bill page says which ten votes it shows when there are more. The members pages have the new label "Roll-call votes that list this member" and why the old one was wrong, the line for Delegates and the Resident Commissioner, and the link to the votes of the Congress before. The votes pages say how a member's cast is worded, which chambers the foot goes by for a member or a kind, and which Congress a list for a bill shows. The methodology page says whom the House's record lists.
+
+## [2026-12-31] fix | The year of a vote, the Congress of a bill's votes, and House votes that may be behind
+
+The votes pages say that the year in a vote's short name is its session's, that a bill always decides the Congress of a list of its votes, and that the switch leaves the bill out, which Page frame says too. Architecture says that either half of a run of `votes` may be behind, and that every reason to stop counts, the cap included. Before, only the Senate's half was read and its cap was not counted. Roll-call votes, the home page, and the methodology page say the same.

@@ -1,4 +1,5 @@
 ---
+import type { VotesBehind } from "../ingest/freshness";
 import { emptyListSentence } from "../lib/congress-param";
 import { formatDateRange } from "../lib/format";
 import {
@@ -13,7 +14,7 @@ import {
   spanSentence,
   windowLabel,
 } from "../lib/home";
-import { senateBehindSentence } from "../lib/votes";
+import { votesBehindSentence } from "../lib/votes";
 import type { DayWindow } from "../queries/bills";
 import type { HomeCard, MilestoneLoading } from "../queries/home";
 import ActivityCards from "./ActivityCards.astro";
@@ -35,22 +36,20 @@ type Props = {
   window: DayWindow;
   cards: HomeCard[];
   loading: MilestoneLoading;
-  /** Set when the Senate's votes may be behind. The footer says since when. */
-  senateBehind: { since: Date | null } | null;
+  /** The chambers whose votes may be behind. The footer says since when. */
+  behind: VotesBehind[];
 };
 
 const { congress, counted, now, show, named } = Astro.props;
-const { hasRecords, window, cards, loading, senateBehind } = Astro.props;
+const { hasRecords, window, cards, loading, behind } = Astro.props;
 const card = cards.find(({ key }) => key === show);
 if (!card) throw new Error(`no card ${show}`);
 const edge =
   spanSentence(counted) ?? congressEdgeSentence(congress, now, window);
 const lists = cardLists(card, window);
-const loadingNotes = !isVoteCard(show)
-  ? milestoneSentences(loading)
-  : senateBehind
-    ? [senateBehindSentence(null)]
-    : [];
+const loadingNotes = isVoteCard(show)
+  ? behind.map(({ chamber }) => votesBehindSentence({ chamber, since: null }))
+  : milestoneSentences(loading);
 ---
 
 <section id="activity">

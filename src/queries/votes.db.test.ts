@@ -233,17 +233,20 @@ describe("the list", () => {
       );
       return {
         sources: page.sources,
-        isBehind: page.senateBehind !== null,
+        behind: page.behind.map(({ chamber }) => chamber),
       };
     };
 
     test("go by the chambers the filters allow, also when no vote matches", async () => {
       await run("bills");
-      await run("votes", { senateStoppedBy: "fault" });
+      await run("votes", {
+        stoppedBy: "deadline",
+        senateStoppedBy: "fault",
+      });
       await addVote(1);
       const both = {
         sources: ["Congress.gov", "Senate.gov"],
-        isBehind: true,
+        behind: ["house", "senate"],
       };
       expect(await freshness()).toEqual(both);
       expect(await freshness({ kind: "passage" })).toEqual(both);
@@ -251,25 +254,28 @@ describe("the list", () => {
       for (const kind of ["cloture", "nomination"]) {
         expect(await freshness({ kind }), kind).toEqual({
           sources: ["Senate.gov"],
-          isBehind: true,
+          behind: ["senate"],
         });
       }
       expect(await freshness({ kind: "cloture", chamber: "house" })).toEqual({
         sources: ["Congress.gov"],
-        isBehind: false,
+        behind: ["house"],
       });
       expect(await freshness({ chamber: "senate" })).toEqual({
         sources: ["Senate.gov"],
-        isBehind: true,
+        behind: ["senate"],
       });
       expect(await freshness({ chamber: "house" })).toEqual({
         sources: ["Congress.gov"],
-        isBehind: false,
+        behind: ["house"],
       });
     });
 
     test("go by the chambers in which the member has votes, whatever else limits the list", async () => {
-      await run("votes", { senateStoppedBy: "fault" });
+      await run("votes", {
+        stoppedBy: "deadline",
+        senateStoppedBy: "fault",
+      });
       const of = (bioguideId: string) => ({
         positions: [position("A One", "R", "yea", { bioguideId })],
         bill: null,
@@ -280,9 +286,12 @@ describe("the list", () => {
       await addVote(4, { ...cloture, ...of("B000001") });
       // A vote of another Congress says nothing about this list.
       await addVote(5, { ...cloture, ...of("H000001"), congress: 118 });
-      const house = { sources: ["Congress.gov"], isBehind: false };
-      const senate = { sources: ["Senate.gov"], isBehind: true };
-      const both = { sources: ["Congress.gov", "Senate.gov"], isBehind: true };
+      const house = { sources: ["Congress.gov"], behind: ["house"] };
+      const senate = { sources: ["Senate.gov"], behind: ["senate"] };
+      const both = {
+        sources: ["Congress.gov", "Senate.gov"],
+        behind: ["house", "senate"],
+      };
       expect(await freshness({ member: "H000001" })).toEqual(house);
       expect(await freshness({ member: "H000001", outcome: "failed" })).toEqual(
         house,

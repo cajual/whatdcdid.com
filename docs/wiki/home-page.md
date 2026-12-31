@@ -2,7 +2,7 @@
 
 `src/pages/index.astro` is the front page for the three branches of government. Congress is drawn from stored data. Every other section is in its place and says that it is not built yet. The layout follows [mockup G](../superpowers/specs/2026-12-31-home-mockup-g.html), third version, which Ryan approved on 2026-12-31.
 
-The page makes one call, `homePage(db, { congress, now, named })` in `src/queries/home.ts`, which reads everything in one snapshot. `src/lib/home.ts` has the fixed words and the addresses. The footer's time covers `bills`, `members`, and `votes`, because the page shows all three. It comes from `votesFreshness`, so the footer names Senate.gov too and says when the Senate's half of the last run stopped.
+The page makes one call, `homePage(db, { congress, now, named })` in `src/queries/home.ts`, which reads everything in one snapshot. `src/lib/home.ts` has the fixed words and the addresses. The footer's time covers `bills`, `members`, and `votes`, because the page shows all three. It comes from `votesFreshness`, so the footer names Senate.gov too and says when the House's or the Senate's half of the last run stopped.
 
 | Part | Component | Data |
 | --- | --- | --- |
@@ -38,7 +38,7 @@ Both cards come from one query, `voteDays`, which reads the four totals on the r
 
 Without a vote to count, `voting` has no share (null), and the card says "No votes". A 0% would say that nobody voted. A day without such a vote reads "no votes" in the table for the same reason, also when an attendance call was held on it.
 
-The notes about loading do not show for these two, because they are about bills. If the Senate's half of the last run stopped before its end, a note says that Senate votes may be behind.
+The notes about loading do not show for these two, because they are about bills. If the House's or the Senate's half of the last run stopped before its end, a note says that the votes of that chamber may be behind.
 
 **The number in the heading** is in the ink, and only "became law" has it in green. The mockup has every one in green, but green means a law on this page, so "2 bills failed a vote" was in the colour of a law.
 

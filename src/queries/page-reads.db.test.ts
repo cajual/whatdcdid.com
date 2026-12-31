@@ -142,7 +142,7 @@ test("a bill's page and its time of the last update are of one state", async () 
     votes: [],
     updated: before,
     sources: ["Congress.gov"],
-    senateBehind: null,
+    behind: [],
   });
   // The bill, its actions, cosponsors, and summary, its votes, and the update time.
   expect(changes()).toBe(6);
@@ -420,7 +420,7 @@ test("the votes on a bill's page are of the same state, with one read more than 
     ],
     updated: before,
     sources: ["Congress.gov", "Senate.gov"],
-    senateBehind: { since: null },
+    behind: [{ chamber: "senate", since: null }],
   });
 });
 
@@ -435,7 +435,7 @@ test("so are those on a member's page, with no more reads than without them", as
     votes: { total: 2, items: [{ yeas: 1 }, { yeas: 1 }] },
     updated: before,
     sources: ["Congress.gov", "Senate.gov"],
-    senateBehind: { since: null },
+    behind: [{ chamber: "senate", since: null }],
   });
 });
 

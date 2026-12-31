@@ -16,7 +16,7 @@
 - No machine-written prose: every sentence is a fixed template filled from stored fields. Never state more than the record shows. A question, result, subject, or name from a source is shown as text, as stored.
 - Non-partisan: parties in alphabetical order by name (Democrat, Independent, Republican, then any other letter as the source gives it); party colours only as the party marks already in `src/lib/parties.ts`; yea and nay are never coloured as good and bad (use the neutral ink and a pattern or position, and the existing green only where the site already uses it for "became law").
 - One snapshot for a page. No inline `style` attributes or scripts. `now` is injected.
-- The footer's "Data last updated" names a source only on pages that show its data: "Congress.gov" for House votes, "Senate.gov" for Senate votes. A Senate freshness line must not claim more than is known: the `votes` run's summary has `senateStoppedBy`; when the latest succeeded run has a reason there other than `cap` or null, the Senate line says when Senate votes were last loaded without a stop, by a fixed sentence, and if that cannot be known from stored data, the page says only that Senate votes may be behind.
+- The footer's "Data last updated" names a source only on pages that show its data: "Congress.gov" for House votes, "Senate.gov" for Senate votes. A freshness line must not claim more than is known: the `votes` run's summary has `stoppedBy` for the House and `senateStoppedBy` for the Senate; when the latest succeeded run has any reason there other than null (`cap`, `deadline`, and `budget` included, because votes were left for a later run), a page that shows that chamber's votes says when they were last loaded without a stop, by a fixed sentence, and if that cannot be known from stored data, says only that they may be behind.
 - A member is linked only when their Bioguide ID is a stored member; otherwise the name is plain text.
 - No tables wider than the page at 390; lists reflow.
 - Tests: no network, no wall clock; the e2e seed gains votes without changing any number an existing test asserts (if it must, stop and report).
@@ -37,7 +37,7 @@
   - other: none.
 - Outcome words: `passed` "Passed", `failed` "Failed", null: the source's `result_text`. The source's own `result_text` is always shown as well ("Recorded result: …").
 - Cast labels: `yea` "Yes", `nay` "No", `present` "Present", `not-voting` "Did not vote", `other`: the `cast_text`. Where the source's `cast_text` differs from the label in more than case ("Aye", "Guilty", "Present, Giving Live Pair"), the page shows it beside the name.
-- Chamber: "House", "Senate". A vote's short name: "House vote 74, 2026" / "Senate vote 339, 2026" (number and the year of `voted_on`).
+- Chamber: "House", "Senate". A vote's short name: "House vote 74, 2026" / "Senate vote 339, 2026" (number and the year of the session, which is not always that of `voted_on`: a session can run into the next January).
 - Headline of a vote, by first rule that fits, all from stored fields:
   1. kind `passage` with a stored bill and an outcome: "The {House|Senate} {passed|did not pass} {bill's short name}" (the bill's short name as the bills pages write it, e.g. "H.R. 1").
   2. kind `nomination` with an outcome: "The Senate {confirmed|did not confirm} a nomination".
@@ -108,7 +108,7 @@ Decisions:
 - "Members voting" becomes a real card, key `voting`: for each chamber and day, the share of positions that are yea, nay, or present among all positions of that day's votes, excluding quorum calls and elections; the card's headline number is that share over the whole window for both chambers together, as a whole percentage with a "%" sign; the comparison line reads "{n}% in the 30 days before"; the chart's lines are "House" and "Senate", its axis runs 0 to 100, and a day without votes has no point (the line breaks; it does not drop to zero). With no votes in the window the card shows "No votes" and no percentage. The note under the chart: "Of all the votes members could have cast in roll-call votes in these days, the share in which they voted yes, no, or present." It has no list link of bills; its link goes to `/votes` for the window.
 - "Days in session" stays "Not built yet".
 - The headline above the cards for these two: "{n} roll-call votes" and "{n}% of possible votes cast".
-- The loading notes about bills do not show for these two cards. When the latest `votes` run stopped the Senate half for a reason other than the cap, the Senate line of both cards' note says, by a fixed sentence, that Senate votes may be behind.
+- The loading notes about bills do not show for these two cards. When the latest succeeded `votes` run stopped the House or the Senate half for any reason, the note of both cards says, by a fixed sentence for each chamber, that its votes may be behind.
 - `homePage` must stay one snapshot; measure it before and after on the local database and record both.
 
 - [ ] **Step 1:** Failing tests: totals and days for both cards with votes in both chambers and both Congresses, named and default; the share with quorum calls and elections present; a day with no votes; no votes at all; the component's states; browser tests of both cards and their links. **Step 2:** FAIL. **Step 3:** Implement. **Step 4:** PASS.

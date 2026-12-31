@@ -32,7 +32,7 @@ import { billPage } from "../../../../queries/bills";
 const key = parseBillParams(Astro.params);
 const found = key && (await billPage(db, key));
 if (!found) return new Response(null, { status: 404 });
-const { bill, votes, updated, sources, senateBehind } = found;
+const { bill, votes, updated, sources, behind } = found;
 
 const { congress, type, number, displayStage, summary } = bill;
 const label = billLabel(type, number);
@@ -71,7 +71,7 @@ const partyCounts = [...parties].map(([party, { length }]) => ({
   title={`${label}, ${congressName} | ${SITE_NAME}`}
   lastUpdated={updated}
   sources={sources}
-  senateBehind={senateBehind}
+  behind={behind}
 >
   <h1>{label}</h1>
   <p class="status">

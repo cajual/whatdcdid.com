@@ -41,22 +41,64 @@ function oldestOf(
   return oldest;
 }
 
+/**
+ * A chamber whose half of the last successful run of `votes` stopped before it had every vote.
+ * `since` is when a run last finished that half without a stop, or null if no stored run is
+ * known to have.
+ */
+export interface VotesBehind {
+  chamber: Chamber;
+  since: Date | null;
+}
+
 export interface VotesFreshness {
   updated: Date | null;
   /** Who published the data, for the footer. */
   sources: string[];
-  /**
-   * Set when the last successful run stopped before it had every Senate vote. `since` is when
-   * a run last finished without a stop, or null if no stored run is known to have.
-   */
-  senateBehind: { since: Date | null } | null;
+  /** Of the chambers whose votes the page shows. Empty when none is behind. */
+  behind: VotesBehind[];
+}
+
+const succeededVotes = and(
+  eq(ingestRuns.source, "votes"),
+  eq(ingestRuns.status, "succeeded"),
+);
+
+/** Why this half of the last successful run stopped, or null if it did not. */
+function stopReason(db: Db, field: "stoppedBy" | "senateStoppedBy") {
+  const reason = db
+    .select({
+      reason: sql`${ingestRuns.summary} ->> ${field}::text`.as("reason"),
+    })
+    .from(ingestRuns)
+    .where(succeededVotes)
+    .orderBy(desc(ingestRuns.finishedAt))
+    .limit(1);
+  return sql<string | null>`${reason}`;
+}
+
+/** When this half last finished without a stop. */
+function completeAt(db: Db, field: "stoppedBy" | "senateStoppedBy") {
+  const finishedAt = db
+    .select({ finishedAt: ingestRuns.finishedAt })
+    .from(ingestRuns)
+    // A run from before the Senate's votes were loaded has no field for them, and says nothing.
+    .where(
+      and(
+        succeededVotes,
+        sql`${ingestRuns.summary} -> ${field}::text = 'null'::jsonb`,
+      ),
+    )
+    .orderBy(desc(ingestRuns.finishedAt))
+    .limit(1);
+  return sql<Date | null>`${finishedAt}`.mapWith(ingestRuns.finishedAt);
 }
 
 /**
  * How fresh a page is that shows votes of these chambers, with `bills` also something of a
- * bill, and with `members` of a member's record. A run succeeds even if its Senate half
- * stopped, so its time alone would claim too much. It is one query, because a page about a bill
- * or a member has a limit on how many it makes.
+ * bill, and with `members` of a member's record. A run succeeds even if one of its halves
+ * stopped and left votes for a later run, so its time alone would claim too much. It is one
+ * query, because a page about a bill or a member has a limit on how many it makes.
  */
 export async function votesFreshness(
   db: Db,
@@ -66,50 +108,23 @@ export async function votesFreshness(
     members = false,
   }: { chambers: readonly Chamber[]; bills: boolean; members?: boolean },
 ): Promise<VotesFreshness> {
-  const hasSenate = chambers.includes("senate");
   const sources = [
     ...(bills || members || chambers.includes("house") ? ["Congress.gov"] : []),
-    ...(hasSenate ? ["Senate.gov"] : []),
+    ...(chambers.includes("senate") ? ["Senate.gov"] : []),
   ];
   const sourceIds = [
     "votes",
     ...(bills ? ["bills"] : []),
     ...(members ? ["members"] : []),
   ];
-  const succeeded = and(
-    eq(ingestRuns.source, "votes"),
-    eq(ingestRuns.status, "succeeded"),
-  );
-  const stoppedBy = db
-    .select({
-      stoppedBy: sql`${ingestRuns.summary} ->> 'senateStoppedBy'`.as(
-        "stopped_by",
-      ),
-    })
-    .from(ingestRuns)
-    .where(succeeded)
-    .orderBy(desc(ingestRuns.finishedAt))
-    .limit(1);
-  const completeAt = db
-    .select({ finishedAt: ingestRuns.finishedAt })
-    .from(ingestRuns)
-    // A run from before the Senate's votes were loaded has no such field, and says nothing.
-    .where(
-      and(
-        succeeded,
-        sql`${ingestRuns.summary} @> '{"senateStoppedBy": null}'::jsonb`,
-      ),
-    )
-    .orderBy(desc(ingestRuns.finishedAt))
-    .limit(1);
   const latest = await db
     .select({
       source: ingestRuns.source,
       finishedAt: max(ingestRuns.finishedAt),
-      stoppedBy: sql<string | null>`${stoppedBy}`,
-      completeAt: sql<Date | null>`${completeAt}`.mapWith(
-        ingestRuns.finishedAt,
-      ),
+      houseStop: stopReason(db, "stoppedBy"),
+      houseSince: completeAt(db, "stoppedBy"),
+      senateStop: stopReason(db, "senateStoppedBy"),
+      senateSince: completeAt(db, "senateStoppedBy"),
     })
     .from(ingestRuns)
     .where(
@@ -120,18 +135,19 @@ export async function votesFreshness(
     )
     .groupBy(ingestRuns.source);
 
-  const updated = oldestOf(latest, sourceIds);
+  let updated = oldestOf(latest, sourceIds);
+  const behind: VotesBehind[] = [];
   const run = latest.find(({ source }) => source === "votes");
-  // At its cap a run has done all it is meant to do. Every other reason is a fault or a limit.
-  if (!hasSenate || !run?.stoppedBy || run.stoppedBy === "cap") {
-    return { updated, sources, senateBehind: null };
+  if (run?.houseStop && chambers.includes("house")) {
+    behind.push({ chamber: "house", since: run.houseSince });
   }
-  const since = run.completeAt;
-  return {
-    updated: since && updated && since < updated ? since : updated,
-    sources,
-    senateBehind: { since },
-  };
+  if (run?.senateStop && chambers.includes("senate")) {
+    behind.push({ chamber: "senate", since: run.senateSince });
+  }
+  for (const { since } of behind) {
+    if (since && updated && since < updated) updated = since;
+  }
+  return { updated, sources, behind };
 }
 
 /** How fresh the page of a bill or a member is, which may show votes of these chambers. */
@@ -145,6 +161,6 @@ export async function recordFreshness(
   return {
     updated: await lastUpdated(db, ["members", "bills"]),
     sources: ["Congress.gov"],
-    senateBehind: null,
+    behind: [],
   };
 }

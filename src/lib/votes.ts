@@ -1,4 +1,6 @@
+import { congressStartYear } from "../congress/congresses";
 import type { VoteKind, VoteOutcome, VotePosition } from "../db/schema";
+import type { VotesBehind } from "../ingest/freshness";
 import type { VoteFilters, VoteRow } from "../queries/votes";
 import {
   billLabel,
@@ -107,13 +109,18 @@ export function sourceCast(
     : castText;
 }
 
-/** "House vote 74, 2026" */
+/**
+ * "House vote 74, 2026". The year is the session's, because the numbers start again with each
+ * session, and one can run into the next January.
+ */
 export function voteShortName({
   chamber,
   number,
-  votedOn,
-}: Pick<VoteRow, "chamber" | "number" | "votedOn">): string {
-  return `${chamberNames[chamber]} vote ${number}, ${votedOn.slice(0, 4)}`;
+  congress,
+  session,
+}: Pick<VoteRow, "chamber" | "number" | "congress" | "session">): string {
+  const year = congressStartYear(congress) + session - 1;
+  return `${chamberNames[chamber]} vote ${number}, ${year}`;
 }
 
 /** A vote on several nominations at once. The Senate's title for one uses one of these. */
@@ -374,11 +381,12 @@ export function limitsOf(
   return limits;
 }
 
-/** For a page with Senate votes when the last run stopped before it had them all. */
-export function senateBehindSentence(since: Date | null): string {
+/** For a page with this chamber's votes when the last run stopped before it had them all. */
+export function votesBehindSentence({ chamber, since }: VotesBehind): string {
+  const votes = `${chamberNames[chamber]} votes`;
   return since
-    ? `Senate votes were last loaded without a stop on ${formatTime(since)}.`
-    : "Senate votes may be behind.";
+    ? `${votes} were last loaded without a stop on ${formatTime(since)}.`
+    : `${votes} may be behind.`;
 }
 
 const publisherSites: Record<string, string> = {

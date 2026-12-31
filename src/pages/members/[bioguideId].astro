@@ -14,14 +14,14 @@ const time = now();
 const found =
   isMemberId(bioguideId) && (await memberPage(db, bioguideId, page, time));
 if (!found) return new Response(null, { status: 404 });
-const { updated, sources, senateBehind, ...record } = found;
+const { updated, sources, behind, ...record } = found;
 ---
 
 <Base
   title={`${record.member.name} | ${SITE_NAME}`}
   lastUpdated={updated}
   sources={sources}
-  senateBehind={senateBehind}
+  behind={behind}
 >
   <MemberProfile {...record} now={time} />
 </Base>

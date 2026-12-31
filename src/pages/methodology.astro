@@ -88,7 +88,7 @@ const stageMeanings: Record<BillStage, string> = {
         The foot of a page that shows bills, members, or votes says when that data was last updated, which is when the last successful check finished. A check also counts as successful if it stopped before it had loaded every detail, so some bills can still be waiting after it. Bills, members, and votes are checked separately, so a page that uses more than one shows the oldest of the times.
       </p>
       <p>
-        The House's votes can load in a check in which the Senate's do not. If the last check stopped before it had all of the Senate's votes, a page that shows them says when a check last finished without a stop, or that they may be behind.
+        A check loads the House's votes and the Senate's votes separately, and either part can stop before it has every vote, because of a fault or because it reached a limit on how long a check runs or how much it loads. If that happened to a chamber in the last successful check, a page that shows its votes says when they were last loaded without a stop, or that they may be behind.
       </p>
     </div>
   </section>

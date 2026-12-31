@@ -846,7 +846,7 @@ function renderActivity(changes: Record<string, unknown> = {}) {
     now: inThe119th,
     show: "moved",
     hasRecords: true,
-    senateBehind: null,
+    behind: [],
     window: { from: "2026-11-16", to: "2026-12-15" },
     cards: homeCards,
     loading: { notLoaded: 0, undated: 0, awaitingUpdate: 0 },
@@ -1085,23 +1085,27 @@ describe("the cards on votes", () => {
   });
 
   test.each(["votes", "voting"])(
-    "%s says when the Senate's votes may be behind, and a card on bills does not",
+    "%s says when a chamber's votes may be behind, and a card on bills does not",
     async (show) => {
-      const behind = "Senate votes may be behind.";
-      const senateBehind = { since: null };
-      expect(textOf(await renderActivity({ show, senateBehind }))).toContain(
-        behind,
-      );
+      const house = { chamber: "house", since: null };
       // The footer says since when.
-      expect(
-        textOf(
-          await renderActivity({ show, senateBehind: { since: inThe119th } }),
-        ),
-      ).toContain(behind);
-      expect(textOf(await renderActivity({ show }))).not.toContain(behind);
-      expect(
-        textOf(await renderActivity({ show: "law", senateBehind })),
-      ).not.toContain(behind);
+      const senate = { chamber: "senate", since: inThe119th };
+      const notes = async (changes: Record<string, unknown>) =>
+        textOf(await renderActivity({ show, ...changes })).match(
+          /\w+ votes may be behind\./g,
+        );
+      expect(await notes({ behind: [house, senate] })).toEqual([
+        "House votes may be behind.",
+        "Senate votes may be behind.",
+      ]);
+      expect(await notes({ behind: [house] })).toEqual([
+        "House votes may be behind.",
+      ]);
+      expect(await notes({ behind: [senate] })).toEqual([
+        "Senate votes may be behind.",
+      ]);
+      expect(await notes({})).toBeNull();
+      expect(await notes({ show: "law", behind: [house, senate] })).toBeNull();
     },
   );
 });
@@ -1959,17 +1963,24 @@ test("a Congress without votes gets one sentence and nothing to filter", async (
 });
 
 test.each([
-  [null, ""],
+  [[], ""],
   [
-    { since: inThe119th },
+    [{ chamber: "senate", since: inThe119th }],
     " Senate votes were last loaded without a stop on December 15, 2026 at 12:00 PM UTC.",
   ],
-  [{ since: null }, " Senate votes may be behind."],
-])("with the Senate %j the footer adds%s", async (senateBehind, added) => {
+  [[{ chamber: "house", since: null }], " House votes may be behind."],
+  [
+    [
+      { chamber: "house", since: inThe119th },
+      { chamber: "senate", since: null },
+    ],
+    " House votes were last loaded without a stop on December 15, 2026 at 12:00 PM UTC. Senate votes may be behind.",
+  ],
+])("with %j behind the footer adds%s", async (behind, added) => {
   const html = await render(LastUpdated, {
     at: inThe119th,
     sources: ["Senate.gov"],
-    senateBehind,
+    behind,
   });
   expect(textOf(html)).toBe(
     `Data last updated December 15, 2026 at 12:00 PM UTC Source: Senate.gov${added}`,

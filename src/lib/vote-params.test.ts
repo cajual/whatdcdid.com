@@ -70,15 +70,16 @@ test.each([
   });
 });
 
-test("a list of votes on a bill is of the bill's Congress unless the address names one", () => {
+test("a list of votes on a bill is of the bill's Congress, whatever the address names", () => {
   const inThe120th = new Date("2027-02-01T12:00:00Z");
   const congressOf = (query: string) =>
     congressOfVotes(new URLSearchParams(query), inThe120th);
   expect(congressOf("bill=119-hr-1")).toBe(119);
-  expect(congressOf("bill=119-hr-1&congress=120")).toBe(120);
+  // A value that names no bill decides nothing.
   expect(congressOf("bill=119-hr")).toBe(120);
-  // Neither names a Congress that the site has.
-  for (const congress of ["", "x", "118", "121"]) {
+  expect(congressOf("bill=120-hr&congress=119")).toBe(119);
+  expect(congressOf("bill=120-hr-1&congress=119")).toBe(120);
+  for (const congress of ["120", "", "x", "118", "121"]) {
     expect(congressOf(`bill=119-hr-1&congress=${congress}`), congress).toBe(
       119,
     );

@@ -202,7 +202,7 @@ test("the cards on votes are as tall as the others in their row, with the same t
   }
 });
 
-test("a week into a new Congress the default page counts both, with a list for each", async ({
+test("a week into a new Congress the default page counts both, with a list for each, and the votes on a bill are of its own Congress", async ({
   page,
 }) => {
   // A second copy of the built server, with a later clock and the bills of the 120th too.
@@ -284,6 +284,21 @@ test("a week into a new Congress the default page counts both, with a list for e
     await expect(
       page.getByRole("link", { name: "List the bills in this chart" }),
     ).toHaveCount(1);
+
+    // The bill decides the Congress, and choosing another leaves the bill behind.
+    await page.goto(`${address}/votes?congress=120&bill=119-s-90103`);
+    await expect(heading(page)).toContainText("119th Congress");
+    await expect(marked).toHaveText(["119th Congress"]);
+    await expect(page.locator(".matching")).toHaveText(/^\s*1\s+vote\s*$/);
+    const limit = page.getByText("Showing only votes on S. 90103.");
+    await expect(limit).toBeVisible();
+    await page
+      .getByRole("link", { name: "120th Congress", exact: true })
+      .click();
+    await expect(page).toHaveURL(`${address}/votes?congress=120`);
+    await expect(marked).toHaveText(["120th Congress"]);
+    await expect(limit).toHaveCount(0);
+    await expect(page.locator(".matching")).toHaveText(/^\s*1\s+vote\s*$/);
   } finally {
     server.kill();
   }

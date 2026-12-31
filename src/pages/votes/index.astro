@@ -19,7 +19,7 @@ const congress = congressOfVotes(searchParams, time);
 const { page, ...filters } = parseVotesParams(searchParams);
 const list = { congress, ...filters };
 
-const { updated, sources, senateBehind, ...listing } = await votesListPage(
+const { updated, sources, behind, ...listing } = await votesListPage(
   db,
   { ...list, page },
   time,
@@ -32,7 +32,7 @@ const congressName = `${ordinal(congress)} Congress`;
   title={`Roll-call votes, ${congressName} | ${SITE_NAME}`}
   lastUpdated={updated}
   sources={sources}
-  senateBehind={senateBehind}
+  behind={behind}
 >
   <h1>Roll-call votes in the {congressName}</h1>
   <p>

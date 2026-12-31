@@ -5,6 +5,7 @@ import LastUpdated from "../components/LastUpdated.astro";
 import SearchForm from "../components/SearchForm.astro";
 import SiteNav from "../components/SiteNav.astro";
 import ThemeToggle from "../components/ThemeToggle.astro";
+import type { VotesBehind } from "../ingest/freshness";
 import { themeBootScript } from "../lib/theme";
 import "../styles/tokens.css";
 import "../styles/base.css";
@@ -16,8 +17,8 @@ type Props = {
   lastUpdated: Date | null | undefined;
   /** Who published the data on the page, such as "Congress.gov". */
   sources: string[];
-  /** Set on a page with Senate votes when they may be behind. See `votesFreshness`. */
-  senateBehind?: { since: Date | null } | null;
+  /** On a page with votes, the chambers whose votes may be behind. See `votesFreshness`. */
+  behind?: VotesBehind[];
   /** What the search field holds, on the page of its results. */
   searchQuery?: string;
   /** Asks search engines to leave the page out. */
@@ -29,7 +30,7 @@ const {
   description,
   lastUpdated,
   sources,
-  senateBehind,
+  behind,
   searchQuery,
   noindex,
 } = Astro.props;
@@ -64,7 +65,7 @@ const {
       lastUpdated !== undefined && (
         <footer>
           <div class="wrap">
-            <LastUpdated at={lastUpdated} sources={sources} senateBehind={senateBehind} />
+            <LastUpdated at={lastUpdated} sources={sources} behind={behind} />
           </div>
         </footer>
       )

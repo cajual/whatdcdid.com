@@ -39,7 +39,7 @@ const found =
     cast: searchParams.get("cast") ?? undefined,
   }));
 if (!found) return new Response(null, { status: 404 });
-const { updated, sources, senateBehind, ...names } = found;
+const { updated, sources, behind, ...names } = found;
 const { vote, groups } = names;
 
 const { headline, outcome } = voteHeadline(vote);
@@ -63,7 +63,7 @@ const bars = hasSides
   title={`${headline}, ${shortName} | ${SITE_NAME}`}
   lastUpdated={updated}
   sources={sources}
-  senateBehind={senateBehind}
+  behind={behind}
 >
   <nav class="trail" aria-label="Breadcrumb">
     <a href={votesPath({ congress: vote.congress })}>Votes in the {ordinal(vote.congress)} Congress</a>

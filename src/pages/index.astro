@@ -51,7 +51,7 @@ const newHere = [
 ];
 ---
 
-<Base title={SITE_NAME} lastUpdated={lastUpdated} sources={sources} senateBehind={activity.senateBehind}>
+<Base title={SITE_NAME} lastUpdated={lastUpdated} sources={sources} behind={activity.behind}>
   <CongressSwitch current={activity.counted.length > 1 ? undefined : congress} now={time} />
   <div class="lede">
     <HomeActivity

@@ -16,7 +16,6 @@ import {
   outcomeLabel,
   partiesOfVote,
   requirementLine,
-  senateBehindSentence,
   sourceCast,
   sourceLink,
   tieLine,
@@ -24,6 +23,7 @@ import {
   voteHeadline,
   voteKindLabels,
   voteShortName,
+  votesBehindSentence,
   voteTitle,
 } from "./votes";
 
@@ -208,13 +208,28 @@ test.each([
   expect(sourceCast(cast, castText)).toBe(expected);
 });
 
-test("a vote's short name has its number and the year it was held", () => {
+test("a vote's short name has its number and the year of its session", () => {
+  const session = { ...vote, congress: 119, session: 2 };
+  expect(voteShortName({ ...session, chamber: "house", number: 74 })).toBe(
+    "House vote 74, 2026",
+  );
+  // The numbers start again with each session, which can run into the next January.
+  const inJanuary = { ...session, votedOn: "2027-01-02" };
+  expect(voteShortName({ ...inJanuary, chamber: "senate", number: 292 })).toBe(
+    "Senate vote 292, 2026",
+  );
   expect(
-    voteShortName({ chamber: "house", number: 74, votedOn: "2026-02-24" }),
-  ).toBe("House vote 74, 2026");
+    voteShortName({ ...session, session: 1, chamber: "house", number: 362 }),
+  ).toBe("House vote 362, 2025");
   expect(
-    voteShortName({ chamber: "senate", number: 339, votedOn: "2026-12-20" }),
-  ).toBe("Senate vote 339, 2026");
+    voteShortName({
+      ...session,
+      congress: 120,
+      session: 1,
+      chamber: "senate",
+      number: 1,
+    }),
+  ).toBe("Senate vote 1, 2027");
 });
 
 describe("the headline", () => {
@@ -454,9 +469,15 @@ test("each limit that came with a link has a sentence and what drops it", () => 
   );
 });
 
-test("the Senate line says no more than is known", () => {
-  expect(senateBehindSentence(new Date("2026-12-20T09:05:00Z"))).toBe(
-    "Senate votes were last loaded without a stop on December 20, 2026 at 9:05 AM UTC.",
+test.each([
+  ["house", "House"],
+  ["senate", "Senate"],
+] as const)("the %s line says no more than is known", (chamber, name) => {
+  const since = new Date("2026-12-20T09:05:00Z");
+  expect(votesBehindSentence({ chamber, since })).toBe(
+    `${name} votes were last loaded without a stop on December 20, 2026 at 9:05 AM UTC.`,
   );
-  expect(senateBehindSentence(null)).toBe("Senate votes may be behind.");
+  expect(votesBehindSentence({ chamber, since: null })).toBe(
+    `${name} votes may be behind.`,
+  );
 });

@@ -192,7 +192,8 @@ export async function seedDatabase(
         status: "succeeded" as const,
         startedAt: dataUpdatedAt,
         finishedAt: dataUpdatedAt,
-        summary: source === "votes" ? { senateStoppedBy: null } : {},
+        summary:
+          source === "votes" ? { stoppedBy: null, senateStoppedBy: null } : {},
       })),
     );
   });

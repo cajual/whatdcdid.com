@@ -1,15 +1,16 @@
 ---
+import type { VotesBehind } from "../ingest/freshness";
 import { formatTime } from "../lib/format";
-import { senateBehindSentence } from "../lib/votes";
+import { votesBehindSentence } from "../lib/votes";
 
 type Props = {
   at: Date | null;
   sources: string[];
-  /** For a page with Senate votes when the last run stopped before it had them all. */
-  senateBehind?: { since: Date | null } | null | undefined;
+  /** The chambers whose votes the page shows and may not have in full. */
+  behind?: VotesBehind[] | undefined;
 };
 
-const { at, sources, senateBehind } = Astro.props;
+const { at, sources, behind = [] } = Astro.props;
 ---
 
 {
@@ -23,7 +24,7 @@ const { at, sources, senateBehind } = Astro.props;
 }
 {sources.length > 0 && <p>{sources.length > 1 ? "Sources" : "Source"}: {sources.join(", ")}</p>}
 
-{senateBehind && <p>{senateBehindSentence(senateBehind.since)}</p>}
+{behind.map((half) => <p>{votesBehindSentence(half)}</p>)}
 
 <style>
   p {

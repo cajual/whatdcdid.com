@@ -352,7 +352,7 @@ export function homePage(
   >;
   lastUpdated: Date | null;
   sources: VotesFreshness["sources"];
-  senateBehind: VotesFreshness["senateBehind"];
+  behind: VotesFreshness["behind"];
 }> {
   const counted = named ? [congress] : windowCongresses(now);
   return inSnapshot(db, async (snapshot) => {
@@ -363,7 +363,7 @@ export function homePage(
       laws,
       halfway,
       members,
-      { updated, sources, senateBehind },
+      { updated, sources, behind },
     ] = await Promise.all([
       readBillCards(snapshot, counted, now),
       readVoteCards(snapshot, counted, now),
@@ -398,7 +398,7 @@ export function homePage(
       members: { byChamber: members.byChamber, loading: members.loading },
       lastUpdated: updated,
       sources,
-      senateBehind,
+      behind,
     };
   });
 }

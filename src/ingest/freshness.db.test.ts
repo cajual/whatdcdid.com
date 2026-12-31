@@ -47,40 +47,41 @@ test("a later failed or skipped run does not move the time", async () => {
 });
 
 describe("the freshness of votes", () => {
-  const votesRun = (finishedAt: string, senateStoppedBy?: string | null) =>
+  const votesRun = (finishedAt: string, summary = {}) =>
     db.insert(ingestRuns).values({
       source: "votes",
       status: "succeeded",
       startedAt: new Date(finishedAt),
       finishedAt: new Date(finishedAt),
-      summary: senateStoppedBy === undefined ? {} : { senateStoppedBy },
+      summary,
     });
+  const complete = { stoppedBy: null, senateStoppedBy: null };
   const both = { chambers: ["house", "senate"], bills: false } as const;
 
   test("names the source of each chamber, and Congress.gov once with bills", async () => {
-    await votesRun("2027-01-04T10:00:00Z", null);
+    await votesRun("2027-01-04T10:00:00Z", complete);
     await insertRun("bills", "succeeded", "2027-01-04T09:00:00Z");
     const updated = new Date("2027-01-04T10:00:00Z");
     expect(await votesFreshness(db, both)).toEqual({
       updated,
       sources: ["Congress.gov", "Senate.gov"],
-      senateBehind: null,
+      behind: [],
     });
     expect(
       await votesFreshness(db, { chambers: ["senate"], bills: false }),
-    ).toEqual({ updated, sources: ["Senate.gov"], senateBehind: null });
+    ).toEqual({ updated, sources: ["Senate.gov"], behind: [] });
     // The titles of the bills are from another source, whose time is older.
     expect(
       await votesFreshness(db, { chambers: ["senate"], bills: true }),
     ).toEqual({
       updated: new Date("2027-01-04T09:00:00Z"),
       sources: ["Congress.gov", "Senate.gov"],
-      senateBehind: null,
+      behind: [],
     });
   });
 
   test("goes by the member's record too on a page that shows one", async () => {
-    await votesRun("2027-01-04T10:00:00Z", null);
+    await votesRun("2027-01-04T10:00:00Z", complete);
     await insertRun("bills", "succeeded", "2027-01-04T09:00:00Z");
     await insertRun("members", "succeeded", "2027-01-04T08:00:00Z");
     expect(
@@ -95,44 +96,81 @@ describe("the freshness of votes", () => {
     });
   });
 
-  test("a run that reached its cap is not a stop", async () => {
-    await votesRun("2027-01-04T10:00:00Z", "cap");
-    expect((await votesFreshness(db, both)).senateBehind).toBeNull();
-  });
+  test.each(["cap", "deadline", "budget", "failures", "menu 119-2: 403"])(
+    "a half that stopped by %s may have left votes for a later run",
+    async (reason) => {
+      await votesRun("2027-01-04T10:00:00Z", {
+        stoppedBy: reason,
+        senateStoppedBy: reason,
+      });
+      expect((await votesFreshness(db, both)).behind).toEqual([
+        { chamber: "house", since: null },
+        { chamber: "senate", since: null },
+      ]);
+    },
+  );
 
-  test("after a stop, the time is that of the last run without one", async () => {
-    await votesRun("2027-01-04T08:00:00Z", null);
-    await votesRun("2027-01-04T09:00:00Z", "cap");
-    await votesRun("2027-01-04T10:00:00Z", "menu 119-2: 403");
-    const since = new Date("2027-01-04T08:00:00Z");
-    expect(await votesFreshness(db, both)).toMatchObject({
-      updated: since,
-      senateBehind: { since },
+  test("after a stop, the time is that of the last run in which that half had none", async () => {
+    const at = (hour: string) => new Date(`2027-01-04T${hour}:00:00Z`);
+    await votesRun("2027-01-04T07:00:00Z", complete);
+    await votesRun("2027-01-04T08:00:00Z", {
+      stoppedBy: "deadline",
+      senateStoppedBy: null,
     });
-    // The House's half of the same run finished.
+    await votesRun("2027-01-04T09:00:00Z", {
+      stoppedBy: null,
+      senateStoppedBy: "cap",
+    });
+    await votesRun("2027-01-04T10:00:00Z", {
+      stoppedBy: "budget",
+      senateStoppedBy: "menu 119-2: 403",
+    });
+    const house = { chamber: "house", since: at("09") };
+    const senate = { chamber: "senate", since: at("08") };
+    expect(await votesFreshness(db, both)).toMatchObject({
+      updated: at("08"),
+      behind: [house, senate],
+    });
+    // A page says it only of the chambers whose votes it shows.
     expect(
       await votesFreshness(db, { chambers: ["house"], bills: false }),
     ).toEqual({
-      updated: new Date("2027-01-04T10:00:00Z"),
+      updated: at("09"),
       sources: ["Congress.gov"],
-      senateBehind: null,
+      behind: [house],
+    });
+    expect(
+      await votesFreshness(db, { chambers: ["senate"], bills: false }),
+    ).toEqual({
+      updated: at("08"),
+      sources: ["Senate.gov"],
+      behind: [senate],
+    });
+    // The next run has everything.
+    await votesRun("2027-01-04T11:00:00Z", complete);
+    expect(await votesFreshness(db, both)).toMatchObject({
+      updated: at("11"),
+      behind: [],
     });
   });
 
   test("without a run known to have had no stop, no time is given", async () => {
     // From before the Senate's votes were loaded.
-    await votesRun("2027-01-04T08:00:00Z");
-    await votesRun("2027-01-04T10:00:00Z", "fault");
+    await votesRun("2027-01-04T08:00:00Z", { stoppedBy: null });
+    await votesRun("2027-01-04T10:00:00Z", {
+      stoppedBy: null,
+      senateStoppedBy: "fault",
+    });
     expect(await votesFreshness(db, both)).toMatchObject({
       updated: new Date("2027-01-04T10:00:00Z"),
-      senateBehind: { since: null },
+      behind: [{ chamber: "senate", since: null }],
     });
   });
 
   test("nothing is said while votes were never loaded", async () => {
     expect(await votesFreshness(db, both)).toMatchObject({
       updated: null,
-      senateBehind: null,
+      behind: [],
     });
   });
 });
