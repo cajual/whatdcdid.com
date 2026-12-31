@@ -52,11 +52,61 @@ One row per entry in the detail's party history, with the year the member's time
 
 One row per bill or resolution, identified by Congress, type, and number together. "Bill" in this schema covers all eight types the API uses, including resolutions. It comes from the bill list and the bill's detail.
 
-`latest_action_date` and `latest_action_text` are null for a reserved number, which is a bill number set aside for a party leader and has no actions. `laws` lists the laws the bill became, such as Public Law 119-21. `stage` is worked out from the bill's actions and its list of laws by our own rules and is not a field in the API. It stays null after the detail is fetched if no rule fits the actions. `source_url` is the bill's page on www.congress.gov.
+`latest_action_date` and `latest_action_text` are null for a reserved number, which is a bill number set aside for a party leader and has no actions. The text alone is null when the latest action is one the API sends without its text. `laws` lists the laws the bill became, such as Public Law 119-21. `stage` is worked out from the bill's actions and its list of laws by our own rules and is not a field in the API. [Bill stages](#bill-stages) lists the rules. It stays null after the detail is fetched if they do not settle the stage. `source_url` is the bill's page on www.congress.gov.
+
+## Bill stages
+
+`deriveStage` in `src/congress/bill-stage.ts` works out a bill's stage from its actions, its laws, and whether its Congress has ended. It reads the actions from oldest to newest. The Library of Congress records an event under a numeric code, and the chamber usually records the same event again, in the House under a code that starts with H and in the Senate with no code. Reading both records changes nothing. In almost every case either one alone gives the same stage. The exceptions are events the rules read only from the Library's record, such as the House passing a bill through the terms of another resolution, the House's vote on a conference report, and the House's vote to override a veto.
+
+| Stage | What produces it |
+| --- | --- |
+| `introduced` | No actions, or only an introduction (`1000`, `1025`, `10000`, `10025`, `Intro-H`, `Intro-S`) or a sponsor's remarks (`B00100`) |
+| `in-committee` | The latest step before any vote is a referral, or a committee's hearing, markup, or order to report |
+| `passed-house` | `8000`, or `H37100` or `H37300` with "Passed" or "Agreed to" in the text |
+| `passed-senate` | `17000`, or the Senate's own record, such as "Passed Senate without amendment" |
+| `failed-house` | `9000`, or `H37100` or `H37300` with "Failed" in the text |
+| `failed-senate` | `18000`, or the Senate's own record, such as "Failed of passage in Senate by Yea-Nay Vote" |
+| `chambers-disagree` | Both chambers passed the bill, in different texts |
+| `passed-both` | Both chambers passed the bill, in the same text |
+| `to-president` | `28000` or `E20000` |
+| `law` | An entry in `laws`, or `36000`, `41000` (a private law), `E40000`, or `E30000` with "Signed" or "unsigned" |
+| `vetoed` | `31000`, or `E30000` with "Vetoed" |
+| `veto-overridden` | Both `32000` (the House) and `34000` (the Senate), even though the bill is then also a law |
+| `pocket-vetoed` | `30000`, or `E30000` with "Pocket Vetoed" |
+| `sent-to-states` | A constitutional amendment both chambers passed in the same text |
+| `agreed-to` | A simple resolution its own chamber passed, or a concurrent resolution both chambers passed in the same text |
+| `died` | The Congress ended and the bill was not finished, sent to the president, or passed by both chambers in the same text. A bill that failed a vote keeps `failed-house` or `failed-senate`, because that stays true |
+
+A later passage replaces a failed vote, because the House can bring back a bill that failed under a two-thirds rule and pass it by a majority.
+
+The rules match only wording we have seen in recorded actions. When the two chambers' replies to each other use wording the rules do not know, the stage is null, never `passed-both`.
+
+**Actions taken back.** Each of these cancels what it names:
+
+- "Senate vitiated previous passage" cancels the Senate's passage.
+- "Senate vitiated previous action" makes it unknown whether the two texts are the same, because it does not say which action it means. The one that mattered (S. 3084 of the 116th) took back the Senate's acceptance of the House's version.
+- "Senate vitiated previous adoption of the conference report" cancels the Senate's agreement to the report and leaves the House's standing. The stage is null until the Senate agrees again, as it did a day later for H.R. 889 of the 109th.
+- "VITIATION OF EARLIER PROCEEDINGS", when the House vacates a bill's passage, cancels the House's passage. We have one example, H.J.Res. 28 of the 116th. "Proceedings on H.R. 397 are considered vacated" is different and cancels nothing: it withdraws a demand for a recorded vote on a bill the House passes the same day.
+- An agreed motion to reconsider a failed vote cancels the failure, so the bill goes back to where it was before that vote: `passed-house` for H.R. 5371 of the 119th, and null for S. 2882, which no chamber had passed. A motion that was only made or entered, or that was tabled, changes nothing. The Senate's record names the vote. The House's does not, so there the motion counts only while a failed vote on the bill stands.
+
+We found no example of a chamber agreeing to reconsider a passage, so there is no rule for one, and such a bill would keep its passed stage.
+
+**Same text or different.** No code says whether the second chamber changed the bill, so this comes from the wording of that chamber's passage. The bill's type says which chamber came first, so the order in which the API lists two passages on one day does not matter. If the first chamber passes the bill again on a later day, the stage is null until something settles it, because the House has accepted the Senate's changes that way (H.R. 5641 of the 117th). The Senate says "without amendment" or "with an amendment". The House says ", as amended" when it changes a bill under suspension of the rules, and leaves it out when it does not. After that, `19500`, `20500`, and `H41610` record a chamber accepting, changing, or rejecting the other's version, and a conference report settles it once both chambers agree to it (`21000` and `23000`). If a second report is filed (`20900` or `H25200`), or a chamber changes the bill again, any agreement to the first report no longer counts. A failed vote to accept the other chamber's changes leaves the bill at `chambers-disagree`.
+
+**Constitutional amendments** are joint resolutions with a title such as "Proposing an amendment to the Constitution". Members also write "Proposing a balanced budget amendment to the Constitution" and "proposing amendments to the Constitution", and the rule accepts those too. A title that says none of this is not recognised. A measure with an entry in `laws` is `law` whatever its title says.
+
+The stage is null in these cases:
+
+- A committee has reported or been discharged from the bill, or the bill is on a calendar, and no chamber has voted. It is no longer in committee, and there is no stage for waiting on a vote.
+- The latest step before any vote is one the rules do not cover, such as a motion to proceed or a change of sponsor.
+- A chamber has taken back the only passage, or agreed to reconsider a failed vote on a bill that no chamber has passed.
+- Both chambers have passed the bill and the record does not say whether in the same text. The usual case is a Senate bill the House passed with the words "On passage Passed", which it uses for changed and unchanged bills alike. Unfamiliar wording in a chamber's reply, or an acceptance taken back, has the same effect. A message "House amendment to Senate bill" or the bill's presentment to the president settles it. This is the one null that remains after the Congress ends, because the bill may still reach the president and "died" could be false. The page then shows the latest action as Congress.gov words it.
+
+**How we checked.** On 2026-12-30 we ran the rules against the public bill status files, which the Government Publishing Office offers for download, for the 116th to the 119th Congresses. For the 116th and 117th we used bills and joint resolutions only, without the simple and concurrent resolutions. The script is not in this repository. With the list of laws hidden, the actions alone gave `law` or `veto-overridden` for 1,149 of the 1,150 bills that became law; the files record no signing for the other, H.R. 766 of the 119th. We then ran them on the 108th to the 115th, without Senate simple resolutions, and all 3,184 bills that became law gave one of the two stages.
 
 ## bill_actions
 
-One row per entry in the bill's action list. The same event can appear twice, recorded once by the chamber and once by the Library of Congress, and both rows are stored as received. Code that counts events has to allow for that. `source_system_code` and `source_system_name` say who recorded the row. `recorded_votes` holds the API's references to the roll-call votes linked to the action, and is an empty list when there are none.
+One row per entry in the bill's action list. The same event can appear twice, recorded once by the chamber and once by the Library of Congress, and both rows are stored as received. Code that counts events has to allow for that. `text` is null on the few introductions the API sends without one. `source_system_code` and `source_system_name` say who recorded the row. `recorded_votes` holds the API's references to the roll-call votes linked to the action, and is an empty list when there are none.
 
 ## bill_cosponsors
 

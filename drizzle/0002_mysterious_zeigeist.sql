@@ -1,0 +1,1 @@
+ALTER TABLE "bill_actions" ALTER COLUMN "text" DROP NOT NULL;

@@ -355,3 +355,31 @@ test("a link is stored in the form a browser resolves it to", () => {
     "https://www.congress.gov/@evil.example/",
   );
 });
+
+test("an action with no text, as the API sends for some introductions, has a null text", () => {
+  const body = fixture("bill.119.hres.214.actions.json");
+  const page = billActionsPage.parse(body);
+  expect(page.items.at(-1)).toMatchObject({
+    actionCode: "Intro-H",
+    text: null,
+  });
+});
+
+test.each([
+  ["missing", undefined],
+  ["null", null],
+])(
+  "a bill whose latest action has a %s text keeps the action's date",
+  (_case, text) => {
+    const latestAction = { actionDate: "2025-03-11", text };
+    const stored = { latestActionDate: "2025-03-11", latestActionText: null };
+
+    const list = fixture("bill-list.119.limit3.json");
+    list.bills[0].latestAction = latestAction;
+    expect(billListPage.parse(list).items[0]).toMatchObject(stored);
+
+    const detail = fixture("bill.119.hr.1.json");
+    detail.bill.latestAction = latestAction;
+    expect(billDetail.parse(detail)).toMatchObject(stored);
+  },
+);

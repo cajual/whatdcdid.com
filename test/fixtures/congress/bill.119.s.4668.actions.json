@@ -1,0 +1,710 @@
+{
+    "actions": [
+        {
+            "actionDate": "2026-12-21",
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Message on Senate action sent to the House.",
+            "type": "Floor"
+        },
+        {
+            "actionDate": "2026-12-20",
+            "recordedVotes": [
+                {
+                    "chamber": "Senate",
+                    "congress": 119,
+                    "date": "2026-12-20T06:49:22Z",
+                    "rollNumber": 333,
+                    "sessionNumber": 2,
+                    "url": "https://www.senate.gov/legislative/LIS/roll_call_votes/vote1192/vote_119_2_00333.xml"
+                }
+            ],
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Senate agreed to the House amendments to S. 4668 by Yea-Nay Vote. 71 - 27. Record Vote Number: 333.",
+            "type": "ResolvingDifferences"
+        },
+        {
+            "actionCode": "20500",
+            "actionDate": "2026-12-20",
+            "recordedVotes": [
+                {
+                    "chamber": "Senate",
+                    "congress": 119,
+                    "date": "2026-12-20T06:49:22Z",
+                    "rollNumber": 333,
+                    "sessionNumber": 2,
+                    "url": "https://www.senate.gov/legislative/LIS/roll_call_votes/vote1192/vote_119_2_00333.xml"
+                }
+            ],
+            "sourceSystem": {
+                "code": 9,
+                "name": "Library of Congress"
+            },
+            "text": "Resolving differences -- Senate actions: Senate agreed to the House amendments to S. 4668 by Yea-Nay Vote. 71 - 27. Record Vote Number: 333.",
+            "type": "NotUsed"
+        },
+        {
+            "actionDate": "2026-12-20",
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Considered by Senate.",
+            "type": "Floor"
+        },
+        {
+            "actionDate": "2026-12-20",
+            "recordedVotes": [
+                {
+                    "chamber": "Senate",
+                    "congress": 119,
+                    "date": "2026-12-20T06:45:10Z",
+                    "rollNumber": 332,
+                    "sessionNumber": 2,
+                    "url": "https://www.senate.gov/legislative/LIS/roll_call_votes/vote1192/vote_119_2_00332.xml"
+                }
+            ],
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Cloture on the motion to concur in the House amendments to S. 4668 invoked in Senate by Yea-Nay Vote. 71 - 27. Record Vote Number: 332.",
+            "type": "Floor"
+        },
+        {
+            "actionDate": "2026-12-20",
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Motion by Senator Thune to concur in the House amendments to S. 4668 with an amendment (SA 7115) withdrawn in Senate by Unanimous Consent.",
+            "type": "Floor"
+        },
+        {
+            "actionDate": "2026-12-20",
+            "committees": [
+                {
+                    "name": "Commerce, Science, and Transportation Committee",
+                    "systemCode": "sscm00",
+                    "url": "https://api.congress.gov/v3/committee/senate/sscm00?format=json"
+                }
+            ],
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Motion by Senator Thune to refer to Senate Committee on Commerce, Science, and Transportation the House message to accompany S. 4668 with instructions to report back forthwith with the following amendment (SA 7117) withdrawn in Senate by Unanimous Consent.",
+            "type": "Floor"
+        },
+        {
+            "actionDate": "2026-12-17",
+            "committees": [
+                {
+                    "name": "Commerce, Science, and Transportation Committee",
+                    "systemCode": "sscm00",
+                    "url": "https://api.congress.gov/v3/committee/senate/sscm00?format=json"
+                }
+            ],
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Motion by Senator Thune to refer to Senate Committee on Commerce, Science, and Transportation the House message to accompany S. 4668 with instructions to report back forthwith with the following amendment (SA 7117) made in Senate. (CR S6629-6630)",
+            "type": "Floor"
+        },
+        {
+            "actionDate": "2026-12-17",
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Motion by Senator Thune to concur in the House amendments to S. 4668 with an amendment (SA 7115) made in Senate. (CR S6629)",
+            "type": "Floor"
+        },
+        {
+            "actionDate": "2026-12-17",
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Cloture motion on the motion to concur in the House amendments to S. 4668 presented in Senate. (CR S6629)",
+            "type": "Floor"
+        },
+        {
+            "actionDate": "2026-12-17",
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Motion by Senator Thune to concur in the House amendments to S. 4668 made in Senate. (CR S6629)",
+            "type": "Floor"
+        },
+        {
+            "actionDate": "2026-12-17",
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Measure laid before Senate by unanimous consent. (consideration: CR S6629-6630)",
+            "type": "Floor"
+        },
+        {
+            "actionDate": "2026-12-16",
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Message on House action received in Senate and at desk: House amendments to Senate bill.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H38310",
+            "actionDate": "2026-12-15",
+            "actionTime": "20:39:15",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "Motion to reconsider laid on the table Agreed to without objection.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H37100",
+            "actionDate": "2026-12-15",
+            "actionTime": "20:39:13",
+            "recordedVotes": [
+                {
+                    "chamber": "House",
+                    "congress": 119,
+                    "date": "2026-12-16T01:39:13Z",
+                    "rollNumber": 364,
+                    "sessionNumber": 2,
+                    "url": "https://clerk.house.gov/evs/2026/roll364.xml"
+                }
+            ],
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "On passage Passed by the Yeas and Nays: 218 - 205 (Roll no. 364). (text: CR H7204-7225)",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "8000",
+            "actionDate": "2026-12-15",
+            "actionTime": "20:39:13",
+            "recordedVotes": [
+                {
+                    "chamber": "House",
+                    "congress": 119,
+                    "date": "2026-12-16T01:39:13Z",
+                    "rollNumber": 364,
+                    "sessionNumber": 2,
+                    "url": "https://clerk.house.gov/evs/2026/roll364.xml"
+                }
+            ],
+            "sourceSystem": {
+                "code": 9,
+                "name": "Library of Congress"
+            },
+            "text": "Passed/agreed to in House: On passage Passed by the Yeas and Nays: 218 - 205 (Roll no. 364). (text: CR H7204-7225)",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H36210",
+            "actionDate": "2026-12-15",
+            "actionTime": "20:32:26",
+            "committees": [
+                {
+                    "name": "Judiciary Committee",
+                    "systemCode": "hsju00",
+                    "url": "https://api.congress.gov/v3/committee/house/hsju00?format=json"
+                }
+            ],
+            "recordedVotes": [
+                {
+                    "chamber": "House",
+                    "congress": 119,
+                    "date": "2026-12-16T01:32:26Z",
+                    "rollNumber": 363,
+                    "sessionNumber": 2,
+                    "url": "https://clerk.house.gov/evs/2026/roll363.xml"
+                }
+            ],
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "On motion to commit Failed by the Yeas and Nays: 208 - 209 (Roll no. 363).",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H30000",
+            "actionDate": "2026-12-15",
+            "actionTime": "20:00:53",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "Considered as unfinished business. (consideration: CR H7235-7237)",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H8D000",
+            "actionDate": "2026-12-15",
+            "actionTime": "18:22:33",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "POSTPONED PROCEEDINGS - At the conclusion of debate on S. 4668, the Chair put the question on motion to commit and by voice vote, announced that the noes had prevailed. Mrs. Trahan demanded the yeas and nays and the Chair postponed further proceedings until a time to be announced.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H8A000",
+            "actionDate": "2026-12-15",
+            "actionTime": "18:22:16",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "The previous question on the motion to commit was ordered pursuant to clause 2(b) of rule XIX.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H36200",
+            "actionDate": "2026-12-15",
+            "actionTime": "18:22:03",
+            "committees": [
+                {
+                    "name": "Judiciary Committee",
+                    "systemCode": "hsju00",
+                    "url": "https://api.congress.gov/v3/committee/house/hsju00?format=json"
+                }
+            ],
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "Mrs. Trahan moved to commit to the Committee on the Judiciary. (text: CR H7234-7235)",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H35000",
+            "actionDate": "2026-12-15",
+            "actionTime": "18:21:36",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "The previous question was ordered pursuant to the rule.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H8D000",
+            "actionDate": "2026-12-15",
+            "actionTime": "17:39:20",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "DEBATE - The House resumed debate on S. 4668.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H8D000",
+            "actionDate": "2026-12-15",
+            "actionTime": "17:22:26",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "DEBATE - The House proceeded with one hour of debate on S. 4668.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H8D000",
+            "actionDate": "2026-12-15",
+            "actionTime": "17:21:35",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "Rule provides for consideration of S. 4668 with 1 hour of general debate. Bill is closed to amendments. The resolution provides that the amendment printed in the Rules Committee report is considered adopted and the bill, as amended shall be considered as read. The resolution provides for a motion to commit.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H30000",
+            "actionDate": "2026-12-15",
+            "actionTime": "17:21:30",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "Considered under the provisions of rule H. Res. 1698. (consideration: CR H7204-7235)",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H1L220",
+            "actionDate": "2026-12-15",
+            "actionTime": "17:09:22",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "Rule H. Res. 1698 passed House.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H1L210",
+            "actionDate": "2026-12-14",
+            "actionTime": "17:49:59",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "Rules Committee Resolution H. Res. 1698 Reported to House. Rule provides for consideration of S. 4668 with 1 hour of general debate. Bill is closed to amendments. The resolution provides that the amendment printed in the Rules Committee report is considered adopted and the bill, as amended shall be considered as read. The resolution provides for a motion to commit.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H1L220",
+            "actionDate": "2026-12-10",
+            "actionTime": "15:01:19",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "Rule H. Res. 1692 failed passage of House.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H1L210",
+            "actionDate": "2026-12-09",
+            "actionTime": "18:33:09",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "Rules Committee Resolution H. Res. 1692 Reported to House. Rule provides for consideration of S. 4668 with 1 hour of general debate. Motion to recommit allowed. Bill is closed to amendments.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H15000",
+            "actionDate": "2026-10-05",
+            "actionTime": "16:54:13",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "Held at the desk.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H14000",
+            "actionDate": "2026-10-05",
+            "actionTime": "16:32:12",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "Received in the House.",
+            "type": "Floor"
+        },
+        {
+            "actionDate": "2026-10-05",
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Message on Senate action sent to the House.",
+            "type": "Floor"
+        },
+        {
+            "actionDate": "2026-09-28",
+            "recordedVotes": [
+                {
+                    "chamber": "Senate",
+                    "congress": 119,
+                    "date": "2026-09-29T02:02:10Z",
+                    "rollNumber": 250,
+                    "sessionNumber": 2,
+                    "url": "https://www.senate.gov/legislative/LIS/roll_call_votes/vote1192/vote_119_2_00250.xml"
+                }
+            ],
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Passed Senate with an amendment by Yea-Nay Vote. 77 - 22. Record Vote Number: 250. (text: CR S5044-5063)",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "17000",
+            "actionDate": "2026-09-28",
+            "recordedVotes": [
+                {
+                    "chamber": "Senate",
+                    "congress": 119,
+                    "date": "2026-09-29T02:02:10Z",
+                    "rollNumber": 250,
+                    "sessionNumber": 2,
+                    "url": "https://www.senate.gov/legislative/LIS/roll_call_votes/vote1192/vote_119_2_00250.xml"
+                }
+            ],
+            "sourceSystem": {
+                "code": 9,
+                "name": "Library of Congress"
+            },
+            "text": "Passed/agreed to in Senate: Passed Senate with an amendment by Yea-Nay Vote. 77 - 22. Record Vote Number: 250. (text: CR S5044-5063)",
+            "type": "Floor"
+        },
+        {
+            "actionDate": "2026-09-28",
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Considered by Senate. (consideration: CR S5021-5064)",
+            "type": "Floor"
+        },
+        {
+            "actionDate": "2026-09-24",
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "The committee substitute tabled by Voice Vote.",
+            "type": "Floor"
+        },
+        {
+            "actionDate": "2026-09-24",
+            "recordedVotes": [
+                {
+                    "chamber": "Senate",
+                    "congress": 119,
+                    "date": "2026-09-24T16:42:08Z",
+                    "rollNumber": 243,
+                    "sessionNumber": 2,
+                    "url": "https://www.senate.gov/legislative/LIS/roll_call_votes/vote1192/vote_119_2_00243.xml"
+                }
+            ],
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Cloture on the measure, as amended, invoked in Senate by Yea-Nay Vote. 74 - 25. Record Vote Number: 243.",
+            "type": "Floor"
+        },
+        {
+            "actionDate": "2026-09-24",
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Considered by Senate. (consideration: CR S4959-4962)",
+            "type": "Floor"
+        },
+        {
+            "actionDate": "2026-09-23",
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Considered by Senate. (consideration: CR S4885)",
+            "type": "Floor"
+        },
+        {
+            "actionDate": "2026-09-22",
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Considered by Senate. (consideration: CR S4851)",
+            "type": "Floor"
+        },
+        {
+            "actionDate": "2026-09-22",
+            "committees": [
+                {
+                    "name": "Commerce, Science, and Transportation Committee",
+                    "systemCode": "sscm00",
+                    "url": "https://api.congress.gov/v3/committee/senate/sscm00?format=json"
+                }
+            ],
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Motion by Senator Thune to recommit to Senate Committee on Commerce, Science, and Transportation with instructions to report back forthwith with the following amendment (SA 6781) fell when cloture was invoked on amendment SA 6776 in Senate.",
+            "type": "Floor"
+        },
+        {
+            "actionDate": "2026-09-17",
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Cloture motion on the measure presented in Senate. (CR S4789)",
+            "type": "Floor"
+        },
+        {
+            "actionDate": "2026-09-17",
+            "committees": [
+                {
+                    "name": "Commerce, Science, and Transportation Committee",
+                    "systemCode": "sscm00",
+                    "url": "https://api.congress.gov/v3/committee/senate/sscm00?format=json"
+                }
+            ],
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Motion by Senator Thune to recommit to Senate Committee on Commerce, Science, and Transportation with instructions to report back forthwith with the following amendment (SA 6781) made in Senate. (CR S4789)",
+            "type": "Floor"
+        },
+        {
+            "actionDate": "2026-09-17",
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Measure laid before Senate by motion. (consideration: CR S4777-4790)",
+            "type": "Floor"
+        },
+        {
+            "actionDate": "2026-09-17",
+            "recordedVotes": [
+                {
+                    "chamber": "Senate",
+                    "congress": 119,
+                    "date": "2026-09-17T16:53:44Z",
+                    "rollNumber": 236,
+                    "sessionNumber": 2,
+                    "url": "https://www.senate.gov/legislative/LIS/roll_call_votes/vote1192/vote_119_2_00236.xml"
+                }
+            ],
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Motion to proceed to consideration of measure agreed to in Senate by Yea-Nay Vote. 77 - 22. Record Vote Number: 236. (CR S4773-4774)",
+            "type": "Floor"
+        },
+        {
+            "actionDate": "2026-09-17",
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Motion to proceed to measure considered in Senate. (CR S4773-4774)",
+            "type": "Floor"
+        },
+        {
+            "actionDate": "2026-09-16",
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Motion to proceed to measure considered in Senate. (CR S4743)",
+            "type": "Floor"
+        },
+        {
+            "actionDate": "2026-09-15",
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Motion to proceed to measure considered in Senate.",
+            "type": "Floor"
+        },
+        {
+            "actionDate": "2026-09-15",
+            "recordedVotes": [
+                {
+                    "chamber": "Senate",
+                    "congress": 119,
+                    "date": "2026-09-15T22:25:00Z",
+                    "rollNumber": 235,
+                    "sessionNumber": 2,
+                    "url": "https://www.senate.gov/legislative/LIS/roll_call_votes/vote1192/vote_119_2_00235.xml"
+                }
+            ],
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Cloture on the motion to proceed to the measure invoked in Senate by Yea-Nay Vote. 74 - 24. Record Vote Number: 235. (CR S4715-4716)",
+            "type": "Floor"
+        },
+        {
+            "actionDate": "2026-08-05",
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Cloture motion on the motion to proceed to the measure presented in Senate. (CR S4449)",
+            "type": "Floor"
+        },
+        {
+            "actionDate": "2026-08-05",
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Motion to proceed to consideration of measure made in Senate. (CR S4449)",
+            "type": "Floor"
+        },
+        {
+            "actionDate": "2026-06-24",
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Placed on Senate Legislative Calendar under General Orders. Calendar No. 449.",
+            "type": "Calendars"
+        },
+        {
+            "actionDate": "2026-06-24",
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Committee on Commerce, Science, and Transportation. Reported by Senator Cruz with an amendment in the nature of a substitute. Without written report.",
+            "type": "Committee"
+        },
+        {
+            "actionCode": "14000",
+            "actionDate": "2026-06-24",
+            "sourceSystem": {
+                "code": 9,
+                "name": "Library of Congress"
+            },
+            "text": "Committee on Commerce, Science, and Transportation. Reported by Senator Cruz with an amendment in the nature of a substitute. Without written report.",
+            "type": "Committee"
+        },
+        {
+            "actionDate": "2026-06-18",
+            "committees": [
+                {
+                    "name": "Commerce, Science, and Transportation Committee",
+                    "systemCode": "sscm00",
+                    "url": "https://api.congress.gov/v3/committee/senate/sscm00?format=json"
+                }
+            ],
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Committee on Commerce, Science, and Transportation. Ordered to be reported with an amendment in the nature of a substitute favorably.",
+            "type": "Committee"
+        },
+        {
+            "actionDate": "2026-06-02",
+            "committees": [
+                {
+                    "name": "Commerce, Science, and Transportation Committee",
+                    "systemCode": "sscm00",
+                    "url": "https://api.congress.gov/v3/committee/senate/sscm00?format=json"
+                }
+            ],
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Read twice and referred to the Committee on Commerce, Science, and Transportation.",
+            "type": "IntroReferral"
+        },
+        {
+            "actionCode": "10000",
+            "actionDate": "2026-06-02",
+            "sourceSystem": {
+                "code": 9,
+                "name": "Library of Congress"
+            },
+            "text": "Introduced in Senate",
+            "type": "IntroReferral"
+        }
+    ],
+    "pagination": {
+        "count": 58
+    },
+    "request": {
+        "billNumber": "4668",
+        "billType": "s",
+        "billUrl": "https://api.congress.gov/v3/bill/119/s/4668?format=json",
+        "congress": "119",
+        "contentType": "application/json",
+        "format": "json"
+    }
+}

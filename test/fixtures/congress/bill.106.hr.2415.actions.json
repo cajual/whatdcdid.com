@@ -1,0 +1,1327 @@
+{
+    "actions": [
+        {
+            "actionCode": "E30000",
+            "actionDate": "2000-12-19",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "Pocket Vetoed by President.",
+            "type": "President"
+        },
+        {
+            "actionCode": "30000",
+            "actionDate": "2000-12-19",
+            "sourceSystem": {
+                "code": 9,
+                "name": "Library of Congress"
+            },
+            "text": "Pocket Vetoed by President.",
+            "type": "President"
+        },
+        {
+            "actionCode": "E20000",
+            "actionDate": "2000-12-07",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "Presented to President.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "28000",
+            "actionDate": "2000-12-07",
+            "sourceSystem": {
+                "code": 9,
+                "name": "Library of Congress"
+            },
+            "text": "Presented to President.",
+            "type": "President"
+        },
+        {
+            "actionDate": "2000-12-07",
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Message on Senate action sent to the House.",
+            "type": "Floor"
+        },
+        {
+            "actionDate": "2000-12-07",
+            "recordedVotes": [
+                {
+                    "chamber": "Senate",
+                    "congress": 106,
+                    "date": "2000-12-07T21:08:16Z",
+                    "rollNumber": 297,
+                    "sessionNumber": 2,
+                    "url": "https://www.senate.gov/legislative/LIS/roll_call_votes/vote1062/vote_106_2_00297.xml"
+                }
+            ],
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Senate agreed to conference report by Yea-Nay Vote. 70 - 28. Record Vote Number: 297.",
+            "type": "ResolvingDifferences"
+        },
+        {
+            "actionCode": "23000",
+            "actionDate": "2000-12-07",
+            "recordedVotes": [
+                {
+                    "chamber": "Senate",
+                    "congress": 106,
+                    "date": "2000-12-07T21:08:16Z",
+                    "rollNumber": 297,
+                    "sessionNumber": 2,
+                    "url": "https://www.senate.gov/legislative/LIS/roll_call_votes/vote1062/vote_106_2_00297.xml"
+                }
+            ],
+            "sourceSystem": {
+                "code": 9,
+                "name": "Library of Congress"
+            },
+            "text": "Conference report agreed to in Senate: Senate agreed to conference report by Yea-Nay Vote. 70 - 28. Record Vote Number: 297.",
+            "type": "ResolvingDifferences"
+        },
+        {
+            "actionDate": "2000-12-07",
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Conference report considered in Senate.",
+            "type": "ResolvingDifferences"
+        },
+        {
+            "actionDate": "2000-12-06",
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Conference report considered in Senate. (consideration:  CR S11621-11642, S11656-11661)",
+            "type": "ResolvingDifferences"
+        },
+        {
+            "actionDate": "2000-12-05",
+            "recordedVotes": [
+                {
+                    "chamber": "Senate",
+                    "congress": 106,
+                    "date": "2000-12-05T20:38:09Z",
+                    "rollNumber": 296,
+                    "sessionNumber": 2,
+                    "url": "https://www.senate.gov/legislative/LIS/roll_call_votes/vote1062/vote_106_2_00296.xml"
+                }
+            ],
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Cloture invoked in Senate by Yea-Nay Vote. 67 - 31. Record Vote Number: 296.",
+            "type": "Floor"
+        },
+        {
+            "actionDate": "2000-12-05",
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Motion by Senator Lott to reconsider the vote by which cloture was not invoked on the conference report to accompany H.R. 2415 agreed to in Senate by Unanimous Consent.",
+            "type": "Floor"
+        },
+        {
+            "actionDate": "2000-12-05",
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Motion to proceed to the motion to reconsider the vote by which cloture was not invoked on the conference report to accompany H.R. 2415 agreed to by Unanimous Consent. (consideration:  CR S11552-11553)",
+            "type": "Floor"
+        },
+        {
+            "actionDate": "2000-11-01",
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Motion by Senator Lott to reconsider the vote by which cloture was not invoked on the conference report to accompany H.R.2415 entered in Senate.",
+            "type": "Floor"
+        },
+        {
+            "actionDate": "2000-11-01",
+            "recordedVotes": [
+                {
+                    "chamber": "Senate",
+                    "congress": 106,
+                    "date": "2000-11-01T14:53:48Z",
+                    "rollNumber": 294,
+                    "sessionNumber": 2,
+                    "url": "https://www.senate.gov/legislative/LIS/roll_call_votes/vote1062/vote_106_2_00294.xml"
+                }
+            ],
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Cloture on the conference report not invoked in Senate by Yea-Nay Vote. 53 - 30. Record Vote Number: 294.",
+            "type": "Floor"
+        },
+        {
+            "actionDate": "2000-11-01",
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Conference report considered in Senate.",
+            "type": "ResolvingDifferences"
+        },
+        {
+            "actionDate": "2000-10-30",
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Cloture motion on the confernece report presented in Senate. (consideration: CR S11378)",
+            "type": "Floor"
+        },
+        {
+            "actionDate": "2000-10-30",
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Conference report considered in Senate. (consideration: CR S11378)",
+            "type": "ResolvingDifferences"
+        },
+        {
+            "actionDate": "2000-10-27",
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Conference report considered in Senate. (consideration: CR S11205-11206)",
+            "type": "ResolvingDifferences"
+        },
+        {
+            "actionDate": "2000-10-27",
+            "recordedVotes": [
+                {
+                    "chamber": "Senate",
+                    "congress": 106,
+                    "date": "2000-10-27T15:50:26Z",
+                    "rollNumber": 288,
+                    "sessionNumber": 2,
+                    "url": "https://www.senate.gov/legislative/LIS/roll_call_votes/vote1062/vote_106_2_00288.xml"
+                }
+            ],
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Motion to proceed to consideration of measure agreed to in Senate by Yea-Nay. 87 - 1. Record Vote Number: 288. (consideration: CR S11205)",
+            "type": "Floor"
+        },
+        {
+            "actionDate": "2000-10-19",
+            "recordedVotes": [
+                {
+                    "chamber": "Senate",
+                    "congress": 106,
+                    "date": "2000-10-19T20:32:31Z",
+                    "rollNumber": 279,
+                    "sessionNumber": 2,
+                    "url": "https://www.senate.gov/legislative/LIS/roll_call_votes/vote1062/vote_106_2_00279.xml"
+                }
+            ],
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Motion to proceed to consideration of measure agreed to in Senate by Yea-Nay Vote. 89 - 0. Record Vote Number: 279.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H42510",
+            "actionDate": "2000-10-12",
+            "actionTime": "13:36:20",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "On agreeing to the conference report Agreed to by voice vote.",
+            "type": "ResolvingDifferences"
+        },
+        {
+            "actionCode": "H42831",
+            "actionDate": "2000-10-12",
+            "actionTime": "13:36:20",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "Motions to reconsider laid on the table Agreed to without objection.",
+            "type": "ResolvingDifferences"
+        },
+        {
+            "actionCode": "21000",
+            "actionDate": "2000-10-12",
+            "actionTime": "13:36:20",
+            "sourceSystem": {
+                "code": 9,
+                "name": "Library of Congress"
+            },
+            "text": "Conference report agreed to in House: On agreeing to the conference report Agreed to by voice vote.",
+            "type": "ResolvingDifferences"
+        },
+        {
+            "actionCode": "H42411",
+            "actionDate": "2000-10-12",
+            "actionTime": "13:35:59",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "On motion to recommit with instructions to conference committee Failed by voice vote. (consideration: CR H9839-9840)",
+            "type": "ResolvingDifferences"
+        },
+        {
+            "actionCode": "H8A000",
+            "actionDate": "2000-10-12",
+            "actionTime": "13:35:55",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "The previous question on the motion to recommit with instructions to conference committee was ordered without objection.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H42410",
+            "actionDate": "2000-10-12",
+            "actionTime": "13:35:47",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "Mr. Conyers moved to recommit with instructions to the conference committee.",
+            "type": "ResolvingDifferences"
+        },
+        {
+            "actionCode": "H42300",
+            "actionDate": "2000-10-12",
+            "actionTime": "13:35:20",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "The previous question was ordered without objection.",
+            "type": "ResolvingDifferences"
+        },
+        {
+            "actionCode": "H8D000",
+            "actionDate": "2000-10-12",
+            "actionTime": "12:32:23",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "DEBATE - The House proceeded with one hour of debate on the conference report on H.R. 2415.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H40200",
+            "actionDate": "2000-10-12",
+            "actionTime": "12:32:07",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "Mr. Gekas brought up conference report H. Rept. 106-970 for consideration under the provisions of H. Res. 624. (consideration: CR H9832-9840)",
+            "type": "ResolvingDifferences"
+        },
+        {
+            "actionCode": "H1L220",
+            "actionDate": "2000-10-12",
+            "actionTime": "12:31:52",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "Rule H. Res. 624 passed House.",
+            "type": "Floor"
+        },
+        {
+            "actionDate": "2000-10-12",
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Conference papers: Senate report and manager's statement and message on House action held at the desk in Senate.",
+            "type": "ResolvingDifferences"
+        },
+        {
+            "actionCode": "H1L210",
+            "actionDate": "2000-10-11",
+            "actionTime": "21:14:09",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "Rules Committee Resolution H. Res. 624 Reported to House. Rule provides for consideration of the conference report to H.R. 2415 with 1 hour of general debate. Previous question shall be considered as ordered without intervening motions except motion to recommit with or without instructions.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H25200",
+            "actionDate": "2000-10-11",
+            "actionTime": "20:20:53",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "Conference report H. Rept. 106-970 filed. (text of conference report: CR H9723-9765)",
+            "type": "ResolvingDifferences"
+        },
+        {
+            "actionCode": "20900",
+            "actionDate": "2000-10-11",
+            "actionTime": "20:20:53",
+            "sourceSystem": {
+                "code": 9,
+                "name": "Library of Congress"
+            },
+            "text": "Conference report filed: Conference report H. Rept. 106-970 filed.(text of conference report: CR H9723-9765)",
+            "type": "ResolvingDifferences"
+        },
+        {
+            "actionCode": "H41800",
+            "actionDate": "2000-10-11",
+            "actionTime": "18:22:30",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "The Speaker appointed conferees: Hyde, Gekas, Armey, Conyers, and Nadler.",
+            "type": "ResolvingDifferences"
+        },
+        {
+            "actionCode": "H41931",
+            "actionDate": "2000-10-11",
+            "actionTime": "18:22:18",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "Motion to reconsider laid on the table Agreed to without objection.",
+            "type": "ResolvingDifferences"
+        },
+        {
+            "actionCode": "H41610",
+            "actionDate": "2000-10-11",
+            "actionTime": "18:22:17",
+            "recordedVotes": [
+                {
+                    "chamber": "House",
+                    "congress": 106,
+                    "date": "2000-10-11T22:22:17Z",
+                    "rollNumber": 526,
+                    "sessionNumber": 2,
+                    "url": "https://clerk.house.gov/evs/2000/roll526.xml"
+                }
+            ],
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "On motion that the House instruct conferees Agreed to by the Yeas and Nays: 398 - 1 (Roll no. 526).",
+            "type": "ResolvingDifferences"
+        },
+        {
+            "actionCode": "H41400",
+            "actionDate": "2000-10-11",
+            "actionTime": "17:56:42",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "The previous question was ordered without objection.",
+            "type": "ResolvingDifferences"
+        },
+        {
+            "actionCode": "H8D000",
+            "actionDate": "2000-10-11",
+            "actionTime": "17:35:38",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "DEBATE - The House proceeded with one hour of debate on the motion to instruct conferees. The instructions contained in the motion require the managers on the part of the House to insist that (1) a meeting of the committee of conference be held and that all such meetings (A) be open to the public and to the print and electronic media; and (B) be held in venues selected to maximize the capacity for attendance by the public and the media, and (2) the committee of conference allow sufficient opportunity for members of the committee of conference to offer and to debate amendments to the matters in conference at all meetings of the committee of conference.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H40150",
+            "actionDate": "2000-10-11",
+            "actionTime": "17:35:07",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "Mr. Nadler moved that the House instruct conferees.",
+            "type": "ResolvingDifferences"
+        },
+        {
+            "actionCode": "H41610",
+            "actionDate": "2000-10-11",
+            "actionTime": "17:33:32",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "On motion that the House disagree to the Senate amendment, and agree to a conference Agreed to by voice vote. (consideration: CR H9788-9796)",
+            "type": "ResolvingDifferences"
+        },
+        {
+            "actionCode": "H41400",
+            "actionDate": "2000-10-11",
+            "actionTime": "17:33:26",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "The previous question was ordered without objection.",
+            "type": "ResolvingDifferences"
+        },
+        {
+            "actionCode": "H8D000",
+            "actionDate": "2000-10-11",
+            "actionTime": "17:06:09",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "DEBATE - The House proceeded with one hour of debate on the motion to disagree and agree.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H40150",
+            "actionDate": "2000-10-11",
+            "actionTime": "17:05:01",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "Mr. Chabot moved that the House disagree to the Senate amendment, and agree to a conference.",
+            "type": "ResolvingDifferences"
+        },
+        {
+            "actionDate": "1999-08-04",
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Message on Senate action sent to the House.",
+            "type": "Floor"
+        },
+        {
+            "actionDate": "1999-08-03",
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "See also S. 886.",
+            "type": "Floor"
+        },
+        {
+            "actionDate": "1999-08-03",
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Senate insists on its amendment asks for a conference, appoints conferees Helms; Lugar; Coverdell; Grams; Biden; Sarbanes; Dodd. (consideration: CR S10137)",
+            "type": "ResolvingDifferences"
+        },
+        {
+            "actionDate": "1999-08-03",
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Passed Senate with an amendment by Unanimous Consent.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "17000",
+            "actionDate": "1999-08-03",
+            "sourceSystem": {
+                "code": 9,
+                "name": "Library of Congress"
+            },
+            "text": "Passed/agreed to in Senate: Passed Senate with an amendment by Unanimous Consent.",
+            "type": "Floor"
+        },
+        {
+            "actionDate": "1999-08-03",
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Senate struck all after the Enacting Clause and substituted the language of S. 886 amended.",
+            "type": "Floor"
+        },
+        {
+            "actionDate": "1999-08-03",
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Measure laid before Senate by unanimous consent. (consideration: CR S10137)",
+            "type": "Floor"
+        },
+        {
+            "actionDate": "1999-07-27",
+            "calendarNumber": {
+                "calendar": "Senate Calendar of Business",
+                "number": "0229"
+            },
+            "sourceSystem": {
+                "name": "Senate"
+            },
+            "text": "Received in the Senate. Read twice. Placed on Senate Legislative Calendar under General Orders. Calendar No. 229.",
+            "type": "Calendars"
+        },
+        {
+            "actionCode": "H38900",
+            "actionDate": "1999-07-21",
+            "actionTime": "17:16:09",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "The Clerk was authorized to correct section numbers, punctuation, and cross references, and to make other necessary technical and conforming corrections in the engrossment of H.R. 2415.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H38310",
+            "actionDate": "1999-07-21",
+            "actionTime": "17:16:01",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "Motion to reconsider laid on the table Agreed to without objection.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H37100",
+            "actionDate": "1999-07-21",
+            "actionTime": "17:15:33",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "On passage Passed by voice vote.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "8000",
+            "actionDate": "1999-07-21",
+            "actionTime": "17:15:33",
+            "sourceSystem": {
+                "code": 9,
+                "name": "Library of Congress"
+            },
+            "text": "Passed/agreed to in House: On passage Passed by voice vote.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H34400",
+            "actionDate": "1999-07-21",
+            "actionTime": "17:15:16",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "The House adopted the amendment as agreed to by the Committee of the Whole House on the state of the Union.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H35000",
+            "actionDate": "1999-07-21",
+            "actionTime": "17:14:57",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "The previous question was ordered pursuant to the rule.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H32600",
+            "actionDate": "1999-07-21",
+            "actionTime": "17:14:21",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "The House rose from the Committee of the Whole House on the state of the Union to report H.R. 2415.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H8D000",
+            "actionDate": "1999-07-21",
+            "actionTime": "16:42:53",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "ORDER OF PROCEEDINGS - The Chair announced that proceedings will resume on amendments on which proceedings had been postponed earlier in the following order: The amendment offered by Mr. Doggett and the amendment offered by Mr. Engels.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H8D000",
+            "actionDate": "1999-07-21",
+            "actionTime": "16:24:56",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "POSTPONED PROCEEDINGS - The Chair put the question on agreeing to the amendment offered by Mr. Engel by voice vote and announced that the ayes had prevailed. Mr. Engel demanded a recorded vote. Pursuant to H.Res. 247 further proceedings on the amendment were postponed.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H8D000",
+            "actionDate": "1999-07-21",
+            "actionTime": "16:09:38",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "DEBATE - Pursuant to H. Res. 247, the Committee proceeded with 10 minutes of debate on the amendment.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H8D000",
+            "actionDate": "1999-07-21",
+            "actionTime": "16:08:51",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "POSTPONED PROCEEDINGS - The Chair put the question on agreeing to the amendment offered by Mr. Doggett by voice vote and announced that the ayes had prevailed. Mr. Doggett demanded a recorded vote. Pursuant to H.Res. 247 further proceedings on the amendment were postponed.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H8D000",
+            "actionDate": "1999-07-21",
+            "actionTime": "15:54:51",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "DEBATE - Pursuant to H. Res. 247, the Committee proceeded with 10 minutes of debate on the amendment.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H8D000",
+            "actionDate": "1999-07-21",
+            "actionTime": "15:21:52",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "ORDER OF PROCEDURE - The Chair announced that following the recorded vote on the amendment offered by Ms. Waters, proceedings will resume on the amendment offered by Mr. Bilbray that was postponed earlier.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H8D000",
+            "actionDate": "1999-07-21",
+            "actionTime": "15:12:27",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "DEBATE - Pursuant to H. Res. 247, the Committee proceeded with 10 minutes of debate on the amendment.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H8D000",
+            "actionDate": "1999-07-21",
+            "actionTime": "15:10:56",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "POSTPONED PROCEEDINGS - The Chair put the question on agreeing to the amendment offered by Mr. Bilbray by voice vote and announced that the ayes had prevailed. Mr. Bilbray demanded a recorded vote. Pursuant to H.Res. 247 further proceedings on the amendment were postponed.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H8D000",
+            "actionDate": "1999-07-21",
+            "actionTime": "14:59:34",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "DEBATE - Pursuant to H. Res. 247, the Committee proceeded with 10 minutes of debate on the amendment.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H32050",
+            "actionDate": "1999-07-21",
+            "actionTime": "14:58:00",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "The House resolved into Committee of the Whole House on the state of the Union for further consideration.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H30000",
+            "actionDate": "1999-07-21",
+            "actionTime": "14:57:42",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "Considered as unfinished business.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H32700",
+            "actionDate": "1999-07-21",
+            "actionTime": "14:55:47",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "Committee of the Whole House on the state of the Union rises leaving H.R. 2415 as unfinished business.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H8D000",
+            "actionDate": "1999-07-21",
+            "actionTime": "14:28:45",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "DEBATE - Pursuant to H. Res. 247, the Committee proceeded with 10 minutes of debate on the amendment.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H8D000",
+            "actionDate": "1999-07-21",
+            "actionTime": "13:55:54",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "ORDER OF PROCEDURE - The Chair announced that proceedings will resume on amendments on which proceedings had been postponed earlier in the following order: The amendment offered by Mr. Goodling and the amendment offered by Mr. Stearns.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H8D000",
+            "actionDate": "1999-07-21",
+            "actionTime": "13:54:38",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "POSTPONED PROCEEDINGS - The Chair put the question on agreeing to the amendment offered by Mr. Stearns by voice vote and announced that the ayes had prevailed. Mr. Stearns demanded a recorded vote. Pursuant to H.Res. 247 further proceedings on the amendment were postponed.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H8D000",
+            "actionDate": "1999-07-21",
+            "actionTime": "13:42:50",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "DEBATE - Pursuant to H. Res. 247, the Committee proceeded with 10 minutes of debate on the amendment.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H8D000",
+            "actionDate": "1999-07-21",
+            "actionTime": "13:39:39",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "DEBATE - Pursuant to H. Res. 247, the Committee proceeded with 10 minutes of debate on the amendment.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H8D000",
+            "actionDate": "1999-07-21",
+            "actionTime": "13:34:37",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "DEBATE - Pursuant to H. Res. 247, the Committee proceeded with 10 minutes of debate on the amendment.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H8D000",
+            "actionDate": "1999-07-21",
+            "actionTime": "13:33:56",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "POSTPONED PROCEEDINGS - The Chair put the question on agreeing to the amendment offered by Mr. Goodling by voice vote and announced that the ayes had prevailed. Mr. Gejdenson demanded a recorded vote. Pursuant to H.Res. 247 further proceedings on the amendment were postponed.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H8D000",
+            "actionDate": "1999-07-21",
+            "actionTime": "13:17:55",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "DEBATE - Pursuant to H. Res. 247, the Committee proceeded with 10 minutes of debate on the amendment.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H8D000",
+            "actionDate": "1999-07-21",
+            "actionTime": "12:57:20",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "DEBATE - Pursuant to H. Res. 247, the Committee proceeded with 10 minutes of debate on the amendment.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H8D000",
+            "actionDate": "1999-07-21",
+            "actionTime": "12:14:25",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "ORDER OF PROCEDURE - Following the roll call on the Gilman amendment, the Committee may also resume proceedings on the two amendments debated earlier and on which proceedings had been postponed. Recorded votes, if ordered, will be taken on a 5-minute basis, first on the Sanders amendment, then on the Gibbons amendment.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H8D000",
+            "actionDate": "1999-07-21",
+            "actionTime": "11:17:01",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "DEBATE - Pursuant to H. Res. 247, the Committee proceeded with 1 hour of debate on the amendment.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H8D000",
+            "actionDate": "1999-07-21",
+            "actionTime": "11:15:17",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "POSTPONED PROCEEDINGS - The Chair put the question on agreeing to the amendment offered by Mr. Gibbons by voice vote and announced that the ayes had prevailed. Mr. Gejdenson demanded a recorded vote. Pursuant to H.Res. 247 further proceedings on the amendment were postponed.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H8D000",
+            "actionDate": "1999-07-21",
+            "actionTime": "11:09:08",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "DEBATE - Pursuant to H. Res. 247, the Committee proceeded with 10 minutes of debate on the amendment.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H8D000",
+            "actionDate": "1999-07-21",
+            "actionTime": "11:08:42",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "PROCEEDINGS POSTPONED - The Chair put the question on agreeing to the amendment offered by Mr. Sanders by voice vote and announced that the ayes had prevailed. Mr. Gejdenson demanded a recorded vote. Pursuant to H.Res. 247 further proceedings on the amendment were postponed.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H8D000",
+            "actionDate": "1999-07-21",
+            "actionTime": "10:49:50",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "DEBATE - Pursuant to H. Res. 247, the Committee proceeded with 10 minutes of debate on the amendment.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H32050",
+            "actionDate": "1999-07-21",
+            "actionTime": "10:48:40",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "The House resolved into Committee of the Whole House on the state of the Union for further consideration.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H30000",
+            "actionDate": "1999-07-21",
+            "actionTime": "10:48:02",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "Considered as unfinished business. (consideration: CR H6027-6081)",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H32700",
+            "actionDate": "1999-07-20",
+            "actionTime": "12:08:53",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "Committee of the Whole House on the state of the Union rises leaving H.R. 2415 as unfinished business.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H8D000",
+            "actionDate": "1999-07-20",
+            "actionTime": "11:28:04",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "PROCEEDINGS RESUMED ON AMENDMENTS - The Chair announced that pursuant to H. Res. 247 proceedings will resume on those amendments postponed earlier in the following order: Substitute amendment to the Smith of New Jersey amendment offered by Mr. Campbell, numbered 3 and printed in Part A of H.Rept. 106-235; Smith of New Jersey amendment numbered 2 and printed in Part A of H.Rept. 106-235; Sanford amendment numbered 6 and printed in Part B of H.Rept. 106-235; and Paul amendment numbered 8 and printed in Part B of H.Rept. 106-235.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H32050",
+            "actionDate": "1999-07-20",
+            "actionTime": "11:28:00",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "The House resolved into Committee of the Whole House on the state of the Union for further consideration.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H30000",
+            "actionDate": "1999-07-20",
+            "actionTime": "11:27:44",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "Considered as unfinished business. (consideration: CR H5853-5856)",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H32700",
+            "actionDate": "1999-07-19",
+            "actionTime": "21:00:08",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "Committee of the Whole House on the state of the Union rises leaving H.R. 2415 as unfinished business.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H8D000",
+            "actionDate": "1999-07-19",
+            "actionTime": "20:52:44",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "DEBATE - Pursuant to H. Res. 247, the Committee is debating the amendment for 10 minutes.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H8D000",
+            "actionDate": "1999-07-19",
+            "actionTime": "20:43:40",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "DEBATE - Pursuant to H. Res. 247, the Committee is debating the amendment for 10 minutes.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H8D000",
+            "actionDate": "1999-07-19",
+            "actionTime": "20:43:12",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "PROCEEDINGS POSTPONED - The Chair put the question on agreeing to the Paul amendment by voice vote and announced that the noes had prevailed. Subsequently, Mr. Paul demanded a recorded vote. Pursuant to H. Res. 247, further proceedings on the amendment were postponed.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H8D000",
+            "actionDate": "1999-07-19",
+            "actionTime": "20:31:53",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "DEBATE - Pursuant to H. Res. 247, the Committee is debating the amendment for 10 minutes.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H32050",
+            "actionDate": "1999-07-19",
+            "actionTime": "20:30:25",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "The House resolved into Committee of the Whole House on the state of the Union for further consideration.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H30000",
+            "actionDate": "1999-07-19",
+            "actionTime": "20:30:02",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "Considered as unfinished business.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H32700",
+            "actionDate": "1999-07-19",
+            "actionTime": "20:28:55",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "Committee of the Whole House on the state of the Union rises leaving H.R. 2415 as unfinished business.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H8D000",
+            "actionDate": "1999-07-19",
+            "actionTime": "20:28:26",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "PROCEEDINGS POSTPONED - The Chair put the question on agreeing to the Sanford amendment by voice vote and announced that the noes had prevailed. Subsequently, Mr. Sanford demanded a recorded vote. Pursuant to H. Res. 247, further proceedings on the amendment were postponed.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H8D000",
+            "actionDate": "1999-07-19",
+            "actionTime": "20:17:08",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "DEBATE - Pursuant to H. Res. 247, the Committee is debating the amendment for 10 minutes.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H8D000",
+            "actionDate": "1999-07-19",
+            "actionTime": "20:16:04",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "POSTPONED PROCEEDINGS - The Chair put the question on agreeing to the Campbell substitute amendment to the Smith of New Jersey amendment by voice vote and announced that the ayes had prevailed. Subsequently Mr. Smith demanded a recorded vote. Pursuant to H. Res. 247, further proceedings on the Campbell substitute amendment and the Smith of New Jersey amendment were postponed.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H8D000",
+            "actionDate": "1999-07-19",
+            "actionTime": "19:01:22",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "DEBATE - Pursuant to H. Res. 247, the Committee proceeded with one hour of debate on the amendment offered by Mr. Smith of New Jersey and the amendment to the Smith amendment offered by Mr. Campbell.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H8D000",
+            "actionDate": "1999-07-19",
+            "actionTime": "18:47:33",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "DEBATE - Pursuant to H. Res. 247, the Committee is debating the en bloc amendment.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H32050",
+            "actionDate": "1999-07-19",
+            "actionTime": "18:44:40",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "The House resolved into Committee of the Whole House on the state of the Union for further consideration.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H30000",
+            "actionDate": "1999-07-19",
+            "actionTime": "18:44:25",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "Considered as unfinished business. (consideration: CR H5792-5820)",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H32700",
+            "actionDate": "1999-07-19",
+            "actionTime": "16:06:32",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "Committee of the Whole House on the state of the Union rises leaving H.R. 2415 as unfinished business.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H8D000",
+            "actionDate": "1999-07-19",
+            "actionTime": "16:00:50",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "DEBATE - Pursuant to H. Res. 247, the committee is debating the amendment.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H8D000",
+            "actionDate": "1999-07-19",
+            "actionTime": "14:57:20",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "GENERAL DEBATE - The Committee of the Whole proceeded with one hour of general debate on H.R. 2415.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H32400",
+            "actionDate": "1999-07-19",
+            "actionTime": "14:56:40",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "The Speaker designated the Honorable Jim Kolbe to act as Chairman of the Committee.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H32020",
+            "actionDate": "1999-07-19",
+            "actionTime": "14:56:30",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "House resolved itself into the Committee of the Whole House on the state of the Union pursuant to H. Res. 247 and Rule XXIII.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H8D000",
+            "actionDate": "1999-07-19",
+            "actionTime": "14:56:10",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "Rule provides for consideration of H.R. 2415 with 1 hour of general debate. Previous question shall be considered as ordered without intervening motions except motion to recommit with or without instructions. Measure will be considered read. Specified amendments are in order. After passage of H.R. 2415, it shall be in order take from the Speaker's table the bill S. 886 and to consider the bill in the House. It shall be in order to move to strike all after the enacting clause of the Senate bill and to insert in lieu thereof of the provisions of H.R. 2415 as passed by the House.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H30000",
+            "actionDate": "1999-07-19",
+            "actionTime": "14:56:02",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "Considered under the provisions of rule H. Res. 247. (consideration: CR H5768-5790)",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H1L220",
+            "actionDate": "1999-07-16",
+            "actionTime": "00:43:18",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "Rule H. Res. 247 passed House.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H1L210",
+            "actionDate": "1999-07-15",
+            "actionTime": "00:32:34",
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "Rules Committee Resolution H. Res. 247 Reported to House. Rule provides for consideration of H.R. 2415 with 1 hour of general debate. Previous question shall be considered as ordered without intervening motions except motion to recommit with or without instructions. Measure will be considered read. Specified amendments are in order. After passage of H.R. 2415, it shall be in order take from the Speaker's table the bill S. 886 and to consider the bill in the House. It shall be in order to move to strike all after the enacting clause of the Senate bill and to insert in lieu thereof of the provisions of H.R. 2415 as passed by the House.",
+            "type": "Floor"
+        },
+        {
+            "actionCode": "H11100",
+            "actionDate": "1999-07-01",
+            "committees": [
+                {
+                    "name": "Foreign Affairs Committee",
+                    "systemCode": "hsfa00",
+                    "url": "https://api.congress.gov/v3/committee/house/hsfa00?format=json"
+                }
+            ],
+            "sourceSystem": {
+                "code": 2,
+                "name": "House floor actions"
+            },
+            "text": "Referred to the House Committee on International Relations.",
+            "type": "IntroReferral"
+        },
+        {
+            "actionCode": "Intro-H",
+            "actionDate": "1999-07-01",
+            "sourceSystem": {
+                "code": 9,
+                "name": "Library of Congress"
+            },
+            "text": "Introduced in House",
+            "type": "IntroReferral"
+        },
+        {
+            "actionCode": "1000",
+            "actionDate": "1999-07-01",
+            "sourceSystem": {
+                "code": 9,
+                "name": "Library of Congress"
+            },
+            "text": "Introduced in House",
+            "type": "IntroReferral"
+        }
+    ],
+    "pagination": {
+        "count": 119
+    },
+    "request": {
+        "billNumber": "2415",
+        "billType": "hr",
+        "billUrl": "https://api.congress.gov/v3/bill/106/hr/2415?format=json",
+        "congress": "106",
+        "contentType": "application/json",
+        "format": "json"
+    }
+}

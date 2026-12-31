@@ -179,7 +179,7 @@ export const billActions = pgTable(
     position: integer().notNull(),
     actionDate: date("action_date").notNull(),
     actionTime: text("action_time"),
-    text: text().notNull(),
+    text: text(),
     type: text(),
     actionCode: text("action_code"),
     sourceSystemCode: integer("source_system_code"),
