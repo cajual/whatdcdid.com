@@ -84,6 +84,18 @@ test("the switch links to each started Congress, marks the one shown, and keeps 
   ]);
 });
 
+test("the switch marks no Congress on a page that counts several", async () => {
+  const html = await render(CongressSwitch, {
+    current: undefined,
+    now: inThe120th,
+  });
+  expect(linksIn(html)).toEqual([
+    { href: "?congress=119", current: undefined, text: "119th Congress" },
+    { href: "?congress=120", current: undefined, text: "120th Congress" },
+  ]);
+  expect(html).not.toContain("aria-current");
+});
+
 test("the switch renders nothing while one covered Congress has started", async () => {
   const html = await render(CongressSwitch, { current: 119, now: inThe119th });
   expect(html.trim()).toBe("");
@@ -771,6 +783,7 @@ const homeCards = ["moved", "introduced", "passed", "law", "failed"].map(
   (key, index) => ({
     key,
     total: index,
+    byCongress: [{ congress: 119, total: index }],
     previous: 1000 * index,
     days: homeDays,
   }),
@@ -779,6 +792,7 @@ const homeCards = ["moved", "introduced", "passed", "law", "failed"].map(
 function renderActivity(changes: Record<string, unknown> = {}) {
   return render(HomeActivity, {
     congress: 119,
+    counted: [119],
     now: inThe119th,
     show: "moved",
     hasBills: true,
@@ -843,6 +857,81 @@ test("the cards keep a Congress that the address names", async () => {
   );
 });
 
+describe("on January 10, 2027, a week into the 120th Congress", () => {
+  const listLinks = (html: string) =>
+    linksIn(html).filter(({ href }) => href?.startsWith("/bills"));
+  const listOf = (congress: number) =>
+    `/bills?congress=${congress}&event=moved&from=2026-12-12&to=2027-01-10#list`;
+  const january = {
+    congress: 120,
+    now: new Date("2027-01-10T12:00:00Z"),
+    window: { from: "2026-12-12", to: "2027-01-10" },
+  };
+  const cardsWith = (...totals: [number, number][]) =>
+    homeCards.map((card) => ({
+      ...card,
+      total: totals.reduce((sum, [, total]) => sum + total, 0),
+      byCongress: totals.map(([congress, total]) => ({ congress, total })),
+    }));
+
+  test("the default page says that it counts two Congresses, and links to a list for each", async () => {
+    const html = await renderActivity({
+      ...january,
+      counted: [119, 120],
+      cards: cardsWith([119, 1150], [120, 48]),
+    });
+    const text = textOf(html);
+    expect(text).toMatch(
+      /^Last 30 days in Congress · December 12, 2026 to January 10, 2027 1,198 bills moved The cards count bills from two Congresses: the 119th ended and the 120th began on January 3, 2027\. /,
+    );
+    expect(text).not.toContain("The cards compare");
+    expect(listLinks(html)).toEqual([
+      {
+        href: listOf(119),
+        current: undefined,
+        text: "List 1,150 bills from the 119th Congress",
+      },
+      {
+        href: listOf(120),
+        current: undefined,
+        text: "List 48 bills from the 120th Congress",
+      },
+    ]);
+  });
+
+  test("a Congress with nothing to list has its link too", async () => {
+    const html = await renderActivity({
+      ...january,
+      counted: [119, 120],
+      cards: cardsWith([119, 7], [120, 0]),
+    });
+    expect(listLinks(html).map(({ href, text }) => [href, text])).toEqual([
+      [listOf(119), "List 7 bills from the 119th Congress"],
+      [listOf(120), "List 0 bills from the 120th Congress"],
+    ]);
+  });
+
+  test("a Congress that the address names is counted alone, with the note on when it began", async () => {
+    const html = await renderActivity({
+      ...january,
+      counted: [120],
+      named: true,
+      cards: cardsWith([120, 48]),
+    });
+    expect(textOf(html)).toMatch(
+      /^Last 30 days in the 120th Congress · December 12, 2026 to January 10, 2027 48 bills moved The 120th Congress began on January 3, 2027\. The cards compare these 30 days with the 30 days before them, and the Congress existed on none of those\. /,
+    );
+    expect(textOf(html)).not.toContain("two Congresses");
+    expect(listLinks(html)).toEqual([
+      {
+        href: listOf(120),
+        current: undefined,
+        text: "List the bills in this chart",
+      },
+    ]);
+  });
+});
+
 const emptyChart =
   "This site has no bill to count here on any of these 30 days.";
 
@@ -875,6 +964,7 @@ test("the chart draws an empty window as two lines at zero, and lists all 30 day
 test("a Congress without bills has a heading and one sentence, with no cards or chart", async () => {
   const html = await renderActivity({
     congress: 120,
+    counted: [120],
     now: inThe120th,
     hasBills: false,
   });

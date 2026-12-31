@@ -357,3 +357,11 @@ After the home page went live at 17:15 UTC we checked it in a browser at 2560, 1
 We also compared a sample of pages with the Congress.gov API. For ten bills (H.R. 1, H.R. 139, H.J.Res. 93, H.Con.Res. 14, H.Res. 214, S. 1077, S.J.Res. 33, S.Con.Res. 22, S.Res. 29, H.Res. 713) the title, the latest action and its date, the sponsor, and the number of cosponsors who have not withdrawn agreed, and for the two we looked at more closely every action's text was on the page. For eleven members (F000479 and every sixtieth of the 557 on the list, by Bioguide ID) the name, party, state, and chamber agreed. The API's count of sponsored bills covers a member's whole career, so we counted its entries for the 119th Congress for four members, and each equalled the page: 30, 13, 148, and 47.
 
 Not checked: Safari, a screen reader, and a forced-colours mode.
+
+## [2026-12-31] update | The last 30 days across a change of Congress
+
+The home page's cards and chart now count both Congresses for the first 60 days of a new one, unless the address names a Congress. The home page's page gives the exact rule, the links to a list for each Congress, and the alternatives we rejected. The methodology page has the rule for readers. Conventions describes the second database and the later clock of one browser test.
+
+## [2026-12-31] fix | What the review of the two-Congress count found
+
+The home page's page says that every counted Congress has a link, that the switch marks none while two are counted, and which late actions the rule stops counting. Page frame says when the switch marks no Congress, and Conventions that the two databases of the browser tests must differ.

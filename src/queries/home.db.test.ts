@@ -9,16 +9,16 @@ import {
 import { createDb } from "../db/client";
 import { ingestRuns } from "../db/schema";
 import { parseBillsParams } from "../lib/bills-list";
-import { cardListPath, trackers } from "../lib/home";
+import { cardListPath, homeWindow, trackers } from "../lib/home";
 import { billsListPage } from "./bills";
-import { type HomeCard, homePage, homeWindow } from "./home";
+import { type HomeCard, homePage } from "./home";
 
 // test/db/setup.ts has already checked that this is set and names a test database.
 const { db, close } = createDb(process.env.TEST_DATABASE_URL ?? "");
 
 // The window is then November 16 to December 15, and the one before October 17 to November 15.
 const now = new Date("2026-12-15T12:00:00Z");
-const read = (congress = 119) => homePage(db, { congress, now });
+const read = (congress = 119) => homePage(db, { congress, now, named: true });
 
 /** A loaded bill whose milestone dates are filled. */
 const dated = { milestonesVersion: 1 };
@@ -210,6 +210,7 @@ test("a bill with actions in both windows is in both counts, and on each day onc
   const earlier = await homePage(db, {
     congress: 119,
     now: new Date("2026-11-15T12:00:00Z"),
+    named: true,
   });
   expect(earlier.cards[0]).toMatchObject({ key: "moved", total: 1 });
 });
@@ -294,6 +295,129 @@ test("each card's total is the total of its list, and of its days unless a bill 
     passed: 2,
     law: 1,
     failed: 1,
+  });
+});
+
+describe("when the 120th Congress has begun", () => {
+  // The window is then December 12 to January 10, and the one before November 12 to December 11.
+  const january = new Date("2027-01-10T12:00:00Z");
+  const readAt = (at: Date, named = false, congress = 120) =>
+    homePage(db, { congress, now: at, named });
+  const totalsOf = ({ cards }: { cards: HomeCard[] }) =>
+    Object.fromEntries(
+      cards.map(({ key, total, byCongress }) => [
+        key,
+        [total, ...byCongress.map((each) => each.total)],
+      ]),
+    );
+
+  /** H.R. 1 of each Congress with the same events on the same day, and more in the 119th. */
+  async function addBoth() {
+    for (const congress of [119, 120]) {
+      await addBill(db, "hr", 1, {
+        ...dated,
+        congress,
+        introducedDate: "2027-01-03",
+        latestActionDate: "2027-01-03",
+        actionDays: ["2027-01-03"],
+        passedHouseOn: "2027-01-03",
+        failedSenateOn: "2027-01-03",
+        becameLawOn: "2027-01-03",
+      });
+    }
+    await addBill(db, "s", 1, {
+      ...dated,
+      introducedDate: "2026-12-01",
+      latestActionDate: "2026-12-20",
+      actionDays: ["2026-12-01", "2026-12-20"],
+      passedSenateOn: "2026-12-20",
+    });
+  }
+
+  test("the default page counts the bills of both, and H.R. 1 of each is a bill of its own", async () => {
+    await addBoth();
+    const page = await readAt(january);
+    expect(page.counted).toEqual([119, 120]);
+    expect(totalsOf(page)).toEqual({
+      moved: [3, 2, 1],
+      introduced: [2, 1, 1],
+      passed: [3, 2, 1],
+      law: [2, 1, 1],
+      failed: [2, 1, 1],
+    });
+    expect(page.cards.map(({ previous }) => previous)).toEqual([1, 1, 0, 0, 0]);
+    for (const card of page.cards) {
+      const { house, senate } = day(card, "2027-01-03") ?? {};
+      expect([card.key, house, senate]).toEqual(
+        card.key === "failed" ? ["failed", 0, 2] : [card.key, 2, 0],
+      );
+      expect(card.byCongress.map(({ congress }) => congress)).toEqual([
+        119, 120,
+      ]);
+      for (const { congress, total } of card.byCongress) {
+        const href = cardListPath(congress, card.key, page.window);
+        expect(await listTotal(href), href).toBe(total);
+      }
+    }
+    // The rest of the page is about the 120th alone.
+    expect(page.counts.map(({ count }) => count)).toEqual([1]);
+  });
+
+  test("a page whose address names a Congress counts that one alone", async () => {
+    await addBoth();
+    const newer = await readAt(january, true);
+    expect(newer.counted).toEqual([120]);
+    expect(totalsOf(newer)).toMatchObject({ moved: [1, 1], passed: [1, 1] });
+    expect(newer.cards.map(({ previous }) => previous)).toEqual([
+      0, 0, 0, 0, 0,
+    ]);
+    const older = await readAt(january, true, 119);
+    expect(older.counted).toEqual([119]);
+    expect(totalsOf(older)).toMatchObject({ moved: [2, 2], passed: [2, 2] });
+  });
+
+  test("December's bills stay in the cards from the first second of the 120th, before it has a bill", async () => {
+    await addBill(db, "s", 1, { actionDays: ["2026-12-20"] });
+    const last = await readAt(new Date("2027-01-03T16:59:59Z"), false, 119);
+    expect(last).toMatchObject({ counted: [119], hasBills: true });
+    expect(totalsOf(last)).toMatchObject({ moved: [1, 1] });
+    const first = await readAt(new Date("2027-01-03T17:00:00Z"));
+    expect(first).toMatchObject({ counted: [119, 120], hasBills: true });
+    expect(totalsOf(first)).toMatchObject({ moved: [1, 1, 0] });
+    expect(first.counts).toEqual([]);
+    // Named, the 120th still has nothing to count.
+    const named = await readAt(new Date("2027-01-03T17:00:00Z"), true);
+    expect(named.hasBills).toBe(false);
+  });
+
+  test("the 119th is counted until the 30 days before no longer touch it", async () => {
+    await addBill(db, "s", 1, { actionDays: ["2027-01-03"] });
+    const countedAt = async (at: string) => {
+      const { counted, cards } = await readAt(new Date(at));
+      return [counted, cards[0]?.previous];
+    };
+    expect(await countedAt("2027-02-01T12:00:00Z")).toEqual([[119, 120], 0]);
+    expect(await countedAt("2027-03-03T12:00:00Z")).toEqual([[119, 120], 1]);
+    expect(await countedAt("2027-03-04T12:00:00Z")).toEqual([[120], 0]);
+  });
+
+  test("the loading notes cover the bills of the Congresses counted", async () => {
+    for (const congress of [119, 120]) {
+      await addBill(db, "hr", 1, { ...listedOnly, congress });
+      await addBill(db, "hr", 2, { congress });
+      await addBill(db, "hr", 3, { ...dated, congress, needsDetail: true });
+    }
+    await addBill(db, "hr", 4, listedOnly);
+    expect((await readAt(january)).loading).toEqual({
+      notLoaded: 3,
+      undated: 2,
+      awaitingUpdate: 2,
+    });
+    expect((await readAt(january, true)).loading).toEqual({
+      notLoaded: 1,
+      undated: 1,
+      awaitingUpdate: 1,
+    });
   });
 });
 
@@ -417,6 +541,7 @@ test.each([2_147_483_648, 119.5, 0, -1, Number.NaN])(
     await addBill(db, "hr", 1, { actionDays: ["2026-12-01"] });
     const page = await read(congress);
     expect(page.counts).toEqual([]);
+    expect(page.hasBills).toBe(false);
     expect(page.cards.map(({ total }) => total)).toEqual([0, 0, 0, 0, 0]);
     expect([...page.laws, ...page.halfway]).toEqual([]);
     expect(page.loading).toEqual({

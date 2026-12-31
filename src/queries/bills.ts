@@ -296,7 +296,7 @@ export interface StageCount {
   awaitingUpdate: number;
 }
 
-const awaitingUpdateSql = sql<number>`(count(*) filter (where ${bills.needsDetail} and ${bills.detailVersion} is not null))::int`;
+export const awaitingUpdateSql = sql<number>`(count(*) filter (where ${bills.needsDetail} and ${bills.detailVersion} is not null))::int`;
 
 interface BillFilters {
   congress: number;

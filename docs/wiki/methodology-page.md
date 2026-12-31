@@ -20,7 +20,7 @@ The labels of the stages come from `stageLabel`, and TypeScript fails if a stage
 | How the site words things | The order of every list; see [Queries for pages](queries.md#order) |
 | What the stage tracker shows | `stageSteps`; see [Words and figures on pages](page-words.md#the-stage-tracker) |
 | A member's party, office, and seat | [Queries for pages](queries.md#a-member-as-of-a-congress) |
-| What each number counts | The figures on every page, including the five cards, the trackers, and the seats on [the home page](home-page.md). A new figure needs an entry. |
+| What each number counts | The figures on every page, including the five cards, the trackers, and the seats on [the home page](home-page.md). A new figure needs an entry. The entry on the last 30 days says when the cards count two Congresses, which `windowCongresses` decides. |
 | What the site does not have | Anything the site gains, such as votes |
 | How to report an error | It names only GitHub issues, because no contact address exists |
 

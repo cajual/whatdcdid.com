@@ -1,6 +1,7 @@
 import {
   congressEnded,
   congressStartYear,
+  currentCongress,
   startedCongresses,
 } from "../congress/congresses";
 import {
@@ -16,6 +17,41 @@ import { billsPath, stageFilterLabel } from "./bills-list";
 import { formatCount, formatDate, formatDateRange, ordinal } from "./format";
 
 // The addresses and the words of the home page. See docs/wiki/home-page.md.
+
+export const WINDOW_DAYS = 30;
+
+/** The day that lies `days` after the UTC day of `now`, as YYYY-MM-DD. */
+export function dayAfter(now: Date, days: number): string {
+  return new Date(now.getTime() + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** The 30 days that end on the UTC day of `now`, and the 30 before them. */
+export function homeWindow(now: Date): {
+  window: DayWindow;
+  before: DayWindow;
+} {
+  return {
+    window: { from: dayAfter(now, 1 - WINDOW_DAYS), to: dayAfter(now, 0) },
+    before: {
+      from: dayAfter(now, 1 - 2 * WINDOW_DAYS),
+      to: dayAfter(now, -WINDOW_DAYS),
+    },
+  };
+}
+
+/**
+ * The covered Congresses that the two windows touch, oldest first: those that have begun by `now`
+ * and had not ended when the first day of the earlier window began, in UTC. The day on which a
+ * Congress ends is therefore the last one that it is counted for. When there is none, it is the
+ * one a page shows by default.
+ */
+export function windowCongresses(now: Date): number[] {
+  const firstDay = new Date(homeWindow(now).before.from);
+  const touched = startedCongresses(now).filter(
+    (congress) => !congressEnded(congress, firstDay),
+  );
+  return touched.length > 0 ? touched : [currentCongress(now)];
+}
 
 export type CardKey = BillEvent;
 
@@ -38,6 +74,23 @@ export function cardListPath(
   window: DayWindow,
 ): string {
   return `${billsPath({ congress, window: { event: key, ...window } })}#list`;
+}
+
+/**
+ * The lists with exactly the bills that a card counts, one for each Congress, because a list is
+ * of one Congress. When there are several, each link names its Congress and the number of bills.
+ */
+export function cardLists(
+  { key, byCongress }: Pick<HomeCard, "key" | "byCongress">,
+  window: DayWindow,
+): { text: string; href: string }[] {
+  const several = byCongress.length > 1;
+  return byCongress.map(({ congress, total }) => ({
+    text: several
+      ? `List ${formatCount(total)} ${total === 1 ? "bill" : "bills"} from the ${ordinal(congress)} Congress`
+      : "List the bills in this chart",
+    href: cardListPath(congress, key, window),
+  }));
 }
 
 type CardWords = {
@@ -99,11 +152,23 @@ export function headline(key: CardKey, total: number): string {
   return `${total === 1 ? "bill" : "bills"} ${cardWords[key].headline}`;
 }
 
-/** What the window is called. It names the Congress once a reader can choose between two. */
-export function windowLabel(congress: number, now: Date): string {
-  return startedCongresses(now).length > 1
+/**
+ * What the window is called. It names the Congress when only one is counted and a reader can
+ * choose between two.
+ */
+export function windowLabel(counted: number[], now: Date): string {
+  const [congress, another] = counted;
+  return congress !== undefined &&
+    another === undefined &&
+    startedCongresses(now).length > 1
     ? `Last 30 days in the ${ordinal(congress)} Congress`
     : "Last 30 days in Congress";
+}
+
+/** Which two Congresses the cards count, or null when they count one. */
+export function spanSentence([ended, began]: number[]): string | null {
+  if (ended === undefined || began === undefined) return null;
+  return `The cards count bills from two Congresses: the ${ordinal(ended)} ended and the ${ordinal(began)} began on January 3, ${congressStartYear(began)}.`;
 }
 
 /**

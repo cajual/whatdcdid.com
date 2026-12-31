@@ -3,7 +3,11 @@ import { startedCongresses } from "../congress/congresses";
 import { congressQuery } from "../lib/congress-param";
 import { ordinal } from "../lib/format";
 
-type Props = { current: number; now: Date };
+type Props = {
+  /** The Congress that the page shows, or undefined for a page that counts several. */
+  current: number | undefined;
+  now: Date;
+};
 
 const { current, now } = Astro.props;
 const congresses = startedCongresses(now);

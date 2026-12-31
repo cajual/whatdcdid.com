@@ -1,6 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { createDb } from "../src/db/client";
-import { requireE2eName, requireSeparateDatabase } from "./guard";
+import {
+  databaseInThe120th,
+  requireE2eName,
+  requireSeparateDatabase,
+  requireTwoDatabases,
+} from "./guard";
 import { seedDatabase } from "./seed";
 
 // The setup has already used this address, so it is set.
@@ -46,4 +51,14 @@ test("another database, a missing one, or none at all is accepted for Vitest", a
   for (const testUrl of [defaultDatabaseUrl(), missing.href, undefined]) {
     await requireSeparateDatabase(e2eUrl, testUrl);
   }
+});
+
+test("the two databases of the browser tests must not be one", async () => {
+  await requireTwoDatabases(e2eUrl, databaseInThe120th(e2eUrl));
+  // The parameter wins over the path, which is all that differs between the two addresses.
+  const overridden = new URL(e2eUrl);
+  overridden.searchParams.set("database", overridden.pathname.slice(1));
+  await expect(
+    requireTwoDatabases(overridden.href, databaseInThe120th(overridden.href)),
+  ).rejects.toThrow(/E2E_DATABASE_URL leads to .* for both/);
 });

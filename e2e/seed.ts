@@ -68,7 +68,7 @@ import { requireE2eDatabase } from "./guard";
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 /** A bill whose detail has been fetched. A list left out is empty. */
-type FetchedBill = {
+export type FetchedBill = {
   detail: BillDetail;
   actions?: BillActionItem[];
   cosponsors?: BillCosponsorItem[];
@@ -157,10 +157,13 @@ const listedBills = billListPage
 const hern = memberDetail.parse(recorded("member.H001082.json"));
 
 /**
- * Empties the data tables and loads the fixed set of rows the browser tests read. Refuses a
- * database that is not the browser tests' own.
+ * Empties the data tables and loads the fixed set of rows the browser tests read, with `more`
+ * bills if given. Refuses a database that is not the browser tests' own.
  */
-export async function seedDatabase(db: Db): Promise<void> {
+export async function seedDatabase(
+  db: Db,
+  more: FetchedBill[] = [],
+): Promise<void> {
   await db.transaction(async (tx) => {
     await requireE2eDatabase(tx);
     // `cascade` also empties the tables that refer to these.
@@ -171,7 +174,9 @@ export async function seedDatabase(db: Db): Promise<void> {
     for (const member of seedMembers) await insertSeedMember(tx, member);
     await insertHern(tx);
     for (const member of madeUpMembers) await insertMember(tx, member);
-    for (const bill of fetchedBills) await insertFetchedBill(tx, bill);
+    for (const bill of [...fetchedBills, ...more]) {
+      await insertFetchedBill(tx, bill);
+    }
     await insertListedBills(tx, listedBills);
     await tx.insert(ingestRuns).values(
       ["heartbeat", "members", "bills"].map((source) => ({

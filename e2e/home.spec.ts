@@ -1,5 +1,7 @@
+import { spawn } from "node:child_process";
 import { expect, type Page, test } from "@playwright/test";
-import { dataUpdatedAt } from "./fixtures";
+import { dataUpdatedAt, e2eNowInThe120th } from "./fixtures";
+import { databaseInThe120th } from "./guard";
 import { storeThemeChoice } from "./pages";
 
 const cards = (page: Page) =>
@@ -114,6 +116,74 @@ for (const [show, label, title, lines] of [
     await context.close();
   });
 }
+
+test("a week into a new Congress the default page counts both, with a list for each", async ({
+  page,
+}) => {
+  // A second copy of the built server, with a later clock and the bills of the 120th too.
+  const port = 4331;
+  const address = `http://127.0.0.1:${port}`;
+  const server = spawn("node", ["dist/server/entry.mjs"], {
+    env: {
+      ...process.env,
+      DATABASE_URL: databaseInThe120th(process.env.E2E_DATABASE_URL ?? ""),
+      E2E_NOW: e2eNowInThe120th,
+      HOST: "127.0.0.1",
+      PORT: String(port),
+    },
+    stdio: "ignore",
+  });
+  const lists = page
+    .locator("#activity")
+    .getByRole("link", { name: /^List .* bills? / });
+  const marked = page
+    .getByRole("navigation", { name: "Choose a Congress" })
+    .locator("[aria-current]");
+  try {
+    await expect(async () => {
+      expect((await page.request.get(`${address}/healthz`)).status()).toBe(200);
+    }).toPass();
+
+    await page.goto(address);
+    await expect(heading(page)).toHaveText(
+      /^\s*Last 30 days in Congress · December 12, 2026 to January 10, 2027\s+4\s+bills moved\s*$/,
+    );
+    await expect(page.locator("#activity")).toContainText(
+      "The cards count bills from two Congresses: the 119th ended and the 120th began on January 3, 2027.",
+    );
+    // The page is not that of one Congress.
+    await expect(marked).toHaveCount(0);
+    await expect(lists).toHaveText([
+      "List 1 bill from the 119th Congress",
+      "List 3 bills from the 120th Congress",
+    ]);
+    for (const [index, total] of [
+      "1 bill or resolution in the 119th Congress within",
+      "3 bills and resolutions in the 120th Congress within",
+    ].entries()) {
+      await page.goto(address);
+      await lists.nth(index).click();
+      await expect(listTotal(page)).toContainText(total);
+    }
+
+    // Choosing the new Congress counts it alone.
+    await page.goto(address);
+    await page
+      .getByRole("link", { name: "120th Congress", exact: true })
+      .click();
+    await expect(heading(page)).toContainText("3 bills moved");
+    await expect(heading(page)).toContainText("in the 120th Congress");
+    await expect(marked).toHaveText(["120th Congress"]);
+    await expect(page.locator("#activity")).toContainText(
+      "The 120th Congress began on January 3, 2027. The cards compare",
+    );
+    await expect(
+      page.getByRole("link", { name: "List the bills in this chart" }),
+    ).toHaveCount(1);
+  } finally {
+    server.kill();
+  }
+});
 
 test("an unknown card shows the first, a repeated one its first value, and the links keep the Congress", async ({
   page,
