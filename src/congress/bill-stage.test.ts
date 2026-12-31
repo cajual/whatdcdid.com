@@ -192,6 +192,85 @@ describe("recorded bills", () => {
   });
 });
 
+describe("an action taken back", () => {
+  /** The recorded actions up to and including the newest one whose text matches. */
+  function recordedThrough(bill: string, text: RegExp) {
+    const actions = recorded(bill);
+    const newest = actions.findIndex((item) => text.test(item.text ?? ""));
+    expect(newest).toBeGreaterThanOrEqual(0);
+    return actions.slice(newest);
+  }
+
+  test("a passage the House vacated does not count", () => {
+    // The House passed H.J. Res. 28 by voice vote, vacated that, and voted again.
+    const vacated = recordedThrough("116.hjres.28", /^VITIATION OF EARLIER/);
+    expect(stage("hjres", vacated)).toBeNull();
+    const [vacating] = vacated;
+    if (!vacating) throw new Error("no action");
+    expect(
+      stage("hr", [vacating, ...recordedTo("119.hr.1147", "2025-05-19")]),
+    ).toBeNull();
+    expect(stage("hjres", recordedTo("116.hjres.28", "2019-01-24"))).toBe(
+      "passed-house",
+    );
+  });
+
+  test("vacating the proceedings on a motion does not undo the passage", () => {
+    // From H.R. 397 of the 117th. The House vacated the demand for a recorded vote and
+    // passed the bill with others on the same day.
+    const text =
+      "Pursuant to the provisions of H. Res. 330, proceedings on H.R. 397 are considered vacated.";
+    const passed = recordedTo("119.hr.1147", "2025-05-19");
+    expect(
+      stage("hr", [action(text, { actionCode: "H1B000" }), ...passed]),
+    ).toBe("passed-house");
+  });
+
+  test("an acceptance the Senate took back leaves the versions unknown", () => {
+    // From S. 3084 of the 116th, where it followed "Senate agreed to the House amendment".
+    const text =
+      "Senate vitiated previous action of 06/04/2020 by Unanimous Consent. (CR S2745)";
+    expect(stage("s", [action(text), ...recorded("119.s.4668")])).toBeNull();
+  });
+
+  test("a failed vote the Senate agreed to reconsider no longer counts", () => {
+    const failed = recordedTo("119.s.2882", "2025-09-29");
+    expect(stage("s", failed)).toBe("failed-senate");
+    const reconsidered = recordedThrough(
+      "119.s.2882",
+      /^Motion by Senator Schumer to reconsider the vote by which S\. 2882 failed/,
+    );
+    expect(stage("s", reconsidered)).toBeNull();
+    expect(stage("s", recorded("119.s.2882"))).toBe("failed-senate");
+  });
+
+  test("a failed vote the House agreed to reconsider no longer counts", () => {
+    expect(stage("hres", recordedTo("119.hres.580", "2025-07-15"))).toBe(
+      "failed-house",
+    );
+    const reconsidered = recordedThrough("119.hres.580", /^On motion to recon/);
+    expect(stage("hres", reconsidered)).toBeNull();
+    expect(stage("hres", recorded("119.hres.580"))).toBe("agreed-to");
+  });
+
+  test.each([
+    "Motion by Senator Thune to reconsider the vote by which S.J. Res. 49 failed of passage (Record Vote No. 225) made in Senate.",
+    "Motion to table the motion to reconsider the vote by which S.J. Res. 49 failed of passage (Record Vote No. 225) agreed to in Senate by Yea-Nay Vote. 50 - 49. Record Vote Number: 226.",
+  ])("a failed vote stands after: %s", (text) => {
+    // From S.J. Res. 49 of the 119th.
+    const failed = recorded("119.sjres.10");
+    expect(stage("sjres", [action(text), ...failed])).toBe("failed-senate");
+  });
+
+  test("a mention of an earlier failed vote is not a failed vote", () => {
+    const text =
+      "Motion by Senator Thune to reconsider the vote by which the bill failed of passage in Senate by Yea-Nay Vote. 47 - 52. entered in Senate.";
+    expect(stage("s", [action(text), ...recorded("119.s.1077")])).toBe(
+      "passed-senate",
+    );
+  });
+});
+
 describe("one event recorded twice", () => {
   const passedHouse = recordedTo("119.hr.1", "2025-05-22");
 
@@ -320,8 +399,26 @@ describe("whether both chambers passed the same text", () => {
     ],
     [
       "117 H.R. 1917",
-      "Resolving differences -- House actions: On motion that the House suspend the rules and Agreed to by voice vote.",
+      "Resolving differences -- House actions: On motion that the House suspend the rules and Agreed to by the Yeas and Nays (2/3 required): (Roll No. Agreed to by the Yeas and Nays: (2/3 required): 393 - 19 (Roll no. 536).",
       "19500",
+      null,
+    ],
+    [
+      "116 H.R. 133",
+      "Resolving differences -- House actions: On motion to agree in Senate amendment with portion of amendment comprising divisions B, C, E and F Agreed to by the Yeas and Nays: 327 - 85 (Roll no. 250).",
+      "19500",
+      "chambers-disagree",
+    ],
+    [
+      "118 H.R. 2670",
+      "Resolving differences -- House actions: On motion to close portions of the conference Agreed to by the Yeas and Nays: 401 - 19 (Roll no. 396).",
+      "19500",
+      "chambers-disagree",
+    ],
+    [
+      "119 H.R. 2290, where the Senate had made more than one amendment",
+      "Resolving differences -- Senate actions: Senate agreed to the House amendments to Senate amendments 1 and 3 to H.R. 2290 by Voice Vote.",
+      "20500",
       null,
     ],
   ])("%s: %s", (_bill, text, actionCode, expected) => {
@@ -329,6 +426,49 @@ describe("whether both chambers passed the same text", () => {
     expect(stage("hr", [action(text, { actionCode }), ...disagreed])).toBe(
       expected,
     );
+  });
+
+  // Made-up wordings that mention an amendment and an agreement without accepting the
+  // other chamber's version in full.
+  test.each<[string, string | null]>([
+    [
+      "Senate concurred in the House amendment to the Senate amendment with a further amendment by Unanimous Consent.",
+      "20500",
+    ],
+    [
+      "On motion that the House agree to the Senate amendments numbered 1 and 3 Agreed to by voice vote.",
+      "19500",
+    ],
+    [
+      "On motion to table the motion that the House agree to the Senate amendment Agreed to by voice vote.",
+      "H41610",
+    ],
+    [
+      "Senate agreed to the motion to proceed to consideration of the House amendments by Unanimous Consent.",
+      null,
+    ],
+  ])("is not determined by the unfamiliar wording %s", (text, actionCode) => {
+    const disagreed = recordedTo("119.s.4668", "2026-12-16");
+    expect(stage("s", disagreed)).toBe("chambers-disagree");
+    expect(stage("s", [action(text, { actionCode }), ...disagreed])).toBeNull();
+  });
+
+  test("stays settled when the Senate insists on its version", () => {
+    // From H.J. Res. 31 and S. 1790 of the 116th.
+    const disagreed = recordedTo("119.hr.6504", "2026-12-14");
+    for (const text of [
+      "Senate insists on its amendment, asks for a conference, appoints conferees Shelby; Capito; Hoeven; Blunt; Leahy; Durbin; Tester.",
+      "Senate disagrees to the amendment of the House to the Senate bill, agrees to request for conference, and authorizes the Presiding Officer to appoint conferees.",
+    ]) {
+      expect(stage("hr", [action(text), ...disagreed])).toBe(
+        "chambers-disagree",
+      );
+    }
+    const insisted =
+      "On motion that the House insist upon its amendment, and request a conference Agreed to without objection.";
+    expect(
+      stage("hr", [action(insisted, { actionCode: "H41610" }), ...disagreed]),
+    ).toBe("chambers-disagree");
   });
 
   test("a conference report settles it once both chambers agree to it", () => {

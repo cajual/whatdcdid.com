@@ -3,6 +3,11 @@ import type { BillStage, BillType } from "../db/schema";
 // The rules are described in docs/wiki/data-model.md, under "Bill stages". Five-digit and
 // four-digit action codes are the Library of Congress's. Codes that start with H or E are
 // the House's and the ones for the president. The Senate's own records have no code.
+//
+// A pattern for a vote, or for a reply to the other chamber, matches only wording seen in
+// recorded actions, nearly all from the 116th to the 119th Congresses. It is anchored so
+// that a mention of an event is not taken for the event. Unfamiliar wording never settles
+// a stage.
 
 type Chamber = "house" | "senate";
 
@@ -31,6 +36,7 @@ type BillEvent =
   | { kind: "passed"; chamber: Chamber; versions: Versions }
   | { kind: "failed"; chamber: Chamber }
   | { kind: "passage-undone"; chamber: Chamber }
+  | { kind: "failure-undone"; chamber: Chamber }
   | { kind: "versions"; versions: Versions }
   | { kind: "conference-report"; chamber: Chamber }
   | {
@@ -46,6 +52,9 @@ function versionsAfterHousePassage(text: string): Versions {
     "",
   );
   if (/^On [^.(]*, as amended\b/.test(motion)) return "different";
+  // That a motion without ", as amended" means the same text is observed, not documented.
+  // For "agreeing to the resolution" it rests on the 15 Senate concurrent resolutions the
+  // House agreed to in the 118th and 119th: none came back to the Senate as amended.
   if (
     /^On (motion to suspend the rules and (pass|agree to) the (bill|resolution)|agreeing to the resolution) Agreed to\b/.test(
       motion,
@@ -66,21 +75,50 @@ function versionsAfterSenatePassage(text: string): Versions {
   ) {
     return "different";
   }
-  return /\bwithout amendment\b/.test(text) ? "same" : "unknown";
+  return /\bwithout amendment( and with a preamble)? by\b/.test(text)
+    ? "same"
+    : "unknown";
 }
+
+// A chamber accepting the other's version in full.
+const acceptances = [
+  /^On motion (that )?the House (suspend the rules and )?agree to the Senate amendments?( to the House amendment)?( to the Senate amendment)? Agreed to\b/,
+  /^On motion that the House suspend the rules and recede from the House amendment to the Senate amendment to H\.R\. \d+, and concur in the Senate amendment Agreed to\b/,
+  /^Pursuant to the provisions of H\. ?Res\. \d+,? (the )?House agreed to (the )?Senate amendments?( to House amendment)?\.?( ?\(|$)/,
+  /^Senate agreed(,( under the order of [\d/]+,)? having achieved 60 votes in the affirmative,)? to (the )?House amendments?( and amendment to the title)?( to (the )?Senate amendment)?( to (H\.R\.|S\.) ?\d+)?(, under the order of [\d/]+,( having achieved 60 votes in the affirmative,?)?)? by\b/i,
+];
+
+// A chamber changing the other's version again, or refusing it.
+const refusals = [
+  /^On motion that the House agree with an amendment to the Senate amendment Agreed to\b/,
+  // "Portion of" is from H.R. 133 of the 116th, which the House took up in parts.
+  /^On motion to (agree|concur) in (the )?Senate amendments? with (an |portion of )?amendment\b.* Agreed to\b/,
+  /^(Pursuant to the provisions of H\. ?Res\. \d+, the )?House agreed to (the )?Senate amendments? with (an )?amendments?\b/,
+  /^On motion that the House disagree to the Senate amendments?, and (request|agree to) a conference Agreed to\b/,
+  /^On motion that the House insist upon its amendment, and request a conference Agreed to\b/,
+  /^Senate concurred in the House amendment( to (the )?Senate amendment( SA \d+)?)?( to (H\.R\.|S\.) ?\d+)? with an amendment\b/,
+];
 
 /** Reads a chamber's action on the other chamber's changes. */
 function versionsAfterReply(text: string): BillEvent | null {
-  // These leave the disagreement as it was.
-  if (/\bFailed\b|\binstruct conferees\b|\bclose portions\b/.test(text)) {
+  const reply = text.replace(
+    /^Resolving differences -- (House|Senate) actions: /,
+    "",
+  );
+  // A motion that failed changes nothing, and neither does a motion about how a conference
+  // is run. "Close portions" is from H.R. 6395 of the 116th and H.R. 2670 of the 118th.
+  if (
+    /^On motion [^.(]*\bFailed by\b|^On motion (that the House instruct conferees|to close portions of the conference) /.test(
+      reply,
+    )
+  ) {
     return null;
   }
-  if (/\bdisagree\b|\bwith (an |portion of )?amendments?\b/i.test(text)) {
-    return { kind: "versions", versions: "different" };
+  if (acceptances.some((pattern) => pattern.test(reply))) {
+    return { kind: "versions", versions: "same" };
   }
-  const accepted =
-    /\b(agreed?|concur(red)?)\b.*\b(House|Senate) amendments?\b/i.test(text);
-  return { kind: "versions", versions: accepted ? "same" : "unknown" };
+  const refused = refusals.some((pattern) => pattern.test(reply));
+  return { kind: "versions", versions: refused ? "different" : "unknown" };
 }
 
 function passed(chamber: Chamber, text: string): BillEvent {
@@ -103,12 +141,29 @@ function readCoded(code: string, text: string): BillEvent | null {
       return { kind: "failed", chamber: "senate" };
     // The House records a vote on passage under these codes whether it passed or failed.
     case "H37100":
-    case "H37300":
-      if (/^On .*?\bFailed by\b/.test(text)) {
-        return { kind: "failed", chamber: "house" };
-      }
-      return /^On .*?\b(Passed|Agreed to)\b/.test(text)
-        ? passed("house", text)
+    case "H37300": {
+      const result =
+        /^On (passage|agreeing to the resolution|motion to suspend the rules and (pass|agree to)( the (bill|resolution))?)(, as amended)? (Passed|Agreed to|Failed)\b/.exec(
+          text,
+        )?.[6];
+      if (result === undefined) return null;
+      return result === "Failed"
+        ? { kind: "failed", chamber: "house" }
+        : passed("house", text);
+    }
+    // The motion does not name its vote, so it matters only while a failed vote stands.
+    case "H36610":
+    case "H38310":
+      return /^On motion to reconsider Agreed to\b/.test(text)
+        ? { kind: "failure-undone", chamber: "house" }
+        : null;
+    // From H.J. Res. 28 of the 116th. "Proceedings on H.R. 397 are considered vacated" is
+    // different: it withdraws a demand for a recorded vote.
+    case "H8D000":
+      return /^VITIATION OF EARLIER PROCEEDINGS - .* to vacate proceedings by which [^,]* was passed,.*Agreed to without objection\.$/.test(
+        text,
+      )
+        ? { kind: "passage-undone", chamber: "house" }
         : null;
     case "19500":
     case "20500":
@@ -156,19 +211,39 @@ function readSenate(text: string): BillEvent | null {
   if (/^Senate vitiated previous passage\b/.test(text)) {
     return { kind: "passage-undone", chamber: "senate" };
   }
+  // From S. 3084 of the 116th, where the action was accepting the House's version.
+  if (/^Senate vitiated previous actions?\b/.test(text)) {
+    return { kind: "versions", versions: "unknown" };
+  }
   if (
-    /^Message on House action .*\bHouse amendments? to Senate bill\b/.test(text)
+    /^Message on House action received in Senate and at desk: House amendments? to Senate bill\b/.test(
+      text,
+    ) ||
+    /^Senate (insists on its amendment|disagrees to the amendment of the House)\b/.test(
+      text,
+    )
   ) {
     return { kind: "versions", versions: "different" };
   }
   if (/^Passed Senate over veto\b/.test(text)) {
     return { kind: "override", chamber: "senate" };
   }
-  if (/\bfailed of passage in Senate by\b/i.test(text)) {
+  if (
+    /^(Failed|(Upon reconsideration, under|Under) the order of [\d/]+, (not having|having not) achieved 60 votes in the affirmative,( H\.R\. \d+)? failed) of passage in Senate by\b/.test(
+      text,
+    )
+  ) {
     return { kind: "failed", chamber: "senate" };
   }
   if (
-    /^(Passed Senate|Resolution agreed to in Senate)\b|^(Introduced|Received|Submitted) in the Senate,.* and (passed|agreed to)\b/.test(
+    /^Motion by Senator [^.]+ to reconsider the vote by which .+ failed of passage( \(Record Vote No\. \d+\))? agreed to in Senate by\b/.test(
+      text,
+    )
+  ) {
+    return { kind: "failure-undone", chamber: "senate" };
+  }
+  if (
+    /^(Passed Senate|Resolution agreed to in Senate)\b|^(Introduced|Received) in the Senate, read twice, considered, read the third time, and passed\b|^(Received|Submitted) in the Senate, considered, and agreed to\b/.test(
       text,
     )
   ) {
@@ -271,6 +346,11 @@ export function deriveStage(input: StageInput): BillStage | null {
         break;
       case "failed":
         failedIn = event.chamber;
+        break;
+      case "failure-undone":
+        // The bill is back where it was before the vote, with a new vote to come.
+        if (failedIn === event.chamber) failedIn = null;
+        beforeVote = null;
         break;
       case "passage-undone":
         passedIn.delete(event.chamber);

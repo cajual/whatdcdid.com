@@ -66,4 +66,8 @@ Railway's GitHub App was given access to the repository, and the merge of the AP
 
 ## [2026-12-30] update | Bill stages
 
-Added the rules for a bill's stage to the data model page along with the code that applies them, and noted on the Congress.gov API page that an action can have no text, which the response schema does not accept yet.
+Added the rules for a bill's stage to the data model page along with the code that applies them, and noted on the Congress.gov API page that an action can have no text. The response schema and the `bill_actions` table now accept such an action; migration `0002` makes the column nullable.
+
+## [2026-12-30] update | Bill stages after review
+
+Tightened the stage rules so that only recorded wording settles a stage, and added rules for actions a chamber took back. Added to the data model page what those do, why a failed bill does not become `died`, and how the rules were checked.
