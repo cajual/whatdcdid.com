@@ -8,7 +8,7 @@
 
 **Order.** The stages follow a bill's path, in the order of `billStages`. "No stage determined" and "No actions recorded" come last, under a rule, because they are not stages. A stage without bills has no bar.
 
-**What it counts.** The chart follows the type filter and the [dates](#dates) and ignores the stage filter, so a reader can go from one stage to another and see each count against the rest. The sentence under it, which says how many bills are loaded, covers the same bills as the bars and names the type in force. When all of them are loaded there is no sentence, even if bills of other types are still waiting.
+**What it counts.** The chart follows the type filter, the party filter, and the [dates](#dates) and ignores the stage filter, so a reader can go from one stage to another and see each count against the rest. The sentence under it, which says how many bills are loaded, covers the same bills as the bars and names the type in force. When all of them are loaded there is no sentence, even if bills of other types are still waiting.
 
 **Bills waiting to be loaded** have no bar. They are not at a stage, and on 2026-12-31 the local database had 18,149 of them against 2,776 in committee, so their bar made the others hard to compare. The sentence under the chart gives their number instead and links to them. The link keeps the type filter. The bars therefore add up to the first number in the sentence, the bills that are loaded, and not to the total above the list.
 
@@ -31,6 +31,8 @@ With a type in force, the chart, the filter, and the count above the list use th
 `passed-one-chamber`, which covers `passed-house` and `passed-senate`, follows the same rule as `became-law`. The home page's "Halfway there" links to it.
 
 The bars, the form, and the page links lead to `#list`, so that a reader who follows one sees the list and not the chart again.
+
+**Sponsor's party.** `party` takes `D`, `I`, or `R` and limits the list to bills whose sponsor was in that party in the Congress of the list. The laws on [the page of bills by party](party-bills.md) link to it. The filter leaves out every bill that is not loaded, because its sponsor is not known yet. The sentence under the chart therefore ignores the party and counts the bills of every party, and it says why. For a list by a date, the sentence on bills left out counts those of the party and those without a stored sponsor.
 
 ## Dates
 

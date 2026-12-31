@@ -1,0 +1,117 @@
+---
+import { partyClass } from "../lib/parties";
+import PartyMark from "./PartyMark.astro";
+
+// One bar for each party on one linear scale from zero. As in the stage chart, a bar is never
+// thinner than 2 pixels, and the numbers beside it are what gives the exact count.
+
+type Props = {
+  rows: {
+    party: string | null;
+    letter: string | null;
+    label: string;
+    value: string;
+    share?: string | undefined;
+    /** From 0 to 100, or undefined for a row that has no bar. */
+    width?: number | undefined;
+    href?: string | undefined;
+  }[];
+};
+
+const { rows } = Astro.props;
+---
+
+<ul role="list">
+  {
+    rows.map(({ party, letter, label, value, share, width, href }) => {
+      const Row = href ? "a" : "div";
+      return (
+        <li class={partyClass(party)}>
+          <Row class="row" href={href}>
+            <span class="label">
+              {letter && <PartyMark letter={letter} decorative />}{" "}
+              <span class="name">{label}</span>
+            </span>{" "}
+            <span class="value">{value}</span>{" "}
+            {share && <span class="share">{share}</span>}
+          </Row>
+          {width !== undefined && (
+            <svg aria-hidden="true">
+              {width > 0 && (
+                <>
+                  <rect width="2" height="100%" />
+                  <rect width={`${width}%`} height="100%" />
+                </>
+              )}
+            </svg>
+          )}
+        </li>
+      );
+    })
+  }
+</ul>
+
+<style>
+  ul {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font: var(--text-sm) / 1.4 var(--sans);
+  }
+
+  .row {
+    display: flex;
+    gap: var(--space-2);
+    align-items: baseline;
+    margin-bottom: var(--space-1);
+    text-decoration: none;
+  }
+
+  .label {
+    flex: 1;
+  }
+
+  a .name {
+    text-decoration-line: underline;
+    text-decoration-color: var(--brand);
+    text-underline-offset: 0.2em;
+  }
+
+  a:hover .name {
+    text-decoration-thickness: 2px;
+  }
+
+  .value {
+    font: 700 1.2rem / 1 var(--head);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .share {
+    min-width: 3.2em;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  /* The line on the left is zero, where every bar starts. */
+  svg {
+    display: block;
+    width: 100%;
+    height: 0.8rem;
+    border-left: 1px solid var(--ink);
+    background: var(--surface2);
+    fill: var(--ind);
+    /* Keeps the bar when a forced-colours mode replaces the colours. */
+    forced-color-adjust: none;
+  }
+
+  .democrat svg {
+    fill: var(--dem);
+  }
+
+  .republican svg {
+    fill: var(--rep);
+  }
+</style>

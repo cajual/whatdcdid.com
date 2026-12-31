@@ -458,3 +458,7 @@ After pull request 37 was deployed: `/votes`, two vote pages, three filtered lis
 
 Infrastructure says what the build log of the first pnpm deploy shows: where Railpack takes pnpm's version from and the install command it runs. Both services built and started, and five pages answered 200 afterwards. `scripts/worktree.sh` was run for the first time after the merge: the worktree it made passed `pnpm run check` and `pnpm run e2e` while using its own databases and ports.
 
+
+## [2026-12-31] update | Bills by the sponsor's party
+
+Bills by party is a new page on `/bills/parties`. The bills list says how its new filter by the sponsor's party works and why the sentence on bills waiting ignores it. Queries for pages names the function that gives every member's party in a Congress. The methodology page has a section on what the new page counts.

@@ -16,6 +16,7 @@ import {
 } from "./bills";
 import { homePage } from "./home";
 import { memberPage, membersListPage } from "./members";
+import { partyBillsPage } from "./party-bills";
 import { searchPage } from "./search";
 import { votePage, votesListPage } from "./votes";
 
@@ -181,6 +182,32 @@ async function addMembers() {
     sql`update bills set sponsor_bioguide_id = 'M1' where number = 1 and type = 'hr'`,
   );
 }
+
+test("the list of a party's bills shows one state of the database", async () => {
+  await addMembers();
+  const list = { congress: 119, party: "D", page: 1 } as const;
+  const expected = await billsListPage(db, list);
+  const changes = commitAfterEachRead(ingestMembers);
+  const page = await billsListPage(db, list);
+  // The parties, the bills and their total, the stages of all and of the party, and the update time.
+  expect(changes()).toBe(6);
+  expect(page).toEqual(expected);
+  expect(page.bills.total).toBe(1);
+  expect(sum(page.chartCounts)).toBe(1);
+});
+
+test("the page of bills by party shows one state of the database", async () => {
+  await addMembers();
+  const expected = await partyBillsPage(db, { congress: 119 });
+  const changes = commitAfterEachRead(ingestMembers);
+  const page = await partyBillsPage(db, { congress: 119 });
+  // The update time, the parties, the bills, those with a cosponsor of another party, and the stages.
+  expect(changes()).toBe(5);
+  expect(page).toEqual(expected);
+  expect(page.rows.map(({ introduced }) => introduced)).toEqual([1, 3]);
+  expect(sum(page.counts)).toBe(4);
+  expect(page.updated).toEqual(before);
+});
 
 test("the members list shows one state of the database", async () => {
   await addMembers();

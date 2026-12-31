@@ -1,0 +1,254 @@
+---
+import { type BillType, billTypes } from "../db/schema";
+import {
+  billsPath,
+  countSentence,
+  loadingSentence,
+  nothingFoundSentence,
+  updateWaitingSentence,
+} from "../lib/bills-list";
+import { emptyListSentence } from "../lib/congress-param";
+import { billTypeLabel, billTypeName, formatCount } from "../lib/format";
+import { partyLabel, partyLetters } from "../lib/parties";
+import {
+  committeeSentence,
+  crossPartySentence,
+  formatShare,
+  stepLabel,
+  stepsFor,
+} from "../lib/party-bills";
+import type { PartyBills, PartyBillsPage } from "../queries/party-bills";
+import PartyBars from "./PartyBars.astro";
+import PartyMark from "./PartyMark.astro";
+
+// Everything on the page of bills by party under its heading. The page only runs the query.
+
+type Props = Omit<PartyBillsPage, "updated"> & {
+  list: { congress: number; type?: BillType | undefined };
+  now: Date;
+};
+
+const { list, now, rows, reservedNumbers, counts } = Astro.props;
+const { congress, type } = list;
+
+const nameOf = ({ party, letter }: PartyBills) => ({
+  party,
+  letter,
+  label: party
+    ? partyLabel({ party, count: 2 })
+    : "Sponsor's party not recorded",
+});
+
+const total = counts.reduce((sum, { count }) => sum + count, 0);
+const known = rows.filter(({ party }) => party !== null);
+const knownTotal = known.reduce((sum, { introduced }) => sum + introduced, 0);
+const mostIntroduced = Math.max(...known.map(({ introduced }) => introduced));
+
+const introduced = [
+  ...rows.map((row) => ({
+    ...nameOf(row),
+    value: formatCount(row.introduced),
+    // Those without a party are mostly bills that wait to be loaded, so they get no bar.
+    ...(row.party !== null && {
+      share: formatShare(row.introduced, knownTotal),
+      width: (100 * row.introduced) / mostIntroduced,
+    }),
+  })),
+  ...(reservedNumbers > 0
+    ? [
+        {
+          party: null,
+          letter: null,
+          label: "Reserved numbers, not introduced",
+          value: formatCount(reservedNumbers),
+        },
+      ]
+    : []),
+];
+
+const loadedRows = rows.filter(({ loaded }) => loaded > 0);
+const steps = stepsFor(type);
+const mostLaws = Math.max(1, ...loadedRows.map(({ reached }) => reached.law));
+const laws = loadedRows.map((row) => {
+  const party = partyLetters.find((letter) => letter === row.letter);
+  const { law } = row.reached;
+  return {
+    ...nameOf(row),
+    value: formatCount(law),
+    width: (100 * law) / mostLaws,
+    href:
+      party && law > 0
+        ? `${billsPath({ congress, type, party, stage: "became-law" })}#list`
+        : undefined,
+  };
+});
+
+const loading = loadingSentence(list, counts);
+const updates = updateWaitingSentence(
+  type,
+  counts.filter(({ stage }) => stage !== "not-loaded"),
+);
+const committee = committeeSentence(loadedRows);
+---
+
+{
+  total === 0 && type === undefined ? (
+    <p>{emptyListSentence(congress, now)}</p>
+  ) : (
+    <>
+      <form class="card" action="/bills/parties" method="get">
+        <input type="hidden" name="congress" value={congress} />
+        <label>
+          Type
+          <select name="type">
+            <option value="">All types</option>
+            {billTypes.map((option) => (
+              <option value={option} selected={option === type}>
+                {billTypeName(option)}s ({billTypeLabel(option)})
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="submit">Apply filter</button>
+        <a class="button" href={billsPath(list)}>See the list of bills</a>
+      </form>
+
+      {total === 0 ? (
+        <p>{nothingFoundSentence(list)}</p>
+      ) : (
+        <div class:list={[loadedRows.length > 0 && "beside"]}>
+          <section>
+            <h2>Introduced, by the sponsor's party</h2>
+            <p class="total">{countSentence(list, total)}</p>
+            <div class="card">
+              <PartyBars rows={introduced} />
+            </div>
+            <p class="note">
+              The sponsor is the member who introduced the bill.
+              {knownTotal > 0 && ` The percentages are shares of the ${formatCount(knownTotal)} whose sponsor's party is recorded.`}
+              {reservedNumbers > 0 && " A reserved number is set aside for a party leader and has not been used."}
+            </p>
+            {loading && (
+              <p class="note">
+                {loading.loaded}{" "}
+                <a href={`${billsPath({ ...list, stage: "not-loaded" })}#list`}>{loading.waiting}</a>.
+                The sponsor of a bill is known only once its details are loaded, so everything else on this page leaves these out.
+              </p>
+            )}
+            {updates && <p class="note">{updates}</p>}
+          </section>
+
+          {loadedRows.length > 0 && (
+            <section>
+              <h2>How far each party's bills got</h2>
+              <div class="parties">
+                {loadedRows.map((row) => (
+                  <div class="card">
+                    <h3>{row.letter && <PartyMark letter={row.letter} decorative />} {nameOf(row).label}</h3>
+                    <PartyBars
+                      rows={steps.map((step) => ({
+                        party: row.party,
+                        letter: null,
+                        label: stepLabel(step, type),
+                        value: formatCount(row.reached[step]),
+                        share: formatShare(row.reached[step], row.loaded),
+                        width: (100 * row.reached[step]) / row.loaded,
+                      }))}
+                    />
+                  </div>
+                ))}
+              </div>
+              <p class="note">
+                Each number counts the bills that reached the step, including those that went further. A full bar stands for all the bills of that party counted here.
+                {committee && ` ${committee}`}
+                {!type && " House, Senate, and concurrent resolutions are counted too, although they do not become law."}{" "}
+                <a href="/methodology#party-bills">How this is counted</a>
+              </p>
+            </section>
+          )}
+        </div>
+      )}
+
+      {loadedRows.length > 0 && (
+        <div class="pair">
+          {steps.includes("law") && (
+            <section>
+              <h2>Became law, by the sponsor's party</h2>
+              <div class="card">
+                <PartyBars rows={laws} />
+              </div>
+            </section>
+          )}
+          {known.length > 0 && (
+            <section>
+              <h2>Cosponsors from another party</h2>
+              <div class="card">
+                <PartyBars
+                  rows={known.map((row) => ({
+                    ...nameOf(row),
+                    label: `${nameOf(row).label}: ${crossPartySentence(row.crossParty, row.loaded)}`,
+                    value: formatShare(row.crossParty, row.loaded),
+                    width: (100 * row.crossParty) / row.loaded,
+                  }))}
+                />
+              </div>
+              <p class="note">
+                A cosponsor is a member who signed on to another member's bill. Those who withdrew are left out. Independents count as a party of their own here.
+              </p>
+            </section>
+          )}
+        </div>
+      )}
+    </>
+  )
+}
+
+<style>
+  form {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .total {
+    font: 700 1.45rem / 1.2 var(--head);
+  }
+
+  .note {
+    margin-top: var(--space-3);
+    color: var(--muted);
+    font: var(--text-sm) / 1.5 var(--sans);
+  }
+
+  .parties,
+  .pair {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+
+  .pair {
+    gap: 0 2rem;
+  }
+
+  @media (min-width: 48rem) {
+    form {
+      grid-template-columns: minmax(0, 24rem) auto auto;
+      justify-content: start;
+      align-items: end;
+    }
+  }
+
+  @media (min-width: 62rem) {
+    .parties {
+      grid-auto-columns: minmax(0, 1fr);
+      grid-auto-flow: column;
+      grid-template-columns: none;
+    }
+
+    .pair {
+      grid-auto-columns: minmax(0, 1fr);
+      grid-auto-flow: column;
+      grid-template-columns: none;
+    }
+  }
+</style>

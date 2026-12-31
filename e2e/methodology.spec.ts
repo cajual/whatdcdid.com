@@ -87,6 +87,7 @@ test("every link to a part of the page leads to a section", async ({
     "/bills/119/hres/9002",
     "/bills/119/hr/139",
     "/votes",
+    "/bills/parties",
   ]) {
     await page.goto(path);
     const hrefs = await page
@@ -101,6 +102,7 @@ test("every link to a part of the page leads to a section", async ({
   expect(targets).toContain("#no-stage");
   expect(targets).toContain("#cosponsors");
   expect(targets).toContain("#votes");
+  expect(targets).toContain("#party-bills");
   await page.goto("/methodology");
   for (const hash of targets) {
     await expect(page.locator(`section${hash}`), hash).toHaveCount(1);
