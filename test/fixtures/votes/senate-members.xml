@@ -1,0 +1,329 @@
+<senators>
+<lastUpdate>
+<date>Thursday, December 31, 2026</date>
+<time>5:00:13 AM EST</time>
+</lastUpdate>
+<senator lis_member_id="S428">
+<name>
+<prefix>Ms.</prefix>
+<first>Angela D.</first>
+<last>Alsobrooks</last>
+<suffix>        
+</suffix>
+</name>
+<party>D</party>
+<state>MD</state>
+<bioguideId>A000382</bioguideId>
+</senator>
+<senator lis_member_id="S354">
+<name>
+<prefix>Ms.</prefix>
+<first>Tammy </first>
+<last>Baldwin</last>
+<suffix>        
+</suffix>
+</name>
+<party>D</party>
+<state>WI</state>
+<bioguideId>B001230</bioguideId>
+</senator>
+<senator lis_member_id="S429">
+<name>
+<prefix>Mr.</prefix>
+<first>Jim </first>
+<last>Banks</last>
+<suffix>        
+</suffix>
+</name>
+<party>R</party>
+<state>IN</state>
+<bioguideId>B001299</bioguideId>
+</senator>
+<senator lis_member_id="S317">
+<name>
+<prefix>Mr.</prefix>
+<first>John </first>
+<last>Barrasso</last>
+<suffix>        
+</suffix>
+</name>
+<party>R</party>
+<state>WY</state>
+<bioguideId>B001261</bioguideId>
+</senator>
+<senator lis_member_id="S330">
+<name>
+<prefix>Mr.</prefix>
+<first>Michael F.</first>
+<last>Bennet</last>
+<suffix>        
+</suffix>
+</name>
+<party>D</party>
+<state>CO</state>
+<bioguideId>B001267</bioguideId>
+</senator>
+<senator lis_member_id="S396">
+<name>
+<prefix>Mrs.</prefix>
+<first>Marsha </first>
+<last>Blackburn</last>
+<suffix>        
+</suffix>
+</name>
+<party>R</party>
+<state>TN</state>
+<bioguideId>B001243</bioguideId>
+</senator>
+<senator lis_member_id="S341">
+<name>
+<prefix>Mr.</prefix>
+<first>Richard </first>
+<last>Blumenthal</last>
+<suffix>        
+</suffix>
+</name>
+<party>D</party>
+<state>CT</state>
+<bioguideId>B001277</bioguideId>
+</senator>
+<senator lis_member_id="S430">
+<name>
+<prefix>Ms.</prefix>
+<first>Lisa </first>
+<last>Blunt Rochester</last>
+<suffix>        
+</suffix>
+</name>
+<party>D</party>
+<state>DE</state>
+<bioguideId>B001303</bioguideId>
+</senator>
+<senator lis_member_id="S343">
+<name>
+<prefix>Mr.</prefix>
+<first>John </first>
+<last>Boozman</last>
+<suffix>        
+</suffix>
+</name>
+<party>R</party>
+<state>AR</state>
+<bioguideId>B001236</bioguideId>
+</senator>
+<senator lis_member_id="S372">
+<name>
+<prefix>Mrs.</prefix>
+<first>Shelley Moore</first>
+<last>Capito</last>
+<suffix>        
+</suffix>
+</name>
+<party>R</party>
+<state>WV</state>
+<bioguideId>C001047</bioguideId>
+</senator>
+<senator lis_member_id="S252">
+<name>
+<prefix>Ms.</prefix>
+<first>Susan M.</first>
+<last>Collins</last>
+<suffix>        
+</suffix>
+</name>
+<party>R</party>
+<state>ME</state>
+<bioguideId>C001035</bioguideId>
+</senator>
+<senator lis_member_id="S337">
+<name>
+<prefix>Mr.</prefix>
+<first>Christopher A.</first>
+<last>Coons</last>
+<suffix>        
+</suffix>
+</name>
+<party>D</party>
+<state>DE</state>
+<bioguideId>C001088</bioguideId>
+</senator>
+<senator lis_member_id="S355">
+<name>
+<prefix>Mr.</prefix>
+<first>Ted </first>
+<last>Cruz</last>
+<suffix>        
+</suffix>
+</name>
+<party>R</party>
+<state>TX</state>
+<bioguideId>C001098</bioguideId>
+</senator>
+<senator lis_member_id="S418">
+<name>
+<prefix>Mr.</prefix>
+<first>John </first>
+<last>Fetterman</last>
+<suffix>        
+</suffix>
+</name>
+<party>D</party>
+<state>PA</state>
+<bioguideId>F000479</bioguideId>
+</senator>
+<senator lis_member_id="S432">
+<name>
+<prefix>Mr.</prefix>
+<first>Ruben </first>
+<last>Gallego</last>
+<suffix>        
+</suffix>
+</name>
+<party>D</party>
+<state>AZ</state>
+<bioguideId>G000574</bioguideId>
+</senator>
+<senator lis_member_id="S399">
+<name>
+<prefix>Mr.</prefix>
+<first>Josh </first>
+<last>Hawley</last>
+<suffix>        
+</suffix>
+</name>
+<party>R</party>
+<state>MO</state>
+<bioguideId>H001089</bioguideId>
+</senator>
+<senator lis_member_id="S344">
+<name>
+<prefix>Mr.</prefix>
+<first>John </first>
+<last>Hoeven</last>
+<suffix>        
+</suffix>
+</name>
+<party>R</party>
+<state>ND</state>
+<bioguideId>H001061</bioguideId>
+</senator>
+<senator lis_member_id="S345">
+<name>
+<prefix>Mr.</prefix>
+<first>Ron </first>
+<last>Johnson</last>
+<suffix>        
+</suffix>
+</name>
+<party>R</party>
+<state>WI</state>
+<bioguideId>J000293</bioguideId>
+</senator>
+<senator lis_member_id="S363">
+<name>
+<prefix>Mr.</prefix>
+<first>Angus S.</first>
+<last>King</last>
+<suffix>Jr.</suffix>
+</name>
+<party>I</party>
+<state>ME</state>
+<bioguideId>K000383</bioguideId>
+</senator>
+<senator lis_member_id="S311">
+<name>
+<prefix>Ms.</prefix>
+<first>Amy </first>
+<last>Klobuchar</last>
+<suffix>        
+</suffix>
+</name>
+<party>D</party>
+<state>MN</state>
+<bioguideId>K000367</bioguideId>
+</senator>
+<senator lis_member_id="S346">
+<name>
+<prefix>Mr.</prefix>
+<first>Mike </first>
+<last>Lee</last>
+<suffix>        
+</suffix>
+</name>
+<party>R</party>
+<state>UT</state>
+<bioguideId>L000577</bioguideId>
+</senator>
+<senator lis_member_id="S174">
+<name>
+<prefix>Mr.</prefix>
+<first>Mitch</first>
+<last>McConnell</last>
+<suffix>        
+</suffix>
+</name>
+<party>R</party>
+<state>KY</state>
+<bioguideId>M000355</bioguideId>
+</senator>
+<senator lis_member_id="S364">
+<name>
+<prefix>Mr.</prefix>
+<first>Christopher</first>
+<last>Murphy</last>
+<suffix>        
+</suffix>
+</name>
+<party>D</party>
+<state>CT</state>
+<bioguideId>M001169</bioguideId>
+</senator>
+<senator lis_member_id="S348">
+<name>
+<prefix>Mr.</prefix>
+<first>Rand </first>
+<last>Paul</last>
+<suffix>        
+</suffix>
+</name>
+<party>R</party>
+<state>KY</state>
+<bioguideId>P000603</bioguideId>
+</senator>
+<senator lis_member_id="S259">
+<name>
+<prefix>Mr.</prefix>
+<first>Jack</first>
+<last>Reed</last>
+<suffix>        
+</suffix>
+</name>
+<party>D</party>
+<state>RI</state>
+<bioguideId>R000122</bioguideId>
+</senator>
+<senator lis_member_id="S313">
+<name>
+<prefix>Mr.</prefix>
+<first>Bernard </first>
+<last>Sanders</last>
+<suffix>        
+</suffix>
+</name>
+<party>I</party>
+<state>VT</state>
+<bioguideId>S000033</bioguideId>
+</senator>
+<senator lis_member_id="S412">
+<name>
+<prefix>Mr.</prefix>
+<first>Tommy </first>
+<last>Tuberville</last>
+<suffix>        
+</suffix>
+</name>
+<party>R</party>
+<state>AL</state>
+<bioguideId>T000278</bioguideId>
+</senator>
+</senators>

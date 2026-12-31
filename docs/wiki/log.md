@@ -377,3 +377,7 @@ Roll-call votes says how the election of the Speaker is stored, that votes which
 ## [2026-12-31] update | Incomplete and malformed votes
 
 Roll-call votes lists every reason for rejecting a vote, including a list of members that does not match the API's totals, and says what is and is not guaranteed about votes that keep failing. Data model has the tighter rules for vetoes, for accepting the other chamber's text, and for negated results. Architecture says when a run of `votes` fails.
+
+## [2026-12-31] add | The Senate's roll-call votes
+
+The `votes` source now also reads the Senate's XML files. Roll-call votes describes the three files, how a run fetches them, how senators are linked to members, and why a fault in them does not fail the run. Data model says what the columns hold for a Senate vote, and Architecture names the limits that differ. Nothing has been loaded from the live site yet.

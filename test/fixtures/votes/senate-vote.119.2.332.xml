@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="UTF-8"?><roll_call_vote>
+  <congress>119</congress>
+  <session>2</session>
+  <congress_year>2026</congress_year>
+  <vote_number>332</vote_number>
+  <vote_date>December 20, 2026,  01:17 AM</vote_date>
+  <modify_date>December 20, 2026,  01:43 AM</modify_date>
+  <vote_question_text>On the Cloture Motion S. 4668</vote_question_text>
+  <vote_document_text>A bill to protect the name, image, and likeness rights of, and provide protections for, student athletes and to promote fair competition among intercollegiate athletics, and for other purposes.</vote_document_text>
+  <vote_result_text>Cloture Motion Agreed to (71-27, 3/5 majority required)</vote_result_text>
+  <question>On the Cloture Motion</question>
+  <vote_title>Motion to Invoke Cloture: Motion to Concur in the House Amendments to S. 4668</vote_title>
+  <majority_requirement>3/5</majority_requirement>
+  <vote_result>Cloture Motion Agreed to</vote_result>
+  <document>
+    <document_congress>119</document_congress>
+    <document_type>S.</document_type>
+    <document_number>4668</document_number>
+    <document_name>S. 4668</document_name>
+    <document_title>A bill to protect the name, image, and likeness rights of, and provide protections for, student athletes and to promote fair competition among intercollegiate athletics, and for other purposes.</document_title>
+    <document_short_title/>
+  </document>
+  <amendment>
+    <amendment_number/>
+    <amendment_to_amendment_number/>
+    <amendment_to_amendment_to_amendment_number/>
+    <amendment_to_document_number/>
+    <amendment_to_document_short_title/>
+    <amendment_purpose>No Statement of Purpose on File.</amendment_purpose>
+  </amendment>
+  <count>
+    <yeas>5</yeas>
+    <nays>5</nays>
+    <present/>
+    <absent>2</absent>
+  </count>
+  <tie_breaker>
+    <by_whom/>
+    <tie_breaker_vote/>
+  </tie_breaker>
+  <members>
+    <member>
+      <member_full>Alsobrooks (D-MD)</member_full>
+      <last_name>Alsobrooks</last_name>
+      <first_name>Angela</first_name>
+      <party>D</party>
+      <state>MD</state>
+      <vote_cast>Nay</vote_cast>
+      <lis_member_id>S428</lis_member_id>
+    </member>
+    <member>
+      <member_full>Baldwin (D-WI)</member_full>
+      <last_name>Baldwin</last_name>
+      <first_name>Tammy</first_name>
+      <party>D</party>
+      <state>WI</state>
+      <vote_cast>Yea</vote_cast>
+      <lis_member_id>S354</lis_member_id>
+    </member>
+    <member>
+      <member_full>Banks (R-IN)</member_full>
+      <last_name>Banks</last_name>
+      <first_name>Jim</first_name>
+      <party>R</party>
+      <state>IN</state>
+      <vote_cast>Yea</vote_cast>
+      <lis_member_id>S429</lis_member_id>
+    </member>
+    <member>
+      <member_full>Barrasso (R-WY)</member_full>
+      <last_name>Barrasso</last_name>
+      <first_name>John</first_name>
+      <party>R</party>
+      <state>WY</state>
+      <vote_cast>Yea</vote_cast>
+      <lis_member_id>S317</lis_member_id>
+    </member>
+    <member>
+      <member_full>Bennet (D-CO)</member_full>
+      <last_name>Bennet</last_name>
+      <first_name>Michael</first_name>
+      <party>D</party>
+      <state>CO</state>
+      <vote_cast>Yea</vote_cast>
+      <lis_member_id>S330</lis_member_id>
+    </member>
+    <member>
+      <member_full>Blumenthal (D-CT)</member_full>
+      <last_name>Blumenthal</last_name>
+      <first_name>Richard</first_name>
+      <party>D</party>
+      <state>CT</state>
+      <vote_cast>Nay</vote_cast>
+      <lis_member_id>S341</lis_member_id>
+    </member>
+    <member>
+      <member_full>Hoeven (R-ND)</member_full>
+      <last_name>Hoeven</last_name>
+      <first_name>John</first_name>
+      <party>R</party>
+      <state>ND</state>
+      <vote_cast>Nay</vote_cast>
+      <lis_member_id>S344</lis_member_id>
+    </member>
+    <member>
+      <member_full>Johnson (R-WI)</member_full>
+      <last_name>Johnson</last_name>
+      <first_name>Ron</first_name>
+      <party>R</party>
+      <state>WI</state>
+      <vote_cast>Nay</vote_cast>
+      <lis_member_id>S345</lis_member_id>
+    </member>
+    <member>
+      <member_full>King (I-ME)</member_full>
+      <last_name>King</last_name>
+      <first_name>Angus</first_name>
+      <party>I</party>
+      <state>ME</state>
+      <vote_cast>Yea</vote_cast>
+      <lis_member_id>S363</lis_member_id>
+    </member>
+    <member>
+      <member_full>McConnell (R-KY)</member_full>
+      <last_name>McConnell</last_name>
+      <first_name>Mitch</first_name>
+      <party>R</party>
+      <state>KY</state>
+      <vote_cast>Not Voting</vote_cast>
+      <lis_member_id>S174</lis_member_id>
+    </member>
+    <member>
+      <member_full>Murphy (D-CT)</member_full>
+      <last_name>Murphy</last_name>
+      <first_name>Christopher</first_name>
+      <party>D</party>
+      <state>CT</state>
+      <vote_cast>Not Voting</vote_cast>
+      <lis_member_id>S364</lis_member_id>
+    </member>
+    <member>
+      <member_full>Sanders (I-VT)</member_full>
+      <last_name>Sanders</last_name>
+      <first_name>Bernie</first_name>
+      <party>I</party>
+      <state>VT</state>
+      <vote_cast>Nay</vote_cast>
+      <lis_member_id>S313</lis_member_id>
+    </member>
+  </members>
+</roll_call_vote>

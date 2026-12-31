@@ -7,6 +7,7 @@ import type { StoredVote } from "../../congress/votes";
 import { createDb } from "../../db/client";
 import {
   ingestRuns,
+  senateLisIds,
   voteMemberPositions,
   votePartyTotals,
   votes as votesTable,
@@ -138,6 +139,72 @@ function manyVotes(rolls: number[], answers: Record<number, unknown> = {}) {
   return api;
 }
 
+const menuPath = (session: number, congress = 119) =>
+  `/legislative/LIS/roll_call_lists/vote_menu_${congress}_${session}.xml`;
+const filePath = (number: number, session = 2) =>
+  `/legislative/LIS/roll_call_votes/vote119${session}/vote_119_${session}_${String(number).padStart(5, "0")}.xml`;
+const memberDataPath = "/legislative/LIS_MEMBER/cvc_member_data.xml";
+
+/** What senate.gov answers, by path. A text is sent as it is, with status 200. */
+type Site = Record<string, string | Response>;
+
+/** Two senators, S1 and S2. */
+const memberData = senatorsXml({ S1: "S000001", S2: "S000002" });
+
+function senatorsXml(ids: Record<string, string>) {
+  const senators = Object.entries(ids).map(
+    ([lisId, bioguideId]) =>
+      `<senator lis_member_id="${lisId}"><bioguideId>${bioguideId}</bioguideId></senator>`,
+  );
+  return `<senators>${senators.join("")}</senators>`;
+}
+
+function menuXml(
+  numbers: number[],
+  {
+    session = 2,
+    congress = 119,
+    result = "Agreed to",
+  }: { session?: number; congress?: number; result?: string } = {},
+) {
+  const entries = numbers.map(
+    (number) =>
+      `<vote><vote_number>${String(number).padStart(5, "0")}</vote_number><vote_date>05-Jan</vote_date><issue>S. 1</issue><question>On the Motion</question><result>${result}</result><vote_tally><yeas>1</yeas><nays>1</nays></vote_tally><title>A motion</title></vote>`,
+  );
+  return `<vote_summary><congress>${congress}</congress><session>${session}</session><votes>${entries.join("")}</votes></vote_summary>`;
+}
+
+/** The file of a vote in which each of `senators` cast a vote. */
+function voteXml(
+  number: number,
+  senators: Record<string, string> = { S1: "Yea", S2: "Nay" },
+  session = 2,
+) {
+  const casts = Object.values(senators);
+  const count = (word: string) => casts.filter((cast) => cast === word).length;
+  const members = Object.entries(senators).map(
+    ([lisId, cast]) =>
+      `<member><last_name>${lisId}</last_name><first_name>Senator</first_name><party>R</party><state>TX</state><vote_cast>${cast}</vote_cast><lis_member_id>${lisId}</lis_member_id></member>`,
+  );
+  return `<roll_call_vote><congress>119</congress><session>${session}</session><vote_number>${number}</vote_number><vote_date>January 5, 2026,  05:31 PM</vote_date><vote_question_text>On the Motion</vote_question_text><question>On the Motion</question><vote_title>A motion</vote_title><majority_requirement>1/2</majority_requirement><vote_result>Motion Agreed to</vote_result><document/><amendment><amendment_number/></amendment><count><yeas>${count("Yea")}</yeas><nays>${count("Nay")}</nays><present/><absent>${count("Not Voting")}</absent></count><members>${members.join("")}</members></roll_call_vote>`;
+}
+
+/** The Senate's votes `numbers` of the second session, listed newest first. */
+function senateSite(numbers: number[], answers: Site = {}): Site {
+  const site: Site = {
+    [memberDataPath]: memberData,
+    [menuPath(1)]: menuXml([], { session: 1 }),
+    [menuPath(2)]: menuXml([...numbers].reverse()),
+  };
+  for (const number of numbers) site[filePath(number)] = voteXml(number);
+  return { ...site, ...answers };
+}
+
+/** The Senate's answers when no session has begun. */
+const emptySite: Site = { [memberDataPath]: memberData };
+
+const noHouseVotes: Api = { [session1]: page([]), [session2]: page([]) };
+
 /** Whole numbers from `from` to `to`. */
 function range(from: number, to: number): number[] {
   return Array.from({ length: to - from + 1 }, (_, index) => from + index);
@@ -145,15 +212,29 @@ function range(from: number, to: number): number[] {
 
 /**
  * Deps whose client answers from `api` and records the path of each request. A key with an
- * `offset` answers that page of a list. A Response is sent as it is.
+ * `offset` answers that page of a list. A Response is sent as it is. The Senate answers from
+ * `site`, with a 404 for any menu that is not in it.
  */
 function setUp(
   api: Api,
-  { now = during119, budget }: { now?: Date; budget?: number } = {},
+  {
+    now = during119,
+    budget,
+    site = emptySite,
+  }: { now?: Date; budget?: number; site?: Site } = {},
 ) {
   const requests: string[] = [];
+  const senateRequests: string[] = [];
   const fakeFetch: typeof fetch = async (input) => {
     const url = new URL(String(input));
+    if (url.host === "www.senate.gov") {
+      senateRequests.push(url.pathname);
+      const answer = site[url.pathname];
+      if (answer instanceof Response) return answer.clone();
+      if (answer !== undefined) return new Response(answer);
+      if (url.pathname.includes("/vote_menu_")) return status(404);
+      throw new Error(`unexpected request: ${url.pathname}`);
+    }
     const offset = url.searchParams.get("offset");
     const key = url.pathname + (offset === null ? "" : `?offset=${offset}`);
     requests.push(key);
@@ -175,8 +256,9 @@ function setUp(
     deadline,
     // The order of the requests is part of what is tested.
     detailConcurrency: 1,
+    delay: async () => {},
   };
-  return { deps, requests };
+  return { deps, requests, senateRequests };
 }
 
 async function storedVotes() {
@@ -239,8 +321,24 @@ const nothingWrong = {
   stoppedBy: null,
 };
 
+const noSenateVotes = {
+  senateListed: 0,
+  senateFetched: 0,
+  senateUnchanged: 0,
+  senateFailed: 0,
+  senateFailedIds: [],
+  senateRetryLast: [],
+  senateListRejected: 0,
+  senatePending: 0,
+  senateUnmatched: 0,
+  senateMenusMissing: ["119-1", "119-2"],
+  senateStoppedBy: null,
+};
+
 beforeEach(async () => {
-  await db.execute("truncate table ingest_runs, members, votes cascade");
+  await db.execute(
+    "truncate table ingest_runs, members, votes, senate_lis_ids cascade",
+  );
 });
 
 afterAll(close);
@@ -279,6 +377,7 @@ test("a first run stores the recorded votes of both list pages, oldest first", a
     fetched: 4,
     unchanged: 0,
     ...nothingWrong,
+    ...noSenateVotes,
     requests: 11,
   });
 
@@ -551,6 +650,7 @@ test("a second run with nothing changed sends only the list requests", async () 
     fetched: 0,
     unchanged: 2,
     ...nothingWrong,
+    ...noSenateVotes,
     requests: 2,
   });
   expect(await storedVotes()).toEqual(before);
@@ -914,7 +1014,7 @@ test("a vote on two list pages is fetched once", async () => {
 });
 
 test("no table is locked while a request is in flight", async () => {
-  const { deps } = setUp(manyVotes([1, 2]));
+  const { deps } = setUp(manyVotes([1, 2]), { site: senateSite([1]) });
   const lockErrors: unknown[] = [];
   let calls = 0;
   const lockingFetch: typeof fetch = async (...args) => {
@@ -923,7 +1023,7 @@ test("no table is locked while a request is in flight", async () => {
     try {
       await db.transaction((tx) =>
         tx.execute(
-          "lock table votes, vote_party_totals, vote_positions, ingest_runs in access exclusive mode nowait",
+          "lock table votes, vote_party_totals, vote_positions, senate_lis_ids, ingest_runs in access exclusive mode nowait",
         ),
       );
     } catch (error) {
@@ -933,11 +1033,13 @@ test("no table is locked while a request is in flight", async () => {
   };
   const locking: RunDeps = {
     ...deps,
+    fetch: lockingFetch,
     createCongressClient: (budget) =>
       createCongressClient({ fetch: lockingFetch, apiKey: "test-key", budget }),
   };
   expect(await runSource(locking, votes)).toEqual(succeeded);
-  expect(calls).toBe(6);
+  // Six for the House, and the member data, two menus, and one file for the Senate.
+  expect(calls).toBe(10);
   expect(lockErrors).toEqual([]);
 });
 
@@ -991,4 +1093,428 @@ test("a House vote and a Senate vote with the same number do not replace each ot
   const { deps, requests } = setUp(manyVotes([1]));
   await runSource(deps, votes);
   expect(requests).toEqual([session1, session2]);
+});
+
+async function storedSenate() {
+  return (await storedVotes())
+    .filter(({ chamber }) => chamber === "senate")
+    .map(({ number }) => number);
+}
+
+const senateLabels = (numbers: number[]) =>
+  numbers.map((number) => `119-2-${number}`);
+
+test("a first run stores the recorded Senate votes, oldest first, with their senators", async () => {
+  const text = (name: string) =>
+    readFileSync(
+      new URL(`../../../test/fixtures/votes/${name}`, import.meta.url),
+      "utf8",
+    );
+  const numbers = [1, 299, 302, 316, 317, 332, 338, 339, 340];
+  const menu = text("senate-menu.119.2.xml").replace(
+    / {4}<vote>.*?<\/vote>\n/gs,
+    (entry) => {
+      const [, number] = /<vote_number>(\d+)</.exec(entry) ?? [];
+      return numbers.includes(Number(number)) ? entry : "";
+    },
+  );
+  const site: Site = {
+    [memberDataPath]: text("senate-members.xml"),
+    [menuPath(1)]: text("senate-vote-missing.txt"),
+    [menuPath(2)]: menu,
+  };
+  for (const number of numbers) {
+    site[filePath(number)] = text(`senate-vote.119.2.${number}.xml`);
+  }
+  const { deps, senateRequests } = setUp(noHouseVotes, { site });
+  expect(await runSource(deps, votes)).toEqual(succeeded);
+  expect(senateRequests).toEqual([
+    memberDataPath,
+    menuPath(1),
+    menuPath(2),
+    ...numbers.map((number) => filePath(number)),
+  ]);
+  expect(await latestSummary()).toMatchObject({
+    ...noSenateVotes,
+    senateListed: 9,
+    senateFetched: 9,
+    senateMenusMissing: ["119-1"],
+  });
+  expect(await db.$count(senateLisIds)).toBe(27);
+
+  const { vote, parties, positions } = await storedVote(1);
+  expect(vote).toMatchObject({
+    chamber: "senate",
+    votedOn: "2026-01-05",
+    votedAt: null,
+    kind: "nomination",
+    outcome: "passed",
+    requirement: "1/2",
+    billNumber: null,
+    subject: "Keith Bass, of Texas, to be an Assistant Secretary of Defense",
+    yeas: 5,
+    nays: 4,
+    present: 0,
+    notVoting: 4,
+  });
+  expect(parties.map(({ party }) => party)).toEqual(["D", "I", "R"]);
+  expect(positions[0]).toMatchObject({
+    bioguideId: "A000382",
+    name: "Angela Alsobrooks",
+    cast: "nay",
+  });
+  expect((await storedVote(340)).vote).toMatchObject({
+    kind: "cloture",
+    outcome: "failed",
+    billCongress: 119,
+    billType: "s",
+    billNumber: 4784,
+  });
+});
+
+test("an unchanged Senate vote is not fetched again, and a corrected one is replaced whole", async () => {
+  await runSource(
+    setUp(noHouseVotes, {
+      site: senateSite([1, 2], {
+        [filePath(1)]: voteXml(1, { S1: "Yea", S2: "Nay", S3: "Not Voting" }),
+      }),
+    }).deps,
+    votes,
+  );
+  const again = setUp(noHouseVotes, { site: senateSite([1, 2]) });
+  await runSource(again.deps, votes);
+  expect(again.senateRequests).toEqual([
+    memberDataPath,
+    menuPath(1),
+    menuPath(2),
+  ]);
+  expect(await latestSummary()).toMatchObject({
+    senateListed: 2,
+    senateFetched: 0,
+    senateUnchanged: 2,
+  });
+
+  const corrected = senateSite([1, 2], {
+    [menuPath(2)]: menuXml([1], { result: "Rejected" }),
+    [filePath(1)]: voteXml(1, { S2: "Yea" }),
+  });
+  await runSource(setUp(noHouseVotes, { site: corrected }).deps, votes);
+  const { vote, positions } = await storedVote(1);
+  expect(vote).toMatchObject({ yeas: 1, nays: 0, notVoting: 0 });
+  expect(vote.listStamp).toContain("Rejected");
+  expect(positions).toMatchObject([{ bioguideId: "S000002" }]);
+  expect(await db.$count(voteMemberPositions)).toBe(3);
+});
+
+test("a senator who has left stays linked, and one never seen has no Bioguide ID", async () => {
+  await runSource(
+    setUp(noHouseVotes, {
+      site: { [memberDataPath]: senatorsXml({ S1: "S000001", S9: "L000009" }) },
+    }).deps,
+    votes,
+  );
+  // S9 is gone, S1 has a corrected ID, and nobody knows S7.
+  const site = senateSite([1], {
+    [memberDataPath]: senatorsXml({ S1: "S000011", S2: "S000002" }),
+    [filePath(1)]: voteXml(1, { S1: "Yea", S9: "Nay", S7: "Yea" }),
+  });
+  await runSource(setUp(noHouseVotes, { site }).deps, votes);
+  expect((await storedVote(1)).positions).toMatchObject([
+    { bioguideId: "S000011" },
+    { bioguideId: "L000009" },
+    { bioguideId: null, name: "Senator S7" },
+  ]);
+  expect(await latestSummary()).toMatchObject({
+    senateUnmatched: 1,
+    unmatched: 0,
+  });
+  expect(
+    await db.select().from(senateLisIds).orderBy(asc(senateLisIds.lisMemberId)),
+  ).toEqual([
+    { lisMemberId: "S1", bioguideId: "S000011" },
+    { lisMemberId: "S2", bioguideId: "S000002" },
+    { lisMemberId: "S9", bioguideId: "L000009" },
+  ]);
+});
+
+test("a Senate vote that is missing, for another number, or unreadable fails alone", async () => {
+  const site = senateSite([1, 2, 3, 4, 5], {
+    [filePath(1)]: "<!DOCTYPE html><html></html>",
+    [filePath(2)]: voteXml(3),
+    [filePath(3)]: voteXml(3, { S1: "Maybe" }),
+    [filePath(4)]: status(503),
+  });
+  const { deps } = setUp(noHouseVotes, { site });
+  expect(await runSource(deps, votes)).toEqual(succeeded);
+  expect(await storedSenate()).toEqual([5]);
+  expect(await latestSummary()).toMatchObject({
+    failed: 0,
+    retryLast: [],
+    senateFetched: 1,
+    senateFailed: 4,
+    senatePending: 4,
+    senateRetryLast: senateLabels([1, 2, 4, 3]),
+    senateStoppedBy: null,
+  });
+  expect((await latestSummary())?.senateFailedIds).toEqual([
+    "119-2-1: invalid",
+    "119-2-2: mismatch",
+    "119-2-4: 503",
+    "119-2-3: invalid",
+  ]);
+  await runSource(
+    setUp(noHouseVotes, { site: senateSite([1, 2, 3, 4, 5]) }).deps,
+    votes,
+  );
+  expect(await storedSenate()).toEqual([1, 2, 3, 4, 5]);
+});
+
+test("Senate votes that failed come last, apart from House votes with the same label", async () => {
+  await runSource(
+    setUp(manyVotes([1, 2], { 1: invalid }), {
+      site: senateSite([1, 2, 3], { [filePath(2)]: status(500) }),
+    }).deps,
+    votes,
+  );
+  expect(await latestSummary()).toMatchObject({
+    retryLast: ["119-2-1"],
+    senateRetryLast: ["119-2-2"],
+  });
+  const next = setUp(manyVotes([1, 2, 3]), {
+    site: senateSite([1, 2, 3, 4]),
+  });
+  await runSource(next.deps, votes);
+  expect(next.senateRequests.slice(3)).toEqual([filePath(4), filePath(2)]);
+  expect(next.requests.slice(2)).toEqual(
+    [3, 1].flatMap((roll) => [pathOf(roll), membersOf(roll)]),
+  );
+});
+
+test("a run fetches at most 300 Senate votes, and the next run continues", async () => {
+  const site = senateSite(range(1, 302));
+  const first = setUp(noHouseVotes, { site });
+  expect(await runSource(first.deps, votes)).toEqual(succeeded);
+  expect(first.senateRequests).toHaveLength(303);
+  expect(await storedSenate()).toEqual(range(1, 300));
+  expect(await latestSummary()).toMatchObject({
+    senateFetched: 300,
+    senatePending: 2,
+    senateStoppedBy: "cap",
+    stoppedBy: null,
+  });
+  await runSource(setUp(noHouseVotes, { site }).deps, votes);
+  expect(await storedSenate()).toEqual(range(1, 302));
+  expect(await latestSummary()).toMatchObject({
+    senateFetched: 2,
+    senatePending: 0,
+    senateStoppedBy: null,
+  });
+});
+
+test("the Senate half stops at the deadline and keeps what it fetched", async () => {
+  const { deps, senateRequests } = setUp(noHouseVotes, {
+    site: senateSite([1, 2, 3]),
+  });
+  const clock = () =>
+    senateRequests.includes(filePath(2)) ? afterDeadline : during119;
+  await runSource({ ...deps, clock }, votes);
+  expect(await storedSenate()).toEqual([1, 2]);
+  expect(await latestSummary()).toMatchObject({
+    senatePending: 1,
+    senateStoppedBy: "deadline",
+  });
+});
+
+test.each<[string, Site, string]>([
+  [
+    "a menu for another session",
+    { [menuPath(2)]: menuXml([1], { session: 1 }) },
+    "menu 119-2: mismatch",
+  ],
+  [
+    "a menu for another Congress",
+    { [menuPath(2)]: menuXml([1], { congress: 118 }) },
+    "menu 119-2: mismatch",
+  ],
+  [
+    "a menu that does not match the schema",
+    { [menuPath(2)]: "<vote_summary/>" },
+    "menu 119-2: invalid",
+  ],
+  ["a menu that fails", { [menuPath(1)]: status(500) }, "menu 119-1: 500"],
+  ["a menu that is refused", { [menuPath(1)]: status(403) }, "menu 119-1: 403"],
+  [
+    "missing member data",
+    { [memberDataPath]: "<html></html>" },
+    "member data: invalid",
+  ],
+  [
+    "ten malformed entries and no good one",
+    {
+      [menuPath(2)]: menuXml([]).replace(
+        "<votes></votes>",
+        `<votes>${"<vote/>".repeat(10)}</votes>`,
+      ),
+    },
+    "menus: no usable entry",
+  ],
+])(
+  "%s stops the Senate half, and the House's votes are stored",
+  async (_name, answers, reason) => {
+    await db.insert(ingestRuns).values({
+      source: "votes",
+      status: "succeeded",
+      startedAt: new Date("2026-12-30T11:00:00Z"),
+      finishedAt: new Date("2026-12-30T11:00:00Z"),
+      summary: { senateRetryLast: ["119-2-1"] },
+    });
+    const { deps, senateRequests } = setUp(manyVotes([1]), {
+      site: senateSite([1], answers),
+    });
+    expect(await runSource(deps, votes)).toEqual(succeeded);
+    expect(await storedRolls()).toEqual([1]);
+    expect(await storedSenate()).toEqual([]);
+    expect(senateRequests).not.toContain(filePath(1));
+    expect(await latestSummary()).toMatchObject({
+      fetched: 1,
+      senateListed: null,
+      senateFetched: 0,
+      senatePending: null,
+      // Not lost, although this run is the last that succeeded.
+      senateRetryLast: ["119-2-1"],
+      senateStoppedBy: reason,
+    });
+  },
+);
+
+test("a malformed menu entry is counted, and the other votes are stored", async () => {
+  const site = senateSite([1, 2]);
+  site[menuPath(2)] = menuXml([1, 2]).replace("<votes>", "<votes><vote/>");
+  await runSource(setUp(noHouseVotes, { site }).deps, votes);
+  expect(await storedSenate()).toEqual([1, 2]);
+  expect(await latestSummary()).toMatchObject({
+    senateListed: 2,
+    senateListRejected: 1,
+  });
+});
+
+test("ten Senate votes that all fail are named as a fault, and the House's are stored", async () => {
+  const broken = Object.fromEntries(
+    range(1, 10).map((number) => [filePath(number), "<roll_call_vote/>"]),
+  );
+  const site = senateSite(range(1, 10), broken);
+  expect(await runSource(setUp(manyVotes([1]), { site }).deps, votes)).toEqual(
+    succeeded,
+  );
+  expect(await storedRolls()).toEqual([1]);
+  expect(await latestSummary()).toMatchObject({
+    fetched: 1,
+    failed: 0,
+    senateFailed: 10,
+    senateStoppedBy: "fault",
+  });
+  // It stays visible while nothing else can be stored, and does not keep a new vote out.
+  await runSource(setUp(manyVotes([1]), { site }).deps, votes);
+  expect(await latestSummary()).toMatchObject({ senateStoppedBy: "fault" });
+  const later = senateSite(range(1, 11), broken);
+  await runSource(setUp(manyVotes([1]), { site: later }).deps, votes);
+  expect(await storedSenate()).toEqual([11]);
+});
+
+test("more new Senate failures than good votes are named as a fault, and the good ones are kept", async () => {
+  const broken = Object.fromEntries(
+    range(1, 10).map((number) => [filePath(number), "<roll_call_vote/>"]),
+  );
+  const site = senateSite(range(1, 12), broken);
+  await runSource(setUp(noHouseVotes, { site }).deps, votes);
+  expect(await storedSenate()).toEqual([11, 12]);
+  expect(await latestSummary()).toMatchObject({ senateStoppedBy: "fault" });
+});
+
+test("five temporary Senate failures in a row stop its half only", async () => {
+  const down = Object.fromEntries(
+    range(1, 6).map((number) => [filePath(number), status(503)]),
+  );
+  const { deps, senateRequests } = setUp(manyVotes([1]), {
+    site: senateSite(range(1, 6), down),
+  });
+  await runSource(deps, votes);
+  expect(senateRequests).not.toContain(filePath(6));
+  expect(await storedRolls()).toEqual([1]);
+  expect(await latestSummary()).toMatchObject({
+    stoppedBy: null,
+    senateStoppedBy: "failures",
+  });
+});
+
+test("a Senate vote that Postgres rejects is skipped, and the others are stored", async () => {
+  const site = senateSite([1, 2]);
+  site[filePath(1)] = voteXml(1).replace(
+    "<document/>",
+    "<document><document_congress>119</document_congress><document_type>S.</document_type><document_number>99999999999</document_number></document>",
+  );
+  await runSource(setUp(noHouseVotes, { site }).deps, votes);
+  expect(await storedSenate()).toEqual([2]);
+  expect(await latestSummary()).toMatchObject({
+    senateFailedIds: ["119-2-1: not stored (22003)"],
+  });
+});
+
+test("the menus of a new Congress are asked for once it has started", async () => {
+  const { deps, senateRequests } = setUp(
+    {
+      ...noHouseVotes,
+      "/v3/house-vote/120/1": page([]),
+      "/v3/house-vote/120/2": page([]),
+    },
+    {
+      now: during120,
+      site: senateSite([1], {
+        [menuPath(1, 120)]: menuXml([], { congress: 120, session: 1 }),
+      }),
+    },
+  );
+  await runSource(deps, votes);
+  expect(senateRequests).toEqual([
+    memberDataPath,
+    menuPath(1),
+    menuPath(2),
+    menuPath(1, 120),
+    menuPath(2, 120),
+    filePath(1),
+  ]);
+  expect(await latestSummary()).toMatchObject({
+    senateMenusMissing: ["120-2"],
+    senateFailed: 0,
+    senateStoppedBy: null,
+  });
+});
+
+test("at most four Senate files are fetched at once, 250 ms apart", async () => {
+  const { deps } = setUp(noHouseVotes, { site: senateSite(range(1, 12)) });
+  const waits: number[] = [];
+  let open = 0;
+  let mostOpen = 0;
+  const slowFetch: typeof fetch = async (...args) => {
+    open += 1;
+    mostOpen = Math.max(mostOpen, open);
+    await new Promise((resolve) => setImmediate(resolve));
+    await new Promise((resolve) => setImmediate(resolve));
+    open -= 1;
+    return deps.fetch(...args);
+  };
+  await runSource(
+    {
+      ...deps,
+      fetch: slowFetch,
+      detailConcurrency: undefined,
+      delay: async (ms) => {
+        waits.push(ms);
+      },
+    },
+    votes,
+  );
+  expect(mostOpen).toBe(4);
+  expect(waits).toEqual(Array(15).fill(250));
+  expect(await storedSenate()).toEqual(range(1, 12));
 });

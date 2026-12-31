@@ -1,8 +1,10 @@
 # Roll-call votes
 
-The `votes` source stores roll-call votes with how each member voted. It loads the House's votes from the Congress.gov API. The Senate's votes are not loaded yet; they will come from the Senate's own files, because the API has none. No page shows votes yet.
+The `votes` source stores roll-call votes with how each member voted. It loads the House's votes from the Congress.gov API, and the Senate's from the Senate's own XML files, because the API has none. No page shows votes yet.
 
-`src/congress/votes.ts` checks the API's answers and turns a House vote into a `StoredVote`, a shape that fits both chambers. `src/congress/vote-rules.ts` holds [our own rules](data-model.md#roll-call-votes) for what a vote was about and how it ended. `storeVote` in `src/ingest/sources/votes.ts` applies the rules, counts the totals, and writes the vote.
+The two halves of a run share the order of fetching, the handling of failures, and the storing. The sections up to [Fixtures](#fixtures) describe the House's half and what both have in common, and [The Senate's files](#the-senates-files) and the sections after it say what is different for the Senate.
+
+`src/congress/votes.ts` checks the API's answers and turns a House vote into a `StoredVote`, a shape that fits both chambers. `src/senate/schemas.ts` does the same for the Senate's files. `src/congress/vote-rules.ts` holds [our own rules](data-model.md#roll-call-votes) for what a vote was about and how it ended. `storeVote` in `src/ingest/sources/votes.ts` applies the rules, counts the totals, and writes the vote.
 
 The facts about the API on this page come from responses recorded on 2026-12-31: the whole list of the second session of the 119th Congress, five votes from the list of the first, and seven votes in full: roll calls 1, 2, and 3 of the first session and 1, 72, 74, and 123 of the second.
 
@@ -33,14 +35,14 @@ A vote is replaced whole when its stamp changes: the old row goes, with its part
 
 Before its first request, a run applies the current rules to stored votes whose `rules_version` is not `VOTE_RULES_VERSION`. It works from their stored fields, 1,000 votes at a time, and commits each batch. The type of vote is not stored, but a vote has the kind `quorum` only if its type was "Quorum", so a stored quorum call stays one. A new rule that depends on the type in any other way would need a column for it.
 
-The summary has these fields besides the ones all three sources share:
+The summary has these fields for the House, besides the ones all three sources share:
 
 - `unchanged`: listed votes that were stored already under the same stamp.
 - `pending`: listed votes that are still missing or out of date when the run ends. Failed votes are among them.
 - `listRejected`: malformed entries in the lists. The run goes on without them. A list page without its `houseRollCallVotes` or `pagination` still fails the run.
 - `retryLast`: the votes that failed and are still waiting, in the order in which the next run tries them.
 - `reclassified`: stored votes whose kind and outcome were worked out again.
-- `unmatched`: positions stored in this run without a Bioguide ID. It is always 0 for the House, whose records give an ID for every member.
+- `unmatched`: House positions stored in this run without a Bioguide ID. It is always 0, because the House's records give an ID for every member.
 - `totalsDiffer`: votes stored in this run for which the API's party totals and our count have the same number of members but divide them differently. `totalsDifferIds` names the first ten. We store our count, so that the totals always match the names. An election is not compared. The other six recorded votes agreed.
 
 ## When a vote is rejected
@@ -65,6 +67,56 @@ As long as runs succeed, this guarantees two things:
 It does not guarantee how many runs that takes. Five temporary errors in a row (a 5xx, for example) stop a run, so if many of the oldest votes get one, each run moves only about five of them out of the way.
 
 A run that fails leaves no list, and the next one starts from the list of the last successful run. A run fails if at least ten votes failed and none was stored, or if ten listed entries were malformed and none was good. We want that, because the fault then lies in the API or in our code, and a successful run would make old votes look up to date. The cost is that such a run learns nothing about which votes to try last. If the same ten or more votes failed in every run, each run that stored no other vote would fail, even when no other vote is waiting, until someone looked at them.
+
+## The Senate's files
+
+The files are public and need no key. The facts here come from files recorded on 2026-12-31: the menu of the second session of the 119th Congress with its 340 votes, the member data, nine vote files (1, 299, 302, 316, 317, 332, 338, 339, and 340), and the answer for a vote that does not exist. Nothing has been loaded from the live site by this code yet.
+
+| Path under `https://www.senate.gov/legislative` | What it gives | Schema |
+| --- | --- | --- |
+| `/LIS/roll_call_lists/vote_menu_{congress}_{session}.xml` | Every vote of a session, a few fields each | `senateMenu` |
+| `/LIS/roll_call_votes/vote{congress}{session}/vote_{congress}_{session}_{number}.xml` | One vote and how each senator voted. The number has five digits | `senateVoteFile` |
+| `/LIS_MEMBER/cvc_member_data.xml` | The sitting senators, with the Senate's own ID and the Bioguide ID of each | `senateMembers` |
+
+They do these things that you might not expect:
+
+- For a vote that does not exist, the site answers 200 with an HTML page. We take HTML, a redirect, and a 404 to mean that there is no such file.
+- A vote on an amendment names it in an element inside the menu's question: `<question>On the Amendment <measure>S.Amdt. 4272</measure></question>`. This was so for 60 of the 340 votes.
+- One vote can be on many nominations at once ("en bloc"). Votes 124, 125, 221, 225, 328, and 331 have a list of matters in the menu, each with its own issue, question, and result, and none of the three at the top. We have no recording of the file of such a vote. We assume that it has a question, a result, and a title like any other. If it does, the vote is stored with its title as the subject. We ignore any document it names, which could be only one of the nominations. If it does not, the vote is rejected and stays among the failed ones.
+- Times are Washington's, without an offset. We store the written day and leave `voted_at` null.
+- The counts leave an element empty for 0.
+- The menu's totals leave out the vice president, who votes only to break a tie: vote 9 is 50 to 50 with the result "Well Taken". A page must therefore not take equal totals for a mistake. The vote file has a `tie_breaker` element, which was empty in all nine recordings and which we do not store. We have no file of a tie that was broken. If its counts include the vice president's vote, the vote will be rejected, because the senators' positions will not add up to them.
+
+`src/senate/client.ts` sends the requests. It refuses any address outside `https://www.senate.gov/`, follows no redirect, and gives up after ten seconds. It starts requests at least 250 ms apart and has at most four open, which also covers the menus and the member data. The site publishes no limit; these are our choice.
+
+The files are parsed with `fast-xml-parser`, which is set to keep every value as text. It decodes the five entities that XML defines, such as `&amp;`, and leaves any other one as it is written. It would also expand entities that a file's doctype defines, so the client refuses a file with a doctype. The nine vote files, the menu, and the member data have none. A file that was cut short is refused as well. That check uses an argument of `parse` that the package marks as deprecated in favour of a second package, so look at it when you upgrade.
+
+## How the Senate half works
+
+After the House's requests, a run fetches the member data and the menu of both sessions of each covered Congress that has started. A session without a menu has not begun, and `senateMenusMissing` lists it. If a session that has begun is in that list, the site has stopped serving its menu in the usual form.
+
+The stamp of a Senate vote is its menu fields joined: number, date, issue, question, result, yeas, and nays, with the fields of each matter for a vote on several. A vote is fetched when it is not stored or its stamp has changed, oldest first and failed votes last, as for the House. A run fetches at most 300 vote files, so a first load of the 119th Congress takes several runs.
+
+**Who voted.** A vote file has the Senate's own ID for each senator and no Bioguide ID. The table `senate_lis_ids` links the two. Each run adds what the member data says to it and never deletes a link, so a senator who leaves stays linked in votes fetched later. A senator with no link is stored with the name, party, and state from the file and a null `bioguide_id`. We do not guess from a name.
+
+**Known limit.** A vote stored with a null ID keeps it, even if the link becomes known later, until the vote's stamp changes. Someone who left the Senate before our first run was never linked. Three senators in the recordings are in vote files but not in the member data: Lindsey Graham, Jon Husted, and Markwayne Mullin in vote 1, and Husted also in votes 299 and 302.
+
+**When a vote is rejected.** Besides a file that does not match the schema, these are the reasons: a cast we do not know, no members, no question, no result, a date in another form, or positions that do not add up to each of the file's four counts. A file for another vote fails with the reason `mismatch`.
+
+**When the whole half stops.** The House's votes have to be kept when the Senate's files are at fault, so such a fault never fails the run. The run succeeds, and `senateStoppedBy` says what happened:
+
+| `senateStoppedBy` | Meaning |
+| --- | --- |
+| null | Every vote that was needed was asked for |
+| `cap` | The run fetched its 300 files, and more are waiting |
+| `deadline`, `failures` | The [limits all sources share](architecture.md#limits-on-a-run): the time was up, or five temporary failures came in a row |
+| `member data: …`, `menu 119-2: …` | That file could not be used, so no vote was fetched. The rest is a status, `invalid`, `mismatch`, or `no response` |
+| `menus: no usable entry` | At least ten entries were malformed and none was good |
+| `fault` | The failures would have failed the run if they were the House's: ten or more and none stored, or ten or more new ones that outnumber the good votes. What could be read is stored |
+
+We rejected failing the run, because the rollback would take the House's votes with it, and splitting the Senate into a source of its own, because the two halves share the table and most of the code. The cost is that a succeeded run of `votes` does not show that the Senate's votes are up to date. A page that says when they were last updated has to look at `senateStoppedBy` too. The reverse is not covered: if the House half fails, the run fails and the Senate's votes of that run are lost, to be fetched again by the next one.
+
+The other fields mirror the House's with `senate` in front: `senateListed`, `senateFetched`, `senateUnchanged`, `senateFailed`, `senateFailedIds`, `senateRetryLast`, `senateListRejected`, `senatePending`, and `senateUnmatched`. The labels have the same form in both chambers, so 119-2-74 in `senateFailedIds` is the Senate's vote 74. `senateListed`, `senateUnchanged`, and `senatePending` are null when the half stopped before it knew which votes there are. It then passes `senateRetryLast` on unchanged, because the next run reads the list of the last run that succeeded.
 
 ## Fixtures
 

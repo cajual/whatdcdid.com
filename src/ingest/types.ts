@@ -30,6 +30,8 @@ export interface SourceContext {
   deadline: Date;
   /** How many records' details to fetch at once. The default is in details.ts. */
   detailConcurrency?: number | undefined;
+  /** How `votes` waits between two files of the Senate. A real wait if absent. */
+  delay?: ((ms: number) => Promise<void>) | undefined;
 }
 
 export interface Source {

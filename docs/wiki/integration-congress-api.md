@@ -19,7 +19,7 @@ The facts about the API on this page were checked against the live service on 20
 | `/house-vote/{congress}/{session}/{roll}` | One House vote, with its question and party totals | `houseVoteDetail` |
 | `/house-vote/{congress}/{session}/{roll}/members` | How each member voted | `houseVoteMembers` |
 
-[Roll-call votes](integration-votes.md) describes the last three. The API has no endpoint for Senate votes.
+[Roll-call votes](integration-votes.md) describes the last three. The API has no endpoint for Senate votes, which come from [the Senate's own files](integration-votes.md#the-senates-files).
 
 Lists come in pages, except the members of a vote. The client asks for 250 results a page and follows the `pagination.next` address until a page has none.
 

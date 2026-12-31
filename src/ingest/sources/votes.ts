@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { CongressApiError, type CongressClient } from "../../congress/client";
 import { startedCongresses } from "../../congress/congresses";
 import {
@@ -22,20 +22,43 @@ import {
   type StoredVote,
 } from "../../congress/votes";
 import {
+  type Chamber,
   ingestRuns,
+  senateLisIds,
   voteMemberPositions,
   votePartyTotals,
   votes as votesTable,
 } from "../../db/schema";
 import {
+  createSenateClient,
+  maxOpenRequests,
+  type SenateClient,
+  SenateError,
+} from "../../senate/client";
+import {
+  memberDataUrl,
+  menuUrl,
+  type SenateMenuItem,
+  type SenateVoteFile,
+  senateMembers,
+  senateMenu,
+  senateVote,
+  senateVoteFile,
+  voteFileUrl,
+} from "../../senate/schemas";
+import {
   type DetailRecord,
   type Failure,
   type Fetched,
+  failureReason,
   fetchDetails,
+  fetchRecords,
+  isLastingFault,
+  nameFailures,
   storeDetails,
   summarizeFailures,
 } from "../details";
-import type { Source, SourceContext, Tx } from "../types";
+import type { RunSummary, Source, SourceContext, Tx } from "../types";
 
 const sessions = [1, 2];
 // The detail and the members, which come in one page however many there are.
@@ -43,16 +66,37 @@ const requestsPerVote = 2;
 const votesPerBatch = 1000;
 const maxNamedVotes = 10;
 // From this many votes on, a run that can use none of them fails. The fault then lies in the
-// API or our schema, and a succeeded run would make the stored votes look up to date.
+// API or our schema, and a succeeded run would make the stored votes look up to date. The
+// Senate half reports a fault instead, so that the House's votes are kept.
 const minUnusableToFailRun = 10;
+// Files of single votes in one run, so that a first load does not strain the Senate's site.
+const maxSenateVotes = 300;
 
 type VoteKey = Pick<HouseVoteListItem, "congress" | "session" | "number">;
 
-type OutdatedVote = HouseVoteListItem & DetailRecord;
+type ListedVote = VoteKey & { listStamp: string };
 
 type HouseAnswer = { detail: HouseVoteDetail; members: HouseVoteMembers };
 
-type HouseVote = { vote: StoredVote; totalsDiffer: boolean };
+type ReadVote = { vote: StoredVote; totalsDiffer: boolean };
+
+/** What a run found for one chamber before its first write. */
+type Half = {
+  listed: ListedVote[];
+  listRejected: number;
+  outdated: DetailRecord[];
+  readable: Fetched<DetailRecord, ReadVote>[];
+  failures: Failure<DetailRecord>[];
+  /** Why votes were left for the next run, or null if every one was asked for. */
+  stoppedBy: string | null;
+};
+
+type SenateHalf = Half & {
+  /** The sessions without a menu, which have not begun. */
+  menusMissing: string[];
+  /** The links between IDs that are new or have changed. */
+  newLisIds: (typeof senateLisIds.$inferInsert)[];
+};
 
 /** The vote's name in summaries, such as "119-2-74", which also serves as a map key. */
 function labelOf({ congress, session, number }: VoteKey): string {
@@ -100,11 +144,17 @@ async function fetchLists(client: CongressClient, now: Date) {
   return { listed: [...listed.values()], listRejected };
 }
 
+/** The summary's field with the votes of a chamber to try last. */
+const retryLastKeys = {
+  house: "retryLast",
+  senate: "senateRetryLast",
+} satisfies Record<Chamber, string>;
+
 /**
  * The last run that kept a summary, and the votes it left to be tried after all others, as
  * labels in the order to try them. A failed or skipped run keeps none, so it is passed over.
  */
-async function findRetryLast(db: SourceContext["db"]) {
+async function findRetryLast(db: SourceContext["db"], chamber: Chamber) {
   const [run] = await db
     .select({ startedAt: ingestRuns.startedAt, summary: ingestRuns.summary })
     .from(ingestRuns)
@@ -113,7 +163,7 @@ async function findRetryLast(db: SourceContext["db"]) {
     )
     .orderBy(desc(ingestRuns.startedAt), desc(ingestRuns.id))
     .limit(1);
-  const labels = run?.summary.retryLast;
+  const labels = run?.summary[retryLastKeys[chamber]];
   return {
     startedAt: run?.startedAt ?? null,
     labels: Array.isArray(labels) ? labels.map(String) : [],
@@ -124,10 +174,11 @@ async function findRetryLast(db: SourceContext["db"]) {
  * The listed votes that are not stored, or were stored under another stamp: oldest first, then
  * those that failed before, in the order the last run left them.
  */
-async function findOutdated(
+async function findOutdated<Item extends ListedVote>(
   db: SourceContext["db"],
-  listed: HouseVoteListItem[],
-): Promise<OutdatedVote[]> {
+  chamber: Chamber,
+  listed: Item[],
+): Promise<(Item & DetailRecord)[]> {
   const stored = await db
     .select({
       congress: votesTable.congress,
@@ -136,9 +187,9 @@ async function findOutdated(
       listStamp: votesTable.listStamp,
     })
     .from(votesTable)
-    .where(eq(votesTable.chamber, "house"));
+    .where(eq(votesTable.chamber, chamber));
   const stamps = new Map(stored.map((vote) => [labelOf(vote), vote.listStamp]));
-  const { startedAt, labels } = await findRetryLast(db);
+  const { startedAt, labels } = await findRetryLast(db, chamber);
   const places = new Map(labels.map((label, place) => [label, place]));
   // A vote that has not failed comes before the first place.
   const placeOf = ({ label }: DetailRecord) => places.get(label) ?? -1;
@@ -160,7 +211,7 @@ async function findOutdated(
 /** The vote's detail and members, or null if either answer is for another vote. */
 async function fetchHouseVote(
   client: CongressClient,
-  { congress, session, number, label }: OutdatedVote,
+  { congress, session, number, label }: VoteKey & DetailRecord,
 ): Promise<HouseAnswer | null> {
   const path = `/house-vote/${congress}/${session}/${number}`;
   const detail = await client.get(path, houseVoteDetail);
@@ -170,22 +221,172 @@ async function fetchHouseVote(
 }
 
 /** Splits the answers into votes that can be stored and votes the rules reject. */
-function readVotes(fetched: Fetched<OutdatedVote, HouseAnswer>[]) {
-  const readable: Fetched<OutdatedVote, HouseVote>[] = [];
-  const rejected: Failure<OutdatedVote>[] = [];
+function readVotes<Item extends DetailRecord, Answer>(
+  fetched: Fetched<Item, Answer>[],
+  read: (record: Item, answer: Answer) => ReadVote,
+) {
+  const readable: Fetched<DetailRecord, ReadVote>[] = [];
+  const rejected: Failure<DetailRecord>[] = [];
   for (const { record, detail: answer } of fetched) {
     try {
-      const vote = houseVote(record, answer.detail, answer.members);
-      const totalsDiffer =
-        !isElection(vote.question) &&
-        partyTotalsDiffer(answer.detail.partyTotals, vote.positions);
-      readable.push({ record, detail: { vote, totalsDiffer } });
+      readable.push({ record, detail: read(record, answer) });
     } catch (error) {
       if (!(error instanceof VoteError)) throw error;
       rejected.push({ record, reason: "invalid" });
     }
   }
   return { readable, rejected };
+}
+
+function readHouseVote(
+  item: HouseVoteListItem,
+  { detail, members }: HouseAnswer,
+): ReadVote {
+  const vote = houseVote(item, detail, members);
+  const totalsDiffer =
+    !isElection(vote.question) &&
+    partyTotalsDiffer(detail.partyTotals, vote.positions);
+  return { vote, totalsDiffer };
+}
+
+async function fetchHouse(ctx: SourceContext): Promise<Half> {
+  const { listed, listRejected } = await fetchLists(ctx.congress, ctx.now);
+  const outdated = await findOutdated(ctx.db, "house", listed);
+  const { fetched, failures, stoppedBy } = await fetchDetails(
+    ctx,
+    outdated,
+    requestsPerVote,
+    fetchHouseVote,
+  );
+  const { readable, rejected } = readVotes(fetched, readHouseVote);
+  return {
+    listed,
+    listRejected,
+    outdated,
+    readable,
+    failures: [...failures, ...rejected],
+    stoppedBy,
+  };
+}
+
+/**
+ * A file that the Senate half cannot do without is not usable. The message goes into the
+ * summary, so it never holds an error's text.
+ */
+class SenateStopped extends Error {
+  override name = "SenateStopped";
+}
+
+/** The answer to a request the Senate half depends on. `name` names it in the summary. */
+async function required<T>(name: string, request: Promise<T>): Promise<T> {
+  try {
+    return await request;
+  } catch (error) {
+    if (!(error instanceof SenateError)) throw error;
+    throw new SenateStopped(`${name}: ${failureReason(error)}`);
+  }
+}
+
+/** The entries of a session's menu, or null if the session has not begun. */
+async function fetchMenu(
+  client: SenateClient,
+  congress: number,
+  session: number,
+) {
+  const name = `menu ${congress}-${session}`;
+  const menu = await required(
+    name,
+    client.get(menuUrl(congress, session), senateMenu).catch((error) => {
+      if (error instanceof SenateError && error.isMissing) return null;
+      throw error;
+    }),
+  );
+  if (menu === null) return null;
+  if (menu.congress !== congress || menu.session !== session) {
+    throw new SenateStopped(`${name}: mismatch`);
+  }
+  return menu.items;
+}
+
+/** The Senate votes of every covered Congress that has started, like `fetchLists`. */
+async function fetchMenus(client: SenateClient, now: Date) {
+  const listed = new Map<string, SenateMenuItem>();
+  const menusMissing: string[] = [];
+  let listRejected = 0;
+  for (const congress of startedCongresses(now)) {
+    for (const session of sessions) {
+      const items = await fetchMenu(client, congress, session);
+      if (items === null) menusMissing.push(`${congress}-${session}`);
+      for (const item of items ?? []) {
+        if (item === null) listRejected += 1;
+        else listed.set(labelOf(item), item);
+      }
+    }
+  }
+  if (listRejected >= minUnusableToFailRun && listed.size === 0) {
+    throw new SenateStopped("menus: no usable entry");
+  }
+  return { listed: [...listed.values()], listRejected, menusMissing };
+}
+
+/** Throws a SenateStopped if the member data or a menu cannot be used. */
+async function fetchSenate(ctx: SourceContext): Promise<SenateHalf> {
+  const { db, now, clock, deadline, detailConcurrency } = ctx;
+  const client = createSenateClient({ fetch: ctx.fetch, delay: ctx.delay });
+
+  const knownIds = new Map(
+    (await db.select().from(senateLisIds)).map((row) => [
+      row.lisMemberId,
+      row.bioguideId,
+    ]),
+  );
+  const currentIds = await required(
+    "member data",
+    client.get(memberDataUrl, senateMembers),
+  );
+  const { listed, listRejected, menusMissing } = await fetchMenus(client, now);
+  const outdated = await findOutdated(db, "senate", listed);
+
+  const { fetched, failures, stoppedBy } = await fetchRecords(
+    {
+      // The Senate has no allowance of requests. The number of votes is limited instead.
+      budget: { remaining: Number.POSITIVE_INFINITY },
+      clock,
+      deadline,
+      detailConcurrency: Math.min(
+        detailConcurrency ?? maxOpenRequests,
+        maxOpenRequests,
+      ),
+    },
+    outdated.slice(0, maxSenateVotes),
+    1,
+    async ({ congress, session, number, label }) => {
+      const address = voteFileUrl(congress, session, number);
+      const file = await client.get(address, senateVoteFile);
+      return labelOf(file) === label ? file : null;
+    },
+  );
+  // A senator who has left is only in the links stored earlier.
+  const bioguideIds = new Map([...knownIds, ...currentIds]);
+  const { readable, rejected } = readVotes(
+    fetched,
+    (item: SenateMenuItem & DetailRecord, file: SenateVoteFile) => ({
+      vote: senateVote(item, file, bioguideIds),
+      totalsDiffer: false,
+    }),
+  );
+  return {
+    listed,
+    listRejected,
+    menusMissing,
+    outdated,
+    readable,
+    failures: [...failures, ...rejected],
+    stoppedBy: stoppedBy ?? (outdated.length > maxSenateVotes ? "cap" : null),
+    newLisIds: [...currentIds]
+      .filter(([lisId, bioguideId]) => knownIds.get(lisId) !== bioguideId)
+      .map(([lisMemberId, bioguideId]) => ({ lisMemberId, bioguideId })),
+  };
 }
 
 /** The columns that our own rules fill. */
@@ -305,12 +506,142 @@ export async function storeVote(tx: Tx, vote: StoredVote): Promise<void> {
     );
 }
 
+/** Stores what was fetched for one chamber, and works out what is left for the next run. */
+async function storeHalf(tx: Tx, half: Half) {
+  const { listed, outdated, readable } = half;
+  let unmatched = 0;
+  const totalsDifferIds: string[] = [];
+  const stored = new Set<string>();
+  const { storedCount, rejected } = await storeDetails(
+    tx,
+    readable,
+    async (savepoint, { label }, { vote, totalsDiffer }) => {
+      await storeVote(savepoint, vote);
+      // Not reached for a vote that Postgres rejects.
+      stored.add(label);
+      unmatched += vote.positions.filter(
+        ({ bioguideId }) => bioguideId === null,
+      ).length;
+      if (totalsDiffer) totalsDifferIds.push(label);
+    },
+  );
+  const failures = [...half.failures, ...rejected];
+  // Votes that failed before and were not reached keep their place. The ones that failed
+  // now go behind them, so every one of them gets its turn.
+  const failedNow = failures.map(({ record }) => record.label);
+  const notReached = outdated.filter(
+    ({ label, failedAt }) =>
+      failedAt !== null && !stored.has(label) && !failedNow.includes(label),
+  );
+  return {
+    storedCount,
+    unchanged: listed.length - outdated.length,
+    failures,
+    isNothingUsable:
+      storedCount === 0 && failures.length >= minUnusableToFailRun,
+    retryLast: [...notReached.map(({ label }) => label), ...failedNow],
+    // Failed votes are among them, because the next run asks for those again.
+    pending: outdated.length - storedCount,
+    unmatched,
+    totalsDifferIds,
+  };
+}
+
+async function storeHouse(tx: Tx, half: Half): Promise<RunSummary> {
+  const { storedCount, unchanged, failures, totalsDifferIds, ...result } =
+    await storeHalf(tx, half);
+  if (result.isNothingUsable) {
+    const examples = failures
+      .slice(0, 3)
+      .map(({ record, reason }) => `${record.label}: ${reason}`);
+    throw new Error(
+      `votes: none of the ${failures.length} votes tried could be stored (${examples.join(", ")}, ...)`,
+    );
+  }
+  const { failed, failedIds } = summarizeFailures(
+    "votes",
+    failures,
+    storedCount + unchanged,
+  );
+  return {
+    listed: half.listed.length,
+    fetched: storedCount,
+    unchanged,
+    failed,
+    failedIds,
+    [retryLastKeys.house]: result.retryLast,
+    listRejected: half.listRejected,
+    pending: result.pending,
+    unmatched: result.unmatched,
+    totalsDiffer: totalsDifferIds.length,
+    totalsDifferIds: totalsDifferIds.slice(0, maxNamedVotes),
+    stoppedBy: half.stoppedBy,
+  };
+}
+
+/**
+ * Never throws for a fault of the Senate's files, because that would undo the House's votes.
+ * The summary names the fault instead.
+ */
+async function storeSenate(tx: Tx, half: SenateHalf): Promise<RunSummary> {
+  if (half.newLisIds.length > 0) {
+    await tx
+      .insert(senateLisIds)
+      .values(half.newLisIds)
+      .onConflictDoUpdate({
+        target: senateLisIds.lisMemberId,
+        set: { bioguideId: sql`excluded.bioguide_id` },
+      });
+  }
+  const { storedCount, unchanged, failures, ...result } = await storeHalf(
+    tx,
+    half,
+  );
+  const isFault =
+    result.isNothingUsable || isLastingFault(failures, storedCount + unchanged);
+  return {
+    senateListed: half.listed.length,
+    senateFetched: storedCount,
+    senateUnchanged: unchanged,
+    senateFailed: failures.length,
+    senateFailedIds: nameFailures(failures),
+    [retryLastKeys.senate]: result.retryLast,
+    senateListRejected: half.listRejected,
+    senatePending: result.pending,
+    senateUnmatched: result.unmatched,
+    senateMenusMissing: half.menusMissing,
+    senateStoppedBy: isFault ? "fault" : half.stoppedBy,
+  };
+}
+
+/** The Senate's fields when its half stopped before it knew which votes there are. */
+async function stoppedSenateSummary(
+  db: SourceContext["db"],
+  { message }: SenateStopped,
+): Promise<RunSummary> {
+  const { labels } = await findRetryLast(db, "senate");
+  return {
+    senateListed: null,
+    senateFetched: 0,
+    senateUnchanged: null,
+    senateFailed: 0,
+    senateFailedIds: [],
+    // The next run reads the list of the last run that succeeded, which will be this one.
+    [retryLastKeys.senate]: labels,
+    senateListRejected: 0,
+    senatePending: null,
+    senateUnmatched: 0,
+    senateMenusMissing: [],
+    senateStoppedBy: message,
+  };
+}
+
 /** The roll-call votes of the covered Congresses, with how each member voted. */
 export const votes: Source = {
   id: "votes",
   requestBudget: 2000,
   async run(ctx) {
-    const { db, tx, now, congress: client } = ctx;
+    const { db, tx, congress: client } = ctx;
     const budget = client.remaining;
 
     // Commits its own batches, so it holds no lock once the requests start.
@@ -318,71 +649,22 @@ export const votes: Source = {
 
     // Fetch everything before the first use of `tx`, so no table is locked while a request
     // is in flight.
-    const { listed, listRejected } = await fetchLists(client, now);
-    const outdated = await findOutdated(db, listed);
-    const { fetched, failures, stoppedBy } = await fetchDetails(
-      ctx,
-      outdated,
-      requestsPerVote,
-      fetchHouseVote,
-    );
-    const { readable, rejected: unreadable } = readVotes(fetched);
+    const house = await fetchHouse(ctx);
+    const senate = await fetchSenate(ctx).catch(async (error: unknown) => {
+      if (!(error instanceof SenateStopped)) throw error;
+      return { stoppedSummary: await stoppedSenateSummary(db, error) };
+    });
 
-    let unmatched = 0;
-    const totalsDifferIds: string[] = [];
-    const stored = new Set<string>();
-    const { storedCount, rejected } = await storeDetails(
-      tx,
-      readable,
-      async (savepoint, { label }, answer) => {
-        await storeVote(savepoint, answer.vote);
-        // Not reached for a vote that Postgres rejects.
-        stored.add(label);
-        unmatched += answer.vote.positions.filter(
-          ({ bioguideId }) => bioguideId === null,
-        ).length;
-        if (answer.totalsDiffer) totalsDifferIds.push(label);
-      },
-    );
-    failures.push(...unreadable, ...rejected);
-    if (storedCount === 0 && failures.length >= minUnusableToFailRun) {
-      const examples = failures
-        .slice(0, 3)
-        .map(({ record, reason }) => `${record.label}: ${reason}`);
-      throw new Error(
-        `votes: none of the ${failures.length} votes tried could be stored (${examples.join(", ")}, ...)`,
-      );
-    }
-    // Votes that failed before and were not reached keep their place. The ones that failed
-    // now go behind them, so every one of them gets its turn.
-    const failedNow = failures.map(({ record }) => record.label);
-    const notReached = outdated.filter(
-      ({ label, failedAt }) =>
-        failedAt !== null && !stored.has(label) && !failedNow.includes(label),
-    );
-    const unchanged = listed.length - outdated.length;
-    const { failed, failedIds } = summarizeFailures(
-      "votes",
-      failures,
-      storedCount + unchanged,
-    );
-
+    const houseSummary = await storeHouse(tx, house);
+    const senateSummary =
+      "stoppedSummary" in senate
+        ? senate.stoppedSummary
+        : await storeSenate(tx, senate);
     return {
-      listed: listed.length,
-      fetched: storedCount,
-      unchanged,
+      ...houseSummary,
       reclassified,
-      failed,
-      failedIds,
-      retryLast: [...notReached.map(({ label }) => label), ...failedNow],
-      listRejected,
-      // Failed votes are among them, because the next run asks for those again.
-      pending: outdated.length - storedCount,
-      unmatched,
-      totalsDiffer: totalsDifferIds.length,
-      totalsDifferIds: totalsDifferIds.slice(0, maxNamedVotes),
       requests: budget - client.remaining,
-      stoppedBy,
+      ...senateSummary,
     };
   },
 };

@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="UTF-8"?><roll_call_vote>
+  <congress>119</congress>
+  <session>2</session>
+  <congress_year>2026</congress_year>
+  <vote_number>339</vote_number>
+  <vote_date>December 20, 2026,  03:01 AM</vote_date>
+  <modify_date>December 20, 2026,  03:27 AM</modify_date>
+  <vote_question_text>On the Motion (Motion to Concur in the House Amendment to S. 1353)</vote_question_text>
+  <vote_document_text>A bill to extend the authority for modifications to the Second Division Memorial in the District of Columbia.</vote_document_text>
+  <vote_result_text>Motion Agreed to (73-25, 3/5 majority required)</vote_result_text>
+  <question>On the Motion</question>
+  <vote_title>Motion to Concur in the House Amendment to S. 1353</vote_title>
+  <majority_requirement>3/5</majority_requirement>
+  <vote_result>Motion Agreed to</vote_result>
+  <document>
+    <document_congress>119</document_congress>
+    <document_type>S.</document_type>
+    <document_number>1353</document_number>
+    <document_name>S. 1353</document_name>
+    <document_title>A bill to extend the authority for modifications to the Second Division Memorial in the District of Columbia.</document_title>
+    <document_short_title/>
+  </document>
+  <amendment>
+    <amendment_number/>
+    <amendment_to_amendment_number/>
+    <amendment_to_amendment_to_amendment_number/>
+    <amendment_to_document_number/>
+    <amendment_to_document_short_title/>
+    <amendment_purpose>No Statement of Purpose on File.</amendment_purpose>
+  </amendment>
+  <count>
+    <yeas>5</yeas>
+    <nays>5</nays>
+    <present/>
+    <absent>2</absent>
+  </count>
+  <tie_breaker>
+    <by_whom/>
+    <tie_breaker_vote/>
+  </tie_breaker>
+  <members>
+    <member>
+      <member_full>Alsobrooks (D-MD)</member_full>
+      <last_name>Alsobrooks</last_name>
+      <first_name>Angela</first_name>
+      <party>D</party>
+      <state>MD</state>
+      <vote_cast>Nay</vote_cast>
+      <lis_member_id>S428</lis_member_id>
+    </member>
+    <member>
+      <member_full>Baldwin (D-WI)</member_full>
+      <last_name>Baldwin</last_name>
+      <first_name>Tammy</first_name>
+      <party>D</party>
+      <state>WI</state>
+      <vote_cast>Nay</vote_cast>
+      <lis_member_id>S354</lis_member_id>
+    </member>
+    <member>
+      <member_full>Banks (R-IN)</member_full>
+      <last_name>Banks</last_name>
+      <first_name>Jim</first_name>
+      <party>R</party>
+      <state>IN</state>
+      <vote_cast>Yea</vote_cast>
+      <lis_member_id>S429</lis_member_id>
+    </member>
+    <member>
+      <member_full>Barrasso (R-WY)</member_full>
+      <last_name>Barrasso</last_name>
+      <first_name>John</first_name>
+      <party>R</party>
+      <state>WY</state>
+      <vote_cast>Yea</vote_cast>
+      <lis_member_id>S317</lis_member_id>
+    </member>
+    <member>
+      <member_full>Bennet (D-CO)</member_full>
+      <last_name>Bennet</last_name>
+      <first_name>Michael</first_name>
+      <party>D</party>
+      <state>CO</state>
+      <vote_cast>Yea</vote_cast>
+      <lis_member_id>S330</lis_member_id>
+    </member>
+    <member>
+      <member_full>Blunt Rochester (D-DE)</member_full>
+      <last_name>Blunt Rochester</last_name>
+      <first_name>Lisa</first_name>
+      <party>D</party>
+      <state>DE</state>
+      <vote_cast>Yea</vote_cast>
+      <lis_member_id>S430</lis_member_id>
+    </member>
+    <member>
+      <member_full>Hawley (R-MO)</member_full>
+      <last_name>Hawley</last_name>
+      <first_name>Josh</first_name>
+      <party>R</party>
+      <state>MO</state>
+      <vote_cast>Nay</vote_cast>
+      <lis_member_id>S399</lis_member_id>
+    </member>
+    <member>
+      <member_full>King (I-ME)</member_full>
+      <last_name>King</last_name>
+      <first_name>Angus</first_name>
+      <party>I</party>
+      <state>ME</state>
+      <vote_cast>Yea</vote_cast>
+      <lis_member_id>S363</lis_member_id>
+    </member>
+    <member>
+      <member_full>Lee (R-UT)</member_full>
+      <last_name>Lee</last_name>
+      <first_name>Mike</first_name>
+      <party>R</party>
+      <state>UT</state>
+      <vote_cast>Nay</vote_cast>
+      <lis_member_id>S346</lis_member_id>
+    </member>
+    <member>
+      <member_full>McConnell (R-KY)</member_full>
+      <last_name>McConnell</last_name>
+      <first_name>Mitch</first_name>
+      <party>R</party>
+      <state>KY</state>
+      <vote_cast>Not Voting</vote_cast>
+      <lis_member_id>S174</lis_member_id>
+    </member>
+    <member>
+      <member_full>Murphy (D-CT)</member_full>
+      <last_name>Murphy</last_name>
+      <first_name>Christopher</first_name>
+      <party>D</party>
+      <state>CT</state>
+      <vote_cast>Not Voting</vote_cast>
+      <lis_member_id>S364</lis_member_id>
+    </member>
+    <member>
+      <member_full>Sanders (I-VT)</member_full>
+      <last_name>Sanders</last_name>
+      <first_name>Bernie</first_name>
+      <party>I</party>
+      <state>VT</state>
+      <vote_cast>Nay</vote_cast>
+      <lis_member_id>S313</lis_member_id>
+    </member>
+  </members>
+</roll_call_vote>

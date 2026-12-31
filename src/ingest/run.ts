@@ -2,7 +2,7 @@ import { and, desc, eq, lt, sql } from "drizzle-orm";
 import type { CongressClient } from "../congress/client";
 import type { Db } from "../db/client";
 import { ingestRuns } from "../db/schema";
-import type { RunResult, RunSummary, Source } from "./types";
+import type { RunResult, RunSummary, Source, SourceContext } from "./types";
 
 export type RunDeps = {
   db: Db;
@@ -15,6 +15,8 @@ export type RunDeps = {
   deadline: Date;
   /** Set by tests that need one request to follow another. */
   detailConcurrency?: number | undefined;
+  /** Set by tests, so that they do not wait. */
+  delay?: SourceContext["delay"];
 };
 
 const maxErrorLength = 2000;
@@ -144,6 +146,7 @@ function runInTransaction(
     createCongressClient,
     deadline,
     detailConcurrency,
+    delay,
   }: RunDeps,
   source: Source,
   now: Date,
@@ -196,6 +199,7 @@ function runInTransaction(
       clock,
       deadline,
       detailConcurrency,
+      delay,
     });
   });
 }

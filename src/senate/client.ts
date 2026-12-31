@@ -1,0 +1,165 @@
+import { setTimeout as sleep } from "node:timers/promises";
+import { XMLParser } from "fast-xml-parser";
+import type { z } from "zod";
+import { RequestError, withTimeout } from "../ingest/fetch";
+
+// The Senate publishes files and no API, so the client is gentle with its web server.
+// docs/wiki/integration-votes.md describes the files.
+
+const root = "https://www.senate.gov/";
+const userAgent = "whatdcdid.com (+https://whatdcdid.com/methodology)";
+const timeoutMs = 10_000;
+const gapMs = 250;
+export const maxOpenRequests = 4;
+
+/** A request to senate.gov that failed. The message never quotes the body. */
+export class SenateError extends RequestError {
+  override name = "SenateError";
+  /** True if the site has no such file: it answers 404, redirects, or sends an HTML page. */
+  readonly isMissing: boolean;
+
+  constructor(
+    message: string,
+    {
+      isMissing = false,
+      ...options
+    }: ConstructorParameters<typeof RequestError>[1] & { isMissing?: boolean },
+  ) {
+    super(message, options);
+    this.isMissing = isMissing;
+  }
+}
+
+export interface SenateClient {
+  /** One GET of an XML file, parsed with `schema`, whose top level is the root element. */
+  get<T>(address: string, schema: z.ZodType<T>): Promise<T>;
+}
+
+// The elements that a file can repeat. Each is a list even when there is only one.
+const repeated = new Set(["vote", "matter", "member", "senator"]);
+
+const parser = new XMLParser({
+  ignoreAttributes: false,
+  ignoreDeclaration: true,
+  // "00340" stays as it is.
+  parseTagValue: false,
+  parseAttributeValue: false,
+  // Only the five entities that XML itself defines are decoded. The parser would also expand
+  // those a doctype defines, so `readXml` refuses every doctype.
+  htmlEntities: false,
+  isArray: (name) => repeated.has(name),
+});
+
+/** Throws if the text is not well-formed XML or has a doctype. */
+function readXml(text: string): unknown {
+  if (/<!doctype/i.test(text)) throw new Error("the file has a doctype");
+  // Without `true` the parser accepts a file that was cut short. The argument is marked as
+  // deprecated in favour of a separate package, which we do not need while it works.
+  return parser.parse(text, true);
+}
+
+/** `delay` is replaced in tests, so that they do not wait. */
+export function createSenateClient(options: {
+  fetch: typeof fetch;
+  delay?: ((ms: number) => Promise<void>) | undefined;
+}): SenateClient {
+  const { delay = sleep } = options;
+  const timedFetch = withTimeout(options.fetch, timeoutMs);
+  let open = 0;
+  const waiting: (() => void)[] = [];
+  // Settles when the next request may start.
+  let nextStart = Promise.resolve();
+
+  /** Runs `send` once fewer than four requests are open and 250 ms after the last start. */
+  async function takeTurn<T>(send: () => Promise<T>): Promise<T> {
+    if (open < maxOpenRequests) open += 1;
+    else await new Promise<void>((resolve) => waiting.push(resolve));
+    try {
+      const start = nextStart;
+      nextStart = start.then(() => delay(gapMs));
+      await start;
+      return await send();
+    } finally {
+      // The place goes straight to the request that has waited longest.
+      const next = waiting.shift();
+      if (next) next();
+      else open -= 1;
+    }
+  }
+
+  async function request<T>(url: URL, schema: z.ZodType<T>): Promise<T> {
+    const label = `GET ${url.pathname}`;
+    let response: Response;
+    try {
+      // A redirect is returned as a 3xx and fails below.
+      response = await timedFetch(url.href, {
+        headers: { "User-Agent": userAgent },
+        redirect: "manual",
+      });
+    } catch (cause) {
+      throw new SenateError(`${label}: no response`, {
+        status: null,
+        isTransient: true,
+        cause,
+      });
+    }
+
+    const { status } = response;
+    if (status !== 200) {
+      throw new SenateError(`${label}: ${status}`, {
+        status,
+        isTransient: status === 429 || status >= 500,
+        isMissing: status === 404 || (status >= 300 && status < 400),
+      });
+    }
+
+    let text: string;
+    try {
+      text = await response.text();
+    } catch (cause) {
+      throw new SenateError(`${label}: 200, but the body did not arrive`, {
+        status,
+        isTransient: true,
+        cause,
+      });
+    }
+
+    // What the site sends with status 200 for a file it does not have.
+    if (/^\s*<(!doctype\s+)?html\b/i.test(text)) {
+      throw new SenateError(`${label}: 200, but the body is HTML`, {
+        status,
+        isTransient: false,
+        isMissing: true,
+      });
+    }
+
+    let body: unknown;
+    try {
+      body = readXml(text);
+    } catch {
+      // The parser's error is not attached as the cause: it can quote the body.
+      throw new SenateError(`${label}: 200, but the body is not usable XML`, {
+        status,
+        isTransient: false,
+      });
+    }
+
+    const result = schema.safeParse(body);
+    if (result.success) return result.data;
+    const [issue] = result.error.issues;
+    throw new SenateError(
+      `${label}: 200, but the body does not match the schema at ${issue?.path.join(".")}: ${issue?.message}`,
+      { status, isTransient: false },
+    );
+  }
+
+  return {
+    async get(address, schema) {
+      const url = URL.parse(address);
+      if (!url?.href.startsWith(root)) {
+        throw new TypeError(`"${address}" is not on ${root}`);
+      }
+      return takeTurn(() => request(url, schema));
+    },
+  };
+}
