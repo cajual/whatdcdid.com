@@ -10,14 +10,39 @@ const interruptedAfterMs = 60 * 60 * 1000;
 
 // Matches the name, the separator, and the value of a key in a URL (plain or
 // percent-encoded), in JSON, or in a header, with or without quotes around either part.
-// It does not try to cover generic names such as `key=` or `token=`, because the next plan
-// adds the real key to the environment and will redact its literal value.
+// It does not try to cover generic names such as `key=` or `token=`. A caller that knows the
+// real key passes it in `secrets`, which removes it wherever it appears.
 const apiKeyPattern = /(api[_-]?key["'\\]*\s*(?:=|:|%3D)\s*["'\\]*)[^&#\s"]+/gi;
 
-export function sanitizeError(message: string): string {
+/**
+ * Replaces every stretch of `text` covered by a secret. Matches are found in the original
+ * text and merged, so a secret that contains or overlaps another leaves nothing behind.
+ */
+function redactSecrets(text: string, secrets: string[]): string {
+  const covered = new Array<boolean>(text.length).fill(false);
+  for (const secret of secrets) {
+    // An empty secret would match everywhere.
+    if (!secret) continue;
+    for (
+      let at = text.indexOf(secret);
+      at !== -1;
+      at = text.indexOf(secret, at + 1)
+    ) {
+      covered.fill(true, at, at + secret.length);
+    }
+  }
+  let redacted = "";
+  for (let index = 0; index < text.length; index++) {
+    if (!covered[index]) redacted += text[index];
+    else if (!covered[index - 1]) redacted += "REDACTED";
+  }
+  return redacted;
+}
+
+export function sanitizeError(text: string, secrets: string[] = []): string {
   // Redact before cutting, so a cut can never leave part of a key unrecognised.
   // NUL is replaced because Postgres text cannot hold it and would reject the run record.
-  return message
+  return redactSecrets(text, secrets)
     .replace(apiKeyPattern, "$1REDACTED")
     .replaceAll("\u0000", "\uFFFD")
     .slice(0, maxErrorLength);

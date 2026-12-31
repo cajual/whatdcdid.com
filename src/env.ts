@@ -4,11 +4,16 @@ export type Env = {
   DATABASE_URL: string;
 };
 
+export type IngestEnv = Env & { CONGRESS_API_KEY: string };
+
 export class EnvError extends Error {
   override name = "EnvError";
 }
 
 const databaseUrlError = "must be set to a postgres:// or postgresql:// URL";
+
+const congressApiKeyError =
+  "must be set to a Congress.gov API key: letters, digits, - and _ only";
 
 const schema = z.object({
   // `abort` stops at the first failed check, so a bad value is reported once.
@@ -17,8 +22,28 @@ const schema = z.object({
     .regex(/^postgres(ql)?:\/\//, { error: databaseUrlError }),
 });
 
-export function loadEnv(source: Record<string, string | undefined>): Env {
-  const result = schema.safeParse(source);
+const ingestSchema = schema.extend({
+  // The key is sent as a header. A stray space or line break would make the header
+  // invalid, and the error for that quotes the value.
+  CONGRESS_API_KEY: z
+    .string({ error: congressApiKeyError })
+    .regex(/^[\w-]+$/, { error: congressApiKeyError }),
+});
+
+type EnvSource = Record<string, string | undefined>;
+
+/** What the web server needs. It starts without the Congress.gov key. */
+export function loadEnv(source: EnvSource): Env {
+  return parse(schema, source);
+}
+
+/** What the ingest command needs. */
+export function loadIngestEnv(source: EnvSource): IngestEnv {
+  return parse(ingestSchema, source);
+}
+
+function parse<T>(envSchema: z.ZodType<T>, source: EnvSource): T {
+  const result = envSchema.safeParse(source);
   if (result.success) return result.data;
   // Every message is written above, so none can contain a variable's value.
   const problems = result.error.issues.map(

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { EnvError, loadEnv } from "./env";
+import { EnvError, loadEnv, loadIngestEnv } from "./env";
 
 test("returns the variables when all are valid", () => {
   expect(loadEnv({ DATABASE_URL: "postgres://u:p@localhost:5432/db" })).toEqual(
@@ -38,4 +38,32 @@ test("never includes a variable's value in the error", () => {
   expect(() => loadEnv({ DATABASE_URL: "secret-value" })).not.toThrow(
     /secret-value/,
   );
+});
+
+const databaseOnly = { DATABASE_URL: "postgres://u:p@h/db" };
+
+test("the ingest environment adds the Congress.gov key", () => {
+  const source = { ...databaseOnly, CONGRESS_API_KEY: "abc-123_X" };
+  expect(loadIngestEnv(source)).toEqual(source);
+});
+
+test.each([
+  ["missing", undefined],
+  ["empty", ""],
+  ["followed by a line break", "abc123\n"],
+])("a Congress.gov key that is %s is rejected by name", (_case, key) => {
+  const load = () => loadIngestEnv({ ...databaseOnly, CONGRESS_API_KEY: key });
+  expect(load).toThrow(EnvError);
+  expect(load).toThrow(/CONGRESS_API_KEY/);
+  expect(load).not.toThrow(/abc123/);
+});
+
+test("the ingest environment still needs the database", () => {
+  expect(() => loadIngestEnv({ CONGRESS_API_KEY: "abc123" })).toThrow(
+    /DATABASE_URL/,
+  );
+});
+
+test("the web environment does not need the Congress.gov key", () => {
+  expect(loadEnv(databaseOnly)).toEqual(databaseOnly);
 });
