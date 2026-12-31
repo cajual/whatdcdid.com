@@ -10,7 +10,7 @@
 
 | Section | What it shows | Left out when |
 | --- | --- | --- |
-| Heading | The label, the Congress, the stage's label, and the official title | Never |
+| Heading | The label, the Congress, the stage's label, and the title | Never |
 | Pending note | That an update is waiting | `needsDetail` is false |
 | Stage tracker | The steps from `stageSteps` | The stage gives no steps |
 | What happened | The sentence from `whatHappened`, then the latest action as recorded | There is neither, as for a reserved number |
@@ -20,9 +20,11 @@
 | History | Every stored action, newest first | There are no actions |
 | Sources | The bill on Congress.gov | Never |
 
+**The title** is labelled "Title on Congress.gov" and never "Official title". The API gives one `title` for each bill, and it is often the short title, such as "Sunshine Protection Act of 2025". For a reserved number it is a note, such as "Reserved for the Minority Leader."
+
 **The date of a summary** is the date of the version it describes, not the day CRS wrote it. The page therefore says "Version summarized", with the version's name as Congress.gov gives it.
 
-**A long summary** is folded. The final summary of H.R. 1 is over 170,000 characters of HTML, which would put the sponsor and the history far out of reach. When a summary is longer than 1,500 characters, `splitSummary` leaves the first paragraphs in view and puts the rest in a `details` element. Nothing is dropped.
+**A long summary** is folded. The final summary of H.R. 1 is over 170,000 characters of HTML, which would put the sponsor and the history far out of reach. When the text of a summary is longer than 1,500 characters, `splitSummary` leaves the first blocks in view, up to the one that brings the text to 600 characters, and puts the rest in a `details` element. A block is a paragraph or a whole list, and is never cut, so a summary that is one long block is shown in full. The split comes after the sanitizing, which closes every tag, so both parts are complete HTML.
 
 **Members who withdrew** are in the list of names, marked with the date, but not in the count or the split.
 

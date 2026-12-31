@@ -49,6 +49,8 @@ type FetchedBill = {
   actions?: BillActionItem[];
   cosponsors?: BillCosponsorItem[];
   summaries?: BillSummaryItem[];
+  /** True when a newer version waits to be fetched. */
+  needsDetail?: boolean;
 };
 
 const fetchedBills: FetchedBill[] = [
@@ -79,8 +81,8 @@ const fetchedBills: FetchedBill[] = [
     actions: billActionsPage.parse(recorded("bill.119.hres.214.actions.json"))
       .items,
   },
-  // Its newest action has no text.
-  { detail: hres9001Detail, actions: hres9001Actions },
+  // Its newest action has no text, and an update to it is waiting.
+  { detail: hres9001Detail, actions: hres9001Actions, needsDetail: true },
   // Its actions settle no stage, and its sponsor has no party record.
   {
     detail: hres9002Detail,
@@ -158,6 +160,7 @@ async function insertListedBills(tx: Tx, listed: BillListItem[]) {
 
 async function insertFetchedBill(tx: Tx, bill: FetchedBill) {
   const { detail, actions = [], cosponsors = [], summaries = [] } = bill;
+  const { needsDetail = false } = bill;
   const { updateDate, actionCount, cosponsorCount, summaryCount, ...fields } =
     detail;
   const [row] = await tx
@@ -171,7 +174,7 @@ async function insertFetchedBill(tx: Tx, bill: FetchedBill) {
         actions,
         congressEnded: congressEnded(detail.congress, new Date(e2eNow)),
       }),
-      needsDetail: false,
+      needsDetail,
       detailVersion: [
         updateDate,
         actionCount,

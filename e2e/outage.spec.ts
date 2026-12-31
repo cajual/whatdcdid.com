@@ -1,0 +1,34 @@
+import { spawn } from "node:child_process";
+import { expect, test } from "@playwright/test";
+
+const port = 4330;
+const address = `http://127.0.0.1:${port}`;
+
+test("pages that read the database answer 503 when it is down", async ({
+  request,
+}) => {
+  // A second copy of the built server, whose database address leads nowhere.
+  const server = spawn("node", ["dist/server/entry.mjs"], {
+    env: {
+      ...process.env,
+      DATABASE_URL: "postgres://nobody@127.0.0.1:1/nothing",
+      HOST: "127.0.0.1",
+      PORT: String(port),
+    },
+    stdio: "ignore",
+  });
+  try {
+    await expect(async () => {
+      expect((await request.get(`${address}/healthz`)).status()).toBe(200);
+    }).toPass();
+    for (const path of ["/", "/bills/119/hr/1"]) {
+      const response = await request.get(address + path);
+      expect(response.status(), path).toBe(503);
+      expect(await response.text()).toContain("temporarily unavailable");
+    }
+    // A malformed address is refused before any query.
+    expect((await request.get(`${address}/bills/119/hr/0`)).status()).toBe(404);
+  } finally {
+    server.kill();
+  }
+});

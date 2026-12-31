@@ -17,21 +17,56 @@ export function sanitizeSummary(html: string): string {
   });
 }
 
-const leadLength = 300;
+const leadLength = 600;
 const longLength = 1500;
+
+/** How many characters a reader sees. An entity such as `&amp;` is one. */
+function textLength(html: string): number {
+  return html.replace(/<[^>]*>/g, "").replace(/&#?\w+;/g, " ").length;
+}
+
+/**
+ * Cuts sanitized HTML at each point where a paragraph or a list starts or ends with no
+ * other tag open. The sanitizer closes every tag, so counting the open ones is enough.
+ */
+function topLevelParts(clean: string): string[] {
+  const parts: string[] = [];
+  let start = 0;
+  let depth = 0;
+  const cutAt = (index: number) => {
+    if (index > start) parts.push(clean.slice(start, index));
+    start = index;
+  };
+  for (const tag of clean.matchAll(/<(\/?)(\w+)>/g)) {
+    const [text, slash, name = ""] = tag;
+    const isBlock = ["p", "ul", "ol", "li"].includes(name);
+    if (slash) {
+      depth -= 1;
+      if (isBlock && depth === 0) cutAt(tag.index + text.length);
+    } else {
+      if (isBlock && depth === 0) cutAt(tag.index);
+      depth += 1;
+    }
+  }
+  cutAt(clean.length);
+  return parts;
+}
 
 /**
  * Splits a sanitized summary, so that a page can show the start of a long one and fold the
- * rest away. The start is the paragraphs up to the one that brings it to `leadLength`. A
- * short summary, or one that does not start with a paragraph, is all in `lead`.
+ * rest away. The start is every block up to the one that brings its text to `leadLength`,
+ * and no block is cut. A summary with at most `longLength` characters of text is all in
+ * `lead`.
  */
 export function splitSummary(clean: string): { lead: string; rest: string } {
-  if (clean.length <= longLength) return { lead: clean, rest: "" };
-  // One paragraph with no other block inside it, so the cut is never inside a tag.
-  const paragraph = /\s*<p>(?:(?!<\/?(?:p|ul|ol|li)>).)*<\/p>/sy;
-  let end = 0;
-  while (end < leadLength && paragraph.test(clean)) end = paragraph.lastIndex;
-  return end === 0
-    ? { lead: clean, rest: "" }
-    : { lead: clean.slice(0, end), rest: clean.slice(end) };
+  if (textLength(clean) <= longLength) return { lead: clean, rest: "" };
+  let lead = "";
+  let length = 0;
+  for (const part of topLevelParts(clean)) {
+    if (length >= leadLength) break;
+    lead += part;
+    length += textLength(part);
+  }
+  const rest = clean.slice(lead.length);
+  return rest.trim() === "" ? { lead: clean, rest: "" } : { lead, rest };
 }

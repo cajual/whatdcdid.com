@@ -94,7 +94,7 @@ Do not strengthen a claim on the way through. "The study found an association" m
 The site's tone is strictly non-partisan, and wording is where partisanship slips in.
 
 - Use neutral verbs for speech: "said", not "claimed", "admitted", "slammed", or "pointed out".
-- Identify a bill by its number. Give its official title marked as a title, because sponsors choose titles and a title is often an argument for the bill. Then describe what the bill does in the site's own words. Attribute any other characterisation to the person who made it.
+- Identify a bill by its number. Give its title as Congress.gov has it, labelled "Title on Congress.gov", because sponsors choose titles and a title is often an argument for the bill. Do not call it the official title: Congress.gov often gives the short title instead. Then describe what the bill does in the site's own words. Attribute any other characterisation to the person who made it.
 - Leave out adjectives of judgment: controversial, sweeping, radical, common-sense, historic.
 - Treat both parties with the same grammar. If one side "voted against", the other did not "blocked".
 - Report missed votes as missed votes. Do not speculate about why.

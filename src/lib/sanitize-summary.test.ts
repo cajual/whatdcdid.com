@@ -142,26 +142,74 @@ describe("sanitizeSummary", () => {
 });
 
 describe("splitSummary", () => {
-  test("a short summary is in one part", () => {
-    const html = "<p>a</p><p>b</p>";
+  const paragraph = (length: number) => `<p>${"a".repeat(length)}</p>`;
+  const list = `<ul>${"<li>one <b>item</b></li>".repeat(200)}</ul>`;
+
+  test("a summary of up to 1,500 characters of text is not folded", () => {
+    const html = `${paragraph(700)}<p><b>${"&amp;".repeat(700)}</b></p>${paragraph(100)}`;
     expect(splitSummary(html)).toEqual({ lead: html, rest: "" });
+    expect(splitSummary(`${html}<p>a</p>`).rest).not.toBe("");
   });
 
-  test("a long one is cut after the paragraph that reaches 300 characters", () => {
-    const [title, first, others] = [
-      "<p><strong>Title</strong></p>",
-      `<p>${"a".repeat(300)}</p>`,
-      `<ul><li>${"b".repeat(2000)}</li></ul><p>c</p>`,
-    ];
-    expect(splitSummary(title + first + others)).toEqual({
-      lead: title + first,
-      rest: others,
+  test("the lead ends with the block that brings its text to 600 characters", () => {
+    const start = `<p><strong>Title</strong></p>${paragraph(300)}<ol><li>${"b".repeat(300)}</li></ol>`;
+    const others = `${paragraph(1000)}${list}`;
+    expect(splitSummary(start + others)).toEqual({ lead: start, rest: others });
+  });
+
+  test("a title and a long list stay together", () => {
+    const start = `<p>Title</p>${list}`;
+    expect(splitSummary(`${start}<p>c</p>`)).toEqual({
+      lead: start,
+      rest: "<p>c</p>",
     });
   });
 
-  test("one that does not start with a paragraph is never cut inside a tag", () => {
-    const html = `<ul><li><p>${"a".repeat(3000)}</p></li></ul>`;
+  test("a summary that starts with a list is folded after it", () => {
+    expect(splitSummary(list + paragraph(2000))).toEqual({
+      lead: list,
+      rest: paragraph(2000),
+    });
+  });
+
+  test.each([
+    ["paragraph", paragraph(5000)],
+    ["list", `<ul><li><p>${"a".repeat(5000)}</p><ul><li>b</li></ul></li></ul>`],
+    ["paragraph with white space after it", `${paragraph(5000)}\n`],
+    ["run of text without a block", "a <b>b</b><br />".repeat(1000)],
+  ])("one enormous %s is shown whole", (_name, html) => {
     expect(splitSummary(html)).toEqual({ lead: html, rest: "" });
+  });
+
+  test("text outside a block is a part of its own", () => {
+    const loose = `${"a".repeat(700)}<br /><b>b</b>`;
+    expect(splitSummary(loose + paragraph(1000))).toEqual({
+      lead: loose,
+      rest: paragraph(1000),
+    });
+  });
+
+  /** Fails unless every tag is closed in the order it was opened. */
+  function expectBalanced(html: string) {
+    const open: string[] = [];
+    for (const [, slash, name = ""] of html.matchAll(/<(\/?)(\w+)>/g)) {
+      if (slash) expect(open.pop()).toBe(name);
+      else open.push(name);
+    }
+    expect(open).toEqual([]);
+  }
+
+  test.each([
+    "<b><p>TEXT</b></p><p>TEXT</p><i><ul><li>TEXT</i></ul><p>TEXT",
+    "<ul><li>TEXT<li>TEXT</ul></ul></p><p>TEXT<ul><li>TEXT</p></li></ul>TEXT",
+    "<li>TEXT<p><b>TEXT<p>TEXT</b>TEXT</li><ol>TEXT</p><p>TEXT",
+  ])("misnested markup gives two balanced parts: %s", (html) => {
+    const clean = sanitizeSummary(html.replaceAll("TEXT", "a".repeat(400)));
+    const { lead, rest } = splitSummary(clean);
+    expect(lead + rest).toBe(clean);
+    expect(lead).not.toBe("");
+    expectBalanced(lead);
+    expectBalanced(rest);
   });
 
   test("the longest recorded summary loses nothing", () => {
@@ -169,7 +217,10 @@ describe("splitSummary", () => {
     const clean = sanitizeSummary(summary ?? "");
     const { lead, rest } = splitSummary(clean);
     expect(lead + rest).toBe(clean);
-    expect(lead).toMatch(/^<p>This act reduces taxes.*<\/p>$/s);
-    expect(rest).toMatch(/^\s*<(p|ul)>/);
+    expect(lead).toMatch(
+      /^<p>This act reduces taxes.*in the Senate\.\)<\/p>$/s,
+    );
+    expectBalanced(lead);
+    expectBalanced(rest);
   });
 });

@@ -195,3 +195,7 @@ The page on queries now says what a query does with a member ID, bill type, stag
 ## [2026-12-31] create | The bill page
 
 Added `bill-page.md` along with the first page that shows loaded data: its sections, the party split, and the allowlist for the HTML of summaries, with the new dependency `sanitize-html`. The conventions page now lists the second made-up resolution in the browser tests' data.
+
+## [2026-12-31] fix | The label of a bill's title, and folding a summary
+
+The bill page, the writing guide, and the plan no longer call a bill's title official, because Congress.gov's `title` is often the short title. The bill page now also says that a long summary is folded after whole blocks, lists included.

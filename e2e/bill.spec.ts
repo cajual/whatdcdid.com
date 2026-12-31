@@ -24,9 +24,9 @@ test("H.R. 1 shows what happened, who sponsored it, and its history", async ({
   await expect(main.getByText("119th Congress", { exact: true })).toBeVisible();
   await expect(main.getByText("Became law", { exact: true })).toBeVisible();
   await expect(
-    main.locator("p").filter({ hasText: "Official title" }),
+    main.locator("p").filter({ hasText: "Title on Congress.gov" }),
   ).toHaveText(
-    /^Official title:\s+An act to provide for reconciliation pursuant to title II of H\. Con\. Res\. 14\.$/,
+    /^Title on Congress\.gov:\s+An act to provide for reconciliation pursuant to title II of H\. Con\. Res\. 14\.$/,
   );
 
   await expect(tracker(page).getByRole("listitem")).toHaveText([
@@ -108,6 +108,9 @@ test("H.R. 139 shows its cosponsors by party, and the one who withdrew apart", a
   page,
 }) => {
   await page.goto("/bills/119/hr/139");
+  await expect(page.locator(".title")).toHaveText(
+    "Title on Congress.gov: Sunshine Protection Act of 2025",
+  );
   await expect(tracker(page).locator("[aria-current=step]")).toContainText(
     "House",
   );
@@ -215,6 +218,18 @@ test("a summary comes out as sanitized markup", async ({ page }) => {
   );
 });
 
+test("a loaded bill with an update waiting says so and still shows its record", async ({
+  page,
+}) => {
+  await page.goto("/bills/119/hres/9001");
+  await expect(
+    page.getByText(/^\s*An update to this bill from Congress\.gov is waiting/),
+  ).toBeVisible();
+  await expect(page.locator(".stage")).toHaveText("Introduced");
+  await expect(tracker(page)).toHaveCount(1);
+  await expect(section(page, "History").getByRole("listitem")).toHaveCount(1);
+});
+
 test("an action without text says so", async ({ page }) => {
   await page.goto("/bills/119/hres/9001");
   for (const name of ["What happened", "History"]) {
@@ -227,6 +242,10 @@ test("an action without text says so", async ({ page }) => {
 for (const path of [
   "/bills/119/xx/1",
   "/bills/119/HR/1",
+  "/bills/119/hr/01",
+  "/bills/119/hr/+1",
+  "/bills/119/hr/-1",
+  "/bills/0119/hr/1",
   "/bills/119/hr/0",
   "/bills/119/hr/abc",
   "/bills/119/hr/99999999999",
@@ -239,6 +258,15 @@ for (const path of [
     expect((await request.get(path)).status()).toBe(404);
   });
 }
+
+test("the address with a trailing slash shows the same page, without a redirect", async ({
+  request,
+}) => {
+  // Astro's default for `trailingSlash`. This fails if the configuration changes it.
+  const response = await request.get("/bills/119/hr/1/", { maxRedirects: 0 });
+  expect(response.status()).toBe(200);
+  expect(await response.text()).toContain("<title>H.R. 1, 119th Congress");
+});
 
 const seededPaths = [
   "hr/1",
