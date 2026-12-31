@@ -173,9 +173,9 @@ async function addMembers() {
 test("the members list shows one state of the database", async () => {
   await addMembers();
   const list = { congress: 119 };
-  const expected = await membersListPage(db, list);
+  const expected = await membersListPage(db, list, before);
   const changes = commitAfterEachRead(ingestMembers);
-  const page = await membersListPage(db, list);
+  const page = await membersListPage(db, list, before);
   // Terms with their members, parties, the dates of every member, and the update time.
   expect(changes()).toBe(4);
   expect(page).toEqual(expected);

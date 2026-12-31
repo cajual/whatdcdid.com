@@ -5,6 +5,7 @@ import ActionText from "./ActionText.astro";
 import BillsListing from "./BillsListing.astro";
 import CongressSwitch from "./CongressSwitch.astro";
 import LastUpdated from "./LastUpdated.astro";
+import MemberDetailNote from "./MemberDetailNote.astro";
 import MemberName from "./MemberName.astro";
 import MemberProfile from "./MemberProfile.astro";
 import MembersListing from "./MembersListing.astro";
@@ -650,3 +651,36 @@ test("party entries from one year are not put in an order", async () => {
   );
   expect(textOf(settled)).not.toContain(sameYear);
 });
+
+test.each([
+  ["named", [], ""],
+  ["named", ["current", "current"], ""],
+  [
+    "named",
+    ["current", "update-waiting"],
+    "The details of 1 member named here are from the last full load, because an update is waiting.",
+  ],
+  [
+    "counted",
+    ["update-waiting", "update-waiting"],
+    "The details of 2 members counted here are from their last full load, because updates are waiting.",
+  ],
+  [
+    "named",
+    ["not-loaded"],
+    "This site has not yet loaded the details of 1 member named here.",
+  ],
+  [
+    "counted",
+    ["not-loaded", "update-waiting", "not-loaded"],
+    "This site has not yet loaded the details of 2 members counted here. The details of 1 member counted here are from the last full load, because an update is waiting.",
+  ],
+])(
+  "members %s on a bill's page with the details %j",
+  async (how, states, expected) => {
+    const members = states.map((detailState) => ({ detailState }));
+    expect(textOf(await render(MemberDetailNote, { how, members }))).toBe(
+      expected,
+    );
+  },
+);

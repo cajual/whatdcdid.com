@@ -551,14 +551,20 @@ export const hres9005Detail: BillDetail = {
   sourceUrl:
     "https://www.congress.gov/bill/119th-congress/house-resolution/9005",
   actionCount: 1,
-  cosponsorCount: 1,
+  cosponsorCount: 2,
   summaryCount: 1,
 };
 
-/** Its one cosponsor was only listed, so nothing but the name is known. */
+/** One cosponsor was only listed, so nothing but the name is known. The other has an update waiting. */
 export const hres9005Cosponsors: BillCosponsorItem[] = [
   {
     bioguideId: "X009005",
+    sponsorshipDate: "2025-03-14",
+    isOriginalCosponsor: true,
+    withdrawnDate: null,
+  },
+  {
+    bioguideId: "X009003",
     sponsorshipDate: "2025-03-14",
     isOriginalCosponsor: true,
     withdrawnDate: null,

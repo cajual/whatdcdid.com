@@ -21,6 +21,7 @@ const list = { congress, ...parseMembersParams(searchParams) };
 const { members, byChamber, loading, updated } = await membersListPage(
   db,
   list,
+  time,
 );
 
 const congressName = `${ordinal(congress)} Congress`;

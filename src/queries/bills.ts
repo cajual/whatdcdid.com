@@ -13,7 +13,7 @@ import {
 } from "../db/schema";
 import { lastUpdated } from "../ingest/freshness";
 import type { DisplayStage } from "../lib/stages";
-import { type MemberAsOf, membersAsOf } from "./as-of";
+import { type BillMember, membersAsOf } from "./as-of";
 import {
   type BillRow,
   displayStageSql,
@@ -35,7 +35,7 @@ export interface BillPage extends BillRow {
   laws: { type: string; number: string }[];
   /** Null until the detail is fetched. */
   sourceUrl: string | null;
-  sponsor: MemberAsOf | null;
+  sponsor: BillMember | null;
   /** Newest first. */
   actions: {
     actionDate: string;
@@ -44,7 +44,7 @@ export interface BillPage extends BillRow {
     sourceSystemName: string | null;
   }[];
   /** Includes those who withdrew, who are not cosponsors now. */
-  cosponsors: (MemberAsOf & {
+  cosponsors: (BillMember & {
     sponsorshipDate: string;
     withdrawnDate: string | null;
   })[];
@@ -134,7 +134,7 @@ async function readBill(db: Db, key: BillKey): Promise<BillPage | null> {
     bill.congress,
     bill.originChamber,
   );
-  const person = (bioguideId: string): MemberAsOf => {
+  const person = (bioguideId: string): BillMember => {
     const found = people.get(bioguideId);
     // A foreign key says that the member is stored.
     if (!found) throw new Error(`no member ${bioguideId}`);

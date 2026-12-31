@@ -104,9 +104,19 @@ export function membersLeftOutSentences(
   return sentences;
 }
 
+/** How many members on a bill's page have only what the member list gives, or null when none. */
+export function membersNotLoadedSentence(
+  how: "counted" | "named",
+  count: number,
+): string | null {
+  return count === 0
+    ? null
+    : `This site has not yet loaded the details of ${members(count)} ${how} here.`;
+}
+
 /** How many of the members shown may be out of date, or null when none is. */
 export function memberUpdatesSentence(
-  how: "counted" | "listed",
+  how: "counted" | "listed" | "named",
   count: number,
 ): string | null {
   if (count === 0) return null;

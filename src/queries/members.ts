@@ -8,6 +8,7 @@ import {
   inArray,
   isNull,
 } from "drizzle-orm";
+import { congressEnded, congressStarted } from "../congress/congresses";
 import {
   type MemberDetailState,
   memberDetailState,
@@ -155,7 +156,10 @@ export async function listMembers(
 export interface MembersLeftOut {
   /** Their detail was never loaded, so nothing says which Congress or chamber they are in. */
   notLoaded: number;
-  /** Their detail was loaded without such a term, and an update that may add one is waiting. */
+  /**
+   * Their detail was loaded without such a term, and an update that may add one is waiting.
+   * Always 0 unless the Congress is in session, because no other one gains members.
+   */
   updatesWithoutTerm: number;
 }
 
@@ -163,6 +167,7 @@ export interface MembersLeftOut {
 export function membersListPage(
   db: Db,
   { congress, ...filter }: { congress: number } & ListFilter,
+  now: Date,
 ): Promise<{
   members: MemberRow[];
   /** Everyone with a term in each chamber, whatever the filters. */
@@ -170,6 +175,8 @@ export function membersListPage(
   loading: MembersLeftOut;
   updated: Date | null;
 }> {
+  const inSession =
+    congressStarted(congress, now) && !congressEnded(congress, now);
   return inSnapshot(db, async (snapshot) => {
     const [everyone, dates, updated] = await Promise.all([
       readCongress(snapshot, congress),
@@ -198,7 +205,7 @@ export function membersListPage(
       },
       loading: {
         notLoaded: count("not-loaded"),
-        updatesWithoutTerm: count("update-waiting"),
+        updatesWithoutTerm: inSession ? count("update-waiting") : 0,
       },
       updated,
     };

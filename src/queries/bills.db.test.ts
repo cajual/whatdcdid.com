@@ -123,6 +123,7 @@ describe("getBill", () => {
       pending: false,
       sponsor: {
         bioguideId: "S1",
+        detailState: "current",
         name: "Pat S1",
         party: { letter: "R", name: "Republican" },
         title: "Representative",
@@ -153,6 +154,7 @@ describe("getBill", () => {
       cosponsors: [
         {
           bioguideId: "C2",
+          detailState: "current",
           name: "Pat C2",
           party: { letter: "R", name: "Republican" },
           title: "Representative",
@@ -164,6 +166,7 @@ describe("getBill", () => {
         },
         {
           bioguideId: "C1",
+          detailState: "current",
           name: "Pat C1",
           party: { letter: "D", name: "Democrat" },
           title: "Representative",
@@ -283,6 +286,7 @@ describe("getBill", () => {
 
   test("a sponsor whose detail is not stored has only a name", async () => {
     await addMember(db, "S1", {
+      detailSyncedUpdateDate: null,
       invertedOrderName: "Doe, Pat",
       firstName: null,
       lastName: null,
@@ -292,12 +296,36 @@ describe("getBill", () => {
     await addBill(db, "hr", 1, { sponsorBioguideId: "S1" });
     expect((await getBill(db, hr1))?.sponsor).toEqual({
       bioguideId: "S1",
+      detailState: "not-loaded",
       name: "Doe, Pat",
       party: null,
       title: null,
       chamber: null,
       stateCode: null,
       seat: null,
+    });
+  });
+
+  test("the sponsor and each cosponsor say whether an update is waiting", async () => {
+    const newer = { listUpdateDate: "2026-12-09T00:00:00Z" };
+    await addMember(db, "S1", newer);
+    await addMember(db, "C1");
+    const billId = await addBill(db, "hr", 1, { sponsorBioguideId: "S1" });
+    await db.insert(billCosponsors).values(
+      ["C1", "S1"].map((bioguideId, position) => ({
+        billId,
+        position,
+        bioguideId,
+        sponsorshipDate: "2025-01-03",
+        isOriginalCosponsor: true,
+      })),
+    );
+    expect(await getBill(db, hr1)).toMatchObject({
+      sponsor: { detailState: "update-waiting" },
+      cosponsors: [
+        { detailState: "current" },
+        { detailState: "update-waiting" },
+      ],
     });
   });
 

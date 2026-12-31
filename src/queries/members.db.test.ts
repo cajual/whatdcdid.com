@@ -319,10 +319,36 @@ test("a member not known to be current is neither serving nor gone", async () =>
   ]);
 });
 
+const inThe119th = new Date("2027-01-03T16:59:59Z");
+const inThe120th = new Date("2027-01-03T17:00:00Z");
+
 describe("membersListPage", () => {
+  test("an update can add a term only in the Congress in session", async () => {
+    await addMember(db, "M1", { terms: [{ chamber: "house" }], ...newer });
+    await addMember(db, "M2", {
+      terms: [{ chamber: "house", congress: 120, startYear: 2027 }],
+      ...newer,
+    });
+    const updatesWithoutTerm = async (congress: number, now: Date) =>
+      (await membersListPage(db, { congress }, now)).loading.updatesWithoutTerm;
+    expect(await updatesWithoutTerm(119, inThe119th)).toBe(1);
+    expect(await updatesWithoutTerm(120, inThe119th)).toBe(0);
+    // The 119th has ended, so nobody new to the 120th can be missing from it.
+    expect(await updatesWithoutTerm(119, inThe120th)).toBe(0);
+    expect(await updatesWithoutTerm(120, inThe120th)).toBe(1);
+  });
+
+  test("a member never loaded is counted for every Congress", async () => {
+    await addMember(db, "M1", neverLoaded);
+    for (const congress of [119, 120]) {
+      const { loading } = await membersListPage(db, { congress }, inThe120th);
+      expect(loading).toEqual({ notLoaded: 1, updatesWithoutTerm: 0 });
+    }
+  });
+
   test("nothing is waiting when every detail is loaded", async () => {
     await addMember(db, "M1", { terms: [{ chamber: "house" }] });
-    const page = await membersListPage(db, { congress: 119 });
+    const page = await membersListPage(db, { congress: 119 }, inThe119th);
     expect(page.loading).toEqual({ notLoaded: 0, updatesWithoutTerm: 0 });
     expect(page.members).toMatchObject([{ updateWaiting: false }]);
   });
@@ -336,7 +362,11 @@ describe("membersListPage", () => {
       ...neverLoaded,
       detailFailedAt: new Date("2026-12-01T00:00:00Z"),
     });
-    const now = await membersListPage(db, { congress: 119, state: "TX" });
+    const now = await membersListPage(
+      db,
+      { congress: 119, state: "TX" },
+      inThe119th,
+    );
     expect(now.loading).toEqual({ notLoaded: 2, updatesWithoutTerm: 0 });
     expect(now.members).toEqual([]);
     expect(now.byChamber).toMatchObject({
@@ -344,7 +374,9 @@ describe("membersListPage", () => {
       senate: [{ bioguideId: "M2", updateWaiting: true }],
     });
     // In a new Congress, a member who returned has no term in it until the update is loaded.
-    expect(await membersListPage(db, { congress: 120 })).toMatchObject({
+    expect(
+      await membersListPage(db, { congress: 120 }, inThe120th),
+    ).toMatchObject({
       members: [],
       loading: { notLoaded: 2, updatesWithoutTerm: 1 },
     });
@@ -369,7 +401,7 @@ describe("membersListPage", () => {
       { chamber: "" as never },
     ]) {
       const list = { congress: 119, ...filter };
-      const page = await membersListPage(db, list);
+      const page = await membersListPage(db, list, inThe119th);
       expect(page.members).toEqual(await listMembers(db, list));
       expect(page.byChamber).toEqual({
         house: await listMembers(db, { congress: 119, chamber: "house" }),
@@ -377,7 +409,8 @@ describe("membersListPage", () => {
       });
     }
     expect(
-      (await membersListPage(db, { congress: 2_147_483_648 })).members,
+      (await membersListPage(db, { congress: 2_147_483_648 }, inThe119th))
+        .members,
     ).toEqual([]);
   });
 });

@@ -347,6 +347,27 @@ test("a summary the page cannot show faithfully is named and linked instead", as
   await expect(page.getByRole("main")).not.toContainText("Fiscal year");
 });
 
+test("a bill's page says which members named on it may be out of date", async ({
+  page,
+}) => {
+  await page.goto("/bills/119/hres/9005");
+  // "Listed, Test" was never loaded, and Test Senator has an update waiting.
+  const notes = (how: string) => [
+    `This site has not yet loaded the details of 1 member ${how} here.`,
+    `The details of 1 member ${how} here are from the last full load, because an update is waiting.`,
+  ];
+  const cosponsors = section(page, "Cosponsors");
+  await expect(cosponsors.locator("p.member-note")).toHaveText([
+    ...notes("named"),
+    ...notes("counted"),
+  ]);
+  // The sponsor's details are current.
+  await expect(section(page, "Sponsor").locator(".member-note")).toHaveCount(0);
+
+  await page.goto("/bills/119/hr/139");
+  await expect(page.locator(".member-note")).toHaveCount(0);
+});
+
 test("a summary without text gets no section", async ({ page }) => {
   await page.goto("/bills/119/hres/9001");
   await expect(section(page, "History")).toBeVisible();

@@ -1,0 +1,33 @@
+---
+import type { MemberDetailState } from "../congress/member-detail";
+import {
+  membersNotLoadedSentence,
+  memberUpdatesSentence,
+} from "../lib/members";
+
+// For a bill's page, where the members are named or counted by party. Renders nothing when
+// all their details are current.
+
+type Props = {
+  how: "named" | "counted";
+  members: { detailState: MemberDetailState }[];
+};
+
+const { how, members } = Astro.props;
+const count = (state: MemberDetailState) =>
+  members.filter(({ detailState }) => detailState === state).length;
+const sentences = [
+  membersNotLoadedSentence(how, count("not-loaded")),
+  memberUpdatesSentence(how, count("update-waiting")),
+].filter((sentence) => sentence !== null);
+---
+
+{sentences.map((sentence) => <p class="member-note">{sentence}</p>)}
+
+<style>
+  .member-note {
+    margin-bottom: var(--space-2);
+    color: var(--muted);
+    font: var(--text-sm) / 1.5 var(--font-sans);
+  }
+</style>

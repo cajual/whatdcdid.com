@@ -1,5 +1,9 @@
 import { asc, inArray } from "drizzle-orm";
 import { congressStartYear } from "../congress/congresses";
+import {
+  type MemberDetailState,
+  memberDetailState,
+} from "../congress/member-detail";
 import type { Db } from "../db/client";
 import {
   type Chamber,
@@ -32,6 +36,9 @@ export type MemberAsOf = {
   name: string;
   party: Party | null;
 } & (Office | { [Field in keyof Office]: null });
+
+/** A member on a bill's page, with whether their stored details are up to date. */
+export type BillMember = MemberAsOf & { detailState: MemberDetailState };
 
 /**
  * Oldest first. Of two that start in one year, the one that ended first comes first, and an
@@ -143,7 +150,7 @@ export async function membersAsOf(
   bioguideIds: string[],
   congress: number,
   chamber: Chamber,
-): Promise<Map<string, MemberAsOf>> {
+): Promise<Map<string, BillMember>> {
   if (bioguideIds.length === 0) return new Map();
   const [people, terms, parties] = await Promise.all([
     db.select().from(members).where(inArray(members.bioguideId, bioguideIds)),
@@ -169,7 +176,13 @@ export async function membersAsOf(
       const inChamber = during.filter((term) => term.chamber === chamber);
       const term = latestTerm(inChamber.length > 0 ? inChamber : during);
       const party = partyDuring(partiesById.get(bioguideId) ?? [], congress);
-      return [bioguideId, describeMember(member, term, party)];
+      return [
+        bioguideId,
+        {
+          ...describeMember(member, term, party),
+          detailState: memberDetailState(member),
+        },
+      ];
     }),
   );
 }

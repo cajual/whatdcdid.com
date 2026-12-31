@@ -251,3 +251,7 @@ Each of the members' pages now makes one call that reads everything in one snaps
 ## [2026-12-31] fix | Members who are missing from the list or out of date
 
 The members list showed the members loaded so far as if they were the whole chamber. It now says how many are not loaded and how many have an update waiting, and a member's own page says the same about that member. The members pages' wiki page explains when this happens and gives the number of queries.
+
+## [2026-12-31] fix | Waiting updates to members, in ended Congresses and on bills
+
+An update waiting for a member of a new Congress no longer makes the list of an ended one look incomplete. The bill page now says when a sponsor or cosponsor has an update waiting or was never loaded.
