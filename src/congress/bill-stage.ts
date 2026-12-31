@@ -40,6 +40,7 @@ type BillEvent =
   | { kind: "versions"; versions: Versions }
   | { kind: "report-filed" }
   | { kind: "conference-report"; chamber: Chamber }
+  | { kind: "conference-report-undone"; chamber: Chamber }
   | {
       kind: "president";
       stage: "to-president" | "law" | "vetoed" | "pocket-vetoed";
@@ -112,7 +113,7 @@ function versionsAfterReply(text: string): BillEvent | null {
   // A motion that failed changes nothing, and neither does a motion about how a conference
   // is run. "Close portions" is from H.R. 6395 of the 116th and H.R. 2670 of the 118th.
   if (
-    /^On motion [^.(]*\bFailed by\b|^On motion (that the House instruct conferees|to close portions of the conference) /.test(
+    /^On motion .*\bFailed by\b|^On motion (that the House instruct conferees|to close portions of the conference) /.test(
       reply,
     )
   ) {
@@ -219,14 +220,15 @@ function readSenate(text: string): BillEvent | null {
   if (/^Senate vitiated previous passage\b/.test(text)) {
     return { kind: "passage-undone", chamber: "senate" };
   }
-  // From S. 3084 of the 116th, where the action was accepting the House's version, and
-  // H.R. 889 of the 109th.
-  if (
-    /^Senate vitiated previous (actions?|adoption of the conference report)\b/.test(
-      text,
-    )
-  ) {
+  // From S. 3084 of the 116th, where the action was accepting the House's version.
+  if (/^Senate vitiated previous actions?\b/.test(text)) {
     return { kind: "versions", versions: "unknown" };
+  }
+  // From H.R. 889 of the 109th.
+  if (
+    /^Senate vitiated previous adoption of the conference report\b/.test(text)
+  ) {
+    return { kind: "conference-report-undone", chamber: "senate" };
   }
   if (
     /^Message on House action received in Senate and at desk: House amendments? to Senate bill\b/.test(
@@ -382,6 +384,10 @@ export function deriveStage(input: StageInput): BillStage | null {
       case "conference-report":
         conferenceIn.add(event.chamber);
         if (conferenceIn.size === 2) versions = "same";
+        break;
+      case "conference-report-undone":
+        conferenceIn.delete(event.chamber);
+        versions = "unknown";
         break;
       case "president":
         withPresident = event.stage;

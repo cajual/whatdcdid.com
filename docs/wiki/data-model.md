@@ -84,7 +84,8 @@ The rules match only wording we have seen in recorded actions. When the two cham
 **Actions taken back.** Each of these cancels what it names:
 
 - "Senate vitiated previous passage" cancels the Senate's passage.
-- "Senate vitiated previous action", or "previous adoption of the conference report", makes it unknown whether the two texts are the same, because the first does not say which action it means. The one that mattered (S. 3084 of the 116th) took back the Senate's acceptance of the House's version.
+- "Senate vitiated previous action" makes it unknown whether the two texts are the same, because it does not say which action it means. The one that mattered (S. 3084 of the 116th) took back the Senate's acceptance of the House's version.
+- "Senate vitiated previous adoption of the conference report" cancels the Senate's agreement to the report and leaves the House's standing. The stage is null until the Senate agrees again, as it did a day later for H.R. 889 of the 109th.
 - "VITIATION OF EARLIER PROCEEDINGS", when the House vacates a bill's passage, cancels the House's passage. We have one example, H.J.Res. 28 of the 116th. "Proceedings on H.R. 397 are considered vacated" is different and cancels nothing: it withdraws a demand for a recorded vote on a bill the House passes the same day.
 - An agreed motion to reconsider a failed vote cancels the failure, so the bill goes back to where it was before that vote: `passed-house` for H.R. 5371 of the 119th, and null for S. 2882, which no chamber had passed. A motion that was only made or entered, or that was tabled, changes nothing. The Senate's record names the vote. The House's does not, so there the motion counts only while a failed vote on the bill stands.
 

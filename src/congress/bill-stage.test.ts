@@ -410,6 +410,12 @@ describe("whether both chambers passed the same text", () => {
       "passed-both",
     ],
     [
+      "119 H.R. 7147, with the result changed to a failure",
+      "Resolving differences -- House actions: On motion that the House suspend the rules and recede from the House amendment to the Senate amendment to H.R. 7147, and concur in the Senate amendment Failed by the Yeas and Nays: (2/3 required): 216 - 208 (Roll no. 373).",
+      "19500",
+      "chambers-disagree",
+    ],
+    [
       "119 H.R. 1520",
       "Resolving differences -- Senate actions: Senate agreed to the House amendment to the Senate amendment to H.R. 1520 by Yea-Nay Vote. 82 - 14. Record Vote Number: 305.",
       "20500",
@@ -603,6 +609,10 @@ describe("whether both chambers passed the same text", () => {
         "Senate vitiated previous adoption of the conference report.",
       );
       expect(stage("hr", [undone, senateAgrees, ...houseAgreed])).toBeNull();
+      // The House's agreement stands, so the Senate agreeing again settles it.
+      expect(
+        stage("hr", [senateAgrees, undone, senateAgrees, ...houseAgreed]),
+      ).toBe("passed-both");
     });
   });
 });
