@@ -163,7 +163,7 @@ const partyCounts = [...parties].map(([party, { length }]) => ({
                 {cosponsors.length} {cosponsors.length === 1 ? "cosponsor" : "cosponsors"}
               </p>
               <PartySplit counts={partyCounts} />
-              <MemberDetailNote how="counted" members={cosponsors} />
+              <MemberDetailNote how="counted" members={cosponsors} unlessSameAs={bill.cosponsors} />
               {withdrawn > 0 && (
                 <p class="note">
                   {withdrawn === 1

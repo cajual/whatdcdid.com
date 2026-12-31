@@ -352,15 +352,12 @@ test("a bill's page says which members named on it may be out of date", async ({
 }) => {
   await page.goto("/bills/119/hres/9005");
   // "Listed, Test" was never loaded, and Test Senator has an update waiting.
-  const notes = (how: string) => [
-    `This site has not yet loaded the details of 1 member ${how} here.`,
-    `The details of 1 member ${how} here are from the last full load, because an update is waiting.`,
-  ];
   const cosponsors = section(page, "Cosponsors");
   await expect(cosponsors.locator("p.member-note")).toHaveText([
-    ...notes("named"),
-    ...notes("counted"),
+    "This site has not yet loaded the details of 1 member named here.",
+    "The details of 1 member named here are from the last full load, because an update is waiting.",
   ]);
+  // Nobody withdrew, so the party split has no note of its own.
   // The sponsor's details are current.
   await expect(section(page, "Sponsor").locator(".member-note")).toHaveCount(0);
 

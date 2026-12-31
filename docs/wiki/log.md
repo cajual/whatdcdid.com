@@ -255,3 +255,7 @@ The members list showed the members loaded so far as if they were the whole cham
 ## [2026-12-31] fix | Waiting updates to members, in ended Congresses and on bills
 
 An update waiting for a member of a new Congress no longer makes the list of an ended one look incomplete. The bill page now says when a sponsor or cosponsor has an update waiting or was never loaded.
+
+## [2026-12-31] fix | One note about cosponsors' details unless the numbers differ
+
+The bill page repeated the note about members whose details are waiting under the party split. It now does so only when a member who withdrew makes the numbers differ.

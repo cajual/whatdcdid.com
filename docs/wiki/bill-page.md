@@ -32,7 +32,7 @@
 
 **Names of members**, of the sponsor and of every cosponsor, link to [their pages](members-pages.md).
 
-**Members whose details are not current.** A sponsor or cosponsor can have an update waiting, or be known only from the member list. `billPage` gives the state of each, by the rule the [members pages](members-pages.md) use. A sentence under Sponsor or Cosponsors says how many of the members named there this applies to, and another under the party split covers those it counts. The two can differ, because a member who withdrew is named but not counted.
+**Members whose details are not current.** A sponsor or cosponsor can have an update waiting, or be known only from the member list. `billPage` gives the state of each, by the rule the [members pages](members-pages.md) use. A sentence under Sponsor or Cosponsors says how many of the members named there this applies to. A member who withdrew is named but not counted, so the party split can have different numbers. Only then does it get a sentence of its own.
 
 **Members who withdrew** are in the list of names, marked with the date, but not in the count or the split.
 

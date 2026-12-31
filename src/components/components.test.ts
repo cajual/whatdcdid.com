@@ -684,3 +684,55 @@ test.each([
     );
   },
 );
+
+const notLoadedNote = (how: string, count: string) =>
+  `This site has not yet loaded the details of ${count} ${how} here.`;
+const waitingNote = (how: string) =>
+  `The details of 1 member ${how} here are from the last full load, because an update is waiting.`;
+
+test.each([
+  ["none is waiting", ["current"], ["current"], "", ""],
+  [
+    "both numbers are the same",
+    ["not-loaded", "update-waiting", "current"],
+    ["not-loaded", "update-waiting"],
+    `${notLoadedNote("named", "1 member")} ${waitingNote("named")}`,
+    "",
+  ],
+  [
+    "only the number not loaded differs",
+    ["not-loaded", "not-loaded", "update-waiting"],
+    ["not-loaded", "update-waiting"],
+    `${notLoadedNote("named", "2 members")} ${waitingNote("named")}`,
+    `${notLoadedNote("counted", "1 member")} ${waitingNote("counted")}`,
+  ],
+  [
+    "only the number with an update waiting differs",
+    ["not-loaded", "update-waiting"],
+    ["not-loaded"],
+    `${notLoadedNote("named", "1 member")} ${waitingNote("named")}`,
+    notLoadedNote("counted", "1 member"),
+  ],
+  [
+    "only a member who withdrew is waiting",
+    ["update-waiting", "current"],
+    ["current"],
+    waitingNote("named"),
+    "",
+  ],
+])(
+  "the note under the party split when %s",
+  async (_, named, counted, above, below) => {
+    const withState = (detailState: string) => ({ detailState });
+    const members = named.map(withState);
+    expect(
+      textOf(await render(MemberDetailNote, { how: "named", members })),
+    ).toBe(above);
+    const under = await render(MemberDetailNote, {
+      how: "counted",
+      members: counted.map(withState),
+      unlessSameAs: members,
+    });
+    expect(textOf(under)).toBe(below);
+  },
+);
