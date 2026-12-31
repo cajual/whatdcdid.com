@@ -1,6 +1,6 @@
 # Words and figures on pages
 
-The text the site writes about a bill or a member comes from pure functions, so a page only lays it out. `src/lib/format.ts` has the names, addresses, dates, titles, and seats. `src/lib/stages.ts` has the stage labels, the steps of the stage tracker, and the one sentence about what happened to a bill.
+The text the site writes about a bill or a member comes from pure functions, so a page only lays it out. `src/lib/format.ts` has the names, addresses, dates, titles, and seats. `src/lib/stages.ts` has the stage labels, the steps of the stage tracker, and the one sentence about what happened to a bill. `src/lib/votes.ts` has the words for votes, which [their own page](votes-pages.md#words) covers.
 
 ## What a page calls a stage
 

@@ -1,6 +1,6 @@
 # Roll-call votes
 
-The `votes` source stores roll-call votes with how each member voted. It loads the House's votes from the Congress.gov API, and the Senate's from the Senate's own XML files, because the API has none. No page shows votes yet.
+The `votes` source stores roll-call votes with how each member voted. It loads the House's votes from the Congress.gov API, and the Senate's from the Senate's own XML files, because the API has none. [The votes pages](votes-pages.md) show them.
 
 The two halves of a run share the order of fetching, the handling of failures, and the storing. The sections up to [Fixtures](#fixtures) describe the House's half and what both have in common, and [The Senate's files](#the-senates-files) and the sections after it say what is different for the Senate.
 

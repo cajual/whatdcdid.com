@@ -5,6 +5,7 @@ import { addBill, addMember, democrat, listedOnly } from "../../test/db/rows";
 import { createDb } from "../db/client";
 import { ingestRuns } from "../db/schema";
 import { lastUpdated } from "../ingest/freshness";
+import { storeVote } from "../ingest/sources/votes";
 import {
   billPage,
   billsListPage,
@@ -16,6 +17,7 @@ import {
 import { homePage } from "./home";
 import { memberPage, membersListPage } from "./members";
 import { searchPage } from "./search";
+import { votePage, votesListPage } from "./votes";
 
 // An ingest can commit between any two reads of one page. These tests commit a change after
 // every read, and the page still has to show one state of the database.
@@ -28,7 +30,7 @@ const after = new Date("2026-12-02T00:00:00Z");
 
 async function finishRuns(finishedAt: Date) {
   await db.insert(ingestRuns).values(
-    ["members", "bills"].map((source) => ({
+    ["members", "bills", "votes"].map((source) => ({
       source,
       status: "succeeded" as const,
       startedAt: finishedAt,
@@ -38,7 +40,7 @@ async function finishRuns(finishedAt: Date) {
 }
 
 beforeEach(async () => {
-  await db.execute("truncate table members, bills, ingest_runs cascade");
+  await db.execute("truncate table votes, members, bills, ingest_runs cascade");
   await addBill(db, "hr", 1);
   await addBill(db, "hr", 2, { needsDetail: true });
   await addBill(db, "hr", 3, listedOnly);
@@ -293,4 +295,80 @@ test("so do the members a search finds", async () => {
   expect(page).toEqual(expected);
   expect(page.memberTotal).toBe(2);
   expect(page.members.map(({ serving }) => serving)).toEqual([true, true]);
+});
+
+const voteKey = { congress: 119, chamber: "house", session: 2 } as const;
+
+/** A vote of M1 on H.R. 1, who changes what they cast each time the vote is stored again. */
+const addVote = (number: number, cast: "yea" | "nay") =>
+  db.transaction((tx) =>
+    storeVote(tx, {
+      ...voteKey,
+      number,
+      votedOn: "2026-11-30",
+      votedAt: null,
+      question: "On Passage",
+      voteType: null,
+      requirement: null,
+      resultText: cast === "yea" ? "Passed" : "Failed",
+      bill: { congress: 119, type: "hr", number: 1 },
+      amendment: null,
+      subject: null,
+      tieBreaker: null,
+      sourceUrl: "https://clerk.house.gov/evs/2026/roll001.xml",
+      listStamp: "x",
+      positions: [
+        {
+          bioguideId: "M1",
+          name: "Pat M1",
+          party: "D",
+          state: "OK",
+          cast,
+          castText: cast === "yea" ? "Yea" : "Nay",
+        },
+      ],
+    }),
+  );
+
+/** The stored vote is corrected, a new one comes in, and M1 and every bill get new names. */
+async function ingestVotes() {
+  await ingest();
+  await db.execute(sql`update members set direct_order_name = 'New name'`);
+  await addVote(1, "nay");
+  const [{ next } = { next: 0 }] = await db.execute<{ next: number }>(
+    sql`select max(number) + 1 as next from votes`,
+  );
+  await addVote(next, "nay");
+}
+
+test("the list of votes shows one state of the database", async () => {
+  await addMembers();
+  await addVote(1, "yea");
+  const list = { congress: 119, member: "M1", page: 1 };
+  const expected = await votesListPage(db, list, before);
+  const changes = commitAfterEachRead(ingestVotes);
+  const page = await votesListPage(db, list, before);
+  expect(changes()).toBeGreaterThan(2);
+  expect(page).toEqual(expected);
+  expect(page).toMatchObject({
+    votes: { total: 1, items: [{ outcome: "passed", yeas: 1 }] },
+    memberName: "Pat M1",
+    updated: before,
+  });
+});
+
+test("the page of a vote shows one state of the database", async () => {
+  await addMembers();
+  await addVote(1, "yea");
+  const key = { ...voteKey, number: 1 };
+  const expected = await votePage(db, key);
+  const changes = commitAfterEachRead(ingestVotes);
+  const page = await votePage(db, key);
+  expect(changes()).toBeGreaterThan(1);
+  expect(page).toEqual(expected);
+  expect(page).toMatchObject({
+    vote: { outcome: "passed", yeas: 1 },
+    members: [{ name: "Pat M1", cast: "yea" }],
+    updated: before,
+  });
 });

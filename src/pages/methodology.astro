@@ -1,11 +1,17 @@
 ---
 import Sources from "../components/Sources.astro";
 import { congressStartYear, coveredCongresses } from "../congress/congresses";
-import { type BillStage, billStages } from "../db/schema";
+import { type BillStage, billStages, voteKinds } from "../db/schema";
 import Base from "../layouts/Base.astro";
 import { ordinal } from "../lib/format";
 import { SITE_NAME } from "../lib/site";
 import { stageLabel } from "../lib/stages";
+import {
+  castLabels,
+  outcomeLabels,
+  voteKindLabels,
+  voteKindSentences,
+} from "../lib/votes";
 
 // What this page may say, and what to change with it, is in docs/wiki/methodology-page.md.
 
@@ -54,7 +60,7 @@ const stageMeanings: Record<BillStage, string> = {
 >
   <h1>Methodology</h1>
   <p>
-    {SITE_NAME} copies the public record of bills and members from Congress.gov. From that record it works out a few things of its own, such as the stage a bill has reached and the numbers on each page. This page says where everything comes from and how it is worked out. On this page, “bill” means a bill or a resolution of any type.
+    {SITE_NAME} copies the public record of bills, members, and votes from Congress.gov and from the Senate. From that record it works out a few things of its own, such as the stage a bill has reached and the numbers on each page. This page says where everything comes from and how it is worked out. On this page, “bill” means a bill or a resolution of any type.
   </p>
 
   <section id="data">
@@ -62,6 +68,9 @@ const stageMeanings: Record<BillStage, string> = {
     <div>
       <p>
         The facts about bills and members come from the Congress.gov API, the service through which the Library of Congress offers the data behind Congress.gov to other sites. They include titles, actions, sponsors, cosponsors, summaries, and each member's terms and party.
+      </p>
+      <p>
+        Roll-call votes come from two places. Those of the House are in the Congress.gov API, and those of the Senate are in files that the Senate publishes on its own site.
       </p>
       <p>
         Each bill's page links to the bill on Congress.gov. Each member's page links to the member's entry in the Biographical Directory of the United States Congress. The site only links to the directory and takes no data from it.
@@ -73,10 +82,13 @@ const stageMeanings: Record<BillStage, string> = {
     <h2>How often it is updated</h2>
     <div>
       <p>
-        The site is set to ask Congress.gov for changes every 30 minutes. A check can fail, for example because Congress.gov does not answer, and one is skipped if the check before it is still running. The pages then keep showing what was loaded before.
+        The site is set to ask Congress.gov and the Senate for changes every 30 minutes. A check can fail, for example because Congress.gov does not answer, and one is skipped if the check before it is still running. The pages then keep showing what was loaded before.
       </p>
       <p>
-        The foot of a page that shows bills or members says when that data was last updated, which is when the last successful check finished. A check also counts as successful if it stopped before it had loaded every detail, so some bills can still be waiting after it. Bills and members are checked separately, so a page that uses both shows the older of the two times.
+        The foot of a page that shows bills, members, or votes says when that data was last updated, which is when the last successful check finished. A check also counts as successful if it stopped before it had loaded every detail, so some bills can still be waiting after it. Bills, members, and votes are checked separately, so a page that uses more than one shows the oldest of the times.
+      </p>
+      <p>
+        The House's votes can load in a check in which the Senate's do not. If the last check stopped before it had all of the Senate's votes, a page that shows them says when a check last finished without a stop, or that they may be behind.
       </p>
     </div>
   </section>
@@ -183,6 +195,40 @@ const stageMeanings: Record<BillStage, string> = {
     </div>
   </section>
 
+  <section id="votes">
+    <h2>Votes</h2>
+    <div>
+      <p>
+        A roll-call vote is one for which the record says how each member voted. The site shows every such vote it has loaded. Many decisions are made without one: in a voice vote the members call out together, and with unanimous consent nobody objects. No list of names exists for those, so they are not among the votes here. A bill's history can mention them.
+      </p>
+      <p>
+        The site puts each vote in one of nine kinds by fixed rules on the words of the question. A question that the rules do not cover is listed under “{voteKindLabels.other}”. The outcome comes from the words of the recorded result. The page of a vote shows that result as recorded.
+      </p>
+      <p>
+        “{castLabels.yea}” stands for Yea, Aye, or Guilty in the record, and “{castLabels.nay}” for Nay, No, or Not Guilty. “{castLabels.present}” means that the member was recorded as present without voting yes or no. “{castLabels["not-voting"]}” means that the record lists the member as not voting. It does not say why. In an election the members are listed under the name each of them gave.
+      </p>
+      <p>
+        The numbers are counted from the list of names, so they always match it. A vote of the vice president, who can break a tie in the Senate, is not among them and is shown separately. The party and the state are those in the record of the vote, so a member who changes party later keeps the old one here.
+      </p>
+      <p>
+        The Senate's files name each senator by an ID that only the Senate uses. The Senate also publishes a list that links the IDs of sitting senators to those that Congress.gov uses. A senator who has left is linked if exactly one member on this site served in the Senate for that state in that Congress and has the same last name and the same first name. Otherwise the name is shown without a link.
+      </p>
+      <h3>What each kind of vote means</h3>
+      <dl>
+        {voteKinds.map((kind) => (
+          <div>
+            <dt>{voteKindLabels[kind]}</dt>{" "}
+            <dd>
+              {voteKindSentences[kind] ?? "A question that the rules for the other kinds do not cover, such as whether to accept the other chamber's changes to a bill."}
+              {kind === "cloture" && " Some of these votes need 60 of the 100 senators, and others more than half of those voting. The page of each vote says which."}
+              {kind === "quorum" && ` The House records its result as “Passed”, and this site gives it no outcome.`}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  </section>
+
   <section id="members">
     <h2>A member's party, office, and seat</h2>
     <div>
@@ -243,6 +289,10 @@ const stageMeanings: Record<BillStage, string> = {
           <dd>The chart on the bills list covers the bills whose details are loaded. The longest bar fills the width, and the others are drawn to the same scale. A bar that would be too thin to see is drawn 2 pixels wide.</dd>
         </div>
         <div>
+          <dt>Votes</dt>{" "}
+          <dd>The list of votes counts the roll-call votes of one Congress that match the filters. The number beside each kind follows the other filters. A vote that is neither “{outcomeLabels.passed}” nor “{outcomeLabels.failed}”, such as an election, is counted only while no outcome is chosen.</dd>
+        </div>
+        <div>
           <dt>Members of a chamber</dt>{" "}
           <dd>The members list and the half circles on the home page use the same numbers. Each dot is one member, and its place is not the member's real seat. If the Congress has not ended, the people who hold a seat in the chamber now, according to Congress.gov. If it has ended, everyone who served in the chamber, which can be more people than it has seats. The number for the House includes the Delegates and the Resident Commissioner, who represent places that are not states. For a Congress that has not ended, the number leaves out a member whose current seat the records do not settle. The list of members also includes those who have left.</dd>
         </div>
@@ -273,10 +323,10 @@ const stageMeanings: Record<BillStage, string> = {
     <h2>How the site words things</h2>
     <div>
       <p>
-        The site's own sentences about what happened to a bill come from a fixed set. Which one appears depends on the bill's type and stage, and not on its sponsor or on any party. The sentences for the House and the Senate have the same wording. No list of bills or members is ordered by party.
+        The site's own sentences about what happened to a bill come from a fixed set. Which one appears depends on the bill's type and stage, and not on its sponsor or on any party. For a vote it depends on the kind of vote and its outcome. The sentences for the House and the Senate have the same wording. No list of bills or members is ordered by party.
       </p>
       <p>
-        Bills are listed by the date of their latest action, newest first. Those with the same date are in order of type and number, and those without an action come last. The Congress column on the home page is different: it lists laws by the day they became law and bills that one chamber passed by the day of the passage, each newest first, and one without a recorded day comes last. On a member's page, which covers every Congress on this site, the newer Congress comes before type and number. A bill's history is also newest first, and entries from the same day keep the order of Congress.gov. Cosponsors are in the order in which Congress.gov lists them. Members are listed by last name and then first name, and the terms and parties in a member's record by year, oldest first. The chart and the filter for stages follow the path of a bill, and the entries for bills without a stage come last. The bars and the dots for parties are in alphabetical order, with members whose party is not known last.
+        Bills are listed by the date of their latest action, newest first. Those with the same date are in order of type and number, and those without an action come last. The Congress column on the home page is different: it lists laws by the day they became law and bills that one chamber passed by the day of the passage, each newest first, and one without a recorded day comes last. On a member's page, which covers every Congress on this site, the newer Congress comes before type and number. A bill's history is also newest first, and entries from the same day keep the order of Congress.gov. Cosponsors are in the order in which Congress.gov lists them. Members are listed by last name and then first name, and the terms and parties in a member's record by year, oldest first. The chart and the filter for stages follow the path of a bill, and the entries for bills without a stage come last. The bars and the dots for parties are in alphabetical order, with members whose party is not known last. Votes are listed by day, newest first. On one day those of the House come first, and in each chamber the higher number comes first. The names in a vote are in groups by what each member cast, and by last name in each group.
       </p>
     </div>
   </section>
@@ -285,7 +335,7 @@ const stageMeanings: Record<BillStage, string> = {
     <h2>What the site does not have</h2>
     <div>
       <p>
-        The site has no pages for votes yet, so it does not show how each member voted. An action may give the result of a vote, because Congress.gov includes it in the text. The site also has no pages for committees or amendments, and it does not have the text of bills.
+        The site has no names for votes that were not taken by roll call, because the record has none. It has no votes taken in committees. The site also has no pages for committees or amendments, and it does not have the text of bills.
       </p>
       <p>
         Its bills and resolutions start with the {firstCongress}, and so do the terms on a member's page. A member's party history can start earlier, because it is shown as Congress.gov gives it. The site covers only Congress, so it does not include what the president, the courts, or federal agencies do, apart from the president's actions on bills.
@@ -310,6 +360,7 @@ const stageMeanings: Record<BillStage, string> = {
         label: "Biographical Directory of the United States Congress",
         href: "https://bioguide.congress.gov/",
       },
+      { label: "Senate.gov", href: "https://www.senate.gov/" },
     ]}
   />
 </Base>

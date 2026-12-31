@@ -1,0 +1,43 @@
+---
+import { partyClass, partyOfLetter } from "../lib/parties";
+
+type Props = {
+  /** The party's letter, as a vote's record gives it. */
+  letter: string;
+  /** For a mark with the party's name beside it. */
+  decorative?: boolean;
+};
+
+const { letter, decorative = false } = Astro.props;
+const party = partyOfLetter(letter);
+---
+
+{
+  decorative ? (
+    <span class:list={["mark", partyClass(party)]} aria-hidden="true">{letter}</span>
+  ) : (
+    <abbr class:list={["mark", partyClass(party)]} title={party}>{letter}</abbr>
+  )
+}
+
+<style>
+  .mark {
+    display: inline-block;
+    min-width: 1.5em;
+    padding-inline: 0.25em;
+    border-radius: 3px;
+    background: var(--ind);
+    color: var(--surface);
+    font: 700 0.8rem / 1.5 var(--sans);
+    text-align: center;
+    text-decoration: none;
+  }
+
+  .democrat {
+    background: var(--dem);
+  }
+
+  .republican {
+    background: var(--rep);
+  }
+</style>

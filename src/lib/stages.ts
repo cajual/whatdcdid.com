@@ -111,6 +111,11 @@ export function isConcurrent(type: BillType): boolean {
   return type === "hconres" || type === "sconres";
 }
 
+/** Whether a chamber agrees to a measure of this type and does not pass it. */
+export function isAgreedTo(type: BillType): boolean {
+  return isSimple(type) || isConcurrent(type);
+}
+
 export interface StageStep {
   label: string;
   state: "done" | "current" | "todo" | "ended";
@@ -206,7 +211,7 @@ export function whatHappened(
   const label = billLabel(type, bill.number);
   const chamber = `the ${chamberNames[chambersInOrder(type)[0]]}`;
   // The chambers pass a joint resolution, as they do a bill.
-  const passed = isSimple(type) || isConcurrent(type) ? "agreed to" : "passed";
+  const passed = isAgreedTo(type) ? "agreed to" : "passed";
 
   switch (stage) {
     case "introduced":

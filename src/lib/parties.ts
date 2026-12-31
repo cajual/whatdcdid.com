@@ -13,6 +13,23 @@ export function partiesInNameOrder(counts: PartyCount[]): PartyCount[] {
   });
 }
 
+const lettersToNames: Record<string, string> = {
+  D: "Democrat",
+  I: "Independent",
+  R: "Republican",
+};
+
+/** What a member with this letter in a vote's record is called. A letter we do not know stays. */
+export function partyOfLetter(letter: string): string {
+  return lettersToNames[letter] ?? letter;
+}
+
+/** What follows the count of those with this letter, such as "Democrats" after 2. */
+export function letterLabel(letter: string, count: number): string {
+  const party = lettersToNames[letter];
+  return party ? partyLabel({ party, count }) : `listed as “${letter}”`;
+}
+
 /** A class and not a `style` attribute, which the Content-Security-Policy forbids. */
 export function partyClass(party: string | null): string | undefined {
   if (party === "Democrat") return "democrat";

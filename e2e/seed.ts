@@ -28,7 +28,9 @@ import {
   memberParties,
   members,
   memberTerms,
+  votes,
 } from "../src/db/schema";
+import { storeVote } from "../src/ingest/sources/votes";
 import {
   dataUpdatedAt,
   e2eNow,
@@ -64,6 +66,7 @@ import {
   windowBills,
 } from "./fixtures";
 import { requireE2eDatabase } from "./guard";
+import { seedVotes } from "./votes-fixtures";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
@@ -168,7 +171,7 @@ export async function seedDatabase(
     await requireE2eDatabase(tx);
     // `cascade` also empties the tables that refer to these.
     await tx.execute(
-      sql`truncate ${ingestRuns}, ${bills}, ${members} restart identity cascade`,
+      sql`truncate ${ingestRuns}, ${bills}, ${members}, ${votes} restart identity cascade`,
     );
     // Members first, because bills refer to them.
     for (const member of seedMembers) await insertSeedMember(tx, member);
@@ -178,12 +181,14 @@ export async function seedDatabase(
       await insertFetchedBill(tx, bill);
     }
     await insertListedBills(tx, listedBills);
+    for (const vote of seedVotes) await storeVote(tx, vote);
     await tx.insert(ingestRuns).values(
-      ["heartbeat", "members", "bills"].map((source) => ({
+      ["heartbeat", "members", "bills", "votes"].map((source) => ({
         source,
         status: "succeeded" as const,
         startedAt: dataUpdatedAt,
         finishedAt: dataUpdatedAt,
+        summary: source === "votes" ? { senateStoppedBy: null } : {},
       })),
     );
   });

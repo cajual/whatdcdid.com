@@ -1,0 +1,342 @@
+import { afterAll, beforeEach, describe, expect, test } from "vitest";
+import { addBill, addMember } from "../../test/db/rows";
+import type { StoredVote } from "../congress/votes";
+import { createDb } from "../db/client";
+import { ingestRuns } from "../db/schema";
+import { storeVote } from "../ingest/sources/votes";
+import { votePage, votesListPage } from "./votes";
+
+// test/db/setup.ts has already checked that this is set and names a test database.
+const { db, close } = createDb(process.env.TEST_DATABASE_URL ?? "");
+
+beforeEach(async () => {
+  await db.execute(
+    "truncate table votes, members, bills, ingest_runs restart identity cascade",
+  );
+});
+
+afterAll(close);
+
+const now = new Date("2026-12-15T12:00:00Z");
+const hr1 = { congress: 119, type: "hr", number: 1 } as const;
+
+type Position = StoredVote["positions"][number];
+
+function position(
+  name: string,
+  party: string,
+  cast: Position["cast"],
+  fields: Partial<Position> = {},
+): Position {
+  const words = {
+    yea: "Yea",
+    nay: "Nay",
+    present: "Present",
+    "not-voting": "Not Voting",
+    other: "Somebody",
+  };
+  return {
+    bioguideId: null,
+    name,
+    party,
+    state: "OH",
+    cast,
+    castText: words[cast],
+    ...fields,
+  };
+}
+
+/** Stores a House vote on passing H.R. 1, held on 1 June 2025, unless the fields say otherwise. */
+async function addVote(number: number, fields: Partial<StoredVote> = {}) {
+  await db.transaction((tx) =>
+    storeVote(tx, {
+      congress: 119,
+      chamber: "house",
+      session: 1,
+      number,
+      votedOn: "2025-06-01",
+      votedAt: null,
+      question: "On Passage",
+      resultText: "Passed",
+      voteType: null,
+      requirement: null,
+      tieBreaker: null,
+      bill: hr1,
+      amendment: null,
+      subject: null,
+      sourceUrl: "https://clerk.house.gov/evs/2025/roll001.xml",
+      listStamp: "x",
+      positions: [position("A One", "R", "yea")],
+      ...fields,
+    }),
+  );
+}
+
+const cloture = {
+  chamber: "senate",
+  question: "On the Cloture Motion",
+  resultText: "Cloture Motion Rejected",
+  bill: null,
+} as const;
+
+const list = async (filters: Partial<Parameters<typeof votesListPage>[1]>) => {
+  const page = await votesListPage(
+    db,
+    { congress: 119, page: 1, ...filters },
+    now,
+  );
+  return page.votes.items.map(({ chamber, number }) => `${chamber} ${number}`);
+};
+
+describe("the list", () => {
+  test("goes by the day, then the chamber, then the number, newest first", async () => {
+    await addVote(1);
+    await addVote(2);
+    await addVote(10);
+    await addVote(3, cloture);
+    await addVote(4, { ...cloture, votedOn: "2025-06-02" });
+    expect(await list({})).toEqual([
+      "senate 4",
+      "house 10",
+      "house 2",
+      "house 1",
+      "senate 3",
+    ]);
+  });
+
+  test("a row has the bill's title only if the bill is stored", async () => {
+    await addBill(db, "hr", 1, { title: "One" });
+    await addVote(1);
+    await addVote(2, { bill: { congress: 119, type: "s", number: 9 } });
+    await addVote(3, { bill: null });
+    const { votes } = await votesListPage(db, { congress: 119, page: 1 }, now);
+    expect(votes.items.map(({ bill }) => bill)).toEqual([
+      null,
+      { congress: 119, type: "s", number: 9, title: null },
+      { ...hr1, title: "One" },
+    ]);
+  });
+
+  test("every filter", async () => {
+    await addMember(db, "A000001");
+    await addVote(1, {
+      positions: [position("A One", "R", "yea", { bioguideId: "A000001" })],
+    });
+    await addVote(2, {
+      resultText: "Failed",
+      bill: null,
+      votedOn: "2025-07-01",
+    });
+    await addVote(3, cloture);
+    expect(await list({ chamber: "senate" })).toEqual(["senate 3"]);
+    expect(await list({ chamber: "house" })).toEqual(["house 2", "house 1"]);
+    expect(await list({ kind: "cloture" })).toEqual(["senate 3"]);
+    expect(await list({ outcome: "passed" })).toEqual(["house 1"]);
+    expect(await list({ outcome: "failed", chamber: "house" })).toEqual([
+      "house 2",
+    ]);
+    expect(await list({ bill: hr1 })).toEqual(["house 1"]);
+    expect(await list({ member: "A000001" })).toEqual(["house 1"]);
+    expect(
+      await list({ window: { from: "2025-07-01", to: "2025-07-01" } }),
+    ).toEqual(["house 2"]);
+    expect(await list({ congress: 120 })).toEqual([]);
+  });
+
+  test("the counts by kind ignore the kind in force and follow the other filters", async () => {
+    await addVote(1);
+    await addVote(2, { resultText: "Failed" });
+    await addVote(3, cloture);
+    const counts = async (filters: object) =>
+      (await votesListPage(db, { congress: 119, page: 1, ...filters }, now))
+        .kindCounts;
+    expect(await counts({ kind: "cloture" })).toEqual([
+      { kind: "cloture", count: 1 },
+      { kind: "passage", count: 2 },
+    ]);
+    expect(await counts({ chamber: "house" })).toEqual([
+      { kind: "passage", count: 2 },
+    ]);
+    expect(await counts({ outcome: "failed" })).toEqual([
+      { kind: "cloture", count: 1 },
+      { kind: "passage", count: 1 },
+    ]);
+  });
+
+  test("fifty to a page, each vote once, and a page past the end keeps the total", async () => {
+    for (let number = 1; number <= 51; number += 1) await addVote(number);
+    const first = await list({});
+    const second = await list({ page: 2 });
+    expect(first).toHaveLength(50);
+    expect(second).toEqual(["house 1"]);
+    const past = await votesListPage(db, { congress: 119, page: 9 }, now);
+    expect(past.votes).toEqual({ items: [], total: 51, page: 9, pages: 2 });
+  });
+
+  test("a value no vote can have finds nothing and does not fail", async () => {
+    await addVote(1);
+    for (const filters of [
+      { congress: 119.5 },
+      { congress: 2_147_483_648 },
+      { congress: Number.NaN },
+      { chamber: "\0" },
+      { kind: "" },
+      { outcome: "x" },
+      { bill: { ...hr1, type: "x" } },
+      { bill: { ...hr1, number: 1.5 } },
+      { member: "\0" },
+      { window: { from: "2025-02-30", to: "2025-06-01" } },
+    ]) {
+      expect(await list(filters as never), JSON.stringify(filters)).toEqual([]);
+    }
+    expect(await list({ page: Number.NaN })).toEqual(["house 1"]);
+    expect(await list({ page: -4 })).toEqual(["house 1"]);
+  });
+
+  test("says whether the Congress has votes at all, whatever the filters", async () => {
+    const hasVotes = async (congress: number) =>
+      (await votesListPage(db, { congress, kind: "election", page: 1 }, now))
+        .hasVotes;
+    expect(await hasVotes(119)).toBe(false);
+    await addVote(1);
+    expect(await hasVotes(119)).toBe(true);
+    expect(await hasVotes(120)).toBe(false);
+  });
+
+  test("names the member it is limited to, from the member or from a vote", async () => {
+    await addMember(db, "A000001", { directOrderName: "Ann One" });
+    await addVote(1, {
+      positions: [position("Bo Two", "R", "yea", { bioguideId: "B000002" })],
+    });
+    const nameOf = async (member: string) =>
+      (await votesListPage(db, { congress: 119, member, page: 1 }, now))
+        .memberName;
+    expect(await nameOf("A000001")).toBe("Ann One");
+    expect(await nameOf("B000002")).toBe("Bo Two");
+    expect(await nameOf("C000003")).toBe("C000003");
+  });
+
+  test("names the sources of the votes it counts", async () => {
+    await db.insert(ingestRuns).values(
+      ["bills", "votes"].map((source) => ({
+        source,
+        status: "succeeded" as const,
+        startedAt: now,
+        finishedAt: now,
+      })),
+    );
+    await addVote(3, cloture);
+    const sources = async (filters = {}) =>
+      (await votesListPage(db, { congress: 119, page: 1, ...filters }, now))
+        .sources;
+    expect(await sources()).toEqual(["Senate.gov"]);
+    await addVote(1);
+    expect(await sources()).toEqual(["Congress.gov", "Senate.gov"]);
+    expect(await sources({ chamber: "house" })).toEqual(["Congress.gov"]);
+  });
+});
+
+describe("the page of one vote", () => {
+  const key = {
+    congress: 119,
+    chamber: "house",
+    session: 1,
+    number: 1,
+  } as const;
+
+  test("counts add up with an unknown party, an empty column, and a tie", async () => {
+    await addMember(db, "Z000001", { invertedOrderName: "Aa, Zed" });
+    await addVote(1, {
+      positions: [
+        position("Ann Zz", "D", "nay"),
+        position("Zed Aa", "R", "yea", { bioguideId: "Z000001", state: "TX" }),
+        position("Cy Mm", "ID", "not-voting", { bioguideId: "N000001" }),
+      ],
+    });
+    const found = await votePage(db, key);
+    expect(found?.vote).toMatchObject({ yeas: 1, nays: 1, notVoting: 1 });
+    expect(
+      found?.groups.map(({ key, total, parties }) => [
+        key,
+        total,
+        parties.map(({ party, count }) => `${party}${count}`).join(" "),
+      ]),
+    ).toEqual([
+      ["yea", 1, "D0 R1 ID0"],
+      ["nay", 1, "D1 R0 ID0"],
+      ["present", 0, "D0 R0 ID0"],
+      ["not-voting", 1, "D0 R0 ID1"],
+    ]);
+    // Only a stored member has a page to link to.
+    expect(
+      found?.members.map(({ name, memberId }) => [name, memberId]),
+    ).toEqual([
+      ["Zed Aa", "Z000001"],
+      ["Cy Mm", null],
+      ["Ann Zz", null],
+    ]);
+    expect(found?.parties).toEqual(["D", "R", "ID"]);
+    expect(found?.states).toEqual(["OH", "TX"]);
+  });
+
+  test("the filters work together, and one the vote does not have is dropped", async () => {
+    await addVote(1, {
+      positions: [
+        position("A A", "D", "yea"),
+        position("B B", "R", "yea", { state: "TX" }),
+        position("C C", "R", "nay", { state: "TX" }),
+      ],
+    });
+    const shown = async (filters: object) => {
+      const found = await votePage(db, key, filters);
+      return [found?.members.map(({ name }) => name), found?.filters];
+    };
+    expect(await shown({ party: "R", state: "TX", cast: "nay" })).toEqual([
+      ["C C"],
+      { party: "R", state: "TX", cast: "nay" },
+    ]);
+    expect(await shown({ party: "R" })).toEqual([
+      ["B B", "C C"],
+      { party: "R" },
+    ]);
+    expect(await shown({ party: "D", cast: "nay" })).toEqual([
+      [],
+      { party: "D", cast: "nay" },
+    ]);
+    expect(await shown({ party: "x\0", state: "", cast: "abstain" })).toEqual([
+      ["A A", "B B", "C C"],
+      {},
+    ]);
+  });
+
+  test("an election is filtered by the name given", async () => {
+    const named = (name: string, castText: string) =>
+      position(name, "R", "other", { castText });
+    await addVote(1, {
+      question: "Election of the Speaker",
+      resultText: "Johnson (LA)",
+      bill: null,
+      positions: [
+        named("A A", "Emmer"),
+        named("B B", "Johnson (LA)"),
+        named("C C", "Johnson (LA)"),
+      ],
+    });
+    const found = await votePage(db, key, { cast: "Johnson (LA)" });
+    expect(found?.groups.map(({ label, total }) => [label, total])).toEqual([
+      ["Johnson (LA)", 2],
+      ["Emmer", 1],
+    ]);
+    expect(found?.members.map(({ name }) => name)).toEqual(["B B", "C C"]);
+  });
+
+  test("a vote that is not stored, or that no row can be, is null", async () => {
+    await addVote(1);
+    expect(await votePage(db, { ...key, chamber: "senate" })).toBeNull();
+    expect(await votePage(db, { ...key, number: 2 })).toBeNull();
+    for (const number of [0, 1.5, 2_147_483_648, Number.NaN]) {
+      expect(await votePage(db, { ...key, number })).toBeNull();
+    }
+    expect(await votePage(db, { ...key, chamber: "\0" as "house" })).toBeNull();
+  });
+});

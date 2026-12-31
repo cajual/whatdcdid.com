@@ -1,0 +1,321 @@
+import type { VoteKind, VoteOutcome, VotePosition } from "../db/schema";
+import type { VoteFilters, VoteRow } from "../queries/votes";
+import {
+  billLabel,
+  chamberNames,
+  formatDate,
+  formatDateRange,
+  formatTime,
+} from "./format";
+import { isAgreedTo } from "./stages";
+
+// The words of the pages about votes. Why each is worded so is in docs/wiki/votes-pages.md.
+
+export const voteKindLabels: Record<VoteKind, string> = {
+  passage: "Final vote",
+  amendment: "Amendment",
+  procedural: "Procedure",
+  cloture: "Ending debate",
+  nomination: "Nomination",
+  "veto-override": "Veto override",
+  quorum: "Attendance call",
+  election: "Election",
+  other: "Other",
+};
+
+export const voteKindSentences: Record<VoteKind, string | null> = {
+  passage:
+    "A vote on whether the chamber passes or agrees to the measure itself.",
+  amendment:
+    "A vote on a proposed change to a measure, not on the measure itself.",
+  procedural:
+    "A vote on how the chamber handles a measure, such as whether to take it up, set it aside, or send it back to a committee.",
+  cloture:
+    "A vote on whether to end debate so that the Senate can move to a final vote.",
+  nomination:
+    "A vote on whether the Senate confirms a person the president has named to a post.",
+  "veto-override":
+    "A vote on whether a bill becomes law although the president rejected it. It needs two thirds of those voting in each chamber.",
+  quorum: "A call to record which members are present. Nothing is decided.",
+  election:
+    "A vote in which each member names a person for an office, such as Speaker of the House.",
+  other: null,
+};
+
+/** What kind of vote this is, or null for one of no known kind. */
+export function kindSentence({
+  kind,
+  requirement,
+}: Pick<VoteRow, "kind" | "requirement">): string | null {
+  const sentence = voteKindSentences[kind];
+  // Not for every vote to end debate: one on a nomination needs only a majority.
+  return kind === "cloture" && requirement === "3/5"
+    ? `${sentence} It usually needs 60 of the 100 senators.`
+    : sentence;
+}
+
+export const outcomeLabels: Record<VoteOutcome, string> = {
+  passed: "Passed",
+  failed: "Failed",
+};
+
+/** Null for an attendance call, which the House records as "Passed" although it decides nothing. */
+export function outcomeLabel({
+  kind,
+  outcome,
+  resultText,
+}: Pick<VoteRow, "kind" | "outcome" | "resultText">): string | null {
+  if (outcome) return outcomeLabels[outcome];
+  return kind === "quorum" ? null : resultText;
+}
+
+export const castLabels: Record<Exclude<VotePosition, "other">, string> = {
+  yea: "Yes",
+  nay: "No",
+  present: "Present",
+  "not-voting": "Did not vote",
+};
+
+export function castLabel(cast: VotePosition, castText: string): string {
+  return cast === "other" ? castText : castLabels[cast];
+}
+
+/** The sources' everyday words for a cast, which add nothing to its label. */
+const plainCasts = ["yea", "nay", "no", "present", "not voting"];
+
+/** The source's word for a cast where it says more than the label, such as "Guilty". */
+export function sourceCast(
+  cast: VotePosition,
+  castText: string,
+): string | null {
+  return cast === "other" || plainCasts.includes(castText.toLowerCase())
+    ? null
+    : castText;
+}
+
+/** "House vote 74, 2026" */
+export function voteShortName({
+  chamber,
+  number,
+  votedOn,
+}: Pick<VoteRow, "chamber" | "number" | "votedOn">): string {
+  return `${chamberNames[chamber]} vote ${number}, ${votedOn.slice(0, 4)}`;
+}
+
+/** A vote on several nominations at once. The Senate's title for one uses one of these. */
+const severalNominations = /\ben bloc\b|\bcalendar nos\b/i;
+
+/** What a vote is called, and the outcome when the headline does not say it. */
+export function voteHeadline(
+  vote: Pick<
+    VoteRow,
+    | "chamber"
+    | "question"
+    | "kind"
+    | "outcome"
+    | "resultText"
+    | "subject"
+    | "bill"
+  >,
+): { headline: string; outcome: string | null } {
+  const { kind, outcome, bill, question } = vote;
+  const chamber = `The ${chamberNames[vote.chamber]}`;
+  const isPassed = outcome === "passed";
+  if (
+    kind === "passage" &&
+    outcome &&
+    bill?.title != null &&
+    // Agreeing to a report is not the chamber's passage of the bill.
+    !/\bconference report\b/i.test(question)
+  ) {
+    const [did, didNot] = isAgreedTo(bill.type)
+      ? ["agreed to", "did not agree to"]
+      : ["passed", "did not pass"];
+    return {
+      headline: `${chamber} ${isPassed ? did : didNot} ${billLabel(bill.type, bill.number)}`,
+      outcome: null,
+    };
+  }
+  if (kind === "nomination" && outcome) {
+    const what = severalNominations.test(vote.subject ?? "")
+      ? "a group of nominations"
+      : "a nomination";
+    return {
+      headline: `The Senate ${isPassed ? "confirmed" : "did not confirm"} ${what}`,
+      outcome: null,
+    };
+  }
+  return {
+    headline: question,
+    outcome: kind === "election" ? null : outcomeLabel(vote),
+  };
+}
+
+export function requirementLine(requirement: string | null): string | null {
+  if (requirement === null) return null;
+  if (requirement === "3/5") {
+    return "Needed to pass: three fifths of all senators";
+  }
+  // Half is not enough: a tie that nobody breaks fails.
+  const share = requirement === "1/2" ? "more than half" : requirement;
+  return `Needed to pass: ${share} of those voting`;
+}
+
+export function tieLine({
+  tieBreakerBy,
+  tieBreakerCast,
+}: Pick<VoteRow, "tieBreakerBy" | "tieBreakerCast">): string | null {
+  if (tieBreakerBy === null) return null;
+  const article = tieBreakerBy.startsWith("Vice President") ? "The " : "";
+  return `${article}${tieBreakerBy} broke the tie, voting ${tieBreakerCast}.`;
+}
+
+/** The parties with a name on this site, in the order of the names. */
+const namedLetters = ["D", "I", "R"];
+
+/** The party letters of a vote's record, each once, those without a name last. */
+export function partiesOfVote(positions: { party: string }[]): string[] {
+  const place = (letter: string) =>
+    namedLetters.includes(letter)
+      ? namedLetters.indexOf(letter)
+      : namedLetters.length;
+  return [...new Set(positions.map(({ party }) => party))].toSorted(
+    (a, b) => place(a) - place(b) || a.localeCompare(b, "en-US"),
+  );
+}
+
+/** The members who cast the same vote, or named the same person in an election. */
+export interface CastGroup {
+  key: string;
+  label: string;
+  total: number;
+  /** For every party in the vote, in the order of `partiesOfVote`. */
+  parties: { party: string; count: number }[];
+}
+
+type Cast = { cast: VotePosition; castText: string };
+
+/** What a group is known by in an address: the cast, or the person named. */
+export const groupKey = ({ cast, castText }: Cast): string =>
+  cast === "other" ? castText : cast;
+
+/**
+ * Everyone in the vote by what they cast, in the order a page shows it: the persons named,
+ * by how often, then yes, no, present, and not voting. An election and an attendance call
+ * have no yes and no.
+ */
+export function castGroups(
+  kind: VoteKind,
+  positions: (Cast & { party: string })[],
+): CastGroup[] {
+  const parties = partiesOfVote(positions);
+  const byKey = Map.groupBy(positions, groupKey);
+  const group = (key: string, label: string): CastGroup => {
+    const members = byKey.get(key) ?? [];
+    return {
+      key,
+      label,
+      total: members.length,
+      parties: parties.map((party) => ({
+        party,
+        count: members.filter((member) => member.party === party).length,
+      })),
+    };
+  };
+  const named = new Set(
+    positions.filter(({ cast }) => cast === "other").map(groupKey),
+  );
+  const casts = Object.entries(castLabels).map(([cast, label]) =>
+    group(cast, label),
+  );
+  const isUsed = ({ key, total }: CastGroup) => {
+    if (total > 0) return true;
+    if (kind === "election") return false;
+    return kind !== "quorum" || key === "present" || key === "not-voting";
+  };
+  return [
+    ...[...named]
+      .map((name) => group(name, name))
+      .toSorted(
+        (a, b) => b.total - a.total || a.label.localeCompare(b.label, "en-US"),
+      ),
+    ...casts.filter(isUsed),
+  ];
+}
+
+const sourceSites = [
+  { start: "https://clerk.house.gov/", label: "clerk.house.gov" },
+  { start: "https://www.senate.gov/", label: "senate.gov" },
+];
+
+/** The chamber's own page for a vote, or null for an address that is not on its site. */
+export function sourceLink(
+  url: string,
+): { label: string; href: string } | null {
+  const site = sourceSites.find(({ start }) => url.startsWith(start));
+  return site ? { label: site.label, href: url } : null;
+}
+
+const EXCERPT_LENGTH = 160;
+
+/** The start of a long text, cut after a word, or null when the text is short enough to show. */
+export function excerpt(text: string): string | null {
+  if (text.length <= EXCERPT_LENGTH) return null;
+  const start = text.slice(0, EXCERPT_LENGTH);
+  const lastSpace = start.lastIndexOf(" ");
+  return `${start.slice(0, lastSpace > 0 ? lastSpace : undefined).trimEnd()}…`;
+}
+
+/** What limits a list besides its own filters, and the change that drops each limit. */
+export function limitsOf(
+  { bill, member, window }: VoteFilters,
+  memberName: string | null,
+): { sentence: string; without: Partial<VoteFilters> }[] {
+  const limits = [];
+  if (bill) {
+    limits.push({
+      sentence: `Showing only votes on ${billLabel(bill.type, bill.number)}.`,
+      without: { bill: undefined },
+    });
+  }
+  if (member) {
+    limits.push({
+      sentence: `Showing only votes whose record lists ${memberName ?? member}.`,
+      without: { member: undefined },
+    });
+  }
+  if (window) {
+    const { from, to } = window;
+    const days =
+      from === to
+        ? `on ${formatDate(from)}`
+        : `from ${formatDateRange(from, to)}`;
+    limits.push({
+      sentence: `Showing only votes ${days}.`,
+      without: { window: undefined },
+    });
+  }
+  return limits;
+}
+
+/** For a page with Senate votes when the last run stopped before it had them all. */
+export function senateBehindSentence(since: Date | null): string {
+  return since
+    ? `Senate votes were last loaded without a stop on ${formatTime(since)}.`
+    : "Senate votes may be behind.";
+}
+
+const publisherSites: Record<string, string> = {
+  "Congress.gov": "https://www.congress.gov/",
+  "Senate.gov": "https://www.senate.gov/",
+};
+
+/** Links to the publishers that `votesFreshness` names. */
+export function voteSources(
+  names: string[],
+): { label: string; href: string }[] {
+  return names.flatMap((label) => {
+    const href = publisherSites[label];
+    return href ? [{ label, href }] : [];
+  });
+}

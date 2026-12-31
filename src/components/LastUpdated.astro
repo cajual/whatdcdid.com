@@ -1,25 +1,29 @@
 ---
-type Props = { at: Date | null; sources: string[] };
+import { formatTime } from "../lib/format";
+import { senateBehindSentence } from "../lib/votes";
 
-const { at, sources } = Astro.props;
+type Props = {
+  at: Date | null;
+  sources: string[];
+  /** For a page with Senate votes when the last run stopped before it had them all. */
+  senateBehind?: { since: Date | null } | null | undefined;
+};
 
-const format = new Intl.DateTimeFormat("en-US", {
-  dateStyle: "long",
-  timeStyle: "short",
-  timeZone: "UTC",
-});
+const { at, sources, senateBehind } = Astro.props;
 ---
 
 {
   at ? (
     <p>
-      Data last updated <time datetime={at.toISOString()}>{format.format(at)} UTC</time>
+      Data last updated <time datetime={at.toISOString()}>{formatTime(at)}</time>
     </p>
   ) : (
     <p>No data loaded yet</p>
   )
 }
 {sources.length > 0 && <p>{sources.length > 1 ? "Sources" : "Source"}: {sources.join(", ")}</p>}
+
+{senateBehind && <p>{senateBehindSentence(senateBehind.since)}</p>}
 
 <style>
   p {

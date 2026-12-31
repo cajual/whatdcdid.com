@@ -397,3 +397,7 @@ Roll-call votes says how the Senate writes a paired vote, that a senator's first
 ## [2026-12-31] fix | Sessions that have not begun
 
 Roll-call votes says what both sources answer for a session that has not begun, from which day a second session is asked for, which answers for a Senate menu skip a session, and when the same answers stop the Senate half.
+
+## [2026-12-31] add | The votes pages
+
+The new page describes the list of votes and the page of one vote. Queries for pages has the order of votes and the measured times. Architecture says how the time in the foot is found when the Senate's half of a run stopped. Page frame has the new width at which the search field joins the links, because "Votes" is now in the navigation. The methodology page has a section on votes, and Conventions says where the votes of the browser tests come from.
