@@ -12,7 +12,25 @@ const removedTags = ["script", "style"];
 
 // Removing any other tag can change what the text says: the cells of a table run together,
 // and 10 with a superscript 6 becomes 106.
-const faithfulTags = new Set([...shownTags, ...unwrappedTags, ...removedTags]);
+const faithfulTags = new Set([...shownTags, ...unwrappedTags]);
+
+// Every attribute is dropped. Without one of these a reader sees the same, but without
+// another, such as `start` on a list or `hidden`, they may not.
+const harmlessAttributes = new Set(["class", "id", "lang", "title"]);
+const harmlessLinkAttributes = new Set(["href", "target", "rel", "name"]);
+
+/** Whether the words read the same once the page has dropped what it does not keep. */
+function isFaithful(tag: string, attributes: string[]): boolean {
+  if (removedTags.includes(tag)) return true;
+  return (
+    faithfulTags.has(tag) &&
+    attributes.every(
+      (name) =>
+        harmlessAttributes.has(name) ||
+        (tag === "a" && harmlessLinkAttributes.has(name)),
+    )
+  );
+}
 
 /**
  * A Congressional Research Service summary, safe to put in a page as HTML. It keeps
@@ -22,7 +40,7 @@ const faithfulTags = new Set([...shownTags, ...unwrappedTags, ...removedTags]);
  */
 export function sanitizeSummary(
   html: string,
-  onTag?: (name: string) => void,
+  onTag?: (name: string, attributes: Record<string, string>) => void,
 ): string {
   const clean = sanitizeHtml(html, {
     allowedTags: shownTags,
@@ -39,15 +57,15 @@ export function sanitizeSummary(
 export type Summary =
   /** `lead` and `rest` are safe HTML, from `splitSummary`. */
   | { kind: "shown"; lead: string; rest: string }
-  /** It has a tag whose removal could change what it says. */
+  /** It has a tag or an attribute whose removal could change what it says. */
   | { kind: "unshowable" }
   | { kind: "empty" };
 
 /** What a page can show of a summary as received. */
 export function readSummary(html: string): Summary {
   let faithful = true;
-  const clean = sanitizeSummary(html, (name) => {
-    if (!faithfulTags.has(name)) faithful = false;
+  const clean = sanitizeSummary(html, (name, attributes) => {
+    if (!isFaithful(name, Object.keys(attributes))) faithful = false;
   });
   if (!faithful) return { kind: "unshowable" };
   return clean === ""

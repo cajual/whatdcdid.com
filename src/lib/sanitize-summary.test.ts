@@ -280,6 +280,40 @@ describe("readSummary", () => {
     });
   });
 
+  test.each([
+    '<p>See (c).</p><ol type="a" start="3"><li>b</li></ol>',
+    "<ol reversed><li>b</li></ol>",
+    '<ol><li value="3">b</li></ol>',
+    "<p hidden>b</p>",
+    "<P HIDDEN>b</P>",
+    '<p style="display:none">b</p>',
+    '<p>a <span dir="rtl">b</span></p>',
+    '<p>a <a href="https://www.congress.gov/" hidden>b</a></p>',
+    '<p href="x">b</p>',
+    '<p constructor="x">b</p>',
+  ])(
+    "an attribute that could change what a reader sees hides it: %s",
+    (html) => {
+      expect(readSummary(html)).toEqual({ kind: "unshowable" });
+    },
+  );
+
+  test.each([
+    ['<p class="x" lang="en" title="y">b</p>', "<p>b</p>"],
+    ['<p><strong id="x">b</strong></p>', "<p><strong>b</strong></p>"],
+    [
+      '<p><a href="https://www.congress.gov/" target="_blank" rel="nofollow" name="x">b</a></p>',
+      "<p>b</p>",
+    ],
+    ['<style media="print" hidden>p{}</style><p>b</p>', "<p>b</p>"],
+    ['<script src="x" async></script><p>b</p>', "<p>b</p>"],
+  ])(
+    "an attribute that changes nothing a reader sees does not: %s",
+    (html, lead) => {
+      expect(readSummary(html)).toEqual({ kind: "shown", lead, rest: "" });
+    },
+  );
+
   test("a script, a style, or a comment does not hide the summary", () => {
     expect(
       readSummary(

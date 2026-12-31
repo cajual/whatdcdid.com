@@ -52,6 +52,8 @@ The third class exists because dropping a tag can change what the text says. The
 
 On 2026-12-31 the local database had 800 summaries, from 2,911 loaded bills. They used every tag of the first class except `ol`, no other tag, and no attributes. The recorded summaries of H.R. 1 also have links. So no summary we have seen is hidden. If Congress.gov starts to use another tag, decide whether the page can draw it as it is, and if so add it to the first class.
 
+Attributes follow the same rule, because all of them are dropped. `class`, `id`, `lang`, and `title` are harmless on any tag, and so are `href`, `target`, `rel`, and `name` on a link. Any other attribute hides the summary: without `type="a" start="3"`, a list that the text calls (c) would start at 1, and without `hidden` a reader would see text that was meant to stay out of sight. The attributes of `script` and `style` do not count, because those elements are removed.
+
 With no attributes allowed at all, there is no address to check and no handler to miss.
 
 The work is done by `sanitize-html`, which parses the HTML and writes it out again from an allowlist. It was added for this page, pinned like every other dependency. `parse5` would have been smaller, but it only parses, and we would have had to write and maintain the filter ourselves.

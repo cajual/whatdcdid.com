@@ -320,7 +320,7 @@ export const hres9002Summaries: BillSummaryItem[] = [
     actionDate: "2025-03-12",
     actionDesc: "Introduced in House",
     textHtml:
-      '<p onclick="document.title=1">A summary with <a href="javascript:document.title=1">a link</a> <span onmouseover="document.title=1">in it</span>.</p><script>document.title = "changed"</script><ul class="x"><li>One item</li></ul>',
+      '<p class="x" title="y">A summary with <a href="javascript:document.title=1">a link</a> <span id="x">in it</span>.</p><script>document.title = "changed"</script><ul class="x"><li>One item</li></ul>',
     updateDate: "2025-03-14T00:00:00Z",
   },
 ];
