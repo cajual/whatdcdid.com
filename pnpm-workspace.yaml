@@ -3,7 +3,9 @@
 # `pnpm add <package>` writes an exact version, never a range.
 saveExact: true
 
-# No dependency may run an install script. esbuild's only checks its own binary, which
-# pnpm already installs as a package.
+# No dependency may run an install script, and pnpm stops on one that is not listed here.
+# esbuild's only checks its own binary, which pnpm already installs as a package. fsevents
+# is installed on macOS only and ships its binary, so its script has nothing to build.
 allowBuilds:
   esbuild: false
+  fsevents: false

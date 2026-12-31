@@ -33,23 +33,42 @@ export async function setup() {
 
 /**
  * Creates the database the address names when the server does not have it, so that a
- * second checkout can use a test database of its own. Only a name ending in _test is
- * created; any other is left for the check in `setup` to refuse.
+ * second checkout can use a test database of its own. It asks the server only when the
+ * connection is refused for a missing database, so a database that exists needs nothing
+ * but its own address. Only a name ending in _test is created; any other is left for
+ * the check in `setup` to refuse.
  */
 async function createIfMissing(url: string) {
+  const target = createDb(url, { maxConnections: 1 });
+  try {
+    await target.db.execute(sql`select 1`);
+    return;
+  } catch (error) {
+    if (!isMissingDatabase(error)) throw error;
+  } finally {
+    await target.close();
+  }
+
   const serverUrl = new URL(url);
   const name = decodeURIComponent(serverUrl.pathname.slice(1));
   if (!name.endsWith("_test")) return;
   serverUrl.pathname = "/postgres";
   const { db, close } = createDb(serverUrl.href, { maxConnections: 1 });
   try {
-    const found = await db.execute(
-      sql`select 1 from pg_database where datname = ${name}`,
-    );
-    if (found.length === 0) {
-      await db.execute(sql`create database ${sql.identifier(name)}`);
-    }
+    await db.execute(sql`create database ${sql.identifier(name)}`);
   } finally {
     await close();
   }
+}
+
+/** Whether the error is Postgres's "database does not exist" (SQLSTATE 3D000). */
+function isMissingDatabase(error: unknown): boolean {
+  // Drizzle wraps the driver's error and keeps it as the cause.
+  const cause = error instanceof Error ? (error.cause ?? error) : error;
+  return (
+    typeof cause === "object" &&
+    cause !== null &&
+    "code" in cause &&
+    cause.code === "3D000"
+  );
 }

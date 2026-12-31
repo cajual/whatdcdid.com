@@ -29,14 +29,27 @@ fi
 git -C "$root" fetch --quiet origin main
 git -C "$root" worktree add --quiet "$target" -b "$branch" origin/main
 
+# The file holds the API key, so only its owner may read it, from the moment it exists.
+umask 077
+test_db="whatdcdid_w${slot}_test" e2e_db="whatdcdid_w${slot}_e2e_test"
 # The database is the last part of the address's path, before any query.
 sed -E \
-  -e "s#^(TEST_DATABASE_URL=[^?]*/)[^/?]+#\1whatdcdid_w${slot}_test#" \
-  -e "s#^(E2E_DATABASE_URL=[^?]*/)[^/?]+#\1whatdcdid_w${slot}_e2e_test#" \
+  -e "s#^(TEST_DATABASE_URL=[^?]*/)[^/?\"']+#\\1${test_db}#" \
+  -e "s#^(E2E_DATABASE_URL=[^?]*/)[^/?\"']+#\\1${e2e_db}#" \
   -e '/^E2E_PORT=/d' \
   "$root/.env" >"$target/.env"
-echo "E2E_PORT=$((4329 + 10 * slot))" >>"$target/.env"
-chmod 600 "$target/.env"
+# The copied file may not end in a newline.
+printf '\nE2E_PORT=%s\n' "$((4329 + 10 * slot))" >>"$target/.env"
+
+# A line the substitutions did not match (written with `export`, say) would leave this
+# worktree on the main checkout's test databases, and the two would empty each other's tables.
+if ! grep -Eq "^TEST_DATABASE_URL=.*/${test_db}([?\"']|\$)" "$target/.env" ||
+  ! grep -Eq "^E2E_DATABASE_URL=.*/${e2e_db}([?\"']|\$)" "$target/.env" ||
+  [[ $(grep -Ec '^[[:space:]]*(export[[:space:]]+)?(TEST|E2E)_DATABASE_URL=' "$target/.env") -ne 2 ]]; then
+  rm -f "$target/.env"
+  echo "Could not give the worktree its own test databases: $root/.env must have one plain line each for TEST_DATABASE_URL and E2E_DATABASE_URL. The worktree has no .env." >&2
+  exit 1
+fi
 
 (cd "$target" && pnpm install --frozen-lockfile)
 echo "Worktree ready: $target (branch $branch, slot $slot)"
