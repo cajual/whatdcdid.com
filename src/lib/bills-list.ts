@@ -109,7 +109,9 @@ export function windowSentence({ event, from, to }: EventWindow): string {
 /** For a list that goes by a date some bills lack, or null when none does. */
 export function undatedSentence(undated: number): string | null {
   if (undated === 0) return null;
-  return `${formatCount(undated)} ${undated === 1 ? "bill is" : "bills are"} still loading and left out of this list.`;
+  return undated === 1
+    ? "1 bill is left out of this list, because its dates are not loaded yet."
+    : `${formatCount(undated)} bills are left out of this list, because their dates are not loaded yet.`;
 }
 
 /** " within the dates of this list", which `windowSentence` gives. */

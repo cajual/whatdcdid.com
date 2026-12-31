@@ -10,8 +10,8 @@ import {
   milestoneSentences,
   windowLabel,
 } from "../lib/home";
-import type { DayWindow, MilestoneLoading } from "../queries/bills";
-import type { HomeCard } from "../queries/home";
+import type { DayWindow } from "../queries/bills";
+import type { HomeCard, MilestoneLoading } from "../queries/home";
 import ActivityCards from "./ActivityCards.astro";
 import DayChart from "./DayChart.astro";
 
@@ -42,7 +42,7 @@ const edge = congressEdgeSentence(congress, now, window);
     <span class="kicker">
       {windowLabel(congress, now)} · {formatDateRange(window.from, window.to)}
     </span>{" "}
-    {hasBills && <><em>{formatCount(card.total)}</em> {headline(show, card.total)}</>}
+    {hasBills && <><em class={show === "law" ? "law" : undefined}>{formatCount(card.total)}</em> {headline(show, card.total)}</>}
   </h1>
   {
     hasBills ? (
@@ -88,8 +88,12 @@ const edge = congressEdgeSentence(congress, now, window);
   }
 
   em {
-    color: var(--law);
     font-style: normal;
+  }
+
+  /* Green means a law on this page, so no other number has it. */
+  .law {
+    color: var(--law);
   }
 
   .edge,

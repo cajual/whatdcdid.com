@@ -5,6 +5,7 @@ import {
   desc,
   eq,
   inArray,
+  isNull,
   or,
   type SQL,
   sql,
@@ -269,30 +270,6 @@ const isWindow = (window: EventWindow | undefined) =>
     isDate(window.from) &&
     isDate(window.to));
 
-/** How far the dates of a Congress's milestones can be relied on. */
-export interface MilestoneLoading {
-  /** Bills without these dates, because their detail is not loaded or the dates are not filled. */
-  missing: number;
-  /** Bills with the dates of their last full load and an update waiting. */
-  awaitingUpdate: number;
-}
-
-export async function milestoneLoading(
-  db: Db,
-  congress: number,
-): Promise<MilestoneLoading> {
-  const [row] = isStorable(congress)
-    ? await db
-        .select({
-          missing: sql<number>`(count(*) filter (where ${bills.milestonesVersion} is null))::int`,
-          awaitingUpdate: sql<number>`(count(*) filter (where ${bills.needsDetail} and ${bills.milestonesVersion} is not null))::int`,
-        })
-        .from(bills)
-        .where(eq(bills.congress, congress))
-    : [];
-  return row ?? { missing: 0, awaitingUpdate: 0 };
-}
-
 export interface StageCount {
   stage: DisplayStage;
   count: number;
@@ -305,64 +282,68 @@ export interface StageCount {
 
 const awaitingUpdateSql = sql<number>`(count(*) filter (where ${bills.needsDetail} and ${bills.detailVersion} is not null))::int`;
 
+interface BillFilters {
+  congress: number;
+  stage?: StageFilter | undefined;
+  type?: BillType | undefined;
+  window?: EventWindow | undefined;
+}
+
+const areFilters = ({ congress, stage, type, window }: BillFilters) =>
+  isStorable(congress) &&
+  isFilter(type, billTypes) &&
+  isFilter(stage, stageFilters) &&
+  isWindow(window);
+
+const matches = ({ congress, stage, type, window }: BillFilters) =>
+  and(
+    eq(bills.congress, congress),
+    type && eq(bills.type, type),
+    stage && inArray(displayStageSql, stagesOf(stage)),
+    window && happenedIn(window),
+  );
+
 /** A type, stage, or window that does not exist matches nothing. The page drops such a filter. */
 export async function listBills(
   db: Db,
-  {
-    congress,
-    stage,
-    type,
-    window,
-    page,
-  }: {
-    congress: number;
-    stage?: StageFilter | undefined;
-    type?: BillType | undefined;
-    window?: EventWindow | undefined;
-    page: number;
-  },
+  { page, ...filters }: BillFilters & { page: number },
 ): Promise<Page<BillRow>> {
-  if (
-    !isStorable(congress) ||
-    !isFilter(type, billTypes) ||
-    !isFilter(stage, stageFilters) ||
-    !isWindow(window)
-  ) {
-    return emptyPage(page);
-  }
+  if (!areFilters(filters)) return emptyPage(page);
   return pageOfBills(
     db,
-    and(
-      eq(bills.congress, congress),
-      type && eq(bills.type, type),
-      stage && inArray(displayStageSql, stagesOf(stage)),
-      window && happenedIn(window),
-    ),
+    matches(filters),
     [newestAction, asc(bills.type), asc(bills.number)],
     page,
+  );
+}
+
+/**
+ * How many bills a list by a milestone date leaves out because they have no such dates yet. It
+ * counts only those that the other filters allow, since the list would not hold the rest.
+ */
+async function undatedBills(
+  db: Db,
+  { window, ...others }: BillFilters,
+): Promise<number> {
+  if (
+    !window ||
+    !milestoneEvents.includes(window.event) ||
+    !areFilters(others)
+  ) {
+    return 0;
+  }
+  return db.$count(
+    bills,
+    and(matches(others), isNull(bills.milestonesVersion)),
   );
 }
 
 /** How many bills are at each stage, by the stage's name. A stage with none is left out. */
 export async function stageCounts(
   db: Db,
-  {
-    congress,
-    type,
-    window,
-  }: {
-    congress: number;
-    type?: BillType | undefined;
-    window?: EventWindow | undefined;
-  },
+  filters: Omit<BillFilters, "stage">,
 ): Promise<StageCount[]> {
-  if (
-    !isStorable(congress) ||
-    !isFilter(type, billTypes) ||
-    !isWindow(window)
-  ) {
-    return [];
-  }
+  if (!areFilters(filters)) return [];
   return db
     .select({
       stage: displayStageSql,
@@ -370,13 +351,7 @@ export async function stageCounts(
       awaitingUpdate: awaitingUpdateSql,
     })
     .from(bills)
-    .where(
-      and(
-        eq(bills.congress, congress),
-        type && eq(bills.type, type),
-        window && happenedIn(window),
-      ),
-    )
+    .where(matches(filters))
     .groupBy(displayStageSql)
     .orderBy(displayStageSql);
 }
@@ -391,27 +366,25 @@ export function billsListPage(
   congressCounts: StageCount[];
   /** For the type and the window asked for. */
   chartCounts: StageCount[];
-  /** How many bills lack the date that the window goes by. */
+  /** How many bills the list leaves out for want of the date that the window goes by. */
   undated: number;
   updated: Date | null;
 }> {
   const { congress, type, window } = list;
   return inSnapshot(db, async (snapshot) => {
-    const [bills, congressCounts, listCounts, loading, updated] =
+    const [bills, congressCounts, listCounts, undated, updated] =
       await Promise.all([
         listBills(snapshot, { ...list, page }),
         stageCounts(snapshot, { congress }),
         (type || window) && stageCounts(snapshot, { congress, type, window }),
-        window &&
-          milestoneEvents.includes(window.event) &&
-          milestoneLoading(snapshot, congress),
+        undatedBills(snapshot, list),
         lastUpdated(snapshot, ["bills"]),
       ]);
     return {
       bills,
       congressCounts,
       chartCounts: listCounts ?? congressCounts,
-      undated: loading ? loading.missing : 0,
+      undated,
       updated,
     };
   });

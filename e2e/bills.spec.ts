@@ -43,7 +43,22 @@ test("the list shows bills by their newest action, with a reserved number last",
 
   await expect(rows(page)).toHaveCount(50);
   const labels = await rows(page).getByRole("link").allTextContents();
-  expect(labels.slice(14, 26)).toEqual([
+  // The rows after these are made-up bills in committee, in order of their dates.
+  expect(labels.slice(0, 26)).toEqual([
+    "S. 90101",
+    "H.R. 90102",
+    "H.R. 90103",
+    "H.R. 90104",
+    "S. 90102",
+    "H.R. 90105",
+    "S. 90103",
+    "S. 90105",
+    "S. 90104",
+    "H.R. 90101",
+    "H.R. 90106",
+    "S. 90107",
+    "S. 90106",
+    "H.R. 90107",
     "H.R. 139",
     "H.R. 647",
     "H.R. 1",
@@ -456,11 +471,20 @@ test("the pages of a list limited to dates keep the dates", async ({
 test("a list by a date that only loaded bills have says how many it leaves out", async ({
   page,
 }) => {
-  await page.goto("/bills?event=law&from=2026-11-16&to=2026-12-15");
+  const address = "/bills?event=law&from=2026-11-16&to=2026-12-15";
+  const list = page.locator("#list");
+  const sentence =
+    "1 bill is left out of this list, because its dates are not loaded yet.";
+  await page.goto(address);
   await expect(rows(page)).toHaveCount(2);
-  await expect(page.locator("#list")).toContainText(
-    "1 bill is still loading and left out of this list.",
-  );
+  await expect(list).toContainText(sentence);
+
+  // The bill is H.R. 647, which a list of Senate bills would never hold.
+  await page.goto(`${address}&type=hr`);
+  await expect(list).toContainText(sentence);
+  await page.goto(`${address}&type=s`);
+  await expect(rows(page)).toHaveCount(1);
+  await expect(list).not.toContainText("left out");
 });
 
 for (const query of [

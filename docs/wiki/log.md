@@ -335,3 +335,7 @@ Data model says that a law has a date whenever an action carries one, how the da
 ## [2026-12-31] update | The home page as the front page for all three branches
 
 The page about the home page is new: the last 30 days in eight cards and a chart, the trackers, a column for each branch, and the seats, with the reasons for what differs from the mockup. The bills list has a section on its dates, and Queries says where the meaning of each event is written. The methodology page, the members pages, the page on the frame, the table of footer sources in Architecture, and the conventions on the test data follow the change.
+
+## [2026-12-31] update | Corrections from the review of the home page
+
+The home page's page says which count each loading note uses, why only the number of laws is green, and how long the note on a new Congress stays. The bills list's page says which bills the sentence on missing dates counts.

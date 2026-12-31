@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { homeWindow } from "../queries/home";
 import {
   cardListPath,
   chartDescription,
@@ -53,22 +54,35 @@ test("the label names the Congress once there are two to choose from", () => {
   );
 });
 
-test("a window that reaches outside the Congress says when it ended or began", () => {
+test("a Congress that has ended says when, and one in its midst says nothing", () => {
   const late = { from: "2026-12-12", to: "2027-01-10" };
   expect(congressEdgeSentence(119, inThe119th, window)).toBeNull();
   expect(congressEdgeSentence(119, inThe120th, late)).toBe(
     "The 119th Congress ended on January 3, 2027.",
   );
-  expect(congressEdgeSentence(120, inThe120th, late)).toBe(
-    "The 120th Congress began on January 3, 2027.",
-  );
-  expect(
-    congressEdgeSentence(120, new Date("2027-03-01T00:00:00Z"), {
-      from: "2027-01-31",
-      to: "2027-03-01",
-    }),
-  ).toBeNull();
 });
+
+// January 3, on which the 120th Congress begins, is day 1.
+test.each([
+  [1, "2027-01-03", "none"],
+  [29, "2027-01-31", "none"],
+  // The window is now the first 30 days of the Congress, and the one before has none of it.
+  [30, "2027-02-01", "none"],
+  [31, "2027-02-02", "1"],
+  [39, "2027-02-10", "9"],
+  [59, "2027-03-02", "29"],
+  [60, "2027-03-03", null],
+  [61, "2027-03-04", null],
+])(
+  "on day %i of a Congress the note gives how much of the 30 days before it covers",
+  (_, today, existed) => {
+    const now = new Date(`${today}T18:00:00Z`);
+    expect(congressEdgeSentence(120, now, homeWindow(now).window)).toBe(
+      existed &&
+        `The 120th Congress began on January 3, 2027. The cards compare these 30 days with the 30 days before them, and the Congress existed on ${existed} of those.`,
+    );
+  },
+);
 
 const days = [
   { date: "2026-12-13", house: 1, senate: 0 },
@@ -98,34 +112,42 @@ test("a window with nothing in it is described as zero", () => {
   );
 });
 
+const milestoneCards = "“Passed a chamber”, “Became law”, and “Failed a vote”";
+
 test.each([
-  [0, 0, []],
+  [0, 0, 0, []],
+  [1, 0, 0, [`${milestoneCards} leave out 1 bill still loading.`]],
   [
+    0,
     1,
     0,
     [
-      "“Passed a chamber”, “Became law”, and “Failed a vote” leave out 1 bill still loading.",
+      `${milestoneCards} leave out 1 loaded bill whose dates are not filled in yet.`,
     ],
   ],
   [
     18149,
+    2911,
     2,
     [
-      "“Passed a chamber”, “Became law”, and “Failed a vote” leave out 18,149 bills still loading.",
+      `${milestoneCards} leave out 18,149 bills still loading and 2,911 loaded bills whose dates are not filled in yet.`,
       "They go by the last full load for 2 bills with an update waiting.",
     ],
   ],
   [
     0,
+    0,
     1,
     [
-      "“Passed a chamber”, “Became law”, and “Failed a vote” go by the last full load for 1 bill with an update waiting.",
+      `${milestoneCards} go by the last full load for 1 bill with an update waiting.`,
     ],
   ],
 ])(
-  "with %i bills missing and %i waiting it says so",
-  (missing, awaitingUpdate, expected) => {
-    expect(milestoneSentences({ missing, awaitingUpdate })).toEqual(expected);
+  "with %i bills not loaded, %i without dates, and %i waiting it says so",
+  (notLoaded, undated, awaitingUpdate, expected) => {
+    expect(milestoneSentences({ notLoaded, undated, awaitingUpdate })).toEqual(
+      expected,
+    );
   },
 );
 

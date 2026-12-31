@@ -306,14 +306,19 @@ test("the newest laws and the newest bills through one chamber, by the date of t
 });
 
 describe("what is still loading", () => {
-  test("counts the bills without milestone dates and those with an update waiting", async () => {
+  test("tells the bills not loaded from the loaded ones without dates and those with an update waiting", async () => {
     await addBill(db, "hr", 1, listedOnly);
     // Loaded before the site stored these dates.
     await addBill(db, "hr", 2, { needsDetail: true });
     await addBill(db, "hr", 3, { ...dated, needsDetail: true });
     await addBill(db, "hr", 4, dated);
     await addBill(db, "hr", 5, { ...listedOnly, congress: 120 });
-    expect((await read()).loading).toEqual({ missing: 2, awaitingUpdate: 1 });
+    const { loading, counts } = await read();
+    expect(loading).toEqual({ notLoaded: 1, undated: 1, awaitingUpdate: 1 });
+    // The note under the trackers has the same number.
+    expect(counts).toContainEqual(
+      expect.objectContaining({ stage: "not-loaded", count: 1 }),
+    );
   });
 });
 
@@ -325,7 +330,11 @@ test.each([2_147_483_648, 119.5, 0, -1, Number.NaN])(
     expect(page.counts).toEqual([]);
     expect(page.cards.map(({ total }) => total)).toEqual([0, 0, 0, 0, 0]);
     expect([...page.laws, ...page.halfway]).toEqual([]);
-    expect(page.loading).toEqual({ missing: 0, awaitingUpdate: 0 });
+    expect(page.loading).toEqual({
+      notLoaded: 0,
+      undated: 0,
+      awaitingUpdate: 0,
+    });
   },
 );
 

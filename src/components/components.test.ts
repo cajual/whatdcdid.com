@@ -784,7 +784,7 @@ function renderActivity(changes: Record<string, unknown> = {}) {
     hasBills: true,
     window: { from: "2026-11-16", to: "2026-12-15" },
     cards: homeCards,
-    loading: { missing: 0, awaitingUpdate: 0 },
+    loading: { notLoaded: 0, undated: 0, awaitingUpdate: 0 },
     ...changes,
   });
 }
@@ -843,11 +843,23 @@ test("the cards keep a Congress that the address names", async () => {
   );
 });
 
+const emptyChart =
+  "This site has no bill to count here on any of these 30 days.";
+
+test("a chart with a bill on one day is not called empty", async () => {
+  const cards = homeCards.map((card) => ({
+    ...card,
+    days: homeDays.with(3, { date: "2026-11-19", house: 0, senate: 1 }),
+  }));
+  expect(textOf(await renderActivity({ cards }))).not.toContain(emptyChart);
+});
+
 test("the chart draws an empty window as two lines at zero, and lists all 30 days", async () => {
   const html = await renderActivity();
   expect(html).toMatch(
     /role="img" aria-label="[^"]* Both lines are at zero on every day\."/,
   );
+  expect(textOf(html)).toContain(emptyChart);
   // The five small lines, then the two large ones.
   const paths = [...html.matchAll(/<path[^>]*\bd="([^"]*)"/g)].map(
     ([, d = ""]) => d,

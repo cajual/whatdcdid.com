@@ -29,17 +29,24 @@ The page makes one call, `homePage(db, { congress, now })` in `src/queries/home.
 
 A bill with several actions in the window appears once under `moved`, because only the date of the latest one is on its row. The page says so under the chart. A bill that both chambers passed in the window is in both lines and counts once in the total, so the days of `passed` and `failed` can add up to more than the total. A reserved number has an introduction date although nothing was introduced, so `introduced` leaves it out until it has an action. The last three columns are the [milestone dates](data-model.md#milestone-dates).
 
+**The number in the heading** is in the ink, and only "became law" has it in green. The mockup has every one in green, but green means a law on this page, so "2 bills failed a vote" was in the colour of a law.
+
 **The link under the chart** opens the bills list with the same event and dates. The card's total and the list use one condition in SQL, `happenedIn`, and tests compare the two; see [the bills list](bills-list.md#dates).
 
-**What is missing.** `passed`, `law`, and `failed` need dates that a bill has only once its detail is loaded and its milestones are filled. A bill without a `milestones_version` is counted in the sentence that says how many the three cards leave out. A second sentence gives the bills with an update waiting. The bills that moved most recently are the ones likely to be waiting, so these three cards can trail behind `moved`.
+**What is missing.** `passed`, `law`, and `failed` need dates that a bill has only once its detail is loaded and its milestones are filled. A sentence under the chart says how many bills the three cards leave out, in up to two parts:
+
+- **Bills still loading** have no detail. This is the `not-loaded` count of `stageCounts`, which the note under the trackers uses too, so the two notes always give the same number for the same bills.
+- **Loaded bills whose dates are not filled in yet** have a detail but no `milestones_version`. Between a deploy and the first ingest after it, that can be every loaded bill. The trackers go by stage and do count these bills, so their note does not mention them.
+
+A second sentence gives the bills with an update waiting. The bills that moved most recently are the ones likely to be waiting, so these three cards can trail behind `moved`.
 
 **The three cards without data** (roll-call votes, members voting, days in session) need votes, which the site does not have. They have no figure, dash, line, or link, because any of those could be read as data. "Members voting" is the name because Congress records who voted and not who attended.
 
-**The chart** has a line for the House in the ink and a dashed one for the Senate in `--line2`, a grey. The mockup used amber for the Senate, but amber means "halfway there" on this page. The dashes show both lines where they meet, and tell them apart without colour. Positions are percentages, and only the lines are in a drawing that stretches, so the labels stay readable on a phone. The text alternative names the busiest day with both counts. The same numbers are in a table inside a `<details>`, open to every reader.
+**The chart** has a line for the House in the ink and a dashed one for the Senate in `--line2`, a grey. The mockup used amber for the Senate, but amber means "halfway there" on this page. A sentence above the lines says so when the card has no bill on any of the 30 days. The dashes show both lines where they meet, and tell them apart without colour. Positions are percentages, and only the lines are in a drawing that stretches, so the labels stay readable on a phone. The text alternative names the busiest day with both counts. The same numbers are in a table inside a `<details>`, open to every reader.
 
 ## The start and end of a Congress
 
-The cards cover one Congress, like every other list on the site. A few days into a new Congress the window is therefore mostly empty. The page then says when the Congress began, or when it ended if the reader chose the old one, and the label names the Congress, because the switch offers two. A Congress without any stored bill gets one sentence in place of the cards, and no real trackers, because a zero would look like a record of nothing.
+The cards cover one Congress, like every other list on the site. A few days into a new Congress the window is therefore mostly empty. The page then says when the Congress began, or when it ended if the reader chose the old one. The first note stays until day 59 of the Congress, because the line under each count compares with 30 days that reach back to before it began, and the note says on how many of them the Congress existed. The label names the Congress, because the switch offers two. A Congress without any stored bill gets one sentence in place of the cards, and no real trackers, because a zero would look like a record of nothing.
 
 ## The trackers
 

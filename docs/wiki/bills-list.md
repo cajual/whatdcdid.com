@@ -43,7 +43,7 @@ Three parameters limit the list to bills to which something happened in a range 
 
 They work only together. If one is missing or wrong, or `from` is after `to`, the page ignores all three, as it does an unknown stage. The form has no fields for them but sends them along, and the bars and page links keep them. A sentence above the list gives the event and the dates, with a link that drops them and keeps the other filters. "Clear filters" drops everything.
 
-The other sentences say "within the dates of this list", because without that they would claim a count for the whole Congress. A list by `passed`, `law`, or `failed` also says how many bills it leaves out because they have no milestone dates yet.
+The other sentences say "within the dates of this list", because without that they would claim a count for the whole Congress. A list by `passed`, `law`, or `failed` also says how many bills it leaves out because they have no milestone dates yet. That sentence counts only bills that the type and the stage filter allow, as the one under the chart does for the type. A list of Senate bills does not mention a House bill that is waiting, and one by a stage such as "Became law" does not mention bills that are not at that stage.
 
 ## When there is nothing to list
 

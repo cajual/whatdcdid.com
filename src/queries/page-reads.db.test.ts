@@ -232,15 +232,19 @@ test("the home page shows one state of the database, whatever commits between it
   const expected = await homePage(db, request);
   const changes = commitAfterEachRead(ingestMilestones);
   const page = await homePage(db, request);
-  // The totals, the days, the stages, the two lists, what is loading, four for the members, and
-  // the update time.
-  expect(changes()).toBe(11);
+  // The totals with what is loading, the days, the stages, the two lists, four for the members,
+  // and the update time.
+  expect(changes()).toBe(10);
   expect(page).toEqual(expected);
   expect(page.cards.map(({ total }) => total)).toEqual([1, 0, 1, 0, 0]);
   expect(sum(page.counts)).toBe(5);
   expect(page.laws).toEqual([]);
   expect(page.halfway).toHaveLength(1);
-  expect(page.loading).toEqual({ missing: 4, awaitingUpdate: 0 });
+  expect(page.loading).toEqual({
+    notLoaded: 2,
+    undated: 2,
+    awaitingUpdate: 0,
+  });
   expect(page.members.byChamber.house).toHaveLength(1);
   expect(page.lastUpdated).toEqual(before);
 });

@@ -85,6 +85,11 @@ for (const [show, label, title, lines] of [
     await cards(page).getByRole("link", { name: label }).click();
     await expect(page).toHaveURL(`/?show=${show}#activity`);
     await expect(heading(page)).toContainText(title);
+    // Green is the colour of a law, so only that number has it.
+    const colour = (element: Element) => getComputedStyle(element).color;
+    const ink = await heading(page).evaluate(colour);
+    const number = await heading(page).locator("em").evaluate(colour);
+    expect(number === ink).toBe(show !== "law");
     await expect(
       page.getByRole("heading", { name: `${label}, by day` }),
     ).toBeVisible();

@@ -272,10 +272,10 @@ test("the sentences about a list with dates do not claim more than those dates",
 test("a list by a date that some bills lack says how many", () => {
   expect(undatedSentence(0)).toBeNull();
   expect(undatedSentence(1)).toBe(
-    "1 bill is still loading and left out of this list.",
+    "1 bill is left out of this list, because its dates are not loaded yet.",
   );
   expect(undatedSentence(18149)).toBe(
-    "18,149 bills are still loading and left out of this list.",
+    "18,149 bills are left out of this list, because their dates are not loaded yet.",
   );
 });
 

@@ -18,6 +18,7 @@ const ticks = axisTicks(
   Math.max(...days.flatMap((day) => [day.house, day.senate])),
 );
 const top = ticks.at(-1) ?? 1;
+const empty = days.every((day) => day.house + day.senate === 0);
 const xOf = (index: number) => `${(100 * index) / (days.length - 1)}%`;
 const yOf = (value: number) => `${100 - (100 * value) / top}%`;
 ---
@@ -27,6 +28,7 @@ const yOf = (value: number) => `${100 - (100 * value) / top}%`;
     <h2>{label}, by day</h2>
     <p>Pick a card above to chart it here.</p>
   </div>
+  {empty && <p class="empty">This site has no bill to count here on any of these 30 days.</p>}
   <svg class="chart" role="img" aria-label={chartDescription(card, window)}>
     {
       ticks.map((tick) => (
@@ -92,6 +94,11 @@ const yOf = (value: number) => `${100 - (100 * value) / top}%`;
     margin: 0;
     color: var(--muted);
     font-size: var(--text-xs);
+  }
+
+  .empty {
+    margin: var(--space-2) 0 0;
+    font-size: var(--text-sm);
   }
 
   /* The values stand in the margin on the left and the days in the one below. */

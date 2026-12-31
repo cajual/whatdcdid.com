@@ -824,9 +824,35 @@ describe("a list limited to dates", () => {
       { stage: "law", count: 1, awaitingUpdate: 0 },
       { stage: "passed-house", count: 51, awaitingUpdate: 0 },
     ]);
-    // H.R. 53 was stored without a version, and H.R. 54 was only listed.
-    expect(page.undated).toBe(2);
+    // The bills without dates are at other stages, so this list would not hold them.
+    expect(page.undated).toBe(0);
   });
+
+  test.each([
+    ["every type", {}, 3],
+    ["House bills", { type: "hr" }, 2],
+    ["Senate bills", { type: "s" }, 1],
+    ["a type with none waiting", { type: "sres" }, 0],
+    ["a stage that no unloaded bill is at", { type: "hr", stage: "law" }, 0],
+    ["the bills that are not loaded", { stage: "not-loaded" }, 2],
+  ] as const)(
+    "counts the bills without dates that the other filters allow: %s",
+    async (_, filters, expected) => {
+      // Loaded before the site stored these dates.
+      await addBill(db, "hr", 1, { stage: "in-committee" });
+      await addBill(db, "hr", 2, listedOnly);
+      await addBill(db, "s", 3, listedOnly);
+      await addBill(db, "sres", 4, { milestonesVersion: 1 });
+      await addBill(db, "sres", 5, { ...listedOnly, congress: 120 });
+      const { undated } = await billsListPage(db, {
+        congress: 119,
+        ...filters,
+        window,
+        page: 1,
+      });
+      expect(undated).toBe(expected);
+    },
+  );
 
   test("does not call any bill undated when it goes by a date that every bill has", async () => {
     await addBill(db, "hr", 1, listedOnly);

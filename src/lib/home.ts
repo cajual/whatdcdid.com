@@ -1,6 +1,5 @@
 import {
   congressEnded,
-  congressStarted,
   congressStartYear,
   startedCongresses,
 } from "../congress/congresses";
@@ -8,12 +7,11 @@ import {
   type BillEvent,
   billEvents,
   type DayWindow,
-  type MilestoneLoading,
   type StageCount,
   type StageFilter,
   stagesOf,
 } from "../queries/bills";
-import type { HomeCard, HomeDay } from "../queries/home";
+import type { HomeCard, HomeDay, MilestoneLoading } from "../queries/home";
 import { billsPath, stageFilterLabel } from "./bills-list";
 import { formatCount, formatDate, formatDateRange, ordinal } from "./format";
 
@@ -108,7 +106,10 @@ export function windowLabel(congress: number, now: Date): string {
     : "Last 30 days in Congress";
 }
 
-/** For a window that is not wholly inside the Congress, or null for one that is. */
+/**
+ * When the Congress ended, or when it began if it did not exist on all of the 30 days before the
+ * window, with which the cards compare. Null for a Congress between the two.
+ */
 export function congressEdgeSentence(
   congress: number,
   now: Date,
@@ -118,9 +119,11 @@ export function congressEdgeSentence(
   if (congressEnded(congress, now)) {
     return `${name} ended on January 3, ${congressStartYear(congress + 1)}.`;
   }
-  return congressStarted(congress, new Date(from))
-    ? null
-    : `${name} began on January 3, ${congressStartYear(congress)}.`;
+  const year = congressStartYear(congress);
+  // The days of the Congress before the window, and with them how many of the 30 it existed on.
+  const existed = (Date.parse(from) - Date.UTC(year, 0, 3)) / 86_400_000;
+  if (existed >= 30) return null;
+  return `${name} began on January 3, ${year}. The cards compare these 30 days with the 30 days before them, and the Congress existed on ${existed > 0 ? existed : "none"} of those.`;
 }
 
 const sumOf = ({ house, senate }: HomeDay) => house + senate;
@@ -143,19 +146,27 @@ export function chartDescription(
 
 /** What the cards that go by milestone dates leave out, and what they may have out of date. */
 export function milestoneSentences({
-  missing,
+  notLoaded,
+  undated,
   awaitingUpdate,
 }: MilestoneLoading): string[] {
   const cards = "“Passed a chamber”, “Became law”, and “Failed a vote”";
-  const bills = (count: number) =>
-    `${formatCount(count)} ${count === 1 ? "bill" : "bills"}`;
+  const bills = (count: number, kind = "") =>
+    `${formatCount(count)} ${kind}${count === 1 ? "bill" : "bills"}`;
+  const missing = [];
+  if (notLoaded > 0) missing.push(`${bills(notLoaded)} still loading`);
+  if (undated > 0) {
+    missing.push(
+      `${bills(undated, "loaded ")} whose dates are not filled in yet`,
+    );
+  }
   const sentences = [];
-  if (missing > 0) {
-    sentences.push(`${cards} leave out ${bills(missing)} still loading.`);
+  if (missing.length > 0) {
+    sentences.push(`${cards} leave out ${missing.join(" and ")}.`);
   }
   if (awaitingUpdate > 0) {
     sentences.push(
-      `${missing > 0 ? "They" : cards} go by the last full load for ${bills(awaitingUpdate)} with an update waiting.`,
+      `${missing.length > 0 ? "They" : cards} go by the last full load for ${bills(awaitingUpdate)} with an update waiting.`,
     );
   }
   return sentences;
