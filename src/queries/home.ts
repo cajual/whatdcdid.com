@@ -21,6 +21,7 @@ import {
 import {
   type BillEvent,
   billEvents,
+  current,
   type DayWindow,
   datesNotCurrent,
   eventDays,
@@ -230,7 +231,13 @@ async function newestAt(
         inArray(displayStageSql, stagesOf(filter)),
       ),
     )
-    .orderBy(sql`${date} desc nulls last`, asc(bills.type), asc(bills.number))
+    // Without a date the bill goes by its latest action, so that the order still means something.
+    .orderBy(
+      sql`${date} desc nulls last`,
+      sql`${bills.latestActionDate} desc nulls last`,
+      asc(bills.type),
+      asc(bills.number),
+    )
     .limit(limit);
   return rows.map(withDisplayStage);
 }
@@ -264,14 +271,14 @@ export function homePage(
           snapshot,
           congress,
           "became-law",
-          sql`${bills.becameLawOn}`,
+          sql`${current(bills.becameLawOn)}`,
           3,
         ),
         newestAt(
           snapshot,
           congress,
           "passed-one-chamber",
-          sql`case ${bills.stage} when 'passed-house' then ${bills.passedHouseOn} else ${bills.passedSenateOn} end`,
+          sql`case ${bills.stage} when 'passed-house' then ${current(bills.passedHouseOn)} else ${current(bills.passedSenateOn)} end`,
           2,
         ),
         membersListPage(snapshot, { congress }, now),

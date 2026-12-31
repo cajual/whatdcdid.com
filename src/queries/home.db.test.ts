@@ -322,6 +322,27 @@ test("so is each tracker of a Congress that has ended", async () => {
   }
 });
 
+test("a law whose date older rules filled shows no date, and laws without dates go by their latest action", async () => {
+  await addBill(db, "hr", 1, {
+    ...dated,
+    stage: "law",
+    becameLawOn: "2026-07-01",
+  });
+  await addBill(db, "hr", 2, {
+    milestonesVersion: 0,
+    stage: "law",
+    becameLawOn: "2026-12-14",
+    latestActionDate: "2026-03-01",
+  });
+  await addBill(db, "hr", 3, { stage: "law", latestActionDate: "2026-09-01" });
+  const { laws } = await read();
+  expect(laws.map(({ number, date }) => [number, date])).toEqual([
+    [1, "2026-07-01"],
+    [3, null],
+    [2, null],
+  ]);
+});
+
 test("the newest laws and the newest bills through one chamber, by the date of the event", async () => {
   await addEvents();
   await addBill(db, "hr", 6, { ...dated, stage: "law", becameLawOn: null });

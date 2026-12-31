@@ -58,7 +58,7 @@ The other three trackers have a name and one line on what they will count.
 
 ## The Congress column
 
-It shows the three newest laws and the two newest bills that one chamber passed, by the day of that event. A law without a recorded date comes last and shows none. Titles stop after three lines, because some run to a paragraph.
+It shows the three newest laws and the two newest bills that one chamber passed, by the day of that event. A law without a recorded date comes last and shows none, and so does one whose date an older version of the rules filled, as for the cards. Those without a date are in order of their latest action, newest first. Titles stop after three lines, because some run to a paragraph.
 
 ## The seats
 

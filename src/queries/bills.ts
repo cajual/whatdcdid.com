@@ -232,7 +232,7 @@ export type EventWindow = DayWindow & { event: BillEvent };
 export const datesNotCurrent = sql`${bills.milestonesVersion} is distinct from ${MILESTONES_VERSION}`;
 
 /** A date the current rules filled. One from older rules is not counted until it is filled again. */
-const current = (day: PgColumn) =>
+export const current = (day: PgColumn) =>
   sql`case when ${bills.milestonesVersion} = ${MILESTONES_VERSION} then ${day} end`;
 
 /** The bills whose days for an event are not stored yet. Every bill has the day of an introduction. */
