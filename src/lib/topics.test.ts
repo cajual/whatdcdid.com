@@ -121,6 +121,28 @@ describe("the topics that a search finds", () => {
     ]);
   });
 
+  test("a phrase from inside a label finds the topic", () => {
+    expect(labels("national security")).toEqual([
+      "Military and national security",
+    ]);
+    expect(labels("natural resources")).toEqual([
+      "Public lands and natural resources",
+    ]);
+    expect(labels("the economy")).toEqual(["Budget and the economy"]);
+    expect(labels("culture and religion")).toEqual([
+      "Arts, culture, and religion",
+    ]);
+    expect(labels("aid programs")).toEqual([
+      "Social Security and aid programs",
+    ]);
+  });
+
+  test('the words "and" and "the" alone, or their starts, find nothing by themselves', () => {
+    expect(labels("the")).toEqual([]);
+    expect(labels("and")).toEqual([]);
+    expect(labels("and ")).toEqual([]);
+  });
+
   test("a query that starts no word finds nothing", () => {
     for (const query of [
       "",

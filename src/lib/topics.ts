@@ -438,22 +438,38 @@ export function topicOfPolicyArea(
 /** The most topics that a search shows. */
 const MAX_MATCHES = 5;
 
-/** The label, each of its words but "and" and "the", and the aliases. */
-const searchTerms = ({ label, aliases }: Topic): string[] => {
-  const whole = label.toLowerCase();
-  const words = (whole.match(/[a-z]+/g) ?? []).filter(
-    (word) => word !== "and" && word !== "the",
-  );
-  return [whole, ...words, ...aliases];
-};
+/** Words that find nothing by themselves, because many labels have them. */
+const fillers = ["and", "the"];
 
-/** The topics that have a word the whole query equals or starts, by label. */
+/** Lower case, with everything but letters and digits turned into single spaces. */
+const plain = (text: string): string =>
+  (text.toLowerCase().match(/[a-z0-9]+/g) ?? []).join(" ");
+
+/**
+ * Whether the query starts the label at one of its words, so that "national security"
+ * finds "Military and national security". A start at "and" or "the" counts only once the
+ * query goes past that word.
+ */
+function startsInLabel(label: string, typed: string): boolean {
+  const words = plain(label).split(" ");
+  return words.some((word, index) => {
+    if (fillers.includes(word) && typed.length <= word.length) return false;
+    return words.slice(index).join(" ").startsWith(typed);
+  });
+}
+
+/**
+ * The topics whose label the query starts at any word, or that have an alias the query
+ * equals or starts, by label.
+ */
 export function matchTopics(query: string): Topic[] {
-  const typed = query.trim().toLowerCase();
+  const typed = plain(query);
   if (typed === "") return [];
   return topics
-    .filter((topic) =>
-      searchTerms(topic).some((term) => term.startsWith(typed)),
+    .filter(
+      (topic) =>
+        startsInLabel(topic.label, typed) ||
+        topic.aliases.some((alias) => plain(alias).startsWith(typed)),
     )
     .slice(0, MAX_MATCHES);
 }
