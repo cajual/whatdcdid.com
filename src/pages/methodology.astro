@@ -100,7 +100,7 @@ const stageMeanings: Record<BillStage, string> = {
           If a bill was loaded before and a change to it is waiting, its title and latest action may be newer than everything else about it. The site then marks the older parts, including the stage, with “as of the last full load”.
         </p>
         <p>
-          Members are loaded in the same way, and a member's page says when details or an update are waiting.
+          Members are loaded in the same way. The members list, a member's own page, and a bill's page say when the details of a member shown there are not loaded, or are from the last full load.
         </p>
       </div>
     </section>
@@ -173,7 +173,7 @@ const stageMeanings: Record<BillStage, string> = {
       <h2>Cosponsors</h2>
       <div>
         <p>
-          The number of cosponsors on a bill's page counts the members whom Congress.gov lists as cosponsors and who have not withdrawn. The sponsor is not included. Members who withdrew stay in the list of names, marked with the date, but they are left out of the number and of the party bars.
+          The number of cosponsors on a bill's page counts the members whom Congress.gov lists as cosponsors and who have not withdrawn. The sponsor is not included. Members who withdrew stay in the list of names, marked with the date, but they are left out of the number and of the party bars. A cosponsor whose details are not loaded is counted, as a member whose party is not known.
         </p>
         <p>
           In the same way, the number of bills a member has cosponsored leaves out those the member withdrew from.
@@ -230,7 +230,7 @@ const stageMeanings: Record<BillStage, string> = {
           </div>
         </dl>
         <p>
-          A number that depends on details leaves out the bills or members whose details are not loaded. Those with a change waiting are counted as of their last full load. The page says how many there are of each.
+          Numbers that depend on a bill's details, such as those for stages and for sponsored bills, leave out the bills whose details are not loaded. The number of members in a chamber leaves out the members whose details are not loaded. A bill or a member with a change waiting is counted as of the last full load. If that load gave a member no term in a Congress that has not ended, the member is left out, although the change may add one. The page says how many bills or members are affected.
         </p>
       </div>
     </section>

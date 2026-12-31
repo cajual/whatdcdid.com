@@ -1,13 +1,14 @@
 import { createHash } from "node:crypto";
 import { expect, test } from "@playwright/test";
 
-// Every kind of page: H.R. 1 has a summary, H.R. 139 has cosponsors too, and the members
-// list draws the most party bars.
+// Every kind of page: H.R. 1 has a summary, H.R. 139 has cosponsors too, H.Res. 9005 has a
+// note about members' details, and the members list draws the most party bars.
 const paths = [
   "/",
   "/bills",
   "/bills/119/hr/1",
   "/bills/119/hr/139",
+  "/bills/119/hres/9005",
   "/members",
   "/members/A000375",
   "/methodology",

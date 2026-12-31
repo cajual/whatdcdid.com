@@ -270,3 +270,7 @@ Added `home-page.md` and `methodology-page.md` along with the pages. The page on
 ## [2026-12-31] create | Security headers
 
 Added `security-headers.md` along with the `Content-Security-Policy` header. It says why the middleware sets it, how the hash of the theme script is kept right, and which responses go without.
+
+## [2026-12-31] fix | The methodology page on members whose details are waiting
+
+The page now says that a bill's page also marks such members, that a cosponsor who is not loaded is still counted, and which members a chamber's number leaves out.
