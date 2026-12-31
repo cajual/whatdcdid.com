@@ -242,7 +242,17 @@ test("a loaded bill with an update waiting does not present its stage as current
     "Latest action, as recorded by Congress.gov",
     /April 2, 2025\s*On agreeing to the resolution Agreed to by voice vote\./,
   ]);
-  const entries = section(page, "History").getByRole("listitem");
+  await expect(section(page, "What it does").locator(".note")).toContainText(
+    "Summary by the Congressional Research Service, as of the last full load",
+  );
+  const cosponsors = section(page, "Cosponsors").locator("p");
+  await expect(cosponsors.nth(0)).toHaveText("As of the last full load");
+  await expect(cosponsors.nth(1)).toHaveText("1 cosponsor");
+  const history = section(page, "History");
+  await expect(history.locator("p").first()).toHaveText(
+    "As of the last full load",
+  );
+  const entries = history.getByRole("listitem");
   await expect(entries).toHaveCount(1);
   await expect(entries).toContainText("March 13, 2025");
 });
@@ -263,6 +273,9 @@ test("a reserved number used since its last load is not called introduced", asyn
     "Latest action, as recorded by Congress.gov",
     /April 3, 2025\s*A first action that exists only in the test data\./,
   ]);
+  await expect(section(page, "Cosponsors").locator("p")).toHaveText(
+    "Congress.gov listed no cosponsors for H.Res. 9004 as of the last full load.",
+  );
   await expect(section(page, "History")).toHaveCount(0);
   await expect(main).not.toContainText(/introduced/i);
 });

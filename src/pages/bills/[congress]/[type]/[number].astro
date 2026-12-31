@@ -50,6 +50,7 @@ const sourceUrl = bill.sourceUrl ?? congressGovUrl(congress, type, number);
 // until then the two can disagree, and everything about the stage says how old it is.
 const loaded = displayStage !== "not-loaded";
 const asOf = bill.pending && loaded ? "as of the last full load" : undefined;
+const asOfLine = asOf && `${asOf.charAt(0).toUpperCase()}${asOf.slice(1)}`;
 
 const cosponsors = bill.cosponsors.filter(
   ({ withdrawnDate }) => withdrawnDate === null,
@@ -86,7 +87,7 @@ const partyCounts = [...parties].map(([party, { length }]) => ({
         <section>
           <h2>What happened</h2>
           <div>
-            {sentence && asOf && <p class="note">As of the last full load</p>}
+            {sentence && asOfLine && <p class="note">{asOfLine}</p>}
             {sentence && <p class="sentence">{sentence}</p>}
             {bill.latestActionDate && (
               <>
@@ -109,7 +110,7 @@ const partyCounts = [...parties].map(([party, { length }]) => ({
           <h2>What it does</h2>
           <div>
             <p class="note">
-              Summary by the Congressional Research Service
+              Summary by the Congressional Research Service{asOf && `, ${asOf}`}
               <br />
               Version summarized: {summary.actionDesc}, {formatDate(summary.actionDate)}
             </p>
@@ -149,9 +150,14 @@ const partyCounts = [...parties].map(([party, { length }]) => ({
         <section>
           <h2>Cosponsors</h2>
           {bill.cosponsors.length === 0 ? (
-            <p>Congress.gov lists no cosponsors for {label}.</p>
+            <p>
+              {asOf
+                ? `Congress.gov listed no cosponsors for ${label} ${asOf}.`
+                : `Congress.gov lists no cosponsors for ${label}.`}
+            </p>
           ) : (
             <div>
+              {asOfLine && <p class="note">{asOfLine}</p>}
               <p class="count">
                 {cosponsors.length} {cosponsors.length === 1 ? "cosponsor" : "cosponsors"}
               </p>
@@ -191,6 +197,7 @@ const partyCounts = [...parties].map(([party, { length }]) => ({
         <section>
           <h2>History</h2>
           <div>
+            {asOfLine && <p class="note">{asOfLine}</p>}
             <p class="note">
               Congress.gov often lists the same event more than once, and every entry is shown as recorded.
             </p>

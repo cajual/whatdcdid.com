@@ -268,6 +268,30 @@ describe("readSummary", () => {
     expect(readSummary(html)).toEqual({ kind: "unshowable" });
   });
 
+  // sanitize-html drops the rest of its input once 1,000 elements are open.
+  test.each([
+    [
+      "closed again before more text and a table",
+      `<p>before</p>${"<b>".repeat(2000)}deep${"</b>".repeat(2000)}<p>after text</p><table><tr><td>1</td></tr></table>`,
+    ],
+    ["never closed", `<p>before</p>${"<b>".repeat(2000)}deep`],
+    ["33 deep", `${"<b>".repeat(33)}deep${"</b>".repeat(33)}`],
+  ])("elements nested too deeply, %s, hide the summary", (_name, html) => {
+    expect(readSummary(html)).toEqual({ kind: "unshowable" });
+  });
+
+  test("ordinary nesting and any number of elements in a row are shown", () => {
+    const nested = `${"<ul><li>a".repeat(5)}${"</li></ul>".repeat(5)}`;
+    expect(readSummary(nested)).toEqual({
+      kind: "shown",
+      lead: nested,
+      rest: "",
+    });
+    // A void tag, a tag that the next one closes, and a stray closing tag.
+    const row = readSummary("<p>a<br><p>b</b></p></p>".repeat(100));
+    expect(row.kind).toBe("shown");
+  });
+
   test("links and spans are unwrapped with their words and spaces as they were", () => {
     expect(
       readSummary(

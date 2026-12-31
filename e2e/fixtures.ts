@@ -356,8 +356,8 @@ export const hres9003Detail: BillDetail = {
   sourceUrl:
     "https://www.congress.gov/bill/119th-congress/house-resolution/9003",
   actionCount: 1,
-  cosponsorCount: 0,
-  summaryCount: 0,
+  cosponsorCount: 1,
+  summaryCount: 1,
 };
 
 export const hres9003Actions: BillActionItem[] = [
@@ -370,6 +370,25 @@ export const hres9003Actions: BillActionItem[] = [
     sourceSystemCode: 2,
     sourceSystemName: "House floor actions",
     recordedVotes: [],
+  },
+];
+
+export const hres9003Cosponsors: BillCosponsorItem[] = [
+  {
+    bioguideId: "X009002",
+    sponsorshipDate: "2025-03-13",
+    isOriginalCosponsor: true,
+    withdrawnDate: null,
+  },
+];
+
+export const hres9003Summaries: BillSummaryItem[] = [
+  {
+    versionCode: "00",
+    actionDate: "2025-03-13",
+    actionDesc: "Introduced in House",
+    textHtml: "<p>An invented summary.</p>",
+    updateDate: "2025-03-13T00:00:00Z",
   },
 ];
 

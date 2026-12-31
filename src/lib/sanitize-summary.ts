@@ -1,4 +1,4 @@
-import sanitizeHtml from "sanitize-html";
+import sanitizeHtml, { type IOptions } from "sanitize-html";
 
 // The reasons behind the allowlist are in docs/wiki/bill-page.md.
 
@@ -40,7 +40,7 @@ function isFaithful(tag: string, attributes: string[]): boolean {
  */
 export function sanitizeSummary(
   html: string,
-  onTag?: (name: string, attributes: Record<string, string>) => void,
+  events: Pick<IOptions, "onOpenTag" | "onCloseTag"> = {},
 ): string {
   const clean = sanitizeHtml(html, {
     allowedTags: shownTags,
@@ -48,24 +48,43 @@ export function sanitizeSummary(
     // The tags that lose their text too. The library's own list also has `textarea`,
     // `option`, and `xmp`.
     nonTextTags: removedTags,
-    ...(onTag && { onOpenTag: onTag }),
+    ...events,
   });
   const text = clean.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ");
   return text.trim() === "" ? "" : clean;
 }
 
+/**
+ * How many elements can be open at once. Real summaries nest two or three deep. With more
+ * than 1,000 open, sanitize-html drops the rest of the text without saying so.
+ */
+const maxDepth = 32;
+
 export type Summary =
   /** `lead` and `rest` are safe HTML, from `splitSummary`. */
   | { kind: "shown"; lead: string; rest: string }
-  /** It has a tag or an attribute whose removal could change what it says. */
+  /**
+   * It has a tag or an attribute whose removal could change what it says, or is nested too
+   * deeply to be read in full.
+   */
   | { kind: "unshowable" }
   | { kind: "empty" };
 
 /** What a page can show of a summary as received. */
 export function readSummary(html: string): Summary {
   let faithful = true;
-  const clean = sanitizeSummary(html, (name, attributes) => {
-    if (!isFaithful(name, Object.keys(attributes))) faithful = false;
+  let depth = 0;
+  const clean = sanitizeSummary(html, {
+    onOpenTag(name, attributes) {
+      depth += 1;
+      if (depth > maxDepth || !isFaithful(name, Object.keys(attributes))) {
+        faithful = false;
+      }
+    },
+    // Also called for a tag without a closing tag, such as `br`, and for one left open.
+    onCloseTag() {
+      depth -= 1;
+    },
   });
   if (!faithful) return { kind: "unshowable" };
   return clean === ""

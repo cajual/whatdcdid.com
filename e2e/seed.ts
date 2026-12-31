@@ -37,8 +37,10 @@ import {
   hres9002Detail,
   hres9002Summaries,
   hres9003Actions,
+  hres9003Cosponsors,
   hres9003Detail,
   hres9003ListedAction,
+  hres9003Summaries,
   hres9004Detail,
   hres9004ListedAction,
   hres9005Actions,
@@ -103,6 +105,8 @@ const fetchedBills: FetchedBill[] = [
   {
     detail: hres9003Detail,
     actions: hres9003Actions,
+    cosponsors: hres9003Cosponsors,
+    summaries: hres9003Summaries,
     listedSince: hres9003ListedAction,
   },
   // A reserved number when it was loaded, and used since.
