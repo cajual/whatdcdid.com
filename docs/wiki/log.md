@@ -132,3 +132,6 @@ Recorded the mockup round and Ryan's choice of direction D in `decisions-design.
 
 The `members` source filled production in two scheduled runs on 2026-12-30. The first `bills` run, at 05:00 UTC on 2026-12-31, listed 21,060 bills and stored 660 before its deadline, with 2,057 requests. Four bills got no response and were marked to be tried again. The API was slow at that hour, about 2 to 3 seconds a request.
 
+## [2026-12-31] change | Browser tests against a seeded database
+
+Added a section on the browser tests to the conventions page: their separate database, what the seed holds and where it differs from the real record, and how the server's clock is fixed. Added `npm run e2e` and `npm run e2e:install` to `CLAUDE.md`.

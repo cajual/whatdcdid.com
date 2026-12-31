@@ -1,0 +1,188 @@
+import { sql } from "drizzle-orm";
+import { deriveStage } from "../src/congress/bill-stage";
+import { congressEnded } from "../src/congress/congresses";
+import {
+  type BillActionItem,
+  type BillCosponsorItem,
+  type BillDetail,
+  type BillListItem,
+  type BillSummaryItem,
+  billActionsPage,
+  billCosponsorsPage,
+  billDetail,
+  billListPage,
+  billSummariesPage,
+} from "../src/congress/schemas";
+import type { Db } from "../src/db/client";
+import {
+  billActions,
+  billCosponsors,
+  billSummaries,
+  bills,
+  ingestRuns,
+  memberParties,
+  members,
+  memberTerms,
+} from "../src/db/schema";
+import {
+  dataUpdatedAt,
+  e2eNow,
+  hr139Actions,
+  hres213Actions,
+  hres213Detail,
+  hres214Detail,
+  recorded,
+  type SeedMember,
+  seedMembers,
+} from "./fixtures";
+
+type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+
+/** A bill whose detail has been fetched. A list left out is empty. */
+type FetchedBill = {
+  detail: BillDetail;
+  actions?: BillActionItem[];
+  cosponsors?: BillCosponsorItem[];
+  summaries?: BillSummaryItem[];
+};
+
+const fetchedBills: FetchedBill[] = [
+  // Became law.
+  {
+    detail: billDetail.parse(recorded("bill.119.hr.1.json")),
+    actions: billActionsPage.parse(recorded("bill.119.hr.1.actions.json"))
+      .items,
+    summaries: billSummariesPage.parse(recorded("bill.119.hr.1.summaries.json"))
+      .items,
+  },
+  // Passed the House. It has a summary, and cosponsors from both parties.
+  {
+    detail: billDetail.parse(recorded("bill.119.hr.139.json")),
+    actions: hr139Actions,
+    cosponsors: billCosponsorsPage.parse(
+      recorded("bill.119.hr.139.cosponsors.json"),
+    ).items,
+    summaries: billSummariesPage.parse(
+      recorded("bill.119.hr.139.summaries.json"),
+    ).items,
+  },
+  // A reserved number: it has no actions.
+  { detail: billDetail.parse(recorded("bill.119.hr.16.reserved.json")) },
+  // Agreed to.
+  {
+    detail: hres214Detail,
+    actions: billActionsPage.parse(recorded("bill.119.hres.214.actions.json"))
+      .items,
+  },
+  // Its newest action has no text.
+  { detail: hres213Detail, actions: hres213Actions },
+];
+
+/** H.R. 647, which has been listed and still waits for its detail. */
+const listedBills = billListPage
+  .parse(recorded("bill-list.119.limit3.json"))
+  .items.filter(({ type, number }) => type === "hr" && number === 647);
+
+/** Empties the data tables and loads the fixed set of rows the browser tests read. */
+export async function seedDatabase(db: Db): Promise<void> {
+  await db.transaction(async (tx) => {
+    // `cascade` also empties the tables that refer to these.
+    await tx.execute(
+      sql`truncate ${ingestRuns}, ${bills}, ${members} restart identity cascade`,
+    );
+    // Members first, because bills refer to them.
+    for (const member of seedMembers) await insertMember(tx, member);
+    for (const bill of fetchedBills) await insertFetchedBill(tx, bill);
+    await insertListedBills(tx, listedBills);
+    await tx.insert(ingestRuns).values(
+      ["heartbeat", "members", "bills"].map((source) => ({
+        source,
+        status: "succeeded" as const,
+        startedAt: dataUpdatedAt,
+        finishedAt: dataUpdatedAt,
+      })),
+    );
+  });
+}
+
+async function insertMember(tx: Tx, member: SeedMember) {
+  const { party, partySince, stateCode, district, ...names } = member;
+  const { bioguideId } = names;
+  const updateDate = "2026-12-01T00:00:00Z";
+  await tx.insert(members).values({
+    ...names,
+    sourceUrl: `https://bioguide.congress.gov/search/bio/${bioguideId}`,
+    listUpdateDate: updateDate,
+    detailSyncedUpdateDate: updateDate,
+    currentMember: true,
+  });
+  await tx.insert(memberTerms).values({
+    bioguideId,
+    position: 0,
+    congress: 119,
+    chamber: "house",
+    memberType: "Representative",
+    stateCode,
+    district,
+    startYear: 2025,
+  });
+  await tx.insert(memberParties).values({
+    bioguideId,
+    position: 0,
+    partyAbbreviation: party,
+    partyName: party === "D" ? "Democratic" : "Republican",
+    startYear: partySince,
+  });
+}
+
+async function insertListedBills(tx: Tx, listed: BillListItem[]) {
+  await tx.insert(bills).values(listed);
+}
+
+async function insertFetchedBill(tx: Tx, bill: FetchedBill) {
+  const { detail, actions = [], cosponsors = [], summaries = [] } = bill;
+  const { updateDate, actionCount, cosponsorCount, summaryCount, ...fields } =
+    detail;
+  const [row] = await tx
+    .insert(bills)
+    .values({
+      ...fields,
+      // The list gives only the day.
+      listUpdateDate: updateDate.slice(0, 10),
+      stage: deriveStage({
+        ...fields,
+        actions,
+        congressEnded: congressEnded(detail.congress, new Date(e2eNow)),
+      }),
+      needsDetail: false,
+      detailVersion: [
+        updateDate,
+        actionCount,
+        cosponsorCount,
+        summaryCount,
+      ].join("|"),
+    })
+    .returning({ id: bills.id });
+  if (!row) throw new Error("The insert returned no row.");
+
+  const toRow = <Item>(item: Item, position: number) => ({
+    ...item,
+    billId: row.id,
+    position,
+  });
+  // Only cosponsors who are in the seed: a cosponsor has to be a stored member.
+  const seededIds = new Set(seedMembers.map(({ bioguideId }) => bioguideId));
+  const cosponsorRows = cosponsors
+    .map(toRow)
+    .filter(({ bioguideId }) => seededIds.has(bioguideId));
+  // Drizzle rejects an insert of no rows.
+  if (actions.length > 0) {
+    await tx.insert(billActions).values(actions.map(toRow));
+  }
+  if (cosponsorRows.length > 0) {
+    await tx.insert(billCosponsors).values(cosponsorRows);
+  }
+  if (summaries.length > 0) {
+    await tx.insert(billSummaries).values(summaries.map(toRow));
+  }
+}

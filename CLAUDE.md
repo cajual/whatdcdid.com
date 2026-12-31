@@ -7,6 +7,7 @@ Web app served at whatdcdid.com. It is an Astro site in TypeScript, rendered on 
 - `npm ci`: install exactly what the lockfile lists.
 - `npm run dev`: start the development server.
 - `npm run check`: typecheck, lint, and test, in that order. CI runs the same command. On your machine it needs the local database running (`npm run db:up`) and a `.env` copied from `.env.example`.
+- `npm run e2e`: build the site and run the browser tests against their own database, which it creates and fills. Run `npm run e2e:install` once first, and again after a Playwright upgrade, to download the browser. It needs the local database and `E2E_DATABASE_URL` in `.env`. `npm run check` does not run these tests.
 - `npm run build`: build the production server into `dist/`.
 
 ## Hard rules
