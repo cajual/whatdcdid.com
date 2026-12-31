@@ -134,7 +134,7 @@ One row per official summary of the bill, taken from its summaries list. A bill 
 
 ## Milestone dates
 
-Five columns on `bills` hold the dates on which a bill passed each chamber, failed a vote, or became law, so that a page can count those events by day in SQL. `billMilestones` in `src/congress/bill-stage.ts` works them out from the bill's actions. It reads the actions with the same function as `deriveStage`, so an event counts for a date exactly when it counts for the stage. Each date is the action's date as Congress.gov gives it, with no time zone conversion.
+Five columns on `bills` hold the dates on which a bill passed each chamber, failed a vote, or became law, so that a page can count those events by day in SQL. `billMilestones` in `src/congress/bill-stage.ts` works them out from the bill's type, title, laws, and actions. It reads the actions with the same function as `deriveStage`, and it gives a bill a law date only when `deriveStage` makes it `law` or `veto-overridden`. An event therefore counts for a date exactly when it counts for the stage, except that failed votes are kept for each chamber separately, as the first case below explains. Each date is the action's date as Congress.gov gives it, with no time zone conversion.
 
 | Column | The date it holds |
 | --- | --- |
@@ -144,10 +144,12 @@ Five columns on `bills` hold the dates on which a bill passed each chamber, fail
 
 A date is null when no such event stands. These cases may surprise a reader of the table:
 
-- A bill can have a passage date in one chamber and a failed date in the other. The stage has room for one of them only: a failed vote hides an earlier passage, and a passage in either chamber replaces a failed vote. A failed date goes away only when the same chamber passes the bill or agrees to reconsider.
-- A bill can be `law` with a null `became_law_on`. An entry in `laws` is enough for the stage, but it carries no date, so the column stays null until an action says that the bill became law.
+- A bill can have a passage date in one chamber and a failed date in the other. The stage has room for one of them only: a failed vote hides an earlier passage, and a passage in either chamber replaces a failed vote. A failed date goes away only when the same chamber passes the bill or agrees to reconsider, and it does so even if the stage had already moved on.
+- A bill can be `law` with a null `became_law_on`. An entry in `laws` is enough for the stage, but it carries no date, so the column stays null until an action says that the bill became law. That is the only way a law can lack the date: if the presentment to the president is listed after the signing, the entry in `laws` makes the bill `law` and the signing gives the date.
 - A bill that is `died` keeps its dates. The end of a Congress changes the stage, but the bill still passed the House on the day it did.
 
 The dates are written together with the bill's detail and stage. `milestones_version` is the value of `MILESTONES_VERSION` at that time. When it is null or another number on a bill with a stored detail, the next ingest run fills the dates again from the stored actions, as [Architecture](architecture.md#loading-bills) describes. A change to the rules in `bill-stage.ts` that can change a date therefore has to raise `MILESTONES_VERSION`, or the bills already stored keep their old dates.
+
+Rolling back to code from before these columns existed needs the same care. That code replaces a bill's actions and stage but leaves its dates and `milestones_version` as they were, so the dates go stale while the version still looks current. When rolling forward again, raise `MILESTONES_VERSION`, or set `milestones_version` to null on every bill, so that the next run fills them again.
 
 All six columns are null on a bill whose detail was never stored. A bill whose stored detail has no actions has a `milestones_version` and no dates.

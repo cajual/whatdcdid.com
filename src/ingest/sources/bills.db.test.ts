@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { asc, desc, eq } from "drizzle-orm";
+import { asc, desc, eq, type SQL } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, expect, test, vi } from "vitest";
 import { MILESTONES_VERSION } from "../../congress/bill-stage";
 import { createCongressClient } from "../../congress/client";
@@ -14,7 +14,7 @@ import {
 } from "../../db/schema";
 import { displayStage } from "../../lib/stages";
 import { type RunDeps, runSource } from "../run";
-import type { SourceContext } from "../types";
+import type { SourceContext, Tx } from "../types";
 import { bills } from "./bills";
 
 // test/db/setup.ts has already checked that this is set and names a test database.
@@ -1445,25 +1445,11 @@ test("a run fills the milestones of bills stored before there were any, once", a
 test("filling stops at the deadline, and the next run continues", async () => {
   vi.spyOn(console, "log").mockImplementation(() => {});
   await storeWithoutMilestones(1010);
-  const { deps } = setUp(nothingListed);
   // The clock is read before the first batch and passes the deadline before the second.
   const clock = vi.fn(() => afterDeadline).mockReturnValueOnce(during119);
-  const run = (now: () => Date) =>
-    db.transaction((tx) =>
-      bills.run({
-        db,
-        tx,
-        now: during119,
-        since: null,
-        fetch: deps.fetch,
-        congress: deps.createCongressClient(10),
-        clock: now,
-        deadline,
-      }),
-    );
-  await run(clock);
+  await runBills({ clock });
   expect(await filledCounts()).toEqual({ filled: 1000, passed: 100 });
-  await run(deps.clock);
+  await runBills();
   expect(await filledCounts()).toEqual({ filled: 1010, passed: 101 });
 });
 
@@ -1473,4 +1459,75 @@ test("milestones filled before a run fails are kept", async () => {
   const { deps } = setUp({ [list119]: status(404) });
   expect(await runSource(deps, bills)).toMatchObject({ status: "failed" });
   expect(await filledCounts()).toEqual({ filled: 10, passed: 1 });
+});
+
+/** Runs the source with `overrides` in its context, without a row in `ingest_runs`. */
+function runBills(overrides: Partial<SourceContext> = {}) {
+  const { deps } = setUp(nothingListed);
+  return db.transaction((tx) =>
+    bills.run({
+      db,
+      tx,
+      now: during119,
+      since: null,
+      fetch: deps.fetch,
+      congress: deps.createCongressClient(10),
+      clock: deps.clock,
+      deadline,
+      ...overrides,
+    }),
+  );
+}
+
+test("the bills of a batch stay locked from the read to the write", async () => {
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  await storeWithoutMilestones(10);
+  const unlocked: number[] = [];
+  // Looks for bills another connection could change, just before each write of a batch.
+  const watched = new Proxy(db, {
+    get(target, key) {
+      if (key !== "transaction") return Reflect.get(target, key);
+      return (fill: (batch: Tx) => Promise<unknown>) =>
+        db.transaction((batch) =>
+          fill(
+            new Proxy(batch, {
+              get(inner, name) {
+                if (name !== "update") return Reflect.get(inner, name);
+                return (table: typeof billsTable) => ({
+                  set: (values: Partial<typeof billsTable.$inferInsert>) => ({
+                    where: async (condition: SQL) => {
+                      const free = await db
+                        .select({ id: billsTable.id })
+                        .from(billsTable)
+                        .for("update", { skipLocked: true });
+                      unlocked.push(free.length);
+                      await batch.update(table).set(values).where(condition);
+                    },
+                  }),
+                });
+              },
+            }),
+          ),
+        );
+    },
+  });
+  await runBills({ db: watched });
+  // One write for the bills without a date, and one for the bill that passed the House.
+  expect(unlocked).toEqual([0, 0]);
+  expect(await filledCounts()).toEqual({ filled: 10, passed: 1 });
+});
+
+test("a bill that is being written is left for the next run", async () => {
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  await storeWithoutMilestones(1010);
+  await db.transaction(async (other) => {
+    await other
+      .update(billsTable)
+      .set({ title: "Being written" })
+      .where(eq(billsTable.number, 1));
+    await runBills();
+    expect(await filledCounts()).toEqual({ filled: 1009, passed: 101 });
+  });
+  await runBills();
+  expect(await filledCounts()).toEqual({ filled: 1010, passed: 101 });
 });

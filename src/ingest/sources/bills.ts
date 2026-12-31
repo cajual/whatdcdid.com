@@ -305,7 +305,7 @@ async function storeBill(
         laws,
         congressEnded: congressEnded(detail.congress, now),
       }),
-      ...billMilestones(actions),
+      ...billMilestones({ type, title, laws, actions }),
       milestonesVersion: MILESTONES_VERSION,
       detailVersion: version,
       needsDetail: false,
@@ -334,7 +334,12 @@ async function fillMilestones({ db, clock, deadline }: SourceContext) {
   while (clock() < deadline) {
     const count = await db.transaction(async (batch) => {
       const outdated = await batch
-        .select({ id: billsTable.id })
+        .select({
+          id: billsTable.id,
+          type: billsTable.type,
+          title: billsTable.title,
+          laws: billsTable.laws,
+        })
         .from(billsTable)
         .where(
           and(
@@ -346,23 +351,38 @@ async function fillMilestones({ db, clock, deadline }: SourceContext) {
           ),
         )
         .orderBy(asc(billsTable.id))
-        .limit(rowsPerStatement);
-      const ids = outdated.map(({ id }) => id);
-      const actionsByBill = await loadActions(batch, ids);
-      // Most bills have no dates, so one statement for each set of dates is few statements.
-      const idsByDates = Map.groupBy(ids, (id) =>
-        JSON.stringify(billMilestones(actionsByBill.get(id) ?? [])),
+        .limit(rowsPerStatement)
+        // No other run can store new actions between the read and the write below. Skipping
+        // a bill that is being written keeps this from waiting past the deadline.
+        .for("update", { skipLocked: true });
+      const actionsByBill = await loadActions(
+        batch,
+        outdated.map(({ id }) => id),
       );
-      for (const [dates, sameDates] of idsByDates) {
+      // Most bills have no dates, so one statement for each set of dates is few statements.
+      const billsByDates = Map.groupBy(outdated, (bill) =>
+        JSON.stringify(
+          billMilestones({
+            ...bill,
+            actions: actionsByBill.get(bill.id) ?? [],
+          }),
+        ),
+      );
+      for (const [dates, sameDates] of billsByDates) {
         await batch
           .update(billsTable)
           .set({
             ...(JSON.parse(dates) as ReturnType<typeof billMilestones>),
             milestonesVersion: MILESTONES_VERSION,
           })
-          .where(inArray(billsTable.id, sameDates));
+          .where(
+            inArray(
+              billsTable.id,
+              sameDates.map(({ id }) => id),
+            ),
+          );
       }
-      return ids.length;
+      return outdated.length;
     });
     filled += count;
     if (count < rowsPerStatement) break;

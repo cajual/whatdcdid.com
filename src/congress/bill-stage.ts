@@ -332,7 +332,8 @@ export function isConstitutionalAmendment(
  * Reads the actions from oldest to newest and returns what stands after the last one. The
  * stage and the milestone dates both come from this, so they follow the same rules.
  */
-function readActions(actions: StageInput["actions"], firstChamber: Chamber) {
+function readActions({ type, actions }: Pick<StageInput, "type" | "actions">) {
+  const firstChamber: Chamber = type.startsWith("h") ? "house" : "senate";
   // Reading an event a second time changes nothing below, which is how an event that two
   // systems recorded counts once.
   const passedIn = new Map<Chamber, string>(); // with the day of the latest passage
@@ -401,7 +402,8 @@ function readActions(actions: StageInput["actions"], firstChamber: Chamber) {
       case "president":
         withPresident = event.stage;
         // The signing and the law's number are separate records, and the first one counts.
-        lawOn = event.stage === "law" ? (lawOn ?? action.actionDate) : null;
+        // A later presentment does not clear it, because `laws` can still make this a law.
+        if (event.stage === "law") lawOn ??= action.actionDate;
         break;
       case "override":
         overriddenIn.add(event.chamber);
@@ -437,7 +439,6 @@ export function deriveStage(input: StageInput): BillStage | null {
   const isSimple = type === "hres" || type === "sres";
   const isConcurrent = type === "hconres" || type === "sconres";
   const canBecomeLaw = !isAmendment && !isSimple && !isConcurrent;
-  const firstChamber: Chamber = type.startsWith("h") ? "house" : "senate";
   const {
     passedIn,
     failedIn,
@@ -445,7 +446,7 @@ export function deriveStage(input: StageInput): BillStage | null {
     withPresident,
     versions,
     beforeVote,
-  } = readActions(input.actions, firstChamber);
+  } = readActions(input);
 
   // These two hold whatever the title says, because the title rule can be wrong.
   if (overriddenIn.size === 2) return "veto-overridden";
@@ -469,24 +470,29 @@ export function deriveStage(input: StageInput): BillStage | null {
   return beforeVote;
 }
 
-/** Raise this when `billMilestones` changes, and the next ingest fills every bill again. */
+/**
+ * Raise this when anything that can change a date changes: `billMilestones`, `deriveStage`,
+ * `readActions`, `readEvent`, or a pattern they use. The next ingest then fills every stored
+ * bill again. Without that, the bills already stored keep their old dates.
+ */
 export const MILESTONES_VERSION = 1;
 
 /**
  * The dates of the events that stand, as docs/wiki/data-model.md describes under "Milestone
  * dates". Each is null when there is none.
  */
-export function billMilestones(actions: StageInput["actions"]) {
-  // Which chamber came first matters only to whether the two texts are the same, which no
-  // date depends on.
-  const { passedIn, failedOn, overriddenOn, lawOn } = readActions(
-    actions,
-    "house",
-  );
+export function billMilestones(bill: Omit<StageInput, "congressEnded">) {
+  const { passedIn, failedOn, overriddenOn, lawOn } = readActions(bill);
+  // The end of a Congress never makes a law or undoes one, so either value would do.
+  const stage = deriveStage({ ...bill, congressEnded: false });
+  let becameLawOn: string | null = null;
+  if (stage === "veto-overridden") becameLawOn = overriddenOn;
+  // Still null if only the list of laws says so, because the list has no dates.
+  else if (stage === "law") becameLawOn = lawOn;
   return {
     passedHouseOn: passedIn.get("house") ?? null,
     passedSenateOn: passedIn.get("senate") ?? null,
-    becameLawOn: overriddenOn ?? lawOn,
+    becameLawOn,
     failedHouseOn: failedOn.get("house") ?? null,
     failedSenateOn: failedOn.get("senate") ?? null,
   };
