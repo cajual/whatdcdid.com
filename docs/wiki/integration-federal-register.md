@@ -8,7 +8,7 @@ Everything here was checked against the live API on 2026-12-31.
 
 `documentsUrl` in `src/federal-register/schemas.ts` builds the one address we use, `https://www.federalregister.gov/api/v1/documents.json`. It asks for presidential documents (`conditions[type][]=PRESDOCU`) published on or after `TERM_START`, the day the current presidential term began. That constant must move at the next inauguration, on January 20, 2029.
 
-- A page can have up to 2,000 documents; 2,001 is answered with a 400. We ask for 1,000. The term so far had 693, which is one request and 0.4 MB.
+- A page can have up to 2,000 documents; 2,001 is answered with a 400. We ask for 2,000. The term so far had 693, which is one request and 0.4 MB, so all four years should fit.
 - `next_page_url` is present only when there is another page. An empty answer has `count: 0` and no `results`.
 - A field name that does not exist is a 400. `presidential_document_type` can be used as a condition but not as a field; the kind is in `subtype`.
 
@@ -28,7 +28,9 @@ The subtypes were Executive Order, Proclamation, Memorandum, Determination, Noti
 
 A run fetches the whole list, then writes the documents that are new or changed. `fetched_at` moves only for those. A document that is no longer listed stays.
 
-The run fails, and writes nothing, if the list is empty, has fewer documents than its own `count`, has more than 20 pages, or has no document we can read. A run that succeeds makes the pages look up to date, so a list with a gap must not succeed. One consequence is that runs fail for the first days after `TERM_START` is moved, until the new president's first document is published.
+The run fails, and writes nothing, if the list is empty, has fewer documents than its own `count`, has more than 20 pages, has no document we can read, or is still incomplete at the [deadline](architecture.md#limits-on-a-run). A run that succeeds makes the pages look up to date, so a list with a gap must not succeed. The other sources succeed when they stop at the deadline, because they keep a list of what is waiting and go on from there. This one keeps none and starts at the first page each time, so the last pages might never be loaded.
+
+A failed run leaves the stored documents as they are, and the time of the last update stays that of the last run that succeeded. One consequence is that runs fail for the first days after `TERM_START` is moved, until the new president's first document is published.
 
 | Field of the summary | What it counts |
 | --- | --- |
@@ -39,7 +41,6 @@ The run fails, and writes nothing, if the list is empty, has fewer documents tha
 | `unknownSubtypes` | Documents stored as `other` because we do not know their subtype |
 | `withoutPresident` | Documents that name no president, which cannot be counted for one |
 | `requests` | Requests sent |
-| `stoppedBy` | `deadline` if the run ran out of time between two pages, otherwise null |
 
 A `rejected` above zero means that a count of the stored documents is too low. Look at it when a number seems wrong.
 

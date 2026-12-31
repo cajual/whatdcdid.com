@@ -30,8 +30,8 @@ export function documentsUrl(day: string): string {
     ["conditions[type][]", "PRESDOCU"],
     ["conditions[publication_date][gte]", day],
     ["order", "newest"],
-    // The API accepts up to 2,000. A whole term has fitted in one page so far.
-    ["per_page", "1000"],
+    // The most the API accepts. A term should fit in one page: two years had 693 documents.
+    ["per_page", "2000"],
     ...fields.map((field) => ["fields[]", field]),
   ]);
   return `https://www.federalregister.gov/api/v1/documents.json?${params}`;

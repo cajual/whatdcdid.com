@@ -27,7 +27,7 @@ test("the address asks for every presidential document published from a day on",
     "2025-01-20",
   );
   expect(url.searchParams.get("order")).toBe("newest");
-  expect(url.searchParams.get("per_page")).toBe("1000");
+  expect(url.searchParams.get("per_page")).toBe("2000");
   expect(url.searchParams.getAll("fields[]").toSorted()).toEqual(
     Object.keys(order).toSorted(),
   );

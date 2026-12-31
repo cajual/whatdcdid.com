@@ -83,7 +83,6 @@ test("a run stores every document but the reprint of one", async () => {
     unknownSubtypes: 0,
     withoutPresident: 0,
     requests: 1,
-    stoppedBy: null,
   });
   expect(
     new URL(requests[0] ?? "").searchParams.get(
@@ -133,15 +132,23 @@ test("the run follows the next page, and counts a document on both pages once", 
   expect(summary).toMatchObject({ listed: 3, stored: 3, requests: 2 });
 });
 
-test("past the deadline it keeps the first page and leaves the rest", async () => {
+test("a run that reaches the deadline between two pages fails and stores nothing", async () => {
   const next = "https://www.federalregister.gov/api/v1/documents?page=2";
-  const { status, summary } = await run(
+  const { status, error, requests } = await run(
     [answer(all.slice(0, 2), { count: 3, next_page_url: next })],
     now,
     deadline,
   );
+  expect(status).toBe("failed");
+  expect(error).toContain("the deadline passed after page 1 of the list");
+  expect(requests).toHaveLength(1);
+  expect(await stored()).toEqual([]);
+});
+
+test("a list of one page is complete, however late it is", async () => {
+  const { status, summary } = await run([recorded], now, deadline);
   expect(status).toBe("succeeded");
-  expect(summary).toMatchObject({ stored: 2, stoppedBy: "deadline" });
+  expect(summary).toMatchObject({ stored: 11 });
 });
 
 test("a malformed document, a new subtype, and a missing president are counted", async () => {

@@ -19,7 +19,6 @@ async function fetchDocuments({ fetch, clock, deadline }: SourceContext) {
   const documents = new Map<string, PresidentialDocument>();
   let entries = 0;
   let rejected = 0;
-  let stoppedBy: string | null = null;
   let next: string | undefined = documentsUrl(TERM_START);
   while (next !== undefined) {
     if (client.requests >= maxPages) {
@@ -28,8 +27,10 @@ async function fetchDocuments({ fetch, clock, deadline }: SourceContext) {
       );
     }
     if (client.requests > 0 && clock() >= deadline) {
-      stoppedBy = "deadline";
-      break;
+      // A run always starts at the first page, so a partial list could stay partial for good.
+      throw new Error(
+        `presidential-documents: the deadline passed after page ${client.requests} of the list, with more to fetch`,
+      );
     }
     const page: ReturnType<typeof documentsPage.parse> = await client.get(
       next,
@@ -59,7 +60,6 @@ async function fetchDocuments({ fetch, clock, deadline }: SourceContext) {
     documents: [...documents.values()],
     rejected,
     requests: client.requests,
-    stoppedBy,
   };
 }
 
@@ -113,8 +113,7 @@ export const presidentialDocuments: Source = {
   async run(ctx) {
     // Fetch everything before the first use of `tx`, so no table is locked while a request
     // is in flight.
-    const { documents, rejected, requests, stoppedBy } =
-      await fetchDocuments(ctx);
+    const { documents, rejected, requests } = await fetchDocuments(ctx);
     const originals = documents.filter(({ isCorrection }) => !isCorrection);
     const stored = await storeDocuments(ctx.tx, originals, ctx.now);
     return {
@@ -131,7 +130,6 @@ export const presidentialDocuments: Source = {
         ({ presidentId }) => presidentId === null,
       ).length,
       requests,
-      stoppedBy,
     };
   },
 };
