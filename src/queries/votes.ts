@@ -436,7 +436,7 @@ const senateKinds: VoteKind[] = ["cloture", "nomination"];
  * that are missing may be why a list is empty. A member's list goes by the chambers in which the
  * site has any vote of theirs in the Congress.
  */
-async function chambersOfList(
+export async function chambersOfList(
   db: Db,
   { congress, chamber, kind, member }: VoteFilters,
 ): Promise<readonly Chamber[]> {

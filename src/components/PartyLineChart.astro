@@ -1,0 +1,208 @@
+---
+import type { Chamber } from "../db/schema";
+import { isolatedPoints, linePath, type Values } from "../lib/chart";
+import { chamberNames } from "../lib/format";
+import {
+  monthLabel,
+  partyLineFigure,
+  sumOf,
+  tallied,
+} from "../lib/party-votes";
+import type { VoteTally } from "../queries/party-votes";
+
+// The share of party-line votes in each month, with one line for each chamber, drawn as the
+// lines of the home page are.
+
+type Props = {
+  months: string[];
+  tallies: VoteTally[];
+  lines: { chamber: Chamber; values: Values }[];
+};
+
+const { months, tallies, lines } = Astro.props;
+const [first = "", last = first] = [months[0], months.at(-1)];
+const ticks = [0, 25, 50, 75, 100];
+const xOf = (index: number) =>
+  months.length > 1 ? `${(100 * index) / (months.length - 1)}%` : "50%";
+const yOf = (value: number) => `${100 - value}%`;
+// At most four, so that they fit on a phone.
+const labelStep = Math.ceil(months.length / 4);
+---
+
+<div class="card">
+  <h3>By month</h3>
+  <svg class="chart" role="img" aria-label={`The share of party-line votes in each month from ${monthLabel(first)} to ${monthLabel(last)}. The table after this chart has every number.`}>
+    {
+      ticks.map((tick) => (
+        <>
+          <line x1="0" x2="100%" y1={yOf(tick)} y2={yOf(tick)} />
+          <text class="value" x="0" y={yOf(tick)} dx="-0.7em" dy="0.35em">{tick}%</text>
+        </>
+      ))
+    }
+    {
+      months.map((month, index) =>
+        index % labelStep === 0 && (
+          <text class="month" x={xOf(index)} y="100%" dy="1.8em">{monthLabel(month, "short")}</text>
+        ),
+      )
+    }
+    <svg class="lines" viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%">
+      {months.length > 1 && lines.map(({ chamber, values }) => <path class={chamber} d={linePath(values, 100)} />)}
+    </svg>
+    {
+      lines.map(({ chamber, values }) =>
+        isolatedPoints(values).map((index) => (
+          <circle class={chamber} cx={xOf(index)} cy={yOf(values[index] ?? 0)} r="3.5" />
+        )),
+      )
+    }
+  </svg>
+  <ul role="list" aria-label="Lines">
+    {
+      lines.map(({ chamber }) => (
+        <li>
+          <svg aria-hidden="true"><line class={chamber} x1="0" x2="100%" y1="50%" y2="50%" /></svg>
+          {chamberNames[chamber]}
+        </li>
+      ))
+    }
+  </ul>
+  <details>
+    <summary>Every month in numbers</summary>
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Month</th>
+          {lines.map(({ chamber }) => <th scope="col">{chamberNames[chamber]}</th>)}
+        </tr>
+      </thead>
+      <tbody>
+        {months.map((month) => (
+          <tr>
+            <th scope="row">{monthLabel(month)}</th>
+            {lines.map(({ chamber }) => (
+              <td>{partyLineFigure(sumOf(tallied(tallies, { chamber }).filter((tally) => tally.month === month)))}</td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </details>
+</div>
+
+<style>
+  h3 {
+    margin: 0;
+    font-size: 1.2rem;
+  }
+
+  /* The values stand in the margin on the left and the months in the one below. */
+  .chart {
+    display: block;
+    width: calc(100% - 4.5rem);
+    height: 14rem;
+    margin: 1.5rem 1.75rem 2.5rem 2.75rem;
+    overflow: visible;
+  }
+
+  .lines {
+    overflow: visible;
+  }
+
+  .chart > line {
+    stroke: var(--rule);
+    stroke-width: 1;
+  }
+
+  text {
+    fill: var(--muted);
+    font: 600 0.8rem var(--head);
+    letter-spacing: 0.03em;
+  }
+
+  .value {
+    text-anchor: end;
+  }
+
+  .month {
+    text-anchor: middle;
+  }
+
+  .house,
+  .senate {
+    fill: none;
+    stroke-width: 2.5;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .house {
+    stroke: var(--ink);
+  }
+
+  /* Dashed, so that the lines differ by more than colour. */
+  .senate {
+    stroke: var(--line2);
+    stroke-dasharray: 7 4;
+  }
+
+  circle.house {
+    fill: var(--ink);
+  }
+
+  circle.senate {
+    fill: var(--surface);
+    stroke-dasharray: none;
+  }
+
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.3rem 1.4rem;
+    margin-bottom: var(--space-2);
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-sm);
+  }
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  li svg {
+    width: 2rem;
+    height: 0.75rem;
+  }
+
+  summary {
+    width: fit-content;
+    color: var(--muted);
+    font-size: var(--text-xs);
+    cursor: pointer;
+  }
+
+  table {
+    width: 100%;
+    margin-top: var(--space-2);
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
+  th,
+  td {
+    padding: 0.2rem 0 0.2rem 0.5rem;
+    border-top: 1px solid var(--rule);
+    text-align: right;
+  }
+
+  th:first-child {
+    padding-left: 0;
+    font-weight: 400;
+    text-align: left;
+  }
+</style>
