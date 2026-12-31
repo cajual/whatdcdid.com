@@ -1,0 +1,143 @@
+import { sql } from "drizzle-orm";
+import { PostgresJsPreparedQuery } from "drizzle-orm/postgres-js";
+import { afterAll, afterEach, beforeEach, expect, test, vi } from "vitest";
+import { addBill, listedOnly } from "../../test/db/rows";
+import { createDb } from "../db/client";
+import { ingestRuns } from "../db/schema";
+import { lastUpdated } from "../ingest/freshness";
+import {
+  billPage,
+  billsListPage,
+  getBill,
+  listBills,
+  type StageCount,
+  stageCounts,
+} from "./bills";
+
+// An ingest can commit between any two reads of one page. These tests commit a change after
+// every read, and the page still has to show one state of the database.
+
+// test/db/setup.ts has already checked that this is set and names a test database.
+const { db, close } = createDb(process.env.TEST_DATABASE_URL ?? "");
+
+const before = new Date("2026-12-01T00:00:00Z");
+const after = new Date("2026-12-02T00:00:00Z");
+
+async function finishRuns(finishedAt: Date) {
+  await db.insert(ingestRuns).values(
+    ["members", "bills"].map((source) => ({
+      source,
+      status: "succeeded" as const,
+      startedAt: finishedAt,
+      finishedAt,
+    })),
+  );
+}
+
+beforeEach(async () => {
+  await db.execute("truncate table members, bills, ingest_runs cascade");
+  await addBill(db, "hr", 1);
+  await addBill(db, "hr", 2, { needsDetail: true });
+  await addBill(db, "hr", 3, listedOnly);
+  await addBill(db, "s", 1, listedOnly);
+  await finishRuns(before);
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+afterAll(close);
+
+/** Runs the queries of a page one at a time, and commits `change` after each of them. */
+function commitAfterEachRead(change: () => Promise<void>) {
+  const { execute } = PostgresJsPreparedQuery.prototype;
+  let queue: Promise<unknown> = Promise.resolve();
+  let changing = false;
+  let changes = 0;
+  vi.spyOn(PostgresJsPreparedQuery.prototype, "execute").mockImplementation(
+    function (this: PostgresJsPreparedQuery<never>, ...args) {
+      // The queries of the change itself run at once. So does the statement that sets the
+      // isolation level, because a snapshot starts at the first read after it.
+      const isRead = this.getQuery().sql.startsWith("select");
+      if (changing || !isRead) return execute.apply(this, args);
+      const result = queue.then(async () => {
+        const rows = await execute.apply(this, args);
+        changing = true;
+        await change();
+        changing = false;
+        changes += 1;
+        return rows;
+      });
+      queue = result;
+      return result as never;
+    },
+  );
+  return () => changes;
+}
+
+/** An ingest that loads every bill, lists a new one, and finishes. */
+async function ingest() {
+  await db.execute(
+    sql`update bills set detail_version = 'x|1|0|0', stage = 'in-committee', needs_detail = false, title = 'New title'`,
+  );
+  const [{ next } = { next: 0 }] = await db.execute<{ next: number }>(
+    sql`select max(number) + 1 as next from bills`,
+  );
+  await addBill(db, "hr", next, listedOnly);
+  await finishRuns(after);
+}
+
+const sum = (counts: StageCount[]) =>
+  counts.reduce((total, { count }) => total + count, 0);
+
+const waiting = (counts: StageCount[]) =>
+  counts.find(({ stage }) => stage === "not-loaded")?.count;
+
+test("the bills list shows one state of the database, whatever commits between its reads", async () => {
+  const changes = commitAfterEachRead(ingest);
+  const all = await billsListPage(db, { congress: 119, page: 1 });
+  expect(changes()).toBeGreaterThan(1);
+  expect(all.bills.total).toBe(4);
+  expect(all.bills.items).toHaveLength(4);
+  expect(sum(all.congressCounts)).toBe(4);
+  expect(waiting(all.congressCounts)).toBe(2);
+  expect(all.chartCounts).toEqual(all.congressCounts);
+  expect(all.updated).toEqual(before);
+});
+
+test("so does the list of one type at one stage", async () => {
+  commitAfterEachRead(ingest);
+  const { bills, congressCounts, chartCounts, updated } = await billsListPage(
+    db,
+    { congress: 119, type: "hr", stage: "in-committee", page: 1 },
+  );
+  expect(bills.total).toBe(2);
+  expect(chartCounts).toEqual([
+    { stage: "in-committee", count: 2, awaitingUpdate: 1 },
+    { stage: "not-loaded", count: 1, awaitingUpdate: 0 },
+  ]);
+  expect(sum(congressCounts)).toBe(4);
+  expect(updated).toEqual(before);
+});
+
+test("without one snapshot the same reads disagree", async () => {
+  commitAfterEachRead(ingest);
+  const { total } = await listBills(db, { congress: 119, page: 1 });
+  const counts = await stageCounts(db, { congress: 119 });
+  expect(sum(counts)).not.toBe(total);
+});
+
+test("a bill's page and its time of the last update are of one state", async () => {
+  const key = { congress: 119, type: "hr", number: 2 } as const;
+  const expected = await getBill(db, key);
+  commitAfterEachRead(ingest);
+  expect(await billPage(db, key)).toEqual({ bill: expected, updated: before });
+  expect(await lastUpdated(db, ["members", "bills"])).toEqual(after);
+});
+
+test("a bill that is not stored has no page", async () => {
+  expect(
+    await billPage(db, { congress: 119, type: "hr", number: 9 }),
+  ).toBeNull();
+});

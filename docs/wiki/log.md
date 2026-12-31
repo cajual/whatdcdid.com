@@ -235,3 +235,7 @@ The bills list now says how many of the bills it counts have an update waiting, 
 ## [2026-12-31] fix | A latest action without any stored actions
 
 A bill could read "No actions recorded" beside the date of its latest action, with nothing to say that an update was waiting. Such a bill now reads "No stage determined". The data model page has the three cases, and the page on queries has a new open question about how the ingest gets into this state.
+
+## [2026-12-31] fix | One snapshot for each page
+
+The bills list made four calls and the bill page two, so an ingest that committed between them could give one page numbers that disagree. Each page now makes one call that reads everything in one snapshot, and the page on queries says so.

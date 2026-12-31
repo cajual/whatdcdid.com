@@ -1,6 +1,6 @@
 # The bill page
 
-`src/pages/bills/[congress]/[type]/[number].astro` shows one bill, at an address such as `/bills/119/hr/1`. Everything on it comes from one call to `getBill`; see [Queries for pages](queries.md). The site's own words come from the functions described in [Words and figures on pages](page-words.md).
+`src/pages/bills/[congress]/[type]/[number].astro` shows one bill, at an address such as `/bills/119/hr/1`. Everything on it comes from one call to `billPage`; see [Queries for pages](queries.md). The site's own words come from the functions described in [Words and figures on pages](page-words.md).
 
 ## Addresses
 

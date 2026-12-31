@@ -7,7 +7,6 @@ import Sources from "../../../../components/Sources.astro";
 import StageTracker from "../../../../components/StageTracker.astro";
 import { isConstitutionalAmendment } from "../../../../congress/bill-stage";
 import { db } from "../../../../db/instance";
-import { lastUpdated } from "../../../../ingest/freshness";
 import Base from "../../../../layouts/Base.astro";
 import { parseBillParams } from "../../../../lib/bill-params";
 import {
@@ -24,14 +23,14 @@ import {
   stageSteps,
   whatHappened,
 } from "../../../../lib/stages";
-import { getBill } from "../../../../queries/bills";
+import { billPage } from "../../../../queries/bills";
 
 // What each section shows, and when it is left out, is in docs/wiki/bill-page.md.
 
 const key = parseBillParams(Astro.params);
-const bill = key && (await getBill(db, key));
-if (!bill) return new Response(null, { status: 404 });
-const updated = await lastUpdated(db, ["members", "bills"]);
+const found = key && (await billPage(db, key));
+if (!found) return new Response(null, { status: 404 });
+const { bill, updated } = found;
 
 const { congress, type, number, displayStage, summary } = bill;
 const label = billLabel(type, number);

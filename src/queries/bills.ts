@@ -10,6 +10,7 @@ import {
   billTypes,
   type Chamber,
 } from "../db/schema";
+import { lastUpdated } from "../ingest/freshness";
 import type { DisplayStage } from "../lib/stages";
 import { type MemberAsOf, membersAsOf } from "./as-of";
 import {
@@ -61,6 +62,18 @@ export async function getBill(db: Db, key: BillKey): Promise<BillPage | null> {
     return null;
   }
   return inSnapshot(db, (snapshot) => readBill(snapshot, key));
+}
+
+/** What a bill's own page shows, with the time of the last update, or null without the bill. */
+export function billPage(
+  db: Db,
+  key: BillKey,
+): Promise<{ bill: BillPage; updated: Date | null } | null> {
+  return inSnapshot(db, async (snapshot) => {
+    const bill = await getBill(snapshot, key);
+    if (!bill) return null;
+    return { bill, updated: await lastUpdated(snapshot, ["members", "bills"]) };
+  });
 }
 
 async function readBill(db: Db, key: BillKey): Promise<BillPage | null> {
@@ -233,4 +246,33 @@ export async function stageCounts(
     .where(and(eq(bills.congress, congress), type && eq(bills.type, type)))
     .groupBy(displayStageSql)
     .orderBy(displayStageSql);
+}
+
+/** What the bills list shows, in one snapshot, so that its numbers agree with each other. */
+export function billsListPage(
+  db: Db,
+  { page, ...list }: Parameters<typeof listBills>[1],
+): Promise<{
+  bills: Page<BillRow>;
+  /** For every type. */
+  congressCounts: StageCount[];
+  /** For the type asked for, or for every type. */
+  chartCounts: StageCount[];
+  updated: Date | null;
+}> {
+  const { congress, type } = list;
+  return inSnapshot(db, async (snapshot) => {
+    const [bills, congressCounts, typeCounts, updated] = await Promise.all([
+      listBills(snapshot, { ...list, page }),
+      stageCounts(snapshot, { congress }),
+      type && stageCounts(snapshot, { congress, type }),
+      lastUpdated(snapshot, ["bills"]),
+    ]);
+    return {
+      bills,
+      congressCounts,
+      chartCounts: typeCounts ?? congressCounts,
+      updated,
+    };
+  });
 }

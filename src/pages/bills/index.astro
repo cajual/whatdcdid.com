@@ -3,14 +3,13 @@ import BillsListing from "../../components/BillsListing.astro";
 import CongressSwitch from "../../components/CongressSwitch.astro";
 import Sources from "../../components/Sources.astro";
 import { db } from "../../db/instance";
-import { lastUpdated } from "../../ingest/freshness";
 import Base from "../../layouts/Base.astro";
 import { parseBillsParams } from "../../lib/bills-list";
 import { congressFromParam } from "../../lib/congress-param";
 import { ordinal } from "../../lib/format";
 import { now } from "../../lib/now";
 import { SITE_NAME } from "../../lib/site";
-import { listBills, stageCounts } from "../../queries/bills";
+import { billsListPage } from "../../queries/bills";
 
 // How the filters, the chart, and the empty lists work is in docs/wiki/bills-list.md.
 
@@ -20,12 +19,10 @@ const congress = congressFromParam(searchParams.get("congress"), time);
 const { stage, type, page } = parseBillsParams(searchParams);
 const list = { congress, stage, type };
 
-const [bills, congressCounts, typeCounts, updated] = await Promise.all([
-  listBills(db, { ...list, page }),
-  stageCounts(db, { congress }),
-  type && stageCounts(db, { congress, type }),
-  lastUpdated(db, ["bills"]),
-]);
+const { bills, congressCounts, chartCounts, updated } = await billsListPage(
+  db,
+  { ...list, page },
+);
 
 const congressName = `${ordinal(congress)} Congress`;
 ---
@@ -42,7 +39,7 @@ const congressName = `${ordinal(congress)} Congress`;
     now={time}
     bills={bills}
     congressCounts={congressCounts}
-    chartCounts={typeCounts ?? congressCounts}
+    chartCounts={chartCounts}
   />
   <Sources items={[{ label: "Congress.gov", href: "https://www.congress.gov/" }]} />
 </Base>

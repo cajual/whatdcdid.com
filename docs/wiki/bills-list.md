@@ -1,6 +1,6 @@
 # The bills list
 
-`src/pages/bills/index.astro` shows the bills and resolutions of one Congress at `/bills`, 50 to a page. The page runs the queries, and `BillsListing` draws everything under the heading. They are apart so that a test can show the list of a Congress without bills, which the browser tests' clock cannot reach. `src/lib/bills-list.ts` reads the address and writes the page's sentences. The order of the list and the counts come from [Queries for pages](queries.md).
+`src/pages/bills/index.astro` shows the bills and resolutions of one Congress at `/bills`, 50 to a page. The page makes one call, to `billsListPage`, and `BillsListing` draws everything under the heading. They are apart so that a test can show the list of a Congress without bills, which the browser tests' clock cannot reach. `src/lib/bills-list.ts` reads the address and writes the page's sentences. The order of the list and the counts come from [Queries for pages](queries.md).
 
 ## The stage chart
 
