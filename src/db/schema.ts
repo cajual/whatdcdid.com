@@ -398,7 +398,7 @@ export const senateLisIds = pgTable("senate_lis_ids", {
   bioguideId: text("bioguide_id").notNull(),
 });
 
-const presidentialDocumentKinds = [
+export const presidentialDocumentKinds = [
   "executive-order",
   "proclamation",
   "memorandum",

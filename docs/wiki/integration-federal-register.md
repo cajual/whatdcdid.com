@@ -1,0 +1,50 @@
+# Federal Register
+
+The source `presidential-documents` loads what the president has signed from the Federal Register, the government's daily journal of official documents. Its API needs no key. What the page does with the documents is in [The president's page](president-page.md), and the table is described in the [data model](data-model.md#presidential_documents).
+
+Everything here was checked against the live API on 2026-12-31.
+
+## The request
+
+`documentsUrl` in `src/federal-register/schemas.ts` builds the one address we use, `https://www.federalregister.gov/api/v1/documents.json`. It asks for presidential documents (`conditions[type][]=PRESDOCU`) published on or after `TERM_START`, the day the current presidential term began. That constant must move at the next inauguration, on January 20, 2029.
+
+- A page can have up to 2,000 documents; 2,001 is answered with a 400. We ask for 1,000. The term so far had 693, which is one request and 0.4 MB.
+- `next_page_url` is present only when there is another page. An empty answer has `count: 0` and no `results`.
+- A field name that does not exist is a 400. `presidential_document_type` can be used as a condition but not as a field; the kind is in `subtype`.
+
+`src/federal-register/client.ts` refuses any address outside the API, follows no redirect, gives up after 20 seconds, and stops reading at 10 MB. It does not retry, because the next scheduled run does.
+
+## What the documents do that you might not expect
+
+- **Some are the previous president's.** Three documents published after the inauguration were signed by Joseph R. Biden Jr. on January 17 and 19, 2025. They are stored, and the page does not count them.
+- **A correction is a document of its own.** Executive Order 14388 was printed again as `R1-2026-03829`, with the same title, number, and signing date, and `correction_of` names the first one. We do not store such a document, because it would count one order twice. The first version's notes mention the reprint.
+- **The signing date can be missing.** One memorandum of the 693 (`2026-25681`) has none.
+- **Notes can be null or an empty text.** `disposition_notes` was null on most documents without notes and `""` on one, Executive Order 14299. The first live run rejected that order until the schema read both as no notes. Notes have line breaks and some are very long.
+- **Publication comes later.** The middle value was 5 days after the signing. Nine in ten were published within 9 days, and the longest gap was 48.
+
+The subtypes were Executive Order, Proclamation, Memorandum, Determination, Notice, Presidential Order, and Other. A subtype we do not know is stored as `other` and counted in the summary.
+
+## How a run works
+
+A run fetches the whole list, then writes the documents that are new or changed. `fetched_at` moves only for those. A document that is no longer listed stays.
+
+The run fails, and writes nothing, if the list is empty, has fewer documents than its own `count`, has more than 20 pages, or has no document we can read. A run that succeeds makes the pages look up to date, so a list with a gap must not succeed. One consequence is that runs fail for the first days after `TERM_START` is moved, until the new president's first document is published.
+
+| Field of the summary | What it counts |
+| --- | --- |
+| `listed` | Documents in the list |
+| `stored`, `unchanged` | Documents written, and those that were the same as before |
+| `rejected` | Documents that did not match the schema and were left out |
+| `corrections` | Corrections and reprints, which are not stored |
+| `unknownSubtypes` | Documents stored as `other` because we do not know their subtype |
+| `withoutPresident` | Documents that name no president, which the page leaves out |
+| `requests` | Requests sent |
+| `stoppedBy` | `deadline` if the run ran out of time between two pages, otherwise null |
+
+A `rejected` above zero means that the counts on the page are too low, and nothing on the page says so. Look at it when a number seems wrong.
+
+The first complete load, on 2026-12-31, stored 692 of 693 listed documents; the other was the reprint.
+
+## Fixtures
+
+`test/fixtures/federal-register/README.md` says what each recorded answer is and what was shortened.

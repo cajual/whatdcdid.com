@@ -1,0 +1,137 @@
+import { getTableColumns, sql } from "drizzle-orm";
+import { presidentialDocuments as documentsTable } from "../../db/schema";
+import { createFederalRegisterClient } from "../../federal-register/client";
+import {
+  documentsPage,
+  documentsUrl,
+  isKnownSubtype,
+  type PresidentialDocument,
+  TERM_START,
+} from "../../federal-register/schemas";
+import type { Source, SourceContext, Tx } from "../types";
+
+// Far more than a term has. It ends a run whose pages would never end.
+const maxPages = 20;
+
+/** Every document of the term, each once, newest first. */
+async function fetchDocuments({ fetch, clock, deadline }: SourceContext) {
+  const client = createFederalRegisterClient(fetch);
+  const documents = new Map<string, PresidentialDocument>();
+  let entries = 0;
+  let rejected = 0;
+  let stoppedBy: string | null = null;
+  let next: string | undefined = documentsUrl(TERM_START);
+  while (next !== undefined) {
+    if (client.requests >= maxPages) {
+      throw new Error(
+        `presidential-documents: the list has more than ${maxPages} pages`,
+      );
+    }
+    if (client.requests > 0 && clock() >= deadline) {
+      stoppedBy = "deadline";
+      break;
+    }
+    const page: ReturnType<typeof documentsPage.parse> = await client.get(
+      next,
+      documentsPage,
+    );
+    for (const item of page.items) {
+      if (item === null) rejected += 1;
+      else documents.set(item.documentNumber, item);
+    }
+    entries += page.items.length;
+    next = page.next;
+    // A succeeded run makes the pages look up to date, so a list with a gap must fail.
+    if (next === undefined && entries < page.count) {
+      throw new Error(
+        `presidential-documents: the list has ${entries} of its ${page.count} documents`,
+      );
+    }
+  }
+  if (documents.size === 0) {
+    throw new Error(
+      rejected > 0
+        ? `presidential-documents: none of the ${rejected} listed documents could be read`
+        : "presidential-documents: the list has no documents",
+    );
+  }
+  return {
+    documents: [...documents.values()],
+    rejected,
+    requests: client.requests,
+    stoppedBy,
+  };
+}
+
+const { documentNumber, fetchedAt, ...content } =
+  getTableColumns(documentsTable);
+
+/** The new value of each column in `set`, and whether any but `fetched_at` differs from the old. */
+const excluded = (name: string) => sql`excluded.${sql.identifier(name)}`;
+const isChanged = sql`(${sql.join(Object.values(content), sql`, `)}) is distinct from (${sql.join(
+  Object.values(content).map(({ name }) => excluded(name)),
+  sql`, `,
+)})`;
+
+/** Writes the documents that are new or have changed, and returns how many those were. */
+export async function storeDocuments(
+  tx: Tx,
+  documents: PresidentialDocument[],
+  now: Date,
+): Promise<number> {
+  // Drizzle rejects an insert of no rows.
+  if (documents.length === 0) return 0;
+  const written = await tx
+    .insert(documentsTable)
+    .values(
+      documents.map(({ isCorrection: _isCorrection, ...document }) => ({
+        ...document,
+        fetchedAt: now,
+      })),
+    )
+    .onConflictDoUpdate({
+      target: documentNumber,
+      set: Object.fromEntries(
+        Object.entries({ ...content, fetchedAt }).map(([key, { name }]) => [
+          key,
+          excluded(name),
+        ]),
+      ),
+      setWhere: isChanged,
+    })
+    .returning({ documentNumber });
+  return written.length;
+}
+
+/**
+ * The president's documents of the current term, from the Federal Register. A correction or a
+ * reprint is not stored, because it would count what the president signed once twice. A document
+ * that is no longer listed stays.
+ */
+export const presidentialDocuments: Source = {
+  id: "presidential-documents",
+  async run(ctx) {
+    // Fetch everything before the first use of `tx`, so no table is locked while a request
+    // is in flight.
+    const { documents, rejected, requests, stoppedBy } =
+      await fetchDocuments(ctx);
+    const originals = documents.filter(({ isCorrection }) => !isCorrection);
+    const stored = await storeDocuments(ctx.tx, originals, ctx.now);
+    return {
+      listed: documents.length + rejected,
+      stored,
+      unchanged: originals.length - stored,
+      rejected,
+      corrections: documents.length - originals.length,
+      unknownSubtypes: originals.filter(
+        ({ subtype }) => !isKnownSubtype(subtype),
+      ).length,
+      // Pages count the documents of one president, so they leave these out.
+      withoutPresident: originals.filter(
+        ({ presidentId }) => presidentId === null,
+      ).length,
+      requests,
+      stoppedBy,
+    };
+  },
+};

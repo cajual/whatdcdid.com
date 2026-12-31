@@ -349,12 +349,13 @@ beforeEach(async () => {
 
 afterAll(close);
 
-test("votes run last", () => {
+test("votes run after the bills", () => {
   expect(sources.map(({ id }) => id)).toEqual([
     "heartbeat",
     "members",
     "bills",
     "votes",
+    "presidential-documents",
   ]);
   expect(votes.requestBudget).toBe(2000);
 });
