@@ -111,11 +111,11 @@ describe("the lists of a card", () => {
     ]);
   });
 
-  test("of two Congresses, one without a bill has no link", () => {
-    expect(listsOf([119, 0], [120, 48])).toEqual([
-      { text: "List 48 bills from the 120th Congress", href: href(120) },
+  test("of two Congresses, one without a bill has its link too", () => {
+    expect(listsOf([119, 48], [120, 0])).toEqual([
+      { text: "List 48 bills from the 119th Congress", href: href(119) },
+      { text: "List 0 bills from the 120th Congress", href: href(120) },
     ]);
-    expect(listsOf([119, 0], [120, 0])).toEqual([]);
   });
 });
 

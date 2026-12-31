@@ -8,6 +8,7 @@ import {
   requireE2eDatabase,
   requireE2eName,
   requireSeparateDatabase,
+  requireTwoDatabases,
 } from "./guard";
 import { type FetchedBill, seedDatabase } from "./seed";
 
@@ -15,8 +16,10 @@ import { type FetchedBill, seedDatabase } from "./seed";
 export default async function globalSetup() {
   // playwright.config.ts has checked that it is set.
   const url = process.env.E2E_DATABASE_URL ?? "";
+  const secondUrl = databaseInThe120th(url);
+  await requireTwoDatabases(url, secondUrl);
   await prepare(url);
-  await prepare(databaseInThe120th(url), billsOfThe120th);
+  await prepare(secondUrl, billsOfThe120th);
 }
 
 /** Creates the database if needed, migrates it, and seeds it. */

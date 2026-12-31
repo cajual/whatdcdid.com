@@ -136,6 +136,9 @@ test("a week into a new Congress the default page counts both, with a list for e
   const lists = page
     .locator("#activity")
     .getByRole("link", { name: /^List .* bills? / });
+  const marked = page
+    .getByRole("navigation", { name: "Choose a Congress" })
+    .locator("[aria-current]");
   try {
     await expect(async () => {
       expect((await page.request.get(`${address}/healthz`)).status()).toBe(200);
@@ -148,6 +151,8 @@ test("a week into a new Congress the default page counts both, with a list for e
     await expect(page.locator("#activity")).toContainText(
       "The cards count bills from two Congresses: the 119th ended and the 120th began on January 3, 2027.",
     );
+    // The page is not that of one Congress.
+    await expect(marked).toHaveCount(0);
     await expect(lists).toHaveText([
       "List 1 bill from the 119th Congress",
       "List 3 bills from the 120th Congress",
@@ -168,6 +173,7 @@ test("a week into a new Congress the default page counts both, with a list for e
       .click();
     await expect(heading(page)).toContainText("3 bills moved");
     await expect(heading(page)).toContainText("in the 120th Congress");
+    await expect(marked).toHaveText(["120th Congress"]);
     await expect(page.locator("#activity")).toContainText(
       "The 120th Congress began on January 3, 2027. The cards compare",
     );

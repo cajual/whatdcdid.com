@@ -361,3 +361,7 @@ Not checked: Safari, a screen reader, and a forced-colours mode.
 ## [2026-12-31] update | The last 30 days across a change of Congress
 
 The home page's cards and chart now count both Congresses for the first 60 days of a new one, unless the address names a Congress. The home page's page gives the exact rule, the links to a list for each Congress, and the alternatives we rejected. The methodology page has the rule for readers. Conventions describes the second database and the later clock of one browser test.
+
+## [2026-12-31] fix | What the review of the two-Congress count found
+
+The home page's page says that every counted Congress has a link, that the switch marks none while two are counted, and which late actions the rule stops counting. Page frame says when the switch marks no Congress, and Conventions that the two databases of the browser tests must differ.

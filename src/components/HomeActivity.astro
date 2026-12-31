@@ -56,11 +56,9 @@ const lists = cardLists(card, window);
         {edge && <p class="edge">{edge}</p>}
         <ActivityCards cards={cards} selected={show} congress={named ? congress : undefined} />
         <DayChart card={card} window={window} />
-        {lists.length > 0 && (
-          <p class="list">
-            {lists.map(({ text, href }) => <a class="button" href={href}>{text}</a>)}
-          </p>
-        )}
+        <p class="list">
+          {lists.map(({ text, href }) => <a class="button" href={href}>{text}</a>)}
+        </p>
         <p class="note">
           {cardWords[show].rule} <a href="/methodology#counts">How this is counted</a>
         </p>

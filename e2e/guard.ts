@@ -52,6 +52,22 @@ export function databaseInThe120th(url: string): string {
   return address.href;
 }
 
+/**
+ * Refuses two addresses that lead to one database, as when a query parameter overrides the path.
+ * The second seed would replace the first. Databases that do not exist yet have no name to compare.
+ */
+export async function requireTwoDatabases(
+  url: string,
+  secondUrl: string,
+): Promise<void> {
+  const name = await databaseName(url);
+  if (name !== null && name === (await databaseName(secondUrl))) {
+    throw new Error(
+      `E2E_DATABASE_URL leads to "${name}" for both databases of the browser tests. Name the database in the path of the address and not in a query parameter.`,
+    );
+  }
+}
+
 /** The name of the database the URL leads to, or null if that database does not exist. */
 export async function databaseName(url: string): Promise<string | null> {
   const { db, close } = createDb(url, { maxConnections: 1 });

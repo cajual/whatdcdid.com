@@ -84,6 +84,18 @@ test("the switch links to each started Congress, marks the one shown, and keeps 
   ]);
 });
 
+test("the switch marks no Congress on a page that counts several", async () => {
+  const html = await render(CongressSwitch, {
+    current: undefined,
+    now: inThe120th,
+  });
+  expect(linksIn(html)).toEqual([
+    { href: "?congress=119", current: undefined, text: "119th Congress" },
+    { href: "?congress=120", current: undefined, text: "120th Congress" },
+  ]);
+  expect(html).not.toContain("aria-current");
+});
+
 test("the switch renders nothing while one covered Congress has started", async () => {
   const html = await render(CongressSwitch, { current: 119, now: inThe119th });
   expect(html.trim()).toBe("");
@@ -887,14 +899,16 @@ describe("on January 10, 2027, a week into the 120th Congress", () => {
     ]);
   });
 
-  test("with nothing to list in either Congress there is no link", async () => {
+  test("a Congress with nothing to list has its link too", async () => {
     const html = await renderActivity({
       ...january,
       counted: [119, 120],
-      cards: cardsWith([119, 0], [120, 0]),
+      cards: cardsWith([119, 7], [120, 0]),
     });
-    expect(listLinks(html)).toEqual([]);
-    expect(html).not.toContain('class="list"');
+    expect(listLinks(html).map(({ href, text }) => [href, text])).toEqual([
+      [listOf(119), "List 7 bills from the 119th Congress"],
+      [listOf(120), "List 0 bills from the 120th Congress"],
+    ]);
   });
 
   test("a Congress that the address names is counted alone, with the note on when it began", async () => {

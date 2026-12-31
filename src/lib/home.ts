@@ -78,21 +78,19 @@ export function cardListPath(
 
 /**
  * The lists with exactly the bills that a card counts, one for each Congress, because a list is
- * of one Congress. When there are several, one without a bill in the window is left out.
+ * of one Congress. When there are several, each link names its Congress and the number of bills.
  */
 export function cardLists(
   { key, byCongress }: Pick<HomeCard, "key" | "byCongress">,
   window: DayWindow,
 ): { text: string; href: string }[] {
   const several = byCongress.length > 1;
-  return byCongress
-    .filter(({ total }) => !several || total > 0)
-    .map(({ congress, total }) => ({
-      text: several
-        ? `List ${formatCount(total)} ${total === 1 ? "bill" : "bills"} from the ${ordinal(congress)} Congress`
-        : "List the bills in this chart",
-      href: cardListPath(congress, key, window),
-    }));
+  return byCongress.map(({ congress, total }) => ({
+    text: several
+      ? `List ${formatCount(total)} ${total === 1 ? "bill" : "bills"} from the ${ordinal(congress)} Congress`
+      : "List the bills in this chart",
+    href: cardListPath(congress, key, window),
+  }));
 }
 
 type CardWords = {

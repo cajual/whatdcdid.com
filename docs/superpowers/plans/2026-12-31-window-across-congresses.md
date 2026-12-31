@@ -39,7 +39,7 @@ Rules:
 ## Review Focus
 
 - At `2027-01-03T16:59:59Z` the default page counts the 119th alone; at `17:00:00Z` it counts both, and December's bills are still in the cards.
-- On `2027-02-01` and `2027-03-04` (the last day on which the 30 days before still touch the 119th, and the first on which they do not) the set of Congresses changes on the right day.
+- On `2027-03-03` and `2027-03-04` (the last day on which the 30 days before still touch the 119th, and the first on which they do not) the set of Congresses changes on the right day.
 - `?congress=120` on `2027-01-10` counts the 120th alone and shows the note about a Congress that began inside the windows.
 - A bill of the 119th and a bill of the 120th with the same type and number are two bills, in the totals, the days, and the lists.
 

@@ -52,7 +52,7 @@ const newHere = [
 ---
 
 <Base title={SITE_NAME} lastUpdated={lastUpdated} sources={["Congress.gov"]}>
-  <CongressSwitch current={congress} now={time} />
+  <CongressSwitch current={activity.counted.length > 1 ? undefined : congress} now={time} />
   <div class="lede">
     <HomeActivity
       congress={congress}
