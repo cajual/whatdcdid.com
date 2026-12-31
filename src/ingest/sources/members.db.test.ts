@@ -512,15 +512,42 @@ test("a success between failures starts the count again", async () => {
 
 test("the summary names the first ten failed members", async () => {
   const answers: Record<number, unknown> = {};
-  // Every third member succeeds, so there are never five failures in a row.
-  for (let index = 0; index < 18; index++) {
-    if (index % 3 !== 2) answers[index] = status(500);
-  }
-  const { deps } = setUp(manyMembers(18, answers));
+  // Every second member fails, so the failures neither stop the run nor fail it.
+  for (let index = 1; index < 23; index += 2) answers[index] = status(500);
+  const { deps } = setUp(manyMembers(23, answers));
   expect(await runSource(deps, members)).toEqual(succeeded);
   const summary = await latestSummary();
-  expect(summary?.failed).toBe(12);
+  expect(summary?.failed).toBe(11);
   expect(summary?.failedIds).toHaveLength(10);
+});
+
+/** `bad` members with an invalid detail, then `good` ones. */
+function invalidThenGood(bad: number, good: number) {
+  const answers = Object.fromEntries(
+    Array.from({ length: bad }, (_, index) => [index, { member: {} }]),
+  );
+  return manyMembers(bad + good, answers);
+}
+
+test("a run in which most details fail is failed and stores nothing", async () => {
+  const result = await runSource(setUp(invalidThenGood(10, 9)).deps, members);
+  expect(result).toEqual({
+    source: "members",
+    status: "failed",
+    error:
+      "members: 10 details failed and 9 were stored (A000001: invalid, A000002: invalid, A000003: invalid, ...)",
+  });
+  expect(await storedMembers()).toEqual([]);
+});
+
+test.each([
+  [9, 0],
+  [10, 10],
+])("a run with %i failed details and %i stored succeeds", async (bad, good) => {
+  const { deps } = setUp(invalidThenGood(bad, good));
+  expect(await runSource(deps, members)).toEqual(succeeded);
+  expect(await latestSummary()).toMatchObject({ failed: bad, fetched: good });
+  expect(await storedMembers()).toHaveLength(bad + good);
 });
 
 test("the newest changes are fetched first, so members that keep failing cannot hold them up", async () => {

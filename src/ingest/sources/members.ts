@@ -17,6 +17,9 @@ import type { Source, SourceContext, Tx } from "../types";
 // This many temporary failures with no success between them means that the API is down.
 const maxFailuresInARow = 5;
 const maxFailedIds = 10;
+// From this many failures on, a run with more failures than stored details fails. The fault
+// then lies in the API, our schema, or our tables, and a succeeded run would hide it.
+const minFailuresToFailRun = 10;
 
 const isCovered = (congress: number) =>
   coveredCongresses.some((covered) => covered === congress);
@@ -213,6 +216,16 @@ export const members: Source = {
       } catch {
         failures.push(`${bioguideId}: not stored`);
       }
+    }
+
+    if (
+      failures.length >= minFailuresToFailRun &&
+      failures.length > storedCount
+    ) {
+      const examples = failures.slice(0, 3).join(", ");
+      throw new Error(
+        `members: ${failures.length} details failed and ${storedCount} were stored (${examples}, ...)`,
+      );
     }
 
     return {

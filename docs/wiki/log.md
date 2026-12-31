@@ -95,3 +95,7 @@ Added to the architecture page the rule that a source makes every request before
 ## [2026-12-30] update | Members source and broken records
 
 Changed on the architecture page which failures stop the `members` source: only temporary ones count, so broken records cannot stall the queue. A detail that Postgres rejects is now skipped too, where it used to fail the run.
+
+## [2026-12-30] update | Members source fails when most details fail
+
+Added to the architecture page that a run of `members` fails when at least ten details fail and they outnumber the ones stored, so that a fault in every record shows as failed runs.
