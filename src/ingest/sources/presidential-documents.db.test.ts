@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { asc } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { afterAll, beforeEach, expect, test } from "vitest";
 import { createCongressClient } from "../../congress/client";
 import { createDb } from "../../db/client";
@@ -81,6 +81,7 @@ test("a run stores every document but the reprint of one", async () => {
     rejected: 0,
     malformedFields: 0,
     corrections: 1,
+    unlisted: 0,
     unknownSubtypes: 0,
     withoutPresident: 0,
     requests: 1,
@@ -112,7 +113,12 @@ test("a second run writes only what changed, and deletes nothing that is no long
   await run([recorded]);
   const changed = { ...order, disposition_notes: "Revoked by: EO 14445" };
   const { summary } = await run([answer([changed, all[1]])], later);
-  expect(summary).toMatchObject({ listed: 2, stored: 1, unchanged: 1 });
+  expect(summary).toMatchObject({
+    listed: 2,
+    stored: 1,
+    unchanged: 1,
+    unlisted: 9,
+  });
   const rows = await stored();
   expect(rows).toHaveLength(11);
   expect(rows.at(-1)).toMatchObject({
@@ -190,6 +196,28 @@ test("a list of one page is complete, however late it is", async () => {
   const { status, summary } = await run([recorded], now, deadline);
   expect(status).toBe("succeeded");
   expect(summary).toMatchObject({ stored: 11 });
+});
+
+test("a stored document that is now a correction is counted as unlisted, and an unreadable one is not", async () => {
+  const [, second = {}, third = {}] = all;
+  await run([answer([order, second, third])]);
+  // From before the term, so the list never has it.
+  await db
+    .update(presidentialDocuments)
+    .set({ publishedOn: "2025-01-19" })
+    .where(eq(presidentialDocuments.documentNumber, "2026-25792"));
+  const { summary } = await run(
+    [
+      answer([
+        { ...second, correction_of: "2026-1" },
+        { ...third, title: null },
+        all[3],
+      ]),
+    ],
+    later,
+  );
+  expect(summary).toMatchObject({ corrections: 1, rejected: 1, unlisted: 1 });
+  expect(await stored()).toHaveLength(4);
 });
 
 test("a malformed optional field is stored as null and counted, and the document is kept", async () => {

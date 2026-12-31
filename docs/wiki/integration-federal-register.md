@@ -41,11 +41,12 @@ A failed run leaves the stored documents as they are, and the time of the last u
 | `rejected` | Documents left out because a field that every document needs could not be read: the number, the title, the publication date, the address, or whether it is a correction |
 | `malformedFields` | Fields of stored documents that had a value we could not read. The field is stored as null, so a malformed signing date looks like a missing one, and a malformed president leaves the document out of the counts |
 | `corrections` | Corrections and reprints, which are not stored |
+| `unlisted` | Stored documents of the term that the list no longer has, or now calls a correction. They stay, and pages still count them |
 | `unknownSubtypes` | Documents stored as `other` because we do not know their subtype |
 | `withoutPresident` | Documents that name no president, which cannot be counted for one |
 | `requests` | Requests sent |
 
-A `rejected` above zero means that a count of the stored documents is too low. Look at it when a number seems wrong.
+A `rejected` above zero means that a count of the stored documents can be too low, and an `unlisted` above zero that it can be too high. Look at it when a number seems wrong.
 
 The first complete load, on 2026-12-31, stored 692 of 693 listed documents; the other was the reprint.
 

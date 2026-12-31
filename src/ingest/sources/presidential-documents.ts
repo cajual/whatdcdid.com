@@ -1,4 +1,4 @@
-import { getTableColumns, sql } from "drizzle-orm";
+import { and, getTableColumns, gte, notInArray, sql } from "drizzle-orm";
 import { presidentialDocuments as documentsTable } from "../../db/schema";
 import { createFederalRegisterClient } from "../../federal-register/client";
 import {
@@ -59,7 +59,7 @@ async function fetchDocuments({ fetch, clock, deadline }: SourceContext) {
   }
   return {
     documents: [...documents.values()],
-    rejected: rejected.size,
+    rejected,
     requests: client.requests,
   };
 }
@@ -110,7 +110,7 @@ export async function storeDocuments(
 /**
  * The president's documents of the current term, from the Federal Register. A correction or a
  * reprint is not stored, because it would count what the president signed once twice. A document
- * that is no longer listed stays.
+ * that is no longer listed stays, and is counted as `unlisted`.
  */
 export const presidentialDocuments: Source = {
   id: "presidential-documents",
@@ -119,17 +119,29 @@ export const presidentialDocuments: Source = {
     // is in flight.
     const { documents, rejected, requests } = await fetchDocuments(ctx);
     const originals = documents.filter(({ isCorrection }) => !isCorrection);
+    // Read before the first write, and outside `tx`.
+    const unlisted = await ctx.db.$count(
+      documentsTable,
+      and(
+        gte(documentsTable.publishedOn, TERM_START),
+        notInArray(documentNumber, [
+          ...originals.map((document) => document.documentNumber),
+          ...rejected,
+        ]),
+      ),
+    );
     const stored = await storeDocuments(ctx.tx, originals, ctx.now);
     return {
-      listed: documents.length + rejected,
+      listed: documents.length + rejected.size,
       stored,
       unchanged: originals.length - stored,
-      rejected,
+      rejected: rejected.size,
       malformedFields: originals.reduce(
         (sum, document) => sum + document.malformedFields,
         0,
       ),
       corrections: documents.length - originals.length,
+      unlisted,
       unknownSubtypes: originals.filter(
         ({ subtype }) => !isKnownSubtype(subtype),
       ).length,
