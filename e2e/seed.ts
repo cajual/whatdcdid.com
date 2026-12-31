@@ -31,6 +31,21 @@ import {
   hres214Detail,
   hres9001Actions,
   hres9001Detail,
+  hres9001Summaries,
+  hres9002Actions,
+  hres9002Cosponsors,
+  hres9002Detail,
+  hres9002Summaries,
+  hres9003Actions,
+  hres9003Cosponsors,
+  hres9003Detail,
+  hres9003ListedAction,
+  hres9003Summaries,
+  hres9004Detail,
+  hres9004ListedAction,
+  hres9005Actions,
+  hres9005Detail,
+  hres9005Summaries,
   recorded,
   type SeedMember,
   seedMembers,
@@ -45,6 +60,11 @@ type FetchedBill = {
   actions?: BillActionItem[];
   cosponsors?: BillCosponsorItem[];
   summaries?: BillSummaryItem[];
+  /**
+   * The latest action that the bill list has given since. As in the ingest, it replaces the
+   * one on the bill's row at once, and the rest waits for the detail.
+   */
+  listedSince?: { latestActionDate: string; latestActionText: string };
 };
 
 const fetchedBills: FetchedBill[] = [
@@ -75,8 +95,35 @@ const fetchedBills: FetchedBill[] = [
     actions: billActionsPage.parse(recorded("bill.119.hres.214.actions.json"))
       .items,
   },
-  // Its newest action has no text.
-  { detail: hres9001Detail, actions: hres9001Actions },
+  // Its newest action has no text, and neither does its summary.
+  {
+    detail: hres9001Detail,
+    actions: hres9001Actions,
+    summaries: hres9001Summaries,
+  },
+  // Loaded in full, with a newer update waiting.
+  {
+    detail: hres9003Detail,
+    actions: hres9003Actions,
+    cosponsors: hres9003Cosponsors,
+    summaries: hres9003Summaries,
+    listedSince: hres9003ListedAction,
+  },
+  // A reserved number when it was loaded, and used since.
+  { detail: hres9004Detail, listedSince: hres9004ListedAction },
+  // Its summary has a table, which the page cannot show faithfully.
+  {
+    detail: hres9005Detail,
+    actions: hres9005Actions,
+    summaries: hres9005Summaries,
+  },
+  // Its actions settle no stage, and its sponsor has no party record.
+  {
+    detail: hres9002Detail,
+    actions: hres9002Actions,
+    cosponsors: hres9002Cosponsors,
+    summaries: hres9002Summaries,
+  },
 ];
 
 /** H.R. 647, which has been listed and still waits for its detail. */
@@ -111,7 +158,7 @@ export async function seedDatabase(db: Db): Promise<void> {
 }
 
 async function insertMember(tx: Tx, member: SeedMember) {
-  const { party, partySince, stateCode, district, ...names } = member;
+  const { party, stateCode, district, ...names } = member;
   const { bioguideId } = names;
   const updateDate = "2026-12-01T00:00:00Z";
   await tx.insert(members).values({
@@ -131,12 +178,13 @@ async function insertMember(tx: Tx, member: SeedMember) {
     district,
     startYear: 2025,
   });
+  if (!party) return;
   await tx.insert(memberParties).values({
     bioguideId,
     position: 0,
-    partyAbbreviation: party,
-    partyName: party === "D" ? "Democratic" : "Republican",
-    startYear: partySince,
+    partyAbbreviation: party.letter,
+    partyName: party.letter === "D" ? "Democratic" : "Republican",
+    startYear: party.since,
   });
 }
 
@@ -159,7 +207,8 @@ async function insertFetchedBill(tx: Tx, bill: FetchedBill) {
         actions,
         congressEnded: congressEnded(detail.congress, new Date(e2eNow)),
       }),
-      needsDetail: false,
+      ...bill.listedSince,
+      needsDetail: bill.listedSince !== undefined,
       detailVersion: [
         updateDate,
         actionCount,

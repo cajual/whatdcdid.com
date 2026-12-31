@@ -1,8 +1,14 @@
 import { readFileSync } from "node:fs";
-import type { BillActionItem, BillDetail } from "../src/congress/schemas";
+import type {
+  BillActionItem,
+  BillCosponsorItem,
+  BillDetail,
+  BillSummaryItem,
+} from "../src/congress/schemas";
 
 // What the seed loads that is not in the recorded responses, written by hand with real names
-// and IDs, except for one made-up resolution, H.Res. 9001. `seed.ts` puts it in the database together with the recorded responses.
+// and IDs, except for five made-up resolutions, H.Res. 9001 to 9005, and a made-up member who
+// sponsors the last four. `seed.ts` puts it in the database together with the recorded responses.
 
 /** The time on the server's clock during the browser tests, inside the 119th Congress. */
 export const e2eNow = "2026-12-15T12:00:00Z";
@@ -22,15 +28,16 @@ export type SeedMember = {
   lastName: string;
   directOrderName: string;
   invertedOrderName: string;
-  party: "D" | "R";
-  partySince: number;
+  /** Null for a member without a party record. */
+  party: { letter: "D" | "R"; since: number } | null;
   stateCode: string;
-  district: number;
+  district: number | null;
 };
 
 /**
  * The sponsors of the seeded bills and six of H.R. 139's cosponsors, all Representatives. The
- * cosponsors are Fitzpatrick, Golden, Meuser, Newhouse, Soto, and Suozzi.
+ * cosponsors are Fitzpatrick, Golden, Meuser, Newhouse, Soto, and Suozzi. The last member is
+ * made up.
  */
 export const seedMembers: SeedMember[] = [
   {
@@ -39,8 +46,7 @@ export const seedMembers: SeedMember[] = [
     lastName: "Aguilar",
     directOrderName: "Pete Aguilar",
     invertedOrderName: "Aguilar, Pete",
-    party: "D",
-    partySince: 2015,
+    party: { letter: "D", since: 2015 },
     stateCode: "CA",
     district: 33,
   },
@@ -50,8 +56,7 @@ export const seedMembers: SeedMember[] = [
     lastName: "Arrington",
     directOrderName: "Jodey C. Arrington",
     invertedOrderName: "Arrington, Jodey C.",
-    party: "R",
-    partySince: 2017,
+    party: { letter: "R", since: 2017 },
     stateCode: "TX",
     district: 19,
   },
@@ -61,8 +66,7 @@ export const seedMembers: SeedMember[] = [
     lastName: "Buchanan",
     directOrderName: "Vern Buchanan",
     invertedOrderName: "Buchanan, Vern",
-    party: "R",
-    partySince: 2007,
+    party: { letter: "R", since: 2007 },
     stateCode: "FL",
     district: 16,
   },
@@ -72,8 +76,7 @@ export const seedMembers: SeedMember[] = [
     lastName: "Fitzpatrick",
     directOrderName: "Brian K. Fitzpatrick",
     invertedOrderName: "Fitzpatrick, Brian K.",
-    party: "R",
-    partySince: 2017,
+    party: { letter: "R", since: 2017 },
     stateCode: "PA",
     district: 1,
   },
@@ -83,8 +86,7 @@ export const seedMembers: SeedMember[] = [
     lastName: "Golden",
     directOrderName: "Jared F. Golden",
     invertedOrderName: "Golden, Jared F.",
-    party: "D",
-    partySince: 2019,
+    party: { letter: "D", since: 2019 },
     stateCode: "ME",
     district: 2,
   },
@@ -94,8 +96,7 @@ export const seedMembers: SeedMember[] = [
     lastName: "Jeffries",
     directOrderName: "Hakeem S. Jeffries",
     invertedOrderName: "Jeffries, Hakeem S.",
-    party: "D",
-    partySince: 2013,
+    party: { letter: "D", since: 2013 },
     stateCode: "NY",
     district: 8,
   },
@@ -105,8 +106,7 @@ export const seedMembers: SeedMember[] = [
     lastName: "Meuser",
     directOrderName: "Daniel Meuser",
     invertedOrderName: "Meuser, Daniel",
-    party: "R",
-    partySince: 2019,
+    party: { letter: "R", since: 2019 },
     stateCode: "PA",
     district: 9,
   },
@@ -117,8 +117,7 @@ export const seedMembers: SeedMember[] = [
     lastName: "Newhouse",
     directOrderName: "Dan Newhouse",
     invertedOrderName: "Newhouse, Dan",
-    party: "R",
-    partySince: 2015,
+    party: { letter: "R", since: 2015 },
     stateCode: "WA",
     district: 4,
   },
@@ -128,8 +127,7 @@ export const seedMembers: SeedMember[] = [
     lastName: "Soto",
     directOrderName: "Darren Soto",
     invertedOrderName: "Soto, Darren",
-    party: "D",
-    partySince: 2017,
+    party: { letter: "D", since: 2017 },
     stateCode: "FL",
     district: 9,
   },
@@ -139,10 +137,20 @@ export const seedMembers: SeedMember[] = [
     lastName: "Suozzi",
     directOrderName: "Thomas R. Suozzi",
     invertedOrderName: "Suozzi, Thomas R.",
-    party: "D",
-    partySince: 2017,
+    party: { letter: "D", since: 2017 },
     stateCode: "NY",
     district: 3,
+  },
+  {
+    // Does not exist. We needed a sponsor without a party record.
+    bioguideId: "X009002",
+    firstName: "Test",
+    lastName: "Member",
+    directOrderName: "Test Member",
+    invertedOrderName: "Member, Test",
+    party: null,
+    stateCode: "WY",
+    district: null,
   },
 ];
 
@@ -243,7 +251,7 @@ export const hres9001Detail: BillDetail = {
     "https://www.congress.gov/bill/119th-congress/house-resolution/9001",
   actionCount: 1,
   cosponsorCount: 0,
-  summaryCount: 0,
+  summaryCount: 1,
 };
 
 export const hres9001Actions: BillActionItem[] = [
@@ -256,5 +264,209 @@ export const hres9001Actions: BillActionItem[] = [
     sourceSystemCode: 9,
     sourceSystemName: "Library of Congress",
     recordedVotes: [],
+  },
+];
+
+/**
+ * Another resolution that does not exist. Its actions settle no stage, its sponsor has no
+ * party record, and its summary has markup the site must not send to a browser.
+ */
+export const hres9002Detail: BillDetail = {
+  congress: 119,
+  type: "hres",
+  number: 9002,
+  title: "A second resolution that exists only in the test data.",
+  originChamber: "house",
+  introducedDate: "2025-03-12",
+  latestActionDate: "2025-03-14",
+  latestActionText: "An action that exists only in the test data.",
+  updateDate: "2025-03-14T00:00:00Z",
+  sponsorBioguideId: "X009002",
+  policyArea: null,
+  laws: [],
+  sourceUrl:
+    "https://www.congress.gov/bill/119th-congress/house-resolution/9002",
+  actionCount: 1,
+  cosponsorCount: 1,
+  summaryCount: 1,
+};
+
+export const hres9002Actions: BillActionItem[] = [
+  {
+    actionDate: "2025-03-14",
+    actionTime: null,
+    text: "An action that exists only in the test data.",
+    type: "Floor",
+    actionCode: null,
+    sourceSystemCode: null,
+    sourceSystemName: null,
+    recordedVotes: [],
+  },
+];
+
+/** Its one cosponsor withdrew. */
+export const hres9002Cosponsors: BillCosponsorItem[] = [
+  {
+    bioguideId: "X009002",
+    sponsorshipDate: "2025-03-12",
+    isOriginalCosponsor: true,
+    withdrawnDate: "2025-03-13",
+  },
+];
+
+export const hres9002Summaries: BillSummaryItem[] = [
+  {
+    versionCode: "00",
+    actionDate: "2025-03-12",
+    actionDesc: "Introduced in House",
+    textHtml:
+      '<p class="x" title="y">A summary with <a href="javascript:document.title=1">a link</a> <span id="x">in it</span>.</p><script>document.title = "changed"</script><ul class="x"><li>One item</li></ul>',
+    updateDate: "2025-03-14T00:00:00Z",
+  },
+];
+
+/** The newest summary of H.Res. 9001, which has nothing to show. */
+export const hres9001Summaries: BillSummaryItem[] = [
+  {
+    versionCode: "00",
+    actionDate: "2025-03-11",
+    actionDesc: "Introduced in House",
+    textHtml: '<script>document.title = "changed"</script><p> </p>',
+    updateDate: "2025-03-11T00:00:00Z",
+  },
+];
+
+/**
+ * A third resolution that does not exist. It was loaded in full while it was in committee,
+ * and the bill list has since given it a newer action.
+ */
+export const hres9003Detail: BillDetail = {
+  congress: 119,
+  type: "hres",
+  number: 9003,
+  title: "A third resolution that exists only in the test data.",
+  originChamber: "house",
+  introducedDate: "2025-03-13",
+  latestActionDate: "2025-03-13",
+  latestActionText: "Referred to the Committee on Test Data.",
+  updateDate: "2025-03-13T00:00:00Z",
+  sponsorBioguideId: "X009002",
+  policyArea: null,
+  laws: [],
+  sourceUrl:
+    "https://www.congress.gov/bill/119th-congress/house-resolution/9003",
+  actionCount: 1,
+  cosponsorCount: 1,
+  summaryCount: 1,
+};
+
+export const hres9003Actions: BillActionItem[] = [
+  {
+    actionDate: "2025-03-13",
+    actionTime: null,
+    text: "Referred to the Committee on Test Data.",
+    type: "IntroReferral",
+    actionCode: "H11100",
+    sourceSystemCode: 2,
+    sourceSystemName: "House floor actions",
+    recordedVotes: [],
+  },
+];
+
+export const hres9003Cosponsors: BillCosponsorItem[] = [
+  {
+    bioguideId: "X009002",
+    sponsorshipDate: "2025-03-13",
+    isOriginalCosponsor: true,
+    withdrawnDate: null,
+  },
+];
+
+export const hres9003Summaries: BillSummaryItem[] = [
+  {
+    versionCode: "00",
+    actionDate: "2025-03-13",
+    actionDesc: "Introduced in House",
+    textHtml: "<p>An invented summary.</p>",
+    updateDate: "2025-03-13T00:00:00Z",
+  },
+];
+
+export const hres9003ListedAction = {
+  latestActionDate: "2025-04-02",
+  latestActionText: "On agreeing to the resolution Agreed to by voice vote.",
+};
+
+/**
+ * A fourth resolution that does not exist. Its number was reserved when it was loaded in
+ * full, and the bill list has since given it its first action.
+ */
+export const hres9004Detail: BillDetail = {
+  congress: 119,
+  type: "hres",
+  number: 9004,
+  title: "Reserved in the test data.",
+  originChamber: "house",
+  introducedDate: "2025-01-03",
+  latestActionDate: null,
+  latestActionText: null,
+  updateDate: "2025-01-03T00:00:00Z",
+  sponsorBioguideId: "X009002",
+  policyArea: null,
+  laws: [],
+  sourceUrl:
+    "https://www.congress.gov/bill/119th-congress/house-resolution/9004",
+  actionCount: 0,
+  cosponsorCount: 0,
+  summaryCount: 0,
+};
+
+export const hres9004ListedAction = {
+  latestActionDate: "2025-04-03",
+  latestActionText: "A first action that exists only in the test data.",
+};
+
+/** A fifth resolution that does not exist. Its summary has a table. */
+export const hres9005Detail: BillDetail = {
+  congress: 119,
+  type: "hres",
+  number: 9005,
+  title: "A fifth resolution that exists only in the test data.",
+  originChamber: "house",
+  introducedDate: "2025-03-14",
+  latestActionDate: "2025-03-14",
+  latestActionText: "Introduced in House",
+  updateDate: "2025-03-14T00:00:00Z",
+  sponsorBioguideId: "X009002",
+  policyArea: null,
+  laws: [],
+  sourceUrl:
+    "https://www.congress.gov/bill/119th-congress/house-resolution/9005",
+  actionCount: 1,
+  cosponsorCount: 0,
+  summaryCount: 1,
+};
+
+export const hres9005Actions: BillActionItem[] = [
+  {
+    actionDate: "2025-03-14",
+    actionTime: null,
+    text: "Introduced in House",
+    type: "IntroReferral",
+    actionCode: "Intro-H",
+    sourceSystemCode: 9,
+    sourceSystemName: "Library of Congress",
+    recordedVotes: [],
+  },
+];
+
+export const hres9005Summaries: BillSummaryItem[] = [
+  {
+    versionCode: "00",
+    actionDate: "2025-03-14",
+    actionDesc: "Introduced in House",
+    textHtml:
+      "<p>An invented summary.</p><table><tr><th>Fiscal year</th><th>Amount</th></tr><tr><td>2026</td><td>$5</td></tr></table>",
+    updateDate: "2025-03-14T00:00:00Z",
   },
 ];

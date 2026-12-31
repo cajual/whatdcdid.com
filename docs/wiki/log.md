@@ -191,3 +191,27 @@ The page on queries now says how the last of two terms that start in one year is
 ## [2026-12-31] update | Text values no row can have
 
 The page on queries now says what a query does with a member ID, bill type, stage, chamber, or state that cannot exist, and why it does not ignore such a filter.
+
+## [2026-12-31] create | The bill page
+
+Added `bill-page.md` along with the first page that shows loaded data: its sections, the party split, and the allowlist for the HTML of summaries, with the new dependency `sanitize-html`. The conventions page now lists the second made-up resolution in the browser tests' data.
+
+## [2026-12-31] fix | The label of a bill's title, and folding a summary
+
+The bill page, the writing guide, and the plan no longer call a bill's title official, because Congress.gov's `title` is often the short title. The bill page now also says that a long summary is folded after whole blocks, lists included.
+
+## [2026-12-31] fix | Names on the bill page are not links yet
+
+The bill page now shows members' names as plain text until the members' pages exist. The plan's members task turns them into links. Its last page task gains a 404 page and a `Content-Security-Policy` header.
+
+## [2026-12-31] fix | A stage that may be behind the latest action
+
+The bill page now says which parts are from the last full load when an update is waiting, because the bill list replaces the latest action before the stage is worked out again. The page on the bill page explains the wording and why it has no date. A summary or an action whose text is blank is now treated as having none.
+
+## [2026-12-31] fix | A reserved number that has just been used
+
+The bill page no longer calls such a bill introduced before its detail loads. The page on the bill page says why the list and the chart still count it as introduced.
+
+## [2026-12-31] decision | A summary is shown faithfully or not at all
+
+Dropping a tag from a summary can change what it says, as when the cells of a table run together. The bill page now shows a summary only if every tag in it can be shown or removed without changing the words, and otherwise links to Congress.gov. No summary stored so far is affected. The page on the bill page lists the tags.

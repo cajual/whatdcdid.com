@@ -23,4 +23,4 @@ The colours, fonts, type sizes, and spacing are custom properties in `src/styles
 
 ## Contrast
 
-`e2e/home.spec.ts` reads the colours the browser resolves in each theme and fails if text or a party colour has a contrast below 4.5 to 1, the WCAG AA limit for text. It adds an element for each party colour to the page, because no page shows a party yet.
+`e2e/home.spec.ts` reads the colours the browser resolves in each theme and fails if text or a party colour has a contrast below 4.5 to 1, the WCAG AA limit for text. It adds an element for each party colour to the page, because the home page shows no party.
