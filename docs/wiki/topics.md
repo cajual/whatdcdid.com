@@ -23,3 +23,8 @@ If the Library adds or renames an area, bills with it count as having no topic, 
 ## In a search
 
 `matchTopics` finds a topic when the whole query, in any case, equals or starts its label, a word of its label other than "and" and "the", or an alias. It gives at most five. [Search](search.md) shows them above everything else.
+
+## A policy area without a topic
+
+`topicOfPolicyArea` gives nothing for a policy area the vocabulary lacks, and the bill then counts as having no topic. The methodology page names this as a third reason for a bill without one. The Library may use an area for private bills, "Private Legislation", beyond the 32 here. This was not confirmed: on 2026-12-31 the 16 private bills stored ("For the relief of ...") had no policy area, and Congress.gov returned none for the two asked directly (H.R. 1445 and H.R. 1763 of the 119th Congress). If `select policy_area, count(*) from bills group by 1` ever shows an area that is not in `src/lib/topics.ts`, add a topic for it.
+
