@@ -199,3 +199,7 @@ Added `bill-page.md` along with the first page that shows loaded data: its secti
 ## [2026-12-31] fix | The label of a bill's title, and folding a summary
 
 The bill page, the writing guide, and the plan no longer call a bill's title official, because Congress.gov's `title` is often the short title. The bill page now also says that a long summary is folded after whole blocks, lists included.
+
+## [2026-12-31] fix | Names on the bill page are not links yet
+
+The bill page now shows members' names as plain text until the members' pages exist. The plan's members task turns them into links. Its last page task gains a 404 page and a `Content-Security-Policy` header.

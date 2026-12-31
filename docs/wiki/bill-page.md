@@ -26,6 +26,8 @@
 
 **A long summary** is folded. The final summary of H.R. 1 is over 170,000 characters of HTML, which would put the sponsor and the history far out of reach. When the text of a summary is longer than 1,500 characters, `splitSummary` leaves the first blocks in view, up to the one that brings the text to 600 characters, and puts the rest in a `details` element. A block is a paragraph or a whole list, and is never cut, so a summary that is one long block is shown in full. The split comes after the sanitizing, which closes every tag, so both parts are complete HTML.
 
+**Names of members** are plain text for now, because the members' pages do not exist yet and a link would lead to a 404. `MemberName` makes the name a link when it is given `link`. The change that adds the members' pages will pass it.
+
 **Members who withdrew** are in the list of names, marked with the date, but not in the count or the split.
 
 ## The party split

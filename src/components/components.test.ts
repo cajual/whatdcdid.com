@@ -177,7 +177,7 @@ test("the party split renders nothing when there is nobody to count", async () =
   expect((await render(PartySplit, { counts: [] })).trim()).toBe("");
 });
 
-test("a member is linked and described by what is known", async () => {
+test("a member is described by what is known, and linked only when asked", async () => {
   const member = {
     bioguideId: "M001204",
     name: "Daniel Meuser",
@@ -188,12 +188,16 @@ test("a member is linked and described by what is known", async () => {
     party: { letter: "R", name: "Republican" },
   };
   const html = await render(MemberName, { member });
-  expect(linksIn(html)).toEqual([
+  const described =
+    "Daniel Meuser Representative, Republican, Pennsylvania, 9th district";
+  expect(linksIn(html)).toEqual([]);
+  expect(textOf(html)).toBe(described);
+
+  const linked = await render(MemberName, { member, link: true });
+  expect(linksIn(linked)).toEqual([
     { href: "/members/M001204", current: undefined, text: "Daniel Meuser" },
   ]);
-  expect(textOf(html)).toBe(
-    "Daniel Meuser Representative, Republican, Pennsylvania, 9th district",
-  );
+  expect(textOf(linked)).toBe(described);
 
   const withoutParty = await render(MemberName, {
     member: { ...member, party: null },

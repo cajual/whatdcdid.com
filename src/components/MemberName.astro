@@ -2,22 +2,32 @@
 import { memberPath } from "../lib/format";
 import type { MemberAsOf } from "../queries/as-of";
 
-type Props = { member: MemberAsOf };
+type Props = {
+  member: MemberAsOf;
+  /** Whether the name leads to the member's page. */
+  link?: boolean;
+};
 
-const { member } = Astro.props;
+const { member, link = false } = Astro.props;
 // Any of these is null when the stored records do not settle it.
 const known = [member.title, member.party?.name, member.seat].filter(Boolean);
 ---
 
-<a href={memberPath(member.bioguideId)}>{member.name}</a>{" "}
-{known.length > 0 && <span>{known.join(", ")}</span>}
+{
+  link ? (
+    <a class="name" href={memberPath(member.bioguideId)}>{member.name}</a>
+  ) : (
+    <span class="name">{member.name}</span>
+  )
+}{" "}
+{known.length > 0 && <span class="known">{known.join(", ")}</span>}
 
 <style>
-  a {
+  .name {
     font-weight: 700;
   }
 
-  span {
+  .known {
     display: block;
     color: var(--muted);
     font: var(--text-sm) / 1.5 var(--font-sans);

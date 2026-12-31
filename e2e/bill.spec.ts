@@ -50,8 +50,10 @@ test("H.R. 1 shows what happened, who sponsored it, and its history", async ({
 
   const sponsor = section(page, "Sponsor");
   await expect(
-    sponsor.getByRole("link", { name: "Jodey C. Arrington" }),
-  ).toHaveAttribute("href", "/members/A000375");
+    sponsor.getByText("Jodey C. Arrington", { exact: true }),
+  ).toBeVisible();
+  // The members' pages do not exist yet.
+  await expect(sponsor.getByRole("link")).toHaveCount(0);
   await expect(sponsor).toContainText(
     "Representative, Republican, Texas, 19th district",
   );
@@ -141,8 +143,9 @@ test("H.R. 139 shows its cosponsors by party, and the one who withdrew apart", a
   await expect(cosponsors.locator("details li")).toHaveCount(6);
   await expect(cosponsors.getByText(/^Withdrew /)).toHaveCount(1);
   await expect(
-    cosponsors.getByRole("link", { name: "Darren Soto" }),
-  ).toHaveAttribute("href", "/members/S001200");
+    cosponsors.getByText("Darren Soto", { exact: true }),
+  ).toBeVisible();
+  await expect(cosponsors.getByRole("link")).toHaveCount(0);
 });
 
 test("a bill that was only listed says it is waiting and shows no record it lacks", async ({
