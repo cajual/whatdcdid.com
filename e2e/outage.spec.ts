@@ -32,6 +32,9 @@ test("pages that read the database answer 503 when it is down", async ({
       const response = await request.get(address + path);
       expect(response.status(), path).toBe(503);
       expect(await response.text()).toContain("temporarily unavailable");
+      expect(response.headers()["content-security-policy"], path).toContain(
+        "default-src 'self'",
+      );
     }
     // An unknown or malformed address is refused before any query, and so its page must not
     // need the database either.
@@ -39,6 +42,9 @@ test("pages that read the database answer 503 when it is down", async ({
       const response = await request.get(address + path);
       expect(response.status(), path).toBe(404);
       expect(await response.text(), path).toContain("Page not found");
+      expect(response.headers()["content-security-policy"], path).toContain(
+        "default-src 'self'",
+      );
     }
   } finally {
     server.kill();

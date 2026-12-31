@@ -1,5 +1,8 @@
+import { createHash } from "node:crypto";
 import { experimental_AstroContainer as AstroContainer } from "astro/container";
 import { expect, test } from "vitest";
+import Base from "../layouts/Base.astro";
+import { securityHeaders } from "../lib/security-headers";
 import { stageLabel, stageSteps } from "../lib/stages";
 import ActionText from "./ActionText.astro";
 import BillsListing from "./BillsListing.astro";
@@ -193,8 +196,10 @@ test("the party split orders parties by name and gives each count as text", asyn
     "R 5 Republicans",
     "– 2 whose party is not known",
   ]);
-  const widths = [...html.matchAll(/style="width: ?([\d.]+)%/g)];
+  const widths = [...html.matchAll(/<rect[^>]* width="([\d.]+)%"/g)];
   expect(widths.map(([, width]) => width)).toEqual(["20", "10", "50", "20"]);
+  // The Content-Security-Policy forbids inline styles.
+  expect(html).not.toContain("style=");
 });
 
 test("the party split renders nothing when there is nobody to count", async () => {
@@ -295,7 +300,7 @@ test("the stage chart follows a bill's path, then what has no stage, on one line
       (width) => ["2", width],
     ),
   );
-  // The Content-Security-Policy to come forbids inline styles.
+  // The Content-Security-Policy forbids inline styles.
   expect(html).not.toContain("style=");
 });
 
@@ -820,4 +825,22 @@ test("the home feed has no list of actions when no bill has one", async () => {
   });
   expect(html).not.toContain("Latest actions");
   expect(textOf(html)).not.toContain("waiting");
+});
+
+test("the policy allows the one inline script the layout renders", async () => {
+  const html = await render(Base, {
+    title: "A title",
+    lastUpdated: undefined,
+    sources: [],
+  });
+  const inline = [
+    ...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g),
+  ].map(([, script = ""]) => script);
+  expect(inline).toHaveLength(1);
+  const hash = createHash("sha256")
+    .update(inline[0] ?? "")
+    .digest("base64");
+  expect(securityHeaders["content-security-policy"]).toContain(
+    `script-src 'self' 'sha256-${hash}';`,
+  );
 });

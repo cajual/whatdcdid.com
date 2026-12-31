@@ -11,9 +11,10 @@ const counts = Astro.props.counts.toSorted((a, b) => {
 });
 const total = counts.reduce((sum, { count }) => sum + count, 0);
 
-const colors: Record<string, string> = {
-  Democrat: "var(--party-d)",
-  Republican: "var(--party-r)",
+// Classes and not `style` attributes, which the Content-Security-Policy forbids.
+const partyClasses: Record<string, string> = {
+  Democrat: "democrat",
+  Republican: "republican",
 };
 
 function label(party: string | null, count: number): string {
@@ -26,14 +27,14 @@ function label(party: string | null, count: number): string {
   total > 0 && (
     <ul role="list">
       {counts.map(({ party, count }) => (
-        <li style={`--party: ${colors[party ?? ""] ?? "var(--party-other)"}`}>
+        <li class={partyClasses[party ?? ""]}>
           <span class="letter" aria-hidden="true">
             {party?.charAt(0) ?? "–"}
           </span>
           <span>{label(party, count)}</span>
-          <span class="track" aria-hidden="true">
-            <span class="bar" style={`width: ${(100 * count) / total}%`} />
-          </span>
+          <svg aria-hidden="true">
+            <rect width={`${(100 * count) / total}%`} height="100%" />
+          </svg>
         </li>
       ))}
     </ul>
@@ -51,10 +52,19 @@ function label(party: string | null, count: number): string {
   }
 
   li {
+    --party: var(--party-other);
     display: grid;
     grid-template-columns: 1.5rem 1fr;
     gap: var(--space-1) var(--space-2);
     align-items: center;
+  }
+
+  .democrat {
+    --party: var(--party-d);
+  }
+
+  .republican {
+    --party: var(--party-r);
   }
 
   .letter {
@@ -65,16 +75,15 @@ function label(party: string | null, count: number): string {
   }
 
   /* The full width stands for everyone counted, so each bar shows its party's share. */
-  .track {
+  svg {
     grid-column: 1 / -1;
-    border-bottom: 1px solid var(--rule);
-  }
-
-  .bar {
     display: block;
+    box-sizing: content-box;
+    width: 100%;
     height: 0.75rem;
-    background: var(--party);
-    /* Keeps the bar when a forced-colours mode replaces the backgrounds. */
+    border-bottom: 1px solid var(--rule);
+    fill: var(--party);
+    /* Keeps the bar when a forced-colours mode replaces the colours. */
     forced-color-adjust: none;
   }
 </style>

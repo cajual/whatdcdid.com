@@ -266,3 +266,7 @@ New members of a Congress whose details are not loaded yet no longer make the li
 ## [2026-12-31] create | The home page, the methodology page, and the 404 page
 
 Added `home-page.md` and `methodology-page.md` along with the pages. The page on the frame now describes the 404 page and says when a page passes no time of the last update. The architecture page no longer says that the home page reads `heartbeat`.
+
+## [2026-12-31] create | Security headers
+
+Added `security-headers.md` along with the `Content-Security-Policy` header. It says why the middleware sets it, how the hash of the theme script is kept right, and which responses go without.
