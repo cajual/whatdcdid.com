@@ -88,7 +88,9 @@ const endings: DisplayStage[] = [
 
 /**
  * The steps of the stage tracker. The current one is the last step the record shows the
- * measure reached. Empty when the stage does not say, or is not on this measure's path.
+ * measure reached. A step before it can still be to come, when the chamber a measure
+ * started in has taken back its passage. Empty when the stage does not say how far the
+ * measure got, or is not on its path.
  */
 export function stageSteps(
   kind: { type: BillType; isAmendment: boolean },
@@ -114,6 +116,7 @@ export function stageSteps(
     steps.push(secondStep);
     reached
       .set(`passed-${first}`, firstStep)
+      .set(`passed-${second}`, secondStep)
       .set(`failed-${second}`, secondStep)
       .set("chambers-disagree", secondStep);
     if (isConcurrent(type)) {
@@ -144,6 +147,10 @@ export function stageSteps(
       : steps.filter((label) => label !== "Committee");
   const position = shown.indexOf(step);
   return shown.map((label, index) => {
+    // Only the second chamber's passage stands, because the first took its own back.
+    if (label === firstStep && stage === `passed-${second}`) {
+      return { label, state: "todo" };
+    }
     if (index < position) return { label, state: "done" };
     if (index > position) return { label, state: "todo" };
     return { label, state: endings.includes(stage) ? "ended" : "current" };

@@ -27,7 +27,9 @@ The current step is the last one the record shows the bill reached, not the one 
 
 "Committee" is a step only while the stage is `introduced` or `in-committee`. Some measures are voted on without going to a committee, as many Senate resolutions are, and a later stage does not say whether this one went. A tick beside "Committee" could be false.
 
-There is no tracker when the stage does not say how far the bill got (`died`) or is not one a measure of that type can have.
+A step before the current one can still be to come. If a House bill passes both chambers and the House then takes back its passage, only the Senate's stands and the stage is `passed-senate`. The tracker is then at "Senate", with "House" to come. The rules for a bill's stage allow this, but we have not seen it in a recorded bill.
+
+There is no tracker when the stage does not say how far the bill got (`died`), or when a measure of that type cannot have the stage, as with a simple resolution at `law`.
 
 ## Seats
 

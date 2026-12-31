@@ -167,3 +167,7 @@ The page on words and figures now says when to leave the bill's type out of a st
 ## [2026-12-31] update | Seats without "at large", and two sentences about stages
 
 The page on words and figures now says why a member without a district gets only the state's name, when a sentence may name a chamber, and why the sentence for an unfinished bill says "without" and not "before".
+
+## [2026-12-31] fix | The tracker when only the second chamber's passage stands
+
+Corrected the page on words and figures, which treated a House bill at `passed-senate` as impossible. It can happen when the House takes back its passage, and the page now says what the tracker shows then.
