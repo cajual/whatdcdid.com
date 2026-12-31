@@ -36,8 +36,8 @@
   --space-5: 2.5rem;
   --space-6: 4rem;
 
-  /* The one width of every page. Each block fills it, so text and rules line up. */
-  --page-width: 62rem;
+  /* The width of the column on every page, without the gutters. Each block fills it, so text and rules line up. */
+  --page-width: 64rem;
 }
 
 @media (prefers-color-scheme: dark) {
