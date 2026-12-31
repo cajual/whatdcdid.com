@@ -8,6 +8,7 @@ import {
   democrat,
   listedOnly,
 } from "../../test/db/rows";
+import { addVote as addVoteOf, cast } from "../../test/db/votes";
 import { createDb } from "../db/client";
 import { ingestRuns } from "../db/schema";
 import { lastUpdated } from "../ingest/freshness";
@@ -22,6 +23,7 @@ import {
 } from "./bills";
 import { homePage } from "./home";
 import { memberPage, membersListPage } from "./members";
+import { partyVotesPage } from "./party-votes";
 import { presidentPage } from "./president";
 import { searchPage } from "./search";
 import { topicPage, topicsPage } from "./topics";
@@ -474,6 +476,28 @@ test("the page of a vote shows one state of the database", async () => {
   expect(page).toMatchObject({
     vote: { outcome: "passed", yeas: 1 },
     members: [{ name: "Pat M1", cast: "yea" }],
+    updated: before,
+  });
+});
+
+test("the page on the parties shows one state of the database", async () => {
+  await addMembers();
+  // The vote that the ingest replaces with one of a single Democrat, which does not count.
+  await addVoteOf(db, 1, [...cast("D", 1, "yea"), ...cast("R", 1, "nay")], {
+    session: 2,
+  });
+  const expected = await partyVotesPage(db, { congress: 119 });
+  const changes = commitAfterEachRead(ingestVotes);
+  const page = await partyVotesPage(db, { congress: 119 });
+  // The votes by month, the splits of the parties, and the update time.
+  expect(changes()).toBe(3);
+  expect(page).toEqual(expected);
+  expect(page).toMatchObject({
+    tallies: [{ votes: 1, counted: 1 }],
+    splits: [
+      { party: "D", cast: 1 },
+      { party: "R", cast: 1 },
+    ],
     updated: before,
   });
 });
