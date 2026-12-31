@@ -1,25 +1,30 @@
 ---
-type Props = { at: Date | null; sources: string[] };
+import type { VotesBehind } from "../ingest/freshness";
+import { formatTime } from "../lib/format";
+import { votesBehindSentence } from "../lib/votes";
 
-const { at, sources } = Astro.props;
+type Props = {
+  at: Date | null;
+  sources: string[];
+  /** The chambers whose votes the page shows and may not have in full. */
+  behind?: VotesBehind[] | undefined;
+};
 
-const format = new Intl.DateTimeFormat("en-US", {
-  dateStyle: "long",
-  timeStyle: "short",
-  timeZone: "UTC",
-});
+const { at, sources, behind = [] } = Astro.props;
 ---
 
 {
   at ? (
     <p>
-      Data last updated <time datetime={at.toISOString()}>{format.format(at)} UTC</time>
+      Data last updated <time datetime={at.toISOString()}>{formatTime(at)}</time>
     </p>
   ) : (
     <p>No data loaded yet</p>
   )
 }
 {sources.length > 0 && <p>{sources.length > 1 ? "Sources" : "Source"}: {sources.join(", ")}</p>}
+
+{behind.map((half) => <p>{votesBehindSentence(half)}</p>)}
 
 <style>
   p {

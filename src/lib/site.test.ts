@@ -21,6 +21,7 @@ test("the navigation covers each branch, in order", () => {
   expect(navLinks.map(({ label, href }) => [label, href])).toEqual([
     ["Home", "/"],
     ["Congress", "/bills"],
+    ["Votes", "/votes"],
     ["Members", "/members"],
     ["President", "/president"],
     ["Courts", "/courts"],

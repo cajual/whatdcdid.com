@@ -5,6 +5,7 @@ import LastUpdated from "../components/LastUpdated.astro";
 import SearchForm from "../components/SearchForm.astro";
 import SiteNav from "../components/SiteNav.astro";
 import ThemeToggle from "../components/ThemeToggle.astro";
+import type { VotesBehind } from "../ingest/freshness";
 import { themeBootScript } from "../lib/theme";
 import "../styles/tokens.css";
 import "../styles/base.css";
@@ -16,14 +17,23 @@ type Props = {
   lastUpdated: Date | null | undefined;
   /** Who published the data on the page, such as "Congress.gov". */
   sources: string[];
+  /** On a page with votes, the chambers whose votes may be behind. See `votesFreshness`. */
+  behind?: VotesBehind[];
   /** What the search field holds, on the page of its results. */
   searchQuery?: string;
   /** Asks search engines to leave the page out. */
   noindex?: boolean;
 };
 
-const { title, description, lastUpdated, sources, searchQuery, noindex } =
-  Astro.props;
+const {
+  title,
+  description,
+  lastUpdated,
+  sources,
+  behind,
+  searchQuery,
+  noindex,
+} = Astro.props;
 ---
 
 <!doctype html>
@@ -55,7 +65,7 @@ const { title, description, lastUpdated, sources, searchQuery, noindex } =
       lastUpdated !== undefined && (
         <footer>
           <div class="wrap">
-            <LastUpdated at={lastUpdated} sources={sources} />
+            <LastUpdated at={lastUpdated} sources={sources} behind={behind} />
           </div>
         </footer>
       )
@@ -122,7 +132,7 @@ const { title, description, lastUpdated, sources, searchQuery, noindex } =
   }
 
   /* Where the whole placeholder does not fit beside the links, the field gets its own row below. */
-  @media (max-width: 109.99rem) {
+  @media (max-width: 119.99rem) {
     header :global([role="search"]) {
       order: 2;
       flex-basis: 100%;

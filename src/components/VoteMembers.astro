@@ -1,0 +1,213 @@
+---
+import { formatCount, memberPath, placeName } from "../lib/format";
+import { partyOfLetter } from "../lib/parties";
+import { votePath } from "../lib/site";
+import { groupKey, sourceCast } from "../lib/votes";
+import type { MemberFilters, VotePage } from "../queries/votes";
+import PartyMark from "./PartyMark.astro";
+
+// How each member voted, with filters that are links and one form, so that no script is needed.
+
+type Props = Pick<
+  VotePage,
+  "vote" | "groups" | "parties" | "states" | "filters" | "members"
+>;
+
+const { vote, groups, parties, states, filters, members } = Astro.props;
+const path = votePath(vote);
+
+/** This page with some filters changed and the others kept, at the names. */
+function hrefOf(changes: MemberFilters): string {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries({ ...filters, ...changes })) {
+    if (value) params.set(name, value);
+  }
+  return `${path}${params.size > 0 ? `?${params}` : ""}#members`;
+}
+
+const choices = [
+  {
+    name: "Party",
+    filter: "party",
+    options: parties.map((party) => ({
+      value: party,
+      label: partyOfLetter(party),
+    })),
+  },
+  {
+    name: "Vote",
+    filter: "cast",
+    options: groups
+      .filter(({ total }) => total > 0)
+      .map(({ key, label }) => ({ value: key, label })),
+  },
+] as const;
+
+const total = groups.reduce((sum, group) => sum + group.total, 0);
+const isFiltered = Object.values(filters).some(Boolean);
+const byGroup = Map.groupBy(members, groupKey);
+const shown = groups.flatMap(({ key, label }) => {
+  const inGroup = byGroup.get(key);
+  if (!inGroup) return [];
+  const words = new Set(
+    inGroup.map(({ cast, castText }) => sourceCast(cast, castText)),
+  );
+  // A word that everyone in a group shares, such as "Aye", stands once beside the heading and
+  // not after 200 names.
+  const [shared] = words.size === 1 ? words : [null];
+  return [{ label, members: inGroup, shared }];
+});
+---
+
+<section id="members">
+  <h2>How each member voted</h2>
+  <div class="card filters">
+    {
+      choices.map(({ name, filter, options }) => (
+        <nav aria-label={name}>
+          <span class="name" aria-hidden="true">{name}</span>
+          <ul role="list">
+            <li>
+              <a class="button" href={hrefOf({ [filter]: undefined })} aria-current={filters[filter] ? undefined : "true"}>All</a>
+            </li>
+            {options.map(({ value, label }) => (
+              <li>
+                <a class="button" href={hrefOf({ [filter]: value })} aria-current={filters[filter] === value ? "true" : undefined}>{label}</a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      ))
+    }
+    <form action={`${path}#members`} method="get">
+      {filters.party && <input type="hidden" name="party" value={filters.party} />}
+      {filters.cast && <input type="hidden" name="cast" value={filters.cast} />}
+      <label>
+        State or territory
+        <select name="state">
+          <option value="">All</option>
+          {
+            states.map((state) => (
+              <option value={state} selected={state === filters.state}>{placeName(state)}</option>
+            ))
+          }
+        </select>
+      </label>
+      <button type="submit">Show</button>
+    </form>
+  </div>
+
+  <p class="shown">
+    {
+      isFiltered ? (
+        <>
+          Showing {formatCount(members.length)} of {formatCount(total)} members.{" "}
+          <a href={`${path}#members`}>Show all</a>
+        </>
+      ) : (
+        `Showing all ${formatCount(total)} members.`
+      )
+    }
+  </p>
+
+  {
+    shown.map(({ label, members, shared }) => (
+      <div class="group">
+        <h3>
+          {label} <span class="count">{formatCount(members.length)}</span>{" "}
+          {shared && <span class="word">recorded as “{shared}”</span>}
+        </h3>
+        <ul class="names" role="list" aria-label={label}>
+          {members.map((member) => {
+            const word = sourceCast(member.cast, member.castText);
+            return (
+              <li>
+                {member.memberId ? <a href={memberPath(member.memberId)}>{member.name}</a> : <span>{member.name}</span>}{" "}
+                <PartyMark letter={member.party} />{" "}
+                <span class="state">{placeName(member.state)}</span>
+                {word && !shared && <span class="state">{" "}· {word}</span>}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    ))
+  }
+</section>
+
+<style>
+  .filters {
+    display: grid;
+    gap: var(--space-3) 2rem;
+    align-items: end;
+  }
+
+  .name {
+    display: block;
+    margin-bottom: var(--space-1);
+    font: 600 0.85rem / 1.5 var(--head);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  nav ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-2);
+    align-items: end;
+    min-width: 0;
+  }
+
+  .shown {
+    margin-top: var(--space-3);
+    font: 700 1.2rem / 1.3 var(--head);
+  }
+
+  .group + .group {
+    margin-top: var(--space-4);
+  }
+
+  .count,
+  .word {
+    color: var(--muted);
+  }
+
+  .word {
+    font: var(--text-sm) / 1.5 var(--sans);
+  }
+
+  /* Read down each column, as names in alphabetical order are. */
+  .names {
+    columns: 17rem;
+    column-gap: 2rem;
+    font: var(--text-sm) / 1.5 var(--sans);
+  }
+
+  .names li {
+    padding-block: 0.3rem;
+    border-top: 1px solid var(--rule);
+    break-inside: avoid;
+  }
+
+  .state {
+    color: var(--muted);
+  }
+
+  @media (min-width: 62rem) {
+    .filters {
+      grid-template-columns: auto auto minmax(14rem, 1fr);
+    }
+  }
+</style>

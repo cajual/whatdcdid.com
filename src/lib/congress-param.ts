@@ -14,13 +14,17 @@ export function congressFromParam(value: string | null, now: Date): number {
   );
 }
 
-/** The query that shows the same page for another Congress: its filters stay, its page number goes. */
+/**
+ * The query that shows the same page for another Congress. Its filters stay. Its page number
+ * goes, and so does a bill, which is of one Congress.
+ */
 export function congressQuery(
   params: URLSearchParams,
   congress: number,
 ): string {
   const changed = new URLSearchParams(params);
   changed.delete("page");
+  changed.delete("bill");
   changed.set("congress", String(congress));
   return `?${changed}`;
 }

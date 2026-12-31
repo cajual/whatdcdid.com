@@ -1,0 +1,270 @@
+---
+import {
+  billLabel,
+  billPath,
+  chamberNames,
+  formatCount,
+  formatDate,
+} from "../lib/format";
+import { votePath } from "../lib/site";
+import {
+  castSentence,
+  outcomeLabel,
+  tieLine,
+  voteHeadline,
+  voteKindLabels,
+  voteTitle,
+} from "../lib/votes";
+import type { MemberCast, VoteRow } from "../queries/votes";
+
+// Rows of votes, for the list and for the votes of one bill or member. How a row is laid out
+// depends on the width of the place it is in and not on that of the window.
+
+type Props = {
+  /** With a member's cast in a list that is about one member. */
+  votes: (VoteRow & { memberCast?: MemberCast | null })[];
+  /** What the list is called for a reader who cannot see the heading. */
+  label: string;
+  /** "cast" puts the member's cast in place of the vote's result, for the member's own page. */
+  show?: "result" | "cast";
+  /** On the page of the bill that every vote names, so that the rows need not repeat it. */
+  onBillPage?: boolean;
+};
+
+const { votes, label, show = "result", onBillPage = false } = Astro.props;
+const showResult = show === "result";
+const hasCasts = votes.some(({ memberCast }) => memberCast);
+const layout = !hasCasts ? "plain" : showResult ? "with-cast" : "only-cast";
+
+const rows = votes.map((vote) => {
+  const { yeas, nays, present, bill, kind, subject, amendment } = vote;
+  return {
+    vote,
+    headline: voteHeadline(vote).headline,
+    outcome: outcomeLabel(vote),
+    tie: tieLine(vote),
+    // What was voted on. The Senate's title names the amendment itself.
+    amendment: subject ? null : amendment,
+    title: onBillPage ? subject : voteTitle(vote)?.text,
+    bill: onBillPage ? null : bill,
+    // An election has no yes and no, and an attendance call only counts who is present.
+    counts:
+      kind === "election"
+        ? null
+        : kind === "quorum"
+          ? `${formatCount(present)} present`
+          : `${formatCount(yeas)} yes, ${formatCount(nays)} no`,
+    share: yeas + nays > 0 ? (100 * yeas) / (yeas + nays) : null,
+  };
+});
+---
+
+<div class="rows">
+  <ul class={layout} role="list" aria-label={label}>
+    {
+      rows.map(({ vote, headline, outcome, tie, amendment, bill, title, counts, share }) => (
+        <li>
+          <div class="when">
+            <time datetime={vote.votedOn}>{formatDate(vote.votedOn)}</time>{" "}
+            <span class="chamber">{chamberNames[vote.chamber]}</span>
+          </div>{" "}
+          <div class="what">
+            <a class="headline" href={votePath(vote)}>{headline}</a>{" "}
+            {(amendment || bill || title) && (
+              <p class="about">
+                {amendment}{amendment && bill && ", "}
+                {bill && (bill.title === null ? (
+                  <span class="bill">{billLabel(bill.type, bill.number)}</span>
+                ) : (
+                  <a class="bill" href={billPath(bill.congress, bill.type, bill.number)}>{billLabel(bill.type, bill.number)}</a>
+                ))}{" "}
+                {title}
+              </p>
+            )}
+          </div>{" "}
+          {showResult && (
+            <>
+              <div class="result">
+                {outcome && <span class="outcome">{outcome}</span>}{" "}
+                <span class="kind">{voteKindLabels[vote.kind]}</span>
+              </div>{" "}
+              <div class="tally">
+                {counts && <span class="counts">{counts}</span>}
+                {share !== null && (
+                  <svg aria-hidden="true">
+                    <rect class="no" width="100%" height="100%" />
+                    <rect class="yes" width={`${share}%`} height="100%" />
+                  </svg>
+                )}
+                {tie && <span class="tie">{tie}</span>}
+              </div>
+            </>
+          )}{" "}
+          {vote.memberCast && (
+            <div class="cast">
+              <strong>{castSentence(vote.memberCast.cast, vote.memberCast.castText)}</strong>
+            </div>
+          )}
+        </li>
+      ))
+    }
+  </ul>
+</div>
+
+<style>
+  .rows {
+    container-type: inline-size;
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2) 2rem;
+    padding-block: var(--space-3);
+    border-top: 1px solid var(--rule);
+    font: var(--text-sm) / 1.5 var(--sans);
+  }
+
+  .when {
+    color: var(--muted);
+  }
+
+  .chamber {
+    font: 700 0.9rem / 1.5 var(--head);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .headline {
+    font: 700 1.2rem / 1.25 var(--head);
+  }
+
+  /* Titles run to hundreds of characters. The vote's own page has them whole. */
+  .about {
+    display: -webkit-box;
+    overflow: hidden;
+    margin: var(--space-1) 0 0;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    /* Keeps a last word from standing alone on a line. */
+    text-wrap: pretty;
+  }
+
+  .bill {
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .outcome {
+    font: 700 0.9rem / 1.5 var(--head);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .kind,
+  .tie {
+    color: var(--muted);
+  }
+
+  .counts {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Yes from the left in the ink, no in the rest. Neither has a colour that judges it. */
+  svg {
+    display: block;
+    width: 100%;
+    height: 0.6rem;
+    margin-block: var(--space-1);
+    /* Keeps the bar when a forced-colours mode replaces the colours. */
+    forced-color-adjust: none;
+  }
+
+  .yes {
+    fill: var(--ink);
+  }
+
+  .no {
+    fill: var(--dot);
+  }
+
+  .tie {
+    display: block;
+  }
+
+  /* The first column and its gap are as wide as those of a bill's history. */
+  @container (min-width: 46rem) {
+    li {
+      grid-template-columns: 9rem minmax(0, 1fr) 13rem;
+      grid-template-rows: auto 1fr;
+    }
+
+    .with-cast li {
+      grid-template-rows: auto auto 1fr;
+    }
+
+    .only-cast li {
+      grid-template-columns: 9rem minmax(0, 1fr) 7.5rem;
+      grid-template-rows: auto;
+    }
+
+    .when,
+    .what {
+      grid-row: 1 / -1;
+    }
+
+    .result,
+    .tally,
+    .cast {
+      grid-column: 3;
+    }
+
+    .when > * {
+      display: block;
+    }
+  }
+
+  /* Room for the result and the numbers side by side. */
+  @container (min-width: 56rem) {
+    .plain li {
+      grid-template-columns: 9rem minmax(0, 1fr) 8.5rem 13rem;
+      grid-template-rows: auto;
+    }
+
+    .plain .tally {
+      grid-column: 4;
+    }
+
+    .plain .result > * {
+      display: block;
+    }
+  }
+
+  /* And for the member's cast beside them. */
+  @container (min-width: 62rem) {
+    .with-cast li {
+      grid-template-columns: 9rem minmax(0, 1fr) 8.5rem 13rem 7.5rem;
+      grid-template-rows: auto;
+    }
+
+    .with-cast .tally {
+      grid-column: 4;
+    }
+
+    .with-cast .cast {
+      grid-column: 5;
+    }
+
+    .with-cast .result > * {
+      display: block;
+    }
+  }
+</style>

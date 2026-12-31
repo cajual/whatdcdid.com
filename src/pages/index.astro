@@ -24,7 +24,7 @@ const { searchParams } = Astro.url;
 const congress = congressFromParam(searchParams.get("congress"), time);
 const show = parseShow(searchParams.get("show") ?? undefined);
 const named = searchParams.has("congress");
-const { counts, laws, halfway, members, lastUpdated, ...activity } =
+const { counts, laws, halfway, members, lastUpdated, sources, ...activity } =
   await homePage(db, { congress, now: time, named });
 
 const newHere = [
@@ -51,7 +51,7 @@ const newHere = [
 ];
 ---
 
-<Base title={SITE_NAME} lastUpdated={lastUpdated} sources={["Congress.gov"]}>
+<Base title={SITE_NAME} lastUpdated={lastUpdated} sources={sources} behind={activity.behind}>
   <CongressSwitch current={activity.counted.length > 1 ? undefined : congress} now={time} />
   <div class="lede">
     <HomeActivity

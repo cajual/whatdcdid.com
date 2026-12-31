@@ -2,11 +2,11 @@
 
 `src/pages/index.astro` is the front page for the three branches of government. Congress is drawn from stored data. Every other section is in its place and says that it is not built yet. The layout follows [mockup G](../superpowers/specs/2026-12-31-home-mockup-g.html), third version, which Ryan approved on 2026-12-31.
 
-The page makes one call, `homePage(db, { congress, now, named })` in `src/queries/home.ts`, which reads everything in one snapshot. `src/lib/home.ts` has the fixed words and the addresses. The footer's time covers `bills` and `members`, because the page shows both.
+The page makes one call, `homePage(db, { congress, now, named })` in `src/queries/home.ts`, which reads everything in one snapshot. `src/lib/home.ts` has the fixed words and the addresses. The footer's time covers `bills`, `members`, and `votes`, because the page shows all three. Until a run of `votes` has succeeded, it covers the other two and names only Congress.gov, so that a site with bills and members does not say that no data is loaded. That takes one more query. It comes from `votesFreshness`, so the footer names Senate.gov too and says when the House's or the Senate's half of the last run stopped.
 
 | Part | Component | Data |
 | --- | --- | --- |
-| The last 30 days, with the page's heading | `HomeActivity`, `ActivityCards`, `TrendLine`, `DayChart` | Real for five of the eight cards |
+| The last 30 days, with the page's heading | `HomeActivity`, `ActivityCards`, `TrendLine`, `DayChart` | Real for seven of the eight cards |
 | Top headlines | `NotBuilt` | None |
 | Trackers | `Trackers` | Real for two of the five |
 | Congress, President, Courts | `CongressColumn`, `BranchHeading`, `NotBuilt` | Real for Congress |
@@ -17,7 +17,7 @@ The page makes one call, `homePage(db, { congress, now, named })` in `src/querie
 
 **The window** is the 30 days that end on the UTC day of `now`, both ends included. The line under each count compares it with the 30 days before those. It has no colour and no word such as "up", because more bills is neither good nor bad.
 
-**The cards.** Each real card is a link, `?show=<key>`, and the server draws the page again, so the page needs no script. `parseShow` reads an unknown value as `moved`. The link leads to `#activity`, so the reader stays at the cards, and it keeps `congress` when the address has one.
+**The cards on bills.** Each real card is a link, `?show=<key>`, and the server draws the page again, so the page needs no script. `parseShow` reads an unknown value as `moved`. The link leads to `#activity`, so the reader stays at the cards, and it keeps `congress` when the address has one.
 
 | Key | Counts a bill on | Its line |
 | --- | --- | --- |
@@ -28,6 +28,17 @@ The page makes one call, `homePage(db, { congress, now, named })` in `src/querie
 | `failed` | The day of a failed vote | The chamber that voted |
 
 `moved` goes by the stored actions and not by `latest_action_date`, which holds only the newest one. By that column, a bill with an action in each of the two windows would count in the current one alone, so the 30 days before would nearly always look quieter than they were. A bill counts once in the total and once on each day it had an action. A bill that both chambers passed in the window is in both lines and counts once in the total. The days of `moved`, `passed`, and `failed` can therefore add up to more than the total. A reserved number has an introduction date although nothing was introduced, so `introduced` leaves it out until it has an action. The last three go by the [milestone dates](data-model.md#milestone-dates). A bill passed twice by a chamber is counted on the later date only, because its row has room for one, and so is one that failed twice. The count for the 30 days before can lose a bill that way.
+
+**The cards on votes.** Both count the votes that the list of votes has for the same days and Congresses, and both link to that list.
+
+- `votes` counts every roll-call vote on the day it was held. Attendance calls and elections are among them, because the list has them.
+- `voting` is a share: the positions that are yes, no, or present, out of all positions in the record. Attendance calls and elections are not in it. It is worked out from sums over all the days and both chambers, and is not the mean of the daily shares, which would give a day with one vote as much weight as a day with fourteen. The House therefore weighs about four times as much as the Senate for each vote. It is a whole percentage with a half rounded up, worked out in whole numbers.
+
+Both cards come from one query, `voteDays`, which reads the four totals on the row of each vote and not the positions. The totals are counted from the positions when a vote is stored, and on 2026-12-31 they agreed for all 1,744 votes but the election, which the share leaves out.
+
+Without a vote to count, `voting` has no share (null), and the card says "No votes". A 0% would say that nobody voted. A day without such a vote reads "no votes" in the table for the same reason, also when an attendance call was held on it.
+
+The notes about loading do not show for these two, because they are about bills. If the House's or the Senate's half of the last run stopped, a note says that the votes of that chamber may be behind. If it only could not load some votes, the note says how many.
 
 **The number in the heading** is in the ink, and only "became law" has it in green. The mockup has every one in green, but green means a law on this page, so "2 bills failed a vote" was in the colour of a law.
 
@@ -40,9 +51,11 @@ The page makes one call, `homePage(db, { congress, now, named })` in `src/querie
 
 Another sentence gives the bills with an update waiting, which the four cards count as of the last full load. The bills with the newest actions are the ones likely to be waiting, so the last days of the chart can be too low until the next ingest has loaded them. While many bills are still loading, `introduced` can be higher than `moved`, although every introduction is an action.
 
-**The three cards without data** (roll-call votes, members voting, days in session) need votes, which the site does not have. They have no figure, dash, line, or link, because any of those could be read as data. "Members voting" is the name because Congress records who voted and not who attended.
+**The card without data** (days in session) needs the days on which each chamber met, which the site does not have. It has no figure, dash, line, or link, because any of those could be read as data. "Members voting" is the name because Congress records who voted and not who attended.
 
 **The chart** has a line for the House in the ink and a dashed one for the Senate in `--line2`, a grey. The mockup used amber for the Senate, but amber means "halfway there" on this page. A sentence above the lines says so when the card has no bill on any of the 30 days. The dashes show both lines where they meet, and tell them apart without colour. Positions are percentages, and only the lines are in a drawing that stretches, so the labels stay readable on a phone. The text alternative names the busiest day with both counts. The same numbers are in a table inside a `<details>`, open to every reader.
+
+The chart of `voting` always runs from 0% to 100%, so that a drop from 97% to 93% does not look like a collapse. Its lines have a gap on days without votes, because a line down to zero would show weekends as days on which nobody voted, and one drawn across them would show votes that were not held. A day with no votes on either side of it is a dot, filled for the House and hollow for the Senate, because a line through one point is invisible. The text alternative gives the number of days with votes and the lowest and highest share for each chamber, since a busiest day means nothing there.
 
 ## The start and end of a Congress
 
@@ -52,9 +65,9 @@ The cards, their lines, the chart, and the loading notes count by date, across a
 
 The rule has a known limit. An action can be dated after its Congress ended, such as the signing on January 8, 2027 of a bill of the 119th. It stops being counted in "the 30 days before" on March 4, when the 119th leaves the counted set, although January 8 is still one of those days.
 
-**While two are counted**, a sentence under the heading names both. It does not say that the 30 days span both, because from February 2 only the 30 days before reach back to the old one. Under the chart is one link for each Congress, oldest first, with the number of bills in its list. `byCongress` on each card holds those numbers, and they add up to the card's total. A Congress without a bill in the window has its link too, such as "List 0 bills from the 120th Congress", so that the links always show everything the card counted. The switch marks neither Congress, because the page is not that of one. Before the new Congress has a stored bill, the cards still show those of the old one, while the Congress column says that the site has none from the new one.
+**While two are counted**, a sentence under the heading names both. It does not say that the 30 days span both, because from February 2 only the 30 days before reach back to the old one. Under the chart is one link for each Congress, oldest first, with the number of bills in its list. `byCongress` on each card holds those numbers, and they add up to the card's total. The links of `voting` have no number and say "List all roll-call votes", also with one Congress, because the list includes the attendance calls and elections that the share leaves out. A Congress without a bill in the window has its link too, such as "List 0 bills from the 120th Congress", so that the links always show everything the card counted. The switch marks neither Congress, because the page is not that of one. Before the new Congress has a stored bill, the cards still show those of the old one, while the Congress column says that the site has none from the new one.
 
-**A Congress in the address** is counted alone, for instance after a click on the switch. The page treats any `congress` parameter as a choice, also one with a value it does not know, which shows the newest Congress. The label then names the Congress, and a note says when it began, or when it ended if it is the old one. The note on the beginning stays until day 59, because the line under each count compares with 30 days that reach back to before it began, and it says on how many of them the Congress existed. When none of the counted Congresses has a stored bill, one sentence stands in place of the cards. The trackers of a Congress without a bill are left out too, because a zero would look like a record of nothing.
+**A Congress in the address** is counted alone, for instance after a click on the switch. The page treats any `congress` parameter as a choice, also one with a value it does not know, which shows the newest Congress. The label then names the Congress, and a note says when it began, or when it ended if it is the old one. The note on the beginning stays until day 59, because the line under each count compares with 30 days that reach back to before it began, and it says on how many of them the Congress existed. When none of the counted Congresses has a stored bill, or a vote on the 60 days, one sentence stands in place of the cards. The trackers of a Congress without a bill are left out too, because a zero would look like a record of nothing.
 
 **Alternatives we rejected.** A bills list across Congresses would need only one link for each card, but bill numbers repeat between Congresses, so every row and filter would have to name one. Keeping the old Congress as the default for another 30 days would make the home page disagree with every other page about which Congress is current.
 

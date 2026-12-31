@@ -3,9 +3,11 @@
 type Props = {
   /** Whether the bill was ever loaded in full. */
   loaded?: boolean;
+  /** Whether the page shows roll-call votes, which are loaded on their own. */
+  votes?: boolean;
 };
 
-const { loaded = false } = Astro.props;
+const { loaded = false, votes = false } = Astro.props;
 ---
 
 {
@@ -13,7 +15,7 @@ const { loaded = false } = Astro.props;
     // "May be newer", because Congress.gov also marks bills as updated when nothing changed.
     <p>
       An update to this bill from Congress.gov is waiting to be loaded. Everything on this page
-      except the title and the latest action, including the stage and the history, is from the
+      except {votes ? "the title, the latest action, and the roll-call votes" : "the title and the latest action"}, including the stage and the history, is from the
       last full load of the bill, and the latest action may be newer.
     </p>
   ) : (

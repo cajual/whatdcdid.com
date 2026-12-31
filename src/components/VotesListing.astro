@@ -1,0 +1,271 @@
+---
+import { chambers, voteKinds, voteOutcomes } from "../db/schema";
+import { chamberNames, formatCount, ordinal } from "../lib/format";
+import { votesPath } from "../lib/site";
+import {
+  limitsOf,
+  outcomeLabels,
+  titlesNote,
+  voteKindLabels,
+} from "../lib/votes";
+import type { VoteFilters, VotesListPage } from "../queries/votes";
+import Pagination from "./Pagination.astro";
+import VoteRows from "./VoteRows.astro";
+
+// Everything on the list of votes under its heading. The page only runs the queries.
+
+type Props = Pick<
+  VotesListPage,
+  "votes" | "kindCounts" | "hasVotes" | "memberName"
+> & { list: VoteFilters };
+
+const { list, votes, kindCounts, hasVotes, memberName } = Astro.props;
+const { congress, chamber, kind, outcome } = list;
+
+const listPath = (changes: Partial<VoteFilters> & { page?: number }) =>
+  votesPath({ ...list, ...changes });
+
+const countOf = (option: string) =>
+  kindCounts.find((counted) => counted.kind === option)?.count ?? 0;
+const allKinds = kindCounts.reduce((sum, { count }) => sum + count, 0);
+// One linear scale from zero, on which the largest count fills the width, as in the stage chart.
+const largest = Math.max(1, ...kindCounts.map(({ count }) => count));
+
+const kinds = [
+  { label: "All kinds", value: undefined, count: allKinds },
+  ...voteKinds.map((value) => ({
+    label: voteKindLabels[value],
+    value,
+    count: countOf(value),
+  })),
+];
+
+const choices = [
+  {
+    name: "Chamber",
+    options: [
+      {
+        label: "All",
+        href: listPath({ chamber: undefined }),
+        current: !chamber,
+      },
+      ...chambers.map((option) => ({
+        label: chamberNames[option],
+        href: listPath({ chamber: option }),
+        current: option === chamber,
+      })),
+    ],
+  },
+  {
+    name: "Outcome",
+    options: [
+      {
+        label: "All",
+        href: listPath({ outcome: undefined }),
+        current: !outcome,
+      },
+      ...voteOutcomes.map((option) => ({
+        label: outcomeLabels[option],
+        href: listPath({ outcome: option }),
+        current: option === outcome,
+      })),
+    ],
+  },
+];
+
+const note = [
+  votes.total > 1 && "The newest vote comes first.",
+  titlesNote(votes.items),
+]
+  .filter(Boolean)
+  .join(" ");
+const congressName = `the ${ordinal(congress)} Congress`;
+---
+
+{
+  hasVotes ? (
+    <>
+      <div class="card filters">
+        <div class="choices">
+          <p class="matching">
+            <span class="number">{formatCount(votes.total)}</span>{" "}
+            {votes.total === 1 ? "vote" : "votes"}
+          </p>
+          {choices.map(({ name, options }) => (
+            <nav aria-label={name}>
+              <span class="name" aria-hidden="true">{name}</span>
+              <ul role="list">
+                {options.map(({ label, href, current }) => (
+                  <li>
+                    <a class="button" href={href} aria-current={current ? "true" : undefined}>{label}</a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ))}
+        </div>
+        <nav aria-label="Kind of vote">
+          <span class="name" aria-hidden="true">Kind of vote</span>
+          <ul class="kinds" role="list">
+            {kinds.map(({ label, value, count }) => (
+              <li>
+                <a href={listPath({ kind: value })} aria-current={value === kind ? "true" : undefined}>
+                  <span class="label">{label}</span>{" "}
+                  <span class="count">{formatCount(count)}</span>
+                  <svg aria-hidden="true">
+                    {value && count > 0 && (
+                      <>
+                        <rect width="2" height="100%" />
+                        <rect width={`${(100 * count) / largest}%`} height="100%" />
+                      </>
+                    )}
+                  </svg>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </div>
+
+      <section id="list">
+        <h2>Votes</h2>
+        {limitsOf(list, memberName).map(({ sentence, without }) => (
+          <p class="note">
+            {sentence} <a href={listPath(without)}>Remove this limit</a>
+          </p>
+        ))}
+        {votes.total === 0 && (
+          <p>This site has no votes in {congressName} that match these filters.</p>
+        )}
+        {votes.total > 0 && votes.items.length === 0 && (
+          <p>
+            This list has no page {formatCount(votes.page)}. Its last page is page {formatCount(votes.pages)}.{" "}
+            <a href={`${listPath({})}#list`}>Go to page 1</a>
+          </p>
+        )}
+        {votes.items.length > 0 && (
+          <>
+            {note && <p class="note">{note}</p>}
+            <VoteRows votes={votes.items} label="Votes" />
+            <Pagination page={votes.page} pages={votes.pages} hrefOf={(page) => `${listPath({ page })}#list`} />
+          </>
+        )}
+      </section>
+    </>
+  ) : (
+    <p>This site has no roll-call votes from {congressName} yet.</p>
+  )
+}
+
+<style>
+  .filters {
+    display: grid;
+    gap: var(--space-4) 3rem;
+  }
+
+  .choices {
+    display: grid;
+    gap: var(--space-3);
+    align-content: start;
+  }
+
+  .matching {
+    margin: 0;
+    font: 700 1.45rem / 1 var(--head);
+  }
+
+  .number {
+    font-size: 2.6rem;
+  }
+
+  .name {
+    display: block;
+    margin-bottom: var(--space-1);
+    font: 600 0.85rem / 1.5 var(--head);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .note {
+    color: var(--muted);
+    font: var(--text-sm) / 1.5 var(--sans);
+  }
+
+  .kinds {
+    display: grid;
+    gap: 0 2rem;
+    font: var(--text-sm) / 1.4 var(--sans);
+  }
+
+  .kinds a {
+    display: grid;
+    grid-template-columns: 8rem minmax(0, 1fr) 3rem;
+    gap: var(--space-3);
+    align-items: center;
+    padding-block: var(--space-2);
+    text-decoration: none;
+  }
+
+  .kinds [aria-current] {
+    font-weight: 700;
+  }
+
+  .label {
+    text-decoration-line: underline;
+    text-decoration-color: var(--brand);
+    text-underline-offset: 0.2em;
+  }
+
+  .kinds a:hover .label {
+    text-decoration-thickness: 2px;
+  }
+
+  .count {
+    order: 1;
+    font: 700 1.1rem / 1 var(--head);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  /* The line on the left is zero, where every bar starts. */
+  svg {
+    display: block;
+    width: 100%;
+    height: 0.8rem;
+    border-left: 1px solid var(--ink);
+    fill: var(--muted);
+    /* Keeps the bar when a forced-colours mode replaces the colours. */
+    forced-color-adjust: none;
+  }
+
+  li:first-child > a > svg {
+    visibility: hidden;
+  }
+
+  .kinds a:hover svg,
+  .kinds [aria-current] svg {
+    fill: var(--ink);
+  }
+
+  @media (min-width: 62rem) {
+    .filters {
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    /* Read down the first column, then the second. */
+    .kinds {
+      grid-template-rows: repeat(5, auto);
+      grid-auto-columns: minmax(0, 1fr);
+      grid-auto-flow: column;
+    }
+  }
+</style>

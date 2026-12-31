@@ -18,6 +18,7 @@ import {
   billSummariesPage,
   memberDetail,
 } from "../src/congress/schemas";
+import type { StoredVote } from "../src/congress/votes";
 import type { Db } from "../src/db/client";
 import {
   billActions,
@@ -28,7 +29,9 @@ import {
   memberParties,
   members,
   memberTerms,
+  votes,
 } from "../src/db/schema";
+import { storeVote } from "../src/ingest/sources/votes";
 import {
   dataUpdatedAt,
   e2eNow,
@@ -64,6 +67,7 @@ import {
   windowBills,
 } from "./fixtures";
 import { requireE2eDatabase } from "./guard";
+import { seedVotes } from "./votes-fixtures";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
@@ -158,32 +162,41 @@ const hern = memberDetail.parse(recorded("member.H001082.json"));
 
 /**
  * Empties the data tables and loads the fixed set of rows the browser tests read, with `more`
- * bills if given. Refuses a database that is not the browser tests' own.
+ * bills and votes if given, and why the House's half of the last run of `votes` stopped. Refuses a database that is not the browser tests' own.
  */
 export async function seedDatabase(
   db: Db,
-  more: FetchedBill[] = [],
+  more: {
+    bills: FetchedBill[];
+    votes: StoredVote[];
+    stoppedBy: string | null;
+  } = { bills: [], votes: [], stoppedBy: null },
 ): Promise<void> {
   await db.transaction(async (tx) => {
     await requireE2eDatabase(tx);
     // `cascade` also empties the tables that refer to these.
     await tx.execute(
-      sql`truncate ${ingestRuns}, ${bills}, ${members} restart identity cascade`,
+      sql`truncate ${ingestRuns}, ${bills}, ${members}, ${votes} restart identity cascade`,
     );
     // Members first, because bills refer to them.
     for (const member of seedMembers) await insertSeedMember(tx, member);
     await insertHern(tx);
     for (const member of madeUpMembers) await insertMember(tx, member);
-    for (const bill of [...fetchedBills, ...more]) {
+    for (const bill of [...fetchedBills, ...more.bills]) {
       await insertFetchedBill(tx, bill);
     }
     await insertListedBills(tx, listedBills);
+    for (const vote of [...seedVotes, ...more.votes]) await storeVote(tx, vote);
     await tx.insert(ingestRuns).values(
-      ["heartbeat", "members", "bills"].map((source) => ({
+      ["heartbeat", "members", "bills", "votes"].map((source) => ({
         source,
         status: "succeeded" as const,
         startedAt: dataUpdatedAt,
         finishedAt: dataUpdatedAt,
+        summary:
+          source === "votes"
+            ? { stoppedBy: more.stoppedBy, senateStoppedBy: null }
+            : {},
       })),
     );
   });

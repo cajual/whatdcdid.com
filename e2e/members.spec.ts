@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { storeThemeChoice } from "./pages";
+import { sidewaysScroll, storeThemeChoice } from "./pages";
 
 // The seed has 14 members with a term in the 119th Congress: 11 Representatives who serve
 // now, one who left (Test Former), Kevin Hern, who moved to the Senate, and Test Senator. A
@@ -326,6 +326,52 @@ test("a cosponsor who withdrew is not counted", async ({ page }) => {
   );
 });
 
+for (const width of [1280, 390]) {
+  test(`at ${width} pixels a member's page shows how they voted, and leads to the rest`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/members/A000371");
+    const votes = section(page, "Votes");
+    await expect(votes.locator("dl")).toHaveText(
+      /^\s*Roll-call votes that list this member\s+5\s+Voted\s+4\s+Did not vote\s+1\s*$/,
+    );
+    const rows = votes.getByRole("listitem");
+    await expect(rows).toHaveText([
+      /^\s*December 10, 2026\s+House\s+The House passed H\.R\. 90103\s.*\sDid not vote\s*$/s,
+      /On Agreeing to the Amendment\s.*\sVoted yes\s*$/s,
+      /On Motion to Suspend the Rules and Pass\s.*\sVoted no\s*$/s,
+      /Election of the Speaker\s+Voted for Jeffries\s*$/,
+      /Call of the House\s+Voted present\s*$/,
+    ]);
+    expect(await sidewaysScroll(page)).toBe(0);
+    // Every vote here was in the House.
+    await expect(page.getByRole("contentinfo")).not.toContainText("Senate");
+
+    await votes
+      .getByRole("link", { name: "All of Pete Aguilar's votes" })
+      .click();
+    await expect(page).toHaveURL("/votes?congress=119&member=A000371");
+    const listed = page
+      .getByRole("list", { name: "Votes" })
+      .getByRole("listitem");
+    await expect(listed).toHaveCount(5);
+    await expect(listed.first()).toContainText("Did not vote");
+    await expect(listed.nth(1)).toContainText("Voted yes");
+    expect(await sidewaysScroll(page)).toBe(0);
+  });
+}
+
+test("a senator's page names the Senate as a source", async ({ page }) => {
+  await page.goto("/members/H001082");
+  await expect(section(page, "Votes").locator("dl")).toHaveText(
+    /list this member\s+4\s+Voted\s+4\s+Did not vote\s+0\s*$/,
+  );
+  await expect(page.getByRole("contentinfo")).toContainText(
+    "Sources: Congress.gov, Senate.gov",
+  );
+});
+
 test("a member who changed chambers has both terms", async ({ page }) => {
   await page.goto("/members/H001082");
   await expect(page.locator(".office")).toHaveText(
@@ -381,9 +427,16 @@ test("a member who was only listed is shown by name alone", async ({
   );
   await expect(main.getByRole("heading", { level: 2 })).toHaveText([
     "Bills and resolutions",
+    "Votes",
     "Sponsored bills and resolutions",
     "Sources",
   ]);
+  await expect(section(page, "Votes")).toContainText(
+    "This site has no roll-call votes recorded for Listed, Test in the 119th Congress.",
+  );
+  await expect(page.getByRole("contentinfo")).toContainText(
+    "Source: Congress.gov",
+  );
 });
 
 test("the bills a member sponsored are paged, and a stage that may be behind says so", async ({

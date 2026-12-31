@@ -7,7 +7,7 @@ import { inSnapshot } from "./snapshot";
 
 // What the queries that list bills share. The rules are in docs/wiki/queries.md.
 
-const PAGE_SIZE = 50;
+export const PAGE_SIZE = 50;
 
 export interface BillRow {
   congress: number;
@@ -68,8 +68,8 @@ export function withDisplayStage<
   return { ...rest, displayStage: displayStage(row), pending: needsDetail };
 }
 
-/** The page for a request that no bill can match. */
-export function emptyPage(requestedPage: number): Page<BillRow> {
+/** The page for a request that nothing can match. */
+export function emptyPage(requestedPage: number): Page<never> {
   return { items: [], total: 0, page: clampPage(requestedPage), pages: 0 };
 }
 

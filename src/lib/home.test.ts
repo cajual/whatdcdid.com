@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  cardFigure,
   cardListPath,
   cardLists,
   chartDescription,
@@ -8,6 +9,7 @@ import {
   homeWindow,
   milestoneSentences,
   parseShow,
+  shareOf,
   showPath,
   spanSentence,
   trackers,
@@ -19,14 +21,19 @@ const inThe119th = new Date("2026-12-15T12:00:00Z");
 const inThe120th = new Date("2027-01-10T12:00:00Z");
 const window = { from: "2026-11-16", to: "2026-12-15" };
 
-test.each(["moved", "introduced", "passed", "law", "failed"])(
-  "?show=%s shows that card",
-  (key) => {
-    expect(parseShow(key)).toBe(key);
-  },
-);
+test.each([
+  "moved",
+  "introduced",
+  "passed",
+  "law",
+  "failed",
+  "votes",
+  "voting",
+])("?show=%s shows that card", (key) => {
+  expect(parseShow(key)).toBe(key);
+});
 
-test.each([undefined, "", "nonsense", "LAW", "votes", "constructor"])(
+test.each([undefined, "", "nonsense", "LAW", "vote", "constructor"])(
   "?show=%s shows the first card",
   (value) => {
     expect(parseShow(value)).toBe("moved");
@@ -38,16 +45,45 @@ test("a card's link names the Congress only when the page's address did", () => 
   expect(showPath("law", 119)).toBe("/?show=law&congress=119#activity");
 });
 
+test("only the share of votes cast has a percent sign, and none is not 0%", () => {
+  expect(cardFigure("votes", 1198)).toBe("1,198");
+  expect(cardFigure("voting", 95)).toBe("95%");
+  expect(cardFigure("voting", 0)).toBe("0%");
+  expect(cardFigure("voting", null)).toBe("No votes");
+});
+
+test.each([
+  [48, 50, 96],
+  // Half rounds up, also where the quotient has no exact binary form.
+  [1, 200, 1],
+  [201, 40000, 1],
+  [199, 40000, 0],
+  [29, 200, 15],
+  [0, 4, 0],
+  [0, 0, null],
+])("%i of %i is the share %s", (cast, possible, share) => {
+  expect(shareOf({ cast, possible })).toBe(share);
+});
+
 test("a card's list has the card's dates", () => {
   expect(cardListPath(119, "law", window)).toBe(
     "/bills?congress=119&event=law&from=2026-11-16&to=2026-12-15#list",
   );
+  for (const key of ["votes", "voting"] as const) {
+    expect(cardListPath(119, key, window)).toBe(
+      "/votes?congress=119&from=2026-11-16&to=2026-12-15#list",
+    );
+  }
 });
 
 test("the heading has the number of its count", () => {
   expect(headline("moved", 1198)).toBe("bills moved");
   expect(headline("passed", 1)).toBe("bill passed a chamber");
   expect(headline("law", 0)).toBe("bills became law");
+  expect(headline("votes", 108)).toBe("roll-call votes");
+  expect(headline("votes", 1)).toBe("roll-call vote");
+  expect(headline("voting", 95)).toBe("of possible votes cast");
+  expect(headline("voting", null)).toBe("in these 30 days");
 });
 
 test("the label names the Congress once there are two to choose from", () => {
@@ -83,7 +119,7 @@ test.each([
 test("the sentence on two Congresses names both and the day one followed the other", () => {
   expect(spanSentence([119])).toBeNull();
   expect(spanSentence([119, 120])).toBe(
-    "The cards count bills from two Congresses: the 119th ended and the 120th began on January 3, 2027.",
+    "The cards count bills and votes from two Congresses: the 119th ended and the 120th began on January 3, 2027.",
   );
 });
 
@@ -110,6 +146,43 @@ describe("the lists of a card", () => {
       { text: "List 1 bill from the 120th Congress", href: href(120) },
     ]);
   });
+
+  // The share leaves out some of the votes in its list, so its link does not say "this chart".
+  test.each([
+    [
+      "votes",
+      ["List the votes in this chart"],
+      [
+        "List 61 votes from the 119th Congress",
+        "List 1 vote from the 120th Congress",
+      ],
+    ],
+    [
+      "voting",
+      ["List all roll-call votes in these days"],
+      [
+        "List all roll-call votes from the 119th Congress in these days",
+        "List all roll-call votes from the 120th Congress in these days",
+      ],
+    ],
+  ] as const)(
+    "the card %s says which votes its links open",
+    (key, ofOne, ofTwo) => {
+      const textsOf = (...totals: [number, number][]) =>
+        cardLists(
+          {
+            key,
+            byCongress: totals.map(([congress, total]) => ({
+              congress,
+              total,
+            })),
+          },
+          window,
+        ).map(({ text }) => text);
+      expect(textsOf([119, 61])).toEqual(ofOne);
+      expect(textsOf([119, 61], [120, 1])).toEqual(ofTwo);
+    },
+  );
 
   test("of two Congresses, one without a bill has its link too", () => {
     expect(listsOf([119, 48], [120, 0])).toEqual([
@@ -175,6 +248,28 @@ test("a window with nothing in it is described as zero", () => {
   expect(chartDescription({ key: "introduced", days: empty }, window)).toBe(
     `${lines} Both lines are at zero on every day.`,
   );
+});
+
+test("the description of the share gives each chamber's days and range, and no zero", () => {
+  const share = (
+    ...values: [number | null, number | null][]
+  ): { date: string; house: number | null; senate: number | null }[] =>
+    values.map(([house, senate], index) => ({
+      date: `2026-12-0${index + 1}`,
+      house,
+      senate,
+    }));
+  const start =
+    "Line chart of “Members voting” by day, from November 16 to December 15, 2026, with one line for “House” and one for “Senate”.";
+  const describe = (...values: Parameters<typeof share>) =>
+    chartDescription({ key: "voting", days: share(...values) }, window);
+  expect(describe([96, 75], [null, null], [77, null], [98, null])).toBe(
+    `${start} The lines have gaps on days without votes. House: 3 days with votes, from 77% to 98%. Senate: 1 day with votes, 75%.`,
+  );
+  expect(describe([97, null], [97, null])).toBe(
+    `${start} The lines have gaps on days without votes. House: 2 days with votes, 97% on each. Senate: no votes.`,
+  );
+  expect(describe([null, null])).toBe(`${start} There were no votes.`);
 });
 
 const dated = "“Passed a chamber”, “Became law”, and “Failed a vote”";

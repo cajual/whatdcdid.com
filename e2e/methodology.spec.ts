@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { displayStages, stageLabel } from "../src/lib/stages";
+import { castLabels, voteKindLabels } from "../src/lib/votes";
 
 test("the navigation leads to the methodology page", async ({ page }) => {
   await page.goto("/");
@@ -44,6 +45,21 @@ test("it has a section for cosponsors, which says who is not counted", async ({
   await expect(cosponsors).toContainText("withdrew");
 });
 
+test("it has a section for votes, which defines every kind and every cast", async ({
+  page,
+}) => {
+  await page.goto("/methodology");
+  const votes = page.locator("#votes");
+  await expect(votes.getByRole("heading").first()).toHaveText("Votes");
+  for (const label of [
+    ...Object.values(voteKindLabels),
+    ...Object.values(castLabels),
+    "The House's record lists a member only in the votes they took part in or could have",
+  ]) {
+    await expect(votes, label).toContainText(label);
+  }
+});
+
 test("it links to its sources", async ({ page }) => {
   await page.goto("/methodology");
   const sources = page.locator("section").filter({
@@ -56,6 +72,7 @@ test("it links to its sources", async ({ page }) => {
     "https://www.congress.gov/",
     "https://api.congress.gov/",
     "https://bioguide.congress.gov/",
+    "https://www.senate.gov/",
   ]);
 });
 
@@ -69,6 +86,7 @@ test("every link to a part of the page leads to a section", async ({
     "/methodology",
     "/bills/119/hres/9002",
     "/bills/119/hr/139",
+    "/votes",
   ]) {
     await page.goto(path);
     const hrefs = await page
@@ -82,6 +100,7 @@ test("every link to a part of the page leads to a section", async ({
   expect(targets).toContain("#counts");
   expect(targets).toContain("#no-stage");
   expect(targets).toContain("#cosponsors");
+  expect(targets).toContain("#votes");
   await page.goto("/methodology");
   for (const hash of targets) {
     await expect(page.locator(`section${hash}`), hash).toHaveCount(1);

@@ -1,6 +1,11 @@
 ---
-import { formatCount } from "../lib/format";
-import { type CardKey, cardsNotBuilt, cardWords, showPath } from "../lib/home";
+import {
+  type CardKey,
+  cardFigure,
+  cardsNotBuilt,
+  cardWords,
+  showPath,
+} from "../lib/home";
 import type { HomeCard } from "../queries/home";
 import TrendLine from "./TrendLine.astro";
 
@@ -16,13 +21,13 @@ const { cards, selected, congress } = Astro.props;
 
 <ul role="list" aria-label="What to chart">
   {
-    cards.map(({ key, total, previous, days }) => (
+    cards.map(({ key, total, previous, trend }) => (
       <li>
         <a href={showPath(key, congress)} aria-current={key === selected ? "true" : undefined}>
           <span class="label">{cardWords[key].label}</span>{" "}
-          <b>{formatCount(total)}</b>{" "}
-          <TrendLine values={days.map(({ house, senate }) => house + senate)} />
-          <small>{formatCount(previous)} in the 30 days before</small>
+          <b>{cardFigure(key, total)}</b>{" "}
+          <TrendLine values={trend} />
+          <small>{cardFigure(key, previous)} in the 30 days before</small>
         </a>
       </li>
     ))

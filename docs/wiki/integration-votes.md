@@ -1,6 +1,6 @@
 # Roll-call votes
 
-The `votes` source stores roll-call votes with how each member voted. It loads the House's votes from the Congress.gov API, and the Senate's from the Senate's own XML files, because the API has none. No page shows votes yet.
+The `votes` source stores roll-call votes with how each member voted. It loads the House's votes from the Congress.gov API, and the Senate's from the Senate's own XML files, because the API has none. [The votes pages](votes-pages.md) show them.
 
 The two halves of a run share the order of fetching, the handling of failures, and the storing. The sections up to [Fixtures](#fixtures) describe the House's half and what both have in common, and [The Senate's files](#the-senates-files) and the sections after it say what is different for the Senate.
 
@@ -127,7 +127,7 @@ The other fields mirror the House's with `senate` in front: `senateListed`, `sen
 
 ## Known limits
 
-- **A succeeded run does not prove that the Senate's votes are current.** A page that says when they were last updated must read `senateStoppedBy` in the run's summary as well as its status.
+- **A succeeded run does not prove that the votes are current.** A page that says when they were last updated must read the run's summary as well as its status. In the latest succeeded run, the House's half stopped if `stoppedBy` is anything but null (`cap` and `deadline` included), and any number of votes may then be missing. It is incomplete if `stoppedBy` is null but `pending` or `listRejected` is above zero, and those numbers say how many it left out. The same holds for the Senate with `senateStoppedBy`, `senatePending`, and `senateListRejected`. A vote that failed is among the pending ones, so `failed` needs no check of its own. The two are kept apart because one vote can fail in every run, and it must not make all the others look old. [Architecture](architecture.md#how-last-updated-is-computed) says what the page then shows.
 - **A fault in the House half that fails the run loses the Senate votes fetched in it.** Both halves are written in one transaction. The next run fetches those files again, up to 300 of them, and as long as the House's fault lasts, no Senate vote is stored.
 - **A Senate vote stored with a null ID keeps it**, even if the senator's ID becomes known later, until the vote's stamp changes.
 - **The check for files that were cut short uses a deprecated argument.** `fast-xml-parser` 5.12.2 offers it only as the second argument of `XMLParser.parse` or as `XMLValidator`, and marks both as deprecated in favour of the package `fast-xml-validator`. Without the check, the parser accepts such a file. We kept the argument to avoid another dependency, so look at it when you upgrade.

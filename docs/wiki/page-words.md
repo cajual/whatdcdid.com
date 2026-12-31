@@ -1,6 +1,6 @@
 # Words and figures on pages
 
-The text the site writes about a bill or a member comes from pure functions, so a page only lays it out. `src/lib/format.ts` has the names, addresses, dates, titles, and seats. `src/lib/stages.ts` has the stage labels, the steps of the stage tracker, and the one sentence about what happened to a bill.
+The text the site writes about a bill or a member comes from pure functions, so a page only lays it out. `src/lib/format.ts` has the names, addresses, dates, titles, and seats. `src/lib/stages.ts` has the stage labels, the steps of the stage tracker, and the one sentence about what happened to a bill. `src/lib/votes.ts` has the words for votes, which [their own page](votes-pages.md#words) covers.
 
 ## What a page calls a stage
 
@@ -15,6 +15,7 @@ These apply to every label and sentence, on top of the [writing guide](../writin
 - Do not explain a rule in a label or a sentence. That is the job of an explainer, which Ryan has to approve before it is published. "Pocket vetoed" is a term most readers will not know, and it waits for its explainer.
 - A bill "became law". It was not "enacted".
 - Write "the president", in lower case and without a name.
+- A vote on passing a measure is a "vote to pass", and not a "final vote". The chamber can vote on the measure again later.
 - A bill "failed a vote". It was not "voted down" or "voted against", because some votes in the House need two-thirds and can fail with a majority in favour.
 - When the Congress ends first, say so. Do not say the bill was killed or failed. For a joint resolution, the sentence says that the two chambers had not passed the same version. "Without becoming law" would mislead for a constitutional amendment, which never becomes a law, and the sentence does not know the title. Write "without" and not "before", because "ended before it became law" can be read as saying that it became law later.
 - Name a chamber only when the stage or the bill's type settles it. The type says where a bill was introduced, so that sentence names the chamber. The stage `in-committee` does not say whose committee has the bill, so that sentence names none.

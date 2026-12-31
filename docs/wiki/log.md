@@ -397,3 +397,51 @@ Roll-call votes says how the Senate writes a paired vote, that a senator's first
 ## [2026-12-31] fix | Sessions that have not begun
 
 Roll-call votes says what both sources answer for a session that has not begun, from which day a second session is asked for, which answers for a Senate menu skip a session, and when the same answers stop the Senate half.
+
+## [2026-12-31] add | The votes pages
+
+The new page describes the list of votes and the page of one vote. Queries for pages has the order of votes and the measured times. Architecture says how the time in the foot is found when the Senate's half of a run stopped. Page frame has the new width at which the search field joins the links, because "Votes" is now in the navigation. The methodology page has a section on votes, and Conventions says where the votes of the browser tests come from.
+
+## [2026-12-31] update | Votes on the pages of bills and members
+
+The bill page has the section on roll-call votes, and says why the note about a waiting update excepts them. The members pages have the section on a member's votes: which Congress it covers, what "Voted" includes, and why there is no share. The votes pages say how a list limited to a member shows what the member cast. Queries for pages has the order of a bill's votes, the number of queries for both pages, and the measured times.
+
+## [2026-12-31] fix | The words and sources of the votes pages
+
+The votes pages have the new label "Vote to pass", the sentence for a vote on several nominations, and where the text in a row comes from. They no longer say that veto overrides get a heading of the site's own, which was wrong. They also say which Congress a list for a bill shows, and that its foot goes by the chambers the filters allow. Words and figures on pages has the rule against "final vote".
+
+## [2026-12-31] update | Votes on the home page
+
+The home page has what the cards "Roll-call votes" and "Members voting" count, why the share is worked out from sums, and why its line has gaps. Its footer now covers votes too. Queries for pages has the new number of queries and the times before and after, and the methodology page has an entry for each card.
+
+## [2026-12-31] fix | Votes on the pages of bills and members
+
+The bill page says which ten votes it shows when there are more. The members pages have the new label "Roll-call votes that list this member" and why the old one was wrong, the line for Delegates and the Resident Commissioner, and the link to the votes of the Congress before. The votes pages say how a member's cast is worded, which chambers the foot goes by for a member or a kind, and which Congress a list for a bill shows. The methodology page says whom the House's record lists.
+
+## [2026-12-31] fix | The year of a vote, the Congress of a bill's votes, and House votes that may be behind
+
+The votes pages say that the year in a vote's short name is its session's, that a bill always decides the Congress of a list of its votes, and that the switch leaves the bill out, which Page frame says too. Architecture says that either half of a run of `votes` may be behind, and that every reason to stop counts, the cap included. Before, only the Senate's half was read and its cap was not counted. Roll-call votes, the home page, and the methodology page say the same.
+
+## [2026-12-31] fix | Late votes on the pages of bills and members, and the order of names in a vote
+
+The bill page, the members pages, and Architecture say that a chamber whose votes may be behind is named whichever votes are stored, and that a bill without a stored vote then has the section on votes. The votes pages say in which order the names in a vote are and why the House's need sorting, and so does the methodology page. Conventions says that the last run in the second database of the browser tests stopped early.
+
+## [2026-12-31] fix | Votes of two sessions on one day, and pending votes
+
+Queries for pages says that the newer session comes before the higher number on one day. Roll-call votes says exactly what makes a chamber's votes count as behind: a stop, a pending vote, or an entry of the list that could not be read. Before, a run that nothing stopped counted as complete although a vote had failed in it. The sentence in the foot now says "last loaded in full" and not "without a stop", because a run without a stop can leave votes out. Architecture and the methodology page say the same.
+
+## [2026-12-31] fix | One failing vote no longer marks a whole chamber as behind
+
+Architecture and Roll-call votes now tell two cases apart. If a chamber's half of the last run stopped, the pages say that its votes may be behind, as before. If it only could not load some votes, only pages that show votes of that chamber say so, with the number, and their time does not change. The time of a page without votes no longer depends on them. The bill page, the members pages, the home page, and the methodology page say the same.
+
+## [2026-12-31] fix | A stop is dated from the last run without one
+
+Architecture says that the time given after a stop is that of the last run in which that chamber's half did not stop, even if it left a few votes out. The sentence in the foot says "last loaded without a stop" again, because such a run is not always "in full". The methodology page says the same.
+
+## [2026-12-31] fix | The home page before votes are loaded, and the link under "Members voting"
+
+The home page says that its footer leaves votes out until a run of `votes` has succeeded, and why the links under "Members voting" say that they list all roll-call votes. Architecture has the first in its table of sources.
+
+## [2026-12-31] fix | What a votes list is missing, and bills of a Congress that has not begun
+
+The votes pages say that a `bill` of a Congress that has not begun is no limit. Before, the list of the current Congress was empty under a line that named the bill. A Congress without stored votes has a sentence about votes only, because the site can have its bills and members. Architecture says that the pages give both the votes that could not be loaded and the entries that could not be read.
