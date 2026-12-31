@@ -263,6 +263,8 @@ export const voteKinds = [
   "nomination",
   "veto-override",
   "quorum",
+  // Members name a candidate instead of voting yea or nay, as for the Speaker.
+  "election",
   "other",
 ] as const;
 
@@ -272,7 +274,14 @@ export const voteOutcomes = ["passed", "failed"] as const;
 
 export type VoteOutcome = (typeof voteOutcomes)[number];
 
-export const votePositions = ["yea", "nay", "present", "not-voting"] as const;
+// "other" is a cast that is none of the rest, such as the candidate named in an election.
+export const votePositions = [
+  "yea",
+  "nay",
+  "present",
+  "not-voting",
+  "other",
+] as const;
 
 export type VotePosition = (typeof votePositions)[number];
 
@@ -358,9 +367,10 @@ export const voteMemberPositions = pgTable(
       .notNull()
       .references(() => votes.id, { onDelete: "cascade" }),
     position: integer().notNull(),
-    // Null when the source's member could not be matched to a stored one. Nothing is guessed
-    // from a name.
-    bioguideId: text("bioguide_id").references(() => members.bioguideId),
+    // The member's Bioguide ID when the source gives or links one. Nothing is guessed from a
+    // name. Not a foreign key: a vote can name a member who is not stored yet, and a page
+    // links only to one who is.
+    bioguideId: text("bioguide_id"),
     // The name, party letter, and state as the vote's own record gives them.
     name: text().notNull(),
     party: text().notNull(),

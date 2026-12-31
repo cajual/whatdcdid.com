@@ -64,6 +64,13 @@
       "when": 1798739742010,
       "tag": "0008_votes",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798740343547,
+      "tag": "0009_vote_elections",
+      "breakpoints": true
     }
   ]
 }
