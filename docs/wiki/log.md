@@ -71,3 +71,7 @@ Added the rules for a bill's stage to the data model page along with the code th
 ## [2026-12-30] update | Bill stages after review
 
 Tightened the stage rules so that only recorded wording settles a stage, and added rules for actions a chamber took back. Added to the data model page what those do, why a failed bill does not become `died`, and how the rules were checked.
+
+## [2026-12-30] update | Bill stages after the code review
+
+Added to the data model page what a second conference report does, when a House motion to reconsider counts, and the check against the 108th to the 115th Congresses. The design now names the third kind of bill that does not become "died" when its Congress ends: one both chambers passed when the record does not say whether in the same text.

@@ -253,6 +253,23 @@ describe("an action taken back", () => {
     expect(stage("hres", recorded("119.hres.580"))).toBe("agreed-to");
   });
 
+  test("reconsidering some other vote in the House changes nothing", () => {
+    // From H.R. 3161 of the 110th, where the vote was on a motion to recommit.
+    const reconsider = action(
+      "On motion to reconsider the vote Agreed to by the Yeas and Nays: 238 - 12, 55 Present (Roll no. 815).",
+      { actionCode: "H36610" },
+    );
+    expect(stage("s", [reconsider, ...recorded("119.s.982")])).toBe(
+      "in-committee",
+    );
+    const passed = recordedTo("119.hr.1147", "2025-05-19");
+    expect(stage("hr", [reconsider, ...passed])).toBe("passed-house");
+    const failedInSenate = recorded("119.sjres.10");
+    expect(stage("sjres", [reconsider, ...failedInSenate])).toBe(
+      "failed-senate",
+    );
+  });
+
   test.each([
     "Motion by Senator Thune to reconsider the vote by which S.J. Res. 49 failed of passage (Record Vote No. 225) made in Senate.",
     "Motion to table the motion to reconsider the vote by which S.J. Res. 49 failed of passage (Record Vote No. 225) agreed to in Senate by Yea-Nay Vote. 50 - 49. Record Vote Number: 226.",
@@ -343,7 +360,8 @@ describe("whether both chambers passed the same text", () => {
 
   test("is not determined when the record does not say", () => {
     expect(stage("s", housePassage)).toBeNull();
-    // Both chambers passed it, so it may still reach the president and has not died.
+    // The third exception in the design to "died when the Congress ended": both chambers
+    // passed it, so it may still reach the president.
     expect(stage("s", housePassage, { congressEnded: true })).toBeNull();
   });
 
@@ -428,6 +446,58 @@ describe("whether both chambers passed the same text", () => {
     );
   });
 
+  // The Senate wrote "concurred" for accepting the House's version until the 113th Congress.
+  test.each([
+    [
+      "110 S. 2371",
+      "Senate concurred in House amendment by Unanimous Consent.",
+    ],
+    [
+      "110 S. 597",
+      "Senate concurred in House amendments (text and title) by Unanimous Consent.",
+    ],
+    [
+      "111 S. 3397",
+      "Senate concurred in House Amendment to Senate bill by Unanimous Consent.",
+    ],
+    [
+      "113 H.R. 3547",
+      "Senate concurred in the House amendment to the Senate amendment Yea-Nay Vote. 72 - 26. Record Vote Number: 13.",
+    ],
+    [
+      "the review of this rule, joining recorded parts",
+      "Senate concurred in the House amendment to S. 3021 by Yea-Nay Vote. 99 - 0. Record Vote Number: 1.",
+    ],
+  ])("is the same after the Senate concurred, as in %s", (_bill, text) => {
+    const disagreed = recordedTo("119.s.4668", "2026-12-16");
+    expect(stage("s", [action(text), ...disagreed])).toBe("passed-both");
+    const coded = action(`Resolving differences -- Senate actions: ${text}`, {
+      actionCode: "20500",
+    });
+    expect(stage("s", [coded, ...disagreed])).toBe("passed-both");
+  });
+
+  test("is not settled when the Senate accepts a change to the title alone", () => {
+    // From S. 386 of the 111th.
+    const text =
+      "Senate concurred in the House amendment to the title by Unanimous Consent.";
+    const disagreed = recordedTo("119.s.4668", "2026-12-16");
+    expect(stage("s", [action(text), ...disagreed])).toBeNull();
+  });
+
+  test("differs when the Senate disagreed to the House's changes", () => {
+    // From S. 1932 of the 109th and S. 2845 of the 108th.
+    const coded = action(
+      "Resolving differences -- Senate actions: Senate disagreed to the amendment of the House, and requests a conference by Unanimous Consent.",
+      { actionCode: "20500" },
+    );
+    expect(stage("s", [coded, ...housePassage])).toBe("chambers-disagree");
+    const uncoded = action(
+      "Senate disagreed to House amendment, agreed to request for conference, and appointed conferees.",
+    );
+    expect(stage("s", [uncoded, ...housePassage])).toBe("chambers-disagree");
+  });
+
   // Made-up wordings that mention an amendment and an agreement without accepting the
   // other chamber's version in full.
   test.each<[string, string | null]>([
@@ -480,6 +550,60 @@ describe("whether both chambers passed the same text", () => {
     expect(stage("hr", actions.slice(senateAgreed + 1))).toBe(
       "chambers-disagree",
     );
+  });
+
+  describe("when only the House has agreed to a conference report", () => {
+    const actions = recorded("106.hr.2415");
+    const senateAgreed = actions.findIndex(
+      ({ actionCode }) => actionCode === "23000",
+    );
+    const houseAgreed = actions.slice(senateAgreed + 1);
+    const senateAgrees = action(
+      "Senate agreed to conference report by Unanimous Consent.",
+      { type: "ResolvingDifferences" },
+    );
+
+    // Both filings are from H.R. 3010 of the 109th, whose first report the House rejected.
+    test.each([
+      [
+        "20900",
+        "Conference report filed: Conference report H. Rept. 109-337 filed.(text of conference report: CR H11348-11441)",
+      ],
+      [
+        "H25200",
+        "Conference report H. Rept. 109-337 filed. (text of conference report: CR H11348-11441)",
+      ],
+    ])("a second report filed (%s) starts again", (actionCode, text) => {
+      const refiled = [action(text, { actionCode }), ...houseAgreed];
+      expect(stage("hr", [senateAgrees, ...houseAgreed])).toBe("passed-both");
+      expect(stage("hr", [senateAgrees, ...refiled])).toBe("chambers-disagree");
+      const houseAgrees = action(
+        "Conference report agreed to in House: On agreeing to the conference report Agreed to by the Yeas and Nays: 215 - 213 (Roll no. 628).",
+        { actionCode: "21000" },
+      );
+      expect(stage("hr", [senateAgrees, houseAgrees, ...refiled])).toBe(
+        "passed-both",
+      );
+    });
+
+    test("a further change by the Senate starts again", () => {
+      // S. 1932 of the 109th went this way. The wording is from H.R. 6644 of the 119th.
+      const changed = action(
+        "Resolving differences -- Senate actions: Senate concurred in the House amendment to the Senate amendment with an amendment by Yea-Nay Vote. 85 - 5. Record Vote Number: 182.",
+        { actionCode: "20500" },
+      );
+      expect(stage("hr", [senateAgrees, changed, ...houseAgreed])).toBe(
+        "chambers-disagree",
+      );
+    });
+
+    test("an agreement the Senate took back does not count", () => {
+      // From H.R. 889 of the 109th.
+      const undone = action(
+        "Senate vitiated previous adoption of the conference report.",
+      );
+      expect(stage("hr", [undone, senateAgrees, ...houseAgreed])).toBeNull();
+    });
   });
 });
 

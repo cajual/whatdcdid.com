@@ -137,7 +137,8 @@ const billFields = {
   introducedDate: z.iso.date(),
   // A reserved number has null here in the list and no such key in its detail.
   latestAction: z
-    .object({ actionDate: z.iso.date(), text: z.string() })
+    // The text is missing when the latest action is one the API sends without it.
+    .object({ actionDate: z.iso.date(), text: z.string().nullish() })
     .nullish(),
   updateDate: z.string(),
 };

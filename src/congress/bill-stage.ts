@@ -5,7 +5,7 @@ import type { BillStage, BillType } from "../db/schema";
 // the House's and the ones for the president. The Senate's own records have no code.
 //
 // A pattern for a vote, or for a reply to the other chamber, matches only wording seen in
-// recorded actions, nearly all from the 116th to the 119th Congresses. It is anchored so
+// recorded actions, most of them from the 116th to the 119th Congresses. It is anchored so
 // that a mention of an event is not taken for the event. Unfamiliar wording never settles
 // a stage.
 
@@ -38,6 +38,7 @@ type BillEvent =
   | { kind: "passage-undone"; chamber: Chamber }
   | { kind: "failure-undone"; chamber: Chamber }
   | { kind: "versions"; versions: Versions }
+  | { kind: "report-filed" }
   | { kind: "conference-report"; chamber: Chamber }
   | {
       kind: "president";
@@ -86,6 +87,8 @@ const acceptances = [
   /^On motion that the House suspend the rules and recede from the House amendment to the Senate amendment to H\.R\. \d+, and concur in the Senate amendment Agreed to\b/,
   /^Pursuant to the provisions of H\. ?Res\. \d+,? (the )?House agreed to (the )?Senate amendments?( to House amendment)?\.?( ?\(|$)/,
   /^Senate agreed(,( under the order of [\d/]+,)? having achieved 60 votes in the affirmative,)? to (the )?House amendments?( and amendment to the title)?( to (the )?Senate amendment)?( to (H\.R\.|S\.) ?\d+)?(, under the order of [\d/]+,( having achieved 60 votes in the affirmative,?)?)? by\b/i,
+  // Recorded from the 110th to the 113th, such as S. 2371 of the 110th.
+  /^Senate concurred in (the )?House amendments?( \(text and title\))?( to (the )?Senate (bill|amendment)| to (H\.R\.|S\.) ?\d+)?( by)? (Unanimous Consent|Yea-Nay Vote|Voice Vote)\b/i,
 ];
 
 // A chamber changing the other's version again, or refusing it.
@@ -96,6 +99,7 @@ const refusals = [
   /^(Pursuant to the provisions of H\. ?Res\. \d+, the )?House agreed to (the )?Senate amendments? with (an )?amendments?\b/,
   /^On motion that the House disagree to the Senate amendments?, and (request|agree to) a conference Agreed to\b/,
   /^On motion that the House insist upon its amendment, and request a conference Agreed to\b/,
+  /^Senate disagreed to the amendment of the House\b/,
   /^Senate concurred in the House amendment( to (the )?Senate amendment( SA \d+)?)?( to (H\.R\.|S\.) ?\d+)? with an amendment\b/,
 ];
 
@@ -151,10 +155,11 @@ function readCoded(code: string, text: string): BillEvent | null {
         ? { kind: "failed", chamber: "house" }
         : passed("house", text);
     }
-    // The motion does not name its vote, so it matters only while a failed vote stands.
+    // The record does not name the vote being reconsidered, so this counts only while a
+    // failed vote on the bill stands.
     case "H36610":
     case "H38310":
-      return /^On motion to reconsider Agreed to\b/.test(text)
+      return /^On motion to reconsider( the vote)? Agreed to\b/.test(text)
         ? { kind: "failure-undone", chamber: "house" }
         : null;
     // From H.J. Res. 28 of the 116th. "Proceedings on H.R. 397 are considered vacated" is
@@ -169,6 +174,9 @@ function readCoded(code: string, text: string): BillEvent | null {
     case "20500":
     case "H41610":
       return versionsAfterReply(text);
+    case "20900":
+    case "H25200":
+      return { kind: "report-filed" };
     case "21000":
       return { kind: "conference-report", chamber: "house" };
     case "23000":
@@ -211,15 +219,20 @@ function readSenate(text: string): BillEvent | null {
   if (/^Senate vitiated previous passage\b/.test(text)) {
     return { kind: "passage-undone", chamber: "senate" };
   }
-  // From S. 3084 of the 116th, where the action was accepting the House's version.
-  if (/^Senate vitiated previous actions?\b/.test(text)) {
+  // From S. 3084 of the 116th, where the action was accepting the House's version, and
+  // H.R. 889 of the 109th.
+  if (
+    /^Senate vitiated previous (actions?|adoption of the conference report)\b/.test(
+      text,
+    )
+  ) {
     return { kind: "versions", versions: "unknown" };
   }
   if (
     /^Message on House action received in Senate and at desk: House amendments? to Senate bill\b/.test(
       text,
     ) ||
-    /^Senate (insists on its amendment|disagrees to the amendment of the House)\b/.test(
+    /^Senate (insists on its amendment|disagrees to the amendment of the House|disagreed to House amendments?)\b/.test(
       text,
     )
   ) {
@@ -249,7 +262,7 @@ function readSenate(text: string): BillEvent | null {
   ) {
     return passed("senate", text);
   }
-  if (/^Senate (agreed|concurred)\b.*\bHouse amendments?\b/.test(text)) {
+  if (/^Senate (agreed|concurred)\b.*\bHouse amendments?\b/i.test(text)) {
     return versionsAfterReply(text);
   }
   if (/^Senate agreed to conference report\b/.test(text)) {
@@ -349,8 +362,10 @@ export function deriveStage(input: StageInput): BillStage | null {
         break;
       case "failure-undone":
         // The bill is back where it was before the vote, with a new vote to come.
-        if (failedIn === event.chamber) failedIn = null;
-        beforeVote = null;
+        if (failedIn === event.chamber) {
+          failedIn = null;
+          beforeVote = null;
+        }
         break;
       case "passage-undone":
         passedIn.delete(event.chamber);
@@ -358,6 +373,11 @@ export function deriveStage(input: StageInput): BillStage | null {
         break;
       case "versions":
         versions = event.versions;
+        // What one chamber agreed to in a conference report is no longer on offer.
+        conferenceIn.clear();
+        break;
+      case "report-filed":
+        conferenceIn.clear();
         break;
       case "conference-report":
         conferenceIn.add(event.chamber);
