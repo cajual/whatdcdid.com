@@ -1,0 +1,1 @@
+CREATE INDEX "bill_actions_date_bill_idx" ON "bill_actions" USING btree ("action_date","bill_id");
