@@ -8,7 +8,8 @@
 # test databases and browser-test ports of its own. <slot> is a number from 1 to 9 that no
 # other worktree in use has; it names the databases (whatdcdid_w<slot>_test and
 # whatdcdid_w<slot>_e2e_test) and sets the ports (4329 + 10 x slot, and the two above it).
-# The tests create those databases when they first run. The development database is shared.
+# The tests create those databases when they first run. The development database is shared;
+# start and stop it (`pnpm run db:up`, `pnpm run db:down`) only in the main checkout.
 #
 # Remove the worktree with `git worktree remove .claude/worktrees/<name>`.
 set -euo pipefail
