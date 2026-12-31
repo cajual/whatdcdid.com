@@ -21,7 +21,7 @@ The tables that hang off a member or a bill have no rows for it until then.
 
 ## How the ingest decides what to fetch
 
-For a member, `detail_synced_update_date` is the `list_update_date` that was current when the detail was last fetched. The detail is fetched again whenever the two differ. If the detail cannot be fetched, is not valid, or is rejected by Postgres, the member is skipped: the list fields are updated, the detail columns, terms, and parties stay as they were, and the next run tries again.
+For a member, `detail_synced_update_date` is the `list_update_date` that was current when the detail was last fetched. The detail is fetched again whenever the two differ. `memberDetailState` holds that rule for the ingest and for the pages. If the detail cannot be fetched, is not valid, or is rejected by Postgres, the member is skipped: the list fields are updated, the detail columns, terms, and parties stay as they were, and the next run tries again.
 
 `detail_failed_at` is the start time of the latest run in which that happened, and storing a detail sets it back to null. A member that has it is asked for after every member that does not, as [Architecture](architecture.md#limits-on-a-run) explains. The columns from an earlier detail are still there, so a page can show them, but they may be out of date.
 

@@ -151,6 +151,8 @@ for (const [role, bill, name, id] of [
   ["cosponsor", "hr/139", "Darren Soto", "S001200"],
   // Has no party record.
   ["sponsor", "hres/9002", "Test Member", "X009002"],
+  // Has no term, because only the member list is loaded.
+  ["cosponsor", "hres/9005", "Listed, Test", "X009005"],
 ] as const) {
   test(`the ${role} of ${bill} leads to the page of ${name}`, async ({
     page,

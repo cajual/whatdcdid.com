@@ -2,7 +2,7 @@ import { z } from "zod";
 import { congressStartYear, coveredCongresses } from "../congress/congresses";
 import { type Chamber, chambers } from "../db/schema";
 import type { LoadCounts } from "../queries/bills";
-import type { MemberRow } from "../queries/members";
+import type { MemberRow, MembersLeftOut } from "../queries/members";
 import {
   chamberNames,
   formatCount,
@@ -57,14 +57,60 @@ function scope({ congress, chamber, state }: MembersList): string {
 const members = (count: number) =>
   `${formatCount(count)} ${count === 1 ? "member" : "members"}`;
 
-/** What the list counts, such as "2 members of the 119th Congress representing Ohio." */
-export function memberCountSentence(list: MembersList, total: number): string {
-  return `${members(total)}${scope(list)}`;
+/**
+ * What the list counts, such as "2 members of the 119th Congress representing Ohio." When it
+ * is `partial`, because members may be missing from it, it is called what was loaded.
+ */
+export function memberCountSentence(
+  list: MembersList,
+  total: number,
+  partial: boolean,
+): string {
+  const counted = `${members(total)}${scope(list)}`;
+  return partial ? `This site has so far loaded ${counted}` : counted;
 }
 
 /** For a Congress that has members, when none matches the filters. */
-export function noMembersSentence(list: MembersList): string {
-  return `This site has no members${scope(list)}`;
+export function noMembersSentence(list: MembersList, partial: boolean): string {
+  return `This site has ${partial ? "so far loaded " : ""}no members${scope(list)}`;
+}
+
+/**
+ * Which members the party figures or the list may lack. A sentence never says which Congress
+ * or chamber they are in, because nothing stored does.
+ */
+export function membersLeftOutSentences(
+  where: "figures" | "list",
+  congress: number,
+  { notLoaded, updatesWithoutTerm }: MembersLeftOut,
+): string[] {
+  const them = (count: number) =>
+    count === 1 ? "that member out" : "those members out";
+  const sentences = [];
+  if (notLoaded > 0) {
+    const start = `This site has not yet loaded the details of ${members(notLoaded)}`;
+    sentences.push(
+      where === "figures"
+        ? `${start}. The figures leave ${them(notLoaded)}, so they may not show a whole chamber.`
+        : `${start}, so this list leaves ${them(notLoaded)}.`,
+    );
+  }
+  if (updatesWithoutTerm > 0) {
+    const one = updatesWithoutTerm === 1;
+    sentences.push(
+      `${members(updatesWithoutTerm)} ${one ? "has" : "have"} an update waiting and no term in the ${ordinal(congress)} Congress on record here. ${where === "figures" ? "The figures leave" : "This list leaves"} ${them(updatesWithoutTerm)}, although ${one ? "the update may add a term" : "the updates may add terms"}.`,
+    );
+  }
+  return sentences;
+}
+
+/** How many of the members shown may be out of date, or null when none is. */
+export function memberUpdatesSentence(
+  how: "counted" | "listed",
+  count: number,
+): string | null {
+  if (count === 0) return null;
+  return `The details of ${members(count)} ${how} here are from ${count === 1 ? "the last full load, because an update is" : "their last full load, because updates are"} waiting.`;
 }
 
 /** Explains the mark on the rows of members who left the seat shown, or null without any. */
@@ -78,21 +124,31 @@ export function noLongerServingSentence(count: number): string | null {
 /**
  * The members of a chamber by party, with what the count covers. In a Congress that has not
  * ended it counts those who serve now. `serving` says nothing about one that has ended, so
- * the count is then of everyone who served.
+ * the count is then of everyone who served. When it is `partial`, because members may be missing
+ * from it, nothing here calls it the whole chamber.
  */
 export function chamberFigure(
   chamber: Chamber,
   congress: number,
   rows: Pick<MemberRow, "title" | "party" | "serving">[],
   ended: boolean,
+  partial: boolean,
 ) {
   const name = chamberNames[chamber];
   const counted = ended ? rows : rows.filter(({ serving }) => serving === true);
   const parties = Map.groupBy(counted, ({ party }) => party?.name ?? null);
+  const during = `served in the ${name} during the ${ordinal(congress)} Congress`;
+  const seats = `can be more people than the ${name} has seats.`;
+  const now = `the ${name} now, according to Congress.gov.`;
+  const loaded = "Members this site has loaded who";
   const notes = [
     ended
-      ? `Everyone who served in the ${name} during the ${ordinal(congress)} Congress, which can be more people than the ${name} has seats.`
-      : `People serving in the ${name} now, according to Congress.gov.`,
+      ? partial
+        ? `${loaded} ${during}. That ${seats}`
+        : `Everyone who ${during}, which ${seats}`
+      : partial
+        ? `${loaded} serve in ${now}`
+        : `People serving in ${now}`,
   ];
   const others = Map.groupBy(
     counted.flatMap(({ title }) =>
@@ -121,7 +177,7 @@ export function chamberFigure(
   }
   return {
     total: counted.length,
-    count: members(counted.length),
+    count: `${members(counted.length)}${partial ? " loaded so far" : ""}`,
     parties: [...parties].map(([party, { length }]) => ({
       party,
       count: length,
@@ -129,7 +185,7 @@ export function chamberFigure(
     notes,
     /** What to show when nobody is counted. */
     empty: ended
-      ? `This site has no record of anyone who served in the ${name} during the ${ordinal(congress)} Congress.`
+      ? `This site has no record of anyone who ${during}.`
       : `This site has no record of anyone serving in the ${name} now.`,
   };
 }

@@ -20,7 +20,7 @@ For two terms that start in the same year, the one with the later end year is th
 
 A member without a term in a Congress is left out of its list, because nothing else says which Congress they served in. If a member has no stored term at all, `getMember` still returns them, with no title or seat and with the newest party in their history.
 
-`serving` in `listMembers` is true when Congress.gov lists the person as a member now and the seat shown is from their last term in the Congress asked for. It is null for a current member whose last term is unknown, and a page must not mark that member as "No longer serving". It says nothing about a Congress that has ended, so a page must check `congressEnded` before using it.
+`serving` in `listMembers` is true when Congress.gov lists the person as a member now and the seat shown is from their last term in the Congress asked for. It is null for a current member whose last term is unknown and when nothing stored says whether the person is a member now, and a page must not mark that member as "No longer serving". It says nothing about a Congress that has ended, so a page must check `congressEnded` before using it.
 
 ## One snapshot for each call
 

@@ -170,11 +170,14 @@ export type MadeUpMember = {
   >;
   terms: Omit<typeof memberTerms.$inferInsert, "bioguideId" | "position">[];
   parties: Omit<typeof memberParties.$inferInsert, "bioguideId" | "position">[];
+  /** Whether the member list has shown a change since the detail was loaded. */
+  updateWaiting?: boolean;
 };
 
 /** Members who do not exist, for what the members' pages show and no recorded one has. */
 export const madeUpMembers: MadeUpMember[] = [
-  // A Senator with two entries in the party history, in the order the API gives some.
+  // A Senator with two entries in the party history, in the order the API gives some, and an
+  // update waiting.
   {
     member: {
       bioguideId: "X009003",
@@ -205,6 +208,7 @@ export const madeUpMembers: MadeUpMember[] = [
         startYear: 2021,
       },
     ],
+    updateWaiting: true,
   },
   // Left the House during the Congress.
   {
@@ -547,9 +551,19 @@ export const hres9005Detail: BillDetail = {
   sourceUrl:
     "https://www.congress.gov/bill/119th-congress/house-resolution/9005",
   actionCount: 1,
-  cosponsorCount: 0,
+  cosponsorCount: 1,
   summaryCount: 1,
 };
+
+/** Its one cosponsor was only listed, so nothing but the name is known. */
+export const hres9005Cosponsors: BillCosponsorItem[] = [
+  {
+    bioguideId: "X009005",
+    sponsorshipDate: "2025-03-14",
+    isOriginalCosponsor: true,
+    withdrawnDate: null,
+  },
+];
 
 export const hres9005Actions: BillActionItem[] = [
   {

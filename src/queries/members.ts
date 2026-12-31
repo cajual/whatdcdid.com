@@ -8,6 +8,10 @@ import {
   inArray,
   isNull,
 } from "drizzle-orm";
+import {
+  type MemberDetailState,
+  memberDetailState,
+} from "../congress/member-detail";
 import type { Db } from "../db/client";
 import {
   billCosponsors,
@@ -49,31 +53,21 @@ export type MemberRow = MemberAsOf & {
   /**
    * Whether they still hold the seat shown: they are a member now, and it is from their
    * last term in the Congress. It says nothing about a Congress that has ended. Null when
-   * the record does not say which of their terms is the last.
+   * the record does not say whether they are a member now, or which term is the last.
    */
   serving: boolean | null;
+  /** The list has shown a change since the detail was loaded. */
+  updateWaiting: boolean;
 };
 
-/** A chamber or a state that does not exist matches nobody. The page drops such a filter. */
-export async function listMembers(
-  db: Db,
-  {
-    congress,
-    chamber,
-    state,
-  }: {
-    congress: number;
-    chamber?: Chamber | undefined;
-    state?: string | undefined;
-  },
-): Promise<MemberRow[]> {
-  if (
-    !isStorable(congress) ||
-    !isFilter(chamber, chambers) ||
-    (state !== undefined && !/^[A-Z]{2}$/.test(state))
-  ) {
-    return [];
-  }
+type ListFilter = {
+  chamber?: Chamber | undefined;
+  state?: string | undefined;
+};
+
+/** The members with a term in a Congress, with all their terms in it. */
+async function readCongress(db: Db, congress: number) {
+  if (!isStorable(congress)) return [];
   const inCongress = eq(memberTerms.congress, congress);
   const [rows, parties] = await inSnapshot(db, (snapshot) =>
     Promise.all([
@@ -104,54 +98,110 @@ export async function listMembers(
     ]),
   );
   const partiesById = Map.groupBy(parties, ({ bioguideId }) => bioguideId);
-
-  // The filters apply here and not in the query, because `serving` needs the last term of
-  // all. A Map keeps the order in which its keys were added.
+  // A Map keeps the order in which its keys were added.
   const rowsById = Map.groupBy(rows, ({ member }) => member.bioguideId);
   return [...rowsById].flatMap(([bioguideId, own]) => {
-    const terms = own.map(({ term }) => term);
+    const member = own[0]?.member;
+    if (!member) return [];
+    return {
+      member,
+      terms: own.map(({ term }) => term),
+      party: partyDuring(partiesById.get(bioguideId) ?? [], congress),
+    };
+  });
+}
+
+/** Filters in memory and not in the query, because `serving` needs the last term of all. */
+function selectMembers(
+  everyone: Awaited<ReturnType<typeof readCongress>>,
+  { chamber, state }: ListFilter,
+): MemberRow[] {
+  if (
+    !isFilter(chamber, chambers) ||
+    (state !== undefined && !/^[A-Z]{2}$/.test(state))
+  ) {
+    return [];
+  }
+  return everyone.flatMap(({ member, terms, party }) => {
     const candidates = chamber
       ? terms.filter((term) => term.chamber === chamber)
       : terms;
+    if (candidates.length === 0) return [];
     const shown = latestTerm(candidates);
-    const member = own[0]?.member;
-    if (!member || candidates.length === 0) return [];
     const places = shown ? [shown] : candidates;
     if (state && !places.some(({ stateCode }) => stateCode === state)) {
       return [];
     }
-
     const last = latestTerm(terms);
-    const party = partyDuring(partiesById.get(bioguideId) ?? [], congress);
+    const { currentMember } = member;
     return {
       ...describeMember(member, shown, party),
-      currentMember: member.currentMember,
-      serving: member.currentMember === true && (last ? shown === last : null),
+      currentMember,
+      serving: currentMember && (last ? shown === last : null),
+      updateWaiting: memberDetailState(member) === "update-waiting",
     };
   });
+}
+
+/** A chamber or a state that does not exist matches nobody. The page drops such a filter. */
+export async function listMembers(
+  db: Db,
+  { congress, ...filter }: { congress: number } & ListFilter,
+): Promise<MemberRow[]> {
+  return selectMembers(await readCongress(db, congress), filter);
+}
+
+/** The members a list of one Congress may lack, because they have no stored term in it. */
+export interface MembersLeftOut {
+  /** Their detail was never loaded, so nothing says which Congress or chamber they are in. */
+  notLoaded: number;
+  /** Their detail was loaded without such a term, and an update that may add one is waiting. */
+  updatesWithoutTerm: number;
 }
 
 /** What the members list shows, in one snapshot, so that its numbers agree with each other. */
 export function membersListPage(
   db: Db,
-  list: Parameters<typeof listMembers>[1],
+  { congress, ...filter }: { congress: number } & ListFilter,
 ): Promise<{
   members: MemberRow[];
   /** Everyone with a term in each chamber, whatever the filters. */
   byChamber: Record<Chamber, MemberRow[]>;
+  loading: MembersLeftOut;
   updated: Date | null;
 }> {
-  const { congress } = list;
   return inSnapshot(db, async (snapshot) => {
-    // A member who served in both chambers is in both of these, and once in a list without
-    // a chamber, so neither can be worked out from the other.
-    const [members, house, senate, updated] = await Promise.all([
-      listMembers(snapshot, list),
-      listMembers(snapshot, { congress, chamber: "house" }),
-      listMembers(snapshot, { congress, chamber: "senate" }),
+    const [everyone, dates, updated] = await Promise.all([
+      readCongress(snapshot, congress),
+      snapshot
+        .select({
+          bioguideId: members.bioguideId,
+          listUpdateDate: members.listUpdateDate,
+          detailSyncedUpdateDate: members.detailSyncedUpdateDate,
+        })
+        .from(members),
       lastUpdated(snapshot, ["members"]),
     ]);
-    return { members, byChamber: { house, senate }, updated };
+    const listed = new Set(everyone.map(({ member }) => member.bioguideId));
+    const leftOut = dates
+      .filter(({ bioguideId }) => !listed.has(bioguideId))
+      .map(memberDetailState);
+    const count = (state: MemberDetailState) =>
+      leftOut.filter((each) => each === state).length;
+    return {
+      members: selectMembers(everyone, filter),
+      // A member who served in both chambers is in both of these, and once in a list
+      // without a chamber, so neither can be worked out from the other.
+      byChamber: {
+        house: selectMembers(everyone, { chamber: "house" }),
+        senate: selectMembers(everyone, { chamber: "senate" }),
+      },
+      loading: {
+        notLoaded: count("not-loaded"),
+        updatesWithoutTerm: count("update-waiting"),
+      },
+      updated,
+    };
   });
 }
 
@@ -159,6 +209,7 @@ export type MemberPage = MemberAsOf & {
   sourceUrl: string;
   /** Null until the detail is fetched. */
   currentMember: boolean | null;
+  detailState: MemberDetailState;
   /** In the Congresses the site covers, oldest first. */
   terms: (Office & {
     congress: number;
@@ -224,6 +275,7 @@ export async function getMember(
     ...describeMember(member, term, party),
     sourceUrl: member.sourceUrl,
     currentMember: member.currentMember,
+    detailState: memberDetailState(member),
     terms: terms.map((term) => ({
       congress: term.congress,
       ...toOffice(term),

@@ -4,7 +4,9 @@ import {
   countsLoadedSentence,
   countsStartSentence,
   memberCountSentence,
+  membersLeftOutSentences,
   membersPath,
+  memberUpdatesSentence,
   noLongerServingSentence,
   noMembersSentence,
   parseMembersParams,
@@ -49,12 +51,16 @@ test.each([
     "15 members of the House in the 119th Congress representing Ohio.",
   ],
 ] as const)("%j with %i members is described", (list, total, expected) => {
-  expect(memberCountSentence(list, total)).toBe(expected);
+  expect(memberCountSentence(list, total, false)).toBe(expected);
 });
 
 test("a filter that matches nobody is named", () => {
-  expect(noMembersSentence({ congress: 119, state: "GU" })).toBe(
+  const list = { congress: 119, state: "GU" };
+  expect(noMembersSentence(list, false)).toBe(
     "This site has no members of the 119th Congress representing Guam.",
+  );
+  expect(noMembersSentence(list, true)).toBe(
+    "This site has so far loaded no members of the 119th Congress representing Guam.",
   );
 });
 
@@ -72,6 +78,82 @@ test.each([
   expect(noLongerServingSentence(count)).toBe(expected);
 });
 
+test("while members may be missing, the total is of those loaded", () => {
+  expect(memberCountSentence({ congress: 119 }, 1, true)).toBe(
+    "This site has so far loaded 1 member of the 119th Congress.",
+  );
+  expect(
+    memberCountSentence({ congress: 119, chamber: "house" }, 12, true),
+  ).toBe(
+    "This site has so far loaded 12 members of the House in the 119th Congress.",
+  );
+});
+
+test.each([
+  [0, 0, [], []],
+  [
+    1,
+    0,
+    [
+      "This site has not yet loaded the details of 1 member. The figures leave that member out, so they may not show a whole chamber.",
+    ],
+    [
+      "This site has not yet loaded the details of 1 member, so this list leaves that member out.",
+    ],
+  ],
+  [
+    1050,
+    0,
+    [
+      "This site has not yet loaded the details of 1,050 members. The figures leave those members out, so they may not show a whole chamber.",
+    ],
+    [
+      "This site has not yet loaded the details of 1,050 members, so this list leaves those members out.",
+    ],
+  ],
+  [
+    0,
+    1,
+    [
+      "1 member has an update waiting and no term in the 120th Congress on record here. The figures leave that member out, although the update may add a term.",
+    ],
+    [
+      "1 member has an update waiting and no term in the 120th Congress on record here. This list leaves that member out, although the update may add a term.",
+    ],
+  ],
+  [
+    0,
+    430,
+    [
+      "430 members have an update waiting and no term in the 120th Congress on record here. The figures leave those members out, although the updates may add terms.",
+    ],
+    [
+      "430 members have an update waiting and no term in the 120th Congress on record here. This list leaves those members out, although the updates may add terms.",
+    ],
+  ],
+])(
+  "%i members not loaded and %i with an update and no term are left out",
+  (notLoaded, updatesWithoutTerm, figures, list) => {
+    const loading = { notLoaded, updatesWithoutTerm };
+    expect(membersLeftOutSentences("figures", 120, loading)).toEqual(figures);
+    expect(membersLeftOutSentences("list", 120, loading)).toEqual(list);
+  },
+);
+
+test.each([
+  [0, null],
+  [
+    1,
+    "The details of 1 member listed here are from the last full load, because an update is waiting.",
+  ],
+  [
+    12,
+    "The details of 12 members listed here are from their last full load, because updates are waiting.",
+  ],
+])("%i listed members with an update waiting", (count, expected) => {
+  expect(memberUpdatesSentence("listed", count)).toBe(expected);
+});
+
 const democrat = { letter: "D", name: "Democrat" };
 const republican = { letter: "R", name: "Republican" };
 const row = { title: "Representative", party: democrat, serving: true };
@@ -85,7 +167,7 @@ const house = [
 ];
 
 test("in a Congress in session, a chamber's figure counts who serves now", () => {
-  expect(chamberFigure("house", 119, house, false)).toMatchObject({
+  expect(chamberFigure("house", 119, house, false, false)).toMatchObject({
     total: 3,
     count: "3 members",
     parties: [
@@ -101,7 +183,7 @@ test("in a Congress in session, a chamber's figure counts who serves now", () =>
 });
 
 test("in a Congress that has ended, it counts everyone who served", () => {
-  expect(chamberFigure("house", 119, house, true)).toMatchObject({
+  expect(chamberFigure("house", 119, house, true, false)).toMatchObject({
     count: "5 members",
     parties: [
       { party: "Democrat", count: 3 },
@@ -114,11 +196,22 @@ test("in a Congress that has ended, it counts everyone who served", () => {
   });
 });
 
+test("while members may be missing, a chamber's figure is of those loaded", () => {
+  const session = chamberFigure("house", 119, house, false, true);
+  expect(session.count).toBe("3 members loaded so far");
+  expect(session.notes[0]).toBe(
+    "Members this site has loaded who serve in the House now, according to Congress.gov.",
+  );
+  expect(chamberFigure("house", 119, house, true, true).notes[0]).toBe(
+    "Members this site has loaded who served in the House during the 119th Congress. That can be more people than the House has seats.",
+  );
+});
+
 test("members of the House with another title are named", () => {
   const delegate = { ...row, title: "Delegate" };
   const commissioner = { ...row, title: "Resident Commissioner" };
   const noteFor = (rows: (typeof row)[]) =>
-    chamberFigure("house", 119, rows, false).notes[1];
+    chamberFigure("house", 119, rows, false, false).notes[1];
   expect(noteFor([row, delegate])).toBe(
     "The count includes 1 Delegate, who represents a place that is not a state.",
   );
@@ -129,11 +222,11 @@ test("members of the House with another title are named", () => {
 });
 
 test("a chamber without anyone to count says so", () => {
-  expect(chamberFigure("senate", 120, [], false)).toMatchObject({
+  expect(chamberFigure("senate", 120, [], false, false)).toMatchObject({
     total: 0,
     empty: "This site has no record of anyone serving in the Senate now.",
   });
-  expect(chamberFigure("senate", 119, [], true).empty).toBe(
+  expect(chamberFigure("senate", 119, [], true, false).empty).toBe(
     "This site has no record of anyone who served in the Senate during the 119th Congress.",
   );
 });

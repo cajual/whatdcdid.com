@@ -47,6 +47,7 @@ import {
   hres9004Detail,
   hres9004ListedAction,
   hres9005Actions,
+  hres9005Cosponsors,
   hres9005Detail,
   hres9005Summaries,
   hres9007Detail,
@@ -124,6 +125,7 @@ const fetchedBills: FetchedBill[] = [
   {
     detail: hres9005Detail,
     actions: hres9005Actions,
+    cosponsors: hres9005Cosponsors,
     summaries: hres9005Summaries,
   },
   // Its actions settle no stage, and its sponsor has no party record.
@@ -175,13 +177,16 @@ export async function seedDatabase(db: Db): Promise<void> {
   });
 }
 
-async function insertMember(tx: Tx, { member, terms, parties }: MadeUpMember) {
+async function insertMember(
+  tx: Tx,
+  { member, terms, parties, updateWaiting = false }: MadeUpMember,
+) {
   const { bioguideId } = member;
   const updateDate = "2026-12-01T00:00:00Z";
   await tx.insert(members).values({
     ...member,
     sourceUrl: `https://bioguide.congress.gov/search/bio/${bioguideId}`,
-    listUpdateDate: updateDate,
+    listUpdateDate: updateWaiting ? "2026-12-10T00:00:00Z" : updateDate,
     // Without a first name, the member was only listed.
     detailSyncedUpdateDate: member.firstName ? updateDate : null,
   });
@@ -279,7 +284,10 @@ async function insertFetchedBill(tx: Tx, bill: FetchedBill) {
     position,
   });
   // Only cosponsors who are in the seed: a cosponsor has to be a stored member.
-  const seededIds = new Set(seedMembers.map(({ bioguideId }) => bioguideId));
+  const seededIds = new Set([
+    ...seedMembers.map(({ bioguideId }) => bioguideId),
+    ...madeUpMembers.map(({ member }) => member.bioguideId),
+  ]);
   const cosponsorRows = cosponsors
     .map(toRow)
     .filter(({ bioguideId }) => seededIds.has(bioguideId));

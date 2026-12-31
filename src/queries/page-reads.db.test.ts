@@ -146,7 +146,9 @@ test("a bill that is not stored has no page", async () => {
 /** Every member leaves, a new one serves in both chambers, and M1 sponsors every bill. */
 async function ingestMembers() {
   await ingest();
-  await db.execute(sql`update members set current_member = false`);
+  await db.execute(
+    sql`update members set current_member = false, detail_synced_update_date = list_update_date`,
+  );
   await db.execute(sql`update bills set sponsor_bioguide_id = 'M1'`);
   const [{ next } = { next: 0 }] = await db.execute<{ next: number }>(
     sql`select count(*)::int + 1 as next from members`,
@@ -162,6 +164,7 @@ async function addMembers() {
     parties: [democrat(2019)],
   });
   await addMember(db, "M2", { terms: [{ chamber: "senate" }] });
+  await addMember(db, "M3", { detailSyncedUpdateDate: null });
   await db.execute(
     sql`update bills set sponsor_bioguide_id = 'M1' where number = 1 and type = 'hr'`,
   );
@@ -173,8 +176,10 @@ test("the members list shows one state of the database", async () => {
   const expected = await membersListPage(db, list);
   const changes = commitAfterEachRead(ingestMembers);
   const page = await membersListPage(db, list);
-  expect(changes()).toBeGreaterThan(1);
+  // Terms with their members, parties, the dates of every member, and the update time.
+  expect(changes()).toBe(4);
   expect(page).toEqual(expected);
+  expect(page.loading).toEqual({ notLoaded: 1, updatesWithoutTerm: 0 });
   const { house, senate } = page.byChamber;
   expect(page.members).toHaveLength(2);
   expect([...house, ...senate].map(({ serving }) => serving)).toEqual([

@@ -54,7 +54,9 @@ test("the list shows members by last name, with title, party, and seat", async (
     "Thomas R. Suozzi",
   ]);
   await expect(
-    page.getByText("14 members of the 119th Congress.", { exact: true }),
+    page.getByText(
+      "This site has so far loaded 14 members of the 119th Congress.",
+    ),
   ).toBeVisible();
   await expect(rows(page).nth(1)).toHaveText(
     /^\s*Jodey C\. Arrington\s+Representative, Republican, Texas, 19th district\s*$/,
@@ -80,17 +82,21 @@ test("the split of each chamber counts those who serve in it now", async ({
   for (const query of ["", "?chamber=senate&state=WY"]) {
     await page.goto(`/members${query}`);
     const house = chamberSplit(page, "House");
-    await expect(house.locator(".count")).toHaveText("11 members");
+    await expect(house.locator(".count")).toHaveText(
+      "11 members loaded so far",
+    );
     await expect(house.getByRole("listitem")).toHaveText([
       /5 Democrats/,
       /5 Republicans/,
       /1 whose party is not known/,
     ]);
     await expect(house).toContainText(
-      "People serving in the House now, according to Congress.gov.",
+      "Members this site has loaded who serve in the House now, according to Congress.gov.",
     );
     const senate = chamberSplit(page, "Senate");
-    await expect(senate.locator(".count")).toHaveText("2 members");
+    await expect(senate.locator(".count")).toHaveText(
+      "2 members loaded so far",
+    );
     await expect(senate.getByRole("listitem")).toHaveText([
       /1 Independent/,
       /1 Republican/,
@@ -113,13 +119,56 @@ test("the chamber filter works, and marks who no longer holds the seat", async (
     /Kevin Hern\s+Representative, Republican, Oklahoma, 1st district\s+No longer serving/,
   ]);
   await expect(
-    page.getByText("13 members of the House in the 119th Congress."),
+    page.getByText(
+      "This site has so far loaded 13 members of the House in the 119th Congress.",
+    ),
   ).toBeVisible();
   await expect(
     page.getByText(
       "2 members listed here no longer hold the seat shown and are marked “No longer serving”.",
     ),
   ).toBeVisible();
+});
+
+test("the page says which members it leaves out and which may be out of date", async ({
+  page,
+}) => {
+  await page.goto("/members");
+  const figures = section(page, "Members by party");
+  // "Listed, Test" was never loaded, and Test Senator has an update waiting.
+  await expect(figures).toContainText(
+    "This site has not yet loaded the details of 1 member. The figures leave that member out, so they may not show a whole chamber.",
+  );
+  await expect(figures).toContainText(
+    "The details of 1 member counted here are from the last full load, because an update is waiting.",
+  );
+  await expect(figures).toContainText(
+    "Each bar shows a party's share of the members counted in its chamber.",
+  );
+  await expect(figures).not.toContainText("filters");
+  const list = page.locator("#list");
+  await expect(list).toContainText(
+    "This site has not yet loaded the details of 1 member, so this list leaves that member out.",
+  );
+  await expect(list).toContainText(
+    "The details of 1 member listed here are from the last full load, because an update is waiting.",
+  );
+
+  await page.goto("/members?state=PA");
+  await expect(list).toContainText("1 member, so this list");
+  await expect(list).not.toContainText("an update is waiting");
+});
+
+test("with a filter in force, the figures say that it does not change them", async ({
+  page,
+}) => {
+  await page.goto("/members?state=WY");
+  await expect(section(page, "Members by party")).toContainText(
+    "The filters below change the list and not these figures.",
+  );
+  await expect(chamberSplit(page, "House").locator(".count")).toHaveText(
+    "11 members loaded so far",
+  );
 });
 
 test("a state code filters in either case", async ({ page }) => {
@@ -132,7 +181,7 @@ test("a state code filters in either case", async ({ page }) => {
     await expect(chosen(page, "State or territory")).toHaveText("Pennsylvania");
     await expect(
       page.getByText(
-        "2 members of the 119th Congress representing Pennsylvania.",
+        "This site has so far loaded 2 members of the 119th Congress representing Pennsylvania.",
       ),
     ).toBeVisible();
   }
@@ -168,7 +217,7 @@ test("a filter that matches nobody says so", async ({ page }) => {
   await expect(rows(page)).toHaveCount(0);
   await expect(
     page.getByText(
-      "This site has no members of the Senate in the 119th Congress representing Guam.",
+      "This site has so far loaded no members of the Senate in the 119th Congress representing Guam.",
     ),
   ).toBeVisible();
 });
@@ -221,6 +270,7 @@ test("a member's page shows the seat, the terms, the counts, and the bills", asy
   await expect(page.locator(".serving")).toHaveText("Serving now");
   // The seat is from the Congress in session, so it needs no qualification.
   await expect(page.getByText(/^As of the/)).toHaveCount(0);
+  await expect(page.locator(".waiting")).toHaveCount(0);
 
   await expect(section(page, "Terms").getByRole("listitem")).toHaveText([
     /119th Congress\s+Representative, Texas, 19th district\s+From 2025/,
@@ -235,7 +285,7 @@ test("a member's page shows the seat, the terms, the counts, and the bills", asy
     /^\s*Sponsored\s+1\s+Cosponsored\s+0\s*$/,
   );
   await expect(counts).toContainText(
-    "Both counts start with the 119th Congress, which began on January 3, 2025.",
+    "Both counts start with the 119th Congress, which began on January 3, 2025. The cosponsored count leaves out bills and resolutions the member stopped cosponsoring.",
   );
   await expect(counts).toContainText(
     "This site has not yet loaded the details of 1 of 73 bills and resolutions, so the counts leave it out. 2 others have an update waiting and are counted as of their last full load.",
@@ -293,6 +343,13 @@ test("a party history with more than one entry is shown by year", async ({
   await expect(page.locator(".office")).toHaveText(
     "Senator, Independent, Wyoming",
   );
+  // Also has an update waiting.
+  await expect(page.locator(".status")).toHaveText(
+    "Serving as of the last full load",
+  );
+  await expect(page.locator(".waiting")).toHaveText(
+    "An update to this member's details is waiting to be loaded. The office, party, and terms on this page are as of the last full load.",
+  );
   await expect(section(page, "Party history").getByRole("listitem")).toHaveText(
     [/Test Data Party\s+From 2021/, /Independent\s+From 2025/],
   );
@@ -318,6 +375,9 @@ test("a member who was only listed is shown by name alone", async ({
     "Listed, Test",
   );
   await expect(page.locator(".office, .serving")).toHaveCount(0);
+  await expect(page.locator(".waiting")).toHaveText(
+    "This member's details are waiting to be loaded. Until then this page cannot show an office, a party, or terms.",
+  );
   await expect(main.getByRole("heading", { level: 2 })).toHaveText([
     "Bills and resolutions",
     "Sponsored bills and resolutions",

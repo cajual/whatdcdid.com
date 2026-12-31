@@ -7,11 +7,13 @@ import {
   chamberFigure,
   type MembersList,
   memberCountSentence,
+  membersLeftOutSentences,
   membersPath,
+  memberUpdatesSentence,
   noLongerServingSentence,
   noMembersSentence,
 } from "../lib/members";
-import type { MemberRow } from "../queries/members";
+import type { MemberRow, MembersLeftOut } from "../queries/members";
 import MemberName from "./MemberName.astro";
 import PartySplit from "./PartySplit.astro";
 
@@ -25,28 +27,52 @@ type Props = {
   members: MemberRow[];
   /** Everyone with a term in each chamber, whatever the filters. */
   byChamber: Record<Chamber, MemberRow[]>;
+  loading: MembersLeftOut;
 };
 
-const { list, now, members, byChamber } = Astro.props;
+const { list, now, members, byChamber, loading } = Astro.props;
 const { congress, chamber, state } = list;
 const ended = congressEnded(congress, now);
+const partial = loading.notLoaded > 0 || loading.updatesWithoutTerm > 0;
 const figures = chambers.map((each) => ({
   name: chamberNames[each],
-  ...chamberFigure(each, congress, byChamber[each], ended),
+  ...chamberFigure(each, congress, byChamber[each], ended, partial),
 }));
 
 // `serving` says nothing about a Congress that has ended.
 const hasLeft = (member: MemberRow) => !ended && member.serving === false;
 const leftNote = noLongerServingSentence(members.filter(hasLeft).length);
+
+// The figures count one who served in both chambers twice, but it is one member.
+const countedWaiting = new Set(
+  Object.values(byChamber)
+    .flat()
+    .filter((member) => member.updateWaiting && (ended || member.serving))
+    .map(({ bioguideId }) => bioguideId),
+);
+const figuresUpdates = memberUpdatesSentence("counted", countedWaiting.size);
+const listLeftOut = membersLeftOutSentences("list", congress, loading);
+const listUpdates = memberUpdatesSentence(
+  "listed",
+  members.filter(({ updateWaiting }) => updateWaiting).length,
+);
 ---
 
 {
   chambers.every((each) => byChamber[each].length === 0) ? (
-    <p>{emptyListSentence(congress, now)}</p>
+    <>
+      <p>{emptyListSentence(congress, now)}</p>
+      {listLeftOut.map((sentence) => (
+        <p class="note">{sentence}</p>
+      ))}
+    </>
   ) : (
     <>
       <section>
         <h2>Members by party</h2>
+        {membersLeftOutSentences("figures", congress, loading).map((sentence) => (
+          <p class="note">{sentence}</p>
+        ))}
         <div class="chambers">
           {figures.map(({ name, total, count, parties, notes, empty }) => (
             <div class="chamber">
@@ -65,6 +91,13 @@ const leftNote = noLongerServingSentence(members.filter(hasLeft).length);
             </div>
           ))}
         </div>
+        {figures.some(({ total }) => total > 0) && (
+          <p class="note under">
+            Each bar shows a party's share of the members counted in its chamber.{" "}
+            {(chamber || state) && "The filters below change the list and not these figures."}
+          </p>
+        )}
+        {figuresUpdates && <p class="note">{figuresUpdates}</p>}
       </section>
 
       <section id="list">
@@ -98,10 +131,19 @@ const leftNote = noLongerServingSentence(members.filter(hasLeft).length);
         </form>
 
         {members.length === 0 ? (
-          <p>{noMembersSentence(list)}</p>
+          <>
+            <p>{noMembersSentence(list, partial)}</p>
+            {listLeftOut.map((sentence) => (
+              <p class="note">{sentence}</p>
+            ))}
+          </>
         ) : (
           <>
-            <p class="total">{memberCountSentence(list, members.length)}</p>
+            <p class="total">{memberCountSentence(list, members.length, partial)}</p>
+            {listLeftOut.map((sentence) => (
+              <p class="note">{sentence}</p>
+            ))}
+            {listUpdates && <p class="note">{listUpdates}</p>}
             <p class="note">
               Listed by last name. {leftNote}
             </p>
@@ -141,6 +183,11 @@ const leftNote = noLongerServingSentence(members.filter(hasLeft).length);
     margin-bottom: var(--space-2);
     color: var(--muted);
     font: var(--text-sm) / 1.5 var(--font-sans);
+  }
+
+  .note + .chambers,
+  .under {
+    margin-top: var(--space-3);
   }
 
   form {

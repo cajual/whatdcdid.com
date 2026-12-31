@@ -43,11 +43,12 @@ const asOf =
     : undefined;
 // "Serving now" beside a seat from a Congress that has ended would vouch for that seat.
 const inEnded = congress !== undefined && congressEnded(congress, now);
+const updateWaiting = member.detailState === "update-waiting";
 const serving =
   member.currentMember === false
     ? "No longer serving"
     : member.currentMember && !inEnded
-      ? "Serving now"
+      ? `Serving${updateWaiting ? "" : " now"}`
       : undefined;
 
 const startYears = partyHistory.map(({ startYear }) => startYear);
@@ -65,7 +66,22 @@ const pagePath = (page: number) =>
     (asOf || serving) && (
       <p class="status">
         {asOf && <span>{asOf}</span>}{" "}
-        {serving && <span class="serving">{serving}</span>}
+        {serving && <span class="serving">{serving}</span>}{" "}
+        {serving && updateWaiting && <span>as of the last full load</span>}
+      </p>
+    )
+  }
+  {
+    updateWaiting && (
+      <p class="waiting">
+        An update to this member's details is waiting to be loaded. The office, party, and terms on this page are as of the last full load.
+      </p>
+    )
+  }
+  {
+    member.detailState === "not-loaded" && (
+      <p class="waiting">
+        This member's details are waiting to be loaded. Until then this page cannot show an office, a party, or terms.
       </p>
     )
   }
@@ -84,7 +100,7 @@ const pagePath = (page: number) =>
         </div>
       </dl>
       <p class="note">
-        {countsStartSentence()} Bills and resolutions that a member withdrew from as a cosponsor are not counted.
+        {countsStartSentence()} The cosponsored count leaves out bills and resolutions the member stopped cosponsoring.
       </p>
       {loadedNote && <p class="note">{loadedNote}</p>}
     </div>
@@ -183,6 +199,14 @@ const pagePath = (page: number) =>
     padding: var(--space-1) var(--space-2);
     border: 1px solid var(--fg);
     font-weight: 600;
+  }
+
+  /* As PendingNote has it on a bill's page. */
+  .waiting {
+    max-width: 45rem;
+    padding-left: var(--space-3);
+    border-left: 4px solid var(--fg);
+    font: var(--text-sm) / 1.5 var(--font-sans);
   }
 
   .note,

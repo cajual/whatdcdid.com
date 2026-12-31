@@ -9,7 +9,12 @@ import {
 } from "../../test/db/rows";
 import { createDb } from "../db/client";
 import { billCosponsors, bills } from "../db/schema";
-import { getMember, listMembers, listSponsored } from "./members";
+import {
+  getMember,
+  listMembers,
+  listSponsored,
+  membersListPage,
+} from "./members";
 
 // test/db/setup.ts has already checked that this is set and names a test database.
 const { db, close } = createDb(process.env.TEST_DATABASE_URL ?? "");
@@ -65,6 +70,7 @@ describe("listMembers", () => {
       seat: "District of Columbia",
       currentMember: false,
       serving: false,
+      updateWaiting: false,
     });
     expect(list[0]).toMatchObject({
       party: null,
@@ -294,7 +300,98 @@ describe("listMembers", () => {
   });
 });
 
+const newer = { listUpdateDate: "2026-12-09T00:00:00Z" };
+const neverLoaded = {
+  firstName: null,
+  lastName: null,
+  directOrderName: null,
+  currentMember: null,
+  detailSyncedUpdateDate: null,
+};
+
+test("a member not known to be current is neither serving nor gone", async () => {
+  await addMember(db, "M1", {
+    terms: [{ chamber: "house" }],
+    currentMember: null,
+  });
+  expect(await listMembers(db, { congress: 119 })).toMatchObject([
+    { currentMember: null, serving: null },
+  ]);
+});
+
+describe("membersListPage", () => {
+  test("nothing is waiting when every detail is loaded", async () => {
+    await addMember(db, "M1", { terms: [{ chamber: "house" }] });
+    const page = await membersListPage(db, { congress: 119 });
+    expect(page.loading).toEqual({ notLoaded: 0, updatesWithoutTerm: 0 });
+    expect(page.members).toMatchObject([{ updateWaiting: false }]);
+  });
+
+  test("counts who is left out, and marks who may be out of date", async () => {
+    await addMember(db, "M1", { terms: [{ chamber: "house" }] });
+    await addMember(db, "M2", { terms: [{ chamber: "senate" }], ...newer });
+    await addMember(db, "M3", neverLoaded);
+    // A failed attempt leaves the dates apart, so it needs no rule of its own.
+    await addMember(db, "M4", {
+      ...neverLoaded,
+      detailFailedAt: new Date("2026-12-01T00:00:00Z"),
+    });
+    const now = await membersListPage(db, { congress: 119, state: "TX" });
+    expect(now.loading).toEqual({ notLoaded: 2, updatesWithoutTerm: 0 });
+    expect(now.members).toEqual([]);
+    expect(now.byChamber).toMatchObject({
+      house: [{ bioguideId: "M1", updateWaiting: false }],
+      senate: [{ bioguideId: "M2", updateWaiting: true }],
+    });
+    // In a new Congress, a member who returned has no term in it until the update is loaded.
+    expect(await membersListPage(db, { congress: 120 })).toMatchObject({
+      members: [],
+      loading: { notLoaded: 2, updatesWithoutTerm: 1 },
+    });
+  });
+
+  test("the lists are those that listMembers gives", async () => {
+    await addMember(db, "M1", {
+      terms: [
+        { chamber: "house", district: 1, endYear: 2026 },
+        { chamber: "senate", startYear: 2026 },
+      ],
+      parties: [republican(2018)],
+    });
+    await addMember(db, "M2", {
+      terms: [{ chamber: "house", stateCode: "TX" }],
+    });
+    for (const filter of [
+      {},
+      { chamber: "house" as const },
+      { state: "TX" },
+      { state: "" },
+      { chamber: "" as never },
+    ]) {
+      const list = { congress: 119, ...filter };
+      const page = await membersListPage(db, list);
+      expect(page.members).toEqual(await listMembers(db, list));
+      expect(page.byChamber).toEqual({
+        house: await listMembers(db, { congress: 119, chamber: "house" }),
+        senate: await listMembers(db, { congress: 119, chamber: "senate" }),
+      });
+    }
+    expect(
+      (await membersListPage(db, { congress: 2_147_483_648 })).members,
+    ).toEqual([]);
+  });
+});
+
 describe("getMember", () => {
+  test.each([
+    [{}, "current"],
+    [newer, "update-waiting"],
+    [neverLoaded, "not-loaded"],
+  ])("with the fields %j, the detail is %s", async (fields, detailState) => {
+    await addMember(db, "M1", fields);
+    expect(await getMember(db, "M1")).toMatchObject({ detailState });
+  });
+
   test("a member as of the newest Congress they have a term in", async () => {
     await addMember(db, "M1", {
       terms: [
@@ -323,6 +420,7 @@ describe("getMember", () => {
       bioguideId: "M1",
       name: "Pat M1",
       sourceUrl: "https://bioguide.congress.gov/search/bio/M1",
+      detailState: "current",
       currentMember: true,
       party: { letter: "R", name: "Republican" },
       title: "Senator",

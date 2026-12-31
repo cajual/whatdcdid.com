@@ -18,7 +18,10 @@ const { searchParams } = Astro.url;
 const congress = congressFromParam(searchParams.get("congress"), time);
 const list = { congress, ...parseMembersParams(searchParams) };
 
-const { members, byChamber, updated } = await membersListPage(db, list);
+const { members, byChamber, loading, updated } = await membersListPage(
+  db,
+  list,
+);
 
 const congressName = `${ordinal(congress)} Congress`;
 ---
@@ -35,6 +38,7 @@ const congressName = `${ordinal(congress)} Congress`;
     now={time}
     members={members}
     byChamber={byChamber}
+    loading={loading}
   />
   <Sources items={[{ label: "Congress.gov", href: "https://www.congress.gov/" }]} />
 </Base>
