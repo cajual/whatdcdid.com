@@ -315,3 +315,7 @@ The page on the frame says why the font files moved from `public/` to `src/asset
 ## [2026-12-31] add | Search for bills and members
 
 A new page says what a search covers, how a query is read and matched, and how long the queries take. The page on the frame says where the field stands in the header and why it moves at 1664px. Queries and Architecture have the new function and the sources of its update time.
+
+## [2026-12-31] fix | A bill's number finds that bill alone
+
+The page about search says that nothing else is searched when the query names a stored bill, and why. Architecture has the source of the update time in that case.

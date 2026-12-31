@@ -221,20 +221,32 @@ test("the home page shows one state of the database, whatever commits between it
   expect(updated).toEqual(before);
 });
 
-test("the search page shows one state of the database", async () => {
+test("the search page of a named bill shows one state of the database", async () => {
+  const request = { q: "hr 2", congress: 119, now: before };
+  const expected = await searchPage(db, request);
+  const changes = commitAfterEachRead(ingest);
+  const page = await searchPage(db, request);
+  // Only the bill and the update time.
+  expect(changes()).toBe(2);
+  expect(page).toEqual(expected);
+  expect(page.bill).toMatchObject({ title: "Title of hr 2", pending: true });
+  expect(page.lastUpdated).toEqual(before);
+});
+
+test("so does that of a number no bill has", async () => {
   await addMembers();
   await db.execute(
-    sql`update bills set title = 'To amend hr 1' where number > 1`,
+    sql`update bills set title = 'To amend hr 77' where number > 1`,
   );
-  const request = { q: "hr 1", congress: 119, now: before };
+  const request = { q: "hr 77", congress: 119, now: before };
   const expected = await searchPage(db, request);
   const changes = commitAfterEachRead(ingestMembers);
   const page = await searchPage(db, request);
   // The bill, the titles and their total, the members and theirs, and the update time.
   expect(changes()).toBe(6);
   expect(page).toEqual(expected);
-  expect(page.bill?.title).toBe("Title of hr 1");
-  expect(page.bills).toHaveLength(page.billTotal);
+  expect(page.bill).toBeNull();
+  expect(page.bills).toHaveLength(2);
   expect(page.billTotal).toBe(2);
   expect(page.lastUpdated).toEqual(before);
 });

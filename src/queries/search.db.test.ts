@@ -34,24 +34,26 @@ const nothing = {
 };
 
 describe("a bill's number", () => {
-  test("gives that bill, apart from those whose title matches", async () => {
+  test("gives that bill alone, whatever else matches the words", async () => {
     await addBill(db, "hr", 1, { title: "The hr 1 Act" });
     await addBill(db, "hr", 2, { title: "To amend hr 1" });
-    await addBill(db, "s", 1);
     await addBill(db, "hr", 1, { congress: 120 });
-    const found = await search("H.R. 1");
-    expect(found.bill).toMatchObject({
-      congress: 119,
-      type: "hr",
-      number: 1,
-      displayStage: "in-committee",
-      pending: false,
+    await addMember(db, "M1", {
+      directOrderName: "Chris 1",
+      terms: [{ chamber: "house" }],
     });
-    expect(found.bills).toEqual([]);
-    const loose = await search("hr 1");
-    expect(loose.bill).toMatchObject({ type: "hr", number: 1 });
-    expect(loose.bills.map(({ number }) => number)).toEqual([2]);
-    expect(loose.billTotal).toBe(1);
+    expect(await search("amend hr 1")).toMatchObject({ billTotal: 1 });
+    expect(await search("chris 1")).toMatchObject({ memberTotal: 1 });
+    for (const q of ["H.R. 1", "hr 1"]) {
+      const found = await search(q);
+      expect(found, q).toMatchObject({ ...nothing, bill: { number: 1 } });
+      expect(found.bill, q).toMatchObject({
+        congress: 119,
+        type: "hr",
+        displayStage: "in-committee",
+        pending: false,
+      });
+    }
   });
 
   test("of a bill that is not stored is searched for like any words", async () => {
@@ -233,13 +235,13 @@ test("a Congress that no row can have finds no bills", async () => {
   expect((await search("hr 1", inThe119th, 1.5)).bill).toBeNull();
 });
 
-test("the time of the last update is that of members and bills", async () => {
+test("the time of the last update is that of what was searched", async () => {
   const older = new Date("2026-12-01T00:00:00Z");
   const newer = new Date("2026-12-02T00:00:00Z");
   await db.insert(ingestRuns).values(
     [
-      { source: "members", finishedAt: newer },
-      { source: "bills", finishedAt: older },
+      { source: "members", finishedAt: older },
+      { source: "bills", finishedAt: newer },
     ].map((run) => ({
       ...run,
       status: "succeeded" as const,
@@ -247,4 +249,7 @@ test("the time of the last update is that of members and bills", async () => {
     })),
   );
   expect((await search("x")).lastUpdated).toEqual(older);
+  // The page of a named bill shows no members.
+  await addBill(db, "hr", 1);
+  expect((await search("hr 1")).lastUpdated).toEqual(newer);
 });

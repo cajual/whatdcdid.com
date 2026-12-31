@@ -1,15 +1,4 @@
-import {
-  and,
-  asc,
-  count,
-  eq,
-  exists,
-  ilike,
-  inArray,
-  ne,
-  or,
-  sql,
-} from "drizzle-orm";
+import { and, asc, count, eq, exists, ilike, inArray, sql } from "drizzle-orm";
 import { startedCongresses } from "../congress/congresses";
 import type { Db } from "../db/client";
 import { bills, memberParties, members, memberTerms } from "../db/schema";
@@ -37,15 +26,23 @@ export const SEARCH_LIMIT = 20;
 export type FoundMember = MemberRow & { congress: number };
 
 export interface SearchPage {
-  /** The bill whose number the query is. */
+  /** The bill whose number the query is. Nothing else is searched for when there is one. */
   bill: BillRow | null;
-  /** The first of those whose title matches, without `bill`. */
+  /** The first of those whose title matches. */
   bills: BillRow[];
   billTotal: number;
   members: FoundMember[];
   memberTotal: number;
   lastUpdated: Date | null;
 }
+
+const nothing: Omit<SearchPage, "lastUpdated"> = {
+  bill: null,
+  bills: [],
+  billTotal: 0,
+  members: [],
+  memberTotal: 0,
+};
 
 /**
  * A pattern for text that contains the word. What the reader typed is never a wildcard, but
@@ -150,30 +147,23 @@ export async function searchPage(
 ): Promise<SearchPage> {
   const query = normalizeQuery(q);
   const words = searchWords(query);
-  if (words.length === 0) {
-    return {
-      bill: null,
-      bills: [],
-      billTotal: 0,
-      members: [],
-      memberTotal: 0,
-      lastUpdated: null,
-    };
-  }
+  if (words.length === 0) return { ...nothing, lastUpdated: null };
   const ref = parseBillRef(query);
   return inSnapshot(db, async (snapshot) => {
-    const [bill, titled, people, updated] = await Promise.all([
-      isStorable(congress) ? namedBill(snapshot, congress, ref) : null,
+    const bill = isStorable(congress)
+      ? await namedBill(snapshot, congress, ref)
+      : null;
+    if (bill) {
+      const updated = await lastUpdated(snapshot, ["bills"]);
+      return { ...nothing, bill, lastUpdated: updated };
+    }
+    const [titled, people, updated] = await Promise.all([
       isStorable(congress)
         ? pageOfBills(
             snapshot,
             and(
               eq(bills.congress, congress),
               ...words.map((word) => ilike(bills.title, containing(word))),
-              // Drizzle leaves out a condition that is undefined, but not one that is null.
-              ref
-                ? or(ne(bills.type, ref.type), ne(bills.number, ref.number))
-                : undefined,
             ),
             [newestAction, asc(bills.type), asc(bills.number)],
             1,
@@ -184,7 +174,7 @@ export async function searchPage(
       lastUpdated(snapshot, ["members", "bills"]),
     ]);
     return {
-      bill,
+      bill: null,
       bills: titled.items,
       billTotal: titled.total,
       members: people.members,

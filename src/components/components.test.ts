@@ -1023,8 +1023,7 @@ test("a search without results says so and what can be searched", async () => {
 
 test("the results come in order, each group with its count, and say when there are more", async () => {
   const html = await renderResults(inThe119th, {
-    bill: foundBill,
-    bills: [{ ...foundBill, number: 2 }],
+    bills: [foundBill],
     billTotal: 1234,
     members: [{ ...houseMember, updateWaiting: true, congress: 119 }],
     memberTotal: 1,
@@ -1033,13 +1032,11 @@ test("the results come in order, each group with its count, and say when there a
     ([, content = ""]) => textOf(content),
   );
   expect(headings).toEqual([
-    "Bill or resolution with this number (1)",
-    "Other bills and resolutions with a matching title (1,234)",
+    "Bills and resolutions with a matching title (1,234)",
     "Members with a matching name (1)",
   ]);
   expect(linksIn(html).map(({ href }) => href)).toEqual([
     "/bills/119/hr/1",
-    "/bills/119/hr/2",
     "/members/X000001",
   ]);
   const text = textOf(html);
@@ -1047,6 +1044,15 @@ test("the results come in order, each group with its count, and say when there a
   expect(text).toContain("This page shows the first 1 of 1,234.");
   expect(text).toContain("The details of 1 member listed here are from");
   expect(text).not.toContain("Nothing matched");
+});
+
+test("a named bill is one row, with no other group", async () => {
+  const html = await renderResults(inThe119th, { bill: foundBill });
+  expect(html.match(/<h2\b/g)).toHaveLength(1);
+  expect(html.match(/<li\b/g)).toHaveLength(1);
+  const text = textOf(html);
+  expect(text).toContain("Bill or resolution with this number (1)");
+  expect(text).not.toMatch(/matching|matched/);
 });
 
 test("a member found is marked as having left, or dated when the seat is from an earlier Congress", async () => {

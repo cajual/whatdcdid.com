@@ -31,7 +31,7 @@ test("every page has the field in its header", async ({ page }) => {
   }
 });
 
-test("a search from the header works without scripts and shows the bill the number names", async ({
+test("a search from the header works without scripts and shows only the bill the number names", async ({
   browser,
 }) => {
   const context = await browser.newContext({ javaScriptEnabled: false });
@@ -45,14 +45,19 @@ test("a search from the header works without scripts and shows the bill the numb
     "Search results for “H.R. 1”",
   );
   await expect(field(page)).toHaveValue("H.R. 1");
-  await expect(headings(page).first()).toHaveText(
+  await expect(headings(page)).toHaveText([
     "Bill or resolution with this number (1)",
-  );
+    "Sources",
+  ]);
   await expect(
     page
       .getByRole("list", { name: "Bill or resolution with this number" })
       .getByRole("link"),
   ).toHaveAttribute("href", "/bills/119/hr/1");
+  await expect(
+    page.getByRole("main").locator('a[href^="/bills/"], a[href^="/members/"]'),
+  ).toHaveCount(1);
+  await expect(page.getByRole("main")).not.toContainText("matched");
   await context.close();
 });
 

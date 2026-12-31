@@ -64,7 +64,7 @@ const memberUpdates = memberUpdatesSentence(
         {billTotal > 0 && (
           <section>
             <h2>
-              {bill ? "Other bills" : "Bills"} and resolutions with a matching title ({formatCount(billTotal)})
+              Bills and resolutions with a matching title ({formatCount(billTotal)})
             </h2>
             <BillRows bills={onePage(bills)} label="Bills and resolutions with a matching title" hrefOf={thisPage}>
               {moreBills && <p class="more">{moreBills}</p>}

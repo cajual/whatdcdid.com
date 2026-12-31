@@ -102,7 +102,7 @@ A page names exactly the sources whose data it shows. One source too many makes 
 | Members list | `members` |
 | Bill | `bills`, and `members` for the sponsor and the cosponsors |
 | Member | `members`, and `bills` for the bills sponsored and cosponsored |
-| Search | `members` and `bills`, whatever it found, because it looked through both |
+| Search | `bills` for a named bill, which is shown alone. Otherwise `members` and `bills`, whatever it found, because it looked through both |
 | Methodology, President, Courts, Agencies, 404, search without a query | none, because they show no data |
 
 ## When a page cannot be rendered

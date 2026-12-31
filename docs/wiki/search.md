@@ -14,8 +14,8 @@ The query is trimmed, runs of white space become one space, and control and invi
 
 Only the first 8 words are used. The page does not say so when a query has more.
 
-- **A bill's number** can be written "hr 1", "H.R. 1", or "hr1", and the same way for the other seven types. The number has the limits of a bill's address, 1 to 99,999. If the bill exists it comes first, and is not repeated among the titles. The query is also searched for as words, whether the bill exists or not.
-- **A title** matches if it contains every word, in any order and in either case. A word also matches inside a longer one, so "tax" finds "taxpayer" and "s 5" finds every title with an "s" and a "5", which was 4,079 of 21,060 on 2026-12-31.
+- **A bill's number** can be written "hr 1", "H.R. 1", or "hr1", and the same way for the other seven types. The number has the limits of a bill's address, 1 to 99,999. If the bill exists in the Congress searched, the page shows that bill alone and nothing else is searched. If it does not, the query is searched for as words, like any other. We first showed matching titles under the bill too, but a short number matches many by accident: on 2026-12-31, "hr 1" matched 185 titles and "s 5" 4,079 of 21,060.
+- **A title** matches if it contains every word, in any order and in either case. A word also matches inside a longer one, so "tax" finds "taxpayer".
 - **A name** matches if the stored forms of it together contain every word. The first name and the name Congress.gov displays can differ: it has "Bernie" as a first name and "Bernard Sanders" as the full name, and a search finds both.
 
 Words go to the database as bound parameters in `ILIKE` patterns, with `%`, `_`, and `\` escaped. Two kinds of character are treated as equal, because readers type one and the data has the other:
@@ -25,7 +25,7 @@ Words go to the database as bound parameters in `ILIKE` patterns, with `%`, `_`,
 
 ## What the page shows
 
-The named bill comes first, then the bills whose title matches, newest action first, then the members by last name. On a wide screen the members stand beside the bills. A group without results is left out. Each group shows at most 20 and gives the full count in its heading. There are no further pages, so a reader with too many results has to add a word.
+A named bill is shown alone. Otherwise the bills whose title matches come first, newest action first, and then the members by last name. On a wide screen the members stand beside the bills. A group without results is left out. Each group shows at most 20 and gives the full count in its heading. There are no further pages, so a reader with too many results has to add a word.
 
 The rows are `BillRows` and `MemberRows`, which the lists use too. Search pages carry `noindex`, because every query would otherwise be one more page for a search engine.
 
