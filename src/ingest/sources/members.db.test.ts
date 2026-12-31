@@ -121,6 +121,8 @@ function setUp(
       }),
     secrets: ["test-key"],
     deadline,
+    // These tests depend on one request following another.
+    detailConcurrency: 1,
   };
   return { deps, requests };
 }

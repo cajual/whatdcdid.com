@@ -386,7 +386,7 @@ export const bills: Source = {
       ctx,
       candidates,
       minRequestsPerBill,
-      (candidate) => fetchBill(client, candidate),
+      fetchBill,
     );
     const unchanged: Candidate[] = [];
     const changed: Fetched<Candidate, ChangedBill>[] = [];

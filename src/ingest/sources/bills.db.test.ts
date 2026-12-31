@@ -179,7 +179,16 @@ const invalid = { bill: {} };
  */
 function setUp(
   api: Api,
-  { now = during119, budget }: { now?: Date; budget?: number } = {},
+  {
+    now = during119,
+    budget,
+    hold,
+  }: {
+    now?: Date;
+    budget?: number | undefined;
+    /** Delays the answer to a request until its promise resolves. */
+    hold?: (key: string) => Promise<void>;
+  } = {},
 ) {
   const requests: string[] = [];
   const urls: URL[] = [];
@@ -189,6 +198,7 @@ function setUp(
     const key = url.pathname + (offset === null ? "" : `?offset=${offset}`);
     requests.push(key);
     urls.push(url);
+    await hold?.(key);
     const body = api[key];
     if (body === undefined) throw new Error(`unexpected request: ${key}`);
     return body instanceof Response ? body.clone() : Response.json(body);
@@ -205,6 +215,8 @@ function setUp(
       }),
     secrets: ["test-key"],
     deadline,
+    // Most tests depend on one request following another.
+    detailConcurrency: 1,
   };
   return { deps, requests, urls };
 }
@@ -989,6 +1001,177 @@ test("a list with more values than one Postgres statement can take is stored", a
     pending: 10_000,
     stoppedBy: "budget",
   });
+});
+
+/**
+ * Runs the source at its normal concurrency and answers one held request at a time. `pick`
+ * gets the held requests, oldest first, and returns the index of the one to answer.
+ */
+async function runHeld(
+  api: Api,
+  pick: (held: string[]) => number,
+  budget?: number,
+) {
+  const held: { key: string; release: () => void }[] = [];
+  let mostInFlight = 0;
+  const { deps, requests } = setUp(api, {
+    budget,
+    hold: (key) =>
+      new Promise((release) => {
+        held.push({ key, release });
+        mostInFlight = Math.max(mostInFlight, held.length);
+      }),
+  });
+  let isDone = false;
+  const run = runSource(
+    { ...deps, detailConcurrency: undefined },
+    bills,
+  ).finally(() => {
+    isDone = true;
+  });
+  while (!isDone) {
+    // Lets the source react to the last answer and send all it is going to send.
+    for (let turn = 0; turn < 10; turn++) {
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    if (held.length === 0) continue;
+    const [next] = held.splice(pick(held.map(({ key }) => key)), 1);
+    next?.release();
+  }
+  return { result: await run, requests, mostInFlight };
+}
+
+const oldestFirst = () => 0;
+const newestFirst = (held: string[]) => held.length - 1;
+
+test("the order in which answers arrive changes nothing that is stored or reported", async () => {
+  const api = manyBills(20, { 3: status(404), 15: invalid });
+  api[`${pathOf(12)}/actions`] = status(503);
+  addBill(api, 7, { cosponsors: [cosponsor("X000001")] });
+  const outcomes: unknown[] = [];
+  for (const pick of [oldestFirst, newestFirst]) {
+    await db.execute(
+      "truncate table ingest_runs, bills restart identity cascade",
+    );
+    const { result, mostInFlight } = await runHeld(api, pick);
+    expect(result).toMatchObject({
+      status: "succeeded",
+      summary: {
+        fetched: 16,
+        failedIds: [
+          "119 hr 3: 404",
+          "119 hr 12: 503",
+          "119 hr 15: invalid",
+          "119 hr 7: not stored (23503)",
+        ],
+        stoppedBy: null,
+      },
+    });
+    expect(mostInFlight).toBe(8);
+    const stored = await storedBills();
+    const rows = await Promise.all(stored.map(({ number }) => rowsOf(number)));
+    outcomes.push({ result, stored, rows });
+  }
+  expect(outcomes[1]).toEqual(outcomes[0]);
+});
+
+test.each([
+  ["oldest", oldestFirst],
+  ["newest", newestFirst],
+])(
+  "bills in flight together do not start more than the allowance covers, %s answer first",
+  async (_, pick) => {
+    // The list and 12 more requests, which finish three bills.
+    const { result, requests } = await runHeld(manyBills(6), pick, 13);
+    expect(detailsIn(requests)).toHaveLength(3);
+    expect(result.summary).toMatchObject({
+      fetched: 3,
+      failed: 0,
+      pending: 3,
+      requests: 13,
+      stoppedBy: "budget",
+    });
+  },
+);
+
+test("five temporary failures at the front stop new bills and keep those in flight", async () => {
+  const down = status(503);
+  const api = manyBills(20, { 1: down, 2: down, 3: down, 4: down, 5: down });
+  const { result, requests } = await runHeld(api, oldestFirst);
+  // Bills 1 to 8 start together, and each of the first four failures lets in one more.
+  const started = Array.from({ length: 12 }, (_, index) => index + 1);
+  expect(detailsIn(requests)).toEqual(started);
+  expect(await completeNumbers()).toEqual(started.slice(5));
+  expect(result.summary).toMatchObject({
+    fetched: 7,
+    failed: 5,
+    stoppedBy: "failures",
+  });
+});
+
+test("failures in a row are counted in the order of the bills, not of the answers", async () => {
+  const down = status(503);
+  const api = manyBills(10, { 1: down, 2: down, 4: down, 5: down, 6: down });
+  // H.R. 3 succeeds between the failures, but its answers come last.
+  const others = (held: string[]) =>
+    Math.max(
+      held.findIndex((key) => !key.startsWith(pathOf(3))),
+      0,
+    );
+  const { result } = await runHeld(api, others);
+  expect(result.summary).toMatchObject({
+    fetched: 5,
+    failed: 5,
+    stoppedBy: null,
+  });
+});
+
+test("when no bill is finished, the one that used most of the allowance is too large", async () => {
+  const api = manyBills(3);
+  const actions = `${pathOf(2)}/actions`;
+  for (let offset = 0; offset < 20; offset++) {
+    api[offset === 0 ? actions : `${actions}?offset=${offset}`] = {
+      actions: [introduced],
+      pagination: {
+        next: `https://api.congress.gov${actions}?offset=${offset + 1}&limit=250&format=json`,
+      },
+    };
+  }
+  const secondBill = (held: string[]) =>
+    Math.max(
+      held.findIndex((key) => key.startsWith(pathOf(2))),
+      0,
+    );
+  // All three bills start, and the second spends what the others need.
+  const { result, requests } = await runHeld(api, secondBill, 17);
+  expect(detailsIn(requests)).toEqual([1, 2, 3]);
+  expect(result.summary).toMatchObject({
+    fetched: 0,
+    failed: 1,
+    failedIds: ["119 hr 2: too large"],
+    pending: 3,
+    stoppedBy: "budget",
+  });
+});
+
+test("one run stores 300 bills with their actions", async () => {
+  const { deps } = setUp(manyBills(300));
+  const run = { ...deps, detailConcurrency: undefined };
+  expect(await runSource(run, bills)).toEqual(succeeded);
+  expect(await latestSummary()).toMatchObject({ fetched: 300, pending: 0 });
+  expect(await db.$count(billActions)).toBe(600);
+});
+
+test("a bill with more rows than one Postgres statement can take is stored", async () => {
+  const api = manyBills(1);
+  // 7,000 actions have 70,000 values, and 11,000 cosponsors 66,000.
+  addBill(api, 1, {
+    actions: Array(7_000).fill(introduced),
+    cosponsors: Array(11_000).fill(cosponsor("A000002")),
+  });
+  expect(await runSource(setUp(api).deps, bills)).toEqual(succeeded);
+  expect(await db.$count(billActions)).toBe(7_000);
+  expect(await db.$count(billCosponsors)).toBe(11_000);
 });
 
 test("a run may send 6,000 requests", () => {

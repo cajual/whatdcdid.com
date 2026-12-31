@@ -1,11 +1,17 @@
 import { PostgresError } from "postgres";
-import { CongressApiError, RequestBudgetExhausted } from "../congress/client";
+import {
+  CongressApiError,
+  type CongressClient,
+  RequestBudgetExhausted,
+} from "../congress/client";
 import type { SourceContext, Tx } from "./types";
 
-// What `members` and `bills` share: fetching the details of listed records one by one, and
-// skipping a record that fails. The rules are in docs/wiki/architecture.md, under "Limits
-// on a run".
+// What `members` and `bills` share: fetching the details of listed records, and skipping
+// a record that fails. The rules are in docs/wiki/architecture.md, under "Limits on a run".
 
+// How many records are fetched at once. The wait is per request and the API answers requests
+// side by side, as the measurements in docs/wiki/architecture.md show.
+const defaultConcurrency = 8;
 // This many temporary failures with no success between them means that the API is down.
 const maxFailuresInARow = 5;
 const maxFailedIds = 10;
@@ -58,59 +64,150 @@ function badValueCode(error: unknown): string | null {
   return /^2[23]/.test(cause.code) ? cause.code : null;
 }
 
+type StopReason = "budget" | "deadline" | "failures";
+
+type Outcome<D> =
+  | { kind: "fetched"; detail: D }
+  | { kind: "failed"; reason: string; isTransient: boolean }
+  /** The allowance ran out partway, after this many requests. */
+  | { kind: "dropped"; requests: number };
+
+/** Fetches one record and turns a failure of the API into an outcome. */
+async function fetchOutcome<R, D>(
+  client: CongressClient,
+  record: R,
+  fetchOne: (client: CongressClient, record: R) => Promise<D | null>,
+): Promise<Outcome<D>> {
+  let requests = 0;
+  const count = () => {
+    requests += 1;
+  };
+  const counting: CongressClient = {
+    get: (path, schema, params) => client.get(path, schema, params, count),
+    getAll: (path, schema, params) =>
+      client.getAll(path, schema, params, count),
+    get remaining() {
+      return client.remaining;
+    },
+  };
+  try {
+    const detail = await fetchOne(counting, record);
+    return detail === null
+      ? { kind: "failed", reason: "mismatch", isTransient: false }
+      : { kind: "fetched", detail };
+  } catch (error) {
+    if (error instanceof RequestBudgetExhausted) {
+      return { kind: "dropped", requests };
+    }
+    if (!(error instanceof CongressApiError)) throw error;
+    return {
+      kind: "failed",
+      reason: failureReason(error),
+      isTransient: error.isTransient,
+    };
+  }
+}
+
 /**
- * Fetches details in the order of `records` until none are left or a limit stops it, and
- * skips one that fails. `fetchOne` returns null if the answer is for another record. No
- * record is started with fewer than `minRequests` requests left.
+ * Fetches details, several records at once, until none are left or a limit stops it, and
+ * skips one that fails. Records start in the order of `records`, and the results come back
+ * in that order, whichever answer arrives first. `fetchOne` returns null if the answer is
+ * for another record, and must send its requests through the client it is given.
+ * `minRequests` is what a record normally takes.
  */
 export async function fetchDetails<R extends DetailRecord, D>(
-  { congress: client, clock, deadline }: SourceContext,
+  {
+    congress: client,
+    clock,
+    deadline,
+    detailConcurrency = defaultConcurrency,
+  }: SourceContext,
   records: R[],
   minRequests: number,
-  fetchOne: (record: R) => Promise<D | null>,
+  fetchOne: (client: CongressClient, record: R) => Promise<D | null>,
 ) {
-  const fetched: Fetched<R, D>[] = [];
-  const failures: Failure<R>[] = [];
+  // By position in `records`. The records that were started are always the first ones.
+  const outcomes: Outcome<D>[] = [];
+  let started = 0;
+  let inFlight = 0;
+  // Every record before this position has its outcome.
+  let settled = 0;
   let failuresInARow = 0;
-  // Why details were left for the next run, or null if every one was asked for.
-  let stoppedBy: "budget" | "deadline" | "failures" | null = null;
+  // Why a record was last not started. A later start makes it out of date.
+  let refusedBy: StopReason | null = null;
+  const bugs: unknown[] = [];
 
-  for (const [index, record] of records.entries()) {
-    if (client.remaining < minRequests) {
-      stoppedBy = "budget";
-      break;
-    }
-    if (clock() >= deadline) {
-      stoppedBy = "deadline";
-      break;
-    }
-    try {
-      const detail = await fetchOne(record);
-      if (detail === null) {
-        failures.push({ record, reason: "mismatch" });
-        continue;
-      }
-      fetched.push({ record, detail });
-      failuresInARow = 0;
-    } catch (error) {
-      if (error instanceof RequestBudgetExhausted) {
-        // The first record had the whole allowance, so no later run could finish it either.
-        // Marking it as failed puts it last, where it cannot stop every run.
-        if (index === 0) failures.push({ record, reason: "too large" });
-        stoppedBy = "budget";
-        break;
-      }
-      if (!(error instanceof CongressApiError)) throw error;
-      failures.push({ record, reason: failureReason(error) });
+  /** Reads outcomes in the order of `records`, up to the first one still in flight. */
+  function countFailuresInARow() {
+    while (failuresInARow < maxFailuresInARow) {
+      const outcome = outcomes[settled];
+      if (outcome === undefined) return;
+      settled += 1;
+      if (outcome.kind === "fetched") failuresInARow = 0;
       // A record that is missing or invalid says nothing about the API, so it neither
       // counts nor starts the count again. Otherwise a few of them could stop every run.
-      if (error.isTransient) failuresInARow += 1;
-      if (failuresInARow === maxFailuresInARow) {
-        stoppedBy = "failures";
-        break;
-      }
+      if (outcome.kind === "failed" && outcome.isTransient) failuresInARow += 1;
     }
   }
+
+  function whyNotStart(): StopReason | null {
+    if (failuresInARow === maxFailuresInARow) return "failures";
+    // The records in flight may still need their requests, so leave enough for them too.
+    if (client.remaining < minRequests * (inFlight + 1)) return "budget";
+    return clock() >= deadline ? "deadline" : null;
+  }
+
+  // A worker that may not start a record ends. Others may finish and free the requests it
+  // was refused, and the last one to finish always asks again.
+  async function work() {
+    while (bugs.length === 0) {
+      const index = started;
+      const record = records[index];
+      if (record === undefined) return;
+      refusedBy = whyNotStart();
+      if (refusedBy !== null) return;
+      started += 1;
+      inFlight += 1;
+      try {
+        outcomes[index] = await fetchOutcome(client, record, fetchOne);
+        countFailuresInARow();
+      } catch (error) {
+        // Thrown below, once no request is in flight any more.
+        bugs.push(error);
+      }
+      inFlight -= 1;
+    }
+  }
+  await Promise.all(Array.from({ length: detailConcurrency }, work));
+  if (bugs.length > 0) throw bugs[0];
+
+  const fetched: Fetched<R, D>[] = [];
+  const failures: Failure<R>[] = [];
+  let largestDropped: { record: R; requests: number } | null = null;
+  for (const [index, record] of records.slice(0, started).entries()) {
+    const outcome = outcomes[index];
+    if (outcome?.kind === "fetched") {
+      fetched.push({ record, detail: outcome.detail });
+    } else if (outcome?.kind === "failed") {
+      failures.push({ record, reason: outcome.reason });
+    } else if (
+      outcome?.kind === "dropped" &&
+      outcome.requests > (largestDropped?.requests ?? 0)
+    ) {
+      largestDropped = { record, requests: outcome.requests };
+    }
+  }
+  if (largestDropped !== null && fetched.length === 0) {
+    // The whole allowance finished nothing, so the next run would do no better. Marking the
+    // record that used the most as failed puts it last, where it cannot stop every run.
+    failures.push({ record: largestDropped.record, reason: "too large" });
+  }
+
+  // Why details were left for the next run, or null if every one was asked for.
+  let stoppedBy: StopReason | null = null;
+  if (failuresInARow === maxFailuresInARow) stoppedBy = "failures";
+  else if (largestDropped !== null) stoppedBy = "budget";
+  else if (started < records.length) stoppedBy = refusedBy;
   return { fetched, failures, stoppedBy };
 }
 

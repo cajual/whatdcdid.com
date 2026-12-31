@@ -1,6 +1,6 @@
 # Wiki index
 
-- [Architecture](architecture.md): the web server and the ingest command, how a source runs and fails, why it fetches before it writes, the limits on a run, how bills are loaded, how "last updated" is computed, what a page does when the database fails, and how to add a source.
+- [Architecture](architecture.md): the web server and the ingest command, how a source runs and fails, why it fetches before it writes, the limits on a run, why eight records are fetched at once, how bills are loaded, how "last updated" is computed, what a page does when the database fails, and how to add a source.
 - [Data model](data-model.md): what each table for members and bills holds and where it comes from, which columns stay empty until the detail is fetched, the rules for a bill's stage, and how the ingest decides what to fetch.
 - [Congress.gov API](integration-congress-api.md): the endpoints used, how the key is sent, the limits, what a failed request does, and how the responses differ from what you might expect.
 - [Infrastructure](infrastructure.md): where the repo, domain, DNS, and hosting live and how they connect.

@@ -33,7 +33,7 @@ A source skips a record whose detail fails: a request that times out or gets an 
 
 The mark decides the order. Records that have not failed come first: members with the newest change first, bills with the oldest. Records that failed before come after all of them, oldest failure first, so a record that always fails can hold up only others like it.
 
-Five temporary failures (a 429, a 5xx, or no response) with no success between them stop the fetching, because that means the API is in trouble. A 404, an invalid response, or a response for another record is a fault in one record, so it does not count towards the five.
+Five temporary failures (a 429, a 5xx, or no response) with no success between them stop the fetching, because that means the API is in trouble. They are counted in the order of the records, not the order in which answers arrive, and the records already in flight finish and are kept if they succeed. A 404, an invalid response, or a response for another record is a fault in one record, so it does not count towards the five.
 
 These fail the whole run and roll it back:
 
@@ -45,7 +45,24 @@ The run's `summary` says what happened. `failed` counts the skipped records and 
 
 A fault in a few records does not fail the run, and neither does one that reaches fewer than ten new records in each run. It shows only as `failed` above zero in run after run, while the runs succeed. Nothing alerts on that yet, and it has to be closed before launch.
 
-The first run of `members` against the live API, on 2026-12-30, sent 500 requests in 68 seconds.
+The first run of `members` against the live API, on 2026-12-30, sent 500 requests in 68 seconds, one after another.
+
+## Eight records at once
+
+`members` and `bills` fetch the details of eight records at the same time. The requests for one record still follow one another, and so do the pages of a list. The reason is that the API can be slow to answer a request but answers several side by side. On the evening of 2026-12-30 we fetched the same number of bill details, 32, at four settings, and every response was a 200:
+
+| Requests at once | Time for 32 bill details |
+| --- | --- |
+| 1 | 72.1 seconds (median 2.4 seconds a request) |
+| 4 | 15.2 seconds |
+| 8 | 8.9 seconds |
+| 16 | 5.5 seconds |
+
+Sixteen was faster still, but eight is enough for a run of `bills` to come near its 6,000 requests on a slow evening. More would not load more bills in a run that reaches that limit. The rate limit is not the constraint: runs every 30 minutes can send at most 13,000 requests an hour, and the API's response header allows 20,000.
+
+Results are kept in the order of the records, so when nothing stops a run early, what it stores and reports does not depend on which answer arrives first. When a limit does stop it, which records had already started can depend on timing.
+
+A record starts only if the requests left cover the usual number (one for a member, four for a bill) for it and for every record in flight. Near the end of the allowance, fewer records therefore run at once.
 
 ## Loading bills
 
@@ -53,15 +70,15 @@ The first run of `members` against the live API, on 2026-12-30, sent 500 request
 
 The second pass fetches details, for the bills just listed and for those still waiting from earlier runs. A bill costs one request if its detail shows that nothing changed, and usually four if something did: the detail, the actions, the cosponsors, and the summaries. A list that the detail counts as empty is not requested, and a list of more than 250 entries takes one request for each 250.
 
-The pass does not start a bill with fewer than four requests left. If the requests run out inside a bill with long lists, what was fetched for that bill is dropped, and the bill waits for the next run. The exception is the first bill of the pass. It had the whole allowance, so the next run could not finish it either; it is marked as failed with the reason `too large` and moves to the back of the queue.
+The pass does not start a bill with fewer than four requests left. If the requests run out inside a bill with long lists, what was fetched for that bill is dropped, and the bill waits for the next run. This can happen to several bills in flight together. If the pass has not finished a single bill by then, the next run would do no better, so the bill that used the most requests is marked as failed with the reason `too large` and moves to the back of the queue.
 
 After the writes, `bills` works out again the stage of every fetched bill that a finished Congress left unfinished, using the stored actions. That is how a bill becomes `died` when the API no longer lists it as changed. A bill that was only listed is left alone, because without its actions it would wrongly read as died.
 
 Two more fields appear in the summary of a `bills` run: `unchanged` counts the bills whose detail showed no change, and `pending` the bills that still need their detail when the run ends. A run that stops early succeeds, so a succeeded run does not mean that every bill is current. `needs_detail` on the bill does say so, and a page that shows a bill with it set has to tell the reader that an update is waiting.
 
-There is no separate command for the first load. The 119th Congress had 21,060 bills on 2026-12-30. At up to four requests each, they need about 14 runs of 6,000 requests, or 7 hours at one run every 30 minutes. That holds only if 6,000 requests fit in 20 minutes, which takes an average below 0.2 seconds a request. When the API is slower, the deadline ends each run sooner and the load takes more runs.
+There is no separate command for the first load. The 119th Congress had 21,060 bills on 2026-12-30, and at the speed measured that evening they take about 12 runs, or 6 hours at one run every 30 minutes. The run behind that estimate stored 1,743 bills in 20 minutes, or 87 a minute, with 5,122 requests and no failures, and stopped at the deadline. An earlier run that evening, which fetched one bill at a time, stored 184 bills with 655 requests in the same time, part of which went to listing the whole Congress.
 
-That happened on the first live run, on the evening of 2026-12-30. In 20 minutes it sent 655 requests, an average of 1.8 seconds each. It listed all 21,060 bills and stored the detail of 184, with no failures. At that speed the first load would take about two days of runs.
+The estimate moves with the API's speed and with the bills. Those with the oldest changes come first and took about three requests each; bills that need all four would take more runs.
 
 ## Overlapping and interrupted runs
 

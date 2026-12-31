@@ -145,7 +145,10 @@ async function findOutdated(
 }
 
 /** The member's detail, or null if the answer is for another member. */
-async function fetchMember(client: CongressClient, bioguideId: string) {
+async function fetchMember(
+  client: CongressClient,
+  { bioguideId }: OutdatedMember,
+) {
   const detail = await client.get(`/member/${bioguideId}`, memberDetail);
   return detail.bioguideId === bioguideId ? detail : null;
 }
@@ -178,7 +181,7 @@ export const members: Source = {
       ctx,
       outdated,
       1,
-      ({ bioguideId }) => fetchMember(client, bioguideId),
+      fetchMember,
     );
 
     await upsertListed(tx, listed);

@@ -107,3 +107,7 @@ Added `detail_failed_at` to the data model page with migration `0003`, and rewro
 ## [2026-12-30] update | Bills source
 
 Added to the architecture page how the `bills` source lists and fetches bills, what its summary holds, and how long a first load takes, with the numbers of its first live run. The rules for a record that fails now cover members and bills together, as the code does in `src/ingest/details.ts`. Added `detail_failed_at` for bills to the data model page with migration `0004`, and the slow evening to the Congress.gov API page.
+
+## [2026-12-30] update | Sources fetch eight records at once
+
+Added to the architecture page why `members` and `bills` fetch eight details at the same time, with the measurements behind it, and what that changes in the rules for stopping. The estimate for the first load of bills is now about 6 hours, from a live run at that setting.
