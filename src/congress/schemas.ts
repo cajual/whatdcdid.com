@@ -216,7 +216,8 @@ export const billActionsPage = z
         .object({
           actionDate: z.iso.date(),
           actionTime: z.string().nullable().default(null),
-          text: z.string(),
+          // Some introductions recorded by the Library of Congress have no text.
+          text: z.string().nullable().default(null),
           type: z.string().nullable().default(null),
           actionCode: z.string().nullable().default(null),
           // Actions recorded by the Senate name their source and give no code for it.

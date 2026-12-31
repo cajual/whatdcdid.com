@@ -15,6 +15,13 @@
       "when": 1798673750088,
       "tag": "0001_reflective_peter_quill",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798680516215,
+      "tag": "0002_mysterious_zeigeist",
+      "breakpoints": true
     }
   ]
 }

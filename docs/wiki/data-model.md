@@ -94,7 +94,7 @@ We checked the rules on 2026-12-30 against the public bill status files of the 1
 
 ## bill_actions
 
-One row per entry in the bill's action list. The same event can appear twice, recorded once by the chamber and once by the Library of Congress, and both rows are stored as received. Code that counts events has to allow for that. `source_system_code` and `source_system_name` say who recorded the row. `recorded_votes` holds the API's references to the roll-call votes linked to the action, and is an empty list when there are none.
+One row per entry in the bill's action list. The same event can appear twice, recorded once by the chamber and once by the Library of Congress, and both rows are stored as received. Code that counts events has to allow for that. `text` is null on the few introductions the API sends without one. `source_system_code` and `source_system_name` say who recorded the row. `recorded_votes` holds the API's references to the roll-call votes linked to the action, and is an empty list when there are none.
 
 ## bill_cosponsors
 

@@ -12,7 +12,8 @@ export interface StageInput {
   /** Newest first, the order in which the API lists them. */
   actions: {
     actionDate: string;
-    text: string;
+    /** Null on some introductions, which the rules then read as an action that says nothing. */
+    text: string | null;
     type: string | null;
     actionCode: string | null;
     sourceSystemCode: number | null;
@@ -21,7 +22,7 @@ export interface StageInput {
   congressEnded: boolean;
 }
 
-type Action = StageInput["actions"][number];
+type Action = StageInput["actions"][number] & { text: string };
 
 /** Whether the versions the two chambers passed are the same, as far as the record says. */
 type Versions = "same" | "different" | "unknown";
@@ -259,7 +260,8 @@ export function deriveStage(input: StageInput): BillStage | null {
   let withPresident: BillStage | null = null;
   let beforeVote: BillStage | null = "introduced";
 
-  for (const action of input.actions.toReversed()) {
+  for (const received of input.actions.toReversed()) {
+    const action = { ...received, text: received.text ?? "" };
     const event = readEvent(action);
     switch (event?.kind) {
       case "passed":

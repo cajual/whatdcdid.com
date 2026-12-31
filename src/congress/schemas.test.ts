@@ -355,3 +355,12 @@ test("a link is stored in the form a browser resolves it to", () => {
     "https://www.congress.gov/@evil.example/",
   );
 });
+
+test("an action with no text, as the API sends for some introductions, has a null text", () => {
+  const body = fixture("bill.119.hres.214.actions.json");
+  const page = billActionsPage.parse(body);
+  expect(page.items.at(-1)).toMatchObject({
+    actionCode: "Intro-H",
+    text: null,
+  });
+});

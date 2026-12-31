@@ -208,7 +208,7 @@ describe("one event recorded twice", () => {
     expect(
       stage(
         "hr",
-        actions.filter(({ text }) => !text.startsWith("Passed Senate")),
+        actions.filter(({ text }) => !text?.startsWith("Passed Senate")),
       ),
     ).toBe("chambers-disagree");
   });
@@ -447,4 +447,16 @@ test("a later passage replaces a failed vote", () => {
     ...recorded("119.hr.11158"),
   ];
   expect(stage("hr", actions)).toBe("passed-house");
+});
+
+test("a resolution whose introduction has no text is read from its other actions", () => {
+  expect(
+    deriveStage({
+      type: "hres",
+      title: "A resolution",
+      actions: recorded("119.hres.214"),
+      laws: [],
+      congressEnded: false,
+    }),
+  ).toBe("agreed-to");
 });
