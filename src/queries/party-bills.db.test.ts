@@ -9,7 +9,6 @@ import {
 } from "../../test/db/rows";
 import { createDb } from "../db/client";
 import { billCosponsors, billStages, billTypes } from "../db/schema";
-import type { SponsorParty } from "../lib/parties";
 import { billsListPage } from "./bills";
 import { partyBillsPage } from "./party-bills";
 
@@ -192,25 +191,54 @@ describe("the steps", () => {
   });
 });
 
-test("the laws of a party are the list its link opens", async () => {
-  await addBill(db, "hr", 1, { ...by("D1"), stage: "law" });
-  await addBill(db, "hr", 2, { ...by("D2"), stage: "veto-overridden" });
-  await addBill(db, "s", 3, { ...by("D1"), stage: "law" });
-  await addBill(db, "hr", 4, { ...by("R1"), stage: "law" });
-  await addBill(db, "hr", 5, { ...by("N1"), stage: "law" });
-  await addBill(db, "hr", 6, by("D1"));
+test("each party's numbers are the totals of the lists limited to it", async () => {
+  // The letter of the first is that of the Independents, and of the second the Republicans'.
+  await addMember(db, "ID1", {
+    parties: [
+      { abbreviation: "ID", name: "Independent Democrat", startYear: 2019 },
+    ],
+  });
+  await addMember(db, "RE1", {
+    parties: [{ abbreviation: "RE", name: "Reform", startYear: 2019 }],
+  });
+  const sponsors = ["D1", "D2", "I1", "R1", "N1", "ID1", "RE1"];
+  let number = 0;
+  for (const type of ["hr", "s"] as const) {
+    for (const [index, sponsor] of sponsors.entries()) {
+      // A different number of laws for each sponsor.
+      for (let law = 0; law <= index; law += 1) {
+        number += 1;
+        await addBill(db, type, number, {
+          ...by(sponsor),
+          stage: law % 2 ? "veto-overridden" : "law",
+        });
+      }
+      number += 1;
+      await addBill(db, type, number, by(sponsor));
+      number += 1;
+      await addBill(db, type, number, { ...reserved, ...by(sponsor) });
+    }
+  }
   for (const type of [undefined, "hr", "s"] as const) {
     const { rows } = await partyBillsPage(db, { congress: 119, type });
-    for (const { letter, reached } of rows) {
-      if (letter === null) continue;
-      const { bills } = await billsListPage(db, {
-        congress: 119,
-        type,
-        stage: "became-law",
-        party: letter as SponsorParty,
-        page: 1,
-      });
-      expect(bills.total, `${type} ${letter}`).toBe(reached.law);
+    expect(rows.map(({ party, filter }) => [party, filter])).toEqual([
+      ["Democrat", "D"],
+      ["Independent", "I"],
+      ["Independent Democrat", null],
+      ["Reform", null],
+      ["Republican", "R"],
+      [null, null],
+    ]);
+    for (const { filter, introduced, reached } of rows) {
+      if (filter === null) continue;
+      const list = { congress: 119, type, party: filter, page: 1 };
+      const all = await billsListPage(db, list);
+      const laws = await billsListPage(db, { ...list, stage: "became-law" });
+      const reservedNumbers = (filter === "D" ? 2 : 1) * (type ? 1 : 2);
+      expect(all.bills.total, `${type} ${filter}`).toBe(
+        introduced + reservedNumbers,
+      );
+      expect(laws.bills.total, `${type} ${filter}`).toBe(reached.law);
     }
   }
 });

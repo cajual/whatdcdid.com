@@ -9,6 +9,7 @@ import {
   sponsoredBy,
   stageFilterLabel,
   undatedSentence,
+  unrecordedPartySentence,
   updateWaitingSentence,
   windowSentence,
 } from "../lib/bills-list";
@@ -36,6 +37,8 @@ type Props = {
   loadingCounts?: StageCount[];
   /** How many bills lack the date that the list is limited by. */
   undated?: number;
+  /** How many bills a list by party lacks because their sponsor's party is not known. */
+  unrecorded?: number;
 };
 
 const {
@@ -46,6 +49,7 @@ const {
   chartCounts,
   loadingCounts = chartCounts,
   undated = 0,
+  unrecorded = 0,
 } = Astro.props;
 const { congress, stage, type, party, window } = list;
 
@@ -73,6 +77,7 @@ if (stage === "became-law" || stage === "passed-one-chamber") {
 }
 
 const undatedNote = undatedSentence(undated);
+const unrecordedNote = unrecordedPartySentence(unrecorded);
 
 /** Whether the column beside the list has anything in it. Without it the list takes the full width. */
 const aside = bars.length > 0 || loading != null || chartUpdates != null;
@@ -166,12 +171,14 @@ const listPath = (changes: Partial<BillsList> & { page?: number }) =>
         )}
         {undatedNote && <p class="note">{undatedNote}</p>}
         {bills.total === 0 && <p>{nothingFoundSentence(list)}</p>}
+        {bills.items.length === 0 && unrecordedNote && <p class="note">{unrecordedNote}</p>}
         <BillRows
           bills={bills}
           label="Bills and resolutions"
           hrefOf={(page) => listPath({ page })}
         >
           <p class="total">{countSentence(list, bills.total)}</p>
+          {unrecordedNote && <p class="note">{unrecordedNote}</p>}
           {listUpdates && <p class="note">{listUpdates}</p>}
         </BillRows>
       </section>

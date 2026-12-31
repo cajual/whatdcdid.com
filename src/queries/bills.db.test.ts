@@ -955,6 +955,36 @@ describe("a list limited to the sponsor's party", () => {
     }
   });
 
+  test("counts the bills it leaves out because the sponsor's party is not recorded", async () => {
+    const law = { stage: "law" } as const;
+    // Joined a party only after this Congress, as far as the record says.
+    await addMember(db, "N2", { parties: [democrat(2027)] });
+    await addMember(db, "O1", {
+      parties: [
+        { abbreviation: "ID", name: "Independent Democrat", startYear: 2019 },
+      ],
+    });
+    await addBill(db, "hr", 1, { ...law, sponsorBioguideId: "D1" });
+    await addBill(db, "hr", 2, { ...law, sponsorBioguideId: "N1" });
+    await addBill(db, "hr", 3, { sponsorBioguideId: "N2" });
+    await addBill(db, "s", 4, { ...law, sponsorBioguideId: "N1" });
+    // The party of the sponsors of these is another one, and the last has no sponsor yet.
+    await addBill(db, "hr", 5, { ...law, sponsorBioguideId: "R1" });
+    await addBill(db, "hr", 6, { ...law, sponsorBioguideId: "O1" });
+    await addBill(db, "hr", 7, listedOnly);
+    const unrecorded = async (
+      filters: Partial<Parameters<typeof billsListPage>[1]>,
+    ) =>
+      (await billsListPage(db, { congress: 119, page: 1, ...filters }))
+        .unrecorded;
+    expect(await unrecorded({ party: "D" })).toBe(3);
+    expect(await unrecorded({ party: "I" })).toBe(3);
+    expect(await unrecorded({ party: "D", type: "hr" })).toBe(2);
+    expect(await unrecorded({ party: "D", type: "hr", stage: "law" })).toBe(1);
+    // Without the filter the list has them all.
+    expect(await unrecorded({})).toBe(0);
+  });
+
   test("counts the bills without dates that could be the party's", async () => {
     const window = {
       event: "passed",

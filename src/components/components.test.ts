@@ -438,6 +438,39 @@ test("while every bill is waiting there is no chart, and the sentence links to t
   });
 });
 
+test("a list by party says how many bills have no recorded party, with rows and without", async () => {
+  const counts = [{ stage: "law", count: 1, awaitingUpdate: 0 }];
+  const item = {
+    congress: 119,
+    type: "hr",
+    number: 1,
+    title: "A title",
+    pending: false,
+    latestActionDate: null,
+    displayStage: "law",
+  };
+  for (const bills of [
+    { items: [item], total: 1, page: 1, pages: 1 },
+    { items: [], total: 0, page: 1, pages: 0 },
+  ]) {
+    const props = {
+      list: { congress: 119, party: "D" },
+      now: inThe119th,
+      bills,
+      congressCounts: counts,
+      chartCounts: counts,
+    };
+    const sentence = "2 more bills have a sponsor whose party is not recorded.";
+    const text = textOf(
+      await render(BillsListing, { ...props, unrecorded: 2 }),
+    );
+    expect(text.split(sentence)).toHaveLength(2);
+    expect(textOf(await render(BillsListing, props))).not.toContain(
+      "more bill",
+    );
+  }
+});
+
 test("both ways of becoming law count in the list's update sentence", async () => {
   const counts = [
     { stage: "in-committee", count: 9, awaitingUpdate: 4 },
@@ -2026,6 +2059,7 @@ describe("the bills by party", () => {
   ) => ({
     party,
     letter,
+    filter: letter,
     introduced: loaded,
     loaded,
     inCommittee: loaded - 1,
@@ -2061,6 +2095,9 @@ describe("the bills by party", () => {
       /Democrats 40 80% .*Independents 10 20% .*party not recorded 7 .*Reserved numbers, not introduced 3 /,
     );
     expect(text).toContain("The percentages are shares of the 50 whose");
+    expect(text).toContain(
+      "The bills list counts these numbers too, also when it is limited to a party.",
+    );
     expect(text).toContain(
       "This site has loaded the details of 53 of the 60 bills and resolutions in the 119th Congress so far, and 7 are still waiting to be loaded",
     );

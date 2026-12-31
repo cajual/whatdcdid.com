@@ -9,7 +9,7 @@ import {
 } from "../lib/bills-list";
 import { emptyListSentence } from "../lib/congress-param";
 import { billTypeLabel, billTypeName, formatCount } from "../lib/format";
-import { partyLabel, partyLetters } from "../lib/parties";
+import { partyLabel } from "../lib/parties";
 import {
   committeeSentence,
   crossPartySentence,
@@ -70,15 +70,14 @@ const loadedRows = rows.filter(({ loaded }) => loaded > 0);
 const steps = stepsFor(type);
 const mostLaws = Math.max(1, ...loadedRows.map(({ reached }) => reached.law));
 const laws = loadedRows.map((row) => {
-  const party = partyLetters.find((letter) => letter === row.letter);
   const { law } = row.reached;
   return {
     ...nameOf(row),
     value: formatCount(law),
     width: (100 * law) / mostLaws,
     href:
-      party && law > 0
-        ? `${billsPath({ congress, type, party, stage: "became-law" })}#list`
+      row.filter && law > 0
+        ? `${billsPath({ congress, type, party: row.filter, stage: "became-law" })}#list`
         : undefined,
   };
 });
@@ -126,7 +125,7 @@ const committee = committeeSentence(loadedRows);
             <p class="note">
               The sponsor is the member who introduced the bill.
               {knownTotal > 0 && ` The percentages are shares of the ${formatCount(knownTotal)} whose sponsor's party is recorded.`}
-              {reservedNumbers > 0 && " A reserved number is set aside for a party leader and has not been used."}
+              {reservedNumbers > 0 && " A reserved number is set aside for a party leader and has not been used. The bills list counts these numbers too, also when it is limited to a party."}
             </p>
             {loading && (
               <p class="note">

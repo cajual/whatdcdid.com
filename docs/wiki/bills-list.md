@@ -34,7 +34,7 @@ With a type in force, the chart, the filter, and the count above the list use th
 
 The bars, the form, and the page links lead to `#list`, so that a reader who follows one sees the list and not the chart again.
 
-**Sponsor's party.** `party` takes `D`, `I`, or `R` and limits the list to bills whose sponsor was in that party in the Congress of the list. The laws on [the page of bills by party](party-bills.md) link to it. The filter leaves out every bill that is not loaded, because its sponsor is not known yet. The sentence under the chart therefore ignores the party and counts the bills of every party, and it says why. For a list by a date, the sentence on bills left out counts those of the party and those without a stored sponsor.
+**Sponsor's party.** `party` takes `D`, `I`, or `R` and limits the list to bills whose sponsor was in that party in the Congress of the list. The laws on [the page of bills by party](party-bills.md) link to it. The filter leaves out every bill that is not loaded, because its sponsor is not known yet. The sentence under the chart therefore ignores the party and counts the bills of every party, and it says why. A loaded bill whose sponsor has no known party in that Congress is left out too, and a sentence beside the count says how many of those the other filters allow. For a list by a date, the sentence on bills left out counts those of the party and those without a stored sponsor.
 
 ## Dates
 

@@ -5,7 +5,9 @@ import {
   desc,
   eq,
   inArray,
+  isNotNull,
   isNull,
+  notInArray,
   or,
   type SQL,
   sql,
@@ -30,7 +32,7 @@ import {
   type VotesFreshness,
   votesFreshness,
 } from "../ingest/freshness";
-import { partyLetters, type SponsorParty } from "../lib/parties";
+import { type SponsorParty, sponsorPartyOf } from "../lib/parties";
 import type { DisplayStage } from "../lib/stages";
 import { policyAreas } from "../lib/topics";
 import { type BillMember, membersAsOf, partiesDuring } from "./as-of";
@@ -395,16 +397,35 @@ async function undatedBills(
   return db.$count(bills, and(matches(others), possible, undated));
 }
 
-/** The members of a party during the Congress. A party that does not exist has none. */
+/** The members of a party during the Congress, and everyone whose party then is known. */
 async function membersOf(
   db: Db,
   party: SponsorParty,
   congress: number,
-): Promise<string[]> {
-  if (!partyLetters.includes(party)) return [];
+): Promise<{ sponsors: string[]; known: string[] }> {
   const parties = await partiesDuring(db, congress);
-  return [...parties].flatMap(([bioguideId, { letter }]) =>
-    letter === party ? bioguideId : [],
+  return {
+    sponsors: [...parties].flatMap(([bioguideId, { name }]) =>
+      sponsorPartyOf(name) === party ? bioguideId : [],
+    ),
+    known: [...parties.keys()],
+  };
+}
+
+/** How many bills the filters allow whose sponsor is none of those with a known party. */
+async function unrecordedBills(
+  db: Db,
+  filters: BillFilters,
+  known: string[],
+): Promise<number> {
+  if (!areFilters(filters)) return 0;
+  return db.$count(
+    bills,
+    and(
+      matches(filters),
+      isNotNull(bills.sponsorBioguideId),
+      notInArray(bills.sponsorBioguideId, known),
+    ),
   );
 }
 
@@ -447,24 +468,35 @@ export function billsListPage(
   loadingCounts: StageCount[];
   /** How many bills the list leaves out for want of the date that the window goes by. */
   undated: number;
+  /** How many bills a list by party leaves out because their sponsor's party is not known. */
+  unrecorded: number;
   updated: Date | null;
 }> {
   const { congress, type, window } = filters;
   return inSnapshot(db, async (snapshot) => {
-    const sponsors =
+    const members =
       party === undefined
         ? undefined
         : await membersOf(snapshot, party, congress);
+    const sponsors = members?.sponsors;
     const list = { ...filters, sponsors };
-    const [bills, congressCounts, listCounts, partyCounts, undated, updated] =
-      await Promise.all([
-        listBills(snapshot, { ...list, page }),
-        stageCounts(snapshot, { congress }),
-        (type || window) && stageCounts(snapshot, { congress, type, window }),
-        sponsors && stageCounts(snapshot, { congress, type, window, sponsors }),
-        undatedBills(snapshot, list),
-        lastUpdated(snapshot, party ? ["members", "bills"] : ["bills"]),
-      ]);
+    const [
+      bills,
+      congressCounts,
+      listCounts,
+      partyCounts,
+      undated,
+      unrecorded,
+      updated,
+    ] = await Promise.all([
+      listBills(snapshot, { ...list, page }),
+      stageCounts(snapshot, { congress }),
+      (type || window) && stageCounts(snapshot, { congress, type, window }),
+      sponsors && stageCounts(snapshot, { congress, type, window, sponsors }),
+      undatedBills(snapshot, list),
+      members ? unrecordedBills(snapshot, filters, members.known) : 0,
+      lastUpdated(snapshot, party ? ["members", "bills"] : ["bills"]),
+    ]);
     const loadingCounts = listCounts ?? congressCounts;
     return {
       bills,
@@ -472,6 +504,7 @@ export function billsListPage(
       chartCounts: partyCounts ?? loadingCounts,
       loadingCounts,
       undated,
+      unrecorded,
       updated,
     };
   });

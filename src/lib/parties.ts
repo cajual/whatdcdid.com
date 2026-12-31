@@ -29,6 +29,14 @@ export function partyOfLetter(letter: string): string {
   return lettersToNames[letter] ?? letter;
 }
 
+/**
+ * The filter for the members of a party, by its name and not its first letter, which two
+ * parties can share. Null for a party the bills list has no filter for.
+ */
+export function sponsorPartyOf(party: string | null): SponsorParty | null {
+  return partyLetters.find((letter) => partyOfLetter(letter) === party) ?? null;
+}
+
 /** What follows the count of those with this letter, such as "Democrats" after 2. */
 export function letterLabel(letter: string, count: number): string {
   const party = lettersToNames[letter];

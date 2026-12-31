@@ -237,8 +237,9 @@ test("the list of a party's bills shows one state of the database", async () => 
   const expected = await billsListPage(db, list);
   const changes = commitAfterEachRead(ingestMembers);
   const page = await billsListPage(db, list);
-  // The parties, the bills and their total, the stages of all and of the party, and the update time.
-  expect(changes()).toBe(6);
+  // The parties, the bills and their total, the stages of all and of the party, the bills whose
+  // sponsor has no party, and the update time.
+  expect(changes()).toBe(7);
   expect(page).toEqual(expected);
   expect(page.bills.total).toBe(1);
   expect(sum(page.chartCounts)).toBe(1);

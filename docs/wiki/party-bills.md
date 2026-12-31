@@ -9,7 +9,9 @@ The party is the sponsor's in the Congress of the bill, by the rule in [Queries 
 A database test checks that the rows add up to the total of the bills list for every type. Two rows make that hold:
 
 - **Sponsor's party not recorded** has the bills without a stored sponsor and those whose sponsor has no known party. A bill has no sponsor until its detail is loaded, so while loading is under way this row can be the largest by far. It has no bar, for the reason that bills waiting have none in [the stage chart](bills-list.md#the-stage-chart).
-- **Reserved numbers, not introduced** has the bills without a latest action, as in the home page's count of introductions. The bills list can be limited to a party and then includes that party's reserved numbers, so its total can be higher than the number here.
+- **Reserved numbers, not introduced** has the bills without a latest action, as in the home page's count of introductions. The bills list can be limited to a party and then includes that party's reserved numbers, so its total can be higher than the number here. The note on the page says so.
+
+The list and this page decide a party the same way, by its stored name, with `sponsorPartyOf`. The first letter would not do: "Independent Democrat", should Congress.gov give it, has a row of its own here, and its letter would have put those members among the Independents in the list. The list has no filter for such a party, so its laws have no link. On 2026-12-31 every party stored was Democratic (`D`), Independent (`I`), or Republican (`R`).
 
 The percentages leave out both rows. A share of all bills would say more about how far the loading has come than about the parties.
 

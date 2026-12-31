@@ -11,7 +11,11 @@ import {
 import type { Db } from "../db/client";
 import { type BillType, billCosponsors, bills, billTypes } from "../db/schema";
 import { lastUpdated } from "../ingest/freshness";
-import { partiesInNameOrder } from "../lib/parties";
+import {
+  partiesInNameOrder,
+  type SponsorParty,
+  sponsorPartyOf,
+} from "../lib/parties";
 import { type Step, stagesAt } from "../lib/party-bills";
 import type { DisplayStage } from "../lib/stages";
 import { partiesDuring } from "./as-of";
@@ -26,6 +30,8 @@ export interface PartyBills {
   /** What a member of the party is called. Null when the sponsor or their party is not recorded. */
   party: string | null;
   letter: string | null;
+  /** The filter that limits the bills list to the party, if it has one. */
+  filter: SponsorParty | null;
   /** Without the reserved numbers that were never used. */
   introduced: number;
   /** Those whose details are loaded, which all are when the party is known. */
@@ -120,6 +126,7 @@ export function partyBillsPage(
         return {
           party,
           letter: party === null ? null : (letters.get(party) ?? null),
+          filter: sponsorPartyOf(party),
           introduced: row.introduced,
           loaded: row.loaded,
           inCommittee: row.inCommittee,

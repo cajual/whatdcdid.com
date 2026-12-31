@@ -49,6 +49,7 @@ test("a party's laws lead to the list of them", async ({ page }) => {
   await expect(page.locator("#list").getByRole("listitem")).toContainText(
     "H.R. 1",
   );
+  await expect(page.locator("#list")).not.toContainText("more bill");
   await expect(
     page
       .getByRole("combobox", { name: "Sponsor's party" })
@@ -74,4 +75,16 @@ test("the type is chosen without scripts, and an unknown one is dropped", async 
   expect(response?.status()).toBe(200);
   await expect(section(page, laws)).toHaveCount(1);
   await context.close();
+});
+
+test("a list by party says how many bills have a sponsor without a recorded party", async ({
+  page,
+}) => {
+  // The sponsor of most made-up bills has no party record.
+  await page.goto("/bills?party=D&type=hres");
+  await expect(page.locator("#list")).toContainText(
+    /\d+ more bills have a sponsor whose party is not recorded\./,
+  );
+  await page.goto("/bills?type=hres");
+  await expect(page.locator("#list")).not.toContainText("more bills have");
 });

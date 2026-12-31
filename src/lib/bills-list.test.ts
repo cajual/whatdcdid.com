@@ -7,6 +7,7 @@ import {
   parseBillsParams,
   stageFilterLabel,
   undatedSentence,
+  unrecordedPartySentence,
   updateWaitingSentence,
   windowSentence,
 } from "./bills-list";
@@ -310,5 +311,15 @@ test("the sentences about a list name the sponsor's party", () => {
   );
   expect(nothingFoundSentence({ congress: 119, party: "R" })).toBe(
     "This site has no bills or resolutions sponsored by Republicans in the 119th Congress.",
+  );
+});
+
+test("a list by party says how many bills have a sponsor without one", () => {
+  expect(unrecordedPartySentence(0)).toBeNull();
+  expect(unrecordedPartySentence(1)).toBe(
+    "1 more bill has a sponsor whose party is not recorded.",
+  );
+  expect(unrecordedPartySentence(1200)).toBe(
+    "1,200 more bills have a sponsor whose party is not recorded.",
   );
 });
