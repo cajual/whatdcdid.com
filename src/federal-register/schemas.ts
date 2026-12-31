@@ -100,6 +100,14 @@ const presidentialDocument = z
 
 export type PresidentialDocument = z.infer<typeof presidentialDocument>;
 
+/**
+ * What tells one unreadable document from another: its number, or all of it if even that cannot
+ * be read. Two that differ in nothing then count as one, which can fail a run but not hide a gap.
+ */
+const rejectedKey = (item: unknown): string =>
+  z.object({ document_number: text }).safeParse(item).data?.document_number ??
+  JSON.stringify(item);
+
 /** A document that is malformed is null, so that it costs one document and not the list. */
 export const documentsPage = z
   .object({
@@ -107,17 +115,18 @@ export const documentsPage = z
     // An empty list has none.
     results: z
       .array(
-        z
-          .unknown()
-          .transform(
-            (item) => presidentialDocument.safeParse(item).data ?? null,
-          ),
+        z.unknown().transform((item) => ({
+          document: presidentialDocument.safeParse(item).data ?? null,
+          key: rejectedKey(item),
+        })),
       )
       .default([]),
     next_page_url: z.string().optional(),
   })
   .transform(({ count, results, next_page_url: next }) => ({
-    items: results,
+    items: results.map(({ document }) => document),
+    /** The key of each document that is null in `items`. */
+    rejected: results.flatMap(({ document, key }) => (document ? [] : key)),
     count,
     next,
   }));

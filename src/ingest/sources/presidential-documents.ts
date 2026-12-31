@@ -17,8 +17,8 @@ const maxPages = 20;
 async function fetchDocuments({ fetch, clock, deadline }: SourceContext) {
   const client = createFederalRegisterClient(fetch);
   const documents = new Map<string, PresidentialDocument>();
-  let entries = 0;
-  let rejected = 0;
+  // By number, so that one on two pages does not hide one that is missing.
+  const rejected = new Set<string>();
   let next: string | undefined = documentsUrl(TERM_START);
   while (next !== undefined) {
     if (client.requests >= maxPages) {
@@ -37,28 +37,29 @@ async function fetchDocuments({ fetch, clock, deadline }: SourceContext) {
       documentsPage,
     );
     for (const item of page.items) {
-      if (item === null) rejected += 1;
-      else documents.set(item.documentNumber, item);
+      if (item) documents.set(item.documentNumber, item);
     }
-    entries += page.items.length;
+    for (const key of page.rejected) rejected.add(key);
+    for (const number of documents.keys()) rejected.delete(number);
+    const listed = documents.size + rejected.size;
     next = page.next;
     // A succeeded run makes the pages look up to date, so a list with a gap must fail.
-    if (next === undefined && entries < page.count) {
+    if (next === undefined && listed < page.count) {
       throw new Error(
-        `presidential-documents: the list has ${entries} of its ${page.count} documents`,
+        `presidential-documents: the list has ${listed} of its ${page.count} documents`,
       );
     }
   }
   if (documents.size === 0) {
     throw new Error(
-      rejected > 0
-        ? `presidential-documents: none of the ${rejected} listed documents could be read`
+      rejected.size > 0
+        ? `presidential-documents: none of the ${rejected.size} listed documents could be read`
         : "presidential-documents: the list has no documents",
     );
   }
   return {
     documents: [...documents.values()],
-    rejected,
+    rejected: rejected.size,
     requests: client.requests,
   };
 }

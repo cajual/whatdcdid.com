@@ -132,6 +132,46 @@ test("the run follows the next page, and counts a document on both pages once", 
   expect(summary).toMatchObject({ listed: 3, stored: 3, requests: 2 });
 });
 
+const nextPage = "https://www.federalregister.gov/api/v1/documents?page=2";
+
+test("a document on two pages does not stand in for a missing one", async () => {
+  const { status, error } = await run([
+    answer(all.slice(0, 2), { count: 4, next_page_url: nextPage }),
+    answer(all.slice(1, 3), { count: 4 }),
+  ]);
+  expect(status).toBe("failed");
+  expect(error).toContain("the list has 3 of its 4 documents");
+  expect(await stored()).toEqual([]);
+});
+
+test("neither does an unreadable one, with or without its number", async () => {
+  const unreadable = [
+    { ...order, document_number: "a", title: null },
+    { title: "b" },
+  ];
+  const { status, error } = await run([
+    answer([order, ...unreadable], { count: 5, next_page_url: nextPage }),
+    answer(unreadable, { count: 5 }),
+  ]);
+  expect(status).toBe("failed");
+  expect(error).toContain("the list has 3 of its 5 documents");
+});
+
+test("a document that is readable on one of two pages is stored and not rejected", async () => {
+  const unreadable = { ...order, title: null };
+  for (const pages of [
+    [order, unreadable],
+    [unreadable, order],
+  ]) {
+    const { summary } = await run([
+      answer(pages.slice(0, 1), { count: 1, next_page_url: nextPage }),
+      answer(pages.slice(1), { count: 1 }),
+    ]);
+    expect(summary).toMatchObject({ listed: 1, rejected: 0 });
+  }
+  expect(await numbers()).toEqual(["2026-25792"]);
+});
+
 test("a run that reaches the deadline between two pages fails and stores nothing", async () => {
   const next = "https://www.federalregister.gov/api/v1/documents?page=2";
   const { status, error, requests } = await run(
@@ -175,7 +215,7 @@ test("a malformed document, a new subtype, and a missing president are counted",
 test.each([
   [
     "no usable document",
-    [answer([{}, {}])],
+    [answer([{}, { title: "b" }])],
     "none of the 2 listed documents could be read",
   ],
   [

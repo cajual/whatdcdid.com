@@ -91,6 +91,7 @@ test("a page names the next one, and an empty list has no results at all", () =>
   ).toBeUndefined();
   expect(documentsPage.parse(fixture("documents.none.json"))).toEqual({
     items: [],
+    rejected: [],
     count: 0,
     next: undefined,
   });
