@@ -163,12 +163,12 @@ All six columns are null on a bill whose detail was never stored. A bill whose s
 - `requirement` is "2/3" for a House vote that needed two thirds, and otherwise null.
 - `bill_congress`, `bill_type`, and `bill_number` name the bill, which may not be stored. All three are null if the record names none.
 - `amendment` is a short name such as "H.Amdt. 175". `subject` is always null for House votes.
-- `yeas`, `nays`, `present`, and `not_voting` are counted from the positions, never copied from the source's totals.
+- `yeas`, `nays`, `present`, and `not_voting` are counted from the positions, never copied from the source's totals. A candidate named in an election is in none of them, so an election has 0 yeas and 0 nays.
 - `list_stamp` is the list's `updateDate` when the vote was stored.
 
 `vote_party_totals` has the same four counts for each party letter in the vote, and they add up to the vote's own.
 
-`vote_positions` has one row for each member in the vote's record, in the record's order. `name`, `party`, and `state` are what that record gives, so a member who changes party later keeps the old letter here. `bioguide_id` is null when the member is not in `members`. `cast` is one of four values, and `cast_text` the record's word: "Yea", "Aye", and "Guilty" are `yea`, and "Nay", "No", and "Not Guilty" are `nay`.
+`vote_positions` has one row for each member in the vote's record, in the record's order. `name`, `party`, and `state` are what that record gives, so a member who changes party later keeps the old letter here. `bioguide_id` is stored as the source gives it and is not a foreign key, so it can name a member who is not in `members`. A page has to check before it links to one. It is null only when the source gives no ID. `cast` is one of five values, and `cast_text` the record's word: "Yea", "Aye", and "Guilty" are `yea`, and "Nay", "No", and "Not Guilty" are `nay`. In an election, `other` is a named candidate, and `cast_text` has the name.
 
 `senate_lis_ids` is empty until the Senate's votes are loaded.
 
@@ -178,7 +178,8 @@ All six columns are null on a bill whose detail was never stored. A bill whose s
 
 | Kind | What the question says |
 | --- | --- |
-| `quorum` | "Call of the House" |
+| `quorum` | Anything, if the House's type of vote is "Quorum" |
+| `election` | It starts with "Election of", as for the Speaker |
 | `veto-override` | "veto", or "objections of the President" |
 | `cloture` | "cloture", which is a Senate vote to end debate |
 | `other` | "motion to concur" |
@@ -191,4 +192,6 @@ All six columns are null on a bill whose detail was never stored. A bill whose s
 
 The order matters in three places, all taken from the Senate's recorded votes. Most cloture votes are on a nomination, and they end debate without confirming anyone. A motion to table an amendment sets it aside, so a vote that agrees to the motion must not read as an amendment that passed. A motion to concur accepts the other chamber's text, which is neither procedure nor a vote on an amendment, although its wording has both "motion" and "amendment" in it.
 
-`outcome` is `failed` if the result says that the vote was rejected, failed, was defeated, or was not agreed to, and `passed` if it says passed, agreed to, confirmed, overridden, sustained, or well taken. It is null for other wording and for every quorum call.
+`outcome` is `failed` if the result says that the vote was rejected, failed, was defeated, or was not agreed to, and `passed` if it says passed, agreed to, confirmed, overridden, sustained, or well taken. It is null for other wording, for every quorum call, and for every election, whose result is the winner's name.
+
+Raise `VOTE_RULES_VERSION` with every change that can give a stored vote another kind or outcome. The next run then [classifies the stored votes again](integration-votes.md#how-a-run-works).

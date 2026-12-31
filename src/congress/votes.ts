@@ -6,7 +6,7 @@ import {
   type VotePosition,
 } from "../db/schema";
 import { billNumber, memberId, orEmpty, pagination, toPage } from "./schemas";
-import { castOf, VoteError } from "./vote-rules";
+import { castOf, electionCastOf, isElection, VoteError } from "./vote-rules";
 
 // The House's roll-call votes in the Congress.gov API. docs/wiki/integration-votes.md
 // describes the three endpoints.
@@ -20,6 +20,8 @@ export type StoredVote = {
   votedOn: string;
   votedAt: Date | null;
   question: string;
+  /** The House's type of vote, such as "Quorum", which decides the kind. Null for the Senate. */
+  voteType: string | null;
   resultText: string;
   requirement: string | null;
   bill: { congress: number; type: BillType; number: number } | null;
@@ -84,21 +86,27 @@ export const houseVoteDetail = z
       amendmentNumber: z.string().nullish(),
       votePartyTotal: orEmpty(
         z.array(
-          z
-            .object({
-              voteParty: z.string(),
-              yeaTotal: z.int(),
-              nayTotal: z.int(),
-              presentTotal: z.int(),
-              notVotingTotal: z.int(),
-            })
-            .transform((total) => ({
-              party: total.voteParty,
-              yeas: total.yeaTotal,
-              nays: total.nayTotal,
-              present: total.presentTotal,
-              notVoting: total.notVotingTotal,
-            })),
+          z.union([
+            z
+              .object({
+                voteParty: z.string(),
+                yeaTotal: z.int(),
+                nayTotal: z.int(),
+                presentTotal: z.int(),
+                notVotingTotal: z.int(),
+              })
+              .transform((total) => ({
+                party: total.voteParty,
+                yeas: total.yeaTotal,
+                nays: total.nayTotal,
+                present: total.presentTotal,
+                notVoting: total.notVotingTotal,
+              })),
+            // An election has a total for each candidate instead, which is not stored.
+            z
+              .object({ candidate: z.string(), total: z.int() })
+              .transform(() => null),
+          ]),
         ),
       ),
     }),
@@ -115,7 +123,7 @@ export const houseVoteDetail = z
       ...vote,
       session: sessionNumber,
       number: rollCallNumber,
-      partyTotals: votePartyTotal,
+      partyTotals: votePartyTotal.filter((total) => total !== null),
     }),
   );
 
@@ -173,6 +181,7 @@ export function houseVote(
   // Without this, a list the API has not filled yet would be stored as a vote of 0 to 0.
   if (results.length === 0) throw new VoteError("no member's vote is given");
   const { congress, startDate, legislationNumber, amendmentNumber } = detail;
+  const toCast = isElection(detail.voteQuestion) ? electionCastOf : castOf;
   const billType = billTypes.find(
     (type) => type === detail.legislationType?.toLowerCase(),
   );
@@ -187,6 +196,7 @@ export function houseVote(
     votedOn: startDate.slice(0, 10),
     votedAt: new Date(startDate),
     question: detail.voteQuestion,
+    voteType: detail.voteType,
     resultText: detail.result,
     requirement: detail.voteType.startsWith("2/3") ? "2/3" : null,
     bill:
@@ -206,7 +216,7 @@ export function houseVote(
       name: `${member.firstName} ${member.lastName}`,
       party: member.voteParty,
       state: member.voteState,
-      cast: castOf(member.voteCast),
+      cast: toCast(member.voteCast),
       castText: member.voteCast,
     })),
   };
@@ -214,6 +224,7 @@ export function houseVote(
 
 type Positions = StoredVote["positions"];
 
+/** A candidate named in an election is in none of the four. */
 export function countCasts(positions: Positions) {
   const count = (cast: VotePosition) =>
     positions.filter((position) => position.cast === cast).length;

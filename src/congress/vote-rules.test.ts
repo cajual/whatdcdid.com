@@ -1,6 +1,12 @@
 import { expect, test } from "vitest";
 import type { VoteKind, VoteOutcome, VotePosition } from "../db/schema";
-import { castOf, VoteError, voteKind, voteOutcome } from "./vote-rules";
+import {
+  castOf,
+  electionCastOf,
+  VoteError,
+  voteKind,
+  voteOutcome,
+} from "./vote-rules";
 
 test.each<[string, VotePosition]>([
   ["Yea", "yea"],
@@ -25,6 +31,17 @@ test.each([
   "constructor",
 ])("a cast of %j is rejected", (text) => {
   expect(() => castOf(text)).toThrow(VoteError);
+});
+
+test.each<[string, VotePosition]>([
+  ["Present", "present"],
+  ["Not Voting", "not-voting"],
+  ["Johnson (LA)", "other"],
+  ["Emmer", "other"],
+  // In an election this would be a name like any other.
+  ["Yea", "other"],
+])("a cast of %j in an election is %s", (text, cast) => {
+  expect(electionCastOf(text)).toBe(cast);
 });
 
 test.each<[string, VoteOutcome | null]>([
@@ -81,6 +98,9 @@ const onNomination = { subjectIsNomination: true };
 test.each<[VoteKind, KindInput]>([
   // Every question in the recorded House votes.
   ["quorum", house("Call of the House", { voteType: "Quorum" })],
+  ["quorum", house("Call By States", { voteType: "Quorum" })],
+  ["election", house("Election of the Speaker", { voteType: "Yea-and-Nay" })],
+  ["procedural", house("On Ordering the Previous Question")],
   ["passage", house("On Motion to Suspend the Rules and Pass")],
   ["passage", house("On Agreeing to the Resolution")],
   ["amendment", house("On Agreeing to the Amendment", onAmendment)],
@@ -125,18 +145,15 @@ test.each<[VoteKind, KindInput]>([
   ["passage", house("On Motion to Suspend the Rules and Agree, as Amended")],
   ["passage", house("On Agreeing to the Conference Report")],
   ["passage", senate("On the Conference Report")],
-  ["procedural", house("On Ordering the Previous Question")],
   ["procedural", house("On Motion to Recommit")],
   ["procedural", house("On Approving the Journal")],
   ["procedural", senate("On the Decision of the Chair (Appeal of the Ruling)")],
-  ["other", house("Election of the Speaker")],
+  ["other", house("On the Election of the Speaker")],
   ["other", house("")],
 ])("the kind is %s for %o", (kind, input) => {
   expect(voteKind(input)).toBe(kind);
 });
 
-test("the House's quorum call is known by its question when the type of vote is not", () => {
-  expect(voteKind(house("Call of the House", { voteType: null }))).toBe(
-    "quorum",
-  );
+test("only the type of vote makes a quorum call", () => {
+  expect(voteKind(house("Call of the House"))).toBe("other");
 });

@@ -1,0 +1,89 @@
+{
+  "houseRollCallVoteMemberVotes": {
+    "congress": 119,
+    "identifier": 119120253,
+    "legislationNumber": "5",
+    "legislationType": "HRES",
+    "legislationUrl": "https://www.congress.gov/bill/119/house-resolution/5",
+    "result": "Passed",
+    "results": [
+      {
+        "bioguideID": "A000055",
+        "firstName": "Robert",
+        "lastName": "Aderholt",
+        "voteCast": "Yea",
+        "voteParty": "R",
+        "voteState": "AL"
+      },
+      {
+        "bioguideID": "A000148",
+        "firstName": "Jake",
+        "lastName": "Auchincloss",
+        "voteCast": "Nay",
+        "voteParty": "D",
+        "voteState": "MA"
+      },
+      {
+        "bioguideID": "A000369",
+        "firstName": "Mark",
+        "lastName": "Amodei",
+        "voteCast": "Yea",
+        "voteParty": "R",
+        "voteState": "NV"
+      },
+      {
+        "bioguideID": "A000370",
+        "firstName": "Alma",
+        "lastName": "Adams",
+        "voteCast": "Nay",
+        "voteParty": "D",
+        "voteState": "NC"
+      },
+      {
+        "bioguideID": "C001061",
+        "firstName": "Emanuel",
+        "lastName": "Cleaver",
+        "voteCast": "Not Voting",
+        "voteParty": "D",
+        "voteState": "MO"
+      },
+      {
+        "bioguideID": "F000450",
+        "firstName": "Virginia",
+        "lastName": "Foxx",
+        "voteCast": "Not Voting",
+        "voteParty": "R",
+        "voteState": "NC"
+      },
+      {
+        "bioguideID": "G000551",
+        "firstName": "Raúl",
+        "lastName": "Grijalva",
+        "voteCast": "Not Voting",
+        "voteParty": "D",
+        "voteState": "AZ"
+      },
+      {
+        "bioguideID": "O000175",
+        "firstName": "Andrew",
+        "lastName": "Ogles",
+        "voteCast": "Not Voting",
+        "voteParty": "R",
+        "voteState": "TN"
+      }
+    ],
+    "rollCallNumber": 3,
+    "sessionNumber": 1,
+    "sourceDataURL": "https://clerk.house.gov/evs/2025/roll003.xml",
+    "startDate": "2025-01-03T17:54:00-05:00",
+    "updateDate": "2025-06-24T08:45:59-04:00",
+    "voteQuestion": "On Ordering the Previous Question",
+    "voteType": "Yea-and-Nay"
+  },
+  "request": {
+    "congress": "119",
+    "contentType": "application/json",
+    "format": "json",
+    "session": "1"
+  }
+}

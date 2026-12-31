@@ -369,3 +369,7 @@ The home page's page says that every counted Congress has a link, that the switc
 ## [2026-12-31] add | The House's roll-call votes
 
 A new source, `votes`, loads them from the Congress.gov API. The new page Roll-call votes describes it. Data model has the three tables and the rules for a vote's kind and outcome, Congress.gov API has the three endpoints, and Architecture says how the source shares the limits and the handling of failures with `members` and `bills`. Nothing has been loaded from the live API yet.
+
+## [2026-12-31] update | Elections, member IDs, and failed votes
+
+Roll-call votes says how the election of the Speaker is stored, that votes which failed in the last run are fetched last, and that stored votes are classified again when the rules change. Data model has the kind `election` and the cast `other`, and says that a position keeps its Bioguide ID when the member is not stored. Architecture names the second source that writes before its first request.

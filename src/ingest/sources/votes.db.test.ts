@@ -1,12 +1,12 @@
 import { readFileSync } from "node:fs";
-import { asc, desc, eq } from "drizzle-orm";
+import { asc, desc, eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, expect, test } from "vitest";
 import { createCongressClient } from "../../congress/client";
+import { VOTE_RULES_VERSION } from "../../congress/vote-rules";
 import type { StoredVote } from "../../congress/votes";
 import { createDb } from "../../db/client";
 import {
   ingestRuns,
-  members as membersTable,
   voteMemberPositions,
   votePartyTotals,
   votes as votesTable,
@@ -203,6 +203,7 @@ const succeeded = expect.objectContaining({
 });
 
 const nothingWrong = {
+  reclassified: 0,
   failed: 0,
   failedIds: [],
   pending: 0,
@@ -211,25 +212,13 @@ const nothingWrong = {
   stoppedBy: null,
 };
 
-async function addMembers(ids: string[]) {
-  await db.insert(membersTable).values(
-    ids.map((bioguideId) => ({
-      bioguideId,
-      invertedOrderName: bioguideId,
-      sourceUrl: `https://bioguide.congress.gov/search/bio/${bioguideId}`,
-      listUpdateDate: "2026-12-01T00:00:00Z",
-    })),
-  );
-}
-
 beforeEach(async () => {
   await db.execute("truncate table ingest_runs, members, votes cascade");
-  await addMembers(["A000001", "A000002"]);
 });
 
 afterAll(close);
 
-test("votes run last, after the members they refer to", () => {
+test("votes run last", () => {
   expect(sources.map(({ id }) => id)).toEqual([
     "heartbeat",
     "members",
@@ -245,18 +234,10 @@ test("a first run stores the recorded votes of both list pages, oldest first", a
     [session2]: fixture("house-vote-list.119.2.p1.json"),
     [`${session2}?offset=250`]: page([]),
   };
-  const recordedIds = new Set<string>();
   for (const roll of [1, 72, 74, 123]) {
     api[pathOf(roll)] = fixture(`house-vote.119.2.${roll}.json`);
-    const members = fixture<{
-      houseRollCallVoteMemberVotes: { results: Cast[] };
-    }>(`house-vote.119.2.${roll}.members.json`);
-    api[membersOf(roll)] = members;
-    for (const { bioguideID } of members.houseRollCallVoteMemberVotes.results) {
-      recordedIds.add(bioguideID);
-    }
+    api[membersOf(roll)] = fixture(`house-vote.119.2.${roll}.members.json`);
   }
-  await addMembers([...recordedIds]);
   const { deps, requests } = setUp(api);
   expect(await runSource(deps, votes)).toEqual(succeeded);
 
@@ -285,7 +266,7 @@ test("a first run stores the recorded votes of both list pages, oldest first", a
     votedAt: new Date("2026-04-17T05:22:00Z"),
     question: "On Agreeing to the Amendment",
     kind: "amendment",
-    rulesVersion: 1,
+    rulesVersion: VOTE_RULES_VERSION,
     resultText: "Failed",
     outcome: "failed",
     requirement: null,
@@ -339,6 +320,73 @@ test("a first run stores the recorded votes of both list pages, oldest first", a
     kind: "passage",
     outcome: "passed",
   });
+});
+
+/** The three recorded votes of the first session, with its list made from their details. */
+function firstSession(): Api {
+  const api: Api = { [session2]: page([]) };
+  const items = [1, 2, 3].map((roll) => {
+    const detail = fixture<{ houseRollCallVote: object }>(
+      `house-vote.119.1.${roll}.json`,
+    );
+    api[pathOf(roll, 1)] = detail;
+    api[`${pathOf(roll, 1)}/members`] = fixture(
+      `house-vote.119.1.${roll}.members.json`,
+    );
+    return detail.houseRollCallVote;
+  });
+  api[session1] = page(items);
+  return api;
+}
+
+test("the Speaker's election is stored with the names cast and without an outcome or yeas", async () => {
+  expect(await runSource(setUp(firstSession()).deps, votes)).toEqual(succeeded);
+  expect(await latestSummary()).toMatchObject({
+    fetched: 3,
+    failed: 0,
+    totalsDiffer: 0,
+  });
+  const none = { yeas: 0, nays: 0, present: 0, notVoting: 0 };
+  const { vote, parties, positions } = await storedVote(2);
+  expect(vote).toMatchObject({
+    kind: "election",
+    outcome: null,
+    resultText: "Johnson (LA)",
+    ...none,
+  });
+  expect(parties).toMatchObject([
+    { party: "D", ...none },
+    { party: "R", ...none },
+  ]);
+  expect(positions).toHaveLength(5);
+  expect(positions[2]).toMatchObject({ cast: "other", castText: "Emmer" });
+  expect((await storedVote(1)).vote).toMatchObject({
+    question: "Call By States",
+    kind: "quorum",
+    outcome: null,
+  });
+  expect((await storedVote(3)).vote).toMatchObject({ kind: "procedural" });
+});
+
+test("party totals given for an election are not compared", async () => {
+  const api = firstSession();
+  const { houseRollCallVote } = fixture<{ houseRollCallVote: object }>(
+    "house-vote.119.1.2.json",
+  );
+  const votePartyTotal = [
+    {
+      voteParty: "R",
+      yeaTotal: 218,
+      nayTotal: 0,
+      presentTotal: 0,
+      notVotingTotal: 0,
+    },
+  ];
+  api[pathOf(2, 1)] = {
+    houseRollCallVote: { ...houseRollCallVote, votePartyTotal },
+  };
+  await runSource(setUp(api).deps, votes);
+  expect(await latestSummary()).toMatchObject({ fetched: 3, totalsDiffer: 0 });
 });
 
 test("the totals are the counts of the positions, and the parties add up to them", async () => {
@@ -396,21 +444,22 @@ test("party totals of the API that disagree are counted, and the counted ones ar
   expect((await storedVote(1)).vote).toMatchObject({ yeas: 1, nays: 1 });
 });
 
-test("a position whose member is not stored has no Bioguide ID, and the vote is stored", async () => {
+test("a member who is not in the members table is stored with the Bioguide ID given", async () => {
   const api = manyVotes([1]);
   addVote(api, 1, {
     casts: [cast("Z000001", "Yea"), cast("A000002", "Nay", "D")],
   });
+  expect(await db.execute("select 1 from members")).toHaveLength(0);
   expect(await runSource(setUp(api).deps, votes)).toEqual(succeeded);
   expect(await latestSummary()).toMatchObject({
     fetched: 1,
     failed: 0,
-    unmatched: 1,
+    unmatched: 0,
   });
   const { vote, positions } = await storedVote(1);
   expect(vote).toMatchObject({ yeas: 1, nays: 1 });
   expect(positions).toMatchObject([
-    { bioguideId: null, name: "First Z000001", cast: "yea" },
+    { bioguideId: "Z000001", name: "First Z000001", cast: "yea" },
     { bioguideId: "A000002", cast: "nay" },
   ]);
 });
@@ -552,6 +601,101 @@ test("a vote that fails is skipped, named, and asked for again by the next run",
   expect(await storedRolls()).toEqual([1, 2, 3, 4, 5, 6, 7]);
 });
 
+test("votes that failed in the last run come after the others, oldest first in each group", async () => {
+  // The first five always fail, which stops a run before it reaches the others.
+  const broken = Object.fromEntries(
+    range(1, 5).map((roll) => [roll, status(500)]),
+  );
+  const api = manyVotes(range(1, 8), broken);
+  await runSource(setUp(api).deps, votes);
+  expect(await latestSummary()).toMatchObject({
+    fetched: 0,
+    failed: 5,
+    stoppedBy: "failures",
+  });
+
+  // A run that another one kept out, or that failed, has no list of failures to go by.
+  await db.insert(ingestRuns).values(
+    (["skipped", "failed"] as const).map((outcome) => ({
+      source: "votes",
+      status: outcome,
+      startedAt: during120,
+      finishedAt: during120,
+    })),
+  );
+
+  // Two lists, the three votes that did not fail, and one that did.
+  const { deps, requests } = setUp(api, { budget: 10 });
+  expect(await runSource(deps, votes)).toEqual(succeeded);
+  expect(requests.slice(2)).toEqual([
+    ...[6, 7, 8].flatMap((roll) => [pathOf(roll), membersOf(roll)]),
+    pathOf(1),
+  ]);
+  expect(await storedRolls()).toEqual([6, 7, 8]);
+  expect(await latestSummary()).toMatchObject({ stoppedBy: "budget" });
+});
+
+test("votes stored under other rules are classified again before the first request", async () => {
+  await runSource(setUp(firstSession()).deps, votes);
+  await db.transaction((tx) => storeVote(tx, senateVote));
+  const before = await storedVotes();
+  await db
+    .update(votesTable)
+    .set({ kind: "other", outcome: "failed", rulesVersion: 0 })
+    .where(sql`${votesTable.kind} <> 'quorum'`);
+  // The type of vote is not stored, so the kind itself keeps what it said.
+  await db
+    .update(votesTable)
+    .set({ outcome: "passed", rulesVersion: 0 })
+    .where(eq(votesTable.kind, "quorum"));
+
+  const { deps, requests } = setUp(firstSession());
+  let atFirstRequest: unknown;
+  const client = deps.createCongressClient(10);
+  const createCongressClient = () => ({
+    ...client,
+    getAll: async (...args: Parameters<typeof client.getAll>) => {
+      atFirstRequest ??= await storedVotes();
+      return client.getAll(...args);
+    },
+    remaining: 10,
+  });
+  await runSource({ ...deps, createCongressClient } as RunDeps, votes);
+  expect(atFirstRequest).toEqual(before);
+  expect(requests).toEqual([session1, session2]);
+  expect(await latestSummary()).toMatchObject({
+    reclassified: 4,
+    unchanged: 3,
+    fetched: 0,
+  });
+  await runSource(setUp(firstSession()).deps, votes);
+  expect(await latestSummary()).toMatchObject({ reclassified: 0 });
+});
+
+test("more votes than one batch holds are all classified, and none after the deadline", async () => {
+  await db.execute(sql`
+    insert into votes (congress, chamber, session, number, voted_on, question, kind,
+      rules_version, result_text, yeas, nays, present, not_voting, source_url, list_stamp)
+    select 119, 'senate', 1, n, '2026-01-05', 'On the Cloture Motion', 'other',
+      0, 'Rejected', 0, 0, 0, 0, '', ''
+    from generate_series(1, 1001) n`);
+  const api = manyVotes([]);
+  // The 120th Congress has started by the time of the deadline.
+  api["/v3/house-vote/120/1"] = page([]);
+  api["/v3/house-vote/120/2"] = page([]);
+  const { deps } = setUp(api);
+  await runSource({ ...deps, clock: () => afterDeadline }, votes);
+  expect(await latestSummary()).toMatchObject({ reclassified: 0 });
+  await runSource(deps, votes);
+  expect(await latestSummary()).toMatchObject({ reclassified: 1001 });
+  expect(
+    await db.$count(
+      votesTable,
+      sql`kind = 'cloture' and outcome = 'failed' and rules_version = ${VOTE_RULES_VERSION}`,
+    ),
+  ).toBe(1001);
+});
+
 test("a vote that Postgres rejects is skipped, and the others are stored", async () => {
   const api = manyVotes([1, 2]);
   // Postgres text cannot hold a NUL character.
@@ -660,7 +804,7 @@ test("no table is locked while a request is in flight", async () => {
     try {
       await db.transaction((tx) =>
         tx.execute(
-          "lock table votes, vote_party_totals, vote_positions, members, ingest_runs in access exclusive mode nowait",
+          "lock table votes, vote_party_totals, vote_positions, ingest_runs in access exclusive mode nowait",
         ),
       );
     } catch (error) {
@@ -686,6 +830,7 @@ const senateVote: StoredVote = {
   votedOn: "2026-01-05",
   votedAt: null,
   question: "On the Nomination PN12-1",
+  voteType: null,
   resultText: "Nomination Confirmed",
   requirement: "1/2",
   bill: null,
@@ -707,12 +852,12 @@ const senateVote: StoredVote = {
 
 test("a Senate vote on a nomination and one to end debate on it get different kinds", async () => {
   await db.transaction(async (tx) => {
-    await storeVote(tx, senateVote, new Set());
-    await storeVote(
-      tx,
-      { ...senateVote, number: 2, question: "On the Cloture Motion PN12-1" },
-      new Set(),
-    );
+    await storeVote(tx, senateVote);
+    await storeVote(tx, {
+      ...senateVote,
+      number: 2,
+      question: "On the Cloture Motion PN12-1",
+    });
   });
   expect(await storedVotes()).toMatchObject([
     { kind: "nomination", outcome: "passed", subject: senateVote.subject },
@@ -722,7 +867,7 @@ test("a Senate vote on a nomination and one to end debate on it get different ki
 
 test("a House vote and a Senate vote with the same number do not replace each other", async () => {
   await runSource(setUp(manyVotes([1])).deps, votes);
-  await db.transaction((tx) => storeVote(tx, senateVote, new Set()));
+  await db.transaction((tx) => storeVote(tx, senateVote));
   expect(await db.$count(votesTable)).toBe(2);
   const { deps, requests } = setUp(manyVotes([1]));
   await runSource(deps, votes);

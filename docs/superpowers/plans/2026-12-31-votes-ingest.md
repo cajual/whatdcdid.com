@@ -18,16 +18,16 @@
 - The Congress.gov key is sent only by the existing client, in its header. Requests to senate.gov carry no key and a User-Agent of `whatdcdid.com (+https://whatdcdid.com/methodology)`.
 - Every write goes through the source's `tx`. Finish every request before the first write, as `bills` does.
 - `now`, the clock, and `fetch` are the context's; nothing reads the wall clock or sleeps on real time in tests (inject the delay function).
-- Never state more than the record shows: unknown wording maps to `other` / null, never to a guess. A member who cannot be matched has a null `bioguide_id`.
+- Never state more than the record shows: unknown wording maps to `other` / null, never to a guess. A member for whom the source gives or links no Bioguide ID has a null `bioguide_id`.
 - Wiki in the same commit: `docs/wiki/data-model.md`, a new `docs/wiki/integration-votes.md`, `integration-congress-api.md` (new endpoints), `index.md`, `log.md`, written to `docs/writing-guide.md`.
 
 ## Review Focus
 
-- A House vote whose members list names a Bioguide ID that is not in `members` (a member not yet loaded): the vote is stored, that position has a null `bioguide_id`, and nothing fails on the foreign key.
+- A House vote whose members list names a Bioguide ID that is not in `members` (a member not yet loaded): the vote is stored, that position keeps the ID, and nothing fails.
 - The Senate answers 200 with HTML for a missing vote, or XML for a different vote number: nothing is stored for it and it counts as failed.
 - A vote already stored whose list stamp has not changed costs no detail request; one whose stamp changed is replaced whole, with no leftover positions.
 - A run that hits its deadline or budget stores what it fetched and leaves the rest; the next run continues; no vote is half stored.
-- Casts outside the four known ones ("Guilty", "Not Guilty", a blank): mapped by the fixed table or rejected for that vote alone, never silently dropped from the totals.
+- Casts outside the four known ones ("Guilty", "Not Guilty", a blank): mapped by the fixed table or rejected for that vote alone, never silently dropped from the totals. In an election, a cast outside the four is a candidate's name and is stored as `other`.
 
 ---
 
@@ -44,27 +44,29 @@
 export type StoredVote = {
   congress: number; chamber: "house" | "senate"; session: number; number: number;
   votedOn: string; votedAt: Date | null;
-  question: string; resultText: string; requirement: string | null;
+  question: string; voteType: string | null; // the House's type of vote; null for the Senate
+  resultText: string; requirement: string | null;
   bill: { congress: number; type: BillType; number: number } | null;
   amendment: string | null; subject: string | null;
   sourceUrl: string; listStamp: string;
   positions: { bioguideId: string | null; name: string; party: string; state: string; cast: VotePosition; castText: string }[];
 };
 // src/ingest/sources/votes.ts
-export async function storeVote(tx: Tx, vote: StoredVote, known: Set<string>): Promise<void>;
+export async function storeVote(tx: Tx, vote: StoredVote): Promise<void>;
 ```
 
-`storeVote` fills `kind`, `outcome`, and `rulesVersion` from `vote-rules.ts`, counts the totals and the party totals from `positions`, sets `bioguideId` to null for an ID not in `known` (the stored members' IDs, read once a run), and replaces the vote whole.
+`storeVote` fills `kind`, `outcome`, and `rulesVersion` from `vote-rules.ts`, counts the totals and the party totals from `positions`, stores each `bioguideId` as given, and replaces the vote whole. `voteType` is used for the kind and is not stored. The outcome is null for the kinds `quorum` and `election`.
 
 Rules, fixed:
 - `castOf`: "Yea", "Aye" → `yea`; "Nay", "No" → `nay`; "Present" → `present`; "Not Voting" → `not-voting`; "Guilty" → `yea`; "Not Guilty" → `nay`; anything else throws for that vote.
+- An election is a vote whose question starts with "Election of". In it, `electionCastOf` maps "Present" and "Not Voting" as above and every other cast to `other`, with `castText` as given. Its totals count only the four known casts, and its API totals, which are by candidate, are neither stored nor compared.
 - `voteOutcome(resultText)`: `failed` if the text matches `/\b(rejected|failed|not agreed to|defeated|not sustained|veto sustained|not well taken)\b/i`; else `passed` if it matches `/\b(passed|agreed to|confirmed|overridden|sustained|well taken)\b/i`; else null. Test every result wording present in the recordings' lists (House: "Passed", "Failed", "Agreed to"; Senate menu: "Rejected", "Agreed to", "Confirmed", "Passed", "Veto Overridden", "Well Taken") and the Senate detail wordings in the recorded vote files.
-- `voteKind({ chamber, question, voteType, hasAmendment, subjectIsNomination })`, first match wins: House `voteType` "Quorum" → `quorum`; nomination → `nomination`; question contains "veto" → `veto-override`; contains "cloture" → `cloture`; `hasAmendment` or question contains "amendment" → `amendment`; question matches passage wordings ("On Passage", "On Agreeing to the Resolution", "On the Resolution", "On the Joint Resolution", "On the Concurrent Resolution", "On Motion to Suspend the Rules and Pass", "On Motion to Suspend the Rules and Agree", "On the Conference Report", "On Agreeing to the Conference Report") → `passage`; contains "motion", "previous question", "point of order", "appeal", or "journal" → `procedural`; else `other`. Test with every distinct question in the recordings.
-- House `sourceUrl` is the item's `sourceDataURL` when it is on `https://clerk.house.gov/`, else the vote is rejected. `listStamp` is `updateDate`. `votedAt` is `startDate`; `votedOn` is the date part of `startDate` as written (its own offset is Washington's). `bill` from `legislationType` and `legislationNumber` when the type, lowercased, is one of the eight bill types; else null. `requirement` is "2/3" when `voteType` starts with "2/3", else null. `name` is first and last name joined.
+- `voteKind({ chamber, question, voteType, hasAmendment, subjectIsNomination })`, first match wins: House `voteType` "Quorum" → `quorum`; question starts with "Election of" → `election`; contains "veto" or "objections of the President" → `veto-override`; contains "cloture" → `cloture`; contains "motion to concur" → `other`; starts with "On the Amendment" or "On Agreeing to the Amendment" → `amendment`; matches passage wordings ("On Passage", "On Agreeing to the Resolution", "On the Resolution", "On the Joint Resolution", "On the Concurrent Resolution", "On Motion to Suspend the Rules and Pass", "On Motion to Suspend the Rules and Agree", "On the Conference Report", "On Agreeing to the Conference Report") → `passage`; contains "motion", "previous question", "point of order", "appeal", or "journal" → `procedural`; nomination (`storeVote` passes whether the question contains "nomination") → `nomination`; `hasAmendment` or question contains "amendment" → `amendment`; else `other`. Cloture and motions come before nominations and amendments because most recorded cloture votes are on a nomination, and a motion to table an amendment does not adopt it. Test with every distinct question in the recordings.
+- House `sourceUrl` is the item's `sourceDataURL` when it is on `https://clerk.house.gov/`, else the vote is rejected. `listStamp` is `updateDate`. `votedAt` is `startDate`; `votedOn` is the date part of `startDate` as written (its own offset is Washington's). `bill` from the detail's `legislationType` and `legislationNumber` (the list leaves them out for an amendment) when the type, lowercased, is one of the eight bill types; else null. `requirement` is "2/3" when `voteType` starts with "2/3", else null. `name` is first and last name joined. A vote with no positions is rejected.
 
-Source behaviour: for each started covered Congress and sessions 1 and 2 (a session whose list is 404 or empty is skipped), list the votes, compare `listStamp` with what is stored, fetch detail and members for the new and changed ones, oldest first, with the same concurrency, deadline, budget, and failure accounting that `bills` uses through `src/ingest/details.ts` if it fits, and if it does not fit, say why in the report rather than bending it. `requestBudget`: 2,000. The run summary has `listed`, `fetched`, `unchanged`, `failed`, `failedIds`, `pending`, `unmatched` (positions stored with a null member), `requests`, `stoppedBy`.
+Source behaviour: for each started covered Congress and sessions 1 and 2 (a session whose list is 404 or empty is skipped), list the votes, compare `listStamp` with what is stored, fetch detail and members for the new and changed ones, oldest first but with the votes named in the last successful run's `failedIds` after the others, with the same concurrency, deadline, budget, and failure accounting that `bills` uses through `src/ingest/details.ts` if it fits, and if it does not fit, say why in the report rather than bending it. `requestBudget`: 2,000. Before the first request, stored votes whose `rules_version` differs from `VOTE_RULES_VERSION` are classified again from their stored fields, in batches. The run summary has `listed`, `fetched`, `unchanged`, `reclassified`, `failed`, `failedIds` (such as "119-2-74: 500"), `pending`, `unmatched` (positions with no Bioguide ID), `totalsDiffer`, `requests`, `stoppedBy`.
 
-- [ ] **Step 1:** Fixtures and failing tests: the schemas against the recordings; every rule above; `houseVote` for the six recorded votes; the source against a fake client for every line of the Review Focus that touches the House, plus: second run with nothing changed sends only list requests; totals equal the counts of positions; party totals add up to the totals.
+- [ ] **Step 1:** Fixtures and failing tests: the schemas against the recordings; every rule above; `houseVote` for the seven recorded votes (rolls 1, 72, 74, and 123 of session 2, and rolls 1, 2, and 3 of session 1); the source against a fake client for every line of the Review Focus that touches the House, plus: second run with nothing changed sends only list requests; totals equal the counts of positions; party totals add up to the totals.
 - [ ] **Step 2:** Run: FAIL. **Step 3:** Implement. **Step 4:** Run: PASS.
 - [ ] **Step 5:** `npm run check`, `npm run e2e`; commit `feat: load the House's roll-call votes`.
 
@@ -85,6 +87,8 @@ Rules, fixed:
 - `listStamp` is the menu item's fields joined (number, date, issue, question, result, yeas, nays), so a corrected vote is fetched again.
 - `sourceUrl` is `https://www.senate.gov/legislative/LIS/roll_call_votes/vote{congress}{session}/vote_{congress}_{session}_{number}.htm`.
 - A member's `bioguideId` comes from `senate_lis_ids`, which the run first updates from the member data file (upsert, never delete). No match: null. `name` is `first_name` and `last_name` joined; `party` and `state` as given.
+- `senateVote` sets `voteType` to null, and rejects a vote with no positions, because `storeVote` would otherwise throw and fail the run.
+- Some menu entries are en bloc votes (331, 328, 225, 221, 125, and 124 of session 2): they have an `en_bloc` element with a `matter` for each item, and no `issue`, `question`, or `result` at the top level. The menu schema and `listStamp` have to handle them.
 - At most 300 Senate vote files a run, oldest first. If the menu or the member data cannot be used, the Senate half stops for this run and the summary says so; the House half's work is still stored.
 
 The summary gains the same counters for the Senate, under `senate…` names, and `stoppedBy` distinguishes the cap.

@@ -28,7 +28,20 @@ const casts = new Map<string, VotePosition>([
   ["Not Voting", "not-voting"],
 ]);
 
-/** Throws for a word that is not in the table, so that no position is left out of a total. */
+/** Whether members named a candidate, as for the Speaker, instead of voting yea or nay. */
+export function isElection(question: string): boolean {
+  return /^Election of\b/i.test(question);
+}
+
+/** For an election: every word but these two is what a member named. */
+export function electionCastOf(text: string): VotePosition {
+  return text === "Present" || text === "Not Voting" ? castOf(text) : "other";
+}
+
+/**
+ * For any other vote. Throws for a word that is not in the table, so that no position is left
+ * out of a total.
+ */
 export function castOf(text: string): VotePosition {
   const cast = casts.get(text);
   if (cast === undefined) {
@@ -61,17 +74,14 @@ export function voteKind({
 }: {
   chamber: Chamber;
   question: string;
-  /** The House's type of vote, such as "Quorum". Null if it is not known. */
+  /** The House's type of vote. Only "Quorum" matters. Null for the Senate, which has none. */
   voteType: string | null;
   hasAmendment: boolean;
   subjectIsNomination: boolean;
 }): VoteKind {
-  if (
-    chamber === "house" &&
-    (voteType === "Quorum" || /^Call of the House$/i.test(question))
-  ) {
-    return "quorum";
-  }
+  // The question does not tell: it can be "Call of the House" or "Call By States".
+  if (chamber === "house" && voteType === "Quorum") return "quorum";
+  if (isElection(question)) return "election";
   // The House's question on a veto does not use the word.
   if (/\bveto\b|\bobjections of the president\b/i.test(question)) {
     return "veto-override";
