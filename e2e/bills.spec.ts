@@ -468,6 +468,24 @@ test("the pages of a list limited to dates keep the dates", async ({
   await expect(rows(page)).toHaveCount(11);
 });
 
+test("a list by action has a bill that has moved again since", async ({
+  page,
+}) => {
+  // H.R. 90105 also had an action in December, which its row shows.
+  await page.goto("/bills?event=moved&from=2026-10-17&to=2026-11-15");
+  await expect(rows(page).getByRole("link")).toHaveText([
+    "H.R. 90105",
+    "H.R. 90106",
+    "S. 90107",
+    "S. 90106",
+  ]);
+  await expect(rows(page).first()).toContainText("December 9, 2026");
+  await expect(page.locator("#list")).toContainText(
+    "bills and resolutions that had an action from October 17 to November 15, 2026.",
+  );
+  await expect(page.locator("#list")).toContainText("1 bill is left out");
+});
+
 test("a list by a date that only loaded bills have says how many it leaves out", async ({
   page,
 }) => {

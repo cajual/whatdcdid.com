@@ -112,35 +112,35 @@ test("a window with nothing in it is described as zero", () => {
   );
 });
 
-const milestoneCards = "“Passed a chamber”, “Became law”, and “Failed a vote”";
+const dated = "“Passed a chamber”, “Became law”, and “Failed a vote”";
+const loaded =
+  "“Bills with an action”, “Passed a chamber”, “Became law”, and “Failed a vote”";
 
 test.each([
   [0, 0, 0, []],
-  [1, 0, 0, [`${milestoneCards} leave out 1 bill still loading.`]],
+  [1, 0, 0, [`${loaded} leave out 1 bill still loading.`]],
+  // Their actions are stored, so only three cards leave them out.
   [
     0,
     1,
     0,
-    [
-      `${milestoneCards} leave out 1 loaded bill whose dates are not filled in yet.`,
-    ],
+    [`${dated} leave out 1 loaded bill whose dates are not filled in yet.`],
   ],
   [
     18149,
     2911,
     2,
     [
-      `${milestoneCards} leave out 18,149 bills still loading and 2,911 loaded bills whose dates are not filled in yet.`,
-      "They go by the last full load for 2 bills with an update waiting.",
+      `${loaded} leave out 18,149 bills still loading.`,
+      `${dated} leave out 2,911 loaded bills whose dates are not filled in yet.`,
+      "For 2 bills with an update waiting, these four cards go by the last full load.",
     ],
   ],
   [
     0,
     0,
     1,
-    [
-      `${milestoneCards} go by the last full load for 1 bill with an update waiting.`,
-    ],
+    [`For 1 bill with an update waiting, ${loaded} go by the last full load.`],
   ],
 ])(
   "with %i bills not loaded, %i without dates, and %i waiting it says so",

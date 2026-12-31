@@ -698,6 +698,8 @@ const events = {
   failedHouse: ["9000", "Failed in the House in the test data."],
   failedSenate: ["18000", "Failed in the Senate in the test data."],
   signed: ["36000", "Became law in the test data."],
+  // An action that settles no stage.
+  debated: [null, "Debated in the test data."],
 } as const;
 
 /** A bill that does not exist, introduced on a day and with its events oldest first. */
@@ -764,6 +766,8 @@ export const windowBills = [
   // Passed both chambers and became law in the window.
   windowBill("house", 90104, "2026-08-01", [
     ["passedHouse", "2026-11-20"],
+    // Two actions on one day.
+    ["debated", "2026-12-02"],
     ["passedSenate", "2026-12-02"],
     ["signed", "2026-12-10"],
   ]),
@@ -773,7 +777,11 @@ export const windowBills = [
     ["passedHouse", "2026-09-15"],
     ["signed", "2026-11-30"],
   ]),
-  windowBill("house", 90105, "2026-08-01", [["failedHouse", "2026-12-09"]]),
+  // An action in the 30 days before, and a later one in the window.
+  windowBill("house", 90105, "2026-08-01", [
+    ["debated", "2026-11-02"],
+    ["failedHouse", "2026-12-09"],
+  ]),
   windowBill("senate", 90105, "2026-08-01", [["failedSenate", "2026-12-03"]]),
   // In the 30 days before, on their last and their first day among others.
   windowBill("house", 90106, "2026-08-01", [["failedHouse", "2026-11-15"]]),

@@ -234,7 +234,7 @@ test.each([
 });
 
 test.each([
-  ["moved", "whose latest action was"],
+  ["moved", "that had an action"],
   ["introduced", "introduced"],
   ["passed", "that passed a chamber"],
   ["law", "that became law"],

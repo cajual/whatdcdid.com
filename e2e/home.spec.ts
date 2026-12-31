@@ -52,7 +52,7 @@ test("each card has its total and the one before, and the last three have no fig
 }) => {
   await page.goto("/");
   await expect(cards(page)).toHaveText([
-    /^\s*Bills with an action\s+10\s+3 in the 30 days before\s*$/,
+    /^\s*Bills with an action\s+10\s+4 in the 30 days before\s*$/,
     /^\s*Introduced\s+4\s+1 in the 30 days before\s*$/,
     /^\s*Passed a chamber\s+3\s+1 in the 30 days before\s*$/,
     /^\s*Became law\s+2\s+1 in the 30 days before\s*$/,
@@ -142,6 +142,9 @@ test("the chart is described in words and in a table, in which a day without a b
   await expect(rows.first()).toHaveText(/November 16, 2026\s*1\s*0/);
   await expect(rows.nth(1)).toHaveText(/November 17, 2026\s*0\s*0/);
   await expect(rows.last()).toHaveText(/December 15, 2026\s*0\s*1/);
+  // H.R. 90104 had an action on two earlier days too, two of them on December 2.
+  await expect(rows.nth(4)).toHaveText(/November 20, 2026\s*1\s*0/);
+  await expect(rows.nth(16)).toHaveText(/December 2, 2026\s*1\s*0/);
 });
 
 test("each tracker equals the total of the list its link opens", async ({
@@ -169,7 +172,7 @@ test("the page says what is still loading, in short", async ({ page }) => {
   await page.goto("/");
   const main = page.getByRole("main");
   await expect(main).toContainText(
-    "“Passed a chamber”, “Became law”, and “Failed a vote” leave out 1 bill still loading.",
+    "“Bills with an action”, “Passed a chamber”, “Became law”, and “Failed a vote” leave out 1 bill still loading.",
   );
   await expect(main).toContainText(
     "“New laws” and “Halfway there” cover the 119th Congress, without 1 bill still loading.",

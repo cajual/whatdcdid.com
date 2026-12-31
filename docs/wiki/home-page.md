@@ -21,24 +21,24 @@ The page makes one call, `homePage(db, { congress, now })` in `src/queries/home.
 
 | Key | Counts a bill on | Its line |
 | --- | --- | --- |
-| `moved` | The day of its latest action | The chamber where it started |
+| `moved` | Each day it had an action | The chamber where it started |
 | `introduced` | The day it was introduced | The chamber where it started |
 | `passed` | The day a chamber passed it | The chamber that voted |
 | `law` | The day it became law | The chamber where it started |
 | `failed` | The day of a failed vote | The chamber that voted |
 
-A bill with several actions in the window appears once under `moved`, because only the date of the latest one is on its row. The page says so under the chart. A bill that both chambers passed in the window is in both lines and counts once in the total, so the days of `passed` and `failed` can add up to more than the total. A reserved number has an introduction date although nothing was introduced, so `introduced` leaves it out until it has an action. The last three columns are the [milestone dates](data-model.md#milestone-dates).
+`moved` goes by the stored actions and not by `latest_action_date`, which holds only the newest one. By that column, a bill with an action in each of the two windows would count in the current one alone, so the 30 days before would nearly always look quieter than they were. A bill counts once in the total and once on each day it had an action. A bill that both chambers passed in the window is in both lines and counts once in the total. The days of `moved`, `passed`, and `failed` can therefore add up to more than the total. A reserved number has an introduction date although nothing was introduced, so `introduced` leaves it out until it has an action. The last three go by the [milestone dates](data-model.md#milestone-dates). A bill passed twice by a chamber is counted on the later date only, because its row has room for one, and so is one that failed twice. The count for the 30 days before can lose a bill that way.
 
 **The number in the heading** is in the ink, and only "became law" has it in green. The mockup has every one in green, but green means a law on this page, so "2 bills failed a vote" was in the colour of a law.
 
 **The link under the chart** opens the bills list with the same event and dates. The card's total and the list use one condition in SQL, `happenedIn`, and tests compare the two; see [the bills list](bills-list.md#dates).
 
-**What is missing.** `passed`, `law`, and `failed` need dates that a bill has only once its detail is loaded and its milestones are filled. A sentence under the chart says how many bills the three cards leave out, in up to two parts:
+**What is missing.** Every card but `introduced` needs a bill's detail: `moved` its stored actions, and `passed`, `law`, and `failed` its milestone dates. The sentences under the chart say how many bills these cards leave out:
 
-- **Bills still loading** have no detail. This is the `not-loaded` count of `stageCounts`, which the note under the trackers uses too, so the two notes always give the same number for the same bills.
-- **Loaded bills whose dates are not filled in yet** have a detail but no `milestones_version`. Between a deploy and the first ingest after it, that can be every loaded bill. The trackers go by stage and do count these bills, so their note does not mention them.
+- **Bills still loading** have no detail, and all four cards leave them out. This is the `not-loaded` count of `stageCounts`, which the note under the trackers uses too, so the two notes always give the same number for the same bills.
+- **Loaded bills whose dates are not filled in yet** have a detail but no `milestones_version`. Only `passed`, `law`, and `failed` leave these out, because their actions are stored. Between a deploy and the first ingest after it, that can be every loaded bill. The trackers go by stage and do count these bills, so their note does not mention them.
 
-A second sentence gives the bills with an update waiting. The bills that moved most recently are the ones likely to be waiting, so these three cards can trail behind `moved`.
+Another sentence gives the bills with an update waiting, which the four cards count as of the last full load. The bills with the newest actions are the ones likely to be waiting, so the last days of the chart can be too low until the next ingest has loaded them. While many bills are still loading, `introduced` can be higher than `moved`, although every introduction is an action.
 
 **The three cards without data** (roll-call votes, members voting, days in session) need votes, which the site does not have. They have no figure, dash, line, or link, because any of those could be read as data. "Members voting" is the name because Congress records who voted and not who attended.
 

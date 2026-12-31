@@ -1,6 +1,7 @@
 import type { Db } from "../../src/db/client";
 import {
   type BillType,
+  billActions,
   bills,
   type Chamber,
   memberParties,
@@ -119,15 +120,30 @@ export const reserved = {
   detailVersion: "2026-12-01T00:00:00Z|0|0|0",
 } as const;
 
-/** Stores the bill and gives its ID. */
+/** Stores the bill, with an action on each of the days, and gives its ID. */
 export async function addBill(
   db: Db,
-  ...args: Parameters<typeof billRow>
+  type: BillType,
+  number: number,
+  {
+    actionDays = [],
+    ...fields
+  }: Parameters<typeof billRow>[2] & { actionDays?: string[] } = {},
 ): Promise<number> {
   const [row] = await db
     .insert(bills)
-    .values(billRow(...args))
+    .values(billRow(type, number, fields))
     .returning({ id: bills.id });
   if (!row) throw new Error("insert returned no row");
-  return row.id;
+  const billId = row.id;
+  if (actionDays.length > 0) {
+    await db.insert(billActions).values(
+      actionDays.map((actionDate, position) => ({
+        billId,
+        position,
+        actionDate,
+      })),
+    );
+  }
+  return billId;
 }

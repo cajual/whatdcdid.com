@@ -3,13 +3,14 @@ import {
   asc,
   between,
   count,
+  countDistinct,
   eq,
   inArray,
   type SQL,
   sql,
 } from "drizzle-orm";
 import type { Db } from "../db/client";
-import { bills, type Chamber } from "../db/schema";
+import { billActions, bills, type Chamber } from "../db/schema";
 import { lastUpdated } from "../ingest/freshness";
 import {
   type BillRow,
@@ -65,17 +66,23 @@ export interface HomeCard {
   total: number;
   /** The same for the 30 days before. */
   previous: number;
-  /** Every day of the window, oldest first. A bill that both chambers passed is in both. */
+  /**
+   * Every day of the window, oldest first. A bill is on each day it had an action, and in both
+   * chambers if both passed it, so the days can add up to more than the total.
+   */
   days: HomeDay[];
 }
 
-/** How far the dates that the cards for passages, laws, and failed votes need can be relied on. */
+/** How far the days that every card but the one for introductions needs can be relied on. */
 export interface MilestoneLoading {
   /** Bills whose detail is not loaded, as the trackers count them. */
   notLoaded: number;
-  /** Loaded bills whose dates are not filled in, as before the first fill after a deploy. */
+  /**
+   * Loaded bills whose dates for passages, laws, and failed votes are not filled in, as before
+   * the first fill after a deploy.
+   */
   undated: number;
-  /** Bills with the dates of their last full load and an update waiting. */
+  /** Bills with the days of their last full load and an update waiting. */
   awaitingUpdate: number;
 }
 
@@ -95,20 +102,54 @@ async function readTotals(
     ]),
   );
   // Read in the same pass, because it is one scan of the same rows.
-  const loading = {
-    undated: sql<number>`(count(*) filter (where ${bills.detailVersion} is not null and ${bills.milestonesVersion} is null))::int`,
-    awaitingUpdate: sql<number>`(count(*) filter (where ${bills.needsDetail} and ${bills.milestonesVersion} is not null))::int`,
-  };
+  const undated = sql<number>`(count(*) filter (where ${bills.detailVersion} is not null and ${bills.milestonesVersion} is null))::int`;
   const [row] = await db
-    .select({ ...columns, ...loading })
+    .select({ ...columns, undated })
     .from(bills)
     .where(eq(bills.congress, congress));
   return row ?? {};
 }
 
-async function readDays(db: Db, congress: number, { from, to }: DayWindow) {
+interface DayCount {
+  event: BillEvent;
+  day: string;
+  chamber: Chamber;
+  count: number;
+}
+
+/** The bills with an action on each day. A bill counts once a day, however many it had. */
+async function readActionDays(
+  db: Db,
+  congress: number,
+  { from, to }: DayWindow,
+): Promise<DayCount[]> {
+  const rows = await db
+    .select({
+      day: billActions.actionDate,
+      chamber: bills.originChamber,
+      count: countDistinct(billActions.billId),
+    })
+    .from(billActions)
+    .innerJoin(bills, eq(bills.id, billActions.billId))
+    .where(
+      and(
+        eq(bills.congress, congress),
+        between(billActions.actionDate, from, to),
+      ),
+    )
+    .groupBy(billActions.actionDate, bills.originChamber);
+  return rows.map((row) => ({ event: "moved", ...row }));
+}
+
+/** The bills to which each of the other events happened on each day. */
+async function readEventDays(
+  db: Db,
+  congress: number,
+  { from, to }: DayWindow,
+): Promise<DayCount[]> {
+  const eventKeys = billEvents.filter((event) => event !== "moved");
   // One row for each date a bill has, so that one query can group all of them by day.
-  const dates = billEvents.flatMap((event) =>
+  const dates = eventKeys.flatMap((event) =>
     eventDays[event].map(
       ({ day, chamber = bills.originChamber }) =>
         // A chamber given as text needs the type that the column has.
@@ -128,27 +169,28 @@ async function readDays(db: Db, congress: number, { from, to }: DayWindow) {
     .groupBy(event, day, chamber);
 }
 
-/** What the five cards show, and how far their dates can be relied on. A Congress that no row can have gets zeros. */
+/** What the five cards show, and `undated`. A Congress that no row can have gets zeros. */
 async function readCards(
   db: Db,
   congress: number,
   now: Date,
 ): Promise<{
   cards: HomeCard[];
-  loading: Omit<MilestoneLoading, "notLoaded">;
+  undated: number;
 }> {
   const { window } = homeWindow(now);
-  const [totals, days]: [
-    Record<string, number>,
-    Awaited<ReturnType<typeof readDays>>,
-  ] = isStorable(congress)
-    ? await Promise.all([
-        readTotals(db, congress, now),
-        readDays(db, congress, window),
-      ])
-    : [{}, []];
+  const [totals, ...days]: [Record<string, number>, ...DayCount[][]] =
+    isStorable(congress)
+      ? await Promise.all([
+          readTotals(db, congress, now),
+          readActionDays(db, congress, window),
+          readEventDays(db, congress, window),
+        ])
+      : [{}];
   const counts = new Map(
-    days.map((row) => [`${row.event} ${row.day} ${row.chamber}`, row.count]),
+    days
+      .flat()
+      .map((row) => [`${row.event} ${row.day} ${row.chamber}`, row.count]),
   );
   const dates = Array.from({ length: WINDOW_DAYS }, (_, index) =>
     dayAfter(now, index + 1 - WINDOW_DAYS),
@@ -163,13 +205,7 @@ async function readCards(
       senate: counts.get(`${key} ${date} senate`) ?? 0,
     })),
   }));
-  return {
-    cards,
-    loading: {
-      undated: totals.undated ?? 0,
-      awaitingUpdate: totals.awaitingUpdate ?? 0,
-    },
-  };
+  return { cards, undated: totals.undated ?? 0 };
 }
 
 /** `date` is the day of the event that put the bill at its stage, or null when none is recorded. */
@@ -219,7 +255,7 @@ export function homePage(
   lastUpdated: Date | null;
 }> {
   return inSnapshot(db, async (snapshot) => {
-    const [{ cards, loading }, counts, laws, halfway, members, updated] =
+    const [{ cards, undated }, counts, laws, halfway, members, updated] =
       await Promise.all([
         readCards(snapshot, congress, now),
         stageCounts(snapshot, { congress }),
@@ -249,7 +285,11 @@ export function homePage(
       loading: {
         notLoaded:
           counts.find(({ stage }) => stage === "not-loaded")?.count ?? 0,
-        ...loading,
+        undated,
+        awaitingUpdate: counts.reduce(
+          (sum, { awaitingUpdate }) => sum + awaitingUpdate,
+          0,
+        ),
       },
       members: { byChamber: members.byChamber, loading: members.loading },
       lastUpdated: updated,

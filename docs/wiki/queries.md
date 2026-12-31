@@ -43,7 +43,7 @@ The filter `became-law` covers both `law` and `veto-overridden`, and `passed-one
 
 ## Events by day
 
-`eventDays` in `bills.ts` says which columns hold the day of each event the home page counts, and which chamber it belongs to. `happenedIn` turns an event and two dates into a condition. `listBills`, `stageCounts`, and the totals in `homePage` all use it, so a card and its list cannot disagree. Change what an event means only there. A date that Postgres could not read, such as 30 February, matches nothing.
+`eventDays` in `bills.ts` says which columns hold the day of each event the home page counts, and which chamber it belongs to. The exception is `moved`, which goes by the days in `bill_actions`, because a bill can have an action on many days. `happenedIn` turns an event and two dates into a condition. `listBills`, `stageCounts`, and the totals in `homePage` all use it, so a card and its list cannot disagree. Change what an event means only there. A date that Postgres could not read, such as 30 February, matches nothing.
 
 ## Order
 
@@ -81,7 +81,9 @@ Some queries still read the whole table. We measured these the same day, after t
 | `stageCounts` | Sequential scan and hash aggregate | 2.9 ms |
 | `stageCounts` for House bills | Sequential scan and hash aggregate | 2.1 ms |
 
-Each is fast enough without an index of its own. `homePage` took about 47 ms on the same database on 2026-12-31, the usual time of twelve calls, with the first at 66 ms. It reads the whole `bills` table several times, and no index was added. `bill_cosponsors` had 14,928 rows when we measured, with the detail of 2,911 bills stored, and will grow as the rest load. The times of the search queries are on [the page about search](search.md#speed).
+Each is fast enough without an index of its own. `homePage` took about 37 ms on the same database on 2026-12-31, the usual time of twelve calls, with the first at 54 ms. It reads the whole `bills` table several times. `bill_cosponsors` had 14,928 rows when we measured, with the detail of 2,911 bills stored, and will grow as the rest load. The times of the search queries are on [the page about search](search.md#speed).
+
+**Actions by day.** `bill_actions_date_bill_idx`, on the date and then the bill, serves the `moved` card and its list. That database had no action within the 60 days, so we also measured with 21,000 made-up bills and 168,000 actions, 13,088 of them in the window. Every query on a range of days read those actions by this index: 6.6 ms for the totals, 9.0 ms for the days, and 3.4 ms for the list's total. The first page of the list took 0.06 ms with the list's own index and the primary key of `bill_actions`. `homePage` took about 45 ms. The condition is `id in (select …)` and not a correlated `exists`, so that the totals read each window's actions once and not once for every bill.
 
 ## Open questions
 

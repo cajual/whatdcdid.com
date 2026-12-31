@@ -210,13 +210,17 @@ test("a member who is not stored has no page", async () => {
   expect(await memberPage(db, "M1", 1)).toBeNull();
 });
 
-/** Every bill becomes law on the day of `before`, and every member leaves. */
+/** Every bill has an action and becomes law on the day of `before`, and every member leaves. */
 async function ingestMilestones() {
   await ingestMembers();
   await db.execute(
     sql`update bills set stage = 'law', milestones_version = 1, latest_action_date = '2026-12-01',
       introduced_date = '2026-12-01', passed_house_on = '2026-12-01', became_law_on = '2026-12-01',
       failed_senate_on = '2026-12-01'`,
+  );
+  await db.execute(
+    sql`insert into bill_actions (bill_id, position, action_date)
+      select id, 1, '2026-12-01' from bills on conflict do nothing`,
   );
 }
 
@@ -227,14 +231,15 @@ test("the home page shows one state of the database, whatever commits between it
     milestonesVersion: 1,
     passedHouseOn: "2026-11-30",
     latestActionDate: "2026-11-30",
+    actionDays: ["2026-11-30"],
   });
   const request = { congress: 119, now: before };
   const expected = await homePage(db, request);
   const changes = commitAfterEachRead(ingestMilestones);
   const page = await homePage(db, request);
-  // The totals with what is loading, the days, the stages, the two lists, four for the members,
-  // and the update time.
-  expect(changes()).toBe(10);
+  // The totals, the days of the actions and of the other events, the stages, the two lists, four
+  // for the members, and the update time.
+  expect(changes()).toBe(11);
   expect(page).toEqual(expected);
   expect(page.cards.map(({ total }) => total)).toEqual([1, 0, 1, 0, 0]);
   expect(sum(page.counts)).toBe(5);
@@ -243,7 +248,7 @@ test("the home page shows one state of the database, whatever commits between it
   expect(page.loading).toEqual({
     notLoaded: 2,
     undated: 2,
-    awaitingUpdate: 0,
+    awaitingUpdate: 1,
   });
   expect(page.members.byChamber.house).toHaveLength(1);
   expect(page.lastUpdated).toEqual(before);

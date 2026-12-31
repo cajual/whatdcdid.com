@@ -224,22 +224,23 @@ export interface DayWindow {
 
 export type EventWindow = DayWindow & { event: BillEvent };
 
-/** The events that a bill has a date for only once its detail is loaded. */
-export const milestoneEvents: readonly BillEvent[] = [
-  "passed",
-  "law",
-  "failed",
-];
+/** The bills whose days for an event are not stored yet. Every bill has the day of an introduction. */
+const undatedFor: Partial<Record<BillEvent, SQL>> = {
+  moved: isNull(bills.detailVersion),
+  passed: isNull(bills.milestonesVersion),
+  law: isNull(bills.milestonesVersion),
+  failed: isNull(bills.milestonesVersion),
+};
 
 /**
- * The columns that hold the day of each event. `chamber` is the one that voted. Without it, the
+ * The columns that hold the day of each event but `moved`, which can happen on many days and
+ * goes by the stored actions. `chamber` is the one that voted. Without it, the
  * event belongs to the chamber where the bill started.
  */
 export const eventDays: Record<
-  BillEvent,
+  Exclude<BillEvent, "moved">,
   { day: PgColumn | SQL; chamber?: Chamber }[]
 > = {
-  moved: [{ day: bills.latestActionDate }],
   // A reserved number has a date here too, although nothing was introduced, but no action.
   introduced: [
     {
@@ -259,6 +260,10 @@ export const eventDays: Record<
 
 /** The bills to which the event happened in the window, each once. */
 export function happenedIn({ event, from, to }: EventWindow): SQL | undefined {
+  if (event === "moved") {
+    // Not a correlated `exists`, so that Postgres reads the window's actions once, by their index.
+    return sql`${bills.id} in (select ${billActions.billId} from ${billActions} where ${billActions.actionDate} between ${from} and ${to})`;
+  }
   return or(
     ...eventDays[event].map(({ day }) => sql`${day} between ${from} and ${to}`),
   );
@@ -318,24 +323,16 @@ export async function listBills(
 }
 
 /**
- * How many bills a list by a milestone date leaves out because they have no such dates yet. It
+ * How many bills a list by an event leaves out because its days are not stored for them yet. It
  * counts only those that the other filters allow, since the list would not hold the rest.
  */
 async function undatedBills(
   db: Db,
   { window, ...others }: BillFilters,
 ): Promise<number> {
-  if (
-    !window ||
-    !milestoneEvents.includes(window.event) ||
-    !areFilters(others)
-  ) {
-    return 0;
-  }
-  return db.$count(
-    bills,
-    and(matches(others), isNull(bills.milestonesVersion)),
-  );
+  const undated = window && undatedFor[window.event];
+  if (!undated || !areFilters(others)) return 0;
+  return db.$count(bills, and(matches(others), undated));
 }
 
 /** How many bills are at each stage, by the stage's name. A stage with none is left out. */

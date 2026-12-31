@@ -854,11 +854,28 @@ describe("a list limited to dates", () => {
     },
   );
 
+  test("a list by action leaves out only the bills that are not loaded", async () => {
+    await addBill(db, "hr", 1, {
+      latestActionDate: "2026-12-20",
+      actionDays: ["2026-12-01", "2026-12-20"],
+    });
+    await addBill(db, "hr", 2, listedOnly);
+    await addBill(db, "s", 1, listedOnly);
+    const { bills, undated } = await billsListPage(db, {
+      congress: 119,
+      type: "hr",
+      window: { ...window, event: "moved" },
+      page: 1,
+    });
+    expect(bills.items.map(({ number }) => number)).toEqual([1]);
+    expect(undated).toBe(1);
+  });
+
   test("does not call any bill undated when it goes by a date that every bill has", async () => {
     await addBill(db, "hr", 1, listedOnly);
     const { undated } = await billsListPage(db, {
       congress: 119,
-      window: { ...window, event: "moved" },
+      window: { ...window, event: "introduced" },
       page: 1,
     });
     expect(undated).toBe(0);

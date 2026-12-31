@@ -208,7 +208,7 @@ const stageMeanings: Record<BillStage, string> = {
         </div>
         <div>
           <dt>Bills with an action</dt>{" "}
-          <dd>Bills whose latest action is on one of the 30 days. A bill counts once, on the day of its latest action, however many actions it had. Its line is that of the chamber where it started.</dd>
+          <dd>Bills with at least one recorded action on one of the 30 days. A bill counts once in the number, however many actions it had, and in the chart once on each day it had one, so the days can add up to more than the number. Its line is that of the chamber where it started. The actions are part of a bill's details, so a bill whose details are not loaded is not included.</dd>
         </div>
         <div>
           <dt>Introduced</dt>{" "}
@@ -216,7 +216,7 @@ const stageMeanings: Record<BillStage, string> = {
         </div>
         <div>
           <dt>Passed a chamber</dt>{" "}
-          <dd>Bills that the House or the Senate passed on one of the 30 days, and resolutions that one of them agreed to. The line is that of the chamber that voted. If both passed the bill in that time, it is in both lines and counts once in the number. A passage that the chamber took back does not count. If a chamber passed the bill twice, the later day counts.</dd>
+          <dd>Bills that the House or the Senate passed on one of the 30 days, and resolutions that one of them agreed to. The line is that of the chamber that voted. If both passed the bill in that time, it is in both lines and counts once in the number. A passage that the chamber took back does not count. A bill that a chamber passed twice is counted on the later date only.</dd>
         </div>
         <div>
           <dt>Became law</dt>{" "}
@@ -224,7 +224,7 @@ const stageMeanings: Record<BillStage, string> = {
         </div>
         <div>
           <dt>Failed a vote</dt>{" "}
-          <dd>Bills that failed a vote on passage in the House or the Senate on one of the 30 days, in the line of the chamber that voted. A bill that failed in both counts once in the number. A failed vote no longer counts once the chamber has passed the bill or agreed to reconsider the vote.</dd>
+          <dd>Bills that failed a vote on passage in the House or the Senate on one of the 30 days, in the line of the chamber that voted. A bill that failed in both counts once in the number. A failed vote no longer counts once the chamber has passed the bill or agreed to reconsider the vote, and a bill that failed twice in a chamber is counted on the later date only.</dd>
         </div>
         <div>
           <dt>New laws</dt>{" "}
@@ -252,7 +252,7 @@ const stageMeanings: Record<BillStage, string> = {
         </div>
       </dl>
       <p>
-        Numbers that depend on a bill's details, such as those for stages, passages, laws, failed votes, and sponsored bills, leave out the bills whose details are not loaded. The number of members in a chamber leaves out the members whose details are not loaded. A bill or a member with a change waiting is counted as of the last full load. If that load gave a member no term in a Congress that has not ended, the member is left out, although the change may add one. The page says how many bills or members are affected.
+        Numbers that depend on a bill's details, such as those for actions, stages, passages, laws, failed votes, and sponsored bills, leave out the bills whose details are not loaded. The number of members in a chamber leaves out the members whose details are not loaded. A bill or a member with a change waiting is counted as of the last full load. If that load gave a member no term in a Congress that has not ended, the member is left out, although the change may add one. The page says how many bills or members are affected.
       </p>
     </div>
   </section>

@@ -57,7 +57,7 @@ export const cardWords: Record<CardKey, CardWords> = {
     label: "Bills with an action",
     headline: "moved",
     ...byOrigin,
-    rule: "Each bill or resolution counts once, on the day of its latest action.",
+    rule: "A bill or resolution counts once in the total, and in the chart on each day it had an action.",
   },
   introduced: {
     label: "Introduced",
@@ -144,29 +144,29 @@ export function chartDescription(
   return `${start} ${busiest.length === 1 ? "The busiest day was" : "One of the busiest days was"} ${formatDate(day.date)}: ${house} ${formatCount(day.house)}, ${senate} ${formatCount(day.senate)}.`;
 }
 
-/** What the cards that go by milestone dates leave out, and what they may have out of date. */
+/** What the cards that need a bill's detail leave out, and what they may have out of date. */
 export function milestoneSentences({
   notLoaded,
   undated,
   awaitingUpdate,
 }: MilestoneLoading): string[] {
-  const cards = "“Passed a chamber”, “Became law”, and “Failed a vote”";
+  const dated = "“Passed a chamber”, “Became law”, and “Failed a vote”";
+  const cards = `“${cardWords.moved.label}”, ${dated}`;
   const bills = (count: number, kind = "") =>
     `${formatCount(count)} ${kind}${count === 1 ? "bill" : "bills"}`;
-  const missing = [];
-  if (notLoaded > 0) missing.push(`${bills(notLoaded)} still loading`);
-  if (undated > 0) {
-    missing.push(
-      `${bills(undated, "loaded ")} whose dates are not filled in yet`,
-    );
-  }
   const sentences = [];
-  if (missing.length > 0) {
-    sentences.push(`${cards} leave out ${missing.join(" and ")}.`);
+  if (notLoaded > 0) {
+    sentences.push(`${cards} leave out ${bills(notLoaded)} still loading.`);
+  }
+  // Their actions are stored, so the first card counts them.
+  if (undated > 0) {
+    sentences.push(
+      `${dated} leave out ${bills(undated, "loaded ")} whose dates are not filled in yet.`,
+    );
   }
   if (awaitingUpdate > 0) {
     sentences.push(
-      `${missing.length > 0 ? "They" : cards} go by the last full load for ${bills(awaitingUpdate)} with an update waiting.`,
+      `For ${bills(awaitingUpdate)} with an update waiting, ${notLoaded > 0 ? "these four cards" : cards} go by the last full load.`,
     );
   }
   return sentences;

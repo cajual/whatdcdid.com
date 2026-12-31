@@ -41,9 +41,9 @@ Three parameters limit the list to bills to which something happened in a range 
 | `event` | `moved`, `introduced`, `passed`, `law`, or `failed`, as on [the home page](home-page.md#the-last-30-days) |
 | `from`, `to` | Days as `YYYY-MM-DD`, both included |
 
-They work only together. If one is missing or wrong, or `from` is after `to`, the page ignores all three, as it does an unknown stage. The form has no fields for them but sends them along, and the bars and page links keep them. A sentence above the list gives the event and the dates, with a link that drops them and keeps the other filters. "Clear filters" drops everything.
+They work only together. If one is missing or wrong, or `from` is after `to`, the page ignores all three, as it does an unknown stage. The form has no fields for them but sends them along, and the bars and page links keep them. A sentence above the list gives the event and the dates, with a link that drops them and keeps the other filters. A list by `moved` has every bill with an action in the range. Its rows still show the latest action, and the order goes by it, so a row can show a date after the range. "Clear filters" drops everything.
 
-The other sentences say "within the dates of this list", because without that they would claim a count for the whole Congress. A list by `passed`, `law`, or `failed` also says how many bills it leaves out because they have no milestone dates yet. That sentence counts only bills that the type and the stage filter allow, as the one under the chart does for the type. A list of Senate bills does not mention a House bill that is waiting, and one by a stage such as "Became law" does not mention bills that are not at that stage.
+The other sentences say "within the dates of this list", because without that they would claim a count for the whole Congress. A list by any event but `introduced` also says how many bills it leaves out: for `moved` those without a stored detail, which have no stored actions, and for `passed`, `law`, and `failed` those without milestone dates. That sentence counts only bills that the type and the stage filter allow, as the one under the chart does for the type. A list of Senate bills does not mention a House bill that is waiting, and one by a stage such as "Became law" does not mention bills that are not at that stage.
 
 ## When there is nothing to list
 

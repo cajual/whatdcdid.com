@@ -55,7 +55,7 @@ test("the window before it is the 30 days that end the day before", () => {
 });
 
 test("every card has all 30 days, with zeros where nothing happened", async () => {
-  await addBill(db, "hr", 1, { latestActionDate: "2026-12-01" });
+  await addBill(db, "hr", 1, { actionDays: ["2026-12-01"] });
   const { cards, window } = await read();
   expect(cards.map(({ key }) => key)).toEqual([
     "moved",
@@ -98,7 +98,7 @@ test("the first and last day of each window count, and the days beside them do n
     await addBill(db, "s", index + 1, {
       ...dated,
       introducedDate: date,
-      latestActionDate: date,
+      actionDays: [date],
       passedSenateOn: date,
       becameLawOn: date,
       failedHouseOn: date,
@@ -114,12 +114,12 @@ test("an action, an introduction, and a law count for the chamber where the bill
   await addBill(db, "sjres", 1, {
     ...dated,
     introducedDate: "2026-11-20",
-    latestActionDate: "2026-12-10",
+    actionDays: ["2026-12-10"],
     becameLawOn: "2026-12-10",
   });
   await addBill(db, "hconres", 1, {
     introducedDate: "2026-11-20",
-    latestActionDate: "2026-12-10",
+    actionDays: ["2026-12-10"],
   });
   const { moved, introduced, law } = await cardsByKey();
   expect(moved && day(moved, "2026-12-10")).toMatchObject({
@@ -166,11 +166,52 @@ test("a reserved number was not introduced, and other Congresses are not counted
   await addBill(db, "hr", 1, {
     congress: 120,
     introducedDate: "2026-12-01",
-    latestActionDate: "2026-12-01",
+    actionDays: ["2026-12-01"],
   });
   const { moved, introduced } = await cardsByKey();
   expect(moved?.total).toBe(0);
   expect(introduced?.total).toBe(0);
+});
+
+test("a bill with actions in both windows is in both counts, and on each day once", async () => {
+  // Two actions on one day, and the first and last day of each window.
+  await addBill(db, "hr", 1, {
+    latestActionDate: "2026-12-15",
+    actionDays: [
+      "2026-10-17",
+      "2026-11-15",
+      "2026-11-16",
+      "2026-12-01",
+      "2026-12-01",
+      "2026-12-15",
+    ],
+  });
+  // Its latest action is after the window.
+  await addBill(db, "s", 1, {
+    latestActionDate: "2026-12-16",
+    actionDays: ["2026-10-16", "2026-12-01", "2026-12-16"],
+  });
+  // Listed with a new action, but its detail is not loaded.
+  await addBill(db, "s", 2, { ...listedOnly, latestActionDate: "2026-12-01" });
+  const { cards } = await read();
+  const moved = cards.find(({ key }) => key === "moved");
+  expect(moved).toMatchObject({ total: 2, previous: 1 });
+  expect(moved?.days.filter(({ house, senate }) => house + senate > 0)).toEqual(
+    [
+      { date: "2026-11-16", house: 1, senate: 0 },
+      { date: "2026-12-01", house: 1, senate: 1 },
+      { date: "2026-12-15", house: 1, senate: 0 },
+    ],
+  );
+  const { window, before } = homeWindow(now);
+  expect(await listTotal(cardListPath(119, "moved", window))).toBe(2);
+  expect(await listTotal(cardListPath(119, "moved", before))).toBe(1);
+  // What the card of 30 days ago showed as its total.
+  const earlier = await homePage(db, {
+    congress: 119,
+    now: new Date("2026-11-15T12:00:00Z"),
+  });
+  expect(earlier.cards[0]).toMatchObject({ key: "moved", total: 1 });
 });
 
 /** Bills with every kind of event, in the window, before it, and in neither. */
@@ -179,6 +220,7 @@ async function addEvents() {
     ...dated,
     introducedDate: "2026-11-16",
     latestActionDate: "2026-12-10",
+    actionDays: ["2026-11-16", "2026-11-20", "2026-12-01", "2026-12-10"],
     passedHouseOn: "2026-11-20",
     passedSenateOn: "2026-12-01",
     becameLawOn: "2026-12-10",
@@ -188,24 +230,28 @@ async function addEvents() {
     ...dated,
     introducedDate: "2026-11-30",
     latestActionDate: "2026-12-10",
+    actionDays: ["2026-11-30", "2026-12-10"],
     failedSenateOn: "2026-12-10",
     stage: "failed-senate",
   });
   await addBill(db, "hr", 2, {
     ...dated,
     latestActionDate: "2026-11-01",
+    actionDays: ["2026-11-01"],
     passedHouseOn: "2026-11-01",
     stage: "passed-house",
   });
   await addBill(db, "sconres", 3, {
     ...dated,
     latestActionDate: "2026-12-02",
+    actionDays: ["2026-12-02", "2026-12-02"],
     passedSenateOn: "2026-12-02",
     stage: "passed-senate",
   });
   await addBill(db, "s", 4, {
     ...dated,
     latestActionDate: "2026-07-01",
+    actionDays: ["2026-07-01"],
     becameLawOn: "2026-07-01",
     stage: "veto-overridden",
   });
@@ -227,7 +273,7 @@ async function listTotal(href: string): Promise<number> {
   return bills.total;
 }
 
-test("each card's total is the total of its list, and of its days unless both chambers voted", async () => {
+test("each card's total is the total of its list, and of its days unless a bill counts on several", async () => {
   await addEvents();
   const { cards, window } = await read();
   const totals: Record<string, number> = {};
@@ -238,11 +284,12 @@ test("each card's total is the total of its list, and of its days unless both ch
       (all, { house, senate }) => all + house + senate,
       0,
     );
-    // H.R. 1 passed both chambers in the window.
-    expect(sum, key).toBe(key === "passed" ? total + 1 : total);
+    // H.R. 1 passed both chambers and had actions on four days, and S. 1 on two.
+    const repeated: Partial<Record<string, number>> = { moved: 4, passed: 1 };
+    expect(sum - total, key).toBe(repeated[key] ?? 0);
   }
   expect(totals).toEqual({
-    moved: 4,
+    moved: 3,
     introduced: 3,
     passed: 2,
     law: 1,
@@ -314,8 +361,8 @@ describe("what is still loading", () => {
     await addBill(db, "hr", 4, dated);
     await addBill(db, "hr", 5, { ...listedOnly, congress: 120 });
     const { loading, counts } = await read();
-    expect(loading).toEqual({ notLoaded: 1, undated: 1, awaitingUpdate: 1 });
-    // The note under the trackers has the same number.
+    expect(loading).toEqual({ notLoaded: 1, undated: 1, awaitingUpdate: 2 });
+    // The note under the trackers has the same number of bills not loaded.
     expect(counts).toContainEqual(
       expect.objectContaining({ stage: "not-loaded", count: 1 }),
     );
@@ -325,7 +372,7 @@ describe("what is still loading", () => {
 test.each([2_147_483_648, 119.5, 0, -1, Number.NaN])(
   "nothing for a Congress of %s",
   async (congress) => {
-    await addBill(db, "hr", 1, { latestActionDate: "2026-12-01" });
+    await addBill(db, "hr", 1, { actionDays: ["2026-12-01"] });
     const page = await read(congress);
     expect(page.counts).toEqual([]);
     expect(page.cards.map(({ total }) => total)).toEqual([0, 0, 0, 0, 0]);

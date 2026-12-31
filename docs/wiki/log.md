@@ -339,3 +339,7 @@ The page about the home page is new: the last 30 days in eight cards and a chart
 ## [2026-12-31] update | Corrections from the review of the home page
 
 The home page's page says which count each loading note uses, why only the number of laws is green, and how long the note on a new Congress stays. The bills list's page says which bills the sentence on missing dates counts.
+
+## [2026-12-31] fix | Bills with an action are counted from their stored actions
+
+The first card of the home page went by each bill's latest action, so its count for the 30 days before was too low. The home page's page gives the new rule, which bills the card leaves out, and what a second passage does to the other cards. The bills list's page says why a row can show a date after the range, and Queries has the measurements for the new index.

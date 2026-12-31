@@ -90,7 +90,7 @@ export function stageFilterLabel(stage: StageFilter, type?: BillType): string {
 }
 
 const eventPhrases: Record<BillEvent, string> = {
-  moved: "whose latest action was",
+  moved: "that had an action",
   introduced: "introduced",
   passed: "that passed a chamber",
   law: "that became law",
