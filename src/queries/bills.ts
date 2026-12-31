@@ -387,52 +387,59 @@ async function undatedBills(
 ): Promise<number> {
   const undated = window && undatedFor[window.event];
   if (!undated || !areFilters(others)) return 0;
-  // A bill without a stored sponsor could turn out to have one of these.
+  // A bill that waits to be loaded could turn out to have one of these sponsors.
   const possible =
     sponsors &&
-    or(
-      isNull(bills.sponsorBioguideId),
-      inArray(bills.sponsorBioguideId, sponsors),
-    );
+    or(isNull(bills.detailVersion), inArray(bills.sponsorBioguideId, sponsors));
   return db.$count(bills, and(matches(others), possible, undated));
 }
 
-/** The members of a party during the Congress, and everyone whose party then is known. */
+/** The members of a party during the Congress, those of a party without a filter, and all of a known party. */
 async function membersOf(
   db: Db,
   party: SponsorParty,
   congress: number,
-): Promise<{ sponsors: string[]; known: string[] }> {
-  const parties = await partiesDuring(db, congress);
+): Promise<{ sponsors: string[]; others: string[]; known: string[] }> {
+  const parties = [...(await partiesDuring(db, congress))].map(
+    ([bioguideId, { name }]) => ({ bioguideId, filter: sponsorPartyOf(name) }),
+  );
+  const ids = (of: typeof parties) => of.map(({ bioguideId }) => bioguideId);
   return {
-    sponsors: [...parties].flatMap(([bioguideId, { name }]) =>
-      sponsorPartyOf(name) === party ? bioguideId : [],
-    ),
-    known: [...parties.keys()],
+    sponsors: ids(parties.filter(({ filter }) => filter === party)),
+    others: ids(parties.filter(({ filter }) => filter === null)),
+    known: ids(parties),
   };
 }
 
 /**
- * How many loaded bills the filters allow without a stored sponsor, or with one whose party is
- * not known. The bills that wait to be loaded have a sentence of their own.
+ * How many loaded bills are in no party's list, because no sponsor or party is known or the
+ * filter has no such party. With a window they include those without current dates: loading the
+ * dates would not put them in a party's list, so the sentence on dates would be false of them.
  */
-async function unrecordedBills(
+async function billsOfNoFilter(
   db: Db,
-  filters: BillFilters,
-  known: string[],
-): Promise<number> {
-  if (!areFilters(filters)) return 0;
-  return db.$count(
-    bills,
-    and(
-      matches(filters),
-      isNotNull(bills.detailVersion),
-      or(
-        isNull(bills.sponsorBioguideId),
-        notInArray(bills.sponsorBioguideId, known),
+  { window, ...filters }: BillFilters,
+  { others, known }: { others: string[]; known: string[] },
+): Promise<{ unrecorded: number; otherParty: number }> {
+  const none = { unrecorded: 0, otherParty: 0 };
+  if (!areFilters({ window, ...filters })) return none;
+  const sponsor = bills.sponsorBioguideId;
+  const countIf = (condition: SQL | undefined) =>
+    sql<number>`(count(*) filter (where ${condition}))::int`;
+  const [row] = await db
+    .select({
+      unrecorded: countIf(or(isNull(sponsor), notInArray(sponsor, known))),
+      otherParty: countIf(inArray(sponsor, others)),
+    })
+    .from(bills)
+    .where(
+      and(
+        matches(filters),
+        window && or(happenedIn(window), undatedFor[window.event]),
+        isNotNull(bills.detailVersion),
       ),
-    ),
-  );
+    );
+  return row ?? none;
 }
 
 /** How many bills are at each stage, by the stage's name. A stage with none is left out. */
@@ -476,6 +483,8 @@ export function billsListPage(
   undated: number;
   /** How many bills a list by party leaves out because their sponsor or its party is not known. */
   unrecorded: number;
+  /** How many it leaves out because their sponsor's party has no filter. */
+  otherParty: number;
   updated: Date | null;
 }> {
   const { congress, type, window } = filters;
@@ -492,7 +501,7 @@ export function billsListPage(
       listCounts,
       partyCounts,
       undated,
-      unrecorded,
+      ofNoFilter,
       updated,
     ] = await Promise.all([
       listBills(snapshot, { ...list, page }),
@@ -500,7 +509,7 @@ export function billsListPage(
       (type || window) && stageCounts(snapshot, { congress, type, window }),
       sponsors && stageCounts(snapshot, { congress, type, window, sponsors }),
       undatedBills(snapshot, list),
-      members ? unrecordedBills(snapshot, filters, members.known) : 0,
+      members && billsOfNoFilter(snapshot, filters, members),
       lastUpdated(snapshot, party ? ["members", "bills"] : ["bills"]),
     ]);
     const loadingCounts = listCounts ?? congressCounts;
@@ -510,7 +519,8 @@ export function billsListPage(
       chartCounts: partyCounts ?? loadingCounts,
       loadingCounts,
       undated,
-      unrecorded,
+      unrecorded: ofNoFilter?.unrecorded ?? 0,
+      otherParty: ofNoFilter?.otherParty ?? 0,
       updated,
     };
   });

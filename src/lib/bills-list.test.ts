@@ -4,6 +4,7 @@ import {
   countSentence,
   loadingSentence,
   nothingFoundSentence,
+  otherPartySentence,
   parseBillsParams,
   stageFilterLabel,
   undatedSentence,
@@ -321,5 +322,15 @@ test("a list by party says how many bills have a sponsor without one", () => {
   );
   expect(unrecordedPartySentence(1200)).toBe(
     "1,200 more bills have no sponsor on record, or a sponsor whose party is not recorded.",
+  );
+});
+
+test("a list by party says how many bills are of a party it has no filter for", () => {
+  expect(otherPartySentence(0)).toBeNull();
+  expect(otherPartySentence(1)).toBe(
+    "1 more bill has a sponsor who is not a Democrat, an Independent, or a Republican.",
+  );
+  expect(otherPartySentence(1200)).toBe(
+    "1,200 more bills have a sponsor who is not a Democrat, an Independent, or a Republican.",
   );
 });

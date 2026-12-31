@@ -463,9 +463,12 @@ test("a list by party says how many bills have no recorded party, with rows and 
     const sentence =
       "2 more bills have no sponsor on record, or a sponsor whose party is not recorded.";
     const text = textOf(
-      await render(BillsListing, { ...props, unrecorded: 2 }),
+      await render(BillsListing, { ...props, unrecorded: 2, otherParty: 4 }),
     );
     expect(text.split(sentence)).toHaveLength(2);
+    expect(
+      text.split("4 more bills have a sponsor who is not a Democrat"),
+    ).toHaveLength(2);
     expect(textOf(await render(BillsListing, props))).not.toContain(
       "more bill",
     );

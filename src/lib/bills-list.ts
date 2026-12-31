@@ -129,6 +129,16 @@ export function unrecordedPartySentence(unrecorded: number): string | null {
     : `${formatCount(unrecorded)} more bills have no sponsor on record, or a sponsor whose party is not recorded.`;
 }
 
+/** For a list by party, or null when every known party has a filter. */
+export function otherPartySentence(otherParty: number): string | null {
+  if (otherParty === 0) return null;
+  const who =
+    "a sponsor who is not a Democrat, an Independent, or a Republican.";
+  return otherParty === 1
+    ? `1 more bill has ${who}`
+    : `${formatCount(otherParty)} more bills have ${who}`;
+}
+
 /** " within the dates of this list", which `windowSentence` gives. */
 const withinWindow = ({ window }: Pick<BillsList, "window">) =>
   window ? " within the dates of this list" : "";
