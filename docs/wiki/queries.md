@@ -1,6 +1,6 @@
 # Queries for pages
 
-Each page about bills, members, votes, or the president calls a function in `src/queries/`, which reads the database and returns plain objects. `bills.ts`, `members.ts`, `home.ts`, `president.ts`, `search.ts`, and `votes.ts` hold the functions that pages call. `bill-rows.ts`, `as-of.ts`, `snapshot.ts`, and `bounds.ts` hold what those six share. The functions leave dates as stored, and the page formats them.
+Each page about bills, members, votes, or the president calls a function in `src/queries/`, which reads the database and returns plain objects. `bills.ts`, `members.ts`, `home.ts`, `president.ts`, `search.ts`, `votes.ts`, and `topics.ts` hold the functions that pages call. `bill-rows.ts`, `as-of.ts`, `snapshot.ts`, and `bounds.ts` hold what those seven share. The functions leave dates as stored, and the page formats them.
 
 ## A member as of a Congress
 
@@ -25,7 +25,7 @@ A member without a term in a Congress is left out of its list, because nothing e
 
 ## One snapshot for each call
 
-A function that reads more than once does so in one read-only transaction at the isolation level `repeatable read`, through `inSnapshot`. Every read then sees the database as it was at the first one. Without this, an ingest that commits between two reads could give a page the old row of a bill with its new actions. Each page makes one call, because two calls could see different states. `homePage`, `billsListPage`, `billPage`, `membersListPage`, `memberPage`, `searchPage`, `votesListPage`, `votePage`, and `presidentPage` therefore gather everything their page shows, including the time of the last update in the footer. The functions they call use `inSnapshot` too, which joins a snapshot that is already open.
+A function that reads more than once does so in one read-only transaction at the isolation level `repeatable read`, through `inSnapshot`. Every read then sees the database as it was at the first one. Without this, an ingest that commits between two reads could give a page the old row of a bill with its new actions. Each page makes one call, because two calls could see different states. `homePage`, `billsListPage`, `billPage`, `membersListPage`, `memberPage`, `searchPage`, `votesListPage`, `votePage`, `presidentPage`, `topicsPage`, and `topicPage` therefore gather everything their page shows, including the time of the last update in the footer. The functions they call use `inSnapshot` too, which joins a snapshot that is already open.
 
 ## Values no row can have
 

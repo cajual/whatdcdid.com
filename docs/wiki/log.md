@@ -458,7 +458,14 @@ After pull request 37 was deployed: `/votes`, two vote pages, three filtered lis
 
 Infrastructure says what the build log of the first pnpm deploy shows: where Railpack takes pnpm's version from and the install command it runs. Both services built and started, and five pages answered 200 afterwards. `scripts/worktree.sh` was run for the first time after the merge: the worktree it made passed `pnpm run check` and `pnpm run e2e` while using its own databases and ports.
 
+## [2026-12-31] add | Topics
 
-## [2026-12-31] update | The president's documents
+Topics is new: 32 plain labels, one for each of the Library of Congress's policy areas, the pages `/topics` and `/topics/<slug>`, and the topics a search finds. Search, The bills list, The bill page, The methodology page, and Queries for pages say where they appear.
 
-Two new pages: one on the Federal Register's API and the source `presidential-documents`, and one on `/president`, with the source of each definition. The data model has the new table, and architecture the fifth source and the sources of two pages. The home page has the tracker of executive orders. The first complete load into the development database stored 692 documents, of which 689 are the current president's. The wording rules now let the president's page give the president's name.
+## [2026-12-31] add | The Federal Register
+
+Federal Register is new: its API and the source `presidential-documents`, which loads what the president signed. The data model has the new table, and architecture the fifth source. The first complete load into the development database stored 692 documents.
+
+## [2026-12-31] update | The president's page
+
+The president's page is new: `/president`, with what counts and the source of each definition. The home page has the tracker of executive orders, and architecture the sources of both pages. Of the 692 documents in the development database, 689 are the current president's. The wording rules now let the president's page give the president's name.
