@@ -7,9 +7,11 @@ export async function setup() {
   const url = process.env.TEST_DATABASE_URL;
   if (!url) {
     throw new Error(
-      "TEST_DATABASE_URL is not set. Copy .env.example to .env and run the tests with `npm test`.",
+      "TEST_DATABASE_URL is not set. Copy .env.example to .env and run the tests with `pnpm test`.",
     );
   }
+
+  await createIfMissing(url);
 
   const { db, close } = createDb(url);
   try {
@@ -24,6 +26,29 @@ export async function setup() {
       );
     }
     await migrate(db, { migrationsFolder: "drizzle" });
+  } finally {
+    await close();
+  }
+}
+
+/**
+ * Creates the database the address names when the server does not have it, so that a
+ * second checkout can use a test database of its own. Only a name ending in _test is
+ * created; any other is left for the check in `setup` to refuse.
+ */
+async function createIfMissing(url: string) {
+  const serverUrl = new URL(url);
+  const name = decodeURIComponent(serverUrl.pathname.slice(1));
+  if (!name.endsWith("_test")) return;
+  serverUrl.pathname = "/postgres";
+  const { db, close } = createDb(serverUrl.href, { maxConnections: 1 });
+  try {
+    const found = await db.execute(
+      sql`select 1 from pg_database where datname = ${name}`,
+    );
+    if (found.length === 0) {
+      await db.execute(sql`create database ${sql.identifier(name)}`);
+    }
   } finally {
     await close();
   }

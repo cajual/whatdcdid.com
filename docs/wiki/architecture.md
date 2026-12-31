@@ -1,6 +1,6 @@
 # Architecture
 
-What DC Did is two processes that share one Postgres database. The web server renders pages from the database and never calls an official feed. The ingest command, `npm run ingest`, reads the feeds, writes to the database, and exits. A slow or broken feed therefore cannot slow down or break a page.
+What DC Did is two processes that share one Postgres database. The web server renders pages from the database and never calls an official feed. The ingest command, `pnpm run ingest`, reads the feeds, writes to the database, and exits. A slow or broken feed therefore cannot slow down or break a page.
 
 This page describes the ingest framework and how a page fails when the database does. There are four sources so far. `heartbeat` fetches and writes nothing, and no page reads it. `members` loads the members of the Congresses the site covers, `bills` loads their bills with actions, cosponsors, and summaries, and `votes` loads the [roll-call votes](integration-votes.md) of both chambers. Railway runs the command every 30 minutes.
 
@@ -134,7 +134,7 @@ A missing or invalid `DATABASE_URL` does not stop the server from starting, beca
 
 ## Migrations and a running ingest
 
-Only the `web` service applies migrations, before each of its deploys starts. `npm run db:migrate` holds a Postgres advisory lock while it works, so two deploys that overlap apply migrations one after the other instead of both trying the same one.
+Only the `web` service applies migrations, before each of its deploys starts. `pnpm run db:migrate` holds a Postgres advisory lock while it works, so two deploys that overlap apply migrations one after the other instead of both trying the same one.
 
 Both services deploy from the same push, and nothing makes `ingest` wait for the migration. Three things follow:
 

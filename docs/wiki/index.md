@@ -7,7 +7,7 @@
 - [Infrastructure](infrastructure.md): where the repo, domain, DNS, and hosting live and how they connect.
 - [Security headers](security-headers.md): the three headers and where they are set, how the hash of the theme script stays right, why nothing else may be inline, and why Astro's own setting was not used.
 - [Decision: hosting on Railway](decision-hosting.md): why Railway, and what was rejected.
-- [Conventions](conventions.md): the rules for tests and dependencies, how the browser tests get their data and their clock, how to run the local database, and why Biome is configured as it is.
+- [Conventions](conventions.md): the rules for tests and dependencies, how worktrees are set up for work in parallel, how the browser tests get their data and their clock, how to run the local database, and why Biome is configured as it is.
 - [Design: foundation and Congress](../superpowers/specs/2026-12-30-foundation-and-congress-design.md): the approved design for project 1, with the product's purpose, the seven-project order, and the vetting rules.
 - [Plan: members and bills data](../superpowers/plans/2026-12-30-members-and-bills-data.md): the next plan to build, with what was checked against the Congress.gov API before writing it.
 - [Writing guide](../writing-guide.md): how prose in this repository and on the site is written, and the machine-writing habits to avoid.

@@ -1,15 +1,16 @@
 import { defineConfig } from "@playwright/test";
 import { e2eNow } from "./e2e/fixtures";
+import { e2ePort } from "./e2e/ports";
 
 const databaseUrl = process.env.E2E_DATABASE_URL;
 if (!databaseUrl) {
   throw new Error(
-    "E2E_DATABASE_URL is not set. Copy its line from .env.example to .env and run the tests with `npm run e2e`.",
+    "E2E_DATABASE_URL is not set. Copy its line from .env.example to .env and run the tests with `pnpm run e2e`.",
   );
 }
 
 const host = "127.0.0.1";
-const port = 4329;
+const port = e2ePort(0);
 const baseURL = `http://${host}:${port}`;
 
 export default defineConfig({
@@ -25,7 +26,7 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   webServer: {
-    command: "npm run build && npm start",
+    command: "pnpm run build && pnpm start",
     // Playwright starts the server before it runs globalSetup, so this page must not need
     // the database.
     url: `${baseURL}/healthz`,

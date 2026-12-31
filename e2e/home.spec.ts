@@ -3,6 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { dataUpdatedAt, e2eNowInThe120th } from "./fixtures";
 import { databaseInThe120th } from "./guard";
 import { storeThemeChoice } from "./pages";
+import { e2ePort } from "./ports";
 
 const cards = (page: Page) =>
   page.getByRole("list", { name: "What to chart" }).getByRole("listitem");
@@ -121,7 +122,7 @@ test("a week into a new Congress the default page counts both, with a list for e
   page,
 }) => {
   // A second copy of the built server, with a later clock and the bills of the 120th too.
-  const port = 4331;
+  const port = e2ePort(2);
   const address = `http://127.0.0.1:${port}`;
   const server = spawn("node", ["dist/server/entry.mjs"], {
     env: {

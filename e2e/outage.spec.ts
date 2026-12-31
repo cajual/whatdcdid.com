@@ -1,8 +1,9 @@
 import { spawn } from "node:child_process";
 import { expect, test } from "@playwright/test";
 import { securityHeaders } from "../src/lib/security-headers";
+import { e2ePort } from "./ports";
 
-const port = 4330;
+const port = e2ePort(1);
 const address = `http://127.0.0.1:${port}`;
 
 test("pages that read the database answer 503 when it is down", async ({

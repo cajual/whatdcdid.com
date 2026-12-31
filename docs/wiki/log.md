@@ -397,3 +397,7 @@ Roll-call votes says how the Senate writes a paired vote, that a senator's first
 ## [2026-12-31] fix | Sessions that have not begun
 
 Roll-call votes says what both sources answer for a session that has not begun, from which day a second session is asked for, which answers for a Senate menu skip a session, and when the same answers stop the Senate half.
+
+## [2026-12-31] update | pnpm and worktrees
+
+Conventions says that pnpm is the package manager and where its version is pinned, how install scripts are allowed, how `E2E_PORT` moves the browser tests' ports, and how worktrees get their own test databases and what stays out of them. Infrastructure says how Railway installs with pnpm and why the start commands still use npm.

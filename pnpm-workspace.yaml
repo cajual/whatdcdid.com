@@ -1,0 +1,9 @@
+# pnpm's settings for this project.
+
+# `pnpm add <package>` writes an exact version, never a range.
+saveExact: true
+
+# No dependency may run an install script. esbuild's only checks its own binary, which
+# pnpm already installs as a package.
+allowBuilds:
+  esbuild: false
