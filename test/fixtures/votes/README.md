@@ -6,6 +6,7 @@ House votes recorded from `https://api.congress.gov/v3` on 2026-12-31 and then s
 
 - The two pages of the second session's list keep only some of their votes. The first keeps the four recorded in full, and the second keeps one for each combination of result, type of vote, and whether there is an amendment. `pagination` is as recorded, so its `count` is the full 383.
 - `house-vote-list.119.1.limit5.json` was requested with `limit=5` and is complete.
+- `house-vote-list.120.1.unbegun.json` is the complete list of a session that had not begun, `/house-vote/120/1`.
 - Each members file keeps the first two members for each cast and party, or the only one.
 - `votePartyTotal` in each detail file, including the candidates' totals of the election, was recounted from the members that were kept.
 

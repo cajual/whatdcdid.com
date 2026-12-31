@@ -7,6 +7,8 @@ import { RequestError, withTimeout } from "../ingest/fetch";
 // docs/wiki/integration-votes.md describes the files.
 
 const root = "https://www.senate.gov/";
+// Where the site sends a request for some of the files that it does not have.
+const notFoundPage = `${root}pagelayout/general/one_item_and_teasers/file_not_found.htm`;
 const userAgent = "whatdcdid.com (+https://whatdcdid.com/methodology)";
 const timeoutMs = 10_000;
 const gapMs = 250;
@@ -17,7 +19,10 @@ const maxBytes = 5_000_000;
 /** A request to senate.gov that failed. The message never quotes the body. */
 export class SenateError extends RequestError {
   override name = "SenateError";
-  /** True if the site says that it has no such file: a 404, or an HTML page with status 200. */
+  /**
+   * True if the site says that it has no such file: a 404, an HTML page with status 200, or a
+   * redirect to its page for files not found.
+   */
   readonly isMissing: boolean;
 
   constructor(
@@ -135,10 +140,14 @@ export function createSenateClient(options: {
 
     const { status } = response;
     if (status !== 200) {
+      const isSentToNotFound =
+        status >= 300 &&
+        status < 400 &&
+        response.headers.get("location") === notFoundPage;
       throw new SenateError(`${label}: ${status}`, {
         status,
         isTransient: status === 429 || status >= 500,
-        isMissing: status === 404,
+        isMissing: status === 404 || isSentToNotFound,
       });
     }
 

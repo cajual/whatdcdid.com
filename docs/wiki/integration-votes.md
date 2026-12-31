@@ -27,10 +27,11 @@ The members come in one answer without pages, even though there are more than th
 - The same position is "Yea" or "Nay" in some votes and "Aye" or "No" in others.
 - `startDate` carries Washington's offset, so its written day is the day in Washington. Roll call 123 was at 1:22 in the morning, so its day is not the one on which that evening's session began.
 - The party totals list a party with no member in the vote, as four zeros.
+- The list of a session that has not begun answers 200 with no votes, a `count` of 0, and no `next`. On 2026-12-31 this was so for both sessions of the 120th Congress, and even for a third session of the 119th.
 
 ## How a run works
 
-A run lists both sessions of each covered Congress that has started. It skips a session whose list is empty or answers 404. Any other failure of a list fails the run. It then fetches two answers for each vote that is not stored, or whose `updateDate` in the list differs from the stored `list_stamp`, oldest first. Votes that failed before come after all the others, as [Failed votes](#failed-votes) explains. The limits, the concurrency of eight votes at once, and most of the handling of failures are the ones [`members` and `bills` use](architecture.md#limits-on-a-run). The budget is 2,000 requests, and a first load of the 119th Congress needs about 1,500.
+A run lists the first session of each covered Congress that has started. It lists the second one too from 1 January (UTC) of the year after the Congress started, the year in which second sessions begin. It skips a session whose list is empty or answers 404. Any other failure of a list fails the run. It then fetches two answers for each vote that is not stored, or whose `updateDate` in the list differs from the stored `list_stamp`, oldest first. Votes that failed before come after all the others, as [Failed votes](#failed-votes) explains. The limits, the concurrency of eight votes at once, and most of the handling of failures are the ones [`members` and `bills` use](architecture.md#limits-on-a-run). The budget is 2,000 requests, and a first load of the 119th Congress needs about 1,500.
 
 A vote is replaced whole when its stamp changes: the old row goes, with its party totals and positions, and a new one with a new `id` is written. Do not use the `id` in an address.
 
@@ -81,7 +82,10 @@ The files are public and need no key. The facts here come from files recorded on
 
 They do these things that you might not expect:
 
-- For a vote that does not exist, the site answers 200 with an HTML page. We take that and a 404 to mean that there is no such file. A redirect does not mean that, because it can also mean that the file has moved.
+- For a vote that does not exist, the site answers 200 with an HTML page. We take that and a 404 to mean that there is no such file.
+- For the menu of a session that has not begun, the site gave two other answers on 2026-12-31:
+  - `vote_menu_120_2.xml` and `vote_menu_119_3.xml` were a redirect (302) to `https://www.senate.gov/pagelayout/general/one_item_and_teasers/file_not_found.htm`. We take a redirect to exactly that address to mean that there is no such file. Any other redirect can mean that the file has moved, so it is a fault.
+  - `vote_menu_120_1.xml` was a menu, but that of the second session of the 119th Congress, which was the newest one. We therefore compare the Congress and session inside a menu with the ones we asked for.
 - A vote on an amendment names it in an element inside the menu's question: `<question>On the Amendment <measure>S.Amdt. 4272</measure></question>`. This was so for 60 of the 340 votes of the second session.
 - One vote can be on many nominations at once ("en bloc"). The menu then has a list of matters, each with its own issue, question, and result, and none of the three at the top. There are nine such votes in the first session and six in the second. The vote file has one question and one result, and repeats `document` and `amendment` for every nomination: 103 times in vote 331. We store one vote with no bill and no amendment, and its title says what it was on.
 - A vote on an amendment has "S.Amdt." as its document type and an empty document number. The bill is in `amendment_to_document_number`, and we take it from there whenever the document is not a bill.
@@ -98,7 +102,7 @@ The files are parsed with `fast-xml-parser`, which is set to keep every value as
 
 ## How the Senate half works
 
-After the House's requests, a run fetches the member data and the menu of both sessions of each covered Congress that has started. A session without a menu (a 404 or an HTML page) has not begun, and `senateMenusMissing` lists it. If Senate votes of that session are already stored, it has begun, so a missing menu stops the half instead. Until the first of its votes is stored, a run cannot tell the two cases apart.
+After the House's requests, a run fetches the member data and the menu of the same sessions as for the House. A session has not begun if the answer is a 404, an HTML page, the redirect to the page for files not found, or the menu of another session. The run skips it, and `senateMenusMissing` lists it. If Senate votes of that session are already stored, it has begun, so the same answer stops the half instead. Until the first of its votes is stored, a run cannot tell the two cases apart.
 
 The stamp of a Senate vote is its menu fields joined: number, date, issue, question, result, yeas, and nays, with the fields of each matter for a vote on several. A vote is fetched when it is not stored or its stamp has changed, oldest first and failed votes last, as for the House. A run fetches at most 300 vote files, so a first load of the 119th Congress takes several runs.
 
@@ -113,7 +117,7 @@ The stamp of a Senate vote is its menu fields joined: number, date, issue, quest
 | null | Every vote that was needed was asked for |
 | `cap` | The run fetched its 300 files, and more are waiting |
 | `deadline`, `failures` | The [limits all sources share](architecture.md#limits-on-a-run): the time was up, or five temporary failures came in a row |
-| `member data: …`, `menu 119-2: …` | That file could not be used, so no vote was fetched. The rest is a status (302 if the file has moved), `invalid`, `mismatch`, `no response`, or `missing` for the menu of a session with stored votes |
+| `member data: …`, `menu 119-2: …` | That file could not be used, so no vote was fetched. The rest is a status, `invalid`, or `no response`. For the menu of a session with stored votes it can also be `missing` (a 404 or an HTML page) or `mismatch` (the menu of another session). A 302 is any redirect, so the file has moved or is not found |
 | `menus: no usable entry` | At least ten entries were malformed and none was good |
 | `fault` | The failures would have failed the run if they were the House's: ten or more new ones, and either none stored or fewer good votes than new failures. Votes that failed before do not count, so only the first such run says it. What could be read is stored |
 
@@ -127,6 +131,7 @@ The other fields mirror the House's with `senate` in front: `senateListed`, `sen
 - **A fault in the House half that fails the run loses the Senate votes fetched in it.** Both halves are written in one transaction. The next run fetches those files again, up to 300 of them, and as long as the House's fault lasts, no Senate vote is stored.
 - **A Senate vote stored with a null ID keeps it**, even if the senator's ID becomes known later, until the vote's stamp changes.
 - **The check for files that were cut short uses a deprecated argument.** `fast-xml-parser` 5.12.2 offers it only as the second argument of `XMLParser.parse` or as `XMLValidator`, and marks both as deprecated in favour of the package `fast-xml-validator`. Without the check, the parser accepts such a file. We kept the argument to avoid another dependency, so look at it when you upgrade.
+- **A session's menu that is wrong from its first day looks like a session that has not begun.** Until one of its Senate votes is stored, the run only lists it in `senateMenusMissing`. Look there if a session that has begun shows no Senate votes.
 
 ## Fixtures
 

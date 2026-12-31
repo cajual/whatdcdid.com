@@ -370,6 +370,27 @@ test("an amendment is named, and an empty requirement is null", async () => {
   });
 });
 
+test.each([
+  [
+    "of 50 characters",
+    `S.${" ".repeat(47)}2`,
+    { congress: 119, type: "s", number: 2 },
+  ],
+  ["of 51 characters", `S.${" ".repeat(48)}2`, null],
+  ["of 200,000 characters", `S.${" ".repeat(199_997)}2`, null],
+  ["of 200,000 digits and a letter", `${"1".repeat(199_999)}x`, null],
+])(
+  "the amended document's number %s gives the bill %#",
+  async (_name, number, bill) => {
+    const file = await readFile(recordedVote(616, 1));
+    const [amendment] = file.amendment;
+    if (!amendment) throw new Error("the file has no amendment");
+    amendment.amendment_to_document_number = number;
+    const item = { congress: 119, session: 1, number: 616, listStamp: "616" };
+    expect(senateVote(item, file, () => null).bill).toEqual(bill);
+  },
+);
+
 test("the question falls back to the long one", async () => {
   const text = edit(
     recordedVote(1),

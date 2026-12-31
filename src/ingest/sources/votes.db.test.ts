@@ -128,6 +128,10 @@ function addVote(
 }
 
 const status = (code: number) => new Response("", { status: code });
+const redirect = (location: string) =>
+  new Response("<html></html>", { status: 302, headers: { location } });
+const notFoundPage =
+  "https://www.senate.gov/pagelayout/general/one_item_and_teasers/file_not_found.htm";
 const invalid = { houseRollCallVote: {} };
 
 /** Votes `rolls` of the second session, listed newest first. The first has none. */
@@ -1010,15 +1014,9 @@ test("both sessions of every Congress that has started are listed, and none that
   ]);
 
   api["/v3/house-vote/120/1"] = page([]);
-  api["/v3/house-vote/120/2"] = status(404);
   const late = setUp(api, { now: during120 });
   expect(await runSource(late.deps, votes)).toEqual(succeeded);
-  expect(late.requests).toEqual([
-    session1,
-    session2,
-    "/v3/house-vote/120/1",
-    "/v3/house-vote/120/2",
-  ]);
+  expect(late.requests).toEqual([session1, session2, "/v3/house-vote/120/1"]);
 });
 
 test("a list that fails with anything but a 404 fails the run", async () => {
@@ -1550,22 +1548,21 @@ test("the Senate half stops at the deadline and keeps what it fetched", async ()
 
 test.each<[string, Site, string]>([
   [
-    "a menu for another session",
-    { [menuPath(2)]: menuXml([1], { session: 1 }) },
-    "menu 119-2: mismatch",
-  ],
-  [
-    "a menu for another Congress",
-    { [menuPath(2)]: menuXml([1], { congress: 118 }) },
-    "menu 119-2: mismatch",
-  ],
-  [
     "a menu that does not match the schema",
     { [menuPath(2)]: "<vote_summary/>" },
     "menu 119-2: invalid",
   ],
   ["a menu that fails", { [menuPath(1)]: status(500) }, "menu 119-1: 500"],
-  ["a menu that has moved", { [menuPath(2)]: status(302) }, "menu 119-2: 302"],
+  [
+    "a menu that has moved",
+    { [menuPath(2)]: redirect("https://www.senate.gov/new.xml") },
+    "menu 119-2: 302",
+  ],
+  [
+    "a redirect without an address",
+    { [menuPath(2)]: status(302) },
+    "menu 119-2: 302",
+  ],
   ["a menu that is refused", { [menuPath(1)]: status(403) }, "menu 119-1: 403"],
   [
     "missing member data",
@@ -1611,12 +1608,45 @@ test.each<[string, Site, string]>([
   },
 );
 
-test.each<[string, string | Response]>([
-  ["a 404", status(404)],
-  ["an HTML page", "<!DOCTYPE html><html></html>"],
-])(
-  "%s for the menu of a session with stored votes stops the Senate half",
+// What senate.gov answers for the menu of a session that has not begun, or could answer. The
+// last column is the reason given if votes of the session are stored.
+const unbegunMenus: [string, string | Response, string][] = [
+  ["a 404", status(404), "missing"],
+  ["an HTML page", "<!DOCTYPE html><html></html>", "missing"],
+  ["a redirect to the page for files not found", redirect(notFoundPage), "302"],
+  ["the menu of another session", menuXml([1], { session: 1 }), "mismatch"],
+  ["the menu of another Congress", menuXml([1], { congress: 118 }), "mismatch"],
+];
+
+test.each(unbegunMenus)(
+  "%s for the menu of a session without stored votes skips the session",
   async (_name, answer) => {
+    const site = senateSite([], {
+      [menuPath(1)]: menuXml([3], { session: 1 }),
+      [filePath(3, 1)]: voteXml(3, undefined, 1),
+      [menuPath(2)]: answer,
+    });
+    const { deps, senateRequests } = setUp(noHouseVotes, { site });
+    expect(await runSource(deps, votes)).toEqual(succeeded);
+    expect(senateRequests).toEqual([
+      memberDataPath,
+      menuPath(1),
+      menuPath(2),
+      filePath(3, 1),
+    ]);
+    expect(await storedSenate()).toEqual([3]);
+    expect(await latestSummary()).toMatchObject({
+      senateListed: 1,
+      senateFailed: 0,
+      senateMenusMissing: ["119-2"],
+      senateStoppedBy: null,
+    });
+  },
+);
+
+test.each(unbegunMenus)(
+  "%s for the menu of a session with stored votes stops the Senate half",
+  async (_name, answer, reason) => {
     await runSource(setUp(noHouseVotes, { site: senateSite([1]) }).deps, votes);
     const site = senateSite([1], { [menuPath(2)]: answer });
     expect(
@@ -1625,7 +1655,7 @@ test.each<[string, string | Response]>([
     expect(await latestSummary()).toMatchObject({
       fetched: 1,
       senateListed: null,
-      senateStoppedBy: "menu 119-2: missing",
+      senateStoppedBy: `menu 119-2: ${reason}`,
     });
     expect(await storedSenate()).toEqual([1]);
   },
@@ -1729,35 +1759,61 @@ test("a Senate vote that Postgres rejects is skipped, and the others are stored"
   });
 });
 
-test("the menus of a new Congress are asked for once it has started", async () => {
-  const { deps, senateRequests } = setUp(
-    {
-      ...noHouseVotes,
-      "/v3/house-vote/120/1": page([]),
-      "/v3/house-vote/120/2": page([]),
-    },
-    {
-      now: during120,
-      site: senateSite([1], {
-        [menuPath(1, 120)]: menuXml([], { congress: 120, session: 1 }),
-      }),
-    },
-  );
-  await runSource(deps, votes);
-  expect(senateRequests).toEqual([
-    memberDataPath,
-    menuPath(1),
-    menuPath(2),
-    menuPath(1, 120),
-    menuPath(2, 120),
-    filePath(1),
-  ]);
-  expect(await latestSummary()).toMatchObject({
-    senateMenusMissing: ["120-2"],
-    senateFailed: 0,
-    senateStoppedBy: null,
-  });
-});
+const both119 = [
+  [119, 1],
+  [119, 2],
+];
+
+test.each([
+  ["2027-01-03T16:59:59Z", both119],
+  // The 120th Congress starts at noon in Washington.
+  ["2027-01-03T17:00:00Z", [...both119, [120, 1]]],
+  ["2027-12-31T23:59:59Z", [...both119, [120, 1]]],
+  ["2028-01-01T00:00:00Z", [...both119, [120, 1], [120, 2]]],
+])(
+  "at %s only sessions that can have begun are asked for",
+  async (now, expected) => {
+    const unbegun = fixture("house-vote-list.120.1.unbegun.json");
+    const { deps, requests, senateRequests } = setUp(
+      {
+        ...noHouseVotes,
+        "/v3/house-vote/120/1": unbegun,
+        "/v3/house-vote/120/2": unbegun,
+      },
+      {
+        now: new Date(now),
+        // For a new Congress the site gives the newest menu there is.
+        site: senateSite([], {
+          [menuPath(1, 120)]: menuXml([1]),
+          [menuPath(2, 120)]: redirect(notFoundPage),
+        }),
+      },
+    );
+    expect(await runSource(deps, votes)).toEqual(succeeded);
+    // An empty list costs its one request.
+    expect(requests).toEqual(
+      expected.map(
+        ([congress, session]) => `/v3/house-vote/${congress}/${session}`,
+      ),
+    );
+    expect(senateRequests).toEqual([
+      memberDataPath,
+      ...expected.map(([congress = 0, session = 0]) =>
+        menuPath(session, congress),
+      ),
+    ]);
+    expect(await latestSummary()).toMatchObject({
+      listed: 0,
+      fetched: 0,
+      unchanged: 0,
+      ...nothingWrong,
+      ...noSenateVotes,
+      senateMenusMissing: expected
+        .filter(([congress]) => congress === 120)
+        .map((key) => key.join("-")),
+    });
+  },
+);
 
 test("at most four Senate files are fetched at once, 250 ms apart", async () => {
   const { deps } = setUp(noHouseVotes, { site: senateSite(range(1, 12)) });

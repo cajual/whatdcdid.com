@@ -393,3 +393,7 @@ Roll-call votes says where a tie-breaking vote is stored and which votes were ti
 ## [2026-12-31] fix | Paired votes, first names, and votes that keep failing
 
 Roll-call votes says how the Senate writes a paired vote, that a senator's first name is always compared when matching by name, that only votes failing for the first time can fail a run that stores none, and that a House vote whose legislation number is not a bill's number is stored without a bill. Data model has the paired vote among the casts, and Architecture the changed rule for failures.
+
+## [2026-12-31] fix | Sessions that have not begun
+
+Roll-call votes says what both sources answer for a session that has not begun, from which day a second session is asked for, which answers for a Senate menu skip a session, and when the same answers stop the Senate half.

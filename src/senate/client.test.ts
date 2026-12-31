@@ -3,6 +3,8 @@ import { z } from "zod";
 import { createSenateClient, type SenateError } from "./client";
 
 const address = "https://www.senate.gov/legislative/LIS/a.xml";
+const notFoundPage =
+  "https://www.senate.gov/pagelayout/general/one_item_and_teasers/file_not_found.htm";
 const schema = z
   .object({ root: z.object({ text: z.string() }) })
   .transform(({ root }) => root.text);
@@ -120,6 +122,33 @@ test.each([
     () => new Response("", { status: 302, headers: { location: address } }),
     false,
     false,
+  ],
+  [
+    "a redirect to the page for files not found",
+    () =>
+      new Response("<html></html>", {
+        status: 302,
+        headers: { location: notFoundPage },
+      }),
+    true,
+    false,
+  ],
+  [
+    "a redirect to an address that only starts like that page's",
+    () =>
+      new Response("", {
+        status: 302,
+        headers: { location: `${notFoundPage}?a` },
+      }),
+    false,
+    false,
+  ],
+  [
+    "a 503 that names that page",
+    () =>
+      new Response("", { status: 503, headers: { location: notFoundPage } }),
+    false,
+    true,
   ],
   [
     "HTML",

@@ -1,6 +1,9 @@
 import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { CongressApiError, type CongressClient } from "../../congress/client";
-import { startedCongresses } from "../../congress/congresses";
+import {
+  congressStartYear,
+  startedCongresses,
+} from "../../congress/congresses";
 import {
   isElection,
   VOTE_RULES_VERSION,
@@ -63,7 +66,6 @@ import {
 } from "../details";
 import type { RunSummary, Source, SourceContext, Tx } from "../types";
 
-const sessions = [1, 2];
 // The detail and the members, which come in one page however many there are.
 const requestsPerVote = 2;
 const votesPerBatch = 1000;
@@ -95,7 +97,7 @@ type Half = {
 };
 
 type SenateHalf = Half & {
-  /** The sessions without a menu, which have not begun. */
+  /** The sessions without a menu of their own, which have not begun. */
   menusMissing: string[];
   /** The links between IDs that are new or have changed. */
   newLisIds: (typeof senateLisIds.$inferInsert)[];
@@ -104,6 +106,20 @@ type SenateHalf = Half & {
 /** The vote's name in summaries, such as "119-2-74", which also serves as a map key. */
 function labelOf({ congress, session, number }: VoteKey): string {
   return `${congress}-${session}-${number}`;
+}
+
+/**
+ * The sessions of the covered Congresses that can have begun. The second begins in the year
+ * after the Congress starts, but the calendar does not tell on which day.
+ */
+function possibleSessions(now: Date) {
+  return startedCongresses(now).flatMap((congress) => {
+    const isFirstYear = now.getUTCFullYear() === congressStartYear(congress);
+    return (isFirstYear ? [1] : [1, 2]).map((session) => ({
+      congress,
+      session,
+    }));
+  });
 }
 
 /** The votes of a session, or none if the API does not have the session yet. */
@@ -131,12 +147,10 @@ async function fetchLists(client: CongressClient, now: Date) {
   // Keyed by vote, because a vote can be on two pages when the list changes between them.
   const listed = new Map<string, HouseVoteListItem>();
   let listRejected = 0;
-  for (const congress of startedCongresses(now)) {
-    for (const session of sessions) {
-      for (const item of await fetchSession(client, congress, session)) {
-        if (item === null) listRejected += 1;
-        else listed.set(labelOf(item), item);
-      }
+  for (const { congress, session } of possibleSessions(now)) {
+    for (const item of await fetchSession(client, congress, session)) {
+      if (item === null) listRejected += 1;
+      else listed.set(labelOf(item), item);
     }
   }
   if (listRejected >= minUnusableToFailRun && listed.size === 0) {
@@ -290,25 +304,32 @@ async function required<T>(name: string, request: Promise<T>): Promise<T> {
   }
 }
 
-/** The entries of a session's menu, or null if the session has not begun. */
+/**
+ * The entries of a session's menu, or in `absence` how the site answered that it has none. For
+ * a new Congress it can send the newest menu there is, which is another session's.
+ */
 async function fetchMenu(
   client: SenateClient,
   congress: number,
   session: number,
 ) {
-  const name = `menu ${congress}-${session}`;
-  const menu = await required(
-    name,
-    client.get(menuUrl(congress, session), senateMenu).catch((error) => {
-      if (error instanceof SenateError && error.isMissing) return null;
-      throw error;
-    }),
+  const absent = (absence: string) => ({ items: [], absence });
+  return required(
+    `menu ${congress}-${session}`,
+    client.get(menuUrl(congress, session), senateMenu).then(
+      (menu) =>
+        menu.congress === congress && menu.session === session
+          ? { items: menu.items, absence: null }
+          : absent("mismatch"),
+      (error) => {
+        if (!(error instanceof SenateError && error.isMissing)) throw error;
+        const { status } = error;
+        return absent(
+          status === 200 || status === 404 ? "missing" : String(status),
+        );
+      },
+    ),
   );
-  if (menu === null) return null;
-  if (menu.congress !== congress || menu.session !== session) {
-    throw new SenateStopped(`${name}: mismatch`);
-  }
-  return menu.items;
 }
 
 /** The Senate votes of every covered Congress that has started, like `fetchLists`. */
@@ -320,21 +341,19 @@ async function fetchMenus(
   const listed = new Map<string, SenateMenuItem>();
   const menusMissing: string[] = [];
   let listRejected = 0;
-  for (const congress of startedCongresses(now)) {
-    for (const session of sessions) {
-      const items = await fetchMenu(client, congress, session);
+  for (const { congress, session } of possibleSessions(now)) {
+    const { items, absence } = await fetchMenu(client, congress, session);
+    if (absence !== null) {
       const label = `${congress}-${session}`;
-      if (items === null) {
-        // This session has begun, so the site has stopped serving its menu.
-        if (storedSessions.has(label)) {
-          throw new SenateStopped(`menu ${label}: missing`);
-        }
-        menusMissing.push(label);
+      // This session has begun, so the site has stopped serving its menu.
+      if (storedSessions.has(label)) {
+        throw new SenateStopped(`menu ${label}: ${absence}`);
       }
-      for (const item of items ?? []) {
-        if (item === null) listRejected += 1;
-        else listed.set(labelOf(item), item);
-      }
+      menusMissing.push(label);
+    }
+    for (const item of items) {
+      if (item === null) listRejected += 1;
+      else listed.set(labelOf(item), item);
     }
   }
   if (listRejected >= minUnusableToFailRun && listed.size === 0) {

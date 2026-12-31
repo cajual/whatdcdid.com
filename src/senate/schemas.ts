@@ -259,6 +259,15 @@ function readBill(
   return { congress: Number(congress), type, number: Number(number) };
 }
 
+/** The type and number in text such as "S.Con.Res. 33", or null if it has another form. */
+function splitBillName(text: string): { type: string; number: string } | null {
+  // The longest name of a bill is far shorter. The parts of the pattern share no character,
+  // so it cannot try one text in many ways.
+  if (text.length > 50) return null;
+  const [, type, number] = /^([^\d\s]+)\s*(\d+)$/.exec(text) ?? [];
+  return type && number ? { type, number } : null;
+}
+
 /** The bill voted on, or the one that the amendment voted on would change. */
 function billOf(
   document: SenateVoteFile["document"][number] | null,
@@ -266,11 +275,10 @@ function billOf(
 ): StoredVote["bill"] {
   if (document === null) return null;
   const { document_congress, document_type, document_number } = document;
-  const [, type = "", number = ""] =
-    /^(.+?)\s*(\d+)$/.exec(amendment?.amendment_to_document_number ?? "") ?? [];
+  const amended = splitBillName(amendment?.amendment_to_document_number ?? "");
   return (
     readBill(document_congress, document_type, document_number) ??
-    readBill(document_congress, type, number)
+    (amended && readBill(document_congress, amended.type, amended.number))
   );
 }
 

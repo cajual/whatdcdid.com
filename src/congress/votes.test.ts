@@ -76,6 +76,11 @@ test("the last page has no next, and the first session's list is read too", () =
   expect(first.items.map((item) => item?.session)).toEqual([1, 1, 1, 1, 1]);
 });
 
+test("the list of a session that has not begun is empty and has no next page", () => {
+  const list = fixture("house-vote-list.120.1.unbegun.json");
+  expect(houseVoteListPage.parse(list)).toEqual({ items: [] });
+});
+
 test("a malformed entry of a list is null, and the others are kept", () => {
   const list = fixture("house-vote-list.119.2.p1.json");
   list.houseRollCallVotes[0].rollCallNumber = "74";
