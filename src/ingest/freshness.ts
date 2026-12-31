@@ -43,7 +43,7 @@ function oldestOf(
 
 /**
  * A chamber whose half of the last successful run of `votes` did not get every vote. If the half
- * stopped, any number may be missing, and `since` is when a run last got them all, or null if no
+ * stopped, any number may be missing, and `since` is when a run last had no stop, or null if no
  * stored run is known to have. If it did not stop, it left out `pending` votes that it could not
  * load and `rejected` entries of the list that it could not read.
  */
@@ -92,21 +92,19 @@ function latestSummary(db: Db) {
   );
 }
 
-/** When a run last got every vote of this half. */
-function completeAt(db: Db, chamber: Chamber) {
-  const { stop, pending, rejected } = halfFields[chamber];
-  const has = (field: string, value: "null" | "0") =>
-    sql`${ingestRuns.summary} -> ${field}::text = ${value}::text::jsonb`;
+/**
+ * When a run last had no stop in this half. It may have left a few votes out: one that fails in
+ * every run would otherwise date a later stop back to before it.
+ */
+function lastWithoutStop(db: Db, chamber: Chamber) {
   const finishedAt = db
     .select({ finishedAt: ingestRuns.finishedAt })
     .from(ingestRuns)
-    // A run from before the Senate's votes were loaded has no fields for them, and says nothing.
+    // A run from before the Senate's votes were loaded has no field for them, and says nothing.
     .where(
       and(
         succeededVotes,
-        has(stop, "null"),
-        has(pending, "0"),
-        has(rejected, "0"),
+        sql`${ingestRuns.summary} -> ${halfFields[chamber].stop}::text = 'null'::jsonb`,
       ),
     )
     .orderBy(desc(ingestRuns.finishedAt))
@@ -152,8 +150,8 @@ export async function votesFreshness(
       source: ingestRuns.source,
       finishedAt: max(ingestRuns.finishedAt),
       summary: latestSummary(db),
-      houseSince: completeAt(db, "house"),
-      senateSince: completeAt(db, "senate"),
+      houseSince: lastWithoutStop(db, "house"),
+      senateSince: lastWithoutStop(db, "senate"),
     })
     .from(ingestRuns)
     .where(

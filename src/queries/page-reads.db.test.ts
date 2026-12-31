@@ -497,7 +497,7 @@ test("the time of a page goes by the votes of the chambers it shows, and by no o
     db.execute(
       sql`update ingest_runs set summary = ${JSON.stringify(summary)}::text::jsonb where source = 'votes' and finished_at = ${before.toISOString()}::timestamptz`,
     );
-  // The last run in which nothing was left out.
+  // The last run without a stop.
   const since = new Date("2026-11-20T00:00:00Z");
   const complete = {
     stoppedBy: null,

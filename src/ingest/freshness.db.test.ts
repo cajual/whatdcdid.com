@@ -136,18 +136,36 @@ describe("the freshness of votes", () => {
       expect(
         await votesFreshness(db, { ...both, bills: true, found: [] }),
       ).toMatchObject({ behind: [] });
-      // A later stop counts from the last run that left nothing out.
+      // A later stop counts from the last run without one, although that left some out.
       await votesRun("2027-01-04T11:00:00Z", {
         ...complete,
         [field]: 12,
         [chamber === "house" ? "stoppedBy" : "senateStoppedBy"]: "deadline",
       });
       expect(await votesFreshness(db, both)).toMatchObject({
-        updated: at("08"),
-        behind: [{ chamber, since: at("08") }],
+        updated: at("10"),
+        behind: [{ chamber, since: at("10") }],
       });
     },
   );
+
+  test("a vote that has failed for two weeks does not date a stop back to before it", async () => {
+    await votesRun("2027-01-04T10:00:00Z", complete);
+    for (let day = 5; day <= 18; day += 1) {
+      const date = String(day).padStart(2, "0");
+      await votesRun(`2027-01-${date}T10:00:00Z`, { ...complete, pending: 1 });
+    }
+    await votesRun("2027-01-18T10:30:00Z", {
+      ...complete,
+      stoppedBy: "deadline",
+      pending: 40,
+    });
+    const since = new Date("2027-01-18T10:00:00Z");
+    expect(await votesFreshness(db, both)).toMatchObject({
+      updated: since,
+      behind: [{ chamber: "house", since }],
+    });
+  });
 
   test("a half that stopped before it knew what is pending is behind", async () => {
     await votesRun("2027-01-04T10:00:00Z", {

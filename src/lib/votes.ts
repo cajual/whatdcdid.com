@@ -387,7 +387,7 @@ export function votesBehindSentence(half: VotesBehind): string {
   const name = chamberNames[half.chamber];
   if ("since" in half) {
     return half.since
-      ? `${name} votes were last loaded in full on ${formatTime(half.since)}.`
+      ? `${name} votes were last loaded without a stop on ${formatTime(half.since)}.`
       : `${name} votes may be behind.`;
   }
   const { pending, rejected } = half;

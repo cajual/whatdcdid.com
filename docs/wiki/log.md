@@ -433,3 +433,7 @@ Queries for pages says that the newer session comes before the higher number on 
 ## [2026-12-31] fix | One failing vote no longer marks a whole chamber as behind
 
 Architecture and Roll-call votes now tell two cases apart. If a chamber's half of the last run stopped, the pages say that its votes may be behind, as before. If it only could not load some votes, only pages that show votes of that chamber say so, with the number, and their time does not change. The time of a page without votes no longer depends on them. The bill page, the members pages, the home page, and the methodology page say the same.
+
+## [2026-12-31] fix | A stop is dated from the last run without one
+
+Architecture says that the time given after a stop is that of the last run in which that chamber's half did not stop, even if it left a few votes out. The sentence in the foot says "last loaded without a stop" again, because such a run is not always "in full". The methodology page says the same.

@@ -1990,7 +1990,7 @@ test.each([
   [[], ""],
   [
     [{ chamber: "senate", since: inThe119th }],
-    " Senate votes were last loaded in full on December 15, 2026 at 12:00 PM UTC.",
+    " Senate votes were last loaded without a stop on December 15, 2026 at 12:00 PM UTC.",
   ],
   [[{ chamber: "house", since: null }], " House votes may be behind."],
   [
@@ -2002,7 +2002,7 @@ test.each([
       { chamber: "house", since: inThe119th },
       { chamber: "senate", since: null },
     ],
-    " House votes were last loaded in full on December 15, 2026 at 12:00 PM UTC. Senate votes may be behind.",
+    " House votes were last loaded without a stop on December 15, 2026 at 12:00 PM UTC. Senate votes may be behind.",
   ],
 ])("with %j behind the footer adds%s", async (behind, added) => {
   const html = await render(LastUpdated, {
