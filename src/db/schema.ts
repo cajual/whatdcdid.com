@@ -397,3 +397,56 @@ export const senateLisIds = pgTable("senate_lis_ids", {
   lisMemberId: text("lis_member_id").primaryKey(),
   bioguideId: text("bioguide_id").notNull(),
 });
+
+const presidentialDocumentKinds = [
+  "executive-order",
+  "proclamation",
+  "memorandum",
+  "determination",
+  "notice",
+  "presidential-order",
+  "other",
+] as const;
+
+export type PresidentialDocumentKind =
+  (typeof presidentialDocumentKinds)[number];
+
+/**
+ * A document the president signed, as published in the Federal Register.
+ * docs/wiki/data-model.md says what each column means.
+ */
+export const presidentialDocuments = pgTable(
+  "presidential_documents",
+  {
+    // The Federal Register's document number, such as "2026-25792".
+    documentNumber: text("document_number").primaryKey(),
+    kind: text({ enum: presidentialDocumentKinds }).notNull(),
+    // The Federal Register's own name for the kind, kept as it gave it.
+    subtype: text(),
+    title: text().notNull(),
+    // Only executive orders are numbered.
+    executiveOrderNumber: integer("executive_order_number"),
+    // The Federal Register leaves the signing date out of some documents.
+    signedOn: date("signed_on"),
+    publishedOn: date("published_on").notNull(),
+    // The Federal Register's identifier and name for the president, such as "donald-trump".
+    presidentId: text("president_id"),
+    presidentName: text("president_name"),
+    htmlUrl: text("html_url").notNull(),
+    pdfUrl: text("pdf_url"),
+    // What the Federal Register says of later documents that amend or revoke this one.
+    dispositionNotes: text("disposition_notes"),
+    fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    index("presidential_documents_kind_signed_idx").on(
+      table.kind,
+      table.signedOn,
+    ),
+    index("presidential_documents_published_idx").on(table.publishedOn),
+    check(
+      "presidential_documents_kind_check",
+      isOneOf(table.kind, presidentialDocumentKinds),
+    ),
+  ],
+);
