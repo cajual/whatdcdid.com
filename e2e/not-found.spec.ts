@@ -1,0 +1,31 @@
+import { expect, test } from "@playwright/test";
+
+for (const path of [
+  "/nowhere",
+  "/bills/119/hr/99999",
+  "/bills/119/hr/0",
+  "/members/Z999999",
+  "/members/A-1",
+]) {
+  test(`${path} gets the site's own page for a missing address`, async ({
+    page,
+  }) => {
+    const response = await page.goto(path);
+    expect(response?.status()).toBe(404);
+    await expect(page).toHaveTitle("Page not found | What DC Did");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Page not found",
+    );
+    const main = page.getByRole("main");
+    await expect(main).toContainText("This site has no page at this address.");
+    const links = await main
+      .getByRole("link")
+      .evaluateAll((all) => all.map((link) => link.getAttribute("href")));
+    expect(links).toEqual(["/", "/bills", "/members"]);
+
+    await expect(page.getByRole("banner")).toBeVisible();
+    // It shows no data, so it says nothing about when the data was updated.
+    await expect(page.getByRole("contentinfo")).toHaveText("");
+    await expect(page.getByText("Astro")).toHaveCount(0);
+  });
+}

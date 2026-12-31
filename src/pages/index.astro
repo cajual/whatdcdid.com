@@ -1,13 +1,29 @@
 ---
+import CongressSwitch from "../components/CongressSwitch.astro";
+import HomeFeed from "../components/HomeFeed.astro";
+import Sources from "../components/Sources.astro";
 import { db } from "../db/instance";
-import { lastUpdated } from "../ingest/freshness";
 import Base from "../layouts/Base.astro";
+import { congressFromParam } from "../lib/congress-param";
+import { ordinal } from "../lib/format";
+import { now } from "../lib/now";
 import { SITE_NAME } from "../lib/site";
+import { homePage } from "../queries/home";
 
-// Queries run here and not in a child component, so that a failed one can still become a 503.
-const updated = await lastUpdated(db, ["heartbeat"]);
+// What the figures and the list show is in docs/wiki/home-page.md.
+
+const time = now();
+const congress = congressFromParam(
+  Astro.url.searchParams.get("congress"),
+  time,
+);
+const { counts, activity, updated } = await homePage(db, congress);
 ---
 
-<Base title={SITE_NAME} lastUpdated={updated} sources={[]}>
-  <h1>{SITE_NAME}</h1>
+<Base title={SITE_NAME} lastUpdated={updated} sources={["Congress.gov"]}>
+  <h1>What the {ordinal(congress)} Congress did</h1>
+  <p>{SITE_NAME} shows what happens to bills and resolutions in the U.S. Congress, as recorded on Congress.gov.</p>
+  <CongressSwitch current={congress} now={time} />
+  <HomeFeed congress={congress} now={time} counts={counts} activity={activity} />
+  <Sources items={[{ label: "Congress.gov", href: "https://www.congress.gov/" }]} />
 </Base>

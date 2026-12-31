@@ -23,6 +23,7 @@ test("pages that read the database answer 503 when it is down", async ({
     }).toPass();
     for (const path of [
       "/",
+      "/methodology",
       "/bills",
       "/bills/119/hr/1",
       "/members",
@@ -32,9 +33,12 @@ test("pages that read the database answer 503 when it is down", async ({
       expect(response.status(), path).toBe(503);
       expect(await response.text()).toContain("temporarily unavailable");
     }
-    // A malformed address is refused before any query.
-    for (const path of ["/bills/119/hr/0", "/members/A-1"]) {
-      expect((await request.get(address + path)).status(), path).toBe(404);
+    // An unknown or malformed address is refused before any query, and so its page must not
+    // need the database either.
+    for (const path of ["/nowhere", "/bills/119/hr/0", "/members/A-1"]) {
+      const response = await request.get(address + path);
+      expect(response.status(), path).toBe(404);
+      expect(await response.text(), path).toContain("Page not found");
     }
   } finally {
     server.kill();

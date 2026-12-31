@@ -11,8 +11,10 @@
 - [Writing guide](../writing-guide.md): how prose in this repository and on the site is written, and the machine-writing habits to avoid.
 - [Log](log.md): append-only record of changes to this wiki.
 - [Decisions: visual design](decisions-design.md): the mockup round, the direction Ryan chose, and what he asked for with it.
-- [Page frame and design tokens](page-frame.md): how the themes switch, why the party colours and fonts are what they are, and what a new page passes to the layout.
+- [Page frame and design tokens](page-frame.md): how the themes switch, why the party colours and fonts are what they are, what a new page passes to the layout, and how the 404 page works.
 - [Words and figures on pages](page-words.md): the functions that produce the site's own text, the wording rules for stages, what the stage tracker marks, and what a member's seat says.
+- [The home page](home-page.md): what the four figures count and why they have the labels they have, and where the latest actions come from.
+- [The methodology page](methodology-page.md): what it may say, what has to change together with it, and which pages link to it.
 - [The bill page](bill-page.md): what each section shows, where it comes from and when it is left out, why the party split has one bar for each party, and how the outside HTML of a summary is made safe.
 - [The bills list](bills-list.md): how the stage chart is scaled and what it leaves out, how a row marks a stage that may be behind, what the filters accept and offer, and what the page says when a list is empty.
 - [The members pages](members-pages.md): who the party figures count, when a member is marked as no longer serving, what a member's page shows and leaves out, and what its counts cover.

@@ -1,0 +1,26 @@
+# The methodology page
+
+`src/pages/methodology.astro` tells a reader where the data comes from and how everything the site works out is worked out. Ryan reads this page before launch.
+
+## What it may say
+
+It states how this site reads the record, not how Congress works. Why a bill goes to a committee is for an explainer, which needs Ryan's approval. "Pocket vetoed" is therefore named there and not explained. The page also makes no claim to be unbiased. It describes the practice instead: fixed sentences, the same wording for both chambers, and the order of lists.
+
+## What has to change with it
+
+The labels of the stages come from `stageLabel`, and TypeScript fails if a stage has no description. Nothing checks the rest, so change the page together with:
+
+| Section | What it describes |
+| --- | --- |
+| How often it is updated | The schedule in `.railway/railway.ts` and `lastUpdated` |
+| What "Waiting to be loaded" means | The two passes in [Architecture](architecture.md#loading-bills) |
+| The two sections on stages | `deriveStage` and `displayStage`; see [Data model](data-model.md#bill-stages) |
+| What the stage tracker shows | `stageSteps`; see [Words and figures on pages](page-words.md#the-stage-tracker) |
+| A member's party, office, and seat | [Queries for pages](queries.md#a-member-as-of-a-congress) |
+| What each number counts | The figures on every page. A new figure needs an entry. |
+| What the site does not have | Anything the site gains, such as votes |
+| How to report an error | It names only GitHub issues, because no contact address exists |
+
+## Links to it
+
+The page is in the navigation. A bill's "No stage determined" links to `#no-stage`, the cosponsors to `#cosponsors`, and the figures on the home page to `#counts`. A browser test fails if one of these links leads to no section.

@@ -1,7 +1,9 @@
 import { afterAll, beforeEach, expect, test } from "vitest";
 import { addBill, listedOnly, reserved } from "../../test/db/rows";
 import { createDb } from "../db/client";
-import { recentActivity } from "./home";
+import { homeFigures } from "../lib/home";
+import { listBills, type StageFilter } from "./bills";
+import { homePage, recentActivity } from "./home";
 
 // test/db/setup.ts has already checked that this is set and names a test database.
 const { db, close } = createDb(process.env.TEST_DATABASE_URL ?? "");
@@ -74,3 +76,37 @@ test.each([2_147_483_648, 119.5, 0, -1, Number.NaN])(
     expect(await recentActivity(db, { congress, limit: 10 })).toEqual([]);
   },
 );
+
+test("each figure on the home page is the total of the list its link opens", async () => {
+  await addBill(db, "hr", 1, reserved);
+  await addBill(db, "hr", 2, listedOnly);
+  await addBill(db, "hr", 3, { stage: "law" });
+  await addBill(db, "s", 4, { stage: "veto-overridden" });
+  await addBill(db, "hr", 5, { stage: "passed-house" });
+  await addBill(db, "hconres", 6, { stage: "passed-house", needsDetail: true });
+  await addBill(db, "s", 7, { stage: "passed-senate" });
+  await addBill(db, "s", 8, { congress: 120, stage: "law" });
+
+  const { counts } = await homePage(db, 119);
+  const figures = homeFigures(119, counts);
+  expect(figures.map(({ count }) => count)).toEqual([7, 2, 2, 1]);
+  for (const { count, href } of figures) {
+    const { searchParams } = new URL(href, "https://example.test");
+    const stage = (searchParams.get("stage") ?? undefined) as
+      | StageFilter
+      | undefined;
+    const list = { congress: Number(searchParams.get("congress")), stage };
+    expect((await listBills(db, { ...list, page: 1 })).total, href).toBe(count);
+  }
+});
+
+test("the home page lists the bills with the 30 newest actions", async () => {
+  for (let number = 1; number <= 31; number += 1) {
+    const day = String(number).padStart(2, "0");
+    await addBill(db, "hr", number, { latestActionDate: `2025-07-${day}` });
+  }
+  const { activity } = await homePage(db, 119);
+  expect(activity).toHaveLength(30);
+  expect(activity[0]?.number).toBe(31);
+  expect(activity.at(-1)?.number).toBe(2);
+});

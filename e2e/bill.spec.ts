@@ -143,7 +143,11 @@ test("H.R. 139 shows its cosponsors by party, and the one who withdrew apart", a
   await expect(
     cosponsors.getByRole("link", { name: "Darren Soto", exact: true }),
   ).toBeVisible();
-  await expect(cosponsors.getByRole("link")).toHaveCount(6);
+  await expect(cosponsors.locator("details").getByRole("link")).toHaveCount(6);
+  await cosponsors
+    .getByRole("link", { name: "How cosponsors are counted" })
+    .click();
+  await expect(page).toHaveURL("/methodology#cosponsors");
 });
 
 for (const [role, bill, name, id] of [

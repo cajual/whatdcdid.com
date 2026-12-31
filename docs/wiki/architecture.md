@@ -2,7 +2,7 @@
 
 What DC Did is two processes that share one Postgres database. The web server renders pages from the database and never calls an official feed. The ingest command, `npm run ingest`, reads the feeds, writes to the database, and exits. A slow or broken feed therefore cannot slow down or break a page.
 
-This page describes the ingest framework and how a page fails when the database does. There are three sources so far. `heartbeat` fetches and writes nothing, and the home page reads its latest successful run to show when the data was last updated. `members` loads the members of the Congresses the site covers, and `bills` loads their bills with actions, cosponsors, and summaries. No page shows either yet. Railway runs the command every 30 minutes.
+This page describes the ingest framework and how a page fails when the database does. There are three sources so far. `heartbeat` fetches and writes nothing, and no page reads it. `members` loads the members of the Congresses the site covers, and `bills` loads their bills with actions, cosponsors, and summaries. Railway runs the command every 30 minutes.
 
 ## One transaction per source
 

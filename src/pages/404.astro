@@ -1,0 +1,14 @@
+---
+import Base from "../layouts/Base.astro";
+import { SITE_NAME } from "../lib/site";
+
+// Shown for every 404, also while the database is down, so it must not run a query.
+---
+
+<Base title={`Page not found | ${SITE_NAME}`} lastUpdated={undefined} sources={[]}>
+  <h1>Page not found</h1>
+  <p>This site has no page at this address.</p>
+  <p>
+    You can go to the <a href="/">home page</a>, the list of <a href="/bills">bills and resolutions</a>, or the list of <a href="/members">members of Congress</a>.
+  </p>
+</Base>
