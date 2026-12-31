@@ -153,6 +153,8 @@ Home (recent activity); bills list and bill page (a stage tracker, history, spon
 
 Editorial and typography-led, in the manner of data journalism: restrained palette, generous white space, simple charts drawn as SVG on the server. Party colours follow convention and are never the only cue, so the charts work for colour-blind readers and in both themes. The visual design gets a mockup round with Ryan before the interface is built.
 
+The mockup round happened on 2026-12-30. Ryan chose direction D: the Broadsheet's typography and layout, carrying the Ledger's figures. He asked for three things with it: a reader can drill into the detail (who voted how, the party split); diagrams and short summaries let a lay reader take in what happened quickly; and the prose is plain and does not read as machine-written. `docs/wiki/decisions-design.md` has the record.
+
 ## Stack
 
 Claude's calls, since Ryan deferred the how. Exact versions are pinned at plan time from the registry.

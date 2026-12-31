@@ -123,3 +123,12 @@ Corrected on the architecture page which details the new failures of a run are c
 ## [2026-12-30] change | The ingest log carries each run's summary
 
 Each line the ingest command prints now ends with the run's summary as JSON, for example `bills succeeded {"listed":340,...,"pending":18149}`. Production's database has no public address, so the service log is the only place to read `pending` and the request counts without a shell on the service.
+
+## [2026-12-31] decision | Visual direction D, and the plan for the pages
+
+Recorded the mockup round and Ryan's choice of direction D in `decisions-design.md` and in the spec's "Look" section. Added the plan for the members and bills pages, `docs/superpowers/plans/2026-12-31-members-and-bills-pages.md`.
+
+## [2026-12-31] ops | First production runs of both sources
+
+The `members` source filled production in two scheduled runs on 2026-12-30. The first `bills` run, at 05:00 UTC on 2026-12-31, listed 21,060 bills and stored 660 before its deadline, with 2,057 requests. Four bills got no response and were marked to be tried again. The API was slow at that hour, about 2 to 3 seconds a request.
+
