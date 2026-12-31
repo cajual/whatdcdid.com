@@ -6,7 +6,7 @@ import {
 } from "../congress/client";
 import type { SourceContext, Tx } from "./types";
 
-// What `members` and `bills` share: fetching the details of listed records, and skipping
+// What `members`, `bills`, and `votes` share: fetching details of listed records, and skipping
 // a record that fails. The rules are in docs/wiki/architecture.md, under "Limits on a run".
 
 // How many records are fetched at once. The wait is per request and the API answers requests
@@ -20,7 +20,7 @@ const maxFailedIds = 10;
 // failed before is not counted, or ten broken records would fail every run.
 const minNewFailuresToFailRun = 10;
 
-/** A member or a bill whose detail is to be fetched. */
+/** A member, a bill, or a vote whose detail is to be fetched. */
 export type DetailRecord = {
   /** Names the record in the run's summary. */
   label: string;

@@ -1,0 +1,72 @@
+{
+  "houseRollCallVotes": [
+    {
+      "congress": 119,
+      "identifier": 1192202674,
+      "legislationNumber": "1075",
+      "legislationType": "HRES",
+      "legislationUrl": "https://www.congress.gov/bill/119/house-resolution/1075",
+      "result": "Passed",
+      "rollCallNumber": 74,
+      "sessionNumber": 2,
+      "sourceDataURL": "https://clerk.house.gov/evs/2026/roll074.xml",
+      "startDate": "2026-02-24T14:18:00-05:00",
+      "updateDate": "2026-02-25T14:09:11-05:00",
+      "url": "https://api.congress.gov/v3/house-vote/119/2/74",
+      "voteType": "Recorded Vote"
+    },
+    {
+      "congress": 119,
+      "identifier": 1192202672,
+      "legislationNumber": "2503",
+      "legislationType": "S",
+      "legislationUrl": "https://www.congress.gov/bill/119/senate-bill/2503",
+      "result": "Failed",
+      "rollCallNumber": 72,
+      "sessionNumber": 2,
+      "sourceDataURL": "https://clerk.house.gov/evs/2026/roll072.xml",
+      "startDate": "2026-02-24T14:04:00-05:00",
+      "updateDate": "2026-02-25T13:54:14-05:00",
+      "url": "https://api.congress.gov/v3/house-vote/119/2/72",
+      "voteType": "2/3 Yea-And-Nay"
+    },
+    {
+      "amendmentAuthor": "Austin Scott of Georgia Amendment",
+      "amendmentNumber": "175",
+      "amendmentType": "HAMDT",
+      "congress": 119,
+      "identifier": 11922026123,
+      "legislationUrl": "https://www.congress.gov/amendment/119/house-amendment/175",
+      "result": "Failed",
+      "rollCallNumber": 123,
+      "sessionNumber": 2,
+      "sourceDataURL": "https://clerk.house.gov/evs/2026/roll123.xml",
+      "startDate": "2026-04-17T01:22:00-04:00",
+      "updateDate": "2026-04-18T01:09:14-04:00",
+      "url": "https://api.congress.gov/v3/house-vote/119/2/123",
+      "voteType": "Yea-and-Nay"
+    },
+    {
+      "congress": 119,
+      "identifier": 119220261,
+      "result": "Passed",
+      "rollCallNumber": 1,
+      "sessionNumber": 2,
+      "sourceDataURL": "https://clerk.house.gov/evs/2026/roll001.xml",
+      "startDate": "2026-01-06T18:58:00-05:00",
+      "updateDate": "2026-01-07T18:53:12-05:00",
+      "url": "https://api.congress.gov/v3/house-vote/119/2/1",
+      "voteType": "Quorum"
+    }
+  ],
+  "pagination": {
+    "count": 383,
+    "next": "https://api.congress.gov/v3/house-vote/119/2?offset=250&limit=250&format=json"
+  },
+  "request": {
+    "congress": "119",
+    "contentType": "application/json",
+    "format": "json",
+    "session": "2"
+  }
+}

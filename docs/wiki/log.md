@@ -365,3 +365,7 @@ The home page's cards and chart now count both Congresses for the first 60 days 
 ## [2026-12-31] fix | What the review of the two-Congress count found
 
 The home page's page says that every counted Congress has a link, that the switch marks none while two are counted, and which late actions the rule stops counting. Page frame says when the switch marks no Congress, and Conventions that the two databases of the browser tests must differ.
+
+## [2026-12-31] add | The House's roll-call votes
+
+A new source, `votes`, loads them from the Congress.gov API. The new page Roll-call votes describes it. Data model has the three tables and the rules for a vote's kind and outcome, Congress.gov API has the three endpoints, and Architecture says how the source shares the limits and the handling of failures with `members` and `bills`. Nothing has been loaded from the live API yet.

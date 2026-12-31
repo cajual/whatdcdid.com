@@ -1,0 +1,58 @@
+{
+  "houseRollCallVote": {
+    "congress": 119,
+    "identifier": 1192202672,
+    "legislationNumber": "2503",
+    "legislationType": "S",
+    "legislationUrl": "https://www.congress.gov/bill/119/senate-bill/2503",
+    "result": "Failed",
+    "rollCallNumber": 72,
+    "sessionNumber": 2,
+    "sourceDataURL": "https://clerk.house.gov/evs/2026/roll072.xml",
+    "startDate": "2026-02-24T14:04:00-05:00",
+    "updateDate": "2026-02-25T13:54:14-05:00",
+    "votePartyTotal": [
+      {
+        "nayTotal": 2,
+        "notVotingTotal": 2,
+        "party": {
+          "name": "Republican",
+          "type": "R"
+        },
+        "presentTotal": 0,
+        "voteParty": "R",
+        "yeaTotal": 2
+      },
+      {
+        "nayTotal": 1,
+        "notVotingTotal": 2,
+        "party": {
+          "name": "Democrat",
+          "type": "D"
+        },
+        "presentTotal": 0,
+        "voteParty": "D",
+        "yeaTotal": 2
+      },
+      {
+        "nayTotal": 0,
+        "notVotingTotal": 0,
+        "party": {
+          "name": "Independent",
+          "type": "I"
+        },
+        "presentTotal": 0,
+        "voteParty": "I",
+        "yeaTotal": 0
+      }
+    ],
+    "voteQuestion": "On Motion to Suspend the Rules and Pass",
+    "voteType": "2/3 Yea-And-Nay"
+  },
+  "request": {
+    "congress": "119",
+    "contentType": "application/json",
+    "format": "json",
+    "session": "2"
+  }
+}

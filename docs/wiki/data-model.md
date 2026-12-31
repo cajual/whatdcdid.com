@@ -1,6 +1,6 @@
 # Data model
 
-The tables for members of Congress and for bills are filled from the Congress.gov API and defined in `src/db/schema.ts`. The `members` source fills `members`, `member_terms`, and `member_parties`. The `bills` source fills `bills`, `bill_actions`, `bill_cosponsors`, and `bill_summaries`.
+The tables for members of Congress, bills, and roll-call votes are defined in `src/db/schema.ts`. The `members` source fills `members`, `member_terms`, and `member_parties`. The `bills` source fills `bills`, `bill_actions`, `bill_cosponsors`, and `bill_summaries`. The `votes` source fills `votes`, `vote_party_totals`, and `vote_positions`. All of them read the Congress.gov API.
 
 `ingest_runs`, the table that records each ingest run, is described in [Architecture](architecture.md).
 
@@ -153,3 +153,42 @@ The dates are written together with the bill's detail and stage. `milestones_ver
 Rolling back to code from before these columns existed needs the same care. That code replaces a bill's actions and stage but leaves its dates and `milestones_version` as they were, so the dates go stale while the version still looks current. When rolling forward again, raise `MILESTONES_VERSION`, or set `milestones_version` to null on every bill, so that the next run fills them again.
 
 All six columns are null on a bill whose detail was never stored. A bill whose stored detail has no actions has a `milestones_version` and no dates.
+
+## Roll-call votes
+
+`votes` has one row per roll-call vote, identified by Congress, chamber, session, and number together. A session is one of the two years of a Congress, and the numbers start again in each. Only House votes are stored so far. A vote is stored in full or not at all, so none of its columns is waiting for a detail. [Roll-call votes](integration-votes.md) describes the source and how it decides what to fetch.
+
+- `voted_on` is the day in Washington as the record writes it, and `voted_at` the exact time.
+- `question` and `result_text` are the record's own words.
+- `requirement` is "2/3" for a House vote that needed two thirds, and otherwise null.
+- `bill_congress`, `bill_type`, and `bill_number` name the bill, which may not be stored. All three are null if the record names none.
+- `amendment` is a short name such as "H.Amdt. 175". `subject` is always null for House votes.
+- `yeas`, `nays`, `present`, and `not_voting` are counted from the positions, never copied from the source's totals.
+- `list_stamp` is the list's `updateDate` when the vote was stored.
+
+`vote_party_totals` has the same four counts for each party letter in the vote, and they add up to the vote's own.
+
+`vote_positions` has one row for each member in the vote's record, in the record's order. `name`, `party`, and `state` are what that record gives, so a member who changes party later keeps the old letter here. `bioguide_id` is null when the member is not in `members`. `cast` is one of four values, and `cast_text` the record's word: "Yea", "Aye", and "Guilty" are `yea`, and "Nay", "No", and "Not Guilty" are `nay`.
+
+`senate_lis_ids` is empty until the Senate's votes are loaded.
+
+### Kind and outcome
+
+`kind` and `outcome` are not in the source. `voteKind` and `voteOutcome` in `src/congress/vote-rules.ts` choose them from the words of the question and the result, and `rules_version` records which version of the rules did. The first rule that matches sets the kind:
+
+| Kind | What the question says |
+| --- | --- |
+| `quorum` | "Call of the House" |
+| `veto-override` | "veto", or "objections of the President" |
+| `cloture` | "cloture", which is a Senate vote to end debate |
+| `other` | "motion to concur" |
+| `amendment` | It starts with "On the Amendment" or "On Agreeing to the Amendment" |
+| `passage` | It starts with "On Passage", "On Agreeing to the Resolution", "On Motion to Suspend the Rules and Pass", or a similar phrase for passing or agreeing to a bill, a resolution, or a conference report |
+| `procedural` | "motion", "previous question", "point of order", "appeal", or "journal" |
+| `nomination` | "nomination" |
+| `amendment` | "amendment", or the vote names an amendment |
+| `other` | Anything else |
+
+The order matters in three places, all taken from the Senate's recorded votes. Most cloture votes are on a nomination, and they end debate without confirming anyone. A motion to table an amendment sets it aside, so a vote that agrees to the motion must not read as an amendment that passed. A motion to concur accepts the other chamber's text, which is neither procedure nor a vote on an amendment, although its wording has both "motion" and "amendment" in it.
+
+`outcome` is `failed` if the result says that the vote was rejected, failed, was defeated, or was not agreed to, and `passed` if it says passed, agreed to, confirmed, overridden, sustained, or well taken. It is null for other wording and for every quorum call.

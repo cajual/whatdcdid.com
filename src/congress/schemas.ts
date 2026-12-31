@@ -34,7 +34,7 @@ const chamber = storedAs<"house" | "senate">(
 );
 
 // A bill's number arrives as a string of digits.
-const billNumber = z
+export const billNumber = z
   .string()
   .regex(/^[1-9]\d*$/)
   .transform(Number);
@@ -42,10 +42,10 @@ const billNumber = z
 // Where the API may leave a key out, a null is accepted too and means the same. The API
 // already uses both forms for one field, a reserved bill's latest action, and one null
 // would otherwise fail a whole response.
-const pagination = z.object({ next: z.string().nullish() });
+export const pagination = z.object({ next: z.string().nullish() });
 
 /** Leaves `next` out on the last page, so that "absent" has one form. */
-function toPage<Item>(
+export function toPage<Item>(
   items: Item[],
   { next }: z.infer<typeof pagination>,
 ): { items: Item[]; next?: string } {
@@ -53,7 +53,7 @@ function toPage<Item>(
 }
 
 /** An absent or null list is an empty one. */
-function orEmpty<Item>(list: z.ZodType<Item[]>) {
+export function orEmpty<Item>(list: z.ZodType<Item[]>) {
   return list.nullish().transform((items) => items ?? []);
 }
 
@@ -74,7 +74,7 @@ function webAddress(hostname: RegExp) {
 // The ID becomes part of a request's path and of a link, so it must not hold a character
 // that means something in either. The API does not promise the usual letter and six digits.
 export const memberIdPattern = /^[A-Za-z0-9]+$/;
-const memberId = z.string().regex(memberIdPattern);
+export const memberId = z.string().regex(memberIdPattern);
 
 export const memberListPage = z
   .object({

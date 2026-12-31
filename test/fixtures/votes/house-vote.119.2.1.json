@@ -1,0 +1,55 @@
+{
+  "houseRollCallVote": {
+    "congress": 119,
+    "identifier": 119220261,
+    "result": "Passed",
+    "rollCallNumber": 1,
+    "sessionNumber": 2,
+    "sourceDataURL": "https://clerk.house.gov/evs/2026/roll001.xml",
+    "startDate": "2026-01-06T18:58:00-05:00",
+    "updateDate": "2026-01-07T18:53:12-05:00",
+    "votePartyTotal": [
+      {
+        "nayTotal": 0,
+        "notVotingTotal": 2,
+        "party": {
+          "name": "Republican",
+          "type": "R"
+        },
+        "presentTotal": 2,
+        "voteParty": "R",
+        "yeaTotal": 0
+      },
+      {
+        "nayTotal": 0,
+        "notVotingTotal": 2,
+        "party": {
+          "name": "Democrat",
+          "type": "D"
+        },
+        "presentTotal": 2,
+        "voteParty": "D",
+        "yeaTotal": 0
+      },
+      {
+        "nayTotal": 0,
+        "notVotingTotal": 0,
+        "party": {
+          "name": "Independent",
+          "type": "I"
+        },
+        "presentTotal": 0,
+        "voteParty": "I",
+        "yeaTotal": 0
+      }
+    ],
+    "voteQuestion": "Call of the House",
+    "voteType": "Quorum"
+  },
+  "request": {
+    "congress": "119",
+    "contentType": "application/json",
+    "format": "json",
+    "session": "2"
+  }
+}

@@ -1,0 +1,96 @@
+import type {
+  Chamber,
+  VoteKind,
+  VoteOutcome,
+  VotePosition,
+} from "../db/schema";
+
+// The rules are described in docs/wiki/data-model.md, under "Roll-call votes". They match
+// only the words of the question and the result. Unfamiliar wording gives "other" or null,
+// and an unfamiliar cast rejects its vote.
+
+/** Raise this with every change that can give a stored vote another kind or outcome. */
+export const VOTE_RULES_VERSION = 1;
+
+/** A vote whose record holds something the rules cannot store. Only that vote is skipped. */
+export class VoteError extends Error {
+  override name = "VoteError";
+}
+
+const casts = new Map<string, VotePosition>([
+  ["Yea", "yea"],
+  ["Aye", "yea"],
+  ["Guilty", "yea"],
+  ["Nay", "nay"],
+  ["No", "nay"],
+  ["Not Guilty", "nay"],
+  ["Present", "present"],
+  ["Not Voting", "not-voting"],
+]);
+
+/** Throws for a word that is not in the table, so that no position is left out of a total. */
+export function castOf(text: string): VotePosition {
+  const cast = casts.get(text);
+  if (cast === undefined) {
+    throw new VoteError(`unknown cast ${JSON.stringify(text)}`);
+  }
+  return cast;
+}
+
+// Tested first, because "not agreed to" also holds the words of the opposite outcome.
+const failedWords =
+  /\b(rejected|failed|not agreed to|defeated|not sustained|veto sustained|not well taken)\b/i;
+const passedWords =
+  /\b(passed|agreed to|confirmed|overridden|sustained|well taken)\b/i;
+
+export function voteOutcome(resultText: string): VoteOutcome | null {
+  if (failedWords.test(resultText)) return "failed";
+  return passedWords.test(resultText) ? "passed" : null;
+}
+
+const passageQuestions =
+  /^On (Passage|(Agreeing to )?the (Resolution|Conference Report)|the (Joint|Concurrent) Resolution|Motion to Suspend the Rules and (Pass|Agree))\b/i;
+
+/** What a vote decided, from the words of its question. The first rule that matches wins. */
+export function voteKind({
+  chamber,
+  question,
+  voteType,
+  hasAmendment,
+  subjectIsNomination,
+}: {
+  chamber: Chamber;
+  question: string;
+  /** The House's type of vote, such as "Quorum". Null if it is not known. */
+  voteType: string | null;
+  hasAmendment: boolean;
+  subjectIsNomination: boolean;
+}): VoteKind {
+  if (
+    chamber === "house" &&
+    (voteType === "Quorum" || /^Call of the House$/i.test(question))
+  ) {
+    return "quorum";
+  }
+  // The House's question on a veto does not use the word.
+  if (/\bveto\b|\bobjections of the president\b/i.test(question)) {
+    return "veto-override";
+  }
+  // Before nominations, because most of the Senate's cloture votes are on one.
+  if (/\bcloture\b/i.test(question)) return "cloture";
+  // Accepting the other chamber's text is neither procedure nor a vote on an amendment.
+  if (/\bmotion to concur\b/i.test(question)) return "other";
+  if (/^On (Agreeing to )?the Amendment\b/i.test(question)) return "amendment";
+  if (passageQuestions.test(question)) return "passage";
+  // Before the two rules below: agreeing to table an amendment does not adopt it.
+  if (
+    /\b(motion|previous question|point of order|appeal|journal)\b/i.test(
+      question,
+    )
+  ) {
+    return "procedural";
+  }
+  if (subjectIsNomination) return "nomination";
+  if (hasAmendment || /\bamendment\b/i.test(question)) return "amendment";
+  return "other";
+}

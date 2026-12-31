@@ -1,10 +1,11 @@
 import { bills } from "./sources/bills";
 import { heartbeat } from "./sources/heartbeat";
 import { members } from "./sources/members";
+import { votes } from "./sources/votes";
 import type { Source } from "./types";
 
 /**
  * The sources `npm run ingest` runs, in this order. A source whose rows refer to members
  * goes after `members`.
  */
-export const sources: Source[] = [heartbeat, members, bills];
+export const sources: Source[] = [heartbeat, members, bills, votes];

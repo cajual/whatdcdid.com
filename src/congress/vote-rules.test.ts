@@ -1,0 +1,142 @@
+import { expect, test } from "vitest";
+import type { VoteKind, VoteOutcome, VotePosition } from "../db/schema";
+import { castOf, VoteError, voteKind, voteOutcome } from "./vote-rules";
+
+test.each<[string, VotePosition]>([
+  ["Yea", "yea"],
+  ["Aye", "yea"],
+  ["Guilty", "yea"],
+  ["Nay", "nay"],
+  ["No", "nay"],
+  ["Not Guilty", "nay"],
+  ["Present", "present"],
+  ["Not Voting", "not-voting"],
+])("a cast of %j is %s", (text, cast) => {
+  expect(castOf(text)).toBe(cast);
+});
+
+// "constructor" would be found on a plain object used as the table.
+test.each([
+  "",
+  " ",
+  "yea",
+  "Present, Giving Live Pair",
+  "Jeffries",
+  "constructor",
+])("a cast of %j is rejected", (text) => {
+  expect(() => castOf(text)).toThrow(VoteError);
+});
+
+test.each<[string, VoteOutcome | null]>([
+  // Every result in the recorded House lists.
+  ["Passed", "passed"],
+  ["Failed", "failed"],
+  ["Agreed to", "passed"],
+  // The other results in the recorded Senate list.
+  ["Rejected", "failed"],
+  ["Confirmed", "passed"],
+  ["Veto Overridden", "passed"],
+  ["Well Taken", "passed"],
+  // The results in the recorded Senate vote files.
+  ["Nomination Confirmed", "passed"],
+  ["Motion to Proceed Rejected", "failed"],
+  ["Motion to Discharge Rejected", "failed"],
+  ["Bill Passed", "passed"],
+  ["Cloture Motion Agreed to", "passed"],
+  ["Motion Agreed to", "passed"],
+  ["Cloture on the Motion to Proceed Rejected", "failed"],
+  // Not recorded. Each holds the words of the opposite outcome.
+  ["Amendment Not Agreed to", "failed"],
+  ["Veto Sustained", "failed"],
+  ["Decision of Chair Not Sustained", "failed"],
+  ["Decision of Chair Sustained", "passed"],
+  ["Point of Order Not Well Taken", "failed"],
+  ["Resolution Defeated", "failed"],
+  ["Johnson (LA)", null],
+  ["", null],
+])("a result of %j is %s", (text, outcome) => {
+  expect(voteOutcome(text)).toBe(outcome);
+});
+
+type KindInput = Parameters<typeof voteKind>[0];
+
+function house(question: string, more: Partial<KindInput> = {}): KindInput {
+  return {
+    chamber: "house",
+    question,
+    voteType: "Recorded Vote",
+    hasAmendment: false,
+    subjectIsNomination: false,
+    ...more,
+  };
+}
+
+function senate(question: string, more: Partial<KindInput> = {}): KindInput {
+  return house(question, { chamber: "senate", voteType: null, ...more });
+}
+
+const onAmendment = { hasAmendment: true };
+const onNomination = { subjectIsNomination: true };
+
+test.each<[VoteKind, KindInput]>([
+  // Every question in the recorded House votes.
+  ["quorum", house("Call of the House", { voteType: "Quorum" })],
+  ["passage", house("On Motion to Suspend the Rules and Pass")],
+  ["passage", house("On Agreeing to the Resolution")],
+  ["amendment", house("On Agreeing to the Amendment", onAmendment)],
+  // Every question in the recorded Senate list and vote files.
+  ["nomination", senate("On the Nomination", onNomination)],
+  ["nomination", senate("On the Nomination PN12-1", onNomination)],
+  ["cloture", senate("On the Cloture Motion")],
+  ["cloture", senate("On the Cloture Motion S. 4668")],
+  ["cloture", senate("On the Cloture Motion", onAmendment)],
+  ["cloture", senate("On the Cloture Motion", onNomination)],
+  ["cloture", senate("On Cloture on the Motion to Proceed S. 4784")],
+  ["veto-override", senate("On Overriding the Veto H.R. 185")],
+  ["passage", senate("On Passage of the Bill H.R. 11270")],
+  ["passage", senate("On the Joint Resolution")],
+  ["passage", senate("On the Concurrent Resolution")],
+  ["passage", senate("On the Resolution")],
+  ["amendment", senate("On the Amendment", onAmendment)],
+  ["amendment", senate("On the Amendment\n        S.Amdt. 4272")],
+  ["procedural", senate("On the Motion to Proceed S.Con.Res. 40")],
+  ["procedural", senate("On the Motion to Proceed", onNomination)],
+  ["procedural", senate("On the Motion to Discharge S.Res. 932")],
+  ["procedural", senate("On the Motion to Table")],
+  ["procedural", senate("On the Motion to Table", onAmendment)],
+  ["procedural", senate("On the Motion")],
+  ["procedural", senate("On the Motion", onAmendment)],
+  ["procedural", senate("On the Point of Order")],
+  // It settles the text of a bill, so it is neither procedure nor a vote on an amendment.
+  [
+    "other",
+    senate(
+      "On the Motion (Motion to Concur in the House Amendment to S. 1353)",
+    ),
+  ],
+  // Not recorded.
+  [
+    "veto-override",
+    house(
+      "Passage, Objections of the President to the Contrary Notwithstanding",
+    ),
+  ],
+  ["passage", house("On Passage")],
+  ["passage", house("On Motion to Suspend the Rules and Agree, as Amended")],
+  ["passage", house("On Agreeing to the Conference Report")],
+  ["passage", senate("On the Conference Report")],
+  ["procedural", house("On Ordering the Previous Question")],
+  ["procedural", house("On Motion to Recommit")],
+  ["procedural", house("On Approving the Journal")],
+  ["procedural", senate("On the Decision of the Chair (Appeal of the Ruling)")],
+  ["other", house("Election of the Speaker")],
+  ["other", house("")],
+])("the kind is %s for %o", (kind, input) => {
+  expect(voteKind(input)).toBe(kind);
+});
+
+test("the House's quorum call is known by its question when the type of vote is not", () => {
+  expect(voteKind(house("Call of the House", { voteType: null }))).toBe(
+    "quorum",
+  );
+});
