@@ -1,0 +1,113 @@
+{
+  "houseRollCallVoteMemberVotes": {
+    "congress": 119,
+    "identifier": 1192202672,
+    "legislationNumber": "2503",
+    "legislationType": "S",
+    "legislationUrl": "https://www.congress.gov/bill/119/senate-bill/2503",
+    "result": "Failed",
+    "results": [
+      {
+        "bioguideID": "A000055",
+        "firstName": "Robert",
+        "lastName": "Aderholt",
+        "voteCast": "Nay",
+        "voteParty": "R",
+        "voteState": "AL"
+      },
+      {
+        "bioguideID": "A000148",
+        "firstName": "Jake",
+        "lastName": "Auchincloss",
+        "voteCast": "Not Voting",
+        "voteParty": "D",
+        "voteState": "MA"
+      },
+      {
+        "bioguideID": "A000369",
+        "firstName": "Mark",
+        "lastName": "Amodei",
+        "voteCast": "Nay",
+        "voteParty": "R",
+        "voteState": "NV"
+      },
+      {
+        "bioguideID": "A000370",
+        "firstName": "Alma",
+        "lastName": "Adams",
+        "voteCast": "Yea",
+        "voteParty": "D",
+        "voteState": "NC"
+      },
+      {
+        "bioguideID": "A000371",
+        "firstName": "Pete",
+        "lastName": "Aguilar",
+        "voteCast": "Yea",
+        "voteParty": "D",
+        "voteState": "CA"
+      },
+      {
+        "bioguideID": "A000375",
+        "firstName": "Jodey",
+        "lastName": "Arrington",
+        "voteCast": "Yea",
+        "voteParty": "R",
+        "voteState": "TX"
+      },
+      {
+        "bioguideID": "B001260",
+        "firstName": "Vern",
+        "lastName": "Buchanan",
+        "voteCast": "Yea",
+        "voteParty": "R",
+        "voteState": "FL"
+      },
+      {
+        "bioguideID": "B001307",
+        "firstName": "James",
+        "lastName": "Baird",
+        "voteCast": "Not Voting",
+        "voteParty": "R",
+        "voteState": "IN"
+      },
+      {
+        "bioguideID": "B001317",
+        "firstName": "Josh",
+        "lastName": "Brecheen",
+        "voteCast": "Not Voting",
+        "voteParty": "R",
+        "voteState": "OK"
+      },
+      {
+        "bioguideID": "B001324",
+        "firstName": "Wesley",
+        "lastName": "Bell",
+        "voteCast": "Not Voting",
+        "voteParty": "D",
+        "voteState": "MO"
+      },
+      {
+        "bioguideID": "F000468",
+        "firstName": "Lizzie",
+        "lastName": "Fletcher",
+        "voteCast": "Nay",
+        "voteParty": "D",
+        "voteState": "TX"
+      }
+    ],
+    "rollCallNumber": 72,
+    "sessionNumber": 2,
+    "sourceDataURL": "https://clerk.house.gov/evs/2026/roll072.xml",
+    "startDate": "2026-02-24T14:04:00-05:00",
+    "updateDate": "2026-02-25T13:54:14-05:00",
+    "voteQuestion": "On Motion to Suspend the Rules and Pass",
+    "voteType": "2/3 Yea-And-Nay"
+  },
+  "request": {
+    "congress": "119",
+    "contentType": "application/json",
+    "format": "json",
+    "session": "2"
+  }
+}

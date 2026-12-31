@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import { RequestError } from "../ingest/fetch";
 
 const apiOrigin = "https://api.congress.gov";
 const apiRoot = `${apiOrigin}/v3`;
@@ -6,21 +7,8 @@ const apiRoot = `${apiOrigin}/v3`;
 const pageSize = "250";
 
 /** A request that failed. The message has the status and the path, and never the key. */
-export class CongressApiError extends Error {
+export class CongressApiError extends RequestError {
   override name = "CongressApiError";
-  /** Null when no response arrived. */
-  readonly status: number | null;
-  /** True for a 429, a 5xx, a timeout, or a network error: the next run may succeed. */
-  readonly isTransient: boolean;
-
-  constructor(
-    message: string,
-    options: { status: number | null; isTransient: boolean; cause?: unknown },
-  ) {
-    super(message, { cause: options.cause });
-    this.status = options.status;
-    this.isTransient = options.isTransient;
-  }
 }
 
 export class RequestBudgetExhausted extends Error {

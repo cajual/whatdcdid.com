@@ -1,0 +1,132 @@
+{
+  "houseRollCallVoteMemberVotes": {
+    "amendmentAuthor": "Austin Scott of Georgia Amendment",
+    "amendmentNumber": "175",
+    "amendmentType": "HAMDT",
+    "congress": 119,
+    "identifier": 11922026123,
+    "legislationNumber": "1175",
+    "legislationType": "HRES",
+    "legislationUrl": "https://www.congress.gov/amendment/119/house-amendment/175",
+    "result": "Failed",
+    "results": [
+      {
+        "bioguideID": "A000055",
+        "firstName": "Robert",
+        "lastName": "Aderholt",
+        "voteCast": "Yea",
+        "voteParty": "R",
+        "voteState": "AL"
+      },
+      {
+        "bioguideID": "A000148",
+        "firstName": "Jake",
+        "lastName": "Auchincloss",
+        "voteCast": "Nay",
+        "voteParty": "D",
+        "voteState": "MA"
+      },
+      {
+        "bioguideID": "A000369",
+        "firstName": "Mark",
+        "lastName": "Amodei",
+        "voteCast": "Yea",
+        "voteParty": "R",
+        "voteState": "NV"
+      },
+      {
+        "bioguideID": "A000370",
+        "firstName": "Alma",
+        "lastName": "Adams",
+        "voteCast": "Nay",
+        "voteParty": "D",
+        "voteState": "NC"
+      },
+      {
+        "bioguideID": "B000490",
+        "firstName": "Sanford",
+        "lastName": "Bishop",
+        "voteCast": "Not Voting",
+        "voteParty": "D",
+        "voteState": "GA"
+      },
+      {
+        "bioguideID": "C001120",
+        "firstName": "Dan",
+        "lastName": "Crenshaw",
+        "voteCast": "Not Voting",
+        "voteParty": "R",
+        "voteState": "TX"
+      },
+      {
+        "bioguideID": "F000466",
+        "firstName": "Brian",
+        "lastName": "Fitzpatrick",
+        "voteCast": "Nay",
+        "voteParty": "R",
+        "voteState": "PA"
+      },
+      {
+        "bioguideID": "G000583",
+        "firstName": "Josh",
+        "lastName": "Gottheimer",
+        "voteCast": "Yea",
+        "voteParty": "D",
+        "voteState": "NJ"
+      },
+      {
+        "bioguideID": "G000592",
+        "firstName": "Jared",
+        "lastName": "Golden",
+        "voteCast": "Yea",
+        "voteParty": "D",
+        "voteState": "ME"
+      },
+      {
+        "bioguideID": "H001052",
+        "firstName": "Andy",
+        "lastName": "Harris",
+        "voteCast": "Nay",
+        "voteParty": "R",
+        "voteState": "MD"
+      },
+      {
+        "bioguideID": "H001077",
+        "firstName": "Clay",
+        "lastName": "Higgins",
+        "voteCast": "Not Voting",
+        "voteParty": "R",
+        "voteState": "LA"
+      },
+      {
+        "bioguideID": "K000401",
+        "firstName": "Kevin",
+        "lastName": "Kiley",
+        "voteCast": "Yea",
+        "voteParty": "I",
+        "voteState": "CA"
+      },
+      {
+        "bioguideID": "S001190",
+        "firstName": "Bradley",
+        "lastName": "Schneider",
+        "voteCast": "Not Voting",
+        "voteParty": "D",
+        "voteState": "IL"
+      }
+    ],
+    "rollCallNumber": 123,
+    "sessionNumber": 2,
+    "sourceDataURL": "https://clerk.house.gov/evs/2026/roll123.xml",
+    "startDate": "2026-04-17T01:22:00-04:00",
+    "updateDate": "2026-04-18T01:09:14-04:00",
+    "voteQuestion": "On Agreeing to the Amendment",
+    "voteType": "Yea-and-Nay"
+  },
+  "request": {
+    "congress": "119",
+    "contentType": "application/json",
+    "format": "json",
+    "session": "2"
+  }
+}

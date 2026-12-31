@@ -254,3 +254,146 @@ export const billSummaries = pgTable(
   },
   (table) => [primaryKey({ columns: [table.billId, table.position] })],
 );
+
+export const voteKinds = [
+  "passage",
+  "amendment",
+  "procedural",
+  "cloture",
+  "nomination",
+  "veto-override",
+  "quorum",
+  // Members name a candidate instead of voting yea or nay, as for the Speaker.
+  "election",
+  "other",
+] as const;
+
+export type VoteKind = (typeof voteKinds)[number];
+
+export const voteOutcomes = ["passed", "failed"] as const;
+
+export type VoteOutcome = (typeof voteOutcomes)[number];
+
+// "other" is a cast that is none of the rest, such as the candidate named in an election.
+export const votePositions = [
+  "yea",
+  "nay",
+  "present",
+  "not-voting",
+  "other",
+] as const;
+
+export type VotePosition = (typeof votePositions)[number];
+
+/** A roll-call vote of one chamber. docs/wiki/data-model.md says what each column means. */
+export const votes = pgTable(
+  "votes",
+  {
+    id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    congress: integer().notNull(),
+    chamber: text({ enum: chambers }).notNull(),
+    session: integer().notNull(),
+    number: integer().notNull(),
+    // The day in Washington, which is the day the chamber records.
+    votedOn: date("voted_on").notNull(),
+    votedAt: timestamp("voted_at", { withTimezone: true }),
+    // As the source words it.
+    question: text().notNull(),
+    kind: text({ enum: voteKinds }).notNull(),
+    // The version of the rules that chose `kind` and `outcome`.
+    rulesVersion: integer("rules_version").notNull(),
+    resultText: text("result_text").notNull(),
+    // Null when the result is neither, as for a quorum call.
+    outcome: text({ enum: voteOutcomes }),
+    requirement: text(),
+    // Who broke a tie and how, in the source's words, such as the vice president in the
+    // Senate. That vote is not among the positions or the totals.
+    tieBreakerBy: text("tie_breaker_by"),
+    tieBreakerCast: text("tie_breaker_cast"),
+    // The bill voted on, if the source names one. Not a foreign key: a vote can name a bill
+    // that is not stored.
+    billCongress: integer("bill_congress"),
+    billType: text("bill_type", { enum: billTypes }),
+    billNumber: integer("bill_number"),
+    amendment: text(),
+    // The Senate's title for the vote. Null for the House, which gives none.
+    subject: text(),
+    yeas: integer().notNull(),
+    nays: integer().notNull(),
+    present: integer().notNull(),
+    notVoting: integer("not_voting").notNull(),
+    sourceUrl: text("source_url").notNull(),
+    // What the source's list said when this vote was stored. A change means fetch it again.
+    listStamp: text("list_stamp").notNull(),
+  },
+  (table) => [
+    unique().on(table.congress, table.chamber, table.session, table.number),
+    // For the list of votes, newest first, and for counting the votes of a window of days.
+    index("votes_voted_on_idx").on(
+      table.votedOn.desc(),
+      table.chamber,
+      table.number.desc(),
+    ),
+    index("votes_bill_idx").on(
+      table.billCongress,
+      table.billType,
+      table.billNumber,
+    ),
+    check("votes_chamber_check", isOneOf(table.chamber, chambers)),
+    check("votes_kind_check", isOneOf(table.kind, voteKinds)),
+    check("votes_outcome_check", isOneOf(table.outcome, voteOutcomes)),
+    check("votes_bill_type_check", isOneOf(table.billType, billTypes)),
+  ],
+);
+
+/** A vote's totals for one party, counted from its positions. */
+export const votePartyTotals = pgTable(
+  "vote_party_totals",
+  {
+    voteId: bigint("vote_id", { mode: "number" })
+      .notNull()
+      .references(() => votes.id, { onDelete: "cascade" }),
+    // The party's letter, as the source gives it.
+    party: text().notNull(),
+    yeas: integer().notNull(),
+    nays: integer().notNull(),
+    present: integer().notNull(),
+    notVoting: integer("not_voting").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.voteId, table.party] })],
+);
+
+/** How one member voted. */
+export const voteMemberPositions = pgTable(
+  "vote_positions",
+  {
+    voteId: bigint("vote_id", { mode: "number" })
+      .notNull()
+      .references(() => votes.id, { onDelete: "cascade" }),
+    position: integer().notNull(),
+    // The member's Bioguide ID when the source gives or links one. A senator the Senate's data
+    // does not link is matched by a fixed rule on name, state, and Congress, or left null. Not
+    // a foreign key: a vote can name a member who is not stored yet, and a page links only to
+    // one who is.
+    bioguideId: text("bioguide_id"),
+    // The name, party letter, and state as the vote's own record gives them.
+    name: text().notNull(),
+    party: text().notNull(),
+    state: text().notNull(),
+    cast: text({ enum: votePositions }).notNull(),
+    // As the source words it, such as "Aye" or "Guilty".
+    castText: text("cast_text").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.voteId, table.position] }),
+    // For a member's votes.
+    index("vote_positions_bioguide_id_idx").on(table.bioguideId, table.voteId),
+    check("vote_positions_cast_check", isOneOf(table.cast, votePositions)),
+  ],
+);
+
+/** The Senate's own ID for a senator, with the Bioguide ID, kept so that one who leaves stays linked. */
+export const senateLisIds = pgTable("senate_lis_ids", {
+  lisMemberId: text("lis_member_id").primaryKey(),
+  bioguideId: text("bioguide_id").notNull(),
+});

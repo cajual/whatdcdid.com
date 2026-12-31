@@ -1,0 +1,413 @@
+<?xml version="1.0" encoding="UTF-8"?><vote_summary>
+  <congress>119</congress>
+  <session>2</session>
+  <congress_year>2026</congress_year>
+  <votes>
+    <vote>
+      <vote_number>00340</vote_number>
+      <vote_date>20-Dec</vote_date>
+      <issue>S. 4784</issue>
+      <question>On Cloture on the Motion to Proceed
+         </question>
+      <result>Rejected</result>
+      <vote_tally>
+        <yeas>56</yeas>
+        <nays>42</nays>
+      </vote_tally>
+      <title>Upon Reconsideration, Motion to Invoke Cloture on the Motion to Proceed to S. 4784; An original bill to authorize appropriations for fiscal year 2027 for military activities of the Department of Defense, for military construction, and for defense activities of the Department of Energy, to prescribe military personnel strengths for such fiscal year, and for other purposes.</title>
+    </vote>
+    <vote>
+      <vote_number>00339</vote_number>
+      <vote_date>20-Dec</vote_date>
+      <issue>S. 1353</issue>
+      <question>On the Motion
+         </question>
+      <result>Agreed to</result>
+      <vote_tally>
+        <yeas>73</yeas>
+        <nays>25</nays>
+      </vote_tally>
+      <title>Motion to Concur in the House Amendment to S. 1353; A bill to extend the authority for modifications to the Second Division Memorial in the District of Columbia.</title>
+    </vote>
+    <vote>
+      <vote_number>00338</vote_number>
+      <vote_date>20-Dec</vote_date>
+      <issue>PN1429-2</issue>
+      <question>On the Nomination
+         </question>
+      <result>Confirmed</result>
+      <vote_tally>
+        <yeas>51</yeas>
+        <nays>47</nays>
+      </vote_tally>
+      <title>Confirmation: Gregory Todd Butler, of Mississippi, to be U.S. Circuit Judge for the Fifth Circuit</title>
+    </vote>
+    <vote>
+      <vote_number>00337</vote_number>
+      <vote_date>20-Dec</vote_date>
+      <issue>PN1022-24</issue>
+      <question>On the Nomination
+         </question>
+      <result>Rejected</result>
+      <vote_tally>
+        <yeas>44</yeas>
+        <nays>54</nays>
+      </vote_tally>
+      <title>Confirmation: Nathaniel Morris, of Kentucky, to be Ambassador of the United States of America to the Republic of Colombia</title>
+    </vote>
+    <vote>
+      <vote_number>00332</vote_number>
+      <vote_date>20-Dec</vote_date>
+      <issue>S. 4668</issue>
+      <question>On the Cloture Motion
+         </question>
+      <result>Agreed to</result>
+      <vote_tally>
+        <yeas>71</yeas>
+        <nays>27</nays>
+      </vote_tally>
+      <title>Motion to Invoke Cloture: Motion to Concur in the House Amendments to S. 4668; A bill to protect the name, image, and likeness rights of, and provide protections for, student athletes and to promote fair competition among intercollegiate athletics, and for other purposes.</title>
+    </vote>
+    <vote>
+      <vote_number>00331</vote_number>
+      <vote_date>20-Dec</vote_date>
+      <en_bloc>
+        <matter>
+          <issue>PN1479-14</issue>
+          <question>On the Nomination</question>
+          <result>Confirmed</result>
+        </matter>
+        <matter>
+          <issue>PN1430-8</issue>
+          <question>On the Nomination</question>
+          <result>Confirmed</result>
+        </matter>
+      </en_bloc>
+      <vote_tally>
+        <yeas>50</yeas>
+        <nays>47</nays>
+      </vote_tally>
+      <title>Confirmation: En Bloc Nominations Provided for Under the Provisions of S. Res. 979</title>
+    </vote>
+    <vote>
+      <vote_number>00317</vote_number>
+      <vote_date>18-Dec</vote_date>
+      <issue>H.R. 11270</issue>
+      <question>On Passage of the Bill
+         </question>
+      <result>Passed</result>
+      <vote_tally>
+        <yeas>88</yeas>
+        <nays>9</nays>
+      </vote_tally>
+      <title>H.R. 11270; A bill to provide for the reform and continuation of agricultural and other programs of the Department of Agriculture through fiscal year 2031, and for other purposes.</title>
+    </vote>
+    <vote>
+      <vote_number>00316</vote_number>
+      <vote_date>17-Dec</vote_date>
+      <issue>H.R. 185</issue>
+      <question>On Overriding the Veto
+         </question>
+      <result>Veto Overridden</result>
+      <vote_tally>
+        <yeas>98</yeas>
+        <nays>1</nays>
+      </vote_tally>
+      <title>Shall the bill H.R. 185 Pass, the Objections of the President of the United States to the Contrary Notwithstanding?; To amend the Epstein Files Transparency Act with respect to enforcement by an attorney general of a State, and for other purposes.</title>
+    </vote>
+    <vote>
+      <vote_number>00307</vote_number>
+      <vote_date>14-Dec</vote_date>
+      <issue>H.R. 11270</issue>
+      <question>On Cloture on the Motion to Proceed
+         </question>
+      <result>Agreed to</result>
+      <vote_tally>
+        <yeas>83</yeas>
+        <nays>6</nays>
+      </vote_tally>
+      <title>Motion to Invoke Cloture: Motion to Proceed to H.R. 11270; A bill to provide for the reform and continuation of agricultural and other programs of the Department of Agriculture through fiscal year 2031, and for other purposes.</title>
+    </vote>
+    <vote>
+      <vote_number>00302</vote_number>
+      <vote_date>10-Dec</vote_date>
+      <issue>S.Res. 932</issue>
+      <question>On the Motion to Discharge
+         </question>
+      <result>Rejected</result>
+      <vote_tally>
+        <yeas>46</yeas>
+        <nays>50</nays>
+      </vote_tally>
+      <title>Motion to Discharge S.Res. 932 from the Committee on Foreign Relations; A resolution requesting information on Venezuela's human rights practices pursuant to section 502B(c) of the Foreign Assistance Act of 1961.</title>
+    </vote>
+    <vote>
+      <vote_number>00299</vote_number>
+      <vote_date>09-Dec</vote_date>
+      <issue>S.Con.Res. 40</issue>
+      <question>On the Motion to Proceed
+         </question>
+      <result>Rejected</result>
+      <vote_tally>
+        <yeas>40</yeas>
+        <nays>58</nays>
+      </vote_tally>
+      <title>Motion to Proceed to S.Con.Res. 40; A concurrent resolution setting forth the congressional budget for the United States Government for fiscal year 2027 and setting forth the appropriate budgetary levels for fiscal years 2028 through 2036.</title>
+    </vote>
+    <vote>
+      <vote_number>00294</vote_number>
+      <vote_date>07-Dec</vote_date>
+      <issue>S.Res. 979</issue>
+      <question>On the Resolution
+         </question>
+      <result>Agreed to</result>
+      <vote_tally>
+        <yeas>51</yeas>
+        <nays>43</nays>
+      </vote_tally>
+      <title>S.Res. 979; An executive resolution authorizing the en bloc consideration in Executive Session of certain nominations on the Executive Calendar.</title>
+    </vote>
+    <vote>
+      <vote_number>00291</vote_number>
+      <vote_date>03-Dec</vote_date>
+      <issue>H.J.Res. 213</issue>
+      <question>On the Joint Resolution
+         </question>
+      <result>Passed</result>
+      <vote_tally>
+        <yeas>50</yeas>
+        <nays>39</nays>
+      </vote_tally>
+      <title>H.J. Res. 213; A joint resolution providing for congressional disapproval under chapter 8 of title 5, United States Code, of the rule issued by the Environmental Protection Agency relating to the "California State Nonroad Engine Pollution Control Standards; Commercial Harbor Craft Regulations; Notice of Decision".</title>
+    </vote>
+    <vote>
+      <vote_number>00290</vote_number>
+      <vote_date>03-Dec</vote_date>
+      <issue>S.J.Res. 210</issue>
+      <question>On the Motion to Proceed
+         </question>
+      <result>Agreed to</result>
+      <vote_tally>
+        <yeas>51</yeas>
+        <nays>46</nays>
+      </vote_tally>
+      <title>Motion to Proceed to S.J. Res. 210; A joint resolution providing for congressional disapproval under chapter 8 of title 5, United States Code, of the rule submitted by the Environmental Protection Agency relating to "California State Nonroad Engine Pollution Control Standards; Commercial Harbor Craft Regulations; Notice of Decision".</title>
+    </vote>
+    <vote>
+      <vote_number>00289</vote_number>
+      <vote_date>03-Dec</vote_date>
+      <issue>S.J.Res. 210</issue>
+      <question>On the Motion to Table
+         </question>
+      <result>Agreed to</result>
+      <vote_tally>
+        <yeas>52</yeas>
+        <nays>45</nays>
+      </vote_tally>
+      <title>Motion to Table the Point of Order re: S.J. Res. 210; A joint resolution providing for congressional disapproval under chapter 8 of title 5, United States Code, of the rule submitted by the Environmental Protection Agency relating to "California State Nonroad Engine Pollution Control Standards; Commercial Harbor Craft Regulations; Notice of Decision".</title>
+    </vote>
+    <vote>
+      <vote_number>00269</vote_number>
+      <vote_date>19-Nov</vote_date>
+      <issue>H.Con.Res. 93</issue>
+      <question>On the Concurrent Resolution
+         </question>
+      <result>Rejected</result>
+      <vote_tally>
+        <yeas>48</yeas>
+        <nays>51</nays>
+      </vote_tally>
+      <title>H.Con.Res. 93; A concurrent resolution directing the President, pursuant to section 5(c) of the War Powers Resolution, to remove United States Armed Forces from hostilities with Iran.</title>
+    </vote>
+    <vote>
+      <vote_number>00267</vote_number>
+      <vote_date>18-Nov</vote_date>
+      <issue>H.R. 2347</issue>
+      <question>On the Amendment
+        <measure>S.Amdt. 6883</measure></question>
+      <result>Agreed to</result>
+      <vote_tally>
+        <yeas>69</yeas>
+        <nays>27</nays>
+      </vote_tally>
+      <title>Capito Amdt. No. 6883; In the nature of a substitute.</title>
+    </vote>
+    <vote>
+      <vote_number>00264</vote_number>
+      <vote_date>16-Nov</vote_date>
+      <issue>H.R. 2347</issue>
+      <question>On the Cloture Motion
+        <measure>S.Amdt. 6883</measure></question>
+      <result>Agreed to</result>
+      <vote_tally>
+        <yeas>70</yeas>
+        <nays>27</nays>
+      </vote_tally>
+      <title>Motion to Invoke Cloture: Capito Amdt. No. 6883; In the nature of a substitute.</title>
+    </vote>
+    <vote>
+      <vote_number>00251</vote_number>
+      <vote_date>29-Sep</vote_date>
+      <issue>S.J.Res. 197</issue>
+      <question>On the Motion to Proceed
+         </question>
+      <result>Rejected</result>
+      <vote_tally>
+        <yeas>48</yeas>
+        <nays>51</nays>
+      </vote_tally>
+      <title>Motion to Proceed to S.J. Res. 197; A joint resolution providing for congressional disapproval under chapter 8 of title 5, United States Code, of the rule submitted by the Centers for Medicare &amp; Medicaid Services of the Department of Health and Human Services relating to "Patient Protection and Affordable Care Act, HHS Notice of Benefit and Payment Parameters for 2027; and Basic Health Program".</title>
+    </vote>
+    <vote>
+      <vote_number>00249</vote_number>
+      <vote_date>28-Sep</vote_date>
+      <issue>S. 4668</issue>
+      <question>On the Amendment
+        <measure>S.Amdt. 6835</measure></question>
+      <result>Rejected</result>
+      <vote_tally>
+        <yeas>47</yeas>
+        <nays>52</nays>
+      </vote_tally>
+      <title>Booker Amdt. No. 6835; To establish certain standards with respect to coaches of varsity sports teams.</title>
+    </vote>
+    <vote>
+      <vote_number>00227</vote_number>
+      <vote_date>08-Aug</vote_date>
+      <issue>H.R. 6500</issue>
+      <question>On the Motion to Table
+        <measure>S.Amdt. 6747</measure></question>
+      <result>Agreed to</result>
+      <vote_tally>
+        <yeas>61</yeas>
+        <nays>32</nays>
+      </vote_tally>
+      <title>Motion to Table Budd Amdt. No. 6747; To strike section 2019.</title>
+    </vote>
+    <vote>
+      <vote_number>00184</vote_number>
+      <vote_date>23-Jun</vote_date>
+      <issue>H.Con.Res. 86</issue>
+      <question>On the Concurrent Resolution
+         </question>
+      <result>Agreed to</result>
+      <vote_tally>
+        <yeas>50</yeas>
+        <nays>48</nays>
+      </vote_tally>
+      <title>H. Con. Res. 86; A concurrent resolution directing the President, pursuant to section 5(c) of the War Powers Resolution, to remove United States Armed Forces from hostilities with Iran.</title>
+    </vote>
+    <vote>
+      <vote_number>00162</vote_number>
+      <vote_date>05-Jun</vote_date>
+      <issue>S. 2</issue>
+      <question>On the Motion
+        <measure>S.Amdt. 5740</measure></question>
+      <result>Rejected</result>
+      <vote_tally>
+        <yeas>51</yeas>
+        <nays>48</nays>
+      </vote_tally>
+      <title>Motion to Waive All Applicable Budgetary Discipline Re: Schiff Amdt. No. 5740; To provide for limitations on judgments, awards, and compromise settlements under section 1304 of title 31, United States Code.</title>
+    </vote>
+    <vote>
+      <vote_number>00153</vote_number>
+      <vote_date>05-Jun</vote_date>
+      <issue>S. 2</issue>
+      <question>On the Motion
+         </question>
+      <result>Rejected</result>
+      <vote_tally>
+        <yeas>48</yeas>
+        <nays>51</nays>
+      </vote_tally>
+      <title>Wyden Motion to Commit S. 2 to the Committee on the Judiciary with Instructions; An original bill to provide for reconciliation pursuant to title II of S. Con. Res. 33.</title>
+    </vote>
+    <vote>
+      <vote_number>00129</vote_number>
+      <vote_date>19-May</vote_date>
+      <issue>S.J.Res. 185</issue>
+      <question>On the Motion to Discharge
+         </question>
+      <result>Agreed to</result>
+      <vote_tally>
+        <yeas>50</yeas>
+        <nays>47</nays>
+      </vote_tally>
+      <title>Motion to Discharge S.J.Res. 185; A joint resolution to direct the removal of United States Armed Forces from hostilities within or against the Islamic Republic of Iran that have not been authorized by Congress.</title>
+    </vote>
+    <vote>
+      <vote_number>00124</vote_number>
+      <vote_date>14-May</vote_date>
+      <en_bloc>
+        <matter>
+          <issue>PN726-1</issue>
+          <question>On the Cloture Motion</question>
+          <result>Agreed to</result>
+        </matter>
+        <matter>
+          <issue>PN726-3</issue>
+          <question>On the Cloture Motion</question>
+          <result>Agreed to</result>
+        </matter>
+      </en_bloc>
+      <vote_tally>
+        <yeas>51</yeas>
+        <nays>46</nays>
+      </vote_tally>
+      <title>Motion to Invoke Cloture: En Bloc Nominations Provided for under the provisions of S. Res. 690</title>
+    </vote>
+    <vote>
+      <vote_number>00108</vote_number>
+      <vote_date>28-Apr</vote_date>
+      <issue>S.J.Res. 124</issue>
+      <question>On the Point of Order
+         </question>
+      <result>Well Taken</result>
+      <vote_tally>
+        <yeas>51</yeas>
+        <nays>47</nays>
+      </vote_tally>
+      <title>Is the Point of Order Well Taken Re: The Privilege Status of S.J.Res. 124?; A joint resolution to direct the removal of United States Armed Forces from hostilities within or against the Republic of Cuba that have not been authorized by Congress.</title>
+    </vote>
+    <vote>
+      <vote_number>00073</vote_number>
+      <vote_date>26-Mar</vote_date>
+      <issue>S. 1383</issue>
+      <question>On the Cloture Motion
+        <measure>S.Amdt. 4732</measure></question>
+      <result>Rejected</result>
+      <vote_tally>
+        <yeas>53</yeas>
+        <nays>47</nays>
+      </vote_tally>
+      <title>Motion to Invoke Cloture on Husted Amdt. No. 4732; To require voters to provide photo identification.</title>
+    </vote>
+    <vote>
+      <vote_number>00061</vote_number>
+      <vote_date>21-Mar</vote_date>
+      <issue>S. 1383</issue>
+      <question>On the Cloture Motion
+         </question>
+      <result>Rejected</result>
+      <vote_tally>
+        <yeas>41</yeas>
+        <nays>49</nays>
+      </vote_tally>
+      <title>Motion to Invoke Cloture: Schumer Motion to Suspend the Rules re: TSA Funding; A bill to establish the Veterans Advisory Committee on Equal Access, and for other purposes.</title>
+    </vote>
+    <vote>
+      <vote_number>00001</vote_number>
+      <vote_date>05-Jan</vote_date>
+      <issue>PN12-1</issue>
+      <question>On the Nomination
+         </question>
+      <result>Confirmed</result>
+      <vote_tally>
+        <yeas>50</yeas>
+        <nays>35</nays>
+      </vote_tally>
+      <title>Confirmation: Keith Bass, of Texas, to be an Assistant Secretary of Defense</title>
+    </vote>
+  </votes>
+</vote_summary>

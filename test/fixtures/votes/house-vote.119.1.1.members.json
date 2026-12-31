@@ -1,0 +1,70 @@
+{
+  "houseRollCallVoteMemberVotes": {
+    "congress": 119,
+    "identifier": 119120251,
+    "result": "Passed",
+    "results": [
+      {
+        "bioguideID": "A000055",
+        "firstName": "Robert",
+        "lastName": "Aderholt",
+        "voteCast": "Present",
+        "voteParty": "R",
+        "voteState": "AL"
+      },
+      {
+        "bioguideID": "A000148",
+        "firstName": "Jake",
+        "lastName": "Auchincloss",
+        "voteCast": "Present",
+        "voteParty": "D",
+        "voteState": "MA"
+      },
+      {
+        "bioguideID": "A000369",
+        "firstName": "Mark",
+        "lastName": "Amodei",
+        "voteCast": "Present",
+        "voteParty": "R",
+        "voteState": "NV"
+      },
+      {
+        "bioguideID": "A000370",
+        "firstName": "Alma",
+        "lastName": "Adams",
+        "voteCast": "Present",
+        "voteParty": "D",
+        "voteState": "NC"
+      },
+      {
+        "bioguideID": "G000578",
+        "firstName": "Matt",
+        "lastName": "Gaetz",
+        "voteCast": "Not Voting",
+        "voteParty": "R",
+        "voteState": "FL"
+      },
+      {
+        "bioguideID": "J000288",
+        "firstName": "Henry",
+        "lastName": "Johnson",
+        "voteCast": "Not Voting",
+        "voteParty": "D",
+        "voteState": "GA"
+      }
+    ],
+    "rollCallNumber": 1,
+    "sessionNumber": 1,
+    "sourceDataURL": "https://clerk.house.gov/evs/2025/roll001.xml",
+    "startDate": "2025-01-03T12:33:00-05:00",
+    "updateDate": "2025-06-24T08:34:22-04:00",
+    "voteQuestion": "Call By States",
+    "voteType": "Quorum"
+  },
+  "request": {
+    "congress": "119",
+    "contentType": "application/json",
+    "format": "json",
+    "session": "1"
+  }
+}

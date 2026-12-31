@@ -1,0 +1,86 @@
+{
+  "houseRollCallVoteMemberVotes": {
+    "congress": 119,
+    "identifier": 119220261,
+    "result": "Passed",
+    "results": [
+      {
+        "bioguideID": "A000055",
+        "firstName": "Robert",
+        "lastName": "Aderholt",
+        "voteCast": "Present",
+        "voteParty": "R",
+        "voteState": "AL"
+      },
+      {
+        "bioguideID": "A000148",
+        "firstName": "Jake",
+        "lastName": "Auchincloss",
+        "voteCast": "Present",
+        "voteParty": "D",
+        "voteState": "MA"
+      },
+      {
+        "bioguideID": "A000369",
+        "firstName": "Mark",
+        "lastName": "Amodei",
+        "voteCast": "Present",
+        "voteParty": "R",
+        "voteState": "NV"
+      },
+      {
+        "bioguideID": "A000370",
+        "firstName": "Alma",
+        "lastName": "Adams",
+        "voteCast": "Present",
+        "voteParty": "D",
+        "voteState": "NC"
+      },
+      {
+        "bioguideID": "B001260",
+        "firstName": "Vern",
+        "lastName": "Buchanan",
+        "voteCast": "Not Voting",
+        "voteParty": "R",
+        "voteState": "FL"
+      },
+      {
+        "bioguideID": "B001307",
+        "firstName": "James",
+        "lastName": "Baird",
+        "voteCast": "Not Voting",
+        "voteParty": "R",
+        "voteState": "IN"
+      },
+      {
+        "bioguideID": "C001131",
+        "firstName": "Greg",
+        "lastName": "Casar",
+        "voteCast": "Not Voting",
+        "voteParty": "D",
+        "voteState": "TX"
+      },
+      {
+        "bioguideID": "F000462",
+        "firstName": "Lois",
+        "lastName": "Frankel",
+        "voteCast": "Not Voting",
+        "voteParty": "D",
+        "voteState": "FL"
+      }
+    ],
+    "rollCallNumber": 1,
+    "sessionNumber": 2,
+    "sourceDataURL": "https://clerk.house.gov/evs/2026/roll001.xml",
+    "startDate": "2026-01-06T18:58:00-05:00",
+    "updateDate": "2026-01-07T18:53:12-05:00",
+    "voteQuestion": "Call of the House",
+    "voteType": "Quorum"
+  },
+  "request": {
+    "congress": "119",
+    "contentType": "application/json",
+    "format": "json",
+    "session": "2"
+  }
+}

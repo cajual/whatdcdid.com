@@ -1,0 +1,89 @@
+{
+  "houseRollCallVoteMemberVotes": {
+    "congress": 119,
+    "identifier": 1192202674,
+    "legislationNumber": "1075",
+    "legislationType": "HRES",
+    "legislationUrl": "https://www.congress.gov/bill/119/house-resolution/1075",
+    "result": "Passed",
+    "results": [
+      {
+        "bioguideID": "A000055",
+        "firstName": "Robert",
+        "lastName": "Aderholt",
+        "voteCast": "Aye",
+        "voteParty": "R",
+        "voteState": "AL"
+      },
+      {
+        "bioguideID": "A000148",
+        "firstName": "Jake",
+        "lastName": "Auchincloss",
+        "voteCast": "Not Voting",
+        "voteParty": "D",
+        "voteState": "MA"
+      },
+      {
+        "bioguideID": "A000369",
+        "firstName": "Mark",
+        "lastName": "Amodei",
+        "voteCast": "Aye",
+        "voteParty": "R",
+        "voteState": "NV"
+      },
+      {
+        "bioguideID": "A000370",
+        "firstName": "Alma",
+        "lastName": "Adams",
+        "voteCast": "No",
+        "voteParty": "D",
+        "voteState": "NC"
+      },
+      {
+        "bioguideID": "A000371",
+        "firstName": "Pete",
+        "lastName": "Aguilar",
+        "voteCast": "No",
+        "voteParty": "D",
+        "voteState": "CA"
+      },
+      {
+        "bioguideID": "A000375",
+        "firstName": "Jodey",
+        "lastName": "Arrington",
+        "voteCast": "Not Voting",
+        "voteParty": "R",
+        "voteState": "TX"
+      },
+      {
+        "bioguideID": "B001316",
+        "firstName": "Eric",
+        "lastName": "Burlison",
+        "voteCast": "Not Voting",
+        "voteParty": "R",
+        "voteState": "MO"
+      },
+      {
+        "bioguideID": "B001324",
+        "firstName": "Wesley",
+        "lastName": "Bell",
+        "voteCast": "Not Voting",
+        "voteParty": "D",
+        "voteState": "MO"
+      }
+    ],
+    "rollCallNumber": 74,
+    "sessionNumber": 2,
+    "sourceDataURL": "https://clerk.house.gov/evs/2026/roll074.xml",
+    "startDate": "2026-02-24T14:18:00-05:00",
+    "updateDate": "2026-02-25T14:09:11-05:00",
+    "voteQuestion": "On Agreeing to the Resolution",
+    "voteType": "Recorded Vote"
+  },
+  "request": {
+    "congress": "119",
+    "contentType": "application/json",
+    "format": "json",
+    "session": "2"
+  }
+}

@@ -365,3 +365,35 @@ The home page's cards and chart now count both Congresses for the first 60 days 
 ## [2026-12-31] fix | What the review of the two-Congress count found
 
 The home page's page says that every counted Congress has a link, that the switch marks none while two are counted, and which late actions the rule stops counting. Page frame says when the switch marks no Congress, and Conventions that the two databases of the browser tests must differ.
+
+## [2026-12-31] add | The House's roll-call votes
+
+A new source, `votes`, loads them from the Congress.gov API. The new page Roll-call votes describes it. Data model has the three tables and the rules for a vote's kind and outcome, Congress.gov API has the three endpoints, and Architecture says how the source shares the limits and the handling of failures with `members` and `bills`. Nothing has been loaded from the live API yet.
+
+## [2026-12-31] update | Elections, member IDs, and failed votes
+
+Roll-call votes says how the election of the Speaker is stored, that votes which failed in the last run are fetched last, and that stored votes are classified again when the rules change. Data model has the kind `election` and the cast `other`, and says that a position keeps its Bioguide ID when the member is not stored. Architecture names the second source that writes before its first request.
+
+## [2026-12-31] update | Incomplete and malformed votes
+
+Roll-call votes lists every reason for rejecting a vote, including a list of members that does not match the API's totals, and says what is and is not guaranteed about votes that keep failing. Data model has the tighter rules for vetoes, for accepting the other chamber's text, and for negated results. Architecture says when a run of `votes` fails.
+
+## [2026-12-31] add | The Senate's roll-call votes
+
+The `votes` source now also reads the Senate's XML files. Roll-call votes describes the three files, how a run fetches them, how senators are linked to members, and why a fault in them does not fail the run. Data model says what the columns hold for a Senate vote, and Architecture names the limits that differ. Nothing has been loaded from the live site yet.
+
+## [2026-12-31] fix | Amendment votes, votes on many nominations, and senators who have left
+
+Checked against files recorded after the first version. Roll-call votes says where the bill of an amendment vote comes from, what the file of a vote on many nominations looks like, which of the two questions is stored, and by what rule a senator who has left is matched by name. It has a new section on known limits. Data model has the changes to the rules for a vote's kind, which are now version 2.
+
+## [2026-12-31] update | Tied votes, moved menus, and blank IDs
+
+Roll-call votes says where a tie-breaking vote is stored and which votes were tied, when a missing menu stops the Senate half, which references in a file are decoded, how large a response may be, that a blank ID never links a senator, and that the first name decides between two senators of one state with the same last name. Data model has the two new columns and the narrower rule for motions to concur.
+
+## [2026-12-31] fix | Paired votes, first names, and votes that keep failing
+
+Roll-call votes says how the Senate writes a paired vote, that a senator's first name is always compared when matching by name, that only votes failing for the first time can fail a run that stores none, and that a House vote whose legislation number is not a bill's number is stored without a bill. Data model has the paired vote among the casts, and Architecture the changed rule for failures.
+
+## [2026-12-31] fix | Sessions that have not begun
+
+Roll-call votes says what both sources answer for a session that has not begun, from which day a second session is asked for, which answers for a Senate menu skip a session, and when the same answers stop the Senate half.

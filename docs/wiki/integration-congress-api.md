@@ -1,6 +1,6 @@
 # Congress.gov API
 
-Members and bills come from the Congress.gov API, version 3, at `https://api.congress.gov/v3`. `src/congress/client.ts` sends the requests, and `src/congress/schemas.ts` checks each response and turns it into the values the tables store. The `members` and `bills` sources use both.
+Members, bills, and the House's roll-call votes come from the Congress.gov API, version 3, at `https://api.congress.gov/v3`. `src/congress/client.ts` sends the requests, and `src/congress/schemas.ts` checks each response and turns it into the values the tables store. The `members` and `bills` sources use both. The schemas for votes are in `src/congress/votes.ts`.
 
 The facts about the API on this page were checked against the live service on 2026-12-30, unless the text says otherwise.
 
@@ -15,8 +15,13 @@ The facts about the API on this page were checked against the live service on 20
 | `/bill/{congress}/{type}/{number}/actions` | The bill's actions | `billActionsPage` |
 | `/bill/{congress}/{type}/{number}/cosponsors` | The bill's cosponsors | `billCosponsorsPage` |
 | `/bill/{congress}/{type}/{number}/summaries` | The bill's official summaries | `billSummariesPage` |
+| `/house-vote/{congress}/{session}` | Every House vote of a session, a few fields each | `houseVoteListPage` |
+| `/house-vote/{congress}/{session}/{roll}` | One House vote, with its question and party totals | `houseVoteDetail` |
+| `/house-vote/{congress}/{session}/{roll}/members` | How each member voted | `houseVoteMembers` |
 
-Lists come in pages. The client asks for 250 results a page and follows the `pagination.next` address until a page has none.
+[Roll-call votes](integration-votes.md) describes the last three. The API has no endpoint for Senate votes, which come from [the Senate's own files](integration-votes.md#the-senates-files).
+
+Lists come in pages, except the members of a vote. The client asks for 250 results a page and follows the `pagination.next` address until a page has none.
 
 ## The key
 

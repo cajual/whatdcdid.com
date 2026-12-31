@@ -2,7 +2,7 @@
 
 What DC Did is two processes that share one Postgres database. The web server renders pages from the database and never calls an official feed. The ingest command, `npm run ingest`, reads the feeds, writes to the database, and exits. A slow or broken feed therefore cannot slow down or break a page.
 
-This page describes the ingest framework and how a page fails when the database does. There are three sources so far. `heartbeat` fetches and writes nothing, and no page reads it. `members` loads the members of the Congresses the site covers, and `bills` loads their bills with actions, cosponsors, and summaries. Railway runs the command every 30 minutes.
+This page describes the ingest framework and how a page fails when the database does. There are four sources so far. `heartbeat` fetches and writes nothing, and no page reads it. `members` loads the members of the Congresses the site covers, `bills` loads their bills with actions, cosponsors, and summaries, and `votes` loads the [roll-call votes](integration-votes.md) of both chambers. Railway runs the command every 30 minutes.
 
 ## One transaction per source
 
@@ -18,7 +18,7 @@ A source finishes every request before it first uses its transaction. Postgres k
 
 So a source has two phases. In the first it makes its requests, reads what it needs from the database through `ctx.db`, which is outside the transaction, and keeps the results in memory. In the second it writes everything through `ctx.tx`. The writes are still one transaction, so a failed write rolls all of them back unless the source put it in a savepoint.
 
-There is one exception. Before its first request, `bills` fills [milestone dates](data-model.md#milestone-dates) from actions already stored, in short transactions of its own that are committed before any request is sent. They hold no lock while the source waits on the network, and they stay if the run then fails.
+There is one exception. Before their first request, `bills` fills [milestone dates](data-model.md#milestone-dates) from actions already stored, and `votes` [classifies stored votes again](integration-votes.md#how-a-run-works) if the rules have changed. Both use short transactions of their own that are committed before any request is sent. They hold no lock while the source waits on the network, and they stay if the run then fails.
 
 The framework keeps to the same rule and reads the last successful run outside the transaction. The transaction is open during the first phase and holds only the advisory lock described under [Overlapping and interrupted runs](#overlapping-and-interrupted-runs), which is not a lock on a table.
 
@@ -26,10 +26,12 @@ The framework keeps to the same rule and reads the last successful run outside t
 
 Two limits keep one run from going on too long. A source that stops at either one still succeeds: what it fetched is committed, and its next run continues from there.
 
-- **Requests:** a source's `requestBudget` is the most Congress.gov requests it may send in one run. A source that does not set one cannot send any. `members` has 500, which is fewer than the 557 members listed on 2026-12-30, so filling an empty database takes two runs. `bills` has 6,000; [Loading bills](#loading-bills) explains how it spends them.
-- **Time:** `ctx.deadline` is 20 minutes after the command started, and every source gets the same one. Railway skips a scheduled run while the previous one is still going, so the limit leaves ten minutes for the work in progress to finish. A source has to compare the deadline with `ctx.clock()` itself, because nothing stops it from outside. `members` and `bills` check before each record's detail, but not while they read the lists.
+- **Requests:** a source's `requestBudget` is the most Congress.gov requests it may send in one run. A source that does not set one cannot send any. `members` has 500, which is fewer than the 557 members listed on 2026-12-30, so filling an empty database takes two runs. `bills` has 6,000; [Loading bills](#loading-bills) explains how it spends them. `votes` has 2,000 for the House. The Senate's files are not part of the API, and a run fetches at most 300 of them besides the lists.
+- **Time:** `ctx.deadline` is 20 minutes after the command started, and every source gets the same one. Railway skips a scheduled run while the previous one is still going, so the limit leaves ten minutes for the work in progress to finish. A source has to compare the deadline with `ctx.clock()` itself, because nothing stops it from outside. `members`, `bills`, and `votes` check before each record's detail, but not while they read the lists.
 
-The rest of this section holds for both of these sources, which share the code for it in `src/ingest/details.ts`. A record here is a member or a bill, and a bill's detail includes its actions, cosponsors, and summaries.
+The rest of this section describes `members` and `bills`, which share the code for it in `src/ingest/details.ts`. A record here is a member or a bill, and a bill's detail includes its actions, cosponsors, and summaries.
+
+`votes` uses the same code, but it has no column to record a failure. Its summary carries a list of the failed votes to the next run instead, which tries them last and does not count them as new failures. The stored votes that have not changed count as read without a fault, as for `bills`, but a run in which ten or more votes failed for the first time and none was stored fails. [Failed votes](integration-votes.md#failed-votes) has the details. These rules fail a run only for the House. A fault in the Senate's files is [named in the summary](integration-votes.md#how-the-senate-half-works) of a run that succeeds, so that the House's votes are kept.
 
 A source skips a record whose detail fails: a request that times out or gets an error status, a response that does not match its schema or is for another record, or a value that Postgres rejects, such as a cosponsor who is not in `members`. Nothing from that detail is stored, the record is marked with the time of the failure (`detail_failed_at`), the next run asks again, and the run still succeeds. Each record's detail is written in its own savepoint, a part of the transaction that can be undone alone.
 
@@ -51,7 +53,7 @@ The first run of `members` against the live API, on 2026-12-30, sent 500 request
 
 ## Eight records at once
 
-`members` and `bills` fetch the details of eight records at the same time. The requests for one record still follow one another, and so do the pages of a list. The reason is that the API can be slow to answer a request but answers several side by side. On the evening of 2026-12-30 we fetched the same number of bill details, 32, at four settings, and every response was a 200:
+`members`, `bills`, and `votes` fetch the details of eight records at the same time, except the Senate's vote files, which are fetched four at a time. The requests for one record still follow one another, and so do the pages of a list. The reason is that the API can be slow to answer a request but answers several side by side. On the evening of 2026-12-30 we fetched the same number of bill details, 32, at four settings, and every response was a 200:
 
 | Requests at once | Time for 32 bill details |
 | --- | --- |
@@ -66,7 +68,7 @@ A failure cannot be counted while a record before it is still being fetched. So 
 
 Results are kept in the order of the records, so when nothing stops a run early, what it stores and reports does not depend on which answer arrives first. When a limit does stop it, which records had already started can depend on timing.
 
-A record starts only if the requests left cover the usual number (one for a member, four for a bill) for it and for every record in flight. Near the end of the allowance, fewer records therefore run at once.
+A record starts only if the requests left cover the usual number (one for a member, four for a bill, two for a vote) for it and for every record in flight. Near the end of the allowance, fewer records therefore run at once.
 
 ## Loading bills
 
@@ -137,5 +139,5 @@ Only the `web` service applies migrations, before each of its deploys starts. `n
 Both services deploy from the same push, and nothing makes `ingest` wait for the migration. Three things follow:
 
 - An ingest run that begins while a migration is still in progress can fail once. Its writes roll back, the run is recorded as failed, and the next run succeeds.
-- A migration that alters a table can start while an ingest run is in progress. It waits only if the run is in its write phase, which is short, because sources [fetch first and write last](#fetch-first-write-last), or if `bills` is filling milestone dates at the start of its run. Each of those batches holds row locks on `bills`, and with them a lock on the table that a migration altering it has to wait for, until the batch commits a fraction of a second later. The two can still deadlock while either of these is going on. Postgres then cancels one of them: the next run makes up for a cancelled ingest, but a cancelled migration stops the deploy.
+- A migration that alters a table can start while an ingest run is in progress. It waits only if the run is in its write phase, which is short, because sources [fetch first and write last](#fetch-first-write-last), or if `bills` is filling milestone dates or `votes` is classifying votes again at the start of its run. Each of those batches holds row locks on its table, and with them a lock on the table that a migration altering it has to wait for, until the batch commits a fraction of a second later. The two can still deadlock while either of these is going on. Postgres then cancels one of them: the next run makes up for a cancelled ingest, but a cancelled migration stops the deploy.
 - If a migration fails, Railway keeps the previous `web` deploy, but `ingest` is already on the new code. Its runs fail every 30 minutes until the migration is fixed and deployed. Nothing alerts anyone; the sign is a "Data last updated" time that stops advancing, and failed runs in `ingest_runs`. This is accepted while the site is not public, and has to be closed before launch.

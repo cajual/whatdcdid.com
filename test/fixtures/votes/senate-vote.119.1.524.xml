@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="UTF-8"?><roll_call_vote>
+  <congress>119</congress>
+  <session>1</session>
+  <congress_year>2025</congress_year>
+  <vote_number>524</vote_number>
+  <vote_date>September 17, 2025,  12:29 PM</vote_date>
+  <modify_date>September 19, 2025,  10:48 AM</modify_date>
+  <vote_question_text>On the Decision of the Chair PN12-19 and PN25-28 and PN12-45</vote_question_text>
+  <vote_document_text>Dario Gil, of New York, to be Under Secretary for Science, Department of Energy; and Jessica Kramer, of Wisconsin, to be an Assistant Administrator of the Environmental Protection Agency; and Brandon Williams, of New York, to be Under Secretary for Nuclear Security</vote_document_text>
+  <vote_result_text>Decision of Chair Not Sustained (47-52)</vote_result_text>
+  <question>On the Decision of the Chair</question>
+  <vote_title>Shall the Decision of the Chair stand as the Judgment of the Senate?</vote_title>
+  <majority_requirement>1/2</majority_requirement>
+  <vote_result>Decision of Chair Not Sustained</vote_result>
+  <document>
+    <document_congress>119</document_congress>
+    <document_type>PN</document_type>
+    <document_number>12-45</document_number>
+    <document_name>PN12-45</document_name>
+    <document_title>Brandon Williams, of New York, to be Under Secretary for Nuclear Security</document_title>
+    <document_short_title/>
+  </document>
+  <amendment>
+    <amendment_number/>
+    <amendment_to_amendment_number/>
+    <amendment_to_amendment_to_amendment_number/>
+    <amendment_to_document_number/>
+    <amendment_to_document_short_title/>
+    <amendment_purpose>No Statement of Purpose on File.</amendment_purpose>
+  </amendment>
+  <document>
+    <document_congress>119</document_congress>
+    <document_type>PN</document_type>
+    <document_number>25-28</document_number>
+    <document_name>PN25-28</document_name>
+    <document_title>Jessica Kramer, of Wisconsin, to be an Assistant Administrator of the Environmental Protection Agency</document_title>
+    <document_short_title/>
+  </document>
+  <amendment>
+    <amendment_number/>
+    <amendment_to_amendment_number/>
+    <amendment_to_amendment_to_amendment_number/>
+    <amendment_to_document_number/>
+    <amendment_to_document_short_title/>
+    <amendment_purpose>No Statement of Purpose on File.</amendment_purpose>
+  </amendment>
+  <document>
+    <document_congress>119</document_congress>
+    <document_type>PN</document_type>
+    <document_number>12-19</document_number>
+    <document_name>PN12-19</document_name>
+    <document_title>Dario Gil, of New York, to be Under Secretary for Science, Department of Energy</document_title>
+    <document_short_title/>
+  </document>
+  <amendment>
+    <amendment_number/>
+    <amendment_to_amendment_number/>
+    <amendment_to_amendment_to_amendment_number/>
+    <amendment_to_document_number/>
+    <amendment_to_document_short_title/>
+    <amendment_purpose>No Statement of Purpose on File.</amendment_purpose>
+  </amendment>
+  <count>
+    <yeas>4</yeas>
+    <nays>2</nays>
+    <present/>
+    <absent>1</absent>
+  </count>
+  <tie_breaker>
+    <by_whom/>
+    <tie_breaker_vote/>
+  </tie_breaker>
+  <members>
+    <member>
+      <member_full>Alsobrooks (D-MD)</member_full>
+      <last_name>Alsobrooks</last_name>
+      <first_name>Angela</first_name>
+      <party>D</party>
+      <state>MD</state>
+      <vote_cast>Yea</vote_cast>
+      <lis_member_id>S428</lis_member_id>
+    </member>
+    <member>
+      <member_full>Baldwin (D-WI)</member_full>
+      <last_name>Baldwin</last_name>
+      <first_name>Tammy</first_name>
+      <party>D</party>
+      <state>WI</state>
+      <vote_cast>Yea</vote_cast>
+      <lis_member_id>S354</lis_member_id>
+    </member>
+    <member>
+      <member_full>Banks (R-IN)</member_full>
+      <last_name>Banks</last_name>
+      <first_name>Jim</first_name>
+      <party>R</party>
+      <state>IN</state>
+      <vote_cast>Nay</vote_cast>
+      <lis_member_id>S429</lis_member_id>
+    </member>
+    <member>
+      <member_full>Barrasso (R-WY)</member_full>
+      <last_name>Barrasso</last_name>
+      <first_name>John</first_name>
+      <party>R</party>
+      <state>WY</state>
+      <vote_cast>Nay</vote_cast>
+      <lis_member_id>S317</lis_member_id>
+    </member>
+    <member>
+      <member_full>King (I-ME)</member_full>
+      <last_name>King</last_name>
+      <first_name>Angus</first_name>
+      <party>I</party>
+      <state>ME</state>
+      <vote_cast>Yea</vote_cast>
+      <lis_member_id>S363</lis_member_id>
+    </member>
+    <member>
+      <member_full>Lee (R-UT)</member_full>
+      <last_name>Lee</last_name>
+      <first_name>Mike</first_name>
+      <party>R</party>
+      <state>UT</state>
+      <vote_cast>Not Voting</vote_cast>
+      <lis_member_id>S346</lis_member_id>
+    </member>
+    <member>
+      <member_full>Sanders (I-VT)</member_full>
+      <last_name>Sanders</last_name>
+      <first_name>Bernie</first_name>
+      <party>I</party>
+      <state>VT</state>
+      <vote_cast>Yea</vote_cast>
+      <lis_member_id>S313</lis_member_id>
+    </member>
+  </members>
+</roll_call_vote>
