@@ -12,6 +12,8 @@ The colours, fonts, type sizes, and spacing are custom properties in `src/styles
 
 **Fonts.** Only fonts already on the reader's device are used, so the serif differs from one system to another. Georgia comes near the end of the list because its digits vary in height, which looks uneven in bill numbers and dates.
 
+**Width.** Every page has one column width, `--page-width` (64rem), and every block fills it. `body` adds its gutters to that number, because its `max-width` counts the padding. No component sets a narrower width for its text. Ryan asked for this on 2026-12-31: notes capped at 45rem and articles at 58rem inside a 75rem page made paragraphs wrap short of the rules above and below them. The party bars keep their own width because they are a chart. 64rem is the intended measure, chosen for alignment over line length: at a 1280px window a small note runs to about 145 characters a line and a serif paragraph beside a section label to about 115, both above the usual ceiling of about 80 for running text. The answer to long lines is less running text on a page, not a narrower block inside the column.
+
 **Headings.** An `h2` is styled as a small grey label, such as "Sources", because the text under it is meant to carry the weight.
 
 ## Using the frame

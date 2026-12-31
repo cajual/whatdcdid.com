@@ -49,9 +49,12 @@ const { title, description, lastUpdated, sources } = Astro.props;
     display: flex;
     flex-direction: column;
     min-height: 100vh;
-    max-width: 75rem;
+    --gutter: clamp(var(--space-3), 5vw, var(--space-6));
+
+    /* The width counts the padding, so the gutters are added to keep the column at --page-width. */
+    max-width: calc(var(--page-width) + 2 * var(--gutter));
     margin-inline: auto;
-    padding: var(--space-4) clamp(var(--space-3), 5vw, var(--space-6));
+    padding: var(--space-4) var(--gutter);
   }
 
   .skip {

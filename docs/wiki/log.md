@@ -287,3 +287,7 @@ The home and methodology pages said that every bill one chamber had passed becom
 ## [2026-12-31] fix | Each page's update time comes from the data it shows
 
 The home page also read the time of the `members` source, so a failure there would have made current bills look old. It now reads `bills` alone. The methodology page shows no data and no longer gives a time. Architecture has the rule and a table of what each page reads.
+
+## [2026-12-31] fix | One width for every page
+
+Text blocks no longer set their own narrower widths, so paragraphs, lists, and rules share the page's edges. The page on the frame records the rule and why.
