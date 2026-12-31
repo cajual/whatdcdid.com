@@ -88,6 +88,7 @@ test("every link to a part of the page leads to a section", async ({
     "/bills/119/hr/139",
     "/votes",
     "/votes/parties",
+    "/votes/members",
   ]) {
     await page.goto(path);
     const hrefs = await page

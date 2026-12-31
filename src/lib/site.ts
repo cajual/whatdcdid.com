@@ -1,5 +1,6 @@
 import type { Chamber } from "../db/schema";
 import type { VoteFilters } from "../queries/votes";
+import type { MemberSort } from "./member-votes";
 
 export const SITE_NAME = "What DC Did";
 
@@ -76,4 +77,23 @@ export function partyVotesPath({
   kind,
 }: Pick<VoteFilters, "congress" | "chamber" | "kind">): string {
   return votesPath({ congress, chamber, kind }).replace("?", "/parties?");
+}
+
+/** The address of a page of the table of how each member voted, which is by name unless sorted. */
+export function membersVotesPath({
+  congress,
+  chamber,
+  sort,
+  page = 1,
+}: Pick<VoteFilters, "congress" | "chamber"> & {
+  sort?: MemberSort | undefined;
+  page?: number;
+}): string {
+  const params = new URLSearchParams({ congress: String(congress) });
+  if (chamber) params.set("chamber", chamber);
+  if (sort && (sort.column !== "name" || sort.descending)) {
+    params.set("sort", `${sort.descending ? "-" : ""}${sort.column}`);
+  }
+  if (page > 1) params.set("page", String(page));
+  return `/votes/members?${params}`;
 }

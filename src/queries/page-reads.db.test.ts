@@ -15,6 +15,7 @@ import {
   stageCounts,
 } from "./bills";
 import { homePage } from "./home";
+import { membersVotesPage } from "./member-votes";
 import { memberPage, membersListPage } from "./members";
 import { partyVotesPage } from "./party-votes";
 import { searchPage } from "./search";
@@ -407,6 +408,21 @@ test("the page on the parties shows one state of the database", async () => {
   expect(page).toMatchObject({
     tallies: [{ votes: 1 }],
     splits: [{ party: "D", cast: 1 }],
+    updated: before,
+  });
+});
+
+test("the table of members' votes shows one state of the database", async () => {
+  await addMembers();
+  await addVote(1, "yea");
+  const expected = await membersVotesPage(db, { congress: 119 });
+  const changes = commitAfterEachRead(ingestVotes);
+  const page = await membersVotesPage(db, { congress: 119 });
+  // The members with an ID, those without one, and the update time.
+  expect(changes()).toBe(3);
+  expect(page).toEqual(expected);
+  expect(page).toMatchObject({
+    members: [{ votes: 1, yes: 1, no: 0 }],
     updated: before,
   });
 });

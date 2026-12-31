@@ -3,6 +3,7 @@ import { formatCount, ordinal } from "../lib/format";
 import { votesPath } from "../lib/site";
 import { titlesNote } from "../lib/votes";
 import type { MemberVotes } from "../queries/votes";
+import DelegatesNote from "./DelegatesNote.astro";
 import VoteRows from "./VoteRows.astro";
 
 // How a member voted, on their own page. The numbers are not turned into a share or set beside
@@ -53,7 +54,7 @@ const numbers = [
         </dl>
         {isDelegate && (
           <p class="note">
-            Delegates and the Resident Commissioner may vote on some questions only, such as amendments, so the House's record lists them in fewer votes.
+            <DelegatesNote />
           </p>
         )}
         <p class="note">

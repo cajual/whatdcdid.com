@@ -1,0 +1,45 @@
+---
+import CongressSwitch from "../../components/CongressSwitch.astro";
+import MemberVotesTable from "../../components/MemberVotesTable.astro";
+import Sources from "../../components/Sources.astro";
+import { db } from "../../db/instance";
+import Base from "../../layouts/Base.astro";
+import { congressFromParam } from "../../lib/congress-param";
+import { ordinal } from "../../lib/format";
+import { parseSort } from "../../lib/member-votes";
+import { now } from "../../lib/now";
+import { partyVotesPath, SITE_NAME, votesPath } from "../../lib/site";
+import { parseVotesParams } from "../../lib/vote-params";
+import { voteSources } from "../../lib/votes";
+import { membersVotesPage } from "../../queries/member-votes";
+
+// The definitions are in docs/wiki/party-votes.md.
+
+const time = now();
+const { searchParams } = Astro.url;
+const congress = congressFromParam(searchParams.get("congress"), time);
+const { chamber, page } = parseVotesParams(searchParams, time);
+const sort = parseSort(searchParams.get("sort"));
+
+const { updated, sources, behind, members } = await membersVotesPage(db, {
+  congress,
+  chamber,
+});
+
+const congressName = `${ordinal(congress)} Congress`;
+---
+
+<Base
+  title={`How each member voted, ${congressName} | ${SITE_NAME}`}
+  lastUpdated={updated}
+  sources={sources}
+  behind={behind}
+>
+  <h1>How each member voted in the {congressName}</h1>
+  <p>
+    <a href={partyVotesPath({ congress, chamber })}>How the parties voted</a> · <a href={votesPath({ congress, chamber })}>List of votes</a>
+  </p>
+  <CongressSwitch current={congress} now={time} />
+  <MemberVotesTable request={{ congress, chamber, sort, page }} members={members} />
+  {sources.length > 0 && <Sources items={voteSources(sources)} />}
+</Base>
