@@ -429,6 +429,22 @@ export const hres9004ListedAction = {
   latestActionText: "A first action that exists only in the test data.",
 };
 
+/**
+ * Another resolution that does not exist. Its detail has a latest action but no actions, and
+ * no update is waiting, so nothing stored says what its stage is.
+ */
+export const hres9007Detail: BillDetail = {
+  ...hres9004Detail,
+  number: 9007,
+  title: "A resolution without actions that exists only in the test data.",
+  introducedDate: "2025-03-15",
+  latestActionDate: "2025-03-15",
+  latestActionText: "A latest action that exists only in the test data.",
+  updateDate: "2025-03-15T00:00:00Z",
+  sourceUrl:
+    "https://www.congress.gov/bill/119th-congress/house-resolution/9007",
+};
+
 /** A fifth resolution that does not exist. Its summary has a table. */
 export const hres9005Detail: BillDetail = {
   congress: 119,

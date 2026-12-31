@@ -35,7 +35,9 @@ export interface Page<Item> {
  */
 export const displayStageSql = sql<DisplayStage>`case
   when ${bills.detailVersion} is null then 'not-loaded'
-  when split_part(${bills.detailVersion}, '|', 2) = '0' then 'no-actions'
+  when split_part(${bills.detailVersion}, '|', 2) = '0' then
+    case when ${bills.latestActionDate} is null or ${bills.needsDetail}
+      then 'no-actions' else 'none' end
   else coalesce(${bills.stage}, 'none')
 end`;
 
@@ -50,17 +52,20 @@ export const billRowColumns = {
   latestActionDate: bills.latestActionDate,
   stage: bills.stage,
   detailVersion: bills.detailVersion,
-  pending: bills.needsDetail,
+  needsDetail: bills.needsDetail,
 };
 
-/** Puts `displayStage` in place of the two columns that only it may read. */
+/** Puts `displayStage` in place of the two columns that only it may read, and names `pending`. */
 export function withDisplayStage<
   Row extends Parameters<typeof displayStage>[0],
 >(
   row: Row,
-): Omit<Row, "stage" | "detailVersion"> & { displayStage: DisplayStage } {
-  const { stage, detailVersion, ...rest } = row;
-  return { ...rest, displayStage: displayStage(row) };
+): Omit<Row, "stage" | "detailVersion" | "needsDetail"> & {
+  displayStage: DisplayStage;
+  pending: boolean;
+} {
+  const { stage, detailVersion, needsDetail, ...rest } = row;
+  return { ...rest, displayStage: displayStage(row), pending: needsDetail };
 }
 
 /** The page for a request that no bill can match. */

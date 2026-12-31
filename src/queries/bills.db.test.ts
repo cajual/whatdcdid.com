@@ -249,6 +249,30 @@ describe("getBill", () => {
     ]);
   });
 
+  test("a bill with a latest action, no stored actions, and no update waiting has no stage", async () => {
+    await addBill(db, "hr", 1, {
+      ...reserved,
+      latestActionDate: "2025-06-01",
+      latestActionText: "Introduced in House",
+    });
+    const expected = {
+      displayStage: "none",
+      pending: false,
+      latestActionDate: "2025-06-01",
+    };
+    expect(await getBill(db, hr1)).toMatchObject(expected);
+    const all = { congress: 119, page: 1 };
+    expect(
+      (await listBills(db, { ...all, stage: "none" })).items,
+    ).toMatchObject([expected]);
+    expect((await listBills(db, { ...all, stage: "no-actions" })).total).toBe(
+      0,
+    );
+    expect(await stageCounts(db, { congress: 119 })).toEqual([
+      { stage: "none", count: 1, awaitingUpdate: 0 },
+    ]);
+  });
+
   test("a stored bill with a change waiting is pending and keeps its stage", async () => {
     await addBill(db, "hr", 1, { needsDetail: true });
     expect(await getBill(db, hr1)).toMatchObject({
@@ -590,8 +614,8 @@ describe("listBills", () => {
 
 describe("the stage grouping in SQL", () => {
   test("agrees with displayStage for every combination of a bill's columns", async () => {
-    // Both sides read the stage and the count of actions, the second part of the version.
-    // Neither reads the rest, which varies so that a rule which starts to read some of it on
+    // Both sides read the stage, the date of the latest action, whether an update waits, and
+    // the count of actions, the second part of the version. Neither reads the rest, which varies so that a rule which starts to read some of it on
     // one side only fails here.
     const versions = [
       null,

@@ -48,6 +48,7 @@ import {
   hres9005Actions,
   hres9005Detail,
   hres9005Summaries,
+  hres9007Detail,
   madeUpBills,
   recorded,
   type SeedMember,
@@ -114,6 +115,8 @@ const fetchedBills: FetchedBill[] = [
   },
   // A reserved number when it was loaded, and used since.
   { detail: hres9004Detail, listedSince: hres9004ListedAction },
+  // A latest action without any stored actions, and no update waiting.
+  { detail: hres9007Detail },
   // Its summary has a table, which the page cannot show faithfully.
   {
     detail: hres9005Detail,

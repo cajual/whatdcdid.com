@@ -13,18 +13,25 @@ import { billLabel } from "./format";
  * - `not-loaded`: the bill was only listed, and its detail has not been fetched;
  * - `no-actions`: the detail held no action when it was last loaded, as for a reserved bill
  *   number;
- * - `none`: the actions do not settle a stage.
+ * - `none`: the actions do not settle a stage, or there is a latest action but none is stored.
  */
 export type DisplayStage = BillStage | "none" | "not-loaded" | "no-actions";
 
 export function displayStage(bill: {
   stage: BillStage | null;
   detailVersion: string | null;
+  latestActionDate: string | null;
+  needsDetail: boolean;
 }): DisplayStage {
   if (bill.detailVersion === null) return "not-loaded";
   // Its second part is the count of actions. See versionOf in src/ingest/sources/bills.ts.
-  // The latest action cannot stand in for it, because the bill list updates that one first.
-  if (bill.detailVersion.split("|")[1] === "0") return "no-actions";
+  if (bill.detailVersion.split("|")[1] === "0") {
+    // The bill list can give a latest action before the detail is loaded again. With no
+    // update waiting, there is an action, but none is stored to work a stage out from.
+    return bill.latestActionDate === null || bill.needsDetail
+      ? "no-actions"
+      : "none";
+  }
   return bill.stage ?? "none";
 }
 

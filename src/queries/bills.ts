@@ -128,7 +128,7 @@ async function readBill(db: Db, key: BillKey): Promise<BillPage | null> {
   };
 
   const { congress, type, number, title, latestActionDate } = bill;
-  const { stage, detailVersion } = bill;
+  const { stage, detailVersion, needsDetail } = bill;
   return {
     ...withDisplayStage({
       congress,
@@ -138,7 +138,7 @@ async function readBill(db: Db, key: BillKey): Promise<BillPage | null> {
       latestActionDate,
       stage,
       detailVersion,
-      pending: bill.needsDetail,
+      needsDetail,
     }),
     originChamber: bill.originChamber,
     introducedDate: bill.introducedDate,

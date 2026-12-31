@@ -78,3 +78,4 @@ Each is fast enough without an index of its own. `bill_cosponsors` had 14,928 ro
 ## Open questions
 
 - Congress.gov gives an `endYear` on a party record that has finished, and the ingest does not store it. Storing it would settle which of two parties that start in the same year came last.
+- When the bill list shows a newer latest action than the detail holds and the detail still answers with the old version, the ingest clears `needs_detail`. The bill is then not fetched again until the list next has it as changed. A fix belongs in the ingest.

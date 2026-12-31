@@ -22,6 +22,8 @@ describe("displayStage", () => {
   const loaded = {
     stage: "in-committee",
     detailVersion: "2026-12-01T00:00:00Z|10|0|0",
+    latestActionDate: "2025-01-03",
+    needsDetail: false,
   } as const;
 
   test("is the stored stage of a loaded bill", () => {
@@ -32,19 +34,40 @@ describe("displayStage", () => {
     expect(displayStage({ ...loaded, stage: null })).toBe("none");
   });
 
-  test("is no-actions when the last full load held none, though it is stored as introduced", () => {
-    expect(
-      displayStage({
-        stage: "introduced",
-        detailVersion: "2026-12-01T00:00:00Z|0|2|1",
-      }),
-    ).toBe("no-actions");
-  });
+  // The stage stored for a bill without actions is introduced, and none of these shows it.
+  test.each([
+    ["no latest action", null, false, "no-actions"],
+    ["no latest action and an update waiting", null, true, "no-actions"],
+    [
+      "a latest action listed since, with its update waiting",
+      "2025-06-01",
+      true,
+      "no-actions",
+    ],
+    ["a latest action and no update waiting", "2025-06-01", false, "none"],
+  ] as const)(
+    "a bill loaded without actions, with %s",
+    (_name, latestActionDate, needsDetail, expected) => {
+      expect(
+        displayStage({
+          stage: "introduced",
+          detailVersion: "2026-12-01T00:00:00Z|0|2|1",
+          latestActionDate,
+          needsDetail,
+        }),
+      ).toBe(expected);
+    },
+  );
 
   test("is not-loaded without the detail", () => {
-    expect(displayStage({ stage: null, detailVersion: null })).toBe(
-      "not-loaded",
-    );
+    expect(
+      displayStage({
+        ...loaded,
+        stage: null,
+        detailVersion: null,
+        needsDetail: true,
+      }),
+    ).toBe("not-loaded");
   });
 });
 

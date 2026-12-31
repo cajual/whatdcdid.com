@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 
-// The seed has 72 bills in the 119th Congress, 62 of them made up and in committee.
+// The seed has 73 bills in the 119th Congress, 62 of them made up and in committee.
 
 const rows = (page: Page) =>
   page
@@ -37,17 +37,18 @@ test("the list shows bills by their newest action, with a reserved number last",
     page.getByRole("navigation", { name: "Choose a Congress" }),
   ).toHaveCount(0);
   await expect(
-    page.getByText("72 bills and resolutions in the 119th Congress."),
+    page.getByText("73 bills and resolutions in the 119th Congress."),
   ).toBeVisible();
 
   await expect(rows(page)).toHaveCount(50);
   const labels = await rows(page).getByRole("link").allTextContents();
-  expect(labels.slice(0, 11)).toEqual([
+  expect(labels.slice(0, 12)).toEqual([
     "H.R. 139",
     "H.R. 647",
     "H.R. 1",
     "H.Res. 9004",
     "H.Res. 9003",
+    "H.Res. 9007",
     "H.Res. 9002",
     "H.Res. 9005",
     "H.Res. 214",
@@ -60,7 +61,7 @@ test("the list shows bills by their newest action, with a reserved number last",
   );
 
   await page.goto("/bills?page=2");
-  await expect(rows(page)).toHaveCount(22);
+  await expect(rows(page)).toHaveCount(23);
   // A reserved number has no action, so its row has no date.
   await expect(rows(page).last()).toContainText("H.R. 16");
   await expect(rows(page).last()).toContainText("No actions recorded");
@@ -95,6 +96,9 @@ test("a row qualifies the stage of a loaded bill with an update waiting", async 
   // It has had an action since, but had none when it was loaded.
   await expect(row("H.Res. 9004")).toHaveText(
     /No actions recorded as of the last full load\s+Latest action: April 3, 2025\s*$/,
+  );
+  await expect(row("H.Res. 9007")).toHaveText(
+    /No stage determined\s+Latest action: March 15, 2025\s*$/,
   );
   await expect(row("H.Res. 9001")).toHaveText(
     /Introduced\s+Latest action: March 11, 2025\s*$/,
@@ -134,13 +138,13 @@ test("the chart counts every bill once, and says how many are loaded", async ({
     /^\s*Passed the House\s+2\s*$/,
     /^\s*Became law\s+1\s*$/,
     /^\s*Agreed to\s+1\s*$/,
-    /^\s*No stage determined\s+1\s*$/,
+    /^\s*No stage determined\s+2\s*$/,
     /^\s*No actions recorded\s+2\s*$/,
   ]);
   // The chart leaves out the one bill whose detail is not loaded.
-  expect(await chartTotal(page)).toBe(71);
+  expect(await chartTotal(page)).toBe(72);
   const loading =
-    "This site has loaded the details of 71 of the 72 bills and resolutions in the 119th Congress so far, and 1 is still waiting to be loaded.";
+    "This site has loaded the details of 72 of the 73 bills and resolutions in the 119th Congress so far, and 1 is still waiting to be loaded.";
   await expect(page.getByText(loading)).toBeVisible();
 
   // With a type, the chart and the sentence both cover that type.
@@ -206,14 +210,16 @@ test("the form filters without scripts, and starts again at page 1", async ({
   await page.getByRole("combobox", { name: "Type" }).selectOption("hres");
   await page.getByRole("button", { name: "Apply filters" }).click();
   await expect(page).toHaveURL("/bills?congress=119&stage=&type=hres#list");
-  await expect(rows(page)).toHaveCount(6);
+  await expect(rows(page)).toHaveCount(7);
 
   await page
     .getByRole("combobox", { name: "Stage" })
     .selectOption({ label: "No stage determined" });
   await page.getByRole("button", { name: "Apply filters" }).click();
-  await expect(rows(page)).toHaveCount(1);
-  await expect(rows(page)).toContainText("H.Res. 9002");
+  await expect(rows(page).getByRole("link")).toHaveText([
+    "H.Res. 9007",
+    "H.Res. 9002",
+  ]);
   await context.close();
 });
 
@@ -301,7 +307,7 @@ for (const query of [
       "119th Congress",
     );
     await expect(
-      page.getByText("72 bills and resolutions in the 119th Congress."),
+      page.getByText("73 bills and resolutions in the 119th Congress."),
     ).toBeVisible();
     await expect(rows(page).first()).toContainText("H.R. 139");
     await expect(chosen(page, "Stage")).toHaveText("All stages");

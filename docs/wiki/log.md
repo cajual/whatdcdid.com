@@ -231,3 +231,7 @@ The bills list and the chart called such a bill introduced until its detail load
 ## [2026-12-31] fix | Counts of stages that may be behind, and made-up bills with real numbers
 
 The bills list now says how many of the bills it counts have an update waiting, and uses the wording for the type in force. The page on queries has new measurements, taken after the stage rule began to read `detail_version`. The made-up House bills of the browser tests had numbers that real bills have, so they moved to 90001 and up; the conventions page says how to choose a number.
+
+## [2026-12-31] fix | A latest action without any stored actions
+
+A bill could read "No actions recorded" beside the date of its latest action, with nothing to say that an update was waiting. Such a bill now reads "No stage determined". The data model page has the three cases, and the page on queries has a new open question about how the ingest gets into this state.
