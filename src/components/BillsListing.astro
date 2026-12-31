@@ -54,6 +54,9 @@ const stageOptions: StageFilter[] = displayStages.filter(
 );
 if (stage === "became-law") stageOptions.push(stage);
 
+/** Whether the column beside the list has anything in it. Without it the list takes the full width. */
+const aside = bars.length > 0 || loading != null || chartUpdates != null;
+
 /** Leads past the chart to the list, which a reader who follows a bar or a page wants to see. */
 const listPath = (changes: Partial<BillsList> & { page?: number }) =>
   `${billsPath({ ...list, ...changes })}#list`;
@@ -63,29 +66,31 @@ const listPath = (changes: Partial<BillsList> & { page?: number }) =>
   congressCounts.length === 0 ? (
     <p>{emptyListSentence(congress, now)}</p>
   ) : (
-    <>
-      {bars.length > 0 && (
-        <section>
-          <h2>{chartSubject} at each stage</h2>
-          <StageChart
-            counts={bars}
-            type={type}
-            selected={stage}
-            hrefOf={(chosen) => listPath({ stage: chosen })}
-          />
-        </section>
-      )}
-      {loading && (
-        <p class="note">
-          {loading.loaded}{" "}
-          <a href={listPath({ stage: "not-loaded" })}>{loading.waiting}</a>.
-        </p>
-      )}
-      {chartUpdates && <p class="note">{chartUpdates}</p>}
+    <div class={aside ? "beside" : undefined}>
+      {aside && <div>
+        {bars.length > 0 && (
+          <section>
+            <h2>{chartSubject} at each stage</h2>
+            <StageChart
+              counts={bars}
+              type={type}
+              selected={stage}
+              hrefOf={(chosen) => listPath({ stage: chosen })}
+            />
+          </section>
+        )}
+        {loading && (
+          <p class="note">
+            {loading.loaded}{" "}
+            <a href={listPath({ stage: "not-loaded" })}>{loading.waiting}</a>.
+          </p>
+        )}
+        {chartUpdates && <p class="note">{chartUpdates}</p>}
+      </div>}
 
       <section id="list">
         <h2>Bills and resolutions</h2>
-        <form action="/bills#list" method="get">
+        <form class="card" action="/bills#list" method="get">
           <input type="hidden" name="congress" value={congress} />
           <label>
             Stage
@@ -110,7 +115,7 @@ const listPath = (changes: Partial<BillsList> & { page?: number }) =>
             </select>
           </label>
           <button type="submit">Apply filters</button>
-          {(stage || type) && <a href={listPath({ stage: undefined, type: undefined })}>Clear filters</a>}
+          {(stage || type) && <a href={listPath({ stage: undefined, type: undefined })} class="button">Clear filters</a>}
         </form>
 
         {bills.total === 0 && <p>{nothingFoundSentence(list)}</p>}
@@ -123,14 +128,14 @@ const listPath = (changes: Partial<BillsList> & { page?: number }) =>
           {listUpdates && <p class="note">{listUpdates}</p>}
         </BillRows>
       </section>
-    </>
+    </div>
   )
 }
 
 <style>
   .note {
     color: var(--muted);
-    font: var(--text-sm) / 1.5 var(--font-sans);
+    font: var(--text-sm) / 1.5 var(--sans);
   }
 
   section + .note {
@@ -141,48 +146,21 @@ const listPath = (changes: Partial<BillsList> & { page?: number }) =>
     display: grid;
     gap: var(--space-3);
     margin-bottom: var(--space-4);
-    font: var(--text-sm) / 1.5 var(--font-sans);
-  }
-
-  label {
-    display: grid;
-    gap: var(--space-1);
-    min-width: 0;
-    font-weight: 600;
-  }
-
-  select {
-    width: 100%;
-    min-height: 2.75rem;
-    padding: var(--space-2);
-    border: 1px solid var(--muted);
-    border-radius: 0;
-    background: var(--bg);
-    color: inherit;
-    font: inherit;
-    font-weight: 400;
-  }
-
-  button {
-    border-color: var(--fg);
-    font-weight: 600;
   }
 
   .total {
     margin-bottom: var(--space-1);
-    font-size: var(--text-lg);
-    font-weight: 700;
+    font: 700 1.45rem / 1.2 var(--head);
   }
 
   @media (min-width: 48rem) {
     form {
-      grid-template-columns: minmax(0, 20rem) minmax(0, 20rem) auto auto;
+      grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
       align-items: end;
-      justify-content: start;
     }
 
-    form a {
-      padding-block: var(--space-2);
+    form:has(a) {
+      grid-template-columns: repeat(2, minmax(0, 1fr)) auto auto;
     }
   }
 </style>

@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What DC Did: home page mockup G</title>
+<meta name="claude:search" content="A design mockup of a home page for a site that tracks the US Congress. It shows cards with small trend lines and a line chart of the last 30 days, a column of latest actions, tracker cards, bill cards with coloured topic bands, and seat charts for the House and Senate drawn as half circles. It is a static picture with example links, in a bold news front page layout.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@600;700&display=swap">
+<style>
+  :root {
+    --bg: #f5f4ef; --surface: #ffffff; --surface2: #eceae3; --rule: #dcdad1; --ink: #17181a; --muted: #5b5a55;
+    --law: #15803d; --half: #b45309; --dot: #cfccc2; --bar: #ffffff; --bar-ink: #17181a; --brand: #b7791f; --field: #f5f4ef;
+    --dem: #1f5fae; --rep: #b8322a; --ind: #6b6b6b;
+    --t1: #0f766e; --t2: #6d28d9; --t3: #c2410c; --t1t: #0f766e; --t2t: #6d28d9;
+    --head: "Archivo Narrow", "Arial Narrow", system-ui, sans-serif;
+    --sans: system-ui, sans-serif;
+  }
+  :root[data-theme="dark"] {
+    & { --bg: #141517; --surface: #1e2023; --surface2: #26292d; --rule: #383c42; --ink: #f3f1ea; --muted: #b0aea6;
+      --law: #4ade80; --half: #fbbf24; --dot: #474b52; --bar: #1e2023; --bar-ink: #f3f1ea; --brand: #f2b632; --field: #141517; --dem: #6ea8f7; --rep: #f2857b; --ind: #a3a3a3;
+      --t1: #0f766e; --t2: #6d28d9; --t3: #c2410c; --t1t: #5eead4; --t2t: #c4b5fd; }
+  }
+  * { box-sizing: border-box; }
+  /* Type grows with the window, so a wide monitor gets a bigger page, not a thin strip. */
+  html { font-size: clamp(16px, 9px + 0.55vw, 23px); }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 1rem/1.5 var(--sans); }
+  a { color: inherit; text-decoration: none; }
+  .wrap { max-width: 100rem; margin-inline: auto; padding-inline: clamp(1rem, 3vw, 2.5rem); }
+  .mock { background: #fef3c7; color: #17181a; font-size: .8rem; padding: .35rem 0; }
+
+  header { background: var(--bar); color: var(--bar-ink); border-bottom: 1px solid var(--rule); }
+  .top { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 2rem; padding-block: .9rem; }
+  .name { font: 700 1.9rem/1 var(--head); letter-spacing: .01em; text-transform: uppercase; }
+  .name span { color: var(--brand); }
+  nav { display: flex; flex-wrap: wrap; gap: .4rem 1.5rem; font: 600 .95rem var(--head); letter-spacing: .08em; text-transform: uppercase; margin-right: auto; }
+  nav a[aria-current] { border-bottom: 3px solid var(--brand); padding-bottom: .15rem; }
+  .search { display: flex; flex: 1 1 14rem; max-width: 26rem; min-width: 0; }
+  .search input { flex: 1; min-width: 0; font: inherit; font-size: .9rem; padding: .55rem .8rem; border: 1px solid var(--rule); border-right: 0; border-radius: 6px 0 0 6px; background: var(--field); color: var(--ink); }
+  .search button { font: 700 .85rem var(--head); letter-spacing: .08em; text-transform: uppercase; padding: 0 .9rem; border: 0; border-radius: 0 6px 6px 0; background: var(--ink); color: var(--bg); }
+  .theme { font: 600 .8rem var(--head); letter-spacing: .08em; text-transform: uppercase; padding: .5rem .8rem; border: 1px solid var(--rule); border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
+
+  .lede { display: grid; gap: 2rem; padding-block: 2rem 2.5rem; grid-template-columns: 1fr; }
+  @media (min-width: 62rem) { .lede { grid-template-columns: 17rem minmax(0, 1fr) 17rem; } }
+  .label { font: 700 .95rem var(--head); letter-spacing: .1em; text-transform: uppercase; margin: 0 0 .9rem; padding-bottom: .5rem; border-bottom: 3px solid var(--ink); }
+  .latest a { display: block; padding-block: .85rem; border-bottom: 1px solid var(--rule); }
+  .latest a:first-of-type { padding-top: 0; }
+  .when { font: 600 .75rem var(--head); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .latest b { display: block; font: 700 1.2rem/1.15 var(--head); margin: .15rem 0 .25rem; }
+  .latest a > span:not(.when) { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: .85rem; color: var(--muted); }
+  .did { display: inline-block; margin-top: .4rem; font: 700 .8rem var(--head); letter-spacing: .06em; text-transform: uppercase; color: var(--law); }
+
+  .hero { text-align: center; }
+  h1 { font: 700 clamp(2.4rem, 1.2rem + 4.2vw, 5rem)/.98 var(--head); margin: 0 0 .6rem; letter-spacing: -.005em; }
+  h1 em { font-style: normal; color: var(--law); }
+  .kicker { font: 700 .95rem var(--head); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 0 0 .4rem; }
+  @media (min-width: 40rem) { .stats { grid-template-columns: repeat(4, 1fr) !important; } }
+  .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: .6rem; margin: 1rem 0; text-align: left; }
+  .stats a { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: .6rem .75rem .5rem; display: grid; }
+  .stats a.on { border-color: var(--ink); box-shadow: inset 0 -4px 0 var(--ink); }
+  .stats span { font: 700 .72rem var(--head); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .stats b { font: 700 1.9rem/1.1 var(--head); }
+  .stats small { font-size: .72rem; color: var(--law); }
+  .spark { width: 100%; height: 1.6rem; margin-top: .2rem; }
+  .spark path { fill: none; stroke: var(--ink); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+  .eg .spark path { stroke: var(--dot); stroke-dasharray: 3 3; }
+  .charthead { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1rem; margin: 0 0 .5rem; text-align: left; }
+  .charthead b { font: 700 1.05rem var(--head); letter-spacing: .06em; text-transform: uppercase; }
+  .charthead span { font-size: .8rem; color: var(--muted); }
+  #days path { fill: none; stroke-width: 2.5; stroke-linejoin: round; }
+  #days line { stroke: var(--rule); stroke-width: 1; }
+  #days text { font: 600 9px var(--head); fill: var(--muted); letter-spacing: .04em; }
+  .dek { font-size: 1.1rem; color: var(--muted); margin: 0 auto 1.25rem; max-width: 34rem; }
+  .waffle { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 1.25rem 1.25rem .9rem; }
+  .waffle svg { display: block; width: 100%; height: auto; }
+  .legend { display: flex; flex-wrap: wrap; justify-content: center; gap: .3rem 1.4rem; margin-top: .9rem; font-size: .9rem; }
+  .legend span::before { content: ""; display: inline-block; width: .75rem; height: .75rem; border-radius: 2px; margin-right: .4rem; background: var(--c); vertical-align: -.05em; }
+  .legend b { font-family: var(--head); font-size: 1.05rem; }
+
+  .tracks { display: grid; gap: .75rem; align-content: start; }
+  .tracks, .latest, .hero, .branch { min-width: 0; }
+  .track { background: var(--surface); border: 1px solid var(--rule); border-left: 6px solid var(--c, var(--ink)); border-radius: 8px; padding: .8rem 1rem; display: grid; grid-template-columns: auto 1fr; gap: 0 .9rem; align-items: center; }
+  .track b { font: 700 2.4rem/1 var(--head); grid-row: span 2; min-width: 3.6rem; }
+  .track strong { font: 700 1rem var(--head); letter-spacing: .06em; text-transform: uppercase; }
+  .track small { color: var(--muted); font-size: .82rem; }
+
+  section { padding-block: 0 2.5rem; }
+  .below { display: grid; gap: 2.5rem 2rem; grid-template-columns: 1fr; border-top: 3px solid var(--ink); padding-top: 1.5rem; }
+  @media (min-width: 62rem) { .below { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); } }
+  .stack { display: grid; gap: 2rem; align-content: start; }
+  .head { display: flex; align-items: flex-end; gap: 1rem; margin-bottom: 1.25rem; }
+  h2 { font: 700 clamp(1.6rem, 1.2rem + 1vw, 2.2rem)/1 var(--head); text-transform: uppercase; margin: 0 auto 0 0; }
+  .all { font: 700 .8rem var(--head); letter-spacing: .08em; text-transform: uppercase; border: 2px solid var(--ink); border-radius: 4px; padding: .4rem .8rem; white-space: nowrap; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1.25rem; }
+  .card { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; }
+  .art { background: var(--c); color: #fff; height: 7.5rem; display: flex; align-items: flex-end; justify-content: space-between; padding: .8rem 1rem; position: relative; overflow: hidden; }
+  .art svg { position: absolute; right: -.5rem; top: -.5rem; width: 8rem; height: 8rem; opacity: .28; }
+  .art span { font: 700 .85rem var(--head); letter-spacing: .1em; text-transform: uppercase; position: relative; }
+  .body { padding: 1rem 1.1rem 1.15rem; display: flex; flex-direction: column; gap: .45rem; flex: 1; }
+  .card h3 { font: 700 1.45rem/1.1 var(--head); margin: 0; }
+  .steps { display: flex; gap: 4px; margin-top: auto; padding-top: .6rem; }
+  .steps i { flex: 1; height: .35rem; border-radius: 2px; background: var(--rule); }
+  .steps i.on { background: var(--law); }
+  .steps.half i.on { background: var(--half); }
+  .status { font: 700 .82rem var(--head); letter-spacing: .06em; text-transform: uppercase; color: var(--law); }
+  .status.half { color: var(--half); }
+
+  .chambers { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 1.25rem; }
+  .chamber { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 1.25rem 1.25rem 1rem; text-align: center; }
+  .chamber svg { display: block; width: 100%; max-width: 34rem; margin: 0 auto; height: auto; }
+  .chamber h3 { font: 700 1.5rem var(--head); text-transform: uppercase; margin: -1.6rem 0 .1rem; }
+  .chamber p { margin: 0 0 .6rem; color: var(--muted); font-size: .9rem; }
+  .split { display: flex; justify-content: center; gap: 1.5rem; font: 700 1.15rem var(--head); }
+  .split span { color: var(--c); }
+  .split small { display: block; font: 600 .7rem var(--head); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+
+  .how { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 1rem; }
+  .how a { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 1rem 1.1rem; border-top: 5px solid var(--brand); }
+  .how b { display: block; font: 700 1.3rem/1.15 var(--head); }
+  .how span { color: var(--muted); font-size: .9rem; }
+  .cols { display: grid; gap: 2rem; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); border-top: 3px solid var(--ink); padding-top: 1.5rem; }
+  .branch .label { display: flex; align-items: baseline; gap: .6rem; border-bottom-color: var(--c); }
+  .branch .label small { font: 600 .7rem var(--head); letter-spacing: .1em; color: var(--muted); margin-right: auto; }
+  .branch .label a { font-size: .75rem; }
+  .item { display: grid; grid-template-columns: 3.2rem 1fr; gap: .1rem .8rem; padding-block: .75rem; border-bottom: 1px solid var(--rule); align-items: start; }
+  .item:first-of-type { padding-top: 0; }
+  .ico { grid-row: span 3; width: 3.2rem; height: 3.2rem; border-radius: 8px; background: var(--c); display: grid; place-items: center; }
+  .ico svg { width: 1.7rem; height: 1.7rem; fill: #fff; }
+  .item b { font: 700 1.15rem/1.15 var(--head); }
+  .item .did { margin-top: .1rem; color: var(--c2, var(--law)); }
+  .eg { opacity: .78; }
+  .label .tag { margin-left: .5rem; }
+  .tag { display: inline-block; font: 600 .65rem var(--head); letter-spacing: .1em; text-transform: uppercase; border: 1px dashed var(--muted); color: var(--muted); border-radius: 3px; padding: 0 .3rem; vertical-align: .15em; }
+  .vote { display: flex; height: .45rem; gap: 3px; margin-top: .35rem; }
+  .vote i { background: var(--ink); border-radius: 2px; } .vote i + i { background: var(--dot); }
+  .agencies { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: .75rem; }
+  .agency { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: .7rem .8rem; }
+  .agency b { display: block; font: 700 1.6rem/1 var(--head); }
+  .agency span { display: block; font-size: .72rem; color: var(--muted); min-height: 2.1em; line-height: 1.2; margin: .2rem 0 .45rem; }
+  .agency i { font: 700 .68rem var(--head); font-style: normal; letter-spacing: .08em; text-transform: uppercase; padding: .1rem .4rem; border-radius: 3px; background: var(--surface2); }
+  .agency i.ok { color: var(--law); } .agency i.act { color: var(--half); } .agency i.vac { color: var(--rep); }
+  footer { border-top: 1px solid var(--rule); color: var(--muted); padding-block: 1.25rem; font-size: .85rem; }
+</style>
+</head>
+<body>
+<div class="mock"><div class="wrap"><b>Mockup G, third version.</b> A static picture of a new home page. The counts are the live site's from December 31, 2026. Congress is real data. Items marked “example” are for parts of the site that are not built yet. Links go nowhere.</div></div>
+
+<header><div class="wrap top">
+  <a class="name" href="#">What <span>DC</span> Did</a>
+  <nav><a href="#" aria-current="page">Home</a><a href="#">Congress</a><a href="#">President</a><a href="#">Courts</a><a href="#">Agencies</a><a href="#">How this works</a></nav>
+  <form class="search" onsubmit="event.preventDefault()">
+    <input id="q" type="search" aria-label="Search bills and members" placeholder="Bill number, title, or member">
+    <button>Search</button>
+  </form>
+  <button class="theme" id="theme" type="button">Dark theme</button>
+</div></header>
+
+<main>
+<div class="wrap lede">
+  <div class="latest">
+    <p class="label">Top headlines <span class="tag">example</span></p>
+    <a href="#" class="eg"><span class="when">Today · Congress</span><b>A headline about the biggest thing that happened goes here</b><span>One line of context that a reader would otherwise miss, with a link to the source.</span></a>
+    <a href="#" class="eg"><span class="when">Today · President</span><b>A second headline, from the executive branch</b><span>One line of context, with a link to the source.</span></a>
+    <a href="#" class="eg"><span class="when">Yesterday · Courts</span><b>A third headline, from the courts</b><span>One line of context, with a link to the source.</span></a>
+  </div>
+
+  <div class="hero">
+    <p class="kicker">Last 30 days in Congress · December 2 to 31</p>
+    <h1><em>1,198</em> bills moved</h1>
+    <div class="stats">
+      <a href="#" class="on"><span>Bills with an action</span><b>1,198</b><svg class="spark" data-k="moved" viewBox="0 0 100 24" preserveAspectRatio="none"></svg></a>
+      <a href="#"><span>Introduced</span><b>786</b><svg class="spark" data-k="intro" viewBox="0 0 100 24" preserveAspectRatio="none"></svg><small>up 76% on the 30 days before</small></a>
+      <a href="#" class="eg"><span>Passed a chamber <i class="tag">example</i></span><b>—</b><svg class="spark" data-k="eg1" viewBox="0 0 100 24" preserveAspectRatio="none"></svg></a>
+      <a href="#" class="eg"><span>Became law <i class="tag">example</i></span><b>—</b><svg class="spark" data-k="eg2" viewBox="0 0 100 24" preserveAspectRatio="none"></svg></a>
+      <a href="#" class="eg"><span>Failed a vote <i class="tag">example</i></span><b>—</b><svg class="spark" data-k="eg3" viewBox="0 0 100 24" preserveAspectRatio="none"></svg></a>
+      <a href="#" class="eg"><span>Roll-call votes <i class="tag">example</i></span><b>—</b><svg class="spark" data-k="eg4" viewBox="0 0 100 24" preserveAspectRatio="none"></svg></a>
+      <a href="#" class="eg"><span>Members voting <i class="tag">example</i></span><b>— %</b><svg class="spark" data-k="eg5" viewBox="0 0 100 24" preserveAspectRatio="none"></svg></a>
+      <a href="#" class="eg"><span>Days in session <i class="tag">example</i></span><b>—</b><svg class="spark" data-k="eg6" viewBox="0 0 100 24" preserveAspectRatio="none"></svg></a>
+    </div>
+    <div class="waffle">
+      <p class="charthead"><b>Bills with an action, by day</b><span>Pick a card above to chart it here.</span></p>
+      <svg id="days" viewBox="0 0 600 200" role="img" aria-label="Two lines for the last 30 days: bills with an action that started in the House, and in the Senate. Both peak on December 16."></svg>
+      <div class="legend">
+        <span style="--c:var(--ink)">House bills</span>
+        <span style="--c:var(--half)">Senate bills</span>
+      </div>
+    </div>
+    
+  </div>
+
+  <div class="tracks">
+    <p class="label" style="margin:0">Trackers</p>
+    <a class="track" href="#" style="--c:var(--law)"><b>77</b><strong>New laws</strong><small>Signed, or passed over a veto</small></a>
+    <a class="track" href="#" style="--c:var(--half)"><b>380</b><strong>Halfway there</strong><small>Passed the House or the Senate</small></a>
+    <a class="track eg" href="#" style="--c:var(--t2)"><b>—</b><strong>Executive orders <span class="tag">example</span></strong><small>Signed this term</small></a>
+    <a class="track eg" href="#" style="--c:var(--t1)"><b>—</b><strong>Supreme Court rulings <span class="tag">example</span></strong><small>Decided this term</small></a>
+    <a class="track eg" href="#" style="--c:var(--t3)"><b>—</b><strong>Top jobs unfilled <span class="tag">example</span></strong><small>Vacant or held by an acting official</small></a>
+  </div>
+</div>
+
+<section><div class="wrap cols">
+  <div class="branch" style="--c:var(--law)">
+    <p class="label">Congress <small>makes the laws</small><a href="#">All →</a></p>
+    <a class="item" href="#"><span class="ico"><svg viewBox="0 0 24 24"><path d="M3 21h18v-2H3zm2-4h3V9H5zm5.500 0h3V9h-3zM16 17h3V9h-3zM12 2L3 7v1h18V7z"/></svg></span><span class="when">H.R. 5345 · October 7</span><b>Improving Social Security’s Service to Victims of Identity Theft Act</b><span class="did" style="font-style:normal">Became law</span></a>
+    <a class="item" href="#"><span class="ico"><svg viewBox="0 0 24 24"><path d="M3 21h18v-2H3zm2-4h3V9H5zm5.500 0h3V9h-3zM16 17h3V9h-3zM12 2L3 7v1h18V7z"/></svg></span><span class="when">S. 766 · October 7</span><b>Billion Dollar Boondoggle Act of 2025</b><span class="did">Became law</span></a>
+    <a class="item" href="#" style="--c2:var(--half)"><span class="ico" style="--c:var(--half)"><svg viewBox="0 0 24 24"><path d="M3 21h18v-2H3zm2-4h3V9H5zm5.500 0h3V9h-3zM16 17h3V9h-3zM12 2L3 7v1h18V7z"/></svg></span><span class="when">S. 528</span><b>GLRI Act of 2026</b><span class="did">Passed the Senate · House next</span></a>
+  </div>
+  <div class="branch" style="--c:var(--t2)">
+    <p class="label">President <small>carries them out</small><span class="tag">example</span><a href="#">All →</a></p>
+    <a class="item eg" href="#" style="--c2:var(--t2t)"><span class="ico"><svg viewBox="0 0 24 24"><path d="M3 17.250V21h3.750L17.800 9.940l-3.750-3.750zM20.700 7.040a1 1 0 000-1.410l-2.340-2.340a1 1 0 00-1.410 0l-1.830 1.830 3.750 3.750z"/></svg></span><span class="when">Executive order · date</span><b>Title of an executive order goes here</b><span class="did">Signed</span></a>
+    <a class="item eg" href="#" style="--c2:var(--t2t)"><span class="ico"><svg viewBox="0 0 24 24"><path d="M21 16v-2l-8-5V3.500a1.500 1.500 0 00-3 0V9l-8 5v2l8-2.500V19l-2 1.500V22l3.500-1 3.500 1v-1.500L13 19v-5.500z"/></svg></span><span class="when">Travel · date</span><b>Where the president went, and whom he met</b><span class="did">Foreign visit</span></a>
+    <a class="item eg" href="#" style="--c2:var(--t2t)"><span class="ico"><svg viewBox="0 0 24 24"><path d="M3 17.250V21h3.750L17.800 9.940l-3.750-3.750zM20.700 7.040a1 1 0 000-1.410l-2.340-2.340a1 1 0 00-1.410 0l-1.830 1.830 3.750 3.750z"/></svg></span><span class="when">Bill · date</span><b>A bill the president signed or vetoed</b><span class="did">Signed into law</span></a>
+  </div>
+  <div class="branch" style="--c:var(--t1)">
+    <p class="label">Courts <small>decide what they mean</small><span class="tag">example</span><a href="#">All →</a></p>
+    <a class="item eg" href="#" style="--c2:var(--t1t)"><span class="ico"><svg viewBox="0 0 24 24"><path d="M12 3l1 2h6v2h-1l3 7a4 4 0 01-8 0l3-7h-3v11h3v2H7v-2h3V7H7l3 7a4 4 0 01-8 0l3-7H4V5h7z"/></svg></span><span class="when">Supreme Court · date</span><b>Name of a case, and the question it answered</b><span class="did">Decided 6 to 3</span><span class="vote"><i style="flex:6"></i><i style="flex:3"></i></span></a>
+    <a class="item eg" href="#" style="--c2:var(--t1t)"><span class="ico"><svg viewBox="0 0 24 24"><path d="M12 3l1 2h6v2h-1l3 7a4 4 0 01-8 0l3-7h-3v11h3v2H7v-2h3V7H7l3 7a4 4 0 01-8 0l3-7H4V5h7z"/></svg></span><span class="when">Supreme Court · date</span><b>Name of a second case</b><span class="did">Decided 9 to 0</span><span class="vote"><i style="flex:9"></i><i style="flex:0"></i></span></a>
+    <a class="item eg" href="#" style="--c2:var(--t1t)"><span class="ico"><svg viewBox="0 0 24 24"><path d="M12 3l1 2h6v2h-1l3 7a4 4 0 01-8 0l3-7h-3v11h3v2H7v-2h3V7H7l3 7a4 4 0 01-8 0l3-7H4V5h7z"/></svg></span><span class="when">Supreme Court · date</span><b>A case the court agreed to hear</b><span class="did">Argument scheduled</span></a>
+  </div>
+</div></section>
+
+<section><div class="wrap below">
+ <div>
+  <div class="head"><h2>Agencies <span class="tag">example</span></h2><a class="all" href="#">All agencies →</a></div>
+  <div class="agencies">
+    <a class="agency eg" href="#"><b>DOJ</b><span>Department of Justice</span><i class="ok">Status</i></a>
+    <a class="agency eg" href="#"><b>FBI</b><span>Federal Bureau of Investigation</span><i class="ok">Status</i></a>
+    <a class="agency eg" href="#"><b>CIA</b><span>Central Intelligence Agency</span><i class="act">Status</i></a>
+    <a class="agency eg" href="#"><b>NSA</b><span>National Security Agency</span><i class="ok">Status</i></a>
+    <a class="agency eg" href="#"><b>DHS</b><span>Department of Homeland Security</span><i class="ok">Status</i></a>
+    <a class="agency eg" href="#"><b>ICE</b><span>Immigration and Customs Enforcement</span><i class="vac">Status</i></a>
+    <a class="agency eg" href="#"><b>EPA</b><span>Environmental Protection Agency</span><i class="ok">Status</i></a>
+    <a class="agency eg" href="#"><b>FDA</b><span>Food and Drug Administration</span><i class="act">Status</i></a>
+    <a class="agency eg" href="#"><b>CDC</b><span>Centers for Disease Control and Prevention</span><i class="ok">Status</i></a>
+    <a class="agency eg" href="#"><b>IRS</b><span>Internal Revenue Service</span><i class="ok">Status</i></a>
+    <a class="agency eg" href="#"><b>SEC</b><span>Securities and Exchange Commission</span><i class="ok">Status</i></a>
+    <a class="agency eg" href="#"><b>FCC</b><span>Federal Communications Commission</span><i class="ok">Status</i></a>
+  </div>
+  <div class="head" style="margin-top:2rem"><h2>New here?</h2></div>
+  <div class="how">
+    <a href="#"><b>How a bill becomes law</b><span>The four steps, in one picture.</span></a>
+    <a href="#"><b>Who does what</b><span>The three branches, in plain words.</span></a>
+    <a href="#"><b>For students</b><span>The same facts, written for ages 15 to 20.</span></a>
+    <a href="#"><b>Where this comes from</b><span>Official records, linked on every page.</span></a>
+  </div>
+ </div>
+ <div>
+  <div class="head"><h2>Who is in Congress</h2><a class="all" href="#">All members →</a></div>
+  <div class="chambers">
+    <div class="chamber"><svg id="house" viewBox="0 0 400 210" role="img" aria-label="House seats: 216 Democrats, 1 Independent, 220 Republicans"></svg><h3>House</h3><p>437 members</p>
+      <div class="split"><span style="--c:var(--dem)">216<small>Democrats</small></span><span style="--c:var(--ind)">1<small>Independent</small></span><span style="--c:var(--rep)">220<small>Republicans</small></span></div></div>
+    <div class="chamber"><svg id="senate" viewBox="0 0 400 210" role="img" aria-label="Senate seats: 46 Democrats, 2 Independents, 52 Republicans"></svg><h3>Senate</h3><p>100 members</p>
+      <div class="split"><span style="--c:var(--dem)">46<small>Democrats</small></span><span style="--c:var(--ind)">2<small>Independents</small></span><span style="--c:var(--rep)">52<small>Republicans</small></span></div></div>
+  </div>
+ </div>
+</div></section>
+</main>
+
+<footer><div class="wrap">Data last updated December 31, 2026 · Source: Congress.gov</div></footer>
+
+<script>
+  const themeButton = document.getElementById("theme");
+  themeButton.addEventListener("click", () => {
+    const dark = document.documentElement.dataset.theme === "dark";
+    document.documentElement.dataset.theme = dark ? "light" : "dark";
+    themeButton.textContent = dark ? "Dark theme" : "Light theme";
+  });
+  const NS = "http://www.w3.org/2000/svg";
+  // The last 30 days, December 2 to 31: bills with an action (total, of which Senate), and bills introduced.
+  const total = [41,82,7,0,0,12,51,131,121,53,1,0,39,80,144,94,28,5,12,66,84,4,17,0,0,0,23,0,103,0];
+  const senate = [17,37,0,0,0,12,18,59,49,26,0,0,10,27,64,42,26,5,12,19,11,0,0,0,0,0,1,0,49,0];
+  const intro = [29,59,15,0,0,9,45,70,104,49,0,0,36,71,120,87,26,5,11,36,0,0,13,0,0,0,1,0,0,0];
+  const house = total.map((n, i) => n - senate[i]);
+  const path = (v, w, h, max) => v.map((n, i) => (i ? "L" : "M") + (i * w / (v.length - 1)).toFixed(1) + " " + (h - n / max * h).toFixed(1)).join(" ");
+  const flat = "M0 16 L100 16";
+  for (const sp of document.querySelectorAll(".spark")) {
+    const v = { moved: total, intro }[sp.dataset.k], p = document.createElementNS(NS, "path");
+    p.setAttribute("d", v ? path(v, 100, 22, Math.max(...v)).replace(/ (\d)/g, " $1") : flat); sp.appendChild(p);
+  }
+  const chart = document.getElementById("days"), el = (n, a) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); chart.appendChild(e); return e; };
+  for (const [y, label] of [[170, "0"], [100, "40"], [30, "80"]]) { el("line", { x1: 24, x2: 596, y1: y, y2: y }); el("text", { x: 18, y: y + 3, "text-anchor": "end" }).textContent = label; }
+  const g = document.createElementNS(NS, "g"); g.setAttribute("transform", "translate(24 30)"); chart.appendChild(g);
+  for (const [v, c] of [[senate, "var(--half)"], [house, "var(--ink)"]]) { const p = document.createElementNS(NS, "path"); p.setAttribute("d", path(v, 572, 140, 80)); p.setAttribute("stroke", c); g.appendChild(p); }
+  for (let d = 2; d <= 30; d += 7) el("text", { x: 24 + (d - 2) * 572 / 29, y: 190, "text-anchor": "middle" }).textContent = "Dec " + d;
+  // Seats in half circles, filled from the left: Democrats, independents, Republicans.
+  function seats(id, rows, groups) {
+    const total = groups.reduce((n, g) => n + g[0], 0), radii = [];
+    for (let i = 0; i < rows; i++) radii.push(80 + i * (110 / (rows - 1)));
+    const sum = radii.reduce((a, b) => a + b, 0), pts = [];
+    let left = total;
+    radii.forEach((R, i) => {
+      const n = i === rows - 1 ? left : Math.round(total * R / sum); left -= n;
+      for (let k = 0; k < n; k++) pts.push([Math.PI * (n === 1 ? .5 : k / (n - 1)), R]);
+    });
+    pts.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+    const svg = document.getElementById(id), size = Math.min(5.2, 300 / total + 2.2);
+    let i = 0;
+    for (const [count, colour] of groups) for (let k = 0; k < count; k++, i++) {
+      const [a, R] = pts[i], c = document.createElementNS(NS, "circle");
+      c.setAttribute("cx", 200 - R * Math.cos(a)); c.setAttribute("cy", 200 - R * Math.sin(a));
+      c.setAttribute("r", size); c.setAttribute("fill", colour); svg.appendChild(c);
+    }
+  }
+  seats("house", 10, [[216, "var(--dem)"], [1, "var(--ind)"], [220, "var(--rep)"]]);
+  seats("senate", 5, [[46, "var(--dem)"], [2, "var(--ind)"], [52, "var(--rep)"]]);
+</script>
+</body>
+</html>

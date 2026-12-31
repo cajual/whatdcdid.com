@@ -11,8 +11,8 @@
 - [Plan: members and bills data](../superpowers/plans/2026-12-30-members-and-bills-data.md): the next plan to build, with what was checked against the Congress.gov API before writing it.
 - [Writing guide](../writing-guide.md): how prose in this repository and on the site is written, and the machine-writing habits to avoid.
 - [Log](log.md): append-only record of changes to this wiki.
-- [Decisions: visual design](decisions-design.md): the mockup round, the direction Ryan chose, and what he asked for with it.
-- [Page frame and design tokens](page-frame.md): how the themes switch, why the party colours and fonts are what they are, what a new page passes to the layout, and how the 404 page works.
+- [Decisions: visual design](decisions-design.md): the mockup rounds, the directions Ryan chose, and what he asked for with them.
+- [Page frame and design tokens](page-frame.md): why the first view is light, where the font comes from, how type and width grow with the window, what a new page passes to the layout, and how the pages that are not built yet and the 404 page work.
 - [Words and figures on pages](page-words.md): the functions that produce the site's own text, the wording rules for stages, what the stage tracker marks, and what a member's seat says.
 - [The home page](home-page.md): what the four figures count and why they have the labels they have, and where the latest actions come from.
 - [The methodology page](methodology-page.md): what it may say, what has to change together with it, and which pages link to it.

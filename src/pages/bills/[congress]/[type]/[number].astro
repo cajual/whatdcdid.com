@@ -53,6 +53,12 @@ const cosponsors = bill.cosponsors.filter(
   ({ withdrawnDate }) => withdrawnDate === null,
 );
 const withdrawn = bill.cosponsors.length - cosponsors.length;
+const hasAccount = Boolean(
+  sentence ||
+    bill.latestActionDate ||
+    (summaryText && summaryText.kind !== "empty"),
+);
+const hasPeople = Boolean(bill.sponsor) || loaded;
 const parties = Map.groupBy(cosponsors, ({ party }) => party?.name ?? null);
 const partyCounts = [...parties].map(([party, { length }]) => ({
   party,
@@ -65,177 +71,187 @@ const partyCounts = [...parties].map(([party, { length }]) => ({
   lastUpdated={updated}
   sources={["Congress.gov"]}
 >
-  <div class="bill">
-    <h1>{label}</h1>
-    <p class="status">
-      <span>{congressName}</span>{" "}
-      {displayStage === "none" ? <a class="stage" href="/methodology#no-stage">{stage}</a> : <span class="stage">{stage}</span>}{" "}
-      {asOf && <span>{asOf}</span>}
-    </p>
-    {bill.pending && <PendingNote loaded={loaded} />}
-    <p class="title">
-      <span class="note">Title on Congress.gov:</span>{" "}
-      <cite>{bill.title}</cite>
-    </p>
-    {steps.length > 0 && <StageTracker bill={label} steps={steps} stageLabel={stage} asOf={asOf} />}
+  <h1>{label}</h1>
+  <p class="status">
+    <span>{congressName}</span>{" "}
+    {displayStage === "none" ? <a class="stage chip" href="/methodology#no-stage">{stage}</a> : <span class="stage chip">{stage}</span>}{" "}
+    {asOf && <span>{asOf}</span>}
+  </p>
+  {bill.pending && <PendingNote loaded={loaded} />}
+  <p class="title">
+    <span class="note">Title on Congress.gov:</span>{" "}
+    <cite>{bill.title}</cite>
+  </p>
+  {steps.length > 0 && <StageTracker bill={label} steps={steps} stageLabel={stage} asOf={asOf} />}
 
+  <div class:list={["record", { "with-people": hasPeople }]}>
     {
-      (sentence || bill.latestActionDate) && (
-        <section>
-          <h2>What happened</h2>
-          <div>
-            {sentence && asOfLine && <p class="note">{asOfLine}</p>}
-            {sentence && <p class="sentence">{sentence}</p>}
-            {bill.latestActionDate && (
-              <>
-                <p class="note">Latest action, as recorded by Congress.gov</p>
-                <p>
-                  <time datetime={bill.latestActionDate}>{formatDate(bill.latestActionDate)}</time>
-                  <br />
-                  <ActionText text={bill.latestActionText} />
-                </p>
-              </>
-            )}
-          </div>
-        </section>
-      )
-    }
-
-    {
-      summary && summaryText && summaryText.kind !== "empty" && (
-        <section>
-          <h2>What it does</h2>
-          <div>
-            <p class="note">
-              Summary by the Congressional Research Service{asOf && `, ${asOf}`}
-              <br />
-              Version summarized: {summary.actionDesc}, {formatDate(summary.actionDate)}
-            </p>
-            {summaryText.kind === "unshowable" ? (
-              <p>
-                <a href={sourceUrl}>Congress.gov</a> has a summary of {label} in a form that this site does not show.
-              </p>
-            ) : (
-              <>
-                <div class="summary-text" set:html={summaryText.lead} />
-                {summaryText.rest && (
-                  <details>
-                    <summary>Read the rest of the summary</summary>
-                    <div class="summary-text" set:html={summaryText.rest} />
-                  </details>
+      hasAccount && (
+        <div>
+        {
+          (sentence || bill.latestActionDate) && (
+            <section>
+              <h2>What happened</h2>
+              <div>
+                {sentence && asOfLine && <p class="note">{asOfLine}</p>}
+                {sentence && <p class="sentence">{sentence}</p>}
+                {bill.latestActionDate && (
+                  <>
+                    <p class="note">Latest action, as recorded by Congress.gov</p>
+                    <p>
+                      <time datetime={bill.latestActionDate}>{formatDate(bill.latestActionDate)}</time>
+                      <br />
+                      <ActionText text={bill.latestActionText} />
+                    </p>
+                  </>
                 )}
-              </>
-            )}
-          </div>
-        </section>
+              </div>
+            </section>
+          )
+        }
+
+        {
+          summary && summaryText && summaryText.kind !== "empty" && (
+            <section>
+              <h2>What it does</h2>
+              <div>
+                <p class="note">
+                  Summary by the Congressional Research Service{asOf && `, ${asOf}`}
+                  <br />
+                  Version summarized: {summary.actionDesc}, {formatDate(summary.actionDate)}
+                </p>
+                {summaryText.kind === "unshowable" ? (
+                  <p>
+                    <a href={sourceUrl}>Congress.gov</a> has a summary of {label} in a form that this site does not show.
+                  </p>
+                ) : (
+                  <>
+                    <div class="summary-text" set:html={summaryText.lead} />
+                    {summaryText.rest && (
+                      <details>
+                        <summary>Read the rest of the summary</summary>
+                        <div class="summary-text" set:html={summaryText.rest} />
+                      </details>
+                    )}
+                  </>
+                )}
+              </div>
+            </section>
+          )
+        }
+        </div>
       )
     }
 
     {
-      bill.sponsor && (
-        <section>
-          <h2>Sponsor</h2>
-          <div>
-            <MemberDetailNote how="named" members={[bill.sponsor]} />
-            <p>
-              <MemberName member={bill.sponsor} link />
-            </p>
-          </div>
-        </section>
+      hasPeople && (
+        <div class="people">
+        {
+          bill.sponsor && (
+            <section>
+              <h2>Sponsor</h2>
+              <div>
+                <MemberDetailNote how="named" members={[bill.sponsor]} />
+                <p>
+                  <MemberName member={bill.sponsor} link />
+                </p>
+              </div>
+            </section>
+          )
+        }
+
+        {
+          loaded && (
+            <section>
+              <h2>Cosponsors</h2>
+              {bill.cosponsors.length === 0 ? (
+                <p>
+                  {asOf
+                    ? `Congress.gov listed no cosponsors for ${label} ${asOf}.`
+                    : `Congress.gov lists no cosponsors for ${label}.`}
+                </p>
+              ) : (
+                <div>
+                  {asOfLine && <p class="note">{asOfLine}</p>}
+                  <MemberDetailNote how="named" members={bill.cosponsors} />
+                  <p class="count">
+                    {cosponsors.length} {cosponsors.length === 1 ? "cosponsor" : "cosponsors"}
+                  </p>
+                  {cosponsors.length > 0 && <div class="card"><PartySplit counts={partyCounts} /></div>}
+                  <MemberDetailNote how="counted" members={cosponsors} unlessSameAs={bill.cosponsors} />
+                  {withdrawn > 0 && (
+                    <p class="note">
+                      {withdrawn === 1
+                        ? "1 member withdrew and is not counted."
+                        : `${withdrawn} members withdrew and are not counted.`}
+                    </p>
+                  )}
+                  <p class="note"><a href="/methodology#cosponsors">How cosponsors are counted</a></p>
+                  <details>
+                    <summary>
+                      Names of cosponsors{withdrawn > 0 && `, including ${withdrawn} who withdrew`}
+                    </summary>
+                    <ul class="plain" role="list">
+                      {bill.cosponsors.map((cosponsor) => (
+                        <li>
+                          <MemberName member={cosponsor} link />
+                          {cosponsor.withdrawnDate && (
+                            <strong class="withdrew">
+                              Withdrew {formatDate(cosponsor.withdrawnDate)}
+                            </strong>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                </div>
+              )}
+            </section>
+          )
+        }
+        </div>
       )
     }
 
-    {
-      loaded && (
-        <section>
-          <h2>Cosponsors</h2>
-          {bill.cosponsors.length === 0 ? (
-            <p>
-              {asOf
-                ? `Congress.gov listed no cosponsors for ${label} ${asOf}.`
-                : `Congress.gov lists no cosponsors for ${label}.`}
-            </p>
-          ) : (
+    <div>
+      {
+        bill.actions.length > 0 && (
+          <section>
+            <h2>History</h2>
             <div>
               {asOfLine && <p class="note">{asOfLine}</p>}
-              <MemberDetailNote how="named" members={bill.cosponsors} />
-              <p class="count">
-                {cosponsors.length} {cosponsors.length === 1 ? "cosponsor" : "cosponsors"}
+              <p class="note">
+                Congress.gov often lists the same event more than once, and every entry is shown as recorded.
               </p>
-              <PartySplit counts={partyCounts} />
-              <MemberDetailNote how="counted" members={cosponsors} unlessSameAs={bill.cosponsors} />
-              {withdrawn > 0 && (
-                <p class="note">
-                  {withdrawn === 1
-                    ? "1 member withdrew and is not counted."
-                    : `${withdrawn} members withdrew and are not counted.`}
-                </p>
-              )}
-              <p class="note"><a href="/methodology#cosponsors">How cosponsors are counted</a></p>
-              <details>
-                <summary>
-                  Names of cosponsors{withdrawn > 0 && `, including ${withdrawn} who withdrew`}
-                </summary>
-                <ul class="plain" role="list">
-                  {bill.cosponsors.map((cosponsor) => (
-                    <li>
-                      <MemberName member={cosponsor} link />
-                      {cosponsor.withdrawnDate && (
-                        <strong class="withdrew">
-                          Withdrew {formatDate(cosponsor.withdrawnDate)}
-                        </strong>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </details>
+              <ol class="plain history" role="list">
+                {bill.actions.map(({ actionDate, text, sourceSystemName }) => (
+                  <li>
+                    <time datetime={actionDate}>{formatDate(actionDate)}</time>
+                    <div>
+                      <ActionText text={text} />
+                      {sourceSystemName && <p class="note">Recorded by: {sourceSystemName}</p>}
+                    </div>
+                  </li>
+                ))}
+              </ol>
             </div>
-          )}
-        </section>
-      )
-    }
+          </section>
+        )
+      }
 
-    {
-      bill.actions.length > 0 && (
-        <section>
-          <h2>History</h2>
-          <div>
-            {asOfLine && <p class="note">{asOfLine}</p>}
-            <p class="note">
-              Congress.gov often lists the same event more than once, and every entry is shown as recorded.
-            </p>
-            <ol class="plain history" role="list">
-              {bill.actions.map(({ actionDate, text, sourceSystemName }) => (
-                <li>
-                  <time datetime={actionDate}>{formatDate(actionDate)}</time>
-                  <div>
-                    <ActionText text={text} />
-                    {sourceSystemName && <p class="note">Recorded by: {sourceSystemName}</p>}
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </section>
-      )
-    }
-
-    <Sources
-      items={[
-        {
-          label: `${label} on Congress.gov`,
-          href: sourceUrl,
-        },
-      ]}
-    />
+      <Sources
+        items={[
+          {
+            label: `${label} on Congress.gov`,
+            href: sourceUrl,
+          },
+        ]}
+      />
+    </div>
   </div>
 </Base>
 
 <style>
-  .bill {
-    padding-block: var(--space-4) var(--space-5);
-  }
-
   h1 {
     margin-bottom: var(--space-2);
   }
@@ -245,50 +261,49 @@ const partyCounts = [...parties].map(([party, { length }]) => ({
     flex-wrap: wrap;
     gap: var(--space-2) var(--space-3);
     align-items: center;
-    font: var(--text-sm) / 1.5 var(--font-sans);
-  }
-
-  .stage {
-    padding: var(--space-1) var(--space-2);
-    border: 1px solid var(--fg);
-    font-weight: 600;
+    font-size: var(--text-sm);
   }
 
   .note,
   time {
     color: var(--muted);
-    font: var(--text-sm) / 1.5 var(--font-sans);
+    font-size: var(--text-sm);
   }
 
   .note {
     margin-bottom: var(--space-2);
   }
 
-  .title {
-    font-size: var(--text-lg);
+  .title cite {
+    display: block;
+    font: 700 1.45rem / 1.2 var(--head);
   }
 
   .sentence,
   .count {
-    font-size: var(--text-xl);
-    font-weight: 700;
-    line-height: 1.2;
+    font: 700 var(--text-xl) / 1.1 var(--head);
+  }
+
+  .card {
+    margin-bottom: var(--space-3);
+  }
+
+  /* On a wide screen the people stand beside what happened and the history. */
+  .record {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5) 2rem;
+    align-items: start;
+  }
+
+  /* Without a tracker between them. */
+  .title + .record {
+    margin-top: var(--space-5);
   }
 
   /* `Sources` draws its own section, hence the selector that reaches into it. */
-  .bill > :global(section) {
-    margin-top: var(--space-4);
-    padding-top: var(--space-3);
-    border-top: 1px solid var(--rule);
-  }
-
-  .bill > :global(section > h2) {
+  .record > div > :global(section:first-child) {
     margin-top: 0;
-  }
-
-  .bill > :global(section > :last-child),
-  .bill > :global(section > div > :last-child) {
-    margin-bottom: 0;
   }
 
   .summary-text:last-child > :global(:last-child) {
@@ -302,7 +317,8 @@ const partyCounts = [...parties].map(([party, { length }]) => ({
 
   summary {
     padding-block: var(--space-2);
-    font: 600 var(--text-sm) / 1.75 var(--font-sans);
+    font-size: var(--text-sm);
+    font-weight: 600;
     cursor: pointer;
   }
 
@@ -317,7 +333,7 @@ const partyCounts = [...parties].map(([party, { length }]) => ({
   }
 
   .withdrew {
-    font: 600 var(--text-sm) / 1.5 var(--font-sans);
+    font-size: var(--text-sm);
   }
 
   .history .note {
@@ -325,20 +341,26 @@ const partyCounts = [...parties].map(([party, { length }]) => ({
   }
 
   @media (min-width: 48rem) {
-    .bill > :global(section) {
-      display: grid;
-      grid-template-columns: 9rem minmax(0, 1fr);
-      gap: var(--space-4);
-    }
-
-    .bill > :global(section > h2) {
-      margin: 0.2rem 0 0;
-    }
-
     .history li {
       display: grid;
       grid-template-columns: 10rem minmax(0, 1fr);
       gap: var(--space-3);
+    }
+  }
+
+  @media (min-width: 62rem) {
+    .with-people {
+      grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+      grid-template-rows: auto 1fr;
+    }
+
+    .with-people > * {
+      grid-column: 1;
+    }
+
+    .with-people > .people {
+      grid-row: 1 / span 2;
+      grid-column: 2;
     }
   }
 </style>

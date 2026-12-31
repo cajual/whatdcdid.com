@@ -1,0 +1,36 @@
+import type { Page } from "@playwright/test";
+import { THEME_STORAGE_KEY, type Theme } from "../src/lib/theme";
+
+/**
+ * Every kind of page: H.R. 1 has a summary, H.R. 139 has cosponsors too, H.Res. 9005 has a
+ * note about members' details, and the members list draws the most party bars.
+ */
+export const pagePaths = [
+  "/",
+  "/bills",
+  "/bills/119/hr/1",
+  "/bills/119/hr/139",
+  "/bills/119/hres/9005",
+  "/members",
+  "/members/A000375",
+  "/president",
+  "/courts",
+  "/agencies",
+  "/methodology",
+];
+
+/** Opens the pages that follow as a reader who has chosen this theme before. */
+export async function storeThemeChoice(page: Page, theme: Theme) {
+  await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [
+    THEME_STORAGE_KEY,
+    theme,
+  ] as const);
+}
+
+/** How far the page can be scrolled sideways, in pixels. */
+export function sidewaysScroll(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const { scrollWidth, clientWidth } = document.documentElement;
+    return scrollWidth - clientWidth;
+  });
+}

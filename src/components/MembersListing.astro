@@ -67,7 +67,7 @@ const listUpdates = memberUpdatesSentence(
       ))}
     </>
   ) : (
-    <>
+    <div class="beside">
       <section>
         <h2>Members by party</h2>
         {membersLeftOutSentences("figures", congress, loading).map((sentence) => (
@@ -75,7 +75,7 @@ const listUpdates = memberUpdatesSentence(
         ))}
         <div class="chambers">
           {figures.map(({ name, total, count, parties, notes, empty }) => (
-            <div class="chamber">
+            <div class="chamber card">
               <h3>{name}</h3>
               {total === 0 ? (
                 <p class="note">{empty}</p>
@@ -94,7 +94,7 @@ const listUpdates = memberUpdatesSentence(
         {figures.some(({ total }) => total > 0) && (
           <p class="note under">
             Each bar shows a party's share of the members counted in its chamber.{" "}
-            {(chamber || state) && "The filters below change the list and not these figures."}
+            {(chamber || state) && "The filters change the list and not these figures."}
           </p>
         )}
         {figuresUpdates && <p class="note">{figuresUpdates}</p>}
@@ -102,7 +102,7 @@ const listUpdates = memberUpdatesSentence(
 
       <section id="list">
         <h2>Members</h2>
-        <form action="/members#list" method="get">
+        <form class="card" action="/members#list" method="get">
           <input type="hidden" name="congress" value={congress} />
           <label>
             Chamber
@@ -127,7 +127,7 @@ const listUpdates = memberUpdatesSentence(
             </select>
           </label>
           <button type="submit">Apply filters</button>
-          {(chamber || state) && <a href={`${membersPath({ congress })}#list`}>Clear filters</a>}
+          {(chamber || state) && <a href={`${membersPath({ congress })}#list`} class="button">Clear filters</a>}
         </form>
 
         {members.length === 0 ? (
@@ -158,14 +158,14 @@ const listUpdates = memberUpdatesSentence(
           </>
         )}
       </section>
-    </>
+    </div>
   )
 }
 
 <style>
   .chambers {
     display: grid;
-    gap: var(--space-4) var(--space-5);
+    gap: var(--space-3);
   }
 
   h3 {
@@ -173,15 +173,13 @@ const listUpdates = memberUpdatesSentence(
   }
 
   .count {
-    font-size: var(--text-xl);
-    font-weight: 700;
-    line-height: 1.2;
+    font: 700 1.2rem / 1.2 var(--head);
   }
 
   .note {
     margin-bottom: var(--space-2);
     color: var(--muted);
-    font: var(--text-sm) / 1.5 var(--font-sans);
+    font: var(--text-sm) / 1.5 var(--sans);
   }
 
   .note + .chambers,
@@ -193,42 +191,17 @@ const listUpdates = memberUpdatesSentence(
     display: grid;
     gap: var(--space-3);
     margin-bottom: var(--space-4);
-    font: var(--text-sm) / 1.5 var(--font-sans);
-  }
-
-  label {
-    display: grid;
-    gap: var(--space-1);
-    min-width: 0;
-    font-weight: 600;
-  }
-
-  select {
-    width: 100%;
-    min-height: 2.75rem;
-    padding: var(--space-2);
-    border: 1px solid var(--muted);
-    border-radius: 0;
-    background: var(--bg);
-    color: inherit;
-    font: inherit;
-    font-weight: 400;
-  }
-
-  button {
-    border-color: var(--fg);
-    font-weight: 600;
   }
 
   .total {
     margin-bottom: var(--space-1);
-    font-size: var(--text-lg);
-    font-weight: 700;
+    font: 700 1.45rem / 1.2 var(--head);
   }
 
   ul {
     display: grid;
-    column-gap: var(--space-4);
+    grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+    column-gap: 2rem;
     padding: 0;
     list-style: none;
   }
@@ -240,26 +213,17 @@ const listUpdates = memberUpdatesSentence(
   }
 
   strong {
-    font: 600 var(--text-sm) / 1.5 var(--font-sans);
+    font: 600 var(--text-sm) / 1.5 var(--sans);
   }
 
   @media (min-width: 48rem) {
-    .chambers {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
     form {
-      grid-template-columns: minmax(0, 20rem) minmax(0, 20rem) auto auto;
+      grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
       align-items: end;
-      justify-content: start;
     }
 
-    form a {
-      padding-block: var(--space-2);
-    }
-
-    ul {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+    form:has(a) {
+      grid-template-columns: repeat(2, minmax(0, 1fr)) auto auto;
     }
   }
 </style>

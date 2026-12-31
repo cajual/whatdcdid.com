@@ -70,7 +70,7 @@ const { bills, label, showCongress = false, hrefOf } = Astro.props;
 <style>
   .note {
     color: var(--muted);
-    font: var(--text-sm) / 1.5 var(--font-sans);
+    font: var(--text-sm) / 1.5 var(--sans);
   }
 
   ul {
@@ -86,13 +86,13 @@ const { bills, label, showCongress = false, hrefOf } = Astro.props;
   }
 
   .bill a {
-    font-weight: 700;
+    font: 700 1.2rem / 1.25 var(--head);
   }
 
   .congress {
     display: block;
     color: var(--muted);
-    font: var(--text-sm) / 1.5 var(--font-sans);
+    font: var(--text-sm) / 1.5 var(--sans);
   }
 
   cite {
@@ -103,11 +103,13 @@ const { bills, label, showCongress = false, hrefOf } = Astro.props;
   .status {
     display: grid;
     align-content: start;
-    font: var(--text-sm) / 1.5 var(--font-sans);
+    font: var(--text-sm) / 1.5 var(--sans);
   }
 
   .stage {
-    font-weight: 600;
+    font: 700 0.9rem / 1.5 var(--head);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
   }
 
   .date {
@@ -116,7 +118,7 @@ const { bills, label, showCongress = false, hrefOf } = Astro.props;
 
   @media (min-width: 48rem) {
     li {
-      grid-template-columns: 9rem minmax(0, 1fr) 16rem;
+      grid-template-columns: 8rem minmax(0, 1fr) 15rem;
     }
   }
 </style>

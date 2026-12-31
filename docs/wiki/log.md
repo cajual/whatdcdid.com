@@ -295,3 +295,19 @@ Text blocks no longer set their own narrower widths, so paragraphs, lists, and r
 ## [2026-12-31] update | The policy allows Cloudflare Web Analytics
 
 The page on security headers says which two hosts the policy now allows and why.
+
+## [2026-12-31] update | The look of mockup G
+
+The page on the frame now describes the light first view, the font and its licence, type and width that grow with the window, and the pages that are not built yet. The page on design decisions records why the first look was replaced. Conventions says why Biome leaves out the mockups.
+
+## [2026-12-31] fix | What the review of the new frame found
+
+The page on the frame now says that type follows the text size set in the browser, that a page without data has no footer, where the brand colour may be used for text, and in which order the header is focused on a narrow screen.
+
+## [2026-12-31] fix | The current link in forced colours, and one-paragraph sections
+
+The page on the frame says why only the current navigation link has a line, and that a methodology section with one block keeps the full width.
+
+## [2026-12-31] fix | The fonts are named by their contents
+
+The page on the frame says why the font files moved from `public/` to `src/assets/`.

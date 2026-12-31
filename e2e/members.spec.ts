@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { storeThemeChoice } from "./pages";
 
 // The seed has 14 members with a term in the 119th Congress: 11 Representatives who serve
 // now, one who left (Test Former), Kevin Hern, who moved to the Senate, and Test Senator. A
@@ -164,7 +165,7 @@ test("with a filter in force, the figures say that it does not change them", asy
 }) => {
   await page.goto("/members?state=WY");
   await expect(section(page, "Members by party")).toContainText(
-    "The filters below change the list and not these figures.",
+    "The filters change the list and not these figures.",
   );
   await expect(chamberSplit(page, "House").locator(".count")).toHaveText(
     "11 members loaded so far",
@@ -437,7 +438,7 @@ for (const theme of ["light", "dark"] as const) {
   test(`the members' pages are well formed at 320 pixels in the ${theme} theme`, async ({
     page,
   }) => {
-    await page.emulateMedia({ colorScheme: theme });
+    await storeThemeChoice(page, theme);
     await page.setViewportSize({ width: 320, height: 800 });
     for (const path of [
       "/members",

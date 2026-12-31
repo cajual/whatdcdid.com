@@ -1,21 +1,10 @@
 import { createHash } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { securityHeaders } from "../src/lib/security-headers";
+import { pagePaths, storeThemeChoice } from "./pages";
 
-// Every kind of page: H.R. 1 has a summary, H.R. 139 has cosponsors too, H.Res. 9005 has a
-// note about members' details, and the members list draws the most party bars.
-const paths = [
-  "/",
-  "/bills",
-  "/bills/119/hr/1",
-  "/bills/119/hr/139",
-  "/bills/119/hres/9005",
-  "/members",
-  "/members/A000375",
-  "/methodology",
-  "/nowhere",
-  "/bills/119/hr/0",
-];
+// The last two are answered with a 404.
+const paths = [...pagePaths, "/nowhere", "/bills/119/hr/0"];
 
 for (const theme of ["light", "dark"] as const) {
   test(`no page breaks its own policy in the ${theme} theme`, async ({
@@ -24,11 +13,12 @@ for (const theme of ["light", "dark"] as const) {
     const messages: string[] = [];
     page.on("console", (message) => messages.push(message.text()));
     page.on("pageerror", (error) => messages.push(error.message));
-    await page.emulateMedia({ colorScheme: theme });
+    await storeThemeChoice(page, theme);
     for (const path of paths) {
       await page.goto(path);
-      // Both scripts ran: the inline one, and the one that shows the button.
-      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      // The inline script ran in the dark run. In the light one it has nothing to set, so that
+      // it was allowed shows only in the console. The button shows that the other script ran.
+      await expect(page.locator("html")).toHaveCSS("color-scheme", theme);
       await expect(
         page.getByRole("button", { name: /^Switch to / }),
       ).toBeVisible();
@@ -82,15 +72,6 @@ test("the browser refuses a script and a style that the policy does not allow", 
   await expect(page).toHaveTitle("What DC Did");
   await expect(page.locator("body")).toBeVisible();
   expect(refused).toHaveLength(2);
-});
-
-test("the inline script sets the theme without the site's other scripts", async ({
-  page,
-}) => {
-  await page.emulateMedia({ colorScheme: "dark" });
-  await page.route(/\/_astro\/.*\.js$/, (route) => route.abort());
-  await page.goto("/");
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 });
 
 test("a HEAD request gets the status and the headers of the page", async ({

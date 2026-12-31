@@ -1,8 +1,9 @@
 ---
+import bold from "../assets/fonts/ArchivoNarrow-Bold.woff2?url";
+import semiBold from "../assets/fonts/ArchivoNarrow-SemiBold.woff2?url";
 import LastUpdated from "../components/LastUpdated.astro";
 import SiteNav from "../components/SiteNav.astro";
 import ThemeToggle from "../components/ThemeToggle.astro";
-import { SITE_NAME } from "../lib/site";
 import { themeBootScript } from "../lib/theme";
 import "../styles/tokens.css";
 import "../styles/base.css";
@@ -25,22 +26,32 @@ const { title, description, lastUpdated, sources } = Astro.props;
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width" />
     <script is:inline set:html={themeBootScript()} />
+    <link rel="preload" href={semiBold} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={bold} as="font" type="font/woff2" crossorigin />
     <title>{title}</title>
     {description && <meta name="description" content={description} />}
   </head>
   <body>
     <a class="skip" href="#main">Skip to main content</a>
     <header>
-      <a class="name" href="/">{SITE_NAME}</a>
-      <SiteNav />
-      <ThemeToggle />
+      <div class="wrap">
+        <a class="name" href="/">What <span>DC</span> Did</a>
+        <SiteNav />
+        <ThemeToggle />
+      </div>
     </header>
-    <main id="main" tabindex="-1">
+    <main id="main" class="wrap" tabindex="-1">
       <slot />
     </main>
-    <footer>
-      {lastUpdated !== undefined && <LastUpdated at={lastUpdated} sources={sources} />}
-    </footer>
+    {
+      lastUpdated !== undefined && (
+        <footer>
+          <div class="wrap">
+            <LastUpdated at={lastUpdated} sources={sources} />
+          </div>
+        </footer>
+      )
+    }
   </body>
 </html>
 
@@ -49,21 +60,23 @@ const { title, description, lastUpdated, sources } = Astro.props;
     display: flex;
     flex-direction: column;
     min-height: 100vh;
-    --gutter: clamp(var(--space-3), 5vw, var(--space-6));
+  }
 
-    /* The width counts the padding, so the gutters are added to keep the column at --page-width. */
-    max-width: calc(var(--page-width) + 2 * var(--gutter));
+  .wrap {
+    width: 100%;
+    max-width: var(--page-width);
     margin-inline: auto;
-    padding: var(--space-4) var(--gutter);
+    padding-inline: var(--gutter);
   }
 
   .skip {
     position: absolute;
+    z-index: 1;
     top: var(--space-2);
     left: var(--space-2);
     padding: var(--space-2) var(--space-3);
-    background: var(--bg);
-    font: var(--text-sm) / 1.5 var(--font-sans);
+    background: var(--surface);
+    font-size: var(--text-sm);
   }
 
   .skip:not(:focus) {
@@ -71,26 +84,56 @@ const { title, description, lastUpdated, sources } = Astro.props;
   }
 
   header {
+    border-bottom: 1px solid var(--rule);
+    background: var(--bar);
+    color: var(--bar-ink);
+  }
+
+  header .wrap {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-2) var(--space-4);
-    min-height: 3.75rem;
-    padding-bottom: var(--space-3);
-    border-bottom: 3px solid var(--fg);
-    font: var(--text-sm) / 1.5 var(--font-sans);
+    gap: var(--space-2) 2rem;
+    padding-block: 0.9rem;
   }
 
   .name {
-    margin-right: auto;
-    font: 700 var(--text-xl) / 1.15 var(--font-serif);
-    letter-spacing: -0.015em;
+    font: 700 1.9rem / 1 var(--head);
+    letter-spacing: 0.01em;
     text-decoration: none;
+    text-transform: uppercase;
+  }
+
+  .name span {
+    color: var(--brand);
+  }
+
+  /* On a narrow screen the button stands beside the name, and the links get the row below. */
+  @media (max-width: 69.99rem) {
+    .name {
+      margin-right: auto;
+    }
+
+    header :global(nav) {
+      order: 1;
+      width: 100%;
+    }
+  }
+
+  /* Leaves room for the button beside the name on the narrowest phones. */
+  @media (max-width: 24rem) {
+    header .wrap {
+      column-gap: 0.75rem;
+    }
+
+    .name {
+      font-size: 1.6rem;
+    }
   }
 
   main {
     flex-grow: 1;
-    padding-block: var(--space-5);
+    padding-block: 2rem var(--space-5);
   }
 
   /* The skip link moves focus here. It is not a control, so it needs no outline. */
@@ -99,7 +142,10 @@ const { title, description, lastUpdated, sources } = Astro.props;
   }
 
   footer {
-    padding-top: var(--space-3);
     border-top: 1px solid var(--rule);
+  }
+
+  footer .wrap {
+    padding-block: 1.25rem;
   }
 </style>

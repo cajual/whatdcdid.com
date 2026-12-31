@@ -1,0 +1,40 @@
+---
+// A part of the site that has no data yet. It says so and what it will hold, and shows nothing
+// that could be taken for a fact.
+
+type Props = {
+  title: string;
+  /** What the part will show, each a few words. */
+  holds: string[];
+  /** 1 when the part is the whole page. */
+  level?: 1 | 2;
+};
+
+const { title, holds, level = 2 } = Astro.props;
+const Heading = level === 1 ? "h1" : "h2";
+---
+
+<div class="card">
+  <Heading>{title}</Heading>
+  <p>This part of the site is not built yet. It will show:</p>
+  <ul role="list">
+    {holds.map((item) => <li>{item}</li>)}
+  </ul>
+</div>
+
+<style>
+  /* Side by side where there is room, so that a wide panel is not empty on one side. */
+  ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+    gap: 0 2rem;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    padding-block: var(--space-3);
+    border-top: 1px solid var(--rule);
+    font: 700 1.2rem / 1.25 var(--head);
+  }
+</style>

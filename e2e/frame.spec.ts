@@ -1,0 +1,311 @@
+import { expect, test } from "@playwright/test";
+import { pagePaths, sidewaysScroll, storeThemeChoice } from "./pages";
+
+test("on a system set to dark, a first visit gets the light theme, with and without scripts", async ({
+  browser,
+}) => {
+  for (const javaScriptEnabled of [true, false]) {
+    const context = await browser.newContext({
+      javaScriptEnabled,
+      colorScheme: "dark",
+    });
+    const page = await context.newPage();
+    for (const path of pagePaths) {
+      await page.goto(path);
+      await expect(page.locator("body"), path).toHaveCSS(
+        "background-color",
+        "rgb(245, 244, 239)",
+      );
+      await expect(page.locator("html"), path).toHaveCSS(
+        "color-scheme",
+        "light",
+      );
+    }
+    await context.close();
+  }
+});
+
+test("a stored dark theme is there before the page is painted", async ({
+  page,
+}) => {
+  await storeThemeChoice(page, "dark");
+  // Notes the theme when the body starts, which is before anything can be painted.
+  await page.addInitScript(() => {
+    new MutationObserver((_, observer) => {
+      if (!document.body) return;
+      observer.disconnect();
+      Object.assign(window, {
+        themeAtBody: document.documentElement.dataset.theme,
+      });
+    }).observe(document, { childList: true, subtree: true });
+  });
+  // The site's other scripts must have no part in it.
+  await page.route(/\/_astro\/.*\.js$/, (route) => route.abort());
+  await page.goto("/");
+  expect(
+    await page.evaluate(() => (window as { themeAtBody?: string }).themeAtBody),
+  ).toBe("dark");
+  await expect(page.locator("body")).toHaveCSS(
+    "background-color",
+    "rgb(20, 21, 23)",
+  );
+});
+
+for (const { path, title, holds } of [
+  {
+    path: "/president",
+    title: "President",
+    holds: [
+      "Executive orders",
+      "Bills signed and vetoed",
+      "Travel",
+      "Meetings with foreign leaders",
+    ],
+  },
+  {
+    path: "/courts",
+    title: "Courts",
+    holds: [
+      "Cases the Supreme Court agreed to hear",
+      "Decisions, and how each justice voted",
+      "Later, lower courts",
+    ],
+  },
+  {
+    path: "/agencies",
+    title: "Agencies",
+    holds: [
+      "Each agency's head and deputy, and whether each post is confirmed, acting, or vacant",
+      "What each agency does",
+    ],
+  },
+]) {
+  test(`${path} says that it is not built yet and what it will show`, async ({
+    page,
+  }) => {
+    const response = await page.goto(path);
+    expect(response?.status()).toBe(200);
+    await expect(page).toHaveTitle(`${title} | What DC Did`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+    const main = page.getByRole("main");
+    await expect(main).toContainText(
+      "This part of the site is not built yet. It will show:",
+    );
+    await expect(main.getByRole("listitem")).toHaveText(holds);
+    await expect(
+      page.getByRole("navigation").getByRole("link", { name: title }),
+    ).toHaveAttribute("aria-current", "page");
+    // It shows no data, so it says nothing about when the data was updated.
+    await expect(page.getByRole("contentinfo")).toHaveCount(0);
+  });
+}
+
+for (const width of [320, 1280, 2560]) {
+  test(`no page scrolls sideways at ${width} pixels`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    for (const path of pagePaths) {
+      await page.goto(path);
+      expect(await sidewaysScroll(page), path).toBe(0);
+    }
+  });
+}
+
+test("type and page grow with the window", async ({ page }) => {
+  for (const [width, size, column] of [
+    [390, 16, 390],
+    [2560, 23, 2300],
+  ] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    await expect(page.locator("html")).toHaveCSS("font-size", `${size}px`);
+    const box = await page.getByRole("main").boundingBox();
+    expect(Math.round(box?.width ?? 0)).toBe(column);
+  }
+});
+
+test("type also grows with the text size set in the browser", async ({
+  page,
+}) => {
+  const browser = await page.context().newCDPSession(page);
+  await browser.send("Page.setFontSizes", { fontSizes: { standard: 24 } });
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveCSS("font-size", "24px");
+});
+
+for (const theme of ["light", "dark"] as const) {
+  test(`at 320 pixels the button stands beside the name in the ${theme} theme`, async ({
+    page,
+  }) => {
+    await storeThemeChoice(page, theme);
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto("/");
+    const name = await page.locator("header .name").boundingBox();
+    const button = await page
+      .getByRole("button", { name: /^Switch to / })
+      .boundingBox();
+    if (!name || !button) throw new Error("The name or the button is missing");
+    expect(button.x).toBeGreaterThan(name.x + name.width);
+    expect(button.y).toBeLessThan(name.y + name.height);
+    expect(name.y).toBeLessThan(button.y + button.height);
+  });
+}
+
+test("without scripts there is no theme button", async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto("/");
+  await expect(page.locator("#theme-toggle")).toBeHidden();
+  await context.close();
+});
+
+test("a link styled as a button lines up with a button", async ({ page }) => {
+  await page.goto("/bills?stage=in-committee");
+  /** The top and bottom of the element and of its text. */
+  const edges = (name: string, role: "button" | "link") =>
+    page.getByRole(role, { name }).evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return [element, range].flatMap((part) => {
+        const { top, bottom } = part.getBoundingClientRect();
+        return [Math.round(top), Math.round(bottom)];
+      });
+    });
+  expect(await edges("Clear filters", "link")).toEqual(
+    await edges("Apply filters", "button"),
+  );
+});
+
+test("links in figures and charts are underlined without a hover", async ({
+  page,
+}) => {
+  for (const [path, labels] of [
+    ["/", ".figures .label"],
+    ["/bills", ".card a .label"],
+  ] as const) {
+    await page.goto(path);
+    await expect(page.locator(labels).first()).toHaveCSS(
+      "text-decoration-line",
+      "underline",
+    );
+  }
+});
+
+test("no paragraph or list item on the methodology page is split between columns", async ({
+  page,
+}) => {
+  for (const width of [1280, 2560]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/methodology");
+    const split = await page
+      .locator("section > div")
+      .locator("p, ul, li")
+      .evaluateAll((all) =>
+        all
+          .filter((element) => element.getClientRects().length > 1)
+          .map((element) => element.textContent?.trim().slice(0, 60)),
+      );
+    expect(split).toEqual([]);
+  }
+});
+
+test("the header, the content, and the footer share their left and right edges", async ({
+  page,
+}) => {
+  for (const width of [390, 1280, 2560]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    const edges = await page
+      .locator("header > *, main, footer > *")
+      .evaluateAll((all) =>
+        all.map((element) => {
+          const { left, right } = element.getBoundingClientRect();
+          const { paddingLeft, paddingRight } = getComputedStyle(element);
+          return [
+            left + Number.parseFloat(paddingLeft),
+            right - Number.parseFloat(paddingRight),
+          ];
+        }),
+      );
+    expect(edges).toHaveLength(3);
+    expect(edges[1]).toEqual(edges[0]);
+    expect(edges[2]).toEqual(edges[0]);
+  }
+});
+
+test("the heading font comes from the site itself, and nothing from elsewhere", async ({
+  page,
+  baseURL,
+}) => {
+  const requests: string[] = [];
+  const caching: (string | undefined)[] = [];
+  page.on("request", (request) => requests.push(request.url()));
+  page.on("response", (response) => {
+    if (response.url().endsWith(".woff2"))
+      caching.push(response.headers()["cache-control"]);
+  });
+  await page.goto("/");
+  const loaded = await page.evaluate(async () => {
+    await document.fonts.ready;
+    return [...document.fonts]
+      .filter(({ status }) => status === "loaded")
+      .map(({ family, weight }) => `${family.replaceAll('"', "")} ${weight}`);
+  });
+  expect(loaded.toSorted()).toEqual([
+    "Archivo Narrow 600",
+    "Archivo Narrow 700",
+  ]);
+  const fonts = requests.filter((url) => url.endsWith(".woff2"));
+  // Once each: a preload that did not match its use would fetch the file twice.
+  expect(fonts.toSorted()).toEqual([
+    expect.stringMatching(/\/_astro\/ArchivoNarrow-Bold\.[\w-]+\.woff2$/),
+    expect.stringMatching(/\/_astro\/ArchivoNarrow-SemiBold\.[\w-]+\.woff2$/),
+  ]);
+  // Named by their contents, so a browser keeps them and headings do not flash on each page.
+  expect(caching).toEqual([
+    "public, max-age=31536000, immutable",
+    "public, max-age=31536000, immutable",
+  ]);
+  expect(requests.filter((url) => !url.startsWith(`${baseURL}/`))).toEqual([]);
+  await expect(page.locator("h1")).toHaveCSS(
+    "font-family",
+    '"Archivo Narrow", "Arial Narrow", system-ui, sans-serif',
+  );
+});
+
+test("a methodology section with one paragraph fills the width of its heading", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/methodology");
+  for (const [section, paragraph] of [
+    ["#errors", "p"],
+    ["#counts", "dl + p"],
+  ]) {
+    const heading = await page.locator(`${section} h2`).boundingBox();
+    const box = await page.locator(`${section} ${paragraph}`).boundingBox();
+    expect(box?.width, section).toBe(heading?.width);
+  }
+});
+
+test("in forced colours only the current navigation link has a line under it", async ({
+  page,
+}) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await page.goto("/members");
+  const lines = await page
+    .getByRole("navigation")
+    .getByRole("link")
+    .evaluateAll((links) =>
+      links.map((link) => [
+        link.textContent?.trim(),
+        getComputedStyle(link).borderBottomWidth,
+        link.getBoundingClientRect().height,
+      ]),
+    );
+  expect(
+    lines.filter(([, width]) => width !== "0px").map(([label]) => label),
+  ).toEqual(["Members"]);
+  // The line replaces padding of the same height, so the current link is no taller.
+  expect(new Set(lines.map(([, , height]) => height)).size).toBe(1);
+});

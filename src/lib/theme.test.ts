@@ -19,16 +19,13 @@ function fakeStorage(entries: Record<string, string> = {}) {
 }
 
 test.each([
-  ["light", false, "light"],
-  ["light", true, "light"],
-  ["dark", false, "dark"],
-  ["dark", true, "dark"],
-  [null, true, "dark"],
-  [null, false, "light"],
-  ["purple", true, "dark"],
-  ["", false, "light"],
-])("stored %s with system dark %s gives %s", (stored, systemDark, expected) => {
-  expect(resolveTheme(stored, systemDark)).toBe(expected);
+  ["light", "light"],
+  ["dark", "dark"],
+  [null, "light"],
+  ["purple", "light"],
+  ["", "light"],
+])("stored %s gives %s", (stored, expected) => {
+  expect(resolveTheme(stored)).toBe(expected);
 });
 
 test("a storage that throws reads as nothing stored and does not stop a write", () => {
@@ -68,30 +65,26 @@ const blockedStorage = {
 };
 
 test.each([
-  ["stored light", fakeStorage({ theme: "light" }), true, "light"],
-  ["stored dark", fakeStorage({ theme: "dark" }), false, "dark"],
-  ["stored junk", fakeStorage({ theme: "purple" }), true, "dark"],
-  ["nothing stored, system dark", fakeStorage(), true, "dark"],
-  ["nothing stored, system light", fakeStorage(), false, "light"],
-  ["storage throwing", blockedStorage, true, "dark"],
+  ["stored light", fakeStorage({ theme: "light" }), "light"],
+  ["stored dark", fakeStorage({ theme: "dark" }), "dark"],
+  ["stored junk", fakeStorage({ theme: "purple" }), "light"],
+  ["nothing stored", fakeStorage(), "light"],
+  ["storage throwing", blockedStorage, "light"],
 ])(
   "the script that runs before paint agrees with resolveTheme: %s",
-  (_name, localStorage, systemDark, expected) => {
-    const document = { documentElement: { dataset: { theme: "" } } };
-    const window = {
-      document,
-      localStorage,
-      matchMedia: (query: string) => ({
-        matches: query === "(prefers-color-scheme: dark)" && systemDark,
-      }),
-    };
+  (_name, localStorage, expected) => {
+    const dataset: { theme?: string } = {};
+    const document = { documentElement: { dataset } };
+    // It has no matchMedia, so a script that asked for the system's setting would throw.
+    const window = { document, localStorage };
     new Function("window", "document", "localStorage", themeBootScript())(
       window,
       document,
       localStorage,
     );
-    const { theme } = document.documentElement.dataset;
-    expect(theme).toBe(resolveTheme(readStoredTheme(localStorage), systemDark));
+    // Without the attribute the page is light.
+    const theme = dataset.theme ?? "light";
+    expect(theme).toBe(resolveTheme(readStoredTheme(localStorage)));
     expect(theme).toBe(expected);
   },
 );

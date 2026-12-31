@@ -1,0 +1,16 @@
+---
+import NotBuilt from "../components/NotBuilt.astro";
+import Base from "../layouts/Base.astro";
+import { SITE_NAME } from "../lib/site";
+---
+
+<Base title={`Agencies | ${SITE_NAME}`} lastUpdated={undefined} sources={[]}>
+  <NotBuilt
+    level={1}
+    title="Agencies"
+    holds={[
+      "Each agency's head and deputy, and whether each post is confirmed, acting, or vacant",
+      "What each agency does",
+    ]}
+  />
+</Base>

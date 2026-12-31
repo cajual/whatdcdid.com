@@ -1,0 +1,17 @@
+---
+import NotBuilt from "../components/NotBuilt.astro";
+import Base from "../layouts/Base.astro";
+import { SITE_NAME } from "../lib/site";
+---
+
+<Base title={`Courts | ${SITE_NAME}`} lastUpdated={undefined} sources={[]}>
+  <NotBuilt
+    level={1}
+    title="Courts"
+    holds={[
+      "Cases the Supreme Court agreed to hear",
+      "Decisions, and how each justice voted",
+      "Later, lower courts",
+    ]}
+  />
+</Base>

@@ -13,6 +13,7 @@ import MemberDetailNote from "./MemberDetailNote.astro";
 import MemberName from "./MemberName.astro";
 import MemberProfile from "./MemberProfile.astro";
 import MembersListing from "./MembersListing.astro";
+import NotBuilt from "./NotBuilt.astro";
 import Pagination from "./Pagination.astro";
 import PartySplit from "./PartySplit.astro";
 import PendingNote from "./PendingNote.astro";
@@ -368,6 +369,19 @@ test("a Congress without bills gets one sentence, with no chart, filters, or lis
     );
     expect(html).not.toMatch(/<(svg|form|select|ul|h2|a)\b/);
   }
+});
+
+test("a type with no bills gets the list at full width, with no empty column beside it", async () => {
+  const html = await render(BillsListing, {
+    list: { congress: 119, type: "sconres" },
+    now: inThe120th,
+    bills: noBills,
+    congressCounts: [{ stage: "introduced", count: 2, awaitingUpdate: 0 }],
+    chartCounts: [],
+  });
+  expect(html).toContain("<form");
+  expect(html).not.toContain('class="beside"');
+  expect(html).not.toMatch(/<div[^>]*>\s*<\/div>/);
 });
 
 test("while every bill is waiting there is no chart, and the sentence links to them", async () => {
@@ -922,6 +936,27 @@ test("the home feed has no list of actions when no bill has one", async () => {
   });
   expect(html).not.toContain("Latest actions");
   expect(textOf(html)).not.toContain("waiting");
+});
+
+test("a part that is not built says so and lists what it will show", async () => {
+  const props = { title: "Courts", holds: ["Cases", "Decisions"] };
+  const panel = await render(NotBuilt, props);
+  expect(textOf(panel)).toBe(
+    "Courts This part of the site is not built yet. It will show: Cases Decisions",
+  );
+  // A section of a page, unless it is the whole page.
+  expect(panel).toMatch(/<h2\b/);
+  expect(await render(NotBuilt, { ...props, level: 1 })).toMatch(/<h1\b/);
+});
+
+test("the layout has nothing that asks for the system's theme", async () => {
+  const html = await render(Base, {
+    title: "A title",
+    lastUpdated: undefined,
+    sources: [],
+  });
+  expect(html).not.toMatch(/prefers-color-scheme|matchMedia/);
+  expect(html).not.toContain("data-theme=");
 });
 
 test("the policy allows the one inline script the layout renders", async () => {

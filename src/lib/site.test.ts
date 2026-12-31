@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { navMark, SITE_NAME } from "./site";
+import { navLinks, navMark, SITE_NAME } from "./site";
 
 test("site name is the product name", () => {
   expect(SITE_NAME).toBe("What DC Did");
@@ -15,4 +15,16 @@ test.each([
   ["/", "/bills", undefined],
 ])("the link to %s on %s is marked %s", (href, pathname, expected) => {
   expect(navMark(href, pathname)).toBe(expected);
+});
+
+test("the navigation covers each branch, in order", () => {
+  expect(navLinks.map(({ label, href }) => [label, href])).toEqual([
+    ["Home", "/"],
+    ["Congress", "/bills"],
+    ["Members", "/members"],
+    ["President", "/president"],
+    ["Courts", "/courts"],
+    ["Agencies", "/agencies"],
+    ["How this works", "/methodology"],
+  ]);
 });
