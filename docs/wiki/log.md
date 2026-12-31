@@ -151,3 +151,27 @@ Added `page-frame.md`: how the themes switch, the reasons for the party colours 
 ## [2026-12-31] update | Component tests, and themes without light-dark()
 
 The page frame page now says why the dark colours are written twice, what the Congress switch keeps, and how a navigation link is marked. The conventions page describes the new `components` test project.
+
+## [2026-12-31] create | Words and figures on pages
+
+Added `page-words.md` along with the functions that write the labels, dates, seats, stage tracker, and the sentence about a bill: the wording rules and the reasons behind them.
+
+## [2026-12-31] update | No explanations of rules in labels and sentences
+
+The page on words and figures now says that a label or a sentence does not explain a rule, that "pocket vetoed" waits for its explainer, and that a stage's label depends on the bill's type.
+
+## [2026-12-31] update | Stage labels without a type, and the tracker for amendments
+
+The page on words and figures now says when to leave the bill's type out of a stage label, and that the tracker keeps "States" still to come after both chambers pass a constitutional amendment.
+
+## [2026-12-31] update | Seats without "at large", and two sentences about stages
+
+The page on words and figures now says why a member without a district gets only the state's name, when a sentence may name a chamber, and why the sentence for an unfinished bill says "without" and not "before".
+
+## [2026-12-31] fix | The tracker when only the second chamber's passage stands
+
+Corrected the page on words and figures, which treated a House bill at `passed-senate` as impossible. It can happen when the House takes back its passage, and the page now says what the tracker shows then.
+
+## [2026-12-31] decision | What a tracker step still to come claims
+
+A review asked that the tracker never show a chamber as to come when its passage stands. The tracker is built from the stage alone, and a stage cannot say which other passages stand, so the page on words and figures now says what such a step means and what it does not. The alternative, passing the tracker every standing passage, would make every list query read a bill's actions for a case no recorded bill has.

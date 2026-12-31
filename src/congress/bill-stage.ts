@@ -1,4 +1,4 @@
-import type { BillStage, BillType } from "../db/schema";
+import type { BillStage, BillType, Chamber } from "../db/schema";
 
 // The rules are described in docs/wiki/data-model.md, under "Bill stages". Five-digit and
 // four-digit action codes are the Library of Congress's. Codes that start with H or E are
@@ -8,8 +8,6 @@ import type { BillStage, BillType } from "../db/schema";
 // recorded actions, most of them from the 116th to the 119th Congresses. It is anchored so
 // that a mention of an event is not taken for the event. Unfamiliar wording never settles
 // a stage.
-
-type Chamber = "house" | "senate";
 
 export interface StageInput {
   type: BillType;
@@ -320,7 +318,10 @@ function stageBeforeVote(
  * A joint resolution that proposes a constitutional amendment. Titles vary: "Proposing an
  * amendment", "proposing amendments", "Proposing a balanced budget amendment".
  */
-function isConstitutionalAmendment({ type, title }: StageInput): boolean {
+export function isConstitutionalAmendment(
+  type: BillType,
+  title: string,
+): boolean {
   return (
     (type === "hjres" || type === "sjres") &&
     /\bproposing (\S+ ){0,4}amendments? to the constitution\b/i.test(title)
@@ -335,7 +336,7 @@ function isConstitutionalAmendment({ type, title }: StageInput): boolean {
  */
 export function deriveStage(input: StageInput): BillStage | null {
   const { type } = input;
-  const isAmendment = isConstitutionalAmendment(input);
+  const isAmendment = isConstitutionalAmendment(type, input.title);
   const isSimple = type === "hres" || type === "sres";
   const isConcurrent = type === "hconres" || type === "sconres";
   const canBecomeLaw = !isAmendment && !isSimple && !isConcurrent;

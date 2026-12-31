@@ -215,6 +215,19 @@ describe("an action taken back", () => {
     );
   });
 
+  test("a passage the House vacated leaves the Senate's standing", () => {
+    // Made up from the wording of H.J. Res. 28, where the Senate had not yet voted.
+    const vacated = recordedThrough("116.hjres.28", /^VITIATION OF EARLIER/);
+    const [vacating, ...before] = vacated;
+    if (!vacating) throw new Error("no action");
+    const senatePassed = action(
+      "Passed Senate with an amendment by Voice Vote.",
+    );
+    const actions = [vacating, senatePassed, ...before];
+    expect(stage("hjres", actions)).toBe("passed-senate");
+    expect(stage("hconres", actions)).toBe("passed-senate");
+  });
+
   test("vacating the proceedings on a motion does not undo the passage", () => {
     // From H.R. 397 of the 117th. The House vacated the demand for a recorded vote and
     // passed the bill with others on the same day.
