@@ -239,3 +239,27 @@ A bill could read "No actions recorded" beside the date of its latest action, wi
 ## [2026-12-31] fix | One snapshot for each page
 
 The bills list made four calls and the bill page two, so an ingest that committed between them could give one page numbers that disagree. Each page now makes one call that reads everything in one snapshot, and the page on queries says so.
+
+## [2026-12-31] create | The members pages
+
+Added `members-pages.md` along with the list at `/members` and the page of each member. It says who the party figures count, how someone who changed chambers is shown, and what a member's counts of bills cover. The names on the bill page are now links, and the conventions page lists the members added to the browser tests' data.
+
+## [2026-12-31] fix | The members' pages read once and say what their counts miss
+
+Each of the members' pages now makes one call that reads everything in one snapshot. The sentence about a member's counts also covers loaded bills with an update waiting. The page on queries has a new open question about the address of a member's page on Congress.gov.
+
+## [2026-12-31] fix | Members who are missing from the list or out of date
+
+The members list showed the members loaded so far as if they were the whole chamber. It now says how many are not loaded and how many have an update waiting, and a member's own page says the same about that member. The members pages' wiki page explains when this happens and gives the number of queries.
+
+## [2026-12-31] fix | Waiting updates to members, in ended Congresses and on bills
+
+An update waiting for a member of a new Congress no longer makes the list of an ended one look incomplete. The bill page now says when a sponsor or cosponsor has an update waiting or was never loaded.
+
+## [2026-12-31] fix | One note about cosponsors' details unless the numbers differ
+
+The bill page repeated the note about members whose details are waiting under the party split. It now does so only when a member who withdrew makes the numbers differ.
+
+## [2026-12-31] fix | Members never loaded count only in the Congress in session
+
+New members of a Congress whose details are not loaded yet no longer make the list of an ended one look incomplete. The members pages' wiki page gives the limit this leaves, and the page on queries has the complete fix as an open question.

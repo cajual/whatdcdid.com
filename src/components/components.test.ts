@@ -5,7 +5,10 @@ import ActionText from "./ActionText.astro";
 import BillsListing from "./BillsListing.astro";
 import CongressSwitch from "./CongressSwitch.astro";
 import LastUpdated from "./LastUpdated.astro";
+import MemberDetailNote from "./MemberDetailNote.astro";
 import MemberName from "./MemberName.astro";
+import MemberProfile from "./MemberProfile.astro";
+import MembersListing from "./MembersListing.astro";
 import Pagination from "./Pagination.astro";
 import PartySplit from "./PartySplit.astro";
 import PendingNote from "./PendingNote.astro";
@@ -407,3 +410,327 @@ test("both ways of becoming law count in the list's update sentence", async () =
   expect(text).toMatch(/6 of the bills and resolutions counted here have/);
   expect(text).toMatch(/2 of the bills and resolutions counted here have/);
 });
+
+const houseMember = {
+  bioguideId: "X000001",
+  name: "Test One",
+  title: "Representative",
+  chamber: "house",
+  stateCode: "WY",
+  seat: "Wyoming",
+  party: { letter: "D", name: "Democrat" },
+  currentMember: true,
+  serving: true,
+  updateWaiting: false,
+};
+const leftTheHouse = {
+  ...houseMember,
+  bioguideId: "X000002",
+  name: "Test Two",
+  currentMember: false,
+  serving: false,
+};
+// Two records leave the seat open, so nothing says where this member serves.
+const unsettled = {
+  ...houseMember,
+  bioguideId: "X000003",
+  name: "Test Three",
+  title: null,
+  chamber: null,
+  stateCode: null,
+  seat: null,
+  party: null,
+  serving: null,
+};
+
+const allLoaded = { notLoaded: 0, updatesWithoutTerm: 0 };
+
+function renderMembers(now: Date, changes: Record<string, unknown> = {}) {
+  const members = [houseMember, leftTheHouse, unsettled];
+  return render(MembersListing, {
+    list: { congress: 119, chamber: "house" },
+    now,
+    members,
+    byChamber: { house: members, senate: [] },
+    loading: allLoaded,
+    ...changes,
+  });
+}
+
+test("with every member loaded and current, the list says nothing about loading", async () => {
+  const text = textOf(await renderMembers(inThe119th));
+  expect(text).not.toMatch(/loaded|full load|waiting/);
+  expect(text).toContain("3 members of the House in the 119th Congress.");
+});
+
+test.each([
+  [1, "1 member"],
+  [40, "40 members"],
+])(
+  "while %i members are not loaded, no figure is called whole",
+  async (notLoaded, count) => {
+    const loading = { notLoaded, updatesWithoutTerm: 0 };
+    const text = textOf(await renderMembers(inThe119th, { loading }));
+    expect(text).toContain(
+      `Members by party This site has not yet loaded the details of ${count}. The figures leave`,
+    );
+    expect(text).toContain("House 1 member loaded so far");
+    expect(text).toContain("Members this site has loaded who serve");
+    expect(text).toContain(
+      "This site has so far loaded 3 members of the House",
+    );
+    expect(text).toContain(`${count}, so this list leaves`);
+    expect(text).not.toMatch(/People serving|Everyone/);
+  },
+);
+
+test("a returning member whose update is waiting makes a new Congress partial", async () => {
+  const loading = { notLoaded: 0, updatesWithoutTerm: 2 };
+  const text = textOf(await renderMembers(inThe119th, { loading }));
+  expect(text).toContain("House 1 member loaded so far");
+  expect(
+    text.match(/2 members have an update waiting and no term/g),
+  ).toHaveLength(2);
+});
+
+test("members with an update waiting are counted once, and only where shown", async () => {
+  const stale = { ...houseMember, updateWaiting: true };
+  const other = { ...stale, bioguideId: "X000004", name: "Test Four" };
+  // In a Congress that has ended, one who served in both chambers is counted in each.
+  const html = await renderMembers(inThe120th, {
+    members: [stale],
+    byChamber: { house: [stale, other], senate: [stale] },
+  });
+  const text = textOf(html);
+  expect(text).toContain(
+    "The details of 2 members counted here are from their",
+  );
+  expect(text).toContain(
+    "The details of 1 member listed here are from the last",
+  );
+  expect(text).not.toContain("loaded so far");
+});
+
+test("only a member known to have left the seat is marked", async () => {
+  const html = await renderMembers(inThe119th);
+  const list = html.slice(html.indexOf('aria-label="Members"'));
+  expect(stepsIn(list).map(({ text }) => text)).toEqual([
+    "Test One Representative, Democrat, Wyoming",
+    "Test Two Representative, Democrat, Wyoming No longer serving",
+    "Test Three",
+  ]);
+  const text = textOf(html);
+  expect(text).toContain("House 1 member D 1 Democrat People serving");
+  expect(text).toContain(
+    "Senate This site has no record of anyone serving in the Senate now.",
+  );
+});
+
+test("in a Congress that has ended nobody is marked and everyone is counted", async () => {
+  const text = textOf(await renderMembers(inThe120th));
+  // The one who left counts too, and so does the one whose last seat is not settled.
+  expect(text).toContain(
+    "House 3 members D 2 Democrats – 1 whose party is not known Everyone who served in the House during the 119th Congress, which can be more people than the House has seats. Senate",
+  );
+  expect(text).toContain(
+    "Senate This site has no record of anyone who served in the Senate during the 119th Congress.",
+  );
+  expect(text).not.toMatch(/\bnow\b|no longer|serving/i);
+});
+
+test("a Congress without members gets one sentence, with no figures or filters", async () => {
+  const html = await render(MembersListing, {
+    list: { congress: 120, chamber: "house", state: "WY" },
+    now: inThe120th,
+    members: [],
+    byChamber: { house: [], senate: [] },
+    loading: allLoaded,
+  });
+  expect(textOf(html)).toBe(
+    "The 120th Congress began on January 3, 2027, and this site has no records from it yet.",
+  );
+  expect(html).not.toMatch(/<(form|select|ul|h2|a)\b/);
+});
+
+test("a Congress without members says when some are waiting to be loaded", async () => {
+  const html = await render(MembersListing, {
+    list: { congress: 120 },
+    now: inThe120th,
+    members: [],
+    byChamber: { house: [], senate: [] },
+    loading: { notLoaded: 70, updatesWithoutTerm: 480 },
+  });
+  expect(textOf(html)).toBe(
+    "The 120th Congress began on January 3, 2027, and this site has no records from it yet. This site has not yet loaded the details of 70 members, so this list leaves those members out. 480 members have an update waiting and no term in the 120th Congress on record here. This list leaves those members out, although the updates may add terms.",
+  );
+});
+
+const profile = {
+  ...houseMember,
+  detailState: "current",
+  sourceUrl: "https://bioguide.congress.gov/search/bio/X000001",
+  terms: [
+    {
+      congress: 119,
+      title: "Representative",
+      chamber: "house",
+      stateCode: "WY",
+      seat: "Wyoming",
+      startYear: 2025,
+      endYear: null,
+    },
+  ],
+  partyHistory: [{ letter: "D", name: "Democrat", startYear: 2025 }],
+  sponsoredCount: 0,
+  cosponsoredCount: 1234,
+};
+
+function renderProfile(changes: Record<string, unknown>, now: Date) {
+  return render(MemberProfile, {
+    member: { ...profile, ...changes },
+    sponsored: noBills,
+    loading: { total: 5, notLoaded: 0, awaitingUpdate: 0 },
+    now,
+  });
+}
+
+test("a seat from an earlier Congress is dated, and is not called current", async () => {
+  const text = textOf(await renderProfile({}, inThe120th));
+  expect(text).toContain("Wyoming As of the 119th Congress Bills and");
+  expect(text).not.toContain("Serving now");
+
+  const left = await renderProfile({ currentMember: false }, inThe120th);
+  expect(textOf(left)).toContain("As of the 119th Congress No longer serving");
+});
+
+test("a member's page says nothing about serving when the record does not", async () => {
+  const text = textOf(await renderProfile({ currentMember: null }, inThe119th));
+  expect(text).not.toMatch(/serving|As of/i);
+});
+
+test("a member's page says when the details may be out of date or are missing", async () => {
+  const current = textOf(await renderProfile({}, inThe119th));
+  expect(current).toContain("Wyoming Serving now Bills");
+
+  const waiting = { detailState: "update-waiting" };
+  const note =
+    "An update to this member's details is waiting to be loaded. The office, party, and terms on this page are as of the last full load.";
+  expect(textOf(await renderProfile(waiting, inThe119th))).toContain(
+    `Wyoming Serving as of the last full load ${note} Bills`,
+  );
+  const left = { ...waiting, currentMember: false };
+  expect(textOf(await renderProfile(left, inThe119th))).toContain(
+    `Wyoming No longer serving as of the last full load ${note} Bills`,
+  );
+});
+
+test("a member's counts have no loading sentence once every bill is loaded", async () => {
+  const text = textOf(await renderProfile({}, inThe119th));
+  expect(text).toContain("Sponsored 0 Cosponsored 1,234");
+  expect(text).not.toMatch(/loaded|waiting/);
+});
+
+test("party entries from one year are not put in an order", async () => {
+  const sameYear =
+    "The record does not say which of the entries from the same year came first.";
+  const [first] = profile.partyHistory;
+  const second = { letter: "R", name: "Republican", startYear: 2025 };
+  const html = await renderProfile(
+    { party: null, partyHistory: [first, second] },
+    inThe119th,
+  );
+  expect(textOf(html)).toContain("Democrat From 2025 Republican From 2025");
+  expect(textOf(html)).toContain(sameYear);
+
+  const later = { ...second, startYear: 2026 };
+  const settled = await renderProfile(
+    { partyHistory: [first, later] },
+    inThe119th,
+  );
+  expect(textOf(settled)).not.toContain(sameYear);
+});
+
+test.each([
+  ["named", [], ""],
+  ["named", ["current", "current"], ""],
+  [
+    "named",
+    ["current", "update-waiting"],
+    "The details of 1 member named here are from the last full load, because an update is waiting.",
+  ],
+  [
+    "counted",
+    ["update-waiting", "update-waiting"],
+    "The details of 2 members counted here are from their last full load, because updates are waiting.",
+  ],
+  [
+    "named",
+    ["not-loaded"],
+    "This site has not yet loaded the details of 1 member named here.",
+  ],
+  [
+    "counted",
+    ["not-loaded", "update-waiting", "not-loaded"],
+    "This site has not yet loaded the details of 2 members counted here. The details of 1 member counted here are from the last full load, because an update is waiting.",
+  ],
+])(
+  "members %s on a bill's page with the details %j",
+  async (how, states, expected) => {
+    const members = states.map((detailState) => ({ detailState }));
+    expect(textOf(await render(MemberDetailNote, { how, members }))).toBe(
+      expected,
+    );
+  },
+);
+
+const notLoadedNote = (how: string, count: string) =>
+  `This site has not yet loaded the details of ${count} ${how} here.`;
+const waitingNote = (how: string) =>
+  `The details of 1 member ${how} here are from the last full load, because an update is waiting.`;
+
+test.each([
+  ["none is waiting", ["current"], ["current"], "", ""],
+  [
+    "both numbers are the same",
+    ["not-loaded", "update-waiting", "current"],
+    ["not-loaded", "update-waiting"],
+    `${notLoadedNote("named", "1 member")} ${waitingNote("named")}`,
+    "",
+  ],
+  [
+    "only the number not loaded differs",
+    ["not-loaded", "not-loaded", "update-waiting"],
+    ["not-loaded", "update-waiting"],
+    `${notLoadedNote("named", "2 members")} ${waitingNote("named")}`,
+    `${notLoadedNote("counted", "1 member")} ${waitingNote("counted")}`,
+  ],
+  [
+    "only the number with an update waiting differs",
+    ["not-loaded", "update-waiting"],
+    ["not-loaded"],
+    `${notLoadedNote("named", "1 member")} ${waitingNote("named")}`,
+    notLoadedNote("counted", "1 member"),
+  ],
+  [
+    "only a member who withdrew is waiting",
+    ["update-waiting", "current"],
+    ["current"],
+    waitingNote("named"),
+    "",
+  ],
+])(
+  "the note under the party split when %s",
+  async (_, named, counted, above, below) => {
+    const withState = (detailState: string) => ({ detailState });
+    const members = named.map(withState);
+    expect(
+      textOf(await render(MemberDetailNote, { how: "named", members })),
+    ).toBe(above);
+    const under = await render(MemberDetailNote, {
+      how: "counted",
+      members: counted.map(withState),
+      unlessSameAs: members,
+    });
+    expect(textOf(under)).toBe(below);
+  },
+);

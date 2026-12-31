@@ -1,5 +1,6 @@
 ---
 import ActionText from "../../../../components/ActionText.astro";
+import MemberDetailNote from "../../../../components/MemberDetailNote.astro";
 import MemberName from "../../../../components/MemberName.astro";
 import PartySplit from "../../../../components/PartySplit.astro";
 import PendingNote from "../../../../components/PendingNote.astro";
@@ -134,9 +135,12 @@ const partyCounts = [...parties].map(([party, { length }]) => ({
       bill.sponsor && (
         <section>
           <h2>Sponsor</h2>
-          <p>
-            <MemberName member={bill.sponsor} />
-          </p>
+          <div>
+            <MemberDetailNote how="named" members={[bill.sponsor]} />
+            <p>
+              <MemberName member={bill.sponsor} link />
+            </p>
+          </div>
         </section>
       )
     }
@@ -154,10 +158,12 @@ const partyCounts = [...parties].map(([party, { length }]) => ({
           ) : (
             <div>
               {asOfLine && <p class="note">{asOfLine}</p>}
+              <MemberDetailNote how="named" members={bill.cosponsors} />
               <p class="count">
                 {cosponsors.length} {cosponsors.length === 1 ? "cosponsor" : "cosponsors"}
               </p>
               <PartySplit counts={partyCounts} />
+              <MemberDetailNote how="counted" members={cosponsors} unlessSameAs={bill.cosponsors} />
               {withdrawn > 0 && (
                 <p class="note">
                   {withdrawn === 1
@@ -172,7 +178,7 @@ const partyCounts = [...parties].map(([party, { length }]) => ({
                 <ul class="plain" role="list">
                   {bill.cosponsors.map((cosponsor) => (
                     <li>
-                      <MemberName member={cosponsor} />
+                      <MemberName member={cosponsor} link />
                       {cosponsor.withdrawnDate && (
                         <strong class="withdrew">
                           Withdrew {formatDate(cosponsor.withdrawnDate)}

@@ -21,13 +21,21 @@ test("pages that read the database answer 503 when it is down", async ({
     await expect(async () => {
       expect((await request.get(`${address}/healthz`)).status()).toBe(200);
     }).toPass();
-    for (const path of ["/", "/bills", "/bills/119/hr/1"]) {
+    for (const path of [
+      "/",
+      "/bills",
+      "/bills/119/hr/1",
+      "/members",
+      "/members/A000371",
+    ]) {
       const response = await request.get(address + path);
       expect(response.status(), path).toBe(503);
       expect(await response.text()).toContain("temporarily unavailable");
     }
     // A malformed address is refused before any query.
-    expect((await request.get(`${address}/bills/119/hr/0`)).status()).toBe(404);
+    for (const path of ["/bills/119/hr/0", "/members/A-1"]) {
+      expect((await request.get(address + path)).status(), path).toBe(404);
+    }
   } finally {
     server.kill();
   }

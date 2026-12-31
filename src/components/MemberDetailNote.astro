@@ -1,0 +1,43 @@
+---
+import type { MemberDetailState } from "../congress/member-detail";
+import {
+  membersNotLoadedSentence,
+  memberUpdatesSentence,
+} from "../lib/members";
+
+// For a bill's page, where the members are named or counted by party. Renders nothing when
+// all their details are current.
+
+type Props = {
+  how: "named" | "counted";
+  members: { detailState: MemberDetailState }[];
+  /** Members a note above is about. With the same numbers, this one would only repeat it. */
+  unlessSameAs?: Props["members"];
+};
+
+const { how, members, unlessSameAs } = Astro.props;
+const countIn = (list: Props["members"], state: MemberDetailState) =>
+  list.filter(({ detailState }) => detailState === state).length;
+const notLoaded = countIn(members, "not-loaded");
+const waiting = countIn(members, "update-waiting");
+const repeats =
+  unlessSameAs !== undefined &&
+  countIn(unlessSameAs, "not-loaded") === notLoaded &&
+  countIn(unlessSameAs, "update-waiting") === waiting;
+const sentences = repeats
+  ? []
+  : [
+      membersNotLoadedSentence(how, notLoaded),
+      memberUpdatesSentence(how, waiting),
+    ].filter((sentence) => sentence !== null);
+---
+
+{sentences.map((sentence) => <p class="member-note">{sentence}</p>)}
+
+<style>
+  .member-note {
+    margin-bottom: var(--space-2);
+    color: var(--muted);
+    font: var(--text-sm) / 1.5 var(--font-sans);
+  }
+</style>

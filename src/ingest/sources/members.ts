@@ -1,6 +1,7 @@
 import { eq, inArray, sql } from "drizzle-orm";
 import type { CongressClient } from "../../congress/client";
 import { congressStarted, coveredCongresses } from "../../congress/congresses";
+import { memberDetailState } from "../../congress/member-detail";
 import {
   type MemberDetail,
   type MemberListItem,
@@ -130,7 +131,11 @@ async function findOutdated(
   return listed
     .filter(
       ({ bioguideId, listUpdateDate }) =>
-        storedById.get(bioguideId)?.syncedDate !== listUpdateDate,
+        memberDetailState({
+          listUpdateDate,
+          detailSyncedUpdateDate:
+            storedById.get(bioguideId)?.syncedDate ?? null,
+        }) !== "current",
     )
     .map((member) => ({
       ...member,

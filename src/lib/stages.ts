@@ -4,7 +4,7 @@ import {
   billStages,
   type Chamber,
 } from "../db/schema";
-import { billLabel } from "./format";
+import { billLabel, chamberNames } from "./format";
 
 // The wording rules are in docs/wiki/page-words.md.
 
@@ -97,11 +97,6 @@ export const displayStages: readonly DisplayStage[] = [
   ...billStages,
   ...withoutStage,
 ];
-
-const chamberNames: Record<Chamber, string> = {
-  house: "House",
-  senate: "Senate",
-};
 
 /** The chamber a measure starts in, then the other one. */
 function chambersInOrder(type: BillType): [Chamber, Chamber] {

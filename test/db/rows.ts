@@ -43,6 +43,7 @@ export async function addMember(
     invertedOrderName: `${bioguideId}, Pat`,
     sourceUrl: `https://bioguide.congress.gov/search/bio/${bioguideId}`,
     listUpdateDate: "2026-12-01T00:00:00Z",
+    detailSyncedUpdateDate: "2026-12-01T00:00:00Z",
     firstName: "Pat",
     lastName: bioguideId,
     directOrderName: `Pat ${bioguideId}`,

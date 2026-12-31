@@ -5,6 +5,7 @@ import type {
   BillDetail,
   BillSummaryItem,
 } from "../src/congress/schemas";
+import type { memberParties, members, memberTerms } from "../src/db/schema";
 
 // What the seed loads that is not in the recorded responses, written by hand with real names
 // and IDs. What is made up has a title that says it is test data, and so has the member who
@@ -40,7 +41,7 @@ export type SeedMember = {
 /**
  * The sponsors of the seeded bills and six of H.R. 139's cosponsors, all Representatives. The
  * cosponsors are Fitzpatrick, Golden, Meuser, Newhouse, Soto, and Suozzi. The last member is
- * made up.
+ * made up. The seed also has Kevin Hern, whose detail is recorded, and `madeUpMembers`.
  */
 export const seedMembers: SeedMember[] = [
   {
@@ -154,6 +155,94 @@ export const seedMembers: SeedMember[] = [
     party: null,
     stateCode: "WY",
     district: null,
+  },
+];
+
+export type MadeUpMember = {
+  member: Pick<
+    typeof members.$inferInsert,
+    | "bioguideId"
+    | "firstName"
+    | "lastName"
+    | "directOrderName"
+    | "invertedOrderName"
+    | "currentMember"
+  >;
+  terms: Omit<typeof memberTerms.$inferInsert, "bioguideId" | "position">[];
+  parties: Omit<typeof memberParties.$inferInsert, "bioguideId" | "position">[];
+  /** Whether the member list has shown a change since the detail was loaded. */
+  updateWaiting?: boolean;
+};
+
+/** Members who do not exist, for what the members' pages show and no recorded one has. */
+export const madeUpMembers: MadeUpMember[] = [
+  // A Senator with two entries in the party history, in the order the API gives some, and an
+  // update waiting.
+  {
+    member: {
+      bioguideId: "X009003",
+      firstName: "Test",
+      lastName: "Senator",
+      directOrderName: "Test Senator",
+      invertedOrderName: "Senator, Test",
+      currentMember: true,
+    },
+    terms: [
+      {
+        congress: 119,
+        chamber: "senate",
+        memberType: "Senator",
+        stateCode: "WY",
+        startYear: 2025,
+      },
+    ],
+    parties: [
+      {
+        partyAbbreviation: "I",
+        partyName: "Independent",
+        startYear: 2025,
+      },
+      {
+        partyAbbreviation: "X",
+        partyName: "Test Data Party",
+        startYear: 2021,
+      },
+    ],
+    updateWaiting: true,
+  },
+  // Left the House during the Congress.
+  {
+    member: {
+      bioguideId: "X009004",
+      firstName: "Test",
+      lastName: "Former",
+      directOrderName: "Test Former",
+      invertedOrderName: "Former, Test",
+      currentMember: false,
+    },
+    terms: [
+      {
+        congress: 119,
+        chamber: "house",
+        memberType: "Representative",
+        stateCode: "WY",
+        startYear: 2025,
+        endYear: 2025,
+      },
+    ],
+    parties: [
+      {
+        partyAbbreviation: "X",
+        partyName: "Test Data Party",
+        startYear: 2025,
+      },
+    ],
+  },
+  // Only listed: the detail, which has the terms and the parties, is not loaded.
+  {
+    member: { bioguideId: "X009005", invertedOrderName: "Listed, Test" },
+    terms: [],
+    parties: [],
   },
 ];
 
@@ -462,9 +551,25 @@ export const hres9005Detail: BillDetail = {
   sourceUrl:
     "https://www.congress.gov/bill/119th-congress/house-resolution/9005",
   actionCount: 1,
-  cosponsorCount: 0,
+  cosponsorCount: 2,
   summaryCount: 1,
 };
+
+/** One cosponsor was only listed, so nothing but the name is known. The other has an update waiting. */
+export const hres9005Cosponsors: BillCosponsorItem[] = [
+  {
+    bioguideId: "X009005",
+    sponsorshipDate: "2025-03-14",
+    isOriginalCosponsor: true,
+    withdrawnDate: null,
+  },
+  {
+    bioguideId: "X009003",
+    sponsorshipDate: "2025-03-14",
+    isOriginalCosponsor: true,
+    withdrawnDate: null,
+  },
+];
 
 export const hres9005Actions: BillActionItem[] = [
   {

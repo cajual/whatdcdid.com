@@ -1,4 +1,5 @@
 import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
+import { coveredCongresses } from "../congress/congresses";
 import type { Db } from "../db/client";
 import {
   type BillType,
@@ -12,7 +13,7 @@ import {
 } from "../db/schema";
 import { lastUpdated } from "../ingest/freshness";
 import type { DisplayStage } from "../lib/stages";
-import { type MemberAsOf, membersAsOf } from "./as-of";
+import { type BillMember, membersAsOf } from "./as-of";
 import {
   type BillRow,
   displayStageSql,
@@ -34,7 +35,7 @@ export interface BillPage extends BillRow {
   laws: { type: string; number: string }[];
   /** Null until the detail is fetched. */
   sourceUrl: string | null;
-  sponsor: MemberAsOf | null;
+  sponsor: BillMember | null;
   /** Newest first. */
   actions: {
     actionDate: string;
@@ -43,7 +44,7 @@ export interface BillPage extends BillRow {
     sourceSystemName: string | null;
   }[];
   /** Includes those who withdrew, who are not cosponsors now. */
-  cosponsors: (MemberAsOf & {
+  cosponsors: (BillMember & {
     sponsorshipDate: string;
     withdrawnDate: string | null;
   })[];
@@ -133,7 +134,7 @@ async function readBill(db: Db, key: BillKey): Promise<BillPage | null> {
     bill.congress,
     bill.originChamber,
   );
-  const person = (bioguideId: string): MemberAsOf => {
+  const person = (bioguideId: string): BillMember => {
     const found = people.get(bioguideId);
     // A foreign key says that the member is stored.
     if (!found) throw new Error(`no member ${bioguideId}`);
@@ -196,6 +197,8 @@ export interface StageCount {
   awaitingUpdate: number;
 }
 
+const awaitingUpdateSql = sql<number>`(count(*) filter (where ${bills.needsDetail} and ${bills.detailVersion} is not null))::int`;
+
 /** A type or a stage that does not exist matches nothing. The page drops such a filter. */
 export async function listBills(
   db: Db,
@@ -240,7 +243,7 @@ export async function stageCounts(
     .select({
       stage: displayStageSql,
       count: count(),
-      awaitingUpdate: sql<number>`(count(*) filter (where ${bills.needsDetail} and ${bills.detailVersion} is not null))::int`,
+      awaitingUpdate: awaitingUpdateSql,
     })
     .from(bills)
     .where(and(eq(bills.congress, congress), type && eq(bills.type, type)))
@@ -275,4 +278,26 @@ export function billsListPage(
       updated,
     };
   });
+}
+
+export interface LoadCounts {
+  /** Every bill stored for the covered Congresses. */
+  total: number;
+  /** Without their detail, and so without a sponsor or cosponsors. */
+  notLoaded: number;
+  /** Loaded before, with an update waiting, so that their detail may be out of date. */
+  awaitingUpdate: number;
+}
+
+/** How far the loading of the covered Congresses' bills has come. */
+export async function loadCounts(db: Db): Promise<LoadCounts> {
+  const [row] = await db
+    .select({
+      total: count(),
+      notLoaded: sql<number>`(count(*) filter (where ${bills.detailVersion} is null))::int`,
+      awaitingUpdate: awaitingUpdateSql,
+    })
+    .from(bills)
+    .where(inArray(bills.congress, [...coveredCongresses]));
+  return row ?? { total: 0, notLoaded: 0, awaitingUpdate: 0 };
 }

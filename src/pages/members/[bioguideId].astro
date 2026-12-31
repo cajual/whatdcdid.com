@@ -1,0 +1,25 @@
+---
+import MemberProfile from "../../components/MemberProfile.astro";
+import { db } from "../../db/instance";
+import Base from "../../layouts/Base.astro";
+import { now } from "../../lib/now";
+import { pageParam } from "../../lib/page-param";
+import { SITE_NAME } from "../../lib/site";
+import { isMemberId } from "../../queries/bounds";
+import { memberPage } from "../../queries/members";
+
+const { bioguideId = "" } = Astro.params;
+const page = pageParam.parse(Astro.url.searchParams.get("page"));
+const found =
+  isMemberId(bioguideId) && (await memberPage(db, bioguideId, page));
+if (!found) return new Response(null, { status: 404 });
+const { member, sponsored, loading, updated } = found;
+---
+
+<Base
+  title={`${member.name} | ${SITE_NAME}`}
+  lastUpdated={updated}
+  sources={["Congress.gov"]}
+>
+  <MemberProfile member={member} sponsored={sponsored} loading={loading} now={now()} />
+</Base>

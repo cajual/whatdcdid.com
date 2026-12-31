@@ -5,8 +5,8 @@ import {
   type StageFilter,
   stageFilters,
 } from "../queries/bills";
-import { MAX_PAGE } from "../queries/bounds";
 import { billTypeName, formatCount, ordinal } from "./format";
+import { pageParam } from "./page-param";
 import { stageLabel } from "./stages";
 
 // The address and the words of the bills list. See docs/wiki/bills-list.md.
@@ -21,12 +21,7 @@ export interface BillsList {
 const billsParams = z.object({
   stage: z.enum(stageFilters).optional().catch(undefined),
   type: z.enum(billTypes).optional().catch(undefined),
-  page: z
-    .string()
-    .regex(/^[1-9]\d*$/)
-    .transform(Number)
-    .pipe(z.number().max(MAX_PAGE))
-    .catch(1),
+  page: pageParam,
 });
 
 export function parseBillsParams(params: URLSearchParams) {

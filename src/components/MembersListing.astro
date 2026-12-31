@@ -1,0 +1,266 @@
+---
+import { congressEnded } from "../congress/congresses";
+import { type Chamber, chambers } from "../db/schema";
+import { emptyListSentence } from "../lib/congress-param";
+import { chamberNames, places } from "../lib/format";
+import {
+  chamberFigure,
+  type MembersList,
+  memberCountSentence,
+  membersLeftOutSentences,
+  membersPath,
+  memberUpdatesSentence,
+  noLongerServingSentence,
+  noMembersSentence,
+} from "../lib/members";
+import type { MemberRow, MembersLeftOut } from "../queries/members";
+import MemberName from "./MemberName.astro";
+import PartySplit from "./PartySplit.astro";
+
+// Everything on the members list under its heading, apart from the page for the same reason
+// as BillsListing.
+
+type Props = {
+  list: MembersList;
+  now: Date;
+  /** Those who match the filters. */
+  members: MemberRow[];
+  /** Everyone with a term in each chamber, whatever the filters. */
+  byChamber: Record<Chamber, MemberRow[]>;
+  loading: MembersLeftOut;
+};
+
+const { list, now, members, byChamber, loading } = Astro.props;
+const { congress, chamber, state } = list;
+const ended = congressEnded(congress, now);
+const partial = loading.notLoaded > 0 || loading.updatesWithoutTerm > 0;
+const figures = chambers.map((each) => ({
+  name: chamberNames[each],
+  ...chamberFigure(each, congress, byChamber[each], ended, partial),
+}));
+
+// `serving` says nothing about a Congress that has ended.
+const hasLeft = (member: MemberRow) => !ended && member.serving === false;
+const leftNote = noLongerServingSentence(members.filter(hasLeft).length);
+
+// The figures count one who served in both chambers twice, but it is one member.
+const countedWaiting = new Set(
+  Object.values(byChamber)
+    .flat()
+    .filter((member) => member.updateWaiting && (ended || member.serving))
+    .map(({ bioguideId }) => bioguideId),
+);
+const figuresUpdates = memberUpdatesSentence("counted", countedWaiting.size);
+const listLeftOut = membersLeftOutSentences("list", congress, loading);
+const listUpdates = memberUpdatesSentence(
+  "listed",
+  members.filter(({ updateWaiting }) => updateWaiting).length,
+);
+---
+
+{
+  chambers.every((each) => byChamber[each].length === 0) ? (
+    <>
+      <p>{emptyListSentence(congress, now)}</p>
+      {listLeftOut.map((sentence) => (
+        <p class="note">{sentence}</p>
+      ))}
+    </>
+  ) : (
+    <>
+      <section>
+        <h2>Members by party</h2>
+        {membersLeftOutSentences("figures", congress, loading).map((sentence) => (
+          <p class="note">{sentence}</p>
+        ))}
+        <div class="chambers">
+          {figures.map(({ name, total, count, parties, notes, empty }) => (
+            <div class="chamber">
+              <h3>{name}</h3>
+              {total === 0 ? (
+                <p class="note">{empty}</p>
+              ) : (
+                <>
+                  <p class="count">{count}</p>
+                  <PartySplit counts={parties} />
+                  {notes.map((note) => (
+                    <p class="note">{note}</p>
+                  ))}
+                </>
+              )}
+            </div>
+          ))}
+        </div>
+        {figures.some(({ total }) => total > 0) && (
+          <p class="note under">
+            Each bar shows a party's share of the members counted in its chamber.{" "}
+            {(chamber || state) && "The filters below change the list and not these figures."}
+          </p>
+        )}
+        {figuresUpdates && <p class="note">{figuresUpdates}</p>}
+      </section>
+
+      <section id="list">
+        <h2>Members</h2>
+        <form action="/members#list" method="get">
+          <input type="hidden" name="congress" value={congress} />
+          <label>
+            Chamber
+            <select name="chamber">
+              <option value="">Both chambers</option>
+              {chambers.map((option) => (
+                <option value={option} selected={option === chamber}>
+                  {chamberNames[option]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            State or territory
+            <select name="state">
+              <option value="">All states and territories</option>
+              {places.map(({ code, name }) => (
+                <option value={code} selected={code === state}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="submit">Apply filters</button>
+          {(chamber || state) && <a href={`${membersPath({ congress })}#list`}>Clear filters</a>}
+        </form>
+
+        {members.length === 0 ? (
+          <>
+            <p>{noMembersSentence(list, partial)}</p>
+            {listLeftOut.map((sentence) => (
+              <p class="note">{sentence}</p>
+            ))}
+          </>
+        ) : (
+          <>
+            <p class="total">{memberCountSentence(list, members.length, partial)}</p>
+            {listLeftOut.map((sentence) => (
+              <p class="note">{sentence}</p>
+            ))}
+            {listUpdates && <p class="note">{listUpdates}</p>}
+            <p class="note">
+              Listed by last name. {leftNote}
+            </p>
+            <ul role="list" aria-label="Members">
+              {members.map((member) => (
+                <li>
+                  <MemberName member={member} link />{" "}
+                  {hasLeft(member) && <strong>No longer serving</strong>}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
+    </>
+  )
+}
+
+<style>
+  .chambers {
+    display: grid;
+    gap: var(--space-4) var(--space-5);
+  }
+
+  h3 {
+    margin-bottom: var(--space-1);
+  }
+
+  .count {
+    font-size: var(--text-xl);
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  .note {
+    max-width: 45rem;
+    margin-bottom: var(--space-2);
+    color: var(--muted);
+    font: var(--text-sm) / 1.5 var(--font-sans);
+  }
+
+  .note + .chambers,
+  .under {
+    margin-top: var(--space-3);
+  }
+
+  form {
+    display: grid;
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+    font: var(--text-sm) / 1.5 var(--font-sans);
+  }
+
+  label {
+    display: grid;
+    gap: var(--space-1);
+    min-width: 0;
+    font-weight: 600;
+  }
+
+  select {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: var(--space-2);
+    border: 1px solid var(--muted);
+    border-radius: 0;
+    background: var(--bg);
+    color: inherit;
+    font: inherit;
+    font-weight: 400;
+  }
+
+  button {
+    border-color: var(--fg);
+    font-weight: 600;
+  }
+
+  .total {
+    margin-bottom: var(--space-1);
+    font-size: var(--text-lg);
+    font-weight: 700;
+  }
+
+  ul {
+    display: grid;
+    column-gap: var(--space-4);
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    min-width: 0;
+    padding-block: var(--space-2);
+    border-top: 1px solid var(--rule);
+  }
+
+  strong {
+    font: 600 var(--text-sm) / 1.5 var(--font-sans);
+  }
+
+  @media (min-width: 48rem) {
+    .chambers {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    form {
+      grid-template-columns: minmax(0, 20rem) minmax(0, 20rem) auto auto;
+      align-items: end;
+      justify-content: start;
+    }
+
+    form a {
+      padding-block: var(--space-2);
+    }
+
+    ul {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+</style>

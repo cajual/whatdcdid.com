@@ -1,0 +1,123 @@
+---
+import {
+  billLabel,
+  billPath,
+  formatCount,
+  formatDate,
+  ordinal,
+} from "../lib/format";
+import { stageAsOf, stageLabel } from "../lib/stages";
+import type { BillRow, Page } from "../queries/bill-rows";
+import Pagination from "./Pagination.astro";
+
+// One page of a list of bills, with the links to the others. What is put inside comes
+// before the rows, and only when there are any. An empty list renders nothing.
+
+type Props = {
+  bills: Page<BillRow>;
+  /** What the list is called for a reader who cannot see the heading. */
+  label: string;
+  /** For a list with bills of several Congresses, in which a label can repeat. */
+  showCongress?: boolean;
+  hrefOf: (page: number) => string;
+};
+
+const { bills, label, showCongress = false, hrefOf } = Astro.props;
+---
+
+{
+  bills.total > 0 && bills.items.length === 0 && (
+    <p>
+      This list has no page {formatCount(bills.page)}. Its last page is page {formatCount(bills.pages)}.{" "}
+      <a href={hrefOf(1)}>Go to page 1</a>
+    </p>
+  )
+}
+{
+  bills.items.length > 0 && (
+    <>
+      <slot />
+      <p class="note">
+        The newest action comes first. Titles are the ones on Congress.gov.
+      </p>
+      <ul role="list" aria-label={label}>
+        {bills.items.map((bill) => (
+          <li>
+            <div class="bill">
+              <a href={billPath(bill.congress, bill.type, bill.number)}>{billLabel(bill.type, bill.number)}</a>{" "}
+              {showCongress && <span class="congress">{ordinal(bill.congress)} Congress</span>}
+            </div>{" "}
+            <cite>{bill.title}</cite>{" "}
+            <div class="status">
+              <span>
+                <span class="stage">{stageLabel(bill.displayStage, bill.type)}</span>{" "}
+                {stageAsOf(bill)}
+              </span>{" "}
+              {bill.latestActionDate && (
+                <span class="date">
+                  Latest action: <time datetime={bill.latestActionDate}>{formatDate(bill.latestActionDate)}</time>
+                </span>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+      <Pagination page={bills.page} pages={bills.pages} hrefOf={hrefOf} />
+    </>
+  )
+}
+
+<style>
+  .note {
+    max-width: 45rem;
+    color: var(--muted);
+    font: var(--text-sm) / 1.5 var(--font-sans);
+  }
+
+  ul {
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: grid;
+    gap: var(--space-1) var(--space-4);
+    padding-block: var(--space-3);
+    border-top: 1px solid var(--rule);
+  }
+
+  .bill a {
+    font-weight: 700;
+  }
+
+  .congress {
+    display: block;
+    color: var(--muted);
+    font: var(--text-sm) / 1.5 var(--font-sans);
+  }
+
+  cite {
+    min-width: 0;
+    font-style: normal;
+  }
+
+  .status {
+    display: grid;
+    align-content: start;
+    font: var(--text-sm) / 1.5 var(--font-sans);
+  }
+
+  .stage {
+    font-weight: 600;
+  }
+
+  .date {
+    color: var(--muted);
+  }
+
+  @media (min-width: 48rem) {
+    li {
+      grid-template-columns: 9rem minmax(0, 1fr) 16rem;
+    }
+  }
+</style>
