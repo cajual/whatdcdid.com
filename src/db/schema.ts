@@ -48,7 +48,7 @@ export const ingestRuns = pgTable(
   ],
 );
 
-const chambers = ["house", "senate"] as const;
+export const chambers = ["house", "senate"] as const;
 
 export type Chamber = (typeof chambers)[number];
 
@@ -170,6 +170,14 @@ export const bills = pgTable(
   },
   (table) => [
     unique().on(table.congress, table.type, table.number),
+    // For the paged lists; docs/wiki/queries.md has the measurements.
+    index("bills_congress_latest_action_idx").on(
+      table.congress,
+      table.latestActionDate.desc().nullsLast(),
+      table.type,
+      table.number,
+    ),
+    index("bills_sponsor_bioguide_id_idx").on(table.sponsorBioguideId),
     check("bills_type_check", isOneOf(table.type, billTypes)),
     check("bills_origin_chamber_check", isOneOf(table.originChamber, chambers)),
     check("bills_stage_check", isOneOf(table.stage, billStages)),
@@ -212,7 +220,10 @@ export const billCosponsors = pgTable(
     isOriginalCosponsor: boolean("is_original_cosponsor").notNull(),
     withdrawnDate: date("withdrawn_date"),
   },
-  (table) => [primaryKey({ columns: [table.billId, table.position] })],
+  (table) => [
+    primaryKey({ columns: [table.billId, table.position] }),
+    index("bill_cosponsors_bioguide_id_idx").on(table.bioguideId),
+  ],
 );
 
 export const billSummaries = pgTable(

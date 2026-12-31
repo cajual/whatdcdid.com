@@ -70,7 +70,7 @@ The schemas reject a bill type or a chamber they do not know instead of guessing
   | `/member/congress/118` | 554 | 554 | 454 |
 
 - A member's detail has one term for each Congress and chamber, so a member who moved from the House to the Senate within a Congress has two terms for it. Terms give years, not dates.
-- `partyHistory` has one entry for each party, in the order the member joined them in the one party change we recorded (Kyrsten Sinema, `S001191`).
+- `partyHistory` has one entry for each party, in no fixed order. The entries run oldest first for Kyrsten Sinema (`S001191`), whose response we recorded, and newest first for Jefferson Van Drew (`V000133`) and Kevin Kiley (`K000401`). Use `startYear` to tell which is later.
 
 ## Why not the bulk files
 

@@ -73,7 +73,8 @@ function webAddress(hostname: RegExp) {
 
 // The ID becomes part of a request's path and of a link, so it must not hold a character
 // that means something in either. The API does not promise the usual letter and six digits.
-const memberId = z.string().regex(/^[A-Za-z0-9]+$/);
+export const memberIdPattern = /^[A-Za-z0-9]+$/;
+const memberId = z.string().regex(memberIdPattern);
 
 export const memberListPage = z
   .object({
