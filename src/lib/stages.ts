@@ -67,7 +67,8 @@ const stageLabels: Record<DisplayStage, string> = {
 /**
  * The label for a bill's stage. With a type, it uses the verb for that type, as the
  * sentence from `whatHappened` does: the chambers agree to a concurrent resolution. Leave
- * the type out where one label covers bills of every type, as in the stage chart and filter.
+ * the type out where one label covers bills of several types, as the stage chart and filter
+ * do unless a type is in force.
  */
 export function stageLabel(stage: DisplayStage, type?: BillType): string {
   if (type !== undefined && isConcurrent(type)) {

@@ -245,7 +245,7 @@ describe("getBill", () => {
       total: 1,
     });
     expect(await stageCounts(db, { congress: 119 })).toEqual([
-      { stage: "no-actions", count: 1 },
+      { stage: "no-actions", count: 1, awaitingUpdate: 1 },
     ]);
   });
 
@@ -598,6 +598,11 @@ describe("the stage grouping in SQL", () => {
       ...["0|0|0", "0|2|1", "1|0|0", "10|0|0"].map(
         (counts) => `2026-12-01T00:00:00Z|${counts}`,
       ),
+      // Not in the format the ingest writes.
+      "",
+      "v1",
+      "x|abc|0",
+      "2025-01-01T00:00:00Z||0|0",
     ];
     let number = 0;
     const rows = [];
@@ -630,7 +635,10 @@ describe("the stage grouping in SQL", () => {
         }
       }
     }
-    await db.insert(bills).values(rows);
+    // Postgres takes at most 65,535 parameters in one statement.
+    for (let start = 0; start < rows.length; start += 1000) {
+      await db.insert(bills).values(rows.slice(start, start + 1000));
+    }
 
     const stored = await db
       .select({ bill: bills, inSql: displayStageSql })
@@ -660,6 +668,25 @@ describe("the stage grouping in SQL", () => {
 });
 
 describe("stageCounts", () => {
+  test("counts the loaded bills with an update waiting at each stage", async () => {
+    const waiting = { needsDetail: true };
+    await addBill(db, "hr", 1, waiting);
+    await addBill(db, "hr", 2, waiting);
+    await addBill(db, "hr", 3);
+    await addBill(db, "hr", 4, listedOnly);
+    await addBill(db, "s", 1, { ...reserved, ...waiting });
+    await addBill(db, "s", 2, { ...waiting, congress: 120 });
+    expect(await stageCounts(db, { congress: 119 })).toEqual([
+      { stage: "in-committee", count: 3, awaitingUpdate: 2 },
+      { stage: "no-actions", count: 1, awaitingUpdate: 1 },
+      // It has no stage that could be out of date.
+      { stage: "not-loaded", count: 1, awaitingUpdate: 0 },
+    ]);
+    expect(await stageCounts(db, { congress: 119, type: "s" })).toEqual([
+      { stage: "no-actions", count: 1, awaitingUpdate: 1 },
+    ]);
+  });
+
   test("counts one Congress, and one type when asked", async () => {
     await addBill(db, "hr", 1);
     await addBill(db, "hr", 2);
@@ -667,11 +694,11 @@ describe("stageCounts", () => {
     await addBill(db, "s", 1);
     await addBill(db, "s", 2, { congress: 120 });
     expect(await stageCounts(db, { congress: 119 })).toEqual([
-      { stage: "in-committee", count: 3 },
-      { stage: "none", count: 1 },
+      { stage: "in-committee", count: 3, awaitingUpdate: 0 },
+      { stage: "none", count: 1, awaitingUpdate: 0 },
     ]);
     expect(await stageCounts(db, { congress: 119, type: "s" })).toEqual([
-      { stage: "in-committee", count: 1 },
+      { stage: "in-committee", count: 1, awaitingUpdate: 0 },
     ]);
   });
 

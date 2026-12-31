@@ -1,4 +1,5 @@
 ---
+import type { BillType } from "../db/schema";
 import { formatCount } from "../lib/format";
 import {
   type DisplayStage,
@@ -6,18 +7,20 @@ import {
   stageLabel,
   withoutStage,
 } from "../lib/stages";
-import type { StageFilter } from "../queries/bills";
+import { type StageFilter, stagesOf } from "../queries/bills";
 
 type Props = {
   /** In any order. A stage that is left out has no bar. */
   counts: { stage: DisplayStage; count: number }[];
+  /** The type of every bill counted, when they have one type. */
+  type?: BillType | undefined;
   /** The stage the list is filtered by. */
   selected: StageFilter | undefined;
   /** The address of the list filtered by a stage. */
   hrefOf: (stage: DisplayStage) => string;
 };
 
-const { counts, selected, hrefOf } = Astro.props;
+const { counts, type, selected, hrefOf } = Astro.props;
 
 // One linear scale from zero, on which the largest count fills the width. A bar is never
 // thinner than 2 pixels, so the number beside it is what gives the exact count.
@@ -30,10 +33,7 @@ const groups = [
   bars.filter(({ stage }) => withoutStage.includes(stage)),
 ].filter((group) => group.length > 0);
 
-const isSelected = (stage: DisplayStage) =>
-  selected === "became-law"
-    ? stage === "law" || stage === "veto-overridden"
-    : stage === selected;
+const selectedStages = selected ? stagesOf(selected) : [];
 ---
 
 <div>
@@ -42,8 +42,8 @@ const isSelected = (stage: DisplayStage) =>
       <ul role="list">
         {group.map(({ stage, count }) => (
           <li>
-            <a href={hrefOf(stage)} aria-current={isSelected(stage) ? "true" : undefined}>
-              <span class="label">{stageLabel(stage)}</span>{" "}
+            <a href={hrefOf(stage)} aria-current={selectedStages.includes(stage) ? "true" : undefined}>
+              <span class="label">{stageLabel(stage, type)}</span>{" "}
               <span class="count">{formatCount(count)}</span>
               <svg aria-hidden="true">
                 <rect width="2" height="100%" />

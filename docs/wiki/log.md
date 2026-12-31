@@ -227,3 +227,7 @@ Bills waiting to be loaded no longer have a bar, because theirs dwarfed the rest
 ## [2026-12-31] fix | A reserved number that has been used has one stage everywhere
 
 The bills list and the chart called such a bill introduced until its detail loaded, while its own page said "No actions recorded". The rule now reads the count of actions in `detail_version`, so all of them say the latter. The data model page explains the rule, and the bill page no longer has one of its own. Under a type filter, the sentence about loaded bills now counts that type, as the bars do.
+
+## [2026-12-31] fix | Counts of stages that may be behind, and made-up bills with real numbers
+
+The bills list now says how many of the bills it counts have an update waiting, and uses the wording for the type in force. The page on queries has new measurements, taken after the stage rule began to read `detail_version`. The made-up House bills of the browser tests had numbers that real bills have, so they moved to 90001 and up; the conventions page says how to choose a number.

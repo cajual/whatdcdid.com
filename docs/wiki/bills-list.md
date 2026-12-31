@@ -18,13 +18,15 @@
 
 A row shows "as of the last full load" after the stage of a loaded bill with an update waiting, as the bill's own page does; the words come from `stageAsOf` in `src/lib/stages.ts`. The latest action in the row can be newer than the stage. [The bill page](bill-page.md) explains this.
 
+The chart and the count above the list include such bills under their old stage. A sentence under each therefore says how many of the bills counted there have an update waiting. The one above the list covers every bill that matches the filters, not only the 50 on the page. Both come from `stageCounts`, and `updateWaitingSentence` writes them.
+
 ## Filters
 
 The form uses `GET` and needs no script. It sends a filter that is not chosen as an empty value, and the page drops an empty or unknown value before it calls a query. Every link the page writes names the Congress, so that page 2 of a list stays in the same Congress when a new one starts.
 
 The stage filter offers only the stages at which the Congress has bills, whatever the type, plus the one in force. `became-law`, which covers `law` and `veto-overridden`, is offered only while it is in force. It is there for links from other pages, and beside "Became law" it would be hard to tell apart.
 
-The chart and the filter use the general wording of a stage, and a row uses the wording for its type. A concurrent resolution filtered by "Passed the House" therefore reads "Agreed to by the House"; see [Words and figures on pages](page-words.md).
+With a type in force, the chart, the filter, and the count above the list use the wording of a stage for that type, as every row does. Without one they use the general wording, so a concurrent resolution under "Passed the House" reads "Agreed to by the House" in its row; see [Words and figures on pages](page-words.md).
 
 The bars, the form, and the page links lead to `#list`, so that a reader who follows one sees the list and not the chart again.
 

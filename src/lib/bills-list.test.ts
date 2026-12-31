@@ -6,6 +6,7 @@ import {
   nothingFoundSentence,
   parseBillsParams,
   stageFilterLabel,
+  updateWaitingSentence,
 } from "./bills-list";
 
 test.each([
@@ -43,6 +44,14 @@ test("the filter for both ways of becoming law has a label of its own", () => {
   expect(stageFilterLabel("law")).toBe("Became law");
 });
 
+test("a stage filter has the verb for the type in force", () => {
+  expect(stageFilterLabel("passed-house")).toBe("Passed the House");
+  expect(stageFilterLabel("passed-house", "hr")).toBe("Passed the House");
+  expect(stageFilterLabel("passed-house", "hconres")).toBe(
+    "Agreed to by the House",
+  );
+});
+
 test.each([
   [
     { congress: 119 },
@@ -55,6 +64,11 @@ test.each([
     { congress: 119, type: "sconres", stage: "none" },
     2,
     "2 Senate concurrent resolutions in the 119th Congress listed as “No stage determined”.",
+  ],
+  [
+    { congress: 119, type: "hconres", stage: "passed-senate" },
+    1,
+    "1 House concurrent resolution in the 119th Congress listed as “Agreed to by the Senate”.",
   ],
 ] as const)("%j with %i bills is described", (list, total, expected) => {
   expect(countSentence(list, total)).toBe(expected);
@@ -105,4 +119,83 @@ test("the loading sentence names the type it counts", () => {
       "This site has loaded the details of 10 of the 12 House resolutions in the 119th Congress so far, and",
     waiting: "2 are still waiting to be loaded",
   });
+});
+
+const one = "The details of the one House bill in the 119th Congress";
+const two =
+  "This site has loaded the details of 1 of the 2 House bills in the 119th Congress so far, and";
+const none = "The details of the 2 House bills in the 119th Congress";
+
+test.each([
+  [0, 0, null],
+  [1, 0, null],
+  [1, 1, `${one} are still waiting to be loaded`],
+  [2, 0, null],
+  [2, 1, `${two} 1 is still waiting to be loaded`],
+  [2, 2, `${none} are still waiting to be loaded`],
+])("of %i House bills, %i waiting", (total, waiting, expected) => {
+  const sentence = loadingSentence({ congress: 119, type: "hr" }, [
+    { stage: "in-committee", count: total - waiting },
+    { stage: "not-loaded", count: waiting },
+  ]);
+  expect(sentence && `${sentence.loaded} ${sentence.waiting}`).toBe(expected);
+});
+
+test("one bill waiting has a general name without a type", () => {
+  expect(
+    loadingSentence({ congress: 119 }, [{ stage: "not-loaded", count: 1 }]),
+  ).toEqual({
+    loaded: "The details of the one bill or resolution in the 119th Congress",
+    waiting: "are still waiting to be loaded",
+  });
+});
+
+test.each([
+  [undefined, 5, 0, null],
+  [
+    undefined,
+    2900,
+    1200,
+    "1,200 of the bills and resolutions counted here have an update waiting, so their stage is as of their last full load.",
+  ],
+  [
+    undefined,
+    5,
+    1,
+    "1 of the bills and resolutions counted here has an update waiting, so its stage is as of its last full load.",
+  ],
+  [
+    "hres",
+    2,
+    2,
+    "2 of the House resolutions counted here have an update waiting, so their stage is as of their last full load.",
+  ],
+  [
+    "hres",
+    1,
+    1,
+    "The House resolution counted here has an update waiting, so its stage is as of its last full load.",
+  ],
+  [
+    undefined,
+    1,
+    1,
+    "The bill or resolution counted here has an update waiting, so its stage is as of its last full load.",
+  ],
+] as const)(
+  "for type %s, of %i bills %i have an update waiting",
+  (type, count, awaitingUpdate, expected) => {
+    expect(updateWaitingSentence(type, [{ count, awaitingUpdate }])).toBe(
+      expected,
+    );
+  },
+);
+
+test("the update sentence adds up the stages it is given", () => {
+  const counts = [
+    { count: 3, awaitingUpdate: 1 },
+    { count: 4, awaitingUpdate: 2 },
+  ];
+  expect(updateWaitingSentence("s", counts)).toContain("3 of the Senate bills");
+  expect(updateWaitingSentence("s", [])).toBeNull();
 });

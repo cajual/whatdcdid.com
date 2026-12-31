@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
 import {
   type BillType,
@@ -168,6 +168,21 @@ export const stageFilters = [
 
 export type StageFilter = (typeof stageFilters)[number];
 
+/** The stages that a filter covers. */
+export function stagesOf(filter: StageFilter): DisplayStage[] {
+  return filter === "became-law" ? ["law", "veto-overridden"] : [filter];
+}
+
+export interface StageCount {
+  stage: DisplayStage;
+  count: number;
+  /**
+   * How many of them were loaded and have an update waiting, so that their stage is as of
+   * their last full load.
+   */
+  awaitingUpdate: number;
+}
+
 /** A type or a stage that does not exist matches nothing. The page drops such a filter. */
 export async function listBills(
   db: Db,
@@ -190,14 +205,12 @@ export async function listBills(
   ) {
     return emptyPage(page);
   }
-  const stages: DisplayStage[] | undefined =
-    stage === "became-law" ? ["law", "veto-overridden"] : stage && [stage];
   return pageOfBills(
     db,
     and(
       eq(bills.congress, congress),
       type && eq(bills.type, type),
-      stages && inArray(displayStageSql, stages),
+      stage && inArray(displayStageSql, stagesOf(stage)),
     ),
     [newestAction, asc(bills.type), asc(bills.number)],
     page,
@@ -208,10 +221,14 @@ export async function listBills(
 export async function stageCounts(
   db: Db,
   { congress, type }: { congress: number; type?: BillType | undefined },
-): Promise<{ stage: DisplayStage; count: number }[]> {
+): Promise<StageCount[]> {
   if (!isStorable(congress) || !isFilter(type, billTypes)) return [];
   return db
-    .select({ stage: displayStageSql, count: count() })
+    .select({
+      stage: displayStageSql,
+      count: count(),
+      awaitingUpdate: sql<number>`(count(*) filter (where ${bills.needsDetail} and ${bills.detailVersion} is not null))::int`,
+    })
     .from(bills)
     .where(and(eq(bills.congress, congress), type && eq(bills.type, type)))
     .groupBy(displayStageSql)

@@ -7,6 +7,7 @@ import {
   loadingSentence,
   nothingFoundSentence,
   stageFilterLabel,
+  updateWaitingSentence,
 } from "../lib/bills-list";
 import { emptyListSentence } from "../lib/congress-param";
 import {
@@ -17,30 +18,23 @@ import {
   formatCount,
   formatDate,
 } from "../lib/format";
-import {
-  type DisplayStage,
-  displayStages,
-  stageAsOf,
-  stageLabel,
-} from "../lib/stages";
+import { displayStages, stageAsOf, stageLabel } from "../lib/stages";
 import type { BillRow, Page } from "../queries/bill-rows";
-import type { StageFilter } from "../queries/bills";
+import { type StageCount, type StageFilter, stagesOf } from "../queries/bills";
 import Pagination from "./Pagination.astro";
 import StageChart from "./StageChart.astro";
 
 // Everything on the bills list under its heading. The page only runs the queries, so the
 // states its database cannot show in a browser test are tested here.
 
-type Counts = { stage: DisplayStage; count: number }[];
-
 type Props = {
   list: BillsList;
   now: Date;
   bills: Page<BillRow>;
   /** For every type. */
-  congressCounts: Counts;
+  congressCounts: StageCount[];
   /** For the type in force, or for every type. */
-  chartCounts: Counts;
+  chartCounts: StageCount[];
 };
 
 const { list, now, bills, congressCounts, chartCounts } = Astro.props;
@@ -50,6 +44,14 @@ const chartSubject = type ? `${billTypeName(type)}s` : "Bills and resolutions";
 // Waiting to be loaded is not a stage, and the sentence under the chart gives its count.
 const bars = chartCounts.filter((counted) => counted.stage !== "not-loaded");
 const loading = loadingSentence(list, chartCounts);
+const chartUpdates = updateWaitingSentence(type, bars);
+// Of every bill that matches the filters, not only those on this page.
+const listUpdates = updateWaitingSentence(
+  type,
+  chartCounts.filter(
+    (counted) => !stage || stagesOf(stage).includes(counted.stage),
+  ),
+);
 
 // The stages this Congress has bills at, and the one in force, which may have none.
 const stageOptions: StageFilter[] = displayStages.filter(
@@ -74,6 +76,7 @@ const listPath = (changes: Partial<BillsList> & { page?: number }) =>
           <h2>{chartSubject} at each stage</h2>
           <StageChart
             counts={bars}
+            type={type}
             selected={stage}
             hrefOf={(chosen) => listPath({ stage: chosen })}
           />
@@ -85,9 +88,10 @@ const listPath = (changes: Partial<BillsList> & { page?: number }) =>
           <a href={listPath({ stage: "not-loaded" })}>{loading.waiting}</a>.
         </p>
       )}
+      {chartUpdates && <p class="note">{chartUpdates}</p>}
 
       <section id="list">
-        <h2>List</h2>
+        <h2>Bills and resolutions</h2>
         <form action="/bills#list" method="get">
           <input type="hidden" name="congress" value={congress} />
           <label>
@@ -96,7 +100,7 @@ const listPath = (changes: Partial<BillsList> & { page?: number }) =>
               <option value="">All stages</option>
               {stageOptions.map((option) => (
                 <option value={option} selected={option === stage}>
-                  {stageFilterLabel(option)}
+                  {stageFilterLabel(option, type)}
                 </option>
               ))}
             </select>
@@ -126,6 +130,7 @@ const listPath = (changes: Partial<BillsList> & { page?: number }) =>
         {bills.items.length > 0 && (
           <>
             <p class="total">{countSentence(list, bills.total)}</p>
+            {listUpdates && <p class="note">{listUpdates}</p>}
             <p class="note">
               The newest action comes first. Titles are the ones on Congress.gov.
             </p>

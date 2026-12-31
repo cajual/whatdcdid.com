@@ -7,9 +7,11 @@ import type {
 } from "../src/congress/schemas";
 
 // What the seed loads that is not in the recorded responses, written by hand with real names
-// and IDs. What is made up has a number from 9001 up and a title that says it is test data,
-// and so does the member who sponsors it. `seed.ts` puts it in the database together with the
-// recorded responses.
+// and IDs. What is made up has a title that says it is test data, and so has the member who
+// sponsors it. Its number is far above any the chamber reaches, so that no real bill gets
+// invented facts: from 9001 for resolutions and from 90001 for House bills, of which the 119th
+// Congress has more than 11,000. `seed.ts` puts it in the database together with the recorded
+// responses.
 
 /** The time on the server's clock during the browser tests, inside the 119th Congress. */
 export const e2eNow = "2026-12-15T12:00:00Z";
@@ -510,13 +512,17 @@ export const hconres9006Actions: BillActionItem[] = [
   },
 ];
 
+/** As long as many real titles, with a word that no narrow screen can hold on one line. */
+const longTitle = `A bill that exists only in the test data, number 90028, to show that a title of several lines, in which one word is far wider than the screen of a phone, does not make the page scroll sideways: ${"testdata".repeat(15)}.`;
+
 /**
- * H.R. 9100 to 9160, which do not exist: enough bills for a second page of the list. All are
- * in committee, with their latest actions in February 2025, before those of the other bills.
+ * H.R. 90001 to 90061, which do not exist: enough bills for a second page of the list. All
+ * are in committee, with their latest actions in February 2025, before those of the other
+ * bills.
  */
 export const madeUpBills: { detail: BillDetail; actions: BillActionItem[] }[] =
   Array.from({ length: 61 }, (_, index) => {
-    const number = 9100 + index;
+    const number = 90001 + index;
     const date = `2025-02-${String((index % 28) + 1).padStart(2, "0")}`;
     const text = "Referred to the committee that exists only in the test data.";
     return {
@@ -524,7 +530,10 @@ export const madeUpBills: { detail: BillDetail; actions: BillActionItem[] }[] =
         congress: 119,
         type: "hr",
         number,
-        title: `A bill that exists only in the test data, number ${number}.`,
+        title:
+          number === 90028
+            ? longTitle
+            : `A bill that exists only in the test data, number ${number}.`,
         originChamber: "house",
         introducedDate: date,
         latestActionDate: date,

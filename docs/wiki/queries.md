@@ -45,6 +45,7 @@ Every list has a complete order, so a bill cannot appear on two pages or on none
 ## Counts
 
 - `sponsoredCount` equals the total of `listSponsored`, so it includes reserved numbers, which Congress.gov records with a sponsor.
+- `stageCounts` gives two numbers for each stage: the bills at it, and `awaitingUpdate`, how many of those were loaded and have an update waiting. A bill that was never loaded is not in the second, because it has no stage that could be out of date.
 - `cosponsoredCount` leaves out the bills a member withdrew from.
 - A bill has a sponsor and cosponsors only after its detail is fetched. Until every bill's detail is stored, both counts are too low.
 
@@ -54,14 +55,25 @@ We ran `explain analyze` on 2026-12-31 against a local database with 21,060 bill
 
 | Index | Serves | Before | After |
 | --- | --- | --- | --- |
-| `bills_congress_latest_action_idx` | `listBills`, first page | 5.8 ms | 0.02 ms |
+| `bills_congress_latest_action_idx` | `listBills`, first page | 5.8 ms | 0.01 ms |
 | `bills_congress_latest_action_idx` | `recentActivity` | 3.7 ms | 0.01 ms |
 | `bills_sponsor_bioguide_id_idx` | `listSponsored` | 0.8 ms | 0.03 ms |
 | `bill_cosponsors_bioguide_id_idx` | The cosponsored count in `getMember` | 0.75 ms | 0.03 ms |
 
 The first index has the list's exact order, including `nulls last`. If the order in the query changes, the index has to change with it.
 
-Some queries still read every bill of a Congress: the total for `listBills`, `stageCounts`, and a filter on a stage that few bills have. Each took under 3 ms, so they have no index of their own. `bill_cosponsors` had 14,928 rows when we measured, with the detail of 2,911 bills stored, and will grow as the rest load.
+Some queries still read the whole table. We measured these the same day, after the stage rule started to read `detail_version`, and give the median of nine runs:
+
+| Query | Plan | Time |
+| --- | --- | --- |
+| The total for `listBills`, no filter | Sequential scan | 1.2 ms |
+| `listBills` for `failed-house`, which has 2 bills: the rows, then the total | Sequential scan for each | 1.3 ms and 1.3 ms |
+| `listBills` for `in-committee`, which has 2,776 bills: the rows, then the total | Sequential scan for each | 1.8 ms and 1.4 ms |
+| `listBills`, last page (422), no filter: the rows | Index scan over all 21,060 entries | 2.9 ms |
+| `stageCounts` | Sequential scan and hash aggregate | 2.9 ms |
+| `stageCounts` for House bills | Sequential scan and hash aggregate | 2.1 ms |
+
+Each is fast enough without an index of its own. `bill_cosponsors` had 14,928 rows when we measured, with the detail of 2,911 bills stored, and will grow as the rest load.
 
 ## Open questions
 

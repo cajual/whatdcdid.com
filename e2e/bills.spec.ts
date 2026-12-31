@@ -53,7 +53,7 @@ test("the list shows bills by their newest action, with a reserved number last",
     "H.Res. 214",
     "H.Res. 9001",
     "H.Con.Res. 9006",
-    "H.R. 9127",
+    "H.R. 90028",
   ]);
   await expect(rows(page).nth(2)).toHaveText(
     /^\s*H\.R\. 1\s+An act to provide for reconciliation pursuant to title II of H\. Con\. Res\. 14\.\s+Became law\s+Latest action: July 4, 2025\s*$/,
@@ -72,6 +72,16 @@ test("a stage in a row has the verb for the bill's type", async ({ page }) => {
   await page.goto("/bills?type=hconres");
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page)).toContainText("Agreed to by the House");
+
+  // The chart, the form, and the count say the same once the type is known.
+  await page.getByRole("link", { name: /^Agreed to by the House/ }).click();
+  await expect(chosen(page, "Stage")).toHaveText("Agreed to by the House");
+  await expect(
+    page.getByText(
+      "1 House concurrent resolution in the 119th Congress listed as “Agreed to by the House”.",
+    ),
+  ).toBeVisible();
+  await expect(page.getByRole("main")).not.toContainText("Passed the House");
 });
 
 test("a row qualifies the stage of a loaded bill with an update waiting", async ({
@@ -299,12 +309,77 @@ for (const query of [
   });
 }
 
-test("the list fits a screen 320 pixels wide", async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 640 });
-  await page.goto("/bills?stage=became-law");
-  const overflow = await page.evaluate(() => {
-    const { scrollWidth, clientWidth } = document.documentElement;
-    return scrollWidth - clientWidth;
+for (const query of ["", "?page=2", "?type=hres"]) {
+  test(`/bills${query} fits a screen 320 pixels wide`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto(`/bills${query}`);
+    // The first page has the title with a word far wider than the screen.
+    await expect(page.getByText("testdatatestdata")).toHaveCount(
+      query === "" ? 1 : 0,
+    );
+    const overflow = await page.evaluate(() => {
+      const { scrollWidth, clientWidth } = document.documentElement;
+      return scrollWidth - clientWidth;
+    });
+    expect(overflow).toBe(0);
   });
-  expect(overflow).toBe(0);
+}
+
+test("the page's headings follow its sections", async ({ page }) => {
+  await page.goto("/bills");
+  const headings = page.getByRole("main").locator("h1, h2, h3, h4");
+  await expect(headings).toHaveText([
+    "Bills and resolutions in the 119th Congress",
+    "Bills and resolutions at each stage",
+    "Bills and resolutions",
+    "Sources",
+  ]);
+  await expect(page.getByRole("main").locator("h2")).toHaveCount(3);
 });
+
+const updateWaiting = (subject: string) =>
+  `${subject} an update waiting, so ${/ have$/.test(subject) ? "their stage is as of their" : "its stage is as of its"} last full load.`;
+
+// H.Res. 9003 is in committee and H.Res. 9004 had no actions. Both have an update waiting.
+for (const [query, inChart, inList] of [
+  [
+    "",
+    "2 of the bills and resolutions counted here have",
+    "2 of the bills and resolutions counted here have",
+  ],
+  [
+    "?type=hres",
+    "2 of the House resolutions counted here have",
+    "2 of the House resolutions counted here have",
+  ],
+  [
+    "?stage=in-committee",
+    "2 of the bills and resolutions counted here have",
+    "1 of the bills and resolutions counted here has",
+  ],
+  [
+    "?stage=no-actions",
+    "2 of the bills and resolutions counted here have",
+    "1 of the bills and resolutions counted here has",
+  ],
+  [
+    "?type=hres&stage=no-actions",
+    "2 of the House resolutions counted here have",
+    "The House resolution counted here has",
+  ],
+  ["?stage=law", "2 of the bills and resolutions counted here have", null],
+  ["?type=hr", null, null],
+] as const) {
+  test(`/bills${query} says how many stages wait for an update`, async ({
+    page,
+  }) => {
+    await page.goto(`/bills${query}`);
+    const all = page.getByText(/an update waiting, so /);
+    const list = page.locator("#list").getByText(/an update waiting, so /);
+    await expect(all).toHaveCount(Number(!!inChart) + Number(!!inList));
+    await expect(list).toHaveCount(Number(!!inList));
+    if (inChart)
+      await expect(all.first()).toContainText(updateWaiting(inChart));
+    if (inList) await expect(list).toHaveText(updateWaiting(inList));
+  });
+}

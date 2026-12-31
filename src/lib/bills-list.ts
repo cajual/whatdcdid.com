@@ -1,9 +1,13 @@
 import { z } from "zod";
 import { type BillType, billTypes } from "../db/schema";
-import { type StageFilter, stageFilters } from "../queries/bills";
+import {
+  type StageCount,
+  type StageFilter,
+  stageFilters,
+} from "../queries/bills";
 import { MAX_PAGE } from "../queries/bounds";
 import { billTypeName, formatCount, ordinal } from "./format";
-import { type DisplayStage, stageLabel } from "./stages";
+import { stageLabel } from "./stages";
 
 // The address and the words of the bills list. See docs/wiki/bills-list.md.
 
@@ -47,16 +51,16 @@ export function billsPath({
   return `/bills?${params}`;
 }
 
-/** The name of a stage filter. It covers every type, so it has the general wording. */
-export function stageFilterLabel(stage: StageFilter): string {
+/** The name of a stage filter, with the verb for the type in force if there is one. */
+export function stageFilterLabel(stage: StageFilter, type?: BillType): string {
   return stage === "became-law"
     ? "Became law, including over a veto"
-    : stageLabel(stage);
+    : stageLabel(stage, type);
 }
 
 /** " in the 119th Congress listed as “In committee”." */
-function scope({ congress, stage }: BillsList): string {
-  const listedAs = stage ? ` listed as “${stageFilterLabel(stage)}”` : "";
+function scope({ congress, stage, type }: BillsList): string {
+  const listedAs = stage ? ` listed as “${stageFilterLabel(stage, type)}”` : "";
   return ` in the ${ordinal(congress)} Congress${listedAs}.`;
 }
 
@@ -86,14 +90,40 @@ export function nothingFoundSentence(list: BillsList): string {
  */
 export function loadingSentence(
   { congress, type }: BillsList,
-  counts: { stage: DisplayStage; count: number }[],
+  counts: Pick<StageCount, "stage" | "count">[],
 ): { loaded: string; waiting: string } | null {
   const waiting =
     counts.find(({ stage }) => stage === "not-loaded")?.count ?? 0;
   if (waiting === 0) return null;
   const total = counts.reduce((sum, { count }) => sum + count, 0);
+  if (waiting === total) {
+    return {
+      loaded: `The details of the ${total === 1 ? "one" : formatCount(total)} ${counted(type, total)} in the ${ordinal(congress)} Congress`,
+      waiting: "are still waiting to be loaded",
+    };
+  }
   return {
     loaded: `This site has loaded the details of ${formatCount(total - waiting)} of the ${formatCount(total)} ${counted(type, total)} in the ${ordinal(congress)} Congress so far, and`,
     waiting: `${formatCount(waiting)} ${waiting === 1 ? "is" : "are"} still waiting to be loaded`,
   };
+}
+
+/**
+ * How many of the bills counted were loaded and have an update waiting, or null when none
+ * has. The words are those that `stageAsOf` puts on a single bill.
+ */
+export function updateWaitingSentence(
+  type: BillType | undefined,
+  counts: Pick<StageCount, "count" | "awaitingUpdate">[],
+): string | null {
+  const total = counts.reduce((sum, { count }) => sum + count, 0);
+  const waiting = counts.reduce((sum, stage) => sum + stage.awaitingUpdate, 0);
+  if (waiting === 0) return null;
+  const subject =
+    total === 1
+      ? `The ${counted(type, 1)}`
+      : `${formatCount(waiting)} of the ${counted(type, total)}`;
+  return waiting === 1
+    ? `${subject} counted here has an update waiting, so its stage is as of its last full load.`
+    : `${subject} counted here have an update waiting, so their stage is as of their last full load.`;
 }

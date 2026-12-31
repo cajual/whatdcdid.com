@@ -295,6 +295,16 @@ test("the stage chart follows a bill's path, then what has no stage, on one line
   expect(html).not.toContain("style=");
 });
 
+test("the stage chart has the verb for the type it is given", async () => {
+  const html = await render(StageChart, {
+    counts: [{ stage: "passed-house", count: 1 }],
+    selected: undefined,
+    type: "hconres",
+    hrefOf: () => "/bills",
+  });
+  expect(textOf(html)).toBe("Agreed to by the House 1");
+});
+
 test("the stage chart has no group without a stage when every bill has one", async () => {
   const html = await render(StageChart, {
     counts: [{ stage: "law", count: 1 }],
@@ -352,7 +362,7 @@ test("a Congress without bills gets one sentence, with no chart, filters, or lis
 });
 
 test("while every bill is waiting there is no chart, and the sentence links to them", async () => {
-  const counts = [{ stage: "not-loaded", count: 3 }];
+  const counts = [{ stage: "not-loaded", count: 3, awaitingUpdate: 0 }];
   const html = await render(BillsListing, {
     list: { congress: 120, type: "hr" },
     now: inThe120th,
@@ -362,11 +372,38 @@ test("while every bill is waiting there is no chart, and the sentence links to t
   });
   expect(html).not.toContain("<svg");
   expect(textOf(html)).toContain(
-    "0 of the 3 House bills in the 120th Congress",
+    "The details of the 3 House bills in the 120th Congress",
   );
   expect(linksIn(html)[0]).toEqual({
     href: "/bills?congress=120&stage=not-loaded&type=hr#list",
     current: undefined,
-    text: "3 are still waiting to be loaded",
+    text: "are still waiting to be loaded",
   });
+});
+
+test("both ways of becoming law count in the list's update sentence", async () => {
+  const counts = [
+    { stage: "in-committee", count: 9, awaitingUpdate: 4 },
+    { stage: "law", count: 5, awaitingUpdate: 1 },
+    { stage: "veto-overridden", count: 2, awaitingUpdate: 1 },
+  ];
+  const row = { congress: 119, type: "hr", title: "A title", pending: false };
+  const html = await render(BillsListing, {
+    list: { congress: 119, stage: "became-law" },
+    now: inThe119th,
+    bills: {
+      items: [
+        { ...row, number: 1, latestActionDate: null, displayStage: "law" },
+      ],
+      total: 7,
+      page: 1,
+      pages: 1,
+    },
+    congressCounts: counts,
+    chartCounts: counts,
+  });
+  const text = textOf(html);
+  // The chart counts every stage, and the list only its own.
+  expect(text).toMatch(/6 of the bills and resolutions counted here have/);
+  expect(text).toMatch(/2 of the bills and resolutions counted here have/);
 });
