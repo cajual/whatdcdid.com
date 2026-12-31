@@ -1,9 +1,7 @@
 ---
 import Sources from "../components/Sources.astro";
 import { congressStartYear, coveredCongresses } from "../congress/congresses";
-import { db } from "../db/instance";
 import { type BillStage, billStages } from "../db/schema";
-import { lastUpdated } from "../ingest/freshness";
 import Base from "../layouts/Base.astro";
 import { ordinal } from "../lib/format";
 import { SITE_NAME } from "../lib/site";
@@ -11,8 +9,6 @@ import { stageLabel } from "../lib/stages";
 import { HOME_ACTIONS } from "../queries/home";
 
 // What this page may say, and what to change with it, is in docs/wiki/methodology-page.md.
-
-const updated = await lastUpdated(db, ["members", "bills"]);
 
 const [first] = coveredCongresses;
 const firstCongress = `${ordinal(first)} Congress, which began on January 3, ${congressStartYear(first)}`;
@@ -54,8 +50,8 @@ const stageMeanings: Record<BillStage, string> = {
 
 <Base
   title={`Methodology | ${SITE_NAME}`}
-  lastUpdated={updated}
-  sources={["Congress.gov"]}
+  lastUpdated={undefined}
+  sources={[]}
 >
   <div class="methodology">
     <h1>Methodology</h1>
@@ -82,7 +78,7 @@ const stageMeanings: Record<BillStage, string> = {
           The site is set to ask Congress.gov for changes every 30 minutes. A check can fail, for example because Congress.gov does not answer, and one is skipped if the check before it is still running. The pages then keep showing what was loaded before.
         </p>
         <p>
-          The foot of a page says when its data was last updated, which is when the last successful check finished. A check also counts as successful if it stopped before it had loaded every detail, so some bills can still be waiting after it. Bills and members are checked separately, so a page that uses both shows the older of the two times.
+          The foot of a page that shows bills or members says when that data was last updated, which is when the last successful check finished. A check also counts as successful if it stopped before it had loaded every detail, so some bills can still be waiting after it. Bills and members are checked separately, so a page that uses both shows the older of the two times.
         </p>
       </div>
     </section>

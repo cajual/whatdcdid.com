@@ -6,6 +6,8 @@
 
 It states how this site reads the record, not how Congress works. Why a bill goes to a committee is for an explainer, which needs Ryan's approval. "Pocket vetoed" is therefore named there and not explained. The page also makes no claim to be unbiased. It describes the practice instead: fixed sentences, the same wording for both chambers, and the order of lists.
 
+The page shows no bills or members, so it reads nothing from the database and its footer has no time. It therefore stays up while the database is down, which `e2e/outage.spec.ts` checks.
+
 ## What has to change with it
 
 The labels of the stages come from `stageLabel`, and TypeScript fails if a stage has no description. Nothing checks the rest, so change the page together with:

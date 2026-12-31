@@ -24,7 +24,6 @@ test("pages that read the database answer 503 when it is down", async ({
     }).toPass();
     for (const path of [
       "/",
-      "/methodology",
       "/bills",
       "/bills/119/hr/1",
       "/members",
@@ -43,6 +42,9 @@ test("pages that read the database answer 503 when it is down", async ({
       expect(await response.text(), path).toContain("Page not found");
       expect(response.headers(), path).toMatchObject(securityHeaders);
     }
+    // The methodology page shows no data, so readers can still open it.
+    const methodology = await request.get(`${address}/methodology`);
+    expect(methodology.status()).toBe(200);
   } finally {
     server.kill();
   }

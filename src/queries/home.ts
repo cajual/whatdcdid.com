@@ -48,7 +48,7 @@ export function homePage(
     const [counts, activity, updated] = await Promise.all([
       stageCounts(snapshot, { congress }),
       recentActivity(snapshot, { congress, limit: HOME_ACTIONS }),
-      lastUpdated(snapshot, ["members", "bills"]),
+      lastUpdated(snapshot, ["bills"]),
     ]);
     return { counts, activity, updated };
   });

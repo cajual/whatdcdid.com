@@ -12,7 +12,13 @@ test("the navigation leads to the methodology page", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Methodology",
   );
-  await expect(page.getByText("Data last updated")).toBeVisible();
+});
+
+test("it shows no data, so its footer gives no time for any", async ({
+  page,
+}) => {
+  await page.goto("/methodology");
+  await expect(page.getByRole("contentinfo")).not.toContainText("updated");
 });
 
 test("it has a section for stages, which defines every label the site uses", async ({

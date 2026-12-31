@@ -94,6 +94,16 @@ A run that starts in that same moment does not see the other run's success yet, 
 
 `lastUpdated` in `src/ingest/freshness.ts` takes the sources a page draws on, finds when the latest successful run of each one finished, and returns the oldest of those times. Failed and skipped runs do not count, so a failed run never makes old data look fresh. If any of the sources has never succeeded, the result is `null`.
 
+A page names exactly the sources whose data it shows. One source too many makes current data look old, or not loaded at all, whenever that source fails. One too few hides that part of the page is old.
+
+| Page | Sources |
+| --- | --- |
+| Home, bills list | `bills` |
+| Members list | `members` |
+| Bill | `bills`, and `members` for the sponsor and the cosponsors |
+| Member | `members`, and `bills` for the bills sponsored and cosponsored |
+| Methodology, 404 | none, because they show no data |
+
 ## When a page cannot be rendered
 
 Every database query a page needs runs in that page's own frontmatter, never in a layout or component. Astro waits for the page's frontmatter before it starts the response, but it renders the components inside the page while the response is already being sent, when the status can no longer change. A query that fails in a component would therefore cut the page off part-way instead of producing an error page.

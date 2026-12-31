@@ -1,15 +1,16 @@
 import { afterAll, beforeEach, expect, test } from "vitest";
 import { addBill, listedOnly, reserved } from "../../test/db/rows";
 import { createDb } from "../db/client";
+import { ingestRuns } from "../db/schema";
 import { homeFigures } from "../lib/home";
-import { listBills, type StageFilter } from "./bills";
+import { billsListPage, listBills, type StageFilter } from "./bills";
 import { homePage, recentActivity } from "./home";
 
 // test/db/setup.ts has already checked that this is set and names a test database.
 const { db, close } = createDb(process.env.TEST_DATABASE_URL ?? "");
 
 beforeEach(async () => {
-  await db.execute("truncate table bills cascade");
+  await db.execute("truncate table bills, ingest_runs cascade");
 });
 
 afterAll(close);
@@ -126,3 +127,28 @@ test("the home page lists the bills with the 30 newest actions", async () => {
   expect(activity[0]?.number).toBe(31);
   expect(activity.at(-1)?.number).toBe(2);
 });
+
+test.each([
+  ["has never succeeded", null],
+  ["last succeeded earlier", new Date("2026-12-01T00:00:00Z")],
+])(
+  "the home page is as fresh as the bills list when the members source %s",
+  async (_, membersAt) => {
+    const billsAt = new Date("2026-12-02T00:00:00Z");
+    const run = (source: string, at: Date) => ({
+      source,
+      status: "succeeded" as const,
+      startedAt: at,
+      finishedAt: at,
+    });
+    await db
+      .insert(ingestRuns)
+      .values([
+        run("bills", billsAt),
+        ...(membersAt ? [run("members", membersAt)] : []),
+      ]);
+    const list = await billsListPage(db, { congress: 119, page: 1 });
+    expect(list.updated).toEqual(billsAt);
+    expect((await homePage(db, 119)).updated).toEqual(list.updated);
+  },
+);

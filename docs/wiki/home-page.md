@@ -1,6 +1,6 @@
 # The home page
 
-`src/pages/index.astro` shows one Congress: four figures, then the 30 bills and resolutions with the newest latest actions. It makes one call, to `homePage` in `src/queries/home.ts`, and `HomeFeed` draws everything under the first lines, apart from the page for the same reason as [the bills list](bills-list.md). `src/lib/home.ts` works out the figures and their sentence.
+`src/pages/index.astro` shows one Congress: four figures, then the 30 bills and resolutions with the newest latest actions. It makes one call, to `homePage` in `src/queries/home.ts`, and `HomeFeed` draws everything under the first lines, apart from the page for the same reason as [the bills list](bills-list.md). `src/lib/home.ts` works out the figures and their sentence. The time in the footer is that of the `bills` source alone, as on the bills list, because the page shows nothing about members; see [Architecture](architecture.md#how-last-updated-is-computed).
 
 ## The figures
 
