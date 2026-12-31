@@ -135,3 +135,8 @@ The `members` source filled production in two scheduled runs on 2026-12-30. The 
 ## [2026-12-31] change | Browser tests against a seeded database
 
 Added a section on the browser tests to the conventions page: their separate database, what the seed holds and where it differs from the real record, and how the server's clock is fixed. Added `npm run e2e` and `npm run e2e:install` to `CLAUDE.md`.
+
+## [2026-12-31] ci | Browser tests run in CI
+
+Added the `e2e` job to `.github/workflows/ci.yml`: its own Postgres service, the Chromium that Playwright downloads, and `npm run e2e`. A failed run uploads the Playwright report. `e2e` is a required status check in the `protect-main` ruleset beside `ci`.
+
