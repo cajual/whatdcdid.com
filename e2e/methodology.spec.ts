@@ -60,6 +60,15 @@ test("it has a section for votes, which defines every kind and every cast", asyn
   }
 });
 
+test("it has a section for topics, which says what is labeled so far", async ({
+  page,
+}) => {
+  await page.goto("/methodology");
+  const topics = page.locator("#topics");
+  await expect(topics.getByRole("heading")).toHaveText("Topics");
+  await expect(topics).toContainText("Only bills and resolutions have a topic");
+});
+
 test("it links to its sources", async ({ page }) => {
   await page.goto("/methodology");
   const sources = page.locator("section").filter({
@@ -88,6 +97,7 @@ test("every link to a part of the page leads to a section", async ({
     "/bills/119/hr/139",
     "/votes",
     "/votes/parties",
+    "/topics",
   ]) {
     await page.goto(path);
     const hrefs = await page
@@ -103,6 +113,7 @@ test("every link to a part of the page leads to a section", async ({
   expect(targets).toContain("#cosponsors");
   expect(targets).toContain("#votes");
   expect(targets).toContain("#party-votes");
+  expect(targets).toContain("#topics");
   await page.goto("/methodology");
   for (const hash of targets) {
     await expect(page.locator(`section${hash}`), hash).toHaveCount(1);

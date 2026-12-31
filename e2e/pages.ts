@@ -19,6 +19,9 @@ export const pagePaths = [
   "/members",
   "/members/A000375",
   "/members/H001082",
+  "/topics",
+  "/topics/schools-and-education",
+  "/topics/animals",
   "/votes",
   "/votes?chamber=senate&member=H001082",
   "/votes/119/house/2/90001",
@@ -33,6 +36,7 @@ export const pagePaths = [
   "/methodology",
   "/search",
   "/search?q=test",
+  "/search?q=school",
   "/search?q=nothing-has-this-in-it",
 ];
 
