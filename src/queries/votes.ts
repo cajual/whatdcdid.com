@@ -7,6 +7,7 @@ import {
   gte,
   inArray,
   lte,
+  notInArray,
   type SQL,
   sql,
 } from "drizzle-orm";
@@ -210,6 +211,42 @@ const castColumns = {
 
 const between = ({ from, to }: DayWindow) =>
   and(gte(votes.votedOn, from), lte(votes.votedOn, to));
+
+/** The votes that a chamber of one Congress held on one day. */
+export interface VoteDay {
+  congress: number;
+  day: string;
+  chamber: Chamber;
+  votes: number;
+  /** How often a member voted yes, no, or present, without attendance calls and elections. */
+  cast: number;
+  /** How often one could have in the same votes: every position in their records. */
+  possible: number;
+}
+
+/** The votes on each of these days. A day without votes has no row. */
+export async function voteDays(
+  db: Db,
+  congresses: number[],
+  window: DayWindow,
+): Promise<VoteDay[]> {
+  // The totals of a vote are counted from its positions, of which there are hundreds for each.
+  const sumOf = (positions: SQL) =>
+    sql<number>`coalesce(sum(${positions}) filter (where ${notInArray(votes.kind, ["quorum", "election"])}), 0)::int`;
+  const cast = sql`${votes.yeas} + ${votes.nays} + ${votes.present}`;
+  return db
+    .select({
+      congress: votes.congress,
+      day: votes.votedOn,
+      chamber: votes.chamber,
+      votes: count(),
+      cast: sumOf(cast),
+      possible: sumOf(sql`${cast} + ${votes.notVoting}`),
+    })
+    .from(votes)
+    .where(and(inArray(votes.congress, congresses), between(window)))
+    .groupBy(votes.congress, votes.votedOn, votes.chamber);
+}
 
 /** One page of the votes that match, newest first. */
 async function pageOfVotes(

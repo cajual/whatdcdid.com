@@ -10,11 +10,14 @@ import {
   sql,
 } from "drizzle-orm";
 import type { Db } from "../db/client";
-import { billActions, bills, type Chamber } from "../db/schema";
-import { lastUpdated } from "../ingest/freshness";
+import { billActions, bills, type Chamber, chambers } from "../db/schema";
+import { type VotesFreshness, votesFreshness } from "../ingest/freshness";
+import type { Values } from "../lib/chart";
 import {
+  type CardKey,
   dayAfter,
   homeWindow,
+  shareOf,
   WINDOW_DAYS,
   windowCongresses,
 } from "../lib/home";
@@ -41,26 +44,33 @@ import {
 import { isStorable } from "./bounds";
 import { membersListPage } from "./members";
 import { inSnapshot } from "./snapshot";
+import { type VoteDay, voteDays } from "./votes";
 
 export interface HomeDay {
   date: string;
-  house: number;
-  senate: number;
+  /** Null on a day without votes, for the share of votes cast. */
+  house: number | null;
+  senate: number | null;
 }
 
 export interface HomeCard {
-  key: BillEvent;
-  /** The bills to which it happened in the window, each once. */
-  total: number;
-  /** The part of the total from each Congress counted, oldest first, which its bills list shows. */
+  key: CardKey;
+  /**
+   * The bills to which it happened in the window, each once, or the votes held in it. For
+   * `voting` the whole percentage of possible votes that were cast, or null without any.
+   */
+  total: number | null;
+  /** How many bills or votes the list of each Congress counted shows, oldest first. */
   byCongress: { congress: number; total: number }[];
   /** The same as the total for the 30 days before. */
-  previous: number;
+  previous: number | null;
   /**
    * Every day of the window, oldest first. A bill is on each day it had an action, and in both
    * chambers if both passed it, so the days can add up to more than the total.
    */
   days: HomeDay[];
+  /** Both chambers together on each of those days. */
+  trend: Values;
 }
 
 /** How far the days that every card but the one for introductions needs can be relied on. */
@@ -169,8 +179,61 @@ async function readEventDays(
     .groupBy(event, day, chamber);
 }
 
-/** What the five cards show, and what they leave out. A Congress that no row can have gets zeros. */
-async function readCards(
+const datesOf = (now: Date) =>
+  Array.from({ length: WINDOW_DAYS }, (_, index) =>
+    dayAfter(now, index + 1 - WINDOW_DAYS),
+  );
+
+/** The two cards on votes. Both come from the same rows, which cover the 30 days before too. */
+async function readVoteCards(
+  db: Db,
+  counted: number[],
+  now: Date,
+): Promise<HomeCard[]> {
+  const { window, before } = homeWindow(now);
+  const rows = counted.every(isStorable)
+    ? await voteDays(db, counted, { from: before.from, to: window.to })
+    : [];
+  const sum = (some: VoteDay[]) => ({
+    votes: some.reduce((total, { votes }) => total + votes, 0),
+    cast: some.reduce((total, { cast }) => total + cast, 0),
+    possible: some.reduce((total, { possible }) => total + possible, 0),
+  });
+  const inWindow = rows.filter(({ day }) => day >= window.from);
+  const previous = sum(rows.filter(({ day }) => day < window.from));
+  const byCongress = counted.map((congress) => ({
+    congress,
+    total: sum(inWindow.filter((row) => row.congress === congress)).votes,
+  }));
+  const byDate = Map.groupBy(inWindow, ({ day }) => day);
+  const days = datesOf(now).map((date) => {
+    const all = byDate.get(date) ?? [];
+    const of = (chamber: Chamber) =>
+      sum(all.filter((row) => row.chamber === chamber));
+    return { date, house: of("house"), senate: of("senate"), both: sum(all) };
+  });
+  const card = (
+    key: CardKey,
+    figureOf: (
+      counts: Omit<VoteDay, "congress" | "day" | "chamber">,
+    ) => number | null,
+  ) => ({
+    key,
+    total: figureOf(sum(inWindow)),
+    byCongress,
+    previous: figureOf(previous),
+    days: days.map(({ date, house, senate }) => ({
+      date,
+      house: figureOf(house),
+      senate: figureOf(senate),
+    })),
+    trend: days.map(({ both }) => figureOf(both)),
+  });
+  return [card("votes", ({ votes }) => votes), card("voting", shareOf)];
+}
+
+/** What the five cards on bills show, and what they leave out. A Congress that no row can have gets zeros. */
+async function readBillCards(
   db: Db,
   counted: number[],
   now: Date,
@@ -197,9 +260,9 @@ async function readCards(
       .flat()
       .map((row) => [`${row.event} ${row.day} ${row.chamber}`, row.count]),
   );
-  const dates = Array.from({ length: WINDOW_DAYS }, (_, index) =>
-    dayAfter(now, index + 1 - WINDOW_DAYS),
-  );
+  const countOn = (key: BillEvent, date: string, chamber: Chamber) =>
+    counts.get(`${key} ${date} ${chamber}`) ?? 0;
+  const dates = datesOf(now);
   const cards = billEvents.map((key) => ({
     key,
     total: sumOf(`${key} total`),
@@ -211,9 +274,12 @@ async function readCards(
     previous: sumOf(`${key} previous`),
     days: dates.map((date) => ({
       date,
-      house: counts.get(`${key} ${date} house`) ?? 0,
-      senate: counts.get(`${key} ${date} senate`) ?? 0,
+      house: countOn(key, date, "house"),
+      senate: countOn(key, date, "senate"),
     })),
+    trend: dates.map(
+      (date) => countOn(key, date, "house") + countOn(key, date, "senate"),
+    ),
   }));
   return {
     cards,
@@ -268,10 +334,10 @@ export function homePage(
   { congress, now, named }: { congress: number; now: Date; named: boolean },
 ): Promise<{
   window: DayWindow;
-  /** The Congresses whose bills the cards and `loading` count, oldest first. */
+  /** The Congresses whose bills and votes the cards and `loading` count, oldest first. */
   counted: number[];
-  /** Whether the site has any bill of those Congresses. */
-  hasBills: boolean;
+  /** Whether the site has any bill of those Congresses, or any vote on the days counted. */
+  hasRecords: boolean;
   /** In the order of the page. */
   cards: HomeCard[];
   /** Every bill of the Congress by stage, for the trackers. */
@@ -285,11 +351,22 @@ export function homePage(
     "byChamber" | "loading"
   >;
   lastUpdated: Date | null;
+  sources: VotesFreshness["sources"];
+  senateBehind: VotesFreshness["senateBehind"];
 }> {
   const counted = named ? [congress] : windowCongresses(now);
   return inSnapshot(db, async (snapshot) => {
-    const [cards, counts, laws, halfway, members, updated] = await Promise.all([
-      readCards(snapshot, counted, now),
+    const [
+      { cards, loading, hasBills },
+      voteCards,
+      counts,
+      laws,
+      halfway,
+      members,
+      { updated, sources, senateBehind },
+    ] = await Promise.all([
+      readBillCards(snapshot, counted, now),
+      readVoteCards(snapshot, counted, now),
       stageCounts(snapshot, { congress }),
       newestAt(
         snapshot,
@@ -306,17 +383,22 @@ export function homePage(
         2,
       ),
       membersListPage(snapshot, { congress }, now),
-      lastUpdated(snapshot, ["bills", "members"]),
+      votesFreshness(snapshot, { chambers, bills: true, members: true }),
     ]);
     return {
       window: homeWindow(now).window,
       counted,
-      ...cards,
+      cards: [...cards, ...voteCards],
+      loading,
+      hasRecords:
+        hasBills || voteCards.some(({ total, previous }) => total || previous),
       counts,
       laws,
       halfway,
       members: { byChamber: members.byChamber, loading: members.loading },
       lastUpdated: updated,
+      sources,
+      senateBehind,
     };
   });
 }

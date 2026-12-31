@@ -225,6 +225,10 @@ test("a member who is not stored has no page", async () => {
 /** Every bill has an action and becomes law on the day of `before`, and every member leaves. */
 async function ingestMilestones() {
   await ingestMembers();
+  const [{ next } = { next: 0 }] = await db.execute<{ next: number }>(
+    sql`select max(number) + 1 as next from votes`,
+  );
+  await addVote(next, "nay");
   await db.execute(
     sql`update bills set stage = 'law', milestones_version = 1, latest_action_date = '2026-12-01',
       introduced_date = '2026-12-01', passed_house_on = '2026-12-01', became_law_on = '2026-12-01',
@@ -245,15 +249,16 @@ test("the home page shows one state of the database, whatever commits between it
     latestActionDate: "2026-11-30",
     actionDays: ["2026-11-30"],
   });
+  await addVote(1, "yea");
   const request = { congress: 119, now: before, named: false };
   const expected = await homePage(db, request);
   const changes = commitAfterEachRead(ingestMilestones);
   const page = await homePage(db, request);
-  // The totals, the days of the actions and of the other events, the stages, the two lists, four
-  // for the members, and the update time.
-  expect(changes()).toBe(11);
+  // The totals, the days of the actions and of the other events, the votes, the stages, the two
+  // lists, four for the members, and the update time.
+  expect(changes()).toBe(12);
   expect(page).toEqual(expected);
-  expect(page.cards.map(({ total }) => total)).toEqual([1, 0, 1, 0, 0]);
+  expect(page.cards.map(({ total }) => total)).toEqual([1, 0, 1, 0, 0, 1, 100]);
   expect(sum(page.counts)).toBe(5);
   expect(page.laws).toEqual([]);
   expect(page.halfway).toHaveLength(1);

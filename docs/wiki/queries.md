@@ -43,7 +43,7 @@ The filter `became-law` covers both `law` and `veto-overridden`, and `passed-one
 
 ## Events by day
 
-`eventDays` in `bills.ts` says which columns hold the day of each event the home page counts, and which chamber it belongs to. The exception is `moved`, which goes by the days in `bill_actions`, because a bill can have an action on many days. `happenedIn` turns an event and two dates into a condition. `listBills`, `stageCounts`, and the totals in `homePage` all use it, so a card and its list cannot disagree. Change what an event means only there. A date that Postgres could not read, such as 30 February, matches nothing.
+`eventDays` in `bills.ts` says which columns hold the day of each event the home page counts, and which chamber it belongs to. The exception is `moved`, which goes by the days in `bill_actions`, because a bill can have an action on many days. `happenedIn` turns an event and two dates into a condition. `listBills`, `stageCounts`, and the totals in `homePage` all use it, so a card and its list cannot disagree. For votes, `voteDays` and the list share the condition on `voted_on`. Change what an event means only there. A date that Postgres could not read, such as 30 February, matches nothing.
 
 ## Order
 
@@ -108,6 +108,14 @@ The votes on the pages of a bill and a member were measured the same way:
 | `memberPage`, S000033 with 999 votes | 2.5 ms | 5.4 ms |
 
 Each page makes one query more than before: 6 for a bill, or 9 if anyone is named on it, and 10 for a member. `page-reads.db.test.ts` holds these numbers. `memberVotes` gets the rows and the counts from one query, with window functions that count before the limit applies. `votesFreshness` is one query as well. No new index is needed.
+
+The two cards on votes add one query to `homePage`, which now makes 12 instead of 11. `voteDays` gets the votes of both windows by Congress, day, and chamber from the 153 rows of 60 days, in 0.5 ms. It adds up the totals stored on each vote, so it does not read the positions, of which there are about 426,000. The time of the last update is still one query. We measured `homePage` before and after on the same database, as the median of twenty calls after a first one:
+
+| Call | Before | With the votes |
+| --- | --- | --- |
+| December 31, 2026 | 48.1 ms | 49.8 ms |
+| January 10, 2027, counting two Congresses | 40.6 ms | 41.5 ms |
+| January 10, 2027, the 119th named | 48.3 ms | 49.4 ms |
 
 The list reads the whole `votes` table and sorts it. The table is small, so an index in the list's order would save little, and we added none. A member's votes come from `vote_positions_bioguide_id_idx`, and the names in a vote from the primary key of `vote_positions`.
 

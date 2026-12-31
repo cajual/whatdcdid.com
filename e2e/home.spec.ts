@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { expect, type Page, test } from "@playwright/test";
 import { dataUpdatedAt, e2eNowInThe120th } from "./fixtures";
 import { databaseInThe120th } from "./guard";
-import { storeThemeChoice } from "./pages";
+import { sidewaysScroll, storeThemeChoice } from "./pages";
 
 const cards = (page: Page) =>
   page.getByRole("list", { name: "What to chart" }).getByRole("listitem");
@@ -49,7 +49,7 @@ test("a Congress that the site does not have shows the current one", async ({
   }
 });
 
-test("each card has its total and the one before, and the last three have no figure", async ({
+test("each card has its total and the one before, and the last has no figure", async ({
   page,
 }) => {
   await page.goto("/");
@@ -59,11 +59,14 @@ test("each card has its total and the one before, and the last three have no fig
     /^\s*Passed a chamber\s+3\s+1 in the 30 days before\s*$/,
     /^\s*Became law\s+2\s+1 in the 30 days before\s*$/,
     /^\s*Failed a vote\s+2\s+1 in the 30 days before\s*$/,
-    /^\s*Roll-call votes\s+Not built yet\s*$/,
-    /^\s*Members voting\s+Not built yet\s*$/,
+    /^\s*Roll-call votes\s+9\s+0 in the 30 days before\s*$/,
+    /^\s*Members voting\s+96%\s+No votes in the 30 days before\s*$/,
     /^\s*Days in session\s+Not built yet\s*$/,
   ]);
-  await expect(cards(page).getByRole("link")).toHaveCount(5);
+  await expect(cards(page).getByRole("link")).toHaveCount(7);
+  await expect(page.getByRole("contentinfo")).toContainText(
+    "Sources: Congress.gov, Senate.gov",
+  );
 });
 
 for (const [show, label, title, lines] of [
@@ -117,6 +120,88 @@ for (const [show, label, title, lines] of [
   });
 }
 
+for (const [show, label, title, lines] of [
+  ["votes", "Roll-call votes", "9 roll-call votes", "House votes"],
+  ["voting", "Members voting", "96% of possible votes cast", "House"],
+] as const) {
+  test(`the card “${label}” is drawn by the server, and leads to the votes of these days`, async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    const page = await context.newPage();
+    await page.goto("/");
+    await cards(page).getByRole("link", { name: label }).click();
+    await expect(page).toHaveURL(`/?show=${show}#activity`);
+    await expect(heading(page)).toContainText(title);
+    await expect(
+      page.getByRole("heading", { name: `${label}, by day` }),
+    ).toBeVisible();
+    await expect(cards(page).locator("[aria-current=true]")).toContainText(
+      label,
+    );
+    await expect(
+      page.getByRole("list", { name: "Lines" }).getByRole("listitem").first(),
+    ).toHaveText(lines);
+    await expect(page.locator("#activity")).not.toContainText("still loading");
+    await page
+      .getByRole("link", { name: "List the votes in this chart" })
+      .click();
+    await expect(page).toHaveURL(
+      "/votes?congress=119&from=2026-11-16&to=2026-12-15#list",
+    );
+    await expect(page.locator(".matching")).toHaveText(/^\s*9\s+votes\s*$/);
+    await context.close();
+  });
+}
+
+test("the share of votes cast is in the table and in words, without a zero for a day without votes", async ({
+  page,
+}) => {
+  await page.goto("/?show=voting");
+  await expect(
+    page.getByRole("img", { name: /^Line chart of “Members voting”/ }),
+  ).toHaveAttribute(
+    "aria-label",
+    /The lines have gaps on days without votes\. House: 3 days with votes, from 92% to 100%\. Senate: 4 days with votes, from 75% to 100%\.$/,
+  );
+  await page.getByText("Every day in numbers").click();
+  const rows = page.getByRole("table").locator("tbody tr");
+  await expect(rows).toHaveCount(30);
+  await expect(rows.first()).toHaveText(
+    /November 16, 2026\s*no votes\s*no votes/,
+  );
+  await expect(rows.nth(16)).toHaveText(/December 2, 2026\s*no votes\s*75%/);
+  // Only an attendance call and an election.
+  await expect(rows.nth(21)).toHaveText(
+    /December 7, 2026\s*no votes\s*no votes/,
+  );
+  await expect(rows.nth(24)).toHaveText(/December 10, 2026\s*92%\s*100%/);
+});
+
+test("the cards on votes are as tall as the others in their row, with the same type", async ({
+  page,
+}) => {
+  for (const width of [390, 1280, 2560]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto("/?show=voting");
+    const boxes = await cards(page)
+      .locator("a")
+      .evaluateAll((all) =>
+        all.map((card) => {
+          const { top, height } = card.getBoundingClientRect();
+          const number = card.querySelector("b");
+          const size = number && getComputedStyle(number).fontSize;
+          return { top, height, size };
+        }),
+      );
+    expect(new Set(boxes.map(({ size }) => size)).size).toBe(1);
+    for (const row of Map.groupBy(boxes, ({ top }) => top).values()) {
+      expect(new Set(row.map(({ height }) => height)).size).toBe(1);
+    }
+    expect(await sidewaysScroll(page)).toBe(0);
+  }
+});
+
 test("a week into a new Congress the default page counts both, with a list for each", async ({
   page,
 }) => {
@@ -149,7 +234,7 @@ test("a week into a new Congress the default page counts both, with a list for e
       /^\s*Last 30 days in Congress · December 12, 2026 to January 10, 2027\s+4\s+bills moved\s*$/,
     );
     await expect(page.locator("#activity")).toContainText(
-      "The cards count bills from two Congresses: the 119th ended and the 120th began on January 3, 2027.",
+      "The cards count bills and votes from two Congresses: the 119th ended and the 120th began on January 3, 2027.",
     );
     // The page is not that of one Congress.
     await expect(marked).toHaveCount(0);
@@ -165,6 +250,25 @@ test("a week into a new Congress the default page counts both, with a list for e
       await lists.nth(index).click();
       await expect(listTotal(page)).toContainText(total);
     }
+
+    // The votes of both count too, and each Congress has its list of them.
+    await page.goto(`${address}/?show=votes`);
+    await expect(heading(page)).toContainText("2 roll-call votes");
+    await expect(cards(page).nth(5)).toContainText("9 in the 30 days before");
+    const voteLists = page
+      .locator("#activity")
+      .getByRole("link", { name: /^List .* votes? / });
+    await expect(voteLists).toHaveText([
+      "List 1 vote from the 119th Congress",
+      "List 1 vote from the 120th Congress",
+    ]);
+    await voteLists.last().click();
+    await expect(page.locator(".matching")).toHaveText(/^\s*1\s+vote\s*$/);
+    await expect(heading(page)).toContainText("120th Congress");
+    await page.goto(`${address}/?show=voting`);
+    await expect(heading(page)).toContainText("93% of possible votes cast");
+    await expect(cards(page).nth(6)).toContainText("96% in the 30 days before");
+    await expect(voteLists).toHaveCount(2);
 
     // Choosing the new Congress counts it alone.
     await page.goto(address);

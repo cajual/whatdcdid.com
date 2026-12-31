@@ -10,7 +10,8 @@ import {
   requireSeparateDatabase,
   requireTwoDatabases,
 } from "./guard";
-import { type FetchedBill, seedDatabase } from "./seed";
+import { seedDatabase } from "./seed";
+import { votesAroundThe120th } from "./votes-fixtures";
 
 /** Runs once before the browser tests, to prepare their two databases. */
 export default async function globalSetup() {
@@ -19,11 +20,14 @@ export default async function globalSetup() {
   const secondUrl = databaseInThe120th(url);
   await requireTwoDatabases(url, secondUrl);
   await prepare(url);
-  await prepare(secondUrl, billsOfThe120th);
+  await prepare(secondUrl, {
+    bills: billsOfThe120th,
+    votes: votesAroundThe120th,
+  });
 }
 
 /** Creates the database if needed, migrates it, and seeds it. */
-async function prepare(url: string, more?: FetchedBill[]) {
+async function prepare(url: string, more?: Parameters<typeof seedDatabase>[1]) {
   if ((await databaseName(url)) === null) await createDatabase(url);
   await requireSeparateDatabase(url, process.env.TEST_DATABASE_URL);
 

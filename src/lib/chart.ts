@@ -14,13 +14,29 @@ export function axisTicks(largest: number): number[] {
 
 const round = (value: number) => Math.round(value * 100) / 100;
 
-/** The `d` of a path through one point for each value, where `top` is the top of the box. */
-export function linePath(values: number[], top: number): string {
+/** A value for each day, or null for a day that has none. */
+export type Values = (number | null)[];
+
+/**
+ * The `d` of a path through one point for each value, where `top` is the top of the box. The
+ * line breaks at a null and starts again after it.
+ */
+export function linePath(values: Values, top: number): string {
   return values
     .map((value, index) => {
+      if (value === null) return "";
       const x = round((100 * index) / (values.length - 1));
       const y = round(100 - (100 * value) / top);
-      return `${index === 0 ? "M" : "L"}${x} ${y}`;
+      return `${(values[index - 1] ?? null) === null ? "M" : "L"}${x} ${y}`;
     })
     .join("");
+}
+
+/** The places of the values with a null on both sides, which a line does not show. */
+export function isolatedPoints(values: Values): number[] {
+  const isMissing = (index: number) => (values[index] ?? null) === null;
+  return [...values.keys()].filter(
+    (index) =>
+      !isMissing(index) && isMissing(index - 1) && isMissing(index + 1),
+  );
 }

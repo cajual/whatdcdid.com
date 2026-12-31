@@ -15,6 +15,7 @@ import {
 import type { HomeCard, HomeDay, MilestoneLoading } from "../queries/home";
 import { billsPath, stageFilterLabel } from "./bills-list";
 import { formatCount, formatDate, formatDateRange, ordinal } from "./format";
+import { votesPath } from "./site";
 
 // The addresses and the words of the home page. See docs/wiki/home-page.md.
 
@@ -53,11 +54,18 @@ export function windowCongresses(now: Date): number[] {
   return touched.length > 0 ? touched : [currentCongress(now)];
 }
 
-export type CardKey = BillEvent;
+/** The cards on roll-call votes: how many there were, and how many possible votes were cast. */
+const voteKeys = ["votes", "voting"] as const;
+
+export type CardKey = BillEvent | (typeof voteKeys)[number];
+
+/** Whether a card counts votes, and not bills. */
+export const isVoteCard = (key: CardKey): boolean =>
+  voteKeys.some((vote) => vote === key);
 
 /** The card that `?show=` names, or the first one for a value that names none. */
 export function parseShow(value: string | undefined): CardKey {
-  return billEvents.find((key) => key === value) ?? "moved";
+  return [...billEvents, ...voteKeys].find((key) => key === value) ?? "moved";
 }
 
 /** Shows a card, and keeps the reader at the cards. `congress` only when the address had one. */
@@ -67,89 +75,137 @@ export function showPath(show: CardKey, congress?: number): string {
   return `/?${params}#activity`;
 }
 
-/** The bills list with exactly the bills that a card counts. */
+/**
+ * The whole percentage of the possible votes that were cast, with a half rounded up, or null
+ * when there were none. In whole numbers, so that a half is exact.
+ */
+export function shareOf({
+  cast,
+  possible,
+}: {
+  cast: number;
+  possible: number;
+}): number | null {
+  if (possible === 0) return null;
+  return Math.floor((200 * cast + possible) / (2 * possible));
+}
+
+/** A card's number, or that of a day in its chart, as text. */
+export function cardFigure(key: CardKey, value: number | null): string {
+  if (value === null) return "No votes";
+  return key === "voting" ? `${value}%` : formatCount(value);
+}
+
+/** The list with exactly the bills or votes that a card counts. */
 export function cardListPath(
   congress: number,
   key: CardKey,
   window: DayWindow,
 ): string {
-  return `${billsPath({ congress, window: { event: key, ...window } })}#list`;
+  const path =
+    key === "votes" || key === "voting"
+      ? votesPath({ congress, window })
+      : billsPath({ congress, window: { event: key, ...window } });
+  return `${path}#list`;
 }
 
 /**
- * The lists with exactly the bills that a card counts, one for each Congress, because a list is
- * of one Congress. When there are several, each link names its Congress and the number of bills.
+ * The lists with exactly the bills or votes that a card counts, one for each Congress, because a
+ * list is of one Congress. When there are several, each link names its Congress and the number.
  */
 export function cardLists(
   { key, byCongress }: Pick<HomeCard, "key" | "byCongress">,
   window: DayWindow,
 ): { text: string; href: string }[] {
   const several = byCongress.length > 1;
+  const noun = isVoteCard(key) ? "vote" : "bill";
   return byCongress.map(({ congress, total }) => ({
     text: several
-      ? `List ${formatCount(total)} ${total === 1 ? "bill" : "bills"} from the ${ordinal(congress)} Congress`
-      : "List the bills in this chart",
+      ? `List ${formatCount(total)} ${total === 1 ? noun : `${noun}s`} from the ${ordinal(congress)} Congress`
+      : `List the ${noun}s in this chart`,
     href: cardListPath(congress, key, window),
   }));
 }
 
 type CardWords = {
   label: string;
-  /** What follows the count in the page's heading. */
-  headline: string;
+  /** What follows the number in the page's heading, for one and for any other number. */
+  headline: [one: string, other: string];
   house: string;
   senate: string;
-  /** What one bill counts as. */
+  /** What one bill or vote counts as. */
   rule: string;
+  /** Said above the lines when they have nothing to show. */
+  empty: string;
 };
+
+const ofBills = (what: string) => ({
+  headline: [`bill ${what}`, `bills ${what}`] as [string, string],
+  empty: "This site has no bill to count here on any of these 30 days.",
+});
 
 const byOrigin = { house: "House bills", senate: "Senate bills" };
 
 export const cardWords: Record<CardKey, CardWords> = {
   moved: {
     label: "Bills with an action",
-    headline: "moved",
+    ...ofBills("moved"),
     ...byOrigin,
     rule: "A bill or resolution counts once in the total, and in the chart on each day it had an action.",
   },
   introduced: {
     label: "Introduced",
-    headline: "introduced",
+    ...ofBills("introduced"),
     ...byOrigin,
     rule: "Each bill or resolution counts once, on the day it was introduced.",
   },
   passed: {
     label: "Passed a chamber",
-    headline: "passed a chamber",
+    ...ofBills("passed a chamber"),
     house: "Passed the House",
     senate: "Passed the Senate",
     rule: "A bill or resolution that passed both chambers counts once in the total and is in both lines.",
   },
   law: {
     label: "Became law",
-    headline: "became law",
+    ...ofBills("became law"),
     ...byOrigin,
     rule: "Each bill counts once, on the day it became law.",
   },
   failed: {
     label: "Failed a vote",
-    headline: "failed a vote",
+    ...ofBills("failed a vote"),
     house: "Failed a House vote",
     senate: "Failed a Senate vote",
     rule: "A bill or resolution that failed in both chambers counts once in the total and is in both lines.",
   },
+  votes: {
+    label: "Roll-call votes",
+    headline: ["roll-call vote", "roll-call votes"],
+    house: "House votes",
+    senate: "Senate votes",
+    rule: "Each roll-call vote counts once, on the day it was held. Attendance calls and elections are among them.",
+    empty:
+      "This site has no roll-call vote to count here on any of these 30 days.",
+  },
+  voting: {
+    label: "Members voting",
+    headline: ["of possible votes cast", "of possible votes cast"],
+    house: "House",
+    senate: "Senate",
+    rule: "Of all the votes members could have cast in roll-call votes in these days, the share in which they voted yes, no, or present. Attendance calls and elections are left out. A line has a gap on days without votes.",
+    empty: "This site has no vote to count here on any of these 30 days.",
+  },
 };
 
-/** The cards that need roll-call votes, which the site does not have. */
-export const cardsNotBuilt = [
-  "Roll-call votes",
-  "Members voting",
-  "Days in session",
-];
+/** The card that needs the days on which each chamber met, which the site does not have. */
+export const cardsNotBuilt = ["Days in session"];
 
-/** What follows the count in the page's heading, such as "bills moved". */
-export function headline(key: CardKey, total: number): string {
-  return `${total === 1 ? "bill" : "bills"} ${cardWords[key].headline}`;
+/** What follows the number in the page's heading, such as "bills moved". */
+export function headline(key: CardKey, total: number | null): string {
+  if (total === null) return "in these 30 days";
+  const [one, other] = cardWords[key].headline;
+  return total === 1 ? one : other;
 }
 
 /**
@@ -168,7 +224,7 @@ export function windowLabel(counted: number[], now: Date): string {
 /** Which two Congresses the cards count, or null when they count one. */
 export function spanSentence([ended, began]: number[]): string | null {
   if (ended === undefined || began === undefined) return null;
-  return `The cards count bills from two Congresses: the ${ordinal(ended)} ended and the ${ordinal(began)} began on January 3, ${congressStartYear(began)}.`;
+  return `The cards count bills and votes from two Congresses: the ${ordinal(ended)} ended and the ${ordinal(began)} began on January 3, ${congressStartYear(began)}.`;
 }
 
 /**
@@ -191,7 +247,18 @@ export function congressEdgeSentence(
   return `${name} began on January 3, ${year}. The cards compare these 30 days with the 30 days before them, and the Congress existed on ${existed > 0 ? existed : "none"} of those.`;
 }
 
-const sumOf = ({ house, senate }: HomeDay) => house + senate;
+const sumOf = ({ house, senate }: HomeDay) => (house ?? 0) + (senate ?? 0);
+
+/** The days and the range of one line of the chart of shares. */
+function shareRange(chamber: string, values: (number | null)[]): string {
+  const shares = values.filter((value) => value !== null);
+  if (shares.length === 0) return `${chamber}: no votes.`;
+  const [least, most] = [Math.min(...shares), Math.max(...shares)];
+  if (shares.length === 1) return `${chamber}: 1 day with votes, ${most}%.`;
+  const range =
+    least === most ? `${most}% on each` : `from ${least}% to ${most}%`;
+  return `${chamber}: ${shares.length} days with votes, ${range}.`;
+}
 
 /** The large chart in words. */
 export function chartDescription(
@@ -200,13 +267,29 @@ export function chartDescription(
 ): string {
   const { label, house, senate } = cardWords[key];
   const start = `Line chart of “${label}” by day, from ${formatDateRange(from, to)}, with one line for “${house}” and one for “${senate}”.`;
+  if (key === "voting") {
+    if (days.every((day) => day.house === null && day.senate === null)) {
+      return `${start} There were no votes.`;
+    }
+    const ranges = [
+      shareRange(
+        house,
+        days.map((day) => day.house),
+      ),
+      shareRange(
+        senate,
+        days.map((day) => day.senate),
+      ),
+    ];
+    return `${start} The lines have gaps on days without votes. ${ranges.join(" ")}`;
+  }
   const most = Math.max(...days.map(sumOf));
   if (most === 0) return `${start} Both lines are at zero on every day.`;
   const busiest = days.filter((day) => sumOf(day) === most);
   // The newest of several, which the sentence then does not call the only one.
   const day = busiest.at(-1);
   if (!day) throw new Error("no day has the largest count");
-  return `${start} ${busiest.length === 1 ? "The busiest day was" : "One of the busiest days was"} ${formatDate(day.date)}: ${house} ${formatCount(day.house)}, ${senate} ${formatCount(day.senate)}.`;
+  return `${start} ${busiest.length === 1 ? "The busiest day was" : "One of the busiest days was"} ${formatDate(day.date)}: ${house} ${cardFigure(key, day.house)}, ${senate} ${cardFigure(key, day.senate)}.`;
 }
 
 /** What the cards that need a bill's detail leave out, and what they may have out of date. */

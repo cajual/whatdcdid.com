@@ -18,6 +18,7 @@ import {
   billSummariesPage,
   memberDetail,
 } from "../src/congress/schemas";
+import type { StoredVote } from "../src/congress/votes";
 import type { Db } from "../src/db/client";
 import {
   billActions,
@@ -161,11 +162,14 @@ const hern = memberDetail.parse(recorded("member.H001082.json"));
 
 /**
  * Empties the data tables and loads the fixed set of rows the browser tests read, with `more`
- * bills if given. Refuses a database that is not the browser tests' own.
+ * bills and votes if given. Refuses a database that is not the browser tests' own.
  */
 export async function seedDatabase(
   db: Db,
-  more: FetchedBill[] = [],
+  more: { bills: FetchedBill[]; votes: StoredVote[] } = {
+    bills: [],
+    votes: [],
+  },
 ): Promise<void> {
   await db.transaction(async (tx) => {
     await requireE2eDatabase(tx);
@@ -177,11 +181,11 @@ export async function seedDatabase(
     for (const member of seedMembers) await insertSeedMember(tx, member);
     await insertHern(tx);
     for (const member of madeUpMembers) await insertMember(tx, member);
-    for (const bill of [...fetchedBills, ...more]) {
+    for (const bill of [...fetchedBills, ...more.bills]) {
       await insertFetchedBill(tx, bill);
     }
     await insertListedBills(tx, listedBills);
-    for (const vote of seedVotes) await storeVote(tx, vote);
+    for (const vote of [...seedVotes, ...more.votes]) await storeVote(tx, vote);
     await tx.insert(ingestRuns).values(
       ["heartbeat", "members", "bills", "votes"].map((source) => ({
         source,

@@ -162,3 +162,24 @@ export const seedVotes: StoredVote[] = [
     positions: cast(senators, { R: yea, I: absent, D: nay }),
   }),
 ];
+
+/**
+ * Two more votes, one of each Congress, for the last 30 days at `e2eNowInThe120th`. They are only
+ * in the database that `databaseInThe120th` names.
+ */
+export const votesAroundThe120th: StoredVote[] = [
+  vote("house", 90006, "2026-12-15", {
+    question: "On Passage",
+    resultText: "Passed",
+    positions: cast(representatives, { R: yea, D: yea, ID: yea }),
+  }),
+  vote("senate", 90001, "2027-01-06", {
+    congress: 120,
+    session: 1,
+    question: "On the Motion to Proceed",
+    resultText: "Motion to Proceed Agreed to",
+    requirement: "1/2",
+    subject: "Motion to Proceed: Test Measure",
+    positions: cast(senators, { R: yea, D: nay, I: absent }),
+  }),
+];

@@ -409,3 +409,7 @@ The bill page has the section on roll-call votes, and says why the note about a 
 ## [2026-12-31] fix | The words and sources of the votes pages
 
 The votes pages have the new label "Vote to pass", the sentence for a vote on several nominations, and where the text in a row comes from. They no longer say that veto overrides get a heading of the site's own, which was wrong. They also say which Congress a list for a bill shows, and that its foot goes by the chambers the filters allow. Words and figures on pages has the rule against "final vote".
+
+## [2026-12-31] update | Votes on the home page
+
+The home page has what the cards "Roll-call votes" and "Members voting" count, why the share is worked out from sums, and why its line has gaps. Its footer now covers votes too. Queries for pages has the new number of queries and the times before and after, and the methodology page has an entry for each card.

@@ -1,24 +1,39 @@
 ---
-import { linePath } from "../lib/chart";
+import { isolatedPoints, linePath, type Values } from "../lib/chart";
 
 // A small line without values, for a card that states the numbers. It has a scale of its own.
 
-type Props = { values: number[] };
+type Props = { values: Values };
 
 const { values } = Astro.props;
+const top = Math.max(1, ...values.map((value) => value ?? 0));
 ---
 
-<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-  <path d={linePath(values, Math.max(1, ...values))} />
+<svg aria-hidden="true">
+  <svg viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%">
+    <path d={linePath(values, top)} />
+  </svg>
+  {
+    isolatedPoints(values).map((index) => (
+      <circle
+        cx={`${(100 * index) / (values.length - 1)}%`}
+        cy={`${100 - (100 * (values[index] ?? 0)) / top}%`}
+        r="1.6"
+      />
+    ))
+  }
 </svg>
 
 <style>
   svg {
+    overflow: visible;
+  }
+
+  svg:not(svg svg) {
     display: block;
     width: 100%;
     height: 1.6rem;
     margin-block: 0.3rem 0.2rem;
-    overflow: visible;
   }
 
   path {
@@ -27,5 +42,9 @@ const { values } = Astro.props;
     stroke-width: 1.6;
     stroke-linejoin: round;
     vector-effect: non-scaling-stroke;
+  }
+
+  circle {
+    fill: var(--ink);
   }
 </style>

@@ -804,15 +804,38 @@ const homeDays = Array.from({ length: 30 }, (_, index) => ({
   senate: 0,
 }));
 
-const homeCards = ["moved", "introduced", "passed", "law", "failed"].map(
-  (key, index) => ({
-    key,
-    total: index,
-    byCongress: [{ congress: 119, total: index }],
-    previous: 1000 * index,
-    days: homeDays,
+const homeCards = [
+  "moved",
+  "introduced",
+  "passed",
+  "law",
+  "failed",
+  "votes",
+  "voting",
+].map((key, index) => ({
+  key,
+  total: index,
+  byCongress: [{ congress: 119, total: index }],
+  previous: 1000 * index,
+  days: homeDays,
+  trend: homeDays.map(() => 0),
+}));
+
+/** The card on members voting, with a share for the days given by their place in the window. */
+const votingCard = (
+  shares: Record<number, [number | null, number | null]>,
+  total: number | null = 95,
+) => ({
+  key: "voting",
+  total,
+  byCongress: [{ congress: 119, total: 61 }],
+  previous: total === null ? 94 : null,
+  days: homeDays.map(({ date }, index) => {
+    const [house = null, senate = null] = shares[index] ?? [];
+    return { date, house, senate };
   }),
-);
+  trend: homeDays.map((_, index) => shares[index]?.find(Boolean) ?? null),
+});
 
 function renderActivity(changes: Record<string, unknown> = {}) {
   return render(HomeActivity, {
@@ -820,7 +843,8 @@ function renderActivity(changes: Record<string, unknown> = {}) {
     counted: [119],
     now: inThe119th,
     show: "moved",
-    hasBills: true,
+    hasRecords: true,
+    senateBehind: null,
     window: { from: "2026-11-16", to: "2026-12-15" },
     cards: homeCards,
     loading: { notLoaded: 0, undated: 0, awaitingUpdate: 0 },
@@ -830,7 +854,7 @@ function renderActivity(changes: Record<string, unknown> = {}) {
 
 test("each real card is a link with its total and the one before, and only the chosen one is marked", async () => {
   const html = await renderActivity({ show: "passed" });
-  expect(linksIn(html).slice(0, 5)).toEqual([
+  expect(linksIn(html).slice(0, 7)).toEqual([
     {
       href: "/?show=moved#activity",
       current: undefined,
@@ -856,22 +880,28 @@ test("each real card is a link with its total and the one before, and only the c
       current: undefined,
       text: "Failed a vote 4 4,000 in the 30 days before",
     },
+    {
+      href: "/?show=votes#activity",
+      current: undefined,
+      text: "Roll-call votes 5 5,000 in the 30 days before",
+    },
+    {
+      href: "/?show=voting#activity",
+      current: undefined,
+      text: "Members voting 6% 6000% in the 30 days before",
+    },
   ]);
   expect(textOf(html)).toMatch(
     /^Last 30 days in Congress · November 16 to December 15, 2026 2 bills passed a chamber /,
   );
 });
 
-test("the three cards without data say so, with no figure, link, or line", async () => {
+test("the card without data says so, with no figure, link, or line", async () => {
   const html = await renderActivity();
   const cards = [...html.matchAll(/<li[^>]*>\s*<div[\s\S]*?<\/li>/g)].map(
     ([card]) => card,
   );
-  expect(cards.map(textOf)).toEqual([
-    "Roll-call votes Not built yet",
-    "Members voting Not built yet",
-    "Days in session Not built yet",
-  ]);
+  expect(cards.map(textOf)).toEqual(["Days in session Not built yet"]);
   expect(cards.join()).not.toMatch(/<(a|svg)\b/);
 });
 
@@ -907,7 +937,7 @@ describe("on January 10, 2027, a week into the 120th Congress", () => {
     });
     const text = textOf(html);
     expect(text).toMatch(
-      /^Last 30 days in Congress · December 12, 2026 to January 10, 2027 1,198 bills moved The cards count bills from two Congresses: the 119th ended and the 120th began on January 3, 2027\. /,
+      /^Last 30 days in Congress · December 12, 2026 to January 10, 2027 1,198 bills moved The cards count bills and votes from two Congresses: the 119th ended and the 120th began on January 3, 2027\. /,
     );
     expect(text).not.toContain("The cards compare");
     expect(listLinks(html)).toEqual([
@@ -968,17 +998,123 @@ test("a chart with a bill on one day is not called empty", async () => {
   expect(textOf(await renderActivity({ cards }))).not.toContain(emptyChart);
 });
 
+describe("the cards on votes", () => {
+  const withVoting = (card: ReturnType<typeof votingCard>) => ({
+    show: "voting",
+    cards: homeCards.map((each) => (each.key === "voting" ? card : each)),
+  });
+  const largeLines = (html: string) =>
+    [...html.matchAll(/<path class="(house|senate)"[^>]*\bd="([^"]*)"/g)].map(
+      ([, line, d]) => [line, d],
+    );
+  const bills = { notLoaded: 9, undated: 9, awaitingUpdate: 9 };
+
+  test("the number of votes has its own heading, lines, rule, and list", async () => {
+    const html = await renderActivity({ show: "votes", loading: bills });
+    const text = textOf(html);
+    expect(text).toMatch(/2026 5 roll-call votes Bills with an action /);
+    expect(text).toContain("House votes Senate votes Every day in numbers");
+    expect(text).toContain(
+      "This site has no roll-call vote to count here on any of these 30 days.",
+    );
+    expect(text).toContain("List the votes in this chart");
+    expect(text).toContain(
+      "Each roll-call vote counts once, on the day it was held.",
+    );
+    // The notes on bills say nothing about votes.
+    expect(text).not.toMatch(/still loading|update waiting|not filled in/);
+    expect(linksIn(html)).toContainEqual(
+      expect.objectContaining({
+        href: "/votes?congress=119&from=2026-11-16&to=2026-12-15#list",
+      }),
+    );
+  });
+
+  test("the share runs from 0% to 100%, with a gap for days without votes and a dot for one alone", async () => {
+    const html = await renderActivity({
+      ...withVoting(
+        votingCard({
+          0: [100, null],
+          1: [50, null],
+          3: [75, null],
+          4: [null, 80],
+        }),
+      ),
+      loading: bills,
+    });
+    const text = textOf(html);
+    expect(text).toMatch(/2026 95% of possible votes cast Bills/);
+    expect(text).toContain("Members voting 95% No votes in the 30 days before");
+    expect(text).toContain("0% 25% 50% 75% 100% Nov");
+    expect(largeLines(html)).toEqual([
+      ["house", "M0 0L3.45 50M10.34 25"],
+      ["senate", "M13.79 20"],
+    ]);
+    const dots = [
+      ...html.matchAll(/<circle class="(\w+)"[^>]*cx="([^"]*)" cy="([^"]*)"/g),
+    ];
+    expect(dots.map(([, line, , cy]) => [line, cy])).toEqual([
+      ["house", "25%"],
+      ["senate", "20%"],
+    ]);
+    expect(text).toContain(
+      "November 16, 2026 100% no votes November 17, 2026 50% no votes November 18, 2026 no votes no votes",
+    );
+    expect(text).toContain(
+      "Of all the votes members could have cast in roll-call votes in these days, the share in which they voted yes, no, or present.",
+    );
+    expect(text).toContain("List the votes in this chart");
+    expect(text).not.toMatch(/still loading|update waiting|not filled in/);
+    expect(html).not.toMatch(/\sstyle=/);
+  });
+
+  test("without a vote there is no percentage", async () => {
+    const html = await renderActivity(withVoting(votingCard({}, null)));
+    const text = textOf(html);
+    expect(text).toMatch(/2026 No votes in these 30 days Bills/);
+    expect(text).toContain("Members voting No votes 94% in the 30 days before");
+    expect(text).toContain(
+      "This site has no vote to count here on any of these 30 days.",
+    );
+    expect(text).not.toMatch(/ 0% (?!25%)/);
+    // Neither line has a point.
+    expect(largeLines(html)).toEqual([]);
+    expect(html).not.toContain("<circle");
+  });
+
+  test.each(["votes", "voting"])(
+    "%s says when the Senate's votes may be behind, and a card on bills does not",
+    async (show) => {
+      const behind = "Senate votes may be behind.";
+      const senateBehind = { since: null };
+      expect(textOf(await renderActivity({ show, senateBehind }))).toContain(
+        behind,
+      );
+      // The footer says since when.
+      expect(
+        textOf(
+          await renderActivity({ show, senateBehind: { since: inThe119th } }),
+        ),
+      ).toContain(behind);
+      expect(textOf(await renderActivity({ show }))).not.toContain(behind);
+      expect(
+        textOf(await renderActivity({ show: "law", senateBehind })),
+      ).not.toContain(behind);
+    },
+  );
+});
+
 test("the chart draws an empty window as two lines at zero, and lists all 30 days", async () => {
   const html = await renderActivity();
   expect(html).toMatch(
     /role="img" aria-label="[^"]* Both lines are at zero on every day\."/,
   );
   expect(textOf(html)).toContain(emptyChart);
-  // The five small lines, then the two large ones.
+  // The seven small lines, then the two large ones.
   const paths = [...html.matchAll(/<path[^>]*\bd="([^"]*)"/g)].map(
     ([, d = ""]) => d,
   );
-  expect(paths).toHaveLength(7);
+  expect(paths).toHaveLength(9);
   for (const path of paths) {
     expect(path.match(/ 100(?=L|$)/g)).toHaveLength(30);
   }
@@ -991,7 +1127,7 @@ test("a Congress without bills has a heading and one sentence, with no cards or 
     congress: 120,
     counted: [120],
     now: inThe120th,
-    hasBills: false,
+    hasRecords: false,
   });
   expect(textOf(html)).toBe(
     "Last 30 days in the 120th Congress · November 16 to December 15, 2026 The 120th Congress began on January 3, 2027, and this site has no records from it yet.",
