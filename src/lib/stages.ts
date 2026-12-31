@@ -11,7 +11,8 @@ import { billLabel } from "./format";
 /**
  * What a page calls a bill's stage: the stored stage, or
  * - `not-loaded`: the bill was only listed, and its detail has not been fetched;
- * - `no-actions`: Congress.gov records no action, as for a reserved bill number;
+ * - `no-actions`: the detail held no action when it was last loaded, as for a reserved bill
+ *   number;
  * - `none`: the actions do not settle a stage.
  */
 export type DisplayStage = BillStage | "none" | "not-loaded" | "no-actions";
@@ -19,28 +20,12 @@ export type DisplayStage = BillStage | "none" | "not-loaded" | "no-actions";
 export function displayStage(bill: {
   stage: BillStage | null;
   detailVersion: string | null;
-  latestActionDate: string | null;
 }): DisplayStage {
   if (bill.detailVersion === null) return "not-loaded";
-  if (bill.latestActionDate === null) return "no-actions";
+  // Its second part is the count of actions. See versionOf in src/ingest/sources/bills.ts.
+  // The latest action cannot stand in for it, because the bill list updates that one first.
+  if (bill.detailVersion.split("|")[1] === "0") return "no-actions";
   return bill.stage ?? "none";
-}
-
-/**
- * The stage for a bill's own page. A reserved number that has been used since its last full
- * load has a latest action from the bill list but no stored actions. Its stored stage then
- * says that it was introduced, although nothing was when it was loaded.
- */
-export function stageAtLastLoad(bill: {
-  displayStage: DisplayStage;
-  pending: boolean;
-  actions: readonly unknown[];
-}): DisplayStage {
-  const { displayStage, pending, actions } = bill;
-  const loaded = displayStage !== "not-loaded";
-  return loaded && pending && actions.length === 0
-    ? "no-actions"
-    : displayStage;
 }
 
 /**

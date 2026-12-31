@@ -177,7 +177,9 @@ async function findCandidates(
 
 /**
  * Changes whenever the bill does, as far as the detail shows. The counts are in it because
- * nobody has shown that the update date moves with every new action or cosponsor.
+ * nobody has shown that the update date moves with every new action or cosponsor. Pages read
+ * the count of actions from it, so `displayStage` and `displayStageSql` have to change with
+ * the format.
  */
 function versionOf(detail: BillDetail): string {
   const { updateDate, actionCount, cosponsorCount, summaryCount } = detail;

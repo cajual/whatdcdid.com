@@ -11,6 +11,7 @@ import {
   ingestRuns,
   members as membersTable,
 } from "../../db/schema";
+import { displayStage } from "../../lib/stages";
 import { type RunDeps, runSource } from "../run";
 import type { SourceContext } from "../types";
 import { bills } from "./bills";
@@ -841,6 +842,8 @@ test("a reserved number costs one request and is stored with its sponsor and no 
       needsDetail: false,
     });
     expect(await rowsOf(number)).toEqual(noRows);
+    // Pages read the count of actions from the version stored here.
+    expect(displayStage(await storedBill(number))).toBe("no-actions");
   }
 });
 

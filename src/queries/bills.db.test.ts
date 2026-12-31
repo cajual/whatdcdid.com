@@ -229,6 +229,26 @@ describe("getBill", () => {
     });
   });
 
+  test("a reserved number used since its last full load still has no actions, on its page, in the list, and in the counts", async () => {
+    // The bill list gives the latest action before the detail is fetched again.
+    await addBill(db, "hr", 1, {
+      ...reserved,
+      needsDetail: true,
+      latestActionDate: "2025-06-01",
+      latestActionText: "Introduced in House",
+    });
+    const expected = { displayStage: "no-actions", pending: true };
+    expect(await getBill(db, hr1)).toMatchObject(expected);
+    const all = { congress: 119, page: 1 };
+    expect((await listBills(db, all)).items).toMatchObject([expected]);
+    expect(await listBills(db, { ...all, stage: "no-actions" })).toMatchObject({
+      total: 1,
+    });
+    expect(await stageCounts(db, { congress: 119 })).toEqual([
+      { stage: "no-actions", count: 1 },
+    ]);
+  });
+
   test("a stored bill with a change waiting is pending and keeps its stage", async () => {
     await addBill(db, "hr", 1, { needsDetail: true });
     expect(await getBill(db, hr1)).toMatchObject({
@@ -570,12 +590,19 @@ describe("listBills", () => {
 
 describe("the stage grouping in SQL", () => {
   test("agrees with displayStage for every combination of a bill's columns", async () => {
-    // Neither side reads the last four. They vary so that a rule which starts to read one
-    // on one side only fails here.
+    // Both sides read the stage and the count of actions, the second part of the version.
+    // Neither reads the rest, which varies so that a rule which starts to read some of it on
+    // one side only fails here.
+    const versions = [
+      null,
+      ...["0|0|0", "0|2|1", "1|0|0", "10|0|0"].map(
+        (counts) => `2026-12-01T00:00:00Z|${counts}`,
+      ),
+    ];
     let number = 0;
     const rows = [];
     for (const stage of [null, ...billStages]) {
-      for (const detailVersion of [null, "v1"]) {
+      for (const detailVersion of versions) {
         for (const latestActionDate of [null, "2025-06-01"]) {
           for (const needsDetail of [false, true]) {
             for (const detailFailedAt of [null, new Date(0)]) {

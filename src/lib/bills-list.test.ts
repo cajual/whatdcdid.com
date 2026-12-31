@@ -74,15 +74,35 @@ test("the loading sentence counts what is stored, while anything is waiting", ()
     { stage: "in-committee", count: 2900 },
     { stage: "no-actions", count: 11 },
   ] as const;
-  expect(loadingSentence(119, [...loaded])).toBeNull();
+  expect(loadingSentence({ congress: 119 }, [...loaded])).toBeNull();
   expect(
-    loadingSentence(119, [...loaded, { stage: "not-loaded", count: 18149 }]),
+    loadingSentence({ congress: 119 }, [
+      ...loaded,
+      { stage: "not-loaded", count: 18149 },
+    ]),
   ).toEqual({
     loaded:
       "This site has loaded the details of 2,911 of the 21,060 bills and resolutions in the 119th Congress so far, and",
     waiting: "18,149 are still waiting to be loaded",
   });
   expect(
-    loadingSentence(119, [...loaded, { stage: "not-loaded", count: 1 }]),
+    loadingSentence({ congress: 119 }, [
+      ...loaded,
+      { stage: "not-loaded", count: 1 },
+    ]),
   ).toMatchObject({ waiting: "1 is still waiting to be loaded" });
+});
+
+test("the loading sentence names the type it counts", () => {
+  const waiting = { stage: "not-loaded", count: 2 } as const;
+  expect(
+    loadingSentence({ congress: 119, type: "hres" }, [
+      { stage: "agreed-to", count: 10 },
+      waiting,
+    ]),
+  ).toEqual({
+    loaded:
+      "This site has loaded the details of 10 of the 12 House resolutions in the 119th Congress so far, and",
+    waiting: "2 are still waiting to be loaded",
+  });
 });

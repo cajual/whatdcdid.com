@@ -223,3 +223,7 @@ Added `bills-list.md` along with the page at `/bills`: the scale and order of th
 ## [2026-12-31] update | The stage chart compares loaded bills only
 
 Bills waiting to be loaded no longer have a bar, because theirs dwarfed the rest, and a bar is now at least 2 pixels wide. The page on the bills list says how to read the chart after this. A row now marks the stage of a loaded bill with an update waiting, with the same words as the bill page.
+
+## [2026-12-31] fix | A reserved number that has been used has one stage everywhere
+
+The bills list and the chart called such a bill introduced until its detail loaded, while its own page said "No actions recorded". The rule now reads the count of actions in `detail_version`, so all of them say the latter. The data model page explains the rule, and the bill page no longer has one of its own. Under a type filter, the sentence about loaded bills now counts that type, as the bars do.

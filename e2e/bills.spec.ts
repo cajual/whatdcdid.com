@@ -82,6 +82,10 @@ test("a row qualifies the stage of a loaded bill with an update waiting", async 
   await expect(row("H.Res. 9003")).toHaveText(
     /In committee as of the last full load\s+Latest action: April 2, 2025\s*$/,
   );
+  // It has had an action since, but had none when it was loaded.
+  await expect(row("H.Res. 9004")).toHaveText(
+    /No actions recorded as of the last full load\s+Latest action: April 3, 2025\s*$/,
+  );
   await expect(row("H.Res. 9001")).toHaveText(
     /Introduced\s+Latest action: March 11, 2025\s*$/,
   );
@@ -115,13 +119,13 @@ test("the chart counts every bill once, and says how many are loaded", async ({
 }) => {
   await page.goto("/bills");
   await expect(bars(page)).toHaveText([
-    /^\s*Introduced\s+3\s*$/,
+    /^\s*Introduced\s+2\s*$/,
     /^\s*In committee\s+62\s*$/,
     /^\s*Passed the House\s+2\s*$/,
     /^\s*Became law\s+1\s*$/,
     /^\s*Agreed to\s+1\s*$/,
     /^\s*No stage determined\s+1\s*$/,
-    /^\s*No actions recorded\s+1\s*$/,
+    /^\s*No actions recorded\s+2\s*$/,
   ]);
   // The chart leaves out the one bill whose detail is not loaded.
   expect(await chartTotal(page)).toBe(71);
@@ -129,21 +133,32 @@ test("the chart counts every bill once, and says how many are loaded", async ({
     "This site has loaded the details of 71 of the 72 bills and resolutions in the 119th Congress so far, and 1 is still waiting to be loaded.";
   await expect(page.getByText(loading)).toBeVisible();
 
-  // With a type, the chart covers that type. The sentence still covers the Congress.
+  // With a type, the chart and the sentence both cover that type.
   await page.goto("/bills?type=hr");
   await expect(
     page.getByText("65 House bills in the 119th Congress."),
   ).toBeVisible();
   expect(await chartTotal(page)).toBe(64);
-  await expect(page.getByText(loading)).toBeVisible();
+  await expect(
+    page.getByText(
+      "This site has loaded the details of 64 of the 65 House bills in the 119th Congress so far, and 1 is still waiting to be loaded.",
+    ),
+  ).toBeVisible();
 
   await page
     .getByRole("link", { name: "1 is still waiting to be loaded" })
     .click();
-  await expect(page).toHaveURL("/bills?congress=119&stage=not-loaded#list");
+  await expect(page).toHaveURL(
+    "/bills?congress=119&stage=not-loaded&type=hr#list",
+  );
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page)).toContainText("H.R. 647");
   await expect(chosen(page, "Stage")).toHaveText("Waiting to be loaded");
+
+  // Every resolution is loaded, so there is nothing to say.
+  await page.goto("/bills?type=hres");
+  await expect(bars(page)).toHaveCount(5);
+  await expect(page.getByText("waiting to be loaded.")).toHaveCount(0);
 });
 
 test("a bar filters the list, and keeps the type and the other bars", async ({

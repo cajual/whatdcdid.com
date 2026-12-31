@@ -361,9 +361,11 @@ test("while every bill is waiting there is no chart, and the sentence links to t
     chartCounts: counts,
   });
   expect(html).not.toContain("<svg");
-  // Without the type, because the sentence counts every type.
+  expect(textOf(html)).toContain(
+    "0 of the 3 House bills in the 120th Congress",
+  );
   expect(linksIn(html)[0]).toEqual({
-    href: "/bills?congress=120&stage=not-loaded#list",
+    href: "/bills?congress=120&stage=not-loaded&type=hr#list",
     current: undefined,
     text: "3 are still waiting to be loaded",
   });

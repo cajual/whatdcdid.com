@@ -8,15 +8,15 @@
 
 **Order.** The stages follow a bill's path, in the order of `billStages`. "No stage determined" and "No actions recorded" come last, under a rule, because they are not stages. A stage without bills has no bar.
 
-**What it counts.** The chart follows the type filter and ignores the stage filter, so a reader can go from one stage to another and see each count against the rest. The sentence under it, which says how many bills are loaded, always covers the whole Congress and names it.
+**What it counts.** The chart follows the type filter and ignores the stage filter, so a reader can go from one stage to another and see each count against the rest. The sentence under it, which says how many bills are loaded, covers the same bills as the bars and names the type in force. When all of them are loaded there is no sentence, even if bills of other types are still waiting.
 
-**Bills waiting to be loaded** have no bar. They are not at a stage, and on 2026-12-31 the local database had 18,149 of them against 2,776 in committee, so their bar made the others hard to compare. The sentence under the chart gives their number instead and links to them. The link drops the type filter, because the number covers every type. The bars therefore add up to the bills that are loaded and not to the total above the list.
+**Bills waiting to be loaded** have no bar. They are not at a stage, and on 2026-12-31 the local database had 18,149 of them against 2,776 in committee, so their bar made the others hard to compare. The sentence under the chart gives their number instead and links to them. The link keeps the type filter. The bars therefore add up to the first number in the sentence, the bills that are loaded, and not to the total above the list.
 
 **Drawing.** The widths are `width` attributes on SVG `rect` elements and not inline styles, because the `Content-Security-Policy` that is planned forbids those.
 
 ## Bills with an update waiting
 
-A row shows "as of the last full load" after the stage of a loaded bill with an update waiting, as the bill's own page does; the words come from `stageAsOf` in `src/lib/stages.ts`. The latest action in the row can be newer than the stage. [The bill page](bill-page.md) explains this, and the one case where the row and the page differ: a reserved number that has just been used.
+A row shows "as of the last full load" after the stage of a loaded bill with an update waiting, as the bill's own page does; the words come from `stageAsOf` in `src/lib/stages.ts`. The latest action in the row can be newer than the stage. [The bill page](bill-page.md) explains this.
 
 ## Filters
 

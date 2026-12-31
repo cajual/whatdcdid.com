@@ -4,7 +4,7 @@ The text the site writes about a bill or a member comes from pure functions, so 
 
 ## What a page calls a stage
 
-A page gets a `DisplayStage` from `displayStage` and never reads `bills.stage` itself. The stored stage cannot tell apart a bill waiting for its detail and a bill whose actions settle nothing, because it is null for both. It also says `introduced` for a reserved number, although nothing was introduced.
+A page gets a `DisplayStage` from `displayStage` and never reads `bills.stage` itself. The stored stage cannot tell apart a bill waiting for its detail and a bill whose actions settle nothing, because it is null for both. It also says `introduced` for a reserved number, although nothing was introduced. `displayStage` calls that `no-actions`, which it reads from the count of actions in `detail_version`; [Data model](data-model.md#how-the-ingest-decides-what-to-fetch) says why.
 
 ## Wording rules
 

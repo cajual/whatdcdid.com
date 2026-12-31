@@ -35,7 +35,7 @@ export interface Page<Item> {
  */
 export const displayStageSql = sql<DisplayStage>`case
   when ${bills.detailVersion} is null then 'not-loaded'
-  when ${bills.latestActionDate} is null then 'no-actions'
+  when split_part(${bills.detailVersion}, '|', 2) = '0' then 'no-actions'
   else coalesce(${bills.stage}, 'none')
 end`;
 

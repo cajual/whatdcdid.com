@@ -49,7 +49,7 @@ const { congress, stage, type } = list;
 const chartSubject = type ? `${billTypeName(type)}s` : "Bills and resolutions";
 // Waiting to be loaded is not a stage, and the sentence under the chart gives its count.
 const bars = chartCounts.filter((counted) => counted.stage !== "not-loaded");
-const loading = loadingSentence(congress, congressCounts);
+const loading = loadingSentence(list, chartCounts);
 
 // The stages this Congress has bills at, and the one in force, which may have none.
 const stageOptions: StageFilter[] = displayStages.filter(
@@ -82,7 +82,7 @@ const listPath = (changes: Partial<BillsList> & { page?: number }) =>
       {loading && (
         <p class="note">
           {loading.loaded}{" "}
-          <a href={listPath({ stage: "not-loaded", type: undefined })}>{loading.waiting}</a>.
+          <a href={listPath({ stage: "not-loaded" })}>{loading.waiting}</a>.
         </p>
       )}
 

@@ -60,15 +60,15 @@ function scope({ congress, stage }: BillsList): string {
   return ` in the ${ordinal(congress)} Congress${listedAs}.`;
 }
 
+/** "House bills", or the general name without a type, in the number that `count` needs. */
+function counted(type: BillType | undefined, count: number): string {
+  if (type) return `${billTypeName(type)}${count === 1 ? "" : "s"}`;
+  return count === 1 ? "bill or resolution" : "bills and resolutions";
+}
+
 /** What the list counts, such as "12 House bills in the 119th Congress." */
 export function countSentence(list: BillsList, total: number): string {
-  const one = total === 1;
-  const counted = list.type
-    ? `${billTypeName(list.type)}${one ? "" : "s"}`
-    : one
-      ? "bill or resolution"
-      : "bills and resolutions";
-  return `${formatCount(total)} ${counted}${scope(list)}`;
+  return `${formatCount(total)} ${counted(list.type, total)}${scope(list)}`;
 }
 
 /** For a Congress that has bills, when none matches the filters. */
@@ -80,11 +80,12 @@ export function nothingFoundSentence(list: BillsList): string {
 }
 
 /**
- * How much of a Congress is loaded, from its counts for every type, or null when all of it
- * is. `waiting` ends the sentence, apart so that the page can make it a link.
+ * How many of the bills in the chart are loaded, or null when all of them are. It leaves out
+ * the stage filter, as the chart does. `waiting` ends the sentence, apart so that the page
+ * can make it a link.
  */
 export function loadingSentence(
-  congress: number,
+  { congress, type }: BillsList,
   counts: { stage: DisplayStage; count: number }[],
 ): { loaded: string; waiting: string } | null {
   const waiting =
@@ -92,7 +93,7 @@ export function loadingSentence(
   if (waiting === 0) return null;
   const total = counts.reduce((sum, { count }) => sum + count, 0);
   return {
-    loaded: `This site has loaded the details of ${formatCount(total - waiting)} of the ${formatCount(total)} bills and resolutions in the ${ordinal(congress)} Congress so far, and`,
+    loaded: `This site has loaded the details of ${formatCount(total - waiting)} of the ${formatCount(total)} ${counted(type, total)} in the ${ordinal(congress)} Congress so far, and`,
     waiting: `${formatCount(waiting)} ${waiting === 1 ? "is" : "are"} still waiting to be loaded`,
   };
 }

@@ -97,7 +97,7 @@ export function billRow(
     stage: "in-committee",
     sourceUrl: `https://www.congress.gov/bill/${type}/${number}`,
     needsDetail: false,
-    detailVersion: "v1",
+    detailVersion: "2026-12-01T00:00:00Z|1|0|0",
     ...fields,
   };
 }
@@ -115,6 +115,7 @@ export const reserved = {
   latestActionDate: null,
   latestActionText: null,
   stage: "introduced",
+  detailVersion: "2026-12-01T00:00:00Z|0|0|0",
 } as const;
 
 /** Stores the bill and gives its ID. */

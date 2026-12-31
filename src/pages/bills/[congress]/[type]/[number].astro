@@ -20,7 +20,6 @@ import { readSummary } from "../../../../lib/sanitize-summary";
 import { SITE_NAME } from "../../../../lib/site";
 import {
   stageAsOf,
-  stageAtLastLoad,
   stageLabel,
   stageSteps,
   whatHappened,
@@ -34,8 +33,7 @@ const bill = key && (await getBill(db, key));
 if (!bill) return new Response(null, { status: 404 });
 const updated = await lastUpdated(db, ["members", "bills"]);
 
-const { congress, type, number, summary } = bill;
-const displayStage = stageAtLastLoad(bill);
+const { congress, type, number, displayStage, summary } = bill;
 const label = billLabel(type, number);
 const congressName = `${ordinal(congress)} Congress`;
 const stage = stageLabel(displayStage, type);
