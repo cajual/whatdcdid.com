@@ -31,6 +31,8 @@ A step before the current one can still be to come. If a House bill passes both 
 
 A step shown as still to come means only that the stage does not show it as reached. It does not say the step never happened. A stage names one thing, so a rare history can leave a standing passage out of the picture: if the House passes a bill, the Senate passes it, the House takes back its passage and then fails a new vote, the stage is `failed-house` and the tracker shows "Senate" as to come, though the Senate's passage stands. The tracker is a picture of the stage; the History list under it is the record. For the same reason the bill page draws such a step plainly, with no words like "not yet".
 
+A ticked step has the matching limit. It means the stage puts the measure past that step on the usual path, not that the record was checked for it. At `failed-senate` a House bill shows "House" ticked, because the Senate votes on a House bill after the House has passed it. If the House had passed the bill and then taken back its passage before the Senate's failed vote, the tick would be wrong. We accept this because the tracker has only the stage to go on, marking "House" as to come would be wrong for every ordinary bill that failed in the Senate, and no recorded bill has that history.
+
 There is no tracker when the stage does not say how far the bill got (`died`), or when a measure of that type cannot have the stage, as with a simple resolution at `law`.
 
 ## Seats
