@@ -1,4 +1,15 @@
-import { and, asc, count, eq, exists, ilike, inArray, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  eq,
+  exists,
+  ilike,
+  inArray,
+  type SQL,
+  type SQLWrapper,
+  sql,
+} from "drizzle-orm";
 import { startedCongresses } from "../congress/congresses";
 import type { Db } from "../db/client";
 import { bills, memberParties, members, memberTerms } from "../db/schema";
@@ -45,11 +56,17 @@ const nothing: Omit<SearchPage, "lastUpdated"> = {
 };
 
 /**
- * A pattern for text that contains the word. What the reader typed is never a wildcard, but
- * an apostrophe matches any character, because titles have both the straight and the curly one.
+ * Whether text contains the word. What the reader typed is never a wildcard. Titles have both
+ * straight and curly apostrophes, so for a word with one, both sides are compared with straight
+ * ones. For any other word that would only double the time.
  */
-const containing = (word: string) =>
-  `%${word.replace(/[\\%_]/g, "\\$&").replace(/['‘’]/g, "_")}%`;
+function contains(text: SQLWrapper, word: string): SQL {
+  const straight = word.replace(/[‘’]/g, "'");
+  const compared = straight.includes("'")
+    ? sql`translate(${text}, ${"‘’"}, ${"''"})`
+    : sql`${text}`;
+  return ilike(compared, `%${straight.replace(/[\\%_]/g, "\\$&")}%`);
+}
 
 async function namedBill(
   db: Db,
@@ -89,7 +106,7 @@ async function findMembers(
         .from(memberTerms)
         .where(and(eq(memberTerms.bioguideId, members.bioguideId), started)),
     ),
-    ...words.map((word) => ilike(plainNames, containing(withoutAccents(word)))),
+    ...words.map((word) => contains(plainNames, withoutAccents(word))),
   );
   const [found, [counted]] = await Promise.all([
     db
@@ -163,7 +180,7 @@ export async function searchPage(
             snapshot,
             and(
               eq(bills.congress, congress),
-              ...words.map((word) => ilike(bills.title, containing(word))),
+              ...words.map((word) => contains(bills.title, word)),
             ),
             [newestAction, asc(bills.type), asc(bills.number)],
             1,

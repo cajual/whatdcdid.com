@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import {
   firstOfSentence,
+  firstWordsSentence,
   normalizeQuery,
   parseBillRef,
   searchableSentence,
@@ -53,6 +54,10 @@ test.each([
   ["cl\0ean wa\u200bter\u0007", "clean water"],
   ["\0\u0001 \u200b\u007f", ""],
   ["", ""],
+  // Accents without a letter.
+  ["\u0301 \u0300\u0301", ""],
+  ["clean \u0301 water", "clean water"],
+  ["sa\u0301nchez", "sánchez"],
 ])("the query %j is read as %j", (typed, read) => {
   expect(normalizeQuery(typed)).toBe(read);
 });
@@ -67,6 +72,13 @@ test("a query is cut to 100 characters, and never in the middle of one", () => {
 test("the first 8 words of a query are used", () => {
   expect(searchWords("")).toEqual([]);
   expect(searchWords("a b c d e f g h i j")).toEqual([..."abcdefgh"]);
+});
+
+test("only a query of more than 8 words is said to be cut", () => {
+  expect(firstWordsSentence("a b c d e f g h")).toBeNull();
+  expect(firstWordsSentence("a b c d e f g h i")).toBe(
+    "This search used only the first 8 words.",
+  );
 });
 
 test("the sentences name the Congress and the number found", () => {

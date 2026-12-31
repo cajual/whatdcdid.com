@@ -34,7 +34,7 @@ const results = query
   {
     results ? (
       <>
-        <SearchResults congress={congress} now={time} results={results} />
+        <SearchResults query={query} congress={congress} now={time} results={results} />
         <Sources items={[{ label: "Congress.gov", href: "https://www.congress.gov/" }]} />
       </>
     ) : (

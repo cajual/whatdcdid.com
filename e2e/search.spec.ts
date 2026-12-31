@@ -116,6 +116,17 @@ test("a search that matches nothing says so and what can be searched", async ({
   }
 });
 
+test("a query of more than 8 words says that only the first 8 were used", async ({
+  page,
+}) => {
+  const sentence = page.getByText("This search used only the first 8 words.");
+  await page.goto("/search?q=a+test+a+test+a+test+a+test+zebra");
+  await expect(sentence).toBeVisible();
+  await expect(titled(page)).toHaveCount(20);
+  await page.goto("/search?q=a+test+a+test+a+test+a+test");
+  await expect(sentence).toHaveCount(0);
+});
+
 test("without a query the page says what can be searched, and shows no data", async ({
   page,
 }) => {

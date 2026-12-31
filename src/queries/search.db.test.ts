@@ -116,6 +116,20 @@ describe("titles", () => {
     }
   });
 
+  test("match an apostrophe only with an apostrophe", async () => {
+    await addBill(db, "hr", 1, { title: "Veterans' Care Act" });
+    await addBill(db, "hr", 2, { title: "Veterans’ Care Act" });
+    await addBill(db, "hr", 3, { title: "Department of Veterans Affairs" });
+    for (const q of ["'", "’", "‘", "veterans'", "veterans’"]) {
+      const { bills: found } = await search(q);
+      expect(
+        found.map(({ number }) => number),
+        q,
+      ).toEqual([1, 2]);
+    }
+    expect((await search("veterans")).billTotal).toBe(3);
+  });
+
   test("are not searched for the words after the eighth", async () => {
     await addBill(db, "hr", 1, { title: "a b c d e f g h" });
     expect((await search("a b c d e f g h zebra")).billTotal).toBe(1);
@@ -174,6 +188,36 @@ describe("members", () => {
     for (const q of ["sanchez", "SÁNCHEZ", "sa\u0301nchez"]) {
       expect((await search(q)).memberTotal, q).toBe(1);
     }
+  });
+
+  test("match an apostrophe of either style, and only that", async () => {
+    for (const [id, lastName] of [
+      ["M1", "O'Brien"],
+      ["M2", "O’Brien"],
+      ["M3", "Obrien"],
+    ] as const) {
+      await addMember(db, id, {
+        lastName,
+        directOrderName: `Pat ${lastName}`,
+        invertedOrderName: `${lastName}, Pat`,
+        terms: [{ chamber: "house" }],
+      });
+    }
+    for (const q of ["'", "o'brien", "O’BRIEN"]) {
+      const { members } = await search(q);
+      expect(members.map(({ bioguideId }) => bioguideId).toSorted(), q).toEqual(
+        ["M1", "M2"],
+      );
+    }
+  });
+
+  test("are not matched by a word that is only an accent", async () => {
+    await addBill(db, "hr", 1);
+    await addMember(db, "M1", { terms: [{ chamber: "house" }] });
+    expect(await search("\u0301")).toMatchObject(nothing);
+    expect(await search("\u0301 \u0300")).toMatchObject(nothing);
+    // Beside another word it is left out.
+    expect((await search("pat \u0301")).memberTotal).toBe(1);
   });
 
   test("come by last name, 20 of them, with the total", async () => {

@@ -2,7 +2,11 @@
 import { congressEnded, currentCongress } from "../congress/congresses";
 import { formatCount, ordinal } from "../lib/format";
 import { memberUpdatesSentence, noLongerServingSentence } from "../lib/members";
-import { firstOfSentence, searchableSentence } from "../lib/search";
+import {
+  firstOfSentence,
+  firstWordsSentence,
+  searchableSentence,
+} from "../lib/search";
 import type { BillRow, Page } from "../queries/bill-rows";
 import type { FoundMember, SearchPage } from "../queries/search";
 import BillRows from "./BillRows.astro";
@@ -11,15 +15,18 @@ import MemberRows from "./MemberRows.astro";
 // Everything a search found, under the page's heading. A group without results is left out.
 
 type Props = {
+  query: string;
   congress: number;
   now: Date;
   results: Omit<SearchPage, "lastUpdated">;
 };
 
-const { congress, now, results } = Astro.props;
+const { query, congress, now, results } = Astro.props;
 const { bill, bills, billTotal, members, memberTotal } = results;
 
 const hasBills = bill !== null || billTotal > 0;
+// A named bill is found by its number and not by words.
+const firstWords = bill ? null : firstWordsSentence(query);
 const moreBills = firstOfSentence(bills.length, billTotal);
 const moreMembers = firstOfSentence(members.length, memberTotal);
 
@@ -49,6 +56,7 @@ const memberUpdates = memberUpdatesSentence(
 ---
 
 {!hasBills && memberTotal === 0 && <p>Nothing matched this search.</p>}
+{firstWords && <p>{firstWords}</p>}
 <p class="note">{searchableSentence(congress)}</p>
 
 <div class:list={["groups", { both: hasBills && memberTotal > 0 }]}>

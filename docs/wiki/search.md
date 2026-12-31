@@ -12,16 +12,20 @@ A reader can search for a bill by its number or its title, and for a member by n
 
 The query is trimmed, runs of white space become one space, and control and invisible characters are removed, among them NUL, which Postgres rejects. It is then cut to 100 characters. If nothing is left, the page says what can be searched, reads nothing from the database, and so has no footer with an update time.
 
-Only the first 8 words are used. The page does not say so when a query has more.
+A word of nothing but accents is dropped, because it would match every name once accents are left out.
+
+Only the first 8 words are used. When a query has more, the results page says so, unless the query named a bill.
 
 - **A bill's number** can be written "hr 1", "H.R. 1", or "hr1", and the same way for the other seven types. The number has the limits of a bill's address, 1 to 99,999. If the bill exists in the Congress searched, the page shows that bill alone and nothing else is searched. If it does not, the query is searched for as words, like any other. We first showed matching titles under the bill too, but a short number matches many by accident: on 2026-12-31, "hr 1" matched 185 titles and "s 5" 4,079 of 21,060.
 - **A title** matches if it contains every word, in any order and in either case. A word also matches inside a longer one, so "tax" finds "taxpayer".
 - **A name** matches if the stored forms of it together contain every word. The first name and the name Congress.gov displays can differ: it has "Bernie" as a first name and "Bernard Sanders" as the full name, and a search finds both.
 
-Words go to the database as bound parameters in `ILIKE` patterns, with `%`, `_`, and `\` escaped. Two kinds of character are treated as equal, because readers type one and the data has the other:
+Words go to the database as bound parameters in `ILIKE` patterns, with `%`, `_`, and `\` escaped. Two differences in spelling are ignored, because readers type one form and the data has the other:
 
-- An apostrophe in a query matches any one character. On 2026-12-31, 454 titles had a curly apostrophe and 479 a straight one, and phones type the curly one.
-- Accents are left out when names are compared, so "sanchez" finds Linda Sánchez. Eight members had an accent in their name. Postgres does this with `normalize`, which is built in; the extension `unaccent` is not needed. Titles are compared with their accents.
+- A straight apostrophe and a curly one are equal, in titles and in names. An apostrophe matches nothing else, so "veterans'" does not find "Department of Veterans Affairs". On 2026-12-31, 454 titles had a curly one and 479 a straight one, and phones type the curly one. Postgres replaces the curly ones with `translate`, only for a word that has an apostrophe: doing it for every word more than doubled the time, and 8 common words then took 48 ms.
+- Accents are ignored in the names of members, so "sanchez" finds Linda Sánchez. Eight members had an accent in their name. Postgres does this with `normalize`, which is built in; the extension `unaccent` is not needed.
+
+We decided not to ignore accents in titles, which are compared as written. Titles on Congress.gov are in English, so leaving accents out of every title would cost time for little gain.
 
 ## What the page shows
 
@@ -38,7 +42,9 @@ We ran `explain analyze` on 2026-12-31 against the local database, with 21,060 b
 | Bills by title: the rows, for a word that few titles have | 9 to 11 ms |
 | Bills by title: the rows, for a word that many titles have | under 1 ms |
 | Bills by title: the total | 9 to 11 ms |
-| Bills by title with 8 common words: the rows, then the total | 17 ms and 17 ms |
-| Members by name: the rows, then the total | 1.2 to 1.4 ms and 1.1 to 1.3 ms |
+| Bills by title with 8 common words: the rows, then the total | 17 ms and 18 ms |
+| Bills by title with an apostrophe in the only word: the rows, then the total | up to 27 ms and 23 ms |
+| Bills by title with 8 apostrophes as words: the rows, then the total | 0.8 ms and 33 ms |
+| Members by name: the rows, then the total | 1.1 to 1.4 ms and 1.1 to 1.5 ms |
 
-The total reads the whole table. The rows of a common word are quick because Postgres walks the index in the list's order and stops at 20. We set 50 ms as the limit above which a query gets an index, and none came near it. If the table grows until one does, the index that helps `ILIKE '%word%'` is a trigram index, which needs the extension `pg_trgm`.
+The total reads the whole table. The rows of a common word are quick because Postgres walks the index in the list's order and stops at 20. We set 50 ms as the limit above which a query gets an index, and none reached it. If the table grows until one does, the index that helps `ILIKE '%word%'` is a trigram index, which needs the extension `pg_trgm`.

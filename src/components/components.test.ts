@@ -5,6 +5,7 @@ import Base from "../layouts/Base.astro";
 import { securityHeaders } from "../lib/security-headers";
 import { stageLabel, stageSteps } from "../lib/stages";
 import ActionText from "./ActionText.astro";
+import BillRows from "./BillRows.astro";
 import BillsListing from "./BillsListing.astro";
 import CongressSwitch from "./CongressSwitch.astro";
 import HomeFeed from "./HomeFeed.astro";
@@ -998,8 +999,13 @@ const foundBill = {
   pending: false,
 };
 
-function renderResults(now: Date, changes: Record<string, unknown> = {}) {
+function renderResults(
+  now: Date,
+  changes: Record<string, unknown> = {},
+  query = "test",
+) {
   return render(SearchResults, {
+    query,
     congress: 119,
     now,
     results: {
@@ -1044,6 +1050,36 @@ test("the results come in order, each group with its count, and say when there a
   expect(text).toContain("This page shows the first 1 of 1,234.");
   expect(text).toContain("The details of 1 member listed here are from");
   expect(text).not.toContain("Nothing matched");
+});
+
+test("the results say when only the first 8 words were used, and not for a named bill", async () => {
+  const sentence = "This search used only the first 8 words.";
+  const nine = "a b c d e f g h i";
+  const textFor = async (changes: Record<string, unknown>, query: string) =>
+    textOf(await renderResults(inThe119th, changes, query));
+  expect(await textFor({}, nine)).toContain(sentence);
+  expect(await textFor({}, "a b c d e f g h")).not.toContain(sentence);
+  const named = "h . . . . . . . . r 1";
+  expect(await textFor({ bill: foundBill }, named)).not.toContain(sentence);
+});
+
+test("a list of bills gives its order only when it has several", async () => {
+  const textFor = async (items: unknown[]) =>
+    textOf(
+      await render(BillRows, {
+        bills: { items, total: items.length, page: 1, pages: 1 },
+        label: "Bills",
+        hrefOf: () => "/",
+      }),
+    );
+  const order = "The newest action comes first.";
+  const titles = "Titles are the ones on Congress.gov.";
+  const one = await textFor([foundBill]);
+  expect(one).not.toContain(order);
+  expect(one).toContain(titles);
+  expect(await textFor([foundBill, { ...foundBill, number: 2 }])).toContain(
+    `${order} ${titles}`,
+  );
 });
 
 test("a named bill is one row, with no other group", async () => {
