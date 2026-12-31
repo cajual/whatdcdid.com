@@ -51,7 +51,7 @@ Every list has a complete order, so a bill cannot appear on two pages or on none
 
 The two short lists on the home page go by the day of the event that put the bill at its stage, newest first, then by type and number.
 
-Votes go by day, newest first, then the House before the Senate, and then the higher number first. The time of a vote is not used, because it is not stored for the Senate.
+Votes go by day, newest first, then the House before the Senate, and then the higher number first. The time of a vote is not used, because it is not stored for the Senate. `billVotes` is the exception: it goes by day, oldest first, then the House before the Senate, and then the lower number first.
 
 ## Counts
 
@@ -98,6 +98,16 @@ Each is fast enough without an index of its own. `homePage` took about 37 ms on 
 | `votesListPage`, one member of the House, one of the Senate | 3.5 ms, 2.8 ms |
 | `votesListPage`, 30 days | 1.5 ms |
 | `votePage`, 432 names in the House, 100 in the Senate | 1.4 ms, 1.0 ms |
+
+The votes on the pages of a bill and a member were measured the same way:
+
+| Call | Before | With the votes |
+| --- | --- | --- |
+| `billPage`, H.R. 1 with 47 votes | 0.7 ms | 1.7 ms |
+| `memberPage`, A000055 with 745 votes | 2.7 ms | 7.0 ms |
+| `memberPage`, S000033 with 999 votes | 2.5 ms | 5.4 ms |
+
+Each page makes one query more than before: 6 for a bill, or 9 if anyone is named on it, and 10 for a member. `page-reads.db.test.ts` holds these numbers. `memberVotes` gets the rows and the counts from one query, with window functions that count before the limit applies. `votesFreshness` is one query as well. No new index is needed.
 
 The list reads the whole `votes` table and sorts it. The table is small, so an index in the list's order would save little, and we added none. A member's votes come from `vote_positions_bioguide_id_idx`, and the names in a vote from the primary key of `vote_positions`.
 

@@ -17,10 +17,15 @@
 | What it does | The newest summary by the Congressional Research Service (CRS) | There is no summary, or it has no text once it is sanitized. If the page cannot show it faithfully, the section says so. |
 | Sponsor | The name, title, party, and seat that are known | Congress.gov gives no sponsor, or the detail is not loaded |
 | Cosponsors | The count, the party split, and the names | The detail is not loaded, because we then do not know whether there are any |
+| Roll-call votes | Every stored vote that names the bill, oldest first, whatever its kind | No stored vote names it |
 | History | Every stored action, newest first | There are no actions |
 | Sources | The bill on Congress.gov | Never |
 
 **A bill with an update waiting.** The bill list replaces a bill's title and latest action at once, while the stage, the actions, and everything else wait for the full load. In between, a page could say "H.R. 5 is in committee." above a latest action that records its passage. If the bill was loaded in full before, the page therefore says which parts are from the last full load, and repeats "as of the last full load" with the stage, the tracker, the sentence, the summary, the cosponsors, and the history. We kept the stage instead of leaving it out, because a bill whose stage is undetermined has no sentence, and the page has to say so somewhere. The note says that the latest action "may be newer", not that it is, because Congress.gov also marks bills as updated when nothing in them changed. It gives no date, because no column holds the time of the last full load: `detail_version` starts with Congress.gov's own update time, and `list_update_date` moves with the list.
+
+The votes on the page are not from the last full load, because the `votes` source loads them on its own. The note says so when the page has any.
+
+**Roll-call votes** come before the history because they tell how each member voted, and the history does not. The rows are those of [the list of votes](votes-pages.md#the-list) without the bill's number and title, which every row would repeat. A House vote on an amendment shows the amendment's number instead, since the question is the same for all of them. The sentence about voice votes "in the history below" is left out while the page has no history. All the votes are shown: H.R. 1 has the most, 47. The foot names Senate.gov only if a Senate vote is among them.
 
 **A reserved number that has just been used** has a latest action from the list but no stored actions, and its stored stage is `introduced`. Nothing was introduced at the last full load, so the page says "No actions recorded as of the last full load". The bills list, the stage chart, and the stage filter say the same, because `displayStage` reads whether the last full load held any actions. If no update is waiting and there are still no stored actions, all of them say "No stage determined"; see [Data model](data-model.md#how-the-ingest-decides-what-to-fetch).
 

@@ -13,7 +13,9 @@ import {
 import type { BillRow, Page } from "../queries/bill-rows";
 import type { LoadCounts } from "../queries/bills";
 import type { MemberPage } from "../queries/members";
+import type { MemberVotes as Votes } from "../queries/votes";
 import BillRows from "./BillRows.astro";
+import MemberVotes from "./MemberVotes.astro";
 import Sources from "./Sources.astro";
 
 // Everything on a member's page. What each section shows, and when it is left out, is in
@@ -24,10 +26,11 @@ type Props = {
   sponsored: Page<BillRow>;
   /** Of every bill the site covers, not only this member's. */
   loading: LoadCounts;
+  votes: Votes;
   now: Date;
 };
 
-const { member, sponsored, loading, now } = Astro.props;
+const { member, sponsored, loading, votes, now } = Astro.props;
 const { name, terms, partyHistory } = member;
 
 // Any of these is null when the stored records do not settle it.
@@ -153,18 +156,22 @@ const pagePath = (page: number) =>
       }
     </div>
 
-    <section id="sponsored">
-      <h2>Sponsored bills and resolutions</h2>
-      <div>
-        {sponsored.total === 0 && <p>This site has no bills or resolutions sponsored by {name}.</p>}
-        <BillRows
-          bills={sponsored}
-          label="Sponsored bills and resolutions"
-          showCongress
-          hrefOf={pagePath}
-        />
-      </div>
-    </section>
+    <div>
+      <MemberVotes bioguideId={member.bioguideId} name={name} votes={votes} />
+
+      <section id="sponsored">
+        <h2>Sponsored bills and resolutions</h2>
+        <div>
+          {sponsored.total === 0 && <p>This site has no bills or resolutions sponsored by {name}.</p>}
+          <BillRows
+            bills={sponsored}
+            label="Sponsored bills and resolutions"
+            showCongress
+            hrefOf={pagePath}
+          />
+        </div>
+      </section>
+    </div>
   </div>
 
   <Sources

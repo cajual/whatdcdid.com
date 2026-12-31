@@ -8,6 +8,7 @@ import {
   inArray,
   lte,
   type SQL,
+  sql,
 } from "drizzle-orm";
 import { startedCongresses } from "../congress/congresses";
 import type { Db } from "../db/client";
@@ -68,6 +69,12 @@ export interface VoteRow extends VoteKey {
   present: number;
   notVoting: number;
 }
+
+/** What one member cast in a vote. */
+export type MemberCast = { cast: VotePosition; castText: string };
+
+/** A vote in a list that can be limited to a member. The cast is null without that limit. */
+export type ListedVote = VoteRow & { memberCast: MemberCast | null };
 
 export interface VoteFilters {
   congress: number;
@@ -186,6 +193,20 @@ function matches(db: Db, filters: VoteFilters): SQL | undefined {
   );
 }
 
+/** Newest first. */
+const newestVote = [
+  desc(votes.votedOn),
+  asc(votes.chamber),
+  desc(votes.number),
+  // Numbers start again in each session, and one day can be in both.
+  desc(votes.session),
+];
+
+const castColumns = {
+  cast: voteMemberPositions.cast,
+  castText: voteMemberPositions.castText,
+};
+
 const between = ({ from, to }: DayWindow) =>
   and(gte(votes.votedOn, from), lte(votes.votedOn, to));
 
@@ -195,27 +216,119 @@ async function pageOfVotes(
   filters: VoteFilters,
   requestedPage: number,
   total: number,
-): Promise<Page<VoteRow>> {
+): Promise<Page<ListedVote>> {
   const page = clampPage(requestedPage);
+  const { member } = filters;
+  const rows = await db
+    .select({ vote: voteRowColumns, memberCast: castColumns })
+    .from(votes)
+    .leftJoin(bills, namedBill)
+    .leftJoin(
+      voteMemberPositions,
+      member === undefined
+        ? sql`false`
+        : and(
+            eq(voteMemberPositions.voteId, votes.id),
+            eq(voteMemberPositions.bioguideId, member),
+          ),
+    )
+    .where(matches(db, filters))
+    .orderBy(...newestVote)
+    .limit(PAGE_SIZE)
+    .offset((page - 1) * PAGE_SIZE);
+  return {
+    items: rows.map(({ vote, memberCast }) => ({
+      ...toVoteRow(vote),
+      memberCast,
+    })),
+    total,
+    page,
+    pages: Math.ceil(total / PAGE_SIZE),
+  };
+}
+
+/** Every vote that names a bill, oldest first. The caller has checked that the bill is stored. */
+export async function billVotes(
+  db: Db,
+  { congress, type, number }: BillKey,
+): Promise<VoteRow[]> {
   const rows = await db
     .select(voteRowColumns)
     .from(votes)
     .leftJoin(bills, namedBill)
-    .where(matches(db, filters))
-    .orderBy(
-      desc(votes.votedOn),
-      asc(votes.chamber),
-      desc(votes.number),
-      // Numbers start again in each session, and one day can be in both.
-      desc(votes.session),
+    .where(
+      and(
+        eq(votes.billCongress, congress),
+        eq(votes.billType, type),
+        eq(votes.billNumber, number),
+      ),
     )
-    .limit(PAGE_SIZE)
-    .offset((page - 1) * PAGE_SIZE);
+    .orderBy(
+      asc(votes.votedOn),
+      asc(votes.chamber),
+      asc(votes.session),
+      asc(votes.number),
+    );
+  return rows.map(toVoteRow);
+}
+
+/** How many of a member's votes their own page lists. */
+export const MEMBER_VOTES = 20;
+
+/** A member's votes in one Congress, in both chambers if they served in both. */
+export interface MemberVotes {
+  congress: number;
+  /** The votes whose record lists the member. */
+  total: number;
+  /** Those in which the member did not vote. In the rest they cast something. */
+  notVoting: number;
+  /** The chambers these votes were held in. */
+  chambers: Chamber[];
+  /** The newest of them. */
+  items: ListedVote[];
+}
+
+export async function memberVotes(
+  db: Db,
+  bioguideId: string,
+  congress: number,
+): Promise<MemberVotes> {
+  // A window function counts every row that matches, before the limit.
+  const countOf = (condition: SQL) =>
+    sql<number>`(count(*) filter (where ${condition}) over ())::int`;
+  const rows = await db
+    .select({
+      vote: voteRowColumns,
+      memberCast: castColumns,
+      notVoting: countOf(eq(voteMemberPositions.cast, "not-voting")),
+      house: countOf(eq(votes.chamber, "house")),
+      senate: countOf(eq(votes.chamber, "senate")),
+    })
+    .from(voteMemberPositions)
+    .innerJoin(votes, eq(votes.id, voteMemberPositions.voteId))
+    .leftJoin(bills, namedBill)
+    .where(
+      and(
+        eq(voteMemberPositions.bioguideId, bioguideId),
+        eq(votes.congress, congress),
+      ),
+    )
+    .orderBy(...newestVote)
+    .limit(MEMBER_VOTES);
+  const { notVoting, ...held } = rows[0] ?? {
+    notVoting: 0,
+    house: 0,
+    senate: 0,
+  };
   return {
-    items: rows.map(toVoteRow),
-    total,
-    page,
-    pages: Math.ceil(total / PAGE_SIZE),
+    congress,
+    total: held.house + held.senate,
+    notVoting,
+    chambers: chambers.filter((chamber) => held[chamber] > 0),
+    items: rows.map(({ vote, memberCast }) => ({
+      ...toVoteRow(vote),
+      memberCast,
+    })),
   };
 }
 
@@ -239,7 +352,7 @@ async function memberNameOf(db: Db, bioguideId: string): Promise<string> {
 }
 
 export interface VotesListPage extends VotesFreshness {
-  votes: Page<VoteRow>;
+  votes: Page<ListedVote>;
   /** For every filter but the kind, by the kind's name. A kind with none is left out. */
   kindCounts: VoteKindCount[];
   /** Whether the Congress has any votes, whatever the filters. */

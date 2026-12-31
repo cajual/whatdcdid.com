@@ -8,7 +8,11 @@ import {
   inArray,
   isNull,
 } from "drizzle-orm";
-import { congressEnded, congressStarted } from "../congress/congresses";
+import {
+  congressEnded,
+  congressStarted,
+  currentCongress,
+} from "../congress/congresses";
 import {
   type MemberDetailState,
   memberDetailState,
@@ -23,7 +27,11 @@ import {
   members,
   memberTerms,
 } from "../db/schema";
-import { lastUpdated } from "../ingest/freshness";
+import {
+  lastUpdated,
+  recordFreshness,
+  type VotesFreshness,
+} from "../ingest/freshness";
 import {
   describeMember,
   latestParty,
@@ -49,6 +57,7 @@ import {
 import { type LoadCounts, loadCounts } from "./bills";
 import { isFilter, isMemberId, isStorable } from "./bounds";
 import { inSnapshot } from "./snapshot";
+import { type MemberVotes, memberVotes } from "./votes";
 
 export type MemberRow = MemberAsOf & {
   /** Whether Congress.gov lists them as a member now, whichever Congress is asked for. */
@@ -330,21 +339,28 @@ export function memberPage(
   db: Db,
   bioguideId: string,
   page: number,
-): Promise<{
-  member: MemberPage;
-  sponsored: Page<BillRow>;
-  /** Of every bill, not only this member's. */
-  loading: LoadCounts;
-  updated: Date | null;
-} | null> {
+  now: Date,
+): Promise<
+  | ({
+      member: MemberPage;
+      sponsored: Page<BillRow>;
+      /** Of every bill, not only this member's. */
+      loading: LoadCounts;
+      /** In the newest Congress they have a term in, or the current one without a term. */
+      votes: MemberVotes;
+    } & VotesFreshness)
+  | null
+> {
   return inSnapshot(db, async (snapshot) => {
     const member = await getMember(snapshot, bioguideId);
     if (!member) return null;
-    const [sponsored, loading, updated] = await Promise.all([
+    const congress = member.terms.at(-1)?.congress ?? currentCongress(now);
+    const [sponsored, loading, votes] = await Promise.all([
       listSponsored(snapshot, bioguideId, page),
       loadCounts(snapshot),
-      lastUpdated(snapshot, ["members", "bills"]),
+      memberVotes(snapshot, bioguideId, congress),
     ]);
-    return { member, sponsored, loading, updated };
+    const freshness = await recordFreshness(snapshot, votes.chambers);
+    return { member, sponsored, loading, votes, ...freshness };
   });
 }

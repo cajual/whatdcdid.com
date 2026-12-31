@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { storeThemeChoice } from "./pages";
+import { sidewaysScroll, storeThemeChoice } from "./pages";
 
 const recordedTwice =
   "Congress.gov often lists the same event more than once, and every entry is shown as recorded.";
@@ -85,6 +85,47 @@ test("H.R. 1 shows what happened, who sponsored it, and its history", async ({
   await expect(page.getByRole("contentinfo")).toContainText(
     "Source: Congress.gov",
   );
+});
+
+const recordedPositions = "Votes in which each member's position was recorded.";
+
+for (const width of [1280, 390]) {
+  test(`at ${width} pixels a bill's page shows its roll-call votes before its history`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/bills/119/hr/90105");
+    const votes = section(page, "Roll-call votes");
+    await expect(votes).toContainText(
+      `${recordedPositions} Voice votes are in the history below.`,
+    );
+    const rows = votes.getByRole("listitem");
+    await expect(rows).toHaveText([
+      /^\s*December 9, 2026\s+House\s+On Agreeing to the Amendment\s+H\.Amdt\. 90001\s+Failed\s+Amendment\s+5 yes, 6 no\s*$/,
+    ]);
+    const headings = page.getByRole("main").getByRole("heading", { level: 2 });
+    const names = await headings.allTextContents();
+    expect(names.indexOf("History")).toBe(names.indexOf("Roll-call votes") + 1);
+    // The only vote was in the House, whose votes come from Congress.gov.
+    await expect(page.getByRole("contentinfo")).not.toContainText("Senate");
+    expect(await sidewaysScroll(page)).toBe(0);
+    await rows.getByRole("link").click();
+    await expect(page).toHaveURL("/votes/119/house/2/90002");
+  });
+}
+
+test("a bill with a Senate vote names both sources, and one without votes has no section", async ({
+  page,
+}) => {
+  await page.goto("/bills/119/s/90103");
+  await expect(section(page, "Roll-call votes")).toContainText(
+    "The Vice President of the United States broke the tie, voting Yea.",
+  );
+  await expect(page.getByRole("contentinfo")).toContainText(
+    "Sources: Congress.gov, Senate.gov",
+  );
+  await page.goto("/bills/119/hr/139");
+  await expect(section(page, "Roll-call votes")).toHaveCount(0);
 });
 
 test("a long summary starts with its first paragraph and opens to the rest", async ({

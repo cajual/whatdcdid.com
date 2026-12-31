@@ -79,6 +79,22 @@ describe("the freshness of votes", () => {
     });
   });
 
+  test("goes by the member's record too on a page that shows one", async () => {
+    await votesRun("2027-01-04T10:00:00Z", null);
+    await insertRun("bills", "succeeded", "2027-01-04T09:00:00Z");
+    await insertRun("members", "succeeded", "2027-01-04T08:00:00Z");
+    expect(
+      await votesFreshness(db, {
+        chambers: ["senate"],
+        bills: true,
+        members: true,
+      }),
+    ).toMatchObject({
+      updated: new Date("2027-01-04T08:00:00Z"),
+      sources: ["Congress.gov", "Senate.gov"],
+    });
+  });
+
   test("a run that reached its cap is not a stop", async () => {
     await votesRun("2027-01-04T10:00:00Z", "cap");
     expect((await votesFreshness(db, both)).senateBehind).toBeNull();

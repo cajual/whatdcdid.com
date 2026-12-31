@@ -6,6 +6,7 @@ import PartySplit from "../../../../components/PartySplit.astro";
 import PendingNote from "../../../../components/PendingNote.astro";
 import Sources from "../../../../components/Sources.astro";
 import StageTracker from "../../../../components/StageTracker.astro";
+import VoteRows from "../../../../components/VoteRows.astro";
 import { isConstitutionalAmendment } from "../../../../congress/bill-stage";
 import { db } from "../../../../db/instance";
 import Base from "../../../../layouts/Base.astro";
@@ -31,7 +32,7 @@ import { billPage } from "../../../../queries/bills";
 const key = parseBillParams(Astro.params);
 const found = key && (await billPage(db, key));
 if (!found) return new Response(null, { status: 404 });
-const { bill, updated } = found;
+const { bill, votes, updated, sources, senateBehind } = found;
 
 const { congress, type, number, displayStage, summary } = bill;
 const label = billLabel(type, number);
@@ -69,7 +70,8 @@ const partyCounts = [...parties].map(([party, { length }]) => ({
 <Base
   title={`${label}, ${congressName} | ${SITE_NAME}`}
   lastUpdated={updated}
-  sources={["Congress.gov"]}
+  sources={sources}
+  senateBehind={senateBehind}
 >
   <h1>{label}</h1>
   <p class="status">
@@ -77,7 +79,7 @@ const partyCounts = [...parties].map(([party, { length }]) => ({
     {displayStage === "none" ? <a class="stage chip" href="/methodology#no-stage">{stage}</a> : <span class="stage chip">{stage}</span>}{" "}
     {asOf && <span>{asOf}</span>}
   </p>
-  {bill.pending && <PendingNote loaded={loaded} />}
+  {bill.pending && <PendingNote loaded={loaded} votes={votes.length > 0} />}
   <p class="title">
     <span class="note">Title on Congress.gov:</span>{" "}
     <cite>{bill.title}</cite>
@@ -214,6 +216,21 @@ const partyCounts = [...parties].map(([party, { length }]) => ({
     }
 
     <div>
+      {
+        votes.length > 0 && (
+          <section>
+            <h2>Roll-call votes</h2>
+            <div>
+              <p class="note">
+                Votes in which each member's position was recorded.
+                {bill.actions.length > 0 && " Voice votes are in the history below."}
+              </p>
+              <VoteRows votes={votes} label="Roll-call votes" onBillPage />
+            </div>
+          </section>
+        )
+      }
+
       {
         bill.actions.length > 0 && (
           <section>

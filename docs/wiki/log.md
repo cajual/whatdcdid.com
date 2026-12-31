@@ -401,3 +401,7 @@ Roll-call votes says what both sources answer for a session that has not begun, 
 ## [2026-12-31] add | The votes pages
 
 The new page describes the list of votes and the page of one vote. Queries for pages has the order of votes and the measured times. Architecture says how the time in the foot is found when the Senate's half of a run stopped. Page frame has the new width at which the search field joins the links, because "Votes" is now in the navigation. The methodology page has a section on votes, and Conventions says where the votes of the browser tests come from.
+
+## [2026-12-31] update | Votes on the pages of bills and members
+
+The bill page has the section on roll-call votes, and says why the note about a waiting update excepts them. The members pages have the section on a member's votes: which Congress it covers, what "Voted" includes, and why there is no share. The votes pages say how a list limited to a member shows what the member cast. Queries for pages has the order of a bill's votes, the number of queries for both pages, and the measured times.

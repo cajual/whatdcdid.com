@@ -10,7 +10,9 @@
 - `bill`, `member`, `from`, and `to` have no control on the page. Other pages link with them, and the list then says which limit applies and offers to remove it.
 - A parameter that cannot be read is ignored, as on [the bills list](bills-list.md).
 
-`VoteRows` draws the rows. It lays itself out by the width it is given and not by the window, so it also fits in a column.
+- **With `member`, each row also says what that member cast**, after "This member:". Beside the outcome, a bare "No" could be read as the result.
+
+`VoteRows` draws the rows, also on [a bill's page](bill-page.md) and [a member's page](members-pages.md#a-members-page), each of which leaves out what it already says. It lays itself out by the width it is given and not by the window, so it also fits in a column.
 
 ## The page of a vote
 

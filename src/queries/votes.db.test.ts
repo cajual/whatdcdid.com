@@ -4,7 +4,7 @@ import type { StoredVote } from "../congress/votes";
 import { createDb } from "../db/client";
 import { ingestRuns } from "../db/schema";
 import { storeVote } from "../ingest/sources/votes";
-import { votePage, votesListPage } from "./votes";
+import { billVotes, memberVotes, votePage, votesListPage } from "./votes";
 
 // test/db/setup.ts has already checked that this is set and names a test database.
 const { db, close } = createDb(process.env.TEST_DATABASE_URL ?? "");
@@ -338,5 +338,108 @@ describe("the page of one vote", () => {
       expect(await votePage(db, { ...key, number })).toBeNull();
     }
     expect(await votePage(db, { ...key, chamber: "\0" as "house" })).toBeNull();
+  });
+});
+
+/** What A000001 cast. */
+const castOf = (cast: Position["cast"], castText?: string) => [
+  position("B Two", "D", "nay", { bioguideId: "B000002" }),
+  position("A One", "R", cast, {
+    bioguideId: "A000001",
+    ...(castText ? { castText } : {}),
+  }),
+];
+
+test("a list limited to a member says what the member cast in each vote", async () => {
+  await addVote(1, { positions: castOf("yea", "Aye") });
+  await addVote(2, { positions: castOf("not-voting") });
+  await addVote(3);
+  const casts = async (member?: string) =>
+    (
+      await votesListPage(db, { congress: 119, page: 1, member }, now)
+    ).votes.items.map(({ memberCast }) => memberCast);
+  expect(await casts("A000001")).toEqual([
+    { cast: "not-voting", castText: "Not Voting" },
+    { cast: "yea", castText: "Aye" },
+  ]);
+  expect(await casts()).toEqual([null, null, null]);
+});
+
+test("the votes that name a bill, of both chambers and every kind, oldest first", async () => {
+  await addVote(12, { votedOn: "2025-06-02" });
+  await addVote(9, { votedOn: "2025-06-02", question: "On the Amendment" });
+  await addVote(3, { ...cloture, bill: hr1, votedOn: "2025-06-02" });
+  await addVote(40);
+  await addVote(41, { bill: { ...hr1, number: 2 } });
+  await addVote(42, { bill: { ...hr1, type: "s" } });
+  await addVote(43, { bill: null });
+  const found = await billVotes(db, hr1);
+  expect(found.map(({ chamber, number }) => `${chamber} ${number}`)).toEqual([
+    "house 40",
+    "house 9",
+    "house 12",
+    "senate 3",
+  ]);
+});
+
+describe("a member's votes", () => {
+  test("count every position in the Congress, in both chambers, and what was cast", async () => {
+    await addVote(1, { positions: castOf("yea") });
+    await addVote(2, { positions: castOf("nay") });
+    await addVote(3, { positions: castOf("present") });
+    // Naming someone in an election is a vote cast.
+    await addVote(4, { positions: castOf("other", "Emmer") });
+    await addVote(5, { positions: castOf("not-voting") });
+    await addVote(6, { ...cloture, positions: castOf("not-voting") });
+    await addVote(7, { congress: 118, positions: castOf("yea") });
+    await addVote(8);
+    const found = await memberVotes(db, "A000001", 119);
+    expect(found).toMatchObject({
+      congress: 119,
+      total: 6,
+      notVoting: 2,
+      chambers: ["house", "senate"],
+    });
+    expect(
+      found.items.map(({ chamber, number, memberCast }) => [
+        chamber,
+        number,
+        memberCast?.cast,
+      ]),
+    ).toEqual([
+      ["house", 5, "not-voting"],
+      ["house", 4, "other"],
+      ["house", 3, "present"],
+      ["house", 2, "nay"],
+      ["house", 1, "yea"],
+      ["senate", 6, "not-voting"],
+    ]);
+  });
+
+  test("the rows are the 20 newest, and the counts cover all", async () => {
+    for (let number = 1; number <= 21; number += 1) {
+      await addVote(number, { positions: castOf("yea") });
+    }
+    // The only vote in the Senate, and too old for the rows.
+    await addVote(1, {
+      ...cloture,
+      votedOn: "2025-02-01",
+      positions: castOf("yea"),
+    });
+    const found = await memberVotes(db, "A000001", 119);
+    expect(found.items).toHaveLength(20);
+    expect(found.items[0]?.number).toBe(21);
+    expect(found).toMatchObject({ total: 22, chambers: ["house", "senate"] });
+  });
+
+  test("are none for a member in no vote", async () => {
+    await addVote(1);
+    expect(await memberVotes(db, "A000001", 119)).toEqual({
+      congress: 119,
+      total: 0,
+      notVoting: 0,
+      chambers: [],
+      items: [],
+    });
   });
 });

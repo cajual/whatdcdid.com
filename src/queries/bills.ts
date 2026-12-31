@@ -24,7 +24,11 @@ import {
   billTypes,
   type Chamber,
 } from "../db/schema";
-import { lastUpdated } from "../ingest/freshness";
+import {
+  lastUpdated,
+  recordFreshness,
+  type VotesFreshness,
+} from "../ingest/freshness";
 import type { DisplayStage } from "../lib/stages";
 import { type BillMember, membersAsOf } from "./as-of";
 import {
@@ -38,6 +42,7 @@ import {
 } from "./bill-rows";
 import { isDate, isFilter, isStorable } from "./bounds";
 import { inSnapshot } from "./snapshot";
+import { billVotes, type VoteRow } from "./votes";
 
 export interface BillPage extends BillRow {
   originChamber: Chamber;
@@ -78,15 +83,24 @@ export async function getBill(db: Db, key: BillKey): Promise<BillPage | null> {
   return inSnapshot(db, (snapshot) => readBill(snapshot, key));
 }
 
-/** What a bill's own page shows, with the time of the last update, or null without the bill. */
+/** What a bill's own page shows, in one snapshot, or null without the bill. */
 export function billPage(
   db: Db,
   key: BillKey,
-): Promise<{ bill: BillPage; updated: Date | null } | null> {
+): Promise<
+  | ({
+      bill: BillPage;
+      /** The roll-call votes that name the bill, oldest first. */
+      votes: VoteRow[];
+    } & VotesFreshness)
+  | null
+> {
   return inSnapshot(db, async (snapshot) => {
     const bill = await getBill(snapshot, key);
     if (!bill) return null;
-    return { bill, updated: await lastUpdated(snapshot, ["members", "bills"]) };
+    const votes = await billVotes(snapshot, key);
+    const chambers = [...new Set(votes.map(({ chamber }) => chamber))];
+    return { bill, votes, ...(await recordFreshness(snapshot, chambers)) };
   });
 }
 

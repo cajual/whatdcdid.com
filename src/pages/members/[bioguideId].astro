@@ -10,16 +10,18 @@ import { memberPage } from "../../queries/members";
 
 const { bioguideId = "" } = Astro.params;
 const page = pageParam.parse(Astro.url.searchParams.get("page"));
+const time = now();
 const found =
-  isMemberId(bioguideId) && (await memberPage(db, bioguideId, page));
+  isMemberId(bioguideId) && (await memberPage(db, bioguideId, page, time));
 if (!found) return new Response(null, { status: 404 });
-const { member, sponsored, loading, updated } = found;
+const { updated, sources, senateBehind, ...record } = found;
 ---
 
 <Base
-  title={`${member.name} | ${SITE_NAME}`}
+  title={`${record.member.name} | ${SITE_NAME}`}
   lastUpdated={updated}
-  sources={["Congress.gov"]}
+  sources={sources}
+  senateBehind={senateBehind}
 >
-  <MemberProfile member={member} sponsored={sponsored} loading={loading} now={now()} />
+  <MemberProfile {...record} now={time} />
 </Base>

@@ -3,7 +3,8 @@ import { THEME_STORAGE_KEY, type Theme } from "../src/lib/theme";
 
 /**
  * Every kind of page: H.R. 1 has a summary, H.R. 139 has cosponsors too, H.Res. 9005 has a
- * note about members' details, and the members list draws the most party bars.
+ * note about members' details, H.R. 90105 and S. 90103 have votes, and the members list draws
+ * the most party bars.
  */
 export const pagePaths = [
   "/",
@@ -13,8 +14,11 @@ export const pagePaths = [
   "/bills/119/hr/1",
   "/bills/119/hr/139",
   "/bills/119/hres/9005",
+  "/bills/119/hr/90105",
+  "/bills/119/s/90103",
   "/members",
   "/members/A000375",
+  "/members/H001082",
   "/votes",
   "/votes?chamber=senate&member=H001082",
   "/votes/119/house/2/90001",

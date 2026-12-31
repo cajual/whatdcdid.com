@@ -136,8 +136,16 @@ test("without one snapshot the same reads disagree", async () => {
 test("a bill's page and its time of the last update are of one state", async () => {
   const key = { congress: 119, type: "hr", number: 2 } as const;
   const expected = await getBill(db, key);
-  commitAfterEachRead(ingest);
-  expect(await billPage(db, key)).toEqual({ bill: expected, updated: before });
+  const changes = commitAfterEachRead(ingest);
+  expect(await billPage(db, key)).toEqual({
+    bill: expected,
+    votes: [],
+    updated: before,
+    sources: ["Congress.gov"],
+    senateBehind: null,
+  });
+  // The bill, its actions, cosponsors, and summary, its votes, and the update time.
+  expect(changes()).toBe(6);
   expect(await lastUpdated(db, ["members", "bills"])).toEqual(after);
 });
 
@@ -195,10 +203,12 @@ test("the members list shows one state of the database", async () => {
 
 test("a member's page shows one state of the database", async () => {
   await addMembers();
-  const expected = await memberPage(db, "M1", 1);
+  const expected = await memberPage(db, "M1", 1, before);
   const changes = commitAfterEachRead(ingestMembers);
-  const page = await memberPage(db, "M1", 1);
-  expect(changes()).toBeGreaterThan(1);
+  const page = await memberPage(db, "M1", 1, before);
+  // Five for the member, the sponsored bills and their total, how many bills are loaded, the
+  // votes with their totals, and the update time.
+  expect(changes()).toBe(10);
   expect(page).toEqual(expected);
   expect(page).toMatchObject({
     member: { currentMember: true, sponsoredCount: 1 },
@@ -209,7 +219,7 @@ test("a member's page shows one state of the database", async () => {
 });
 
 test("a member who is not stored has no page", async () => {
-  expect(await memberPage(db, "M1", 1)).toBeNull();
+  expect(await memberPage(db, "M1", 1, before)).toBeNull();
 });
 
 /** Every bill has an action and becomes law on the day of `before`, and every member leaves. */
@@ -300,10 +310,15 @@ test("so do the members a search finds", async () => {
 const voteKey = { congress: 119, chamber: "house", session: 2 } as const;
 
 /** A vote of M1 on H.R. 1, who changes what they cast each time the vote is stored again. */
-const addVote = (number: number, cast: "yea" | "nay") =>
+const addVote = (
+  number: number,
+  cast: "yea" | "nay",
+  chamber: "house" | "senate" = "house",
+) =>
   db.transaction((tx) =>
     storeVote(tx, {
       ...voteKey,
+      chamber,
       number,
       votedOn: "2026-11-30",
       votedAt: null,
@@ -370,5 +385,50 @@ test("the page of a vote shows one state of the database", async () => {
     vote: { outcome: "passed", yeas: 1 },
     members: [{ name: "Pat M1", cast: "yea" }],
     updated: before,
+  });
+});
+
+/** M1 has a vote in each chamber, and the last run stopped before it had the Senate's. */
+async function addVotesOfBoth() {
+  await addMembers();
+  await addVote(1, "yea");
+  await addVote(1, "yea", "senate");
+  await db.execute(
+    sql`update ingest_runs set summary = '{"senateStoppedBy": "fault"}' where source = 'votes'`,
+  );
+}
+
+test("the votes on a bill's page are of the same state, with one read more than without them", async () => {
+  await addVotesOfBoth();
+  const key = { congress: 119, type: "hr", number: 1 } as const;
+  const expected = await billPage(db, key);
+  const changes = commitAfterEachRead(ingestVotes);
+  const page = await billPage(db, key);
+  // As above, and three for the sponsor.
+  expect(changes()).toBe(9);
+  expect(page).toEqual(expected);
+  expect(page).toMatchObject({
+    votes: [
+      { chamber: "house", outcome: "passed" },
+      { chamber: "senate", outcome: "passed" },
+    ],
+    updated: before,
+    sources: ["Congress.gov", "Senate.gov"],
+    senateBehind: { since: null },
+  });
+});
+
+test("so are those on a member's page, with no more reads than without them", async () => {
+  await addVotesOfBoth();
+  const expected = await memberPage(db, "M1", 1, before);
+  const changes = commitAfterEachRead(ingestVotes);
+  const page = await memberPage(db, "M1", 1, before);
+  expect(changes()).toBe(10);
+  expect(page).toEqual(expected);
+  expect(page).toMatchObject({
+    votes: { total: 2, items: [{ yeas: 1 }, { yeas: 1 }] },
+    updated: before,
+    sources: ["Congress.gov", "Senate.gov"],
+    senateBehind: { since: null },
   });
 });

@@ -100,7 +100,7 @@ A run that starts in that same moment does not see the other run's success yet, 
 
 `lastUpdated` in `src/ingest/freshness.ts` takes the sources a page draws on, finds when the latest successful run of each one finished, and returns the oldest of those times. Failed and skipped runs do not count, so a failed run never makes old data look fresh. If any of the sources has never succeeded, the result is `null`.
 
-A page with votes calls `votesFreshness` instead. A run of `votes` succeeds even if its Senate half stopped, so the time of the run alone would claim too much. When the latest successful run stopped for any reason but its cap, a page with Senate votes uses the time of the last run that is recorded as finishing without a stop, and the foot says so. If no stored run is, the foot says that the Senate's votes may be behind.
+A page with votes calls `votesFreshness` instead, and the pages of a bill and a member do so through `recordFreshness`, only if they show a vote. A run of `votes` succeeds even if its Senate half stopped, so the time of the run alone would claim too much. When the latest successful run stopped for any reason but its cap, a page with Senate votes uses the time of the last run that is recorded as finishing without a stop, and the foot says so. If no stored run is, the foot says that the Senate's votes may be behind.
 
 A page names exactly the sources whose data it shows. One source too many makes current data look old, or not loaded at all, whenever that source fails. One too few hides that part of the page is old.
 
@@ -109,8 +109,8 @@ A page names exactly the sources whose data it shows. One source too many makes 
 | Home | `bills`, and `members` for the seats |
 | Bills list | `bills` |
 | Members list | `members` |
-| Bill | `bills`, and `members` for the sponsor and the cosponsors |
-| Member | `members`, and `bills` for the bills sponsored and cosponsored |
+| Bill | `bills`, `members` for the sponsor and the cosponsors, and `votes` if the bill has any |
+| Member | `members`, `bills` for the bills sponsored and cosponsored, and `votes` if the member has any |
 | Search | `bills` for a named bill, which is shown alone. Otherwise `members` and `bills`, even when only one group has results, because what the page shows, including the absence of the other group, depends on both |
 | Methodology, President, Courts, Agencies, 404, search without a query | none, because they show no data |
 

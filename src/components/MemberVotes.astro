@@ -1,0 +1,90 @@
+---
+import { formatCount, ordinal } from "../lib/format";
+import { votesPath } from "../lib/site";
+import type { MemberVotes } from "../queries/votes";
+import VoteRows from "./VoteRows.astro";
+
+// How a member voted, on their own page. The numbers are not turned into a share or set beside
+// those of others, because the record does not say why a vote was missed.
+
+type Props = { bioguideId: string; name: string; votes: MemberVotes };
+
+const { bioguideId, name, votes } = Astro.props;
+const { congress, total, notVoting, items } = votes;
+const congressName = `the ${ordinal(congress)} Congress`;
+
+const numbers = [
+  { label: "Roll-call votes while in office", value: total },
+  { label: "Voted", value: total - notVoting },
+  { label: "Did not vote", value: notVoting },
+];
+---
+
+<section>
+  <h2>Votes</h2>
+  {
+    total === 0 ? (
+      <p>This site has no roll-call votes recorded for {name} in {congressName}.</p>
+    ) : (
+      <div>
+        <dl class="card">
+          {numbers.map(({ label, value }) => (
+            <>
+              <div>
+                <dt>{label}</dt>{" "}
+                <dd>{formatCount(value)}</dd>
+              </div>{" "}
+            </>
+          ))}
+        </dl>
+        <p class="note">
+          These numbers are for {congressName}. <a href="/methodology#votes">How votes are recorded</a>
+        </p>
+        <p class="note">
+          {total > items.length
+            ? `The ${items.length} newest of these votes, each with how ${name} voted.`
+            : `Each vote with how ${name} voted, the newest first.`}
+        </p>
+        <VoteRows votes={items} label="Votes" show="cast" />
+        <p class="all">
+          <a class="button" href={votesPath({ congress, member: bioguideId })}>All of {name}'s votes</a>
+        </p>
+      </div>
+    )
+  }
+</section>
+
+<style>
+  dl {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-3);
+    margin: 0 0 var(--space-3);
+  }
+
+  /* The number stands above its label, and at the top beside a label of more lines. */
+  dl > div {
+    display: flex;
+    flex-direction: column-reverse;
+    justify-content: flex-end;
+  }
+
+  dt,
+  .note {
+    color: var(--muted);
+    font-size: var(--text-sm);
+  }
+
+  dd {
+    margin: 0;
+    font: 700 var(--text-xl) / 1.1 var(--head);
+  }
+
+  .note {
+    margin-bottom: var(--space-2);
+  }
+
+  .all {
+    margin-block: var(--space-3) 0;
+  }
+</style>
