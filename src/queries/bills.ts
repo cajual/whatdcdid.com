@@ -32,6 +32,7 @@ import {
 } from "../ingest/freshness";
 import { partyLetters, type SponsorParty } from "../lib/parties";
 import type { DisplayStage } from "../lib/stages";
+import { policyAreas } from "../lib/topics";
 import { type BillMember, membersAsOf, partiesDuring } from "./as-of";
 import {
   type BillRow,
@@ -323,27 +324,44 @@ interface BillFilters {
   congress: number;
   stage?: StageFilter | undefined;
   type?: BillType | undefined;
+  /** One that has a topic. */
+  policyArea?: string | undefined;
   window?: EventWindow | undefined;
   /** The bills that one of these members sponsored. */
   sponsors?: string[] | undefined;
 }
 
-const areFilters = ({ congress, stage, type, window }: BillFilters) =>
+const areFilters = ({
+  congress,
+  stage,
+  type,
+  policyArea,
+  window,
+}: BillFilters) =>
   isStorable(congress) &&
   isFilter(type, billTypes) &&
   isFilter(stage, stageFilters) &&
+  isFilter(policyArea, policyAreas) &&
   isWindow(window);
 
-const matches = ({ congress, stage, type, window, sponsors }: BillFilters) =>
+const matches = ({
+  congress,
+  stage,
+  type,
+  policyArea,
+  window,
+  sponsors,
+}: BillFilters) =>
   and(
     eq(bills.congress, congress),
     type && eq(bills.type, type),
+    policyArea ? eq(bills.policyArea, policyArea) : undefined,
     stage && inArray(displayStageSql, stagesOf(stage)),
     window && happenedIn(window),
     sponsors && inArray(bills.sponsorBioguideId, sponsors),
   );
 
-/** A type, stage, or window that does not exist matches nothing. The page drops such a filter. */
+/** A type, stage, policy area, or window that does not exist matches nothing. The page drops such a filter. */
 export async function listBills(
   db: Db,
   { page, ...filters }: BillFilters & { page: number },
@@ -415,7 +433,7 @@ export function billsListPage(
     page,
     party,
     ...filters
-  }: Omit<Parameters<typeof listBills>[1], "sponsors"> & {
+  }: Omit<Parameters<typeof listBills>[1], "sponsors" | "policyArea"> & {
     /** The party of the sponsor during the Congress. */
     party?: SponsorParty | undefined;
   },

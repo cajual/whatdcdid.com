@@ -4,6 +4,7 @@ import { describe, expect, test } from "vitest";
 import Base from "../layouts/Base.astro";
 import { securityHeaders } from "../lib/security-headers";
 import { stageLabel, stageSteps } from "../lib/stages";
+import { findTopic } from "../lib/topics";
 import ActionText from "./ActionText.astro";
 import BillRows from "./BillRows.astro";
 import BillsListing from "./BillsListing.astro";
@@ -28,6 +29,8 @@ import SiteNav from "./SiteNav.astro";
 import Sources from "./Sources.astro";
 import StageChart from "./StageChart.astro";
 import StageTracker from "./StageTracker.astro";
+import TopicCards from "./TopicCards.astro";
+import TopicListing from "./TopicListing.astro";
 import Trackers from "./Trackers.astro";
 import VoteBar from "./VoteBar.astro";
 import VoteMembers from "./VoteMembers.astro";
@@ -2149,5 +2152,151 @@ describe("the bills by party", () => {
     ).toContain(
       "This site has no Senate concurrent resolutions in the 119th Congress.",
     );
+  });
+});
+
+describe("topics", () => {
+  const topic = findTopic("schools-and-education");
+  const taxes = findTopic("taxes");
+  const labels = { total: 10, labeled: 4, waiting: 5 };
+  const missing =
+    "6 of the 10 bills and resolutions in the 119th Congress have no topic on this site yet, and 5 of those are waiting to be loaded.";
+
+  function renderTopics(changes: Record<string, unknown> = {}) {
+    return render(TopicCards, {
+      congress: 119,
+      now: inThe119th,
+      counts: [
+        { topic, count: 4, laws: 1, awaitingUpdate: 1 },
+        { topic: taxes, count: 0, laws: 0, awaitingUpdate: 0 },
+      ],
+      labels,
+      ...changes,
+    });
+  }
+
+  function renderTopic(changes: Record<string, unknown> = {}) {
+    return render(TopicListing, {
+      topic,
+      list: { congress: 119 },
+      now: inThe119th,
+      bills: { items: [foundBill], total: 1, page: 1, pages: 1 },
+      stages: [{ stage: "in-committee", count: 1, awaitingUpdate: 0 }],
+      labels,
+      ...changes,
+    });
+  }
+
+  test("each has a card with its numbers and a bar on one scale", async () => {
+    const html = await renderTopics();
+    const cards = linksIn(html).filter(({ href }) =>
+      href?.startsWith("/topics/"),
+    );
+    expect(cards.map(({ href, text }) => [href, text])).toEqual([
+      [
+        "/topics/schools-and-education?congress=119",
+        "Schools and education 4 bills 1 of these became law",
+      ],
+      ["/topics/taxes?congress=119", "Taxes 0 bills 0 of these became law"],
+    ]);
+    // The first is the longest, and a topic without bills has no bar.
+    expect(html.match(/<rect\b[^>]*>/g)).toHaveLength(2);
+    expect(html).toContain('width="100%"');
+    const text = textOf(html);
+    expect(text).toContain(
+      "The Library of Congress gives each bill one policy area. This site shows it under a plainer name.",
+    );
+    expect(text).toContain(missing);
+    expect(text).toContain("1 of the bills and resolutions counted here has");
+  });
+
+  test("the cards draw no bar and no missing number while no bill has a topic", async () => {
+    const html = await renderTopics({
+      counts: [{ topic, count: 0, laws: 0, awaitingUpdate: 0 }],
+      labels: { total: 2, labeled: 0, waiting: 2 },
+    });
+    expect(html).not.toMatch(/NaN|Infinity|<rect/);
+    expect(textOf(html)).toContain("because they are waiting to be loaded");
+  });
+
+  test("a Congress without bills has a sentence in place of either page", async () => {
+    const none = { total: 0, labeled: 0, waiting: 0 };
+    for (const html of [
+      await renderTopics({ labels: none }),
+      await renderTopic({ bills: noBills, stages: [], labels: none }),
+    ]) {
+      expect(textOf(html)).toBe(
+        "The 119th Congress began on January 3, 2025, and this site has no records from it yet.",
+      );
+    }
+  });
+
+  test("the page of one names the official area, its stages, and its bills", async () => {
+    const html = await renderTopic();
+    const text = textOf(html);
+    expect(text).toContain(
+      "The Library of Congress calls this policy area “Education”.",
+    );
+    expect(text).toContain(
+      "1 bill or resolution in the 119th Congress labeled “Schools and education”.",
+    );
+    expect(text).toContain(missing);
+    expect(linksIn(html).map(({ href }) => href)).toEqual(
+      expect.arrayContaining([
+        "/topics/schools-and-education?congress=119&stage=in-committee#list",
+        "/bills/119/hr/1",
+      ]),
+    );
+    expect(text).not.toContain("Show all stages");
+  });
+
+  test("a stage in force is named, with a link that drops it", async () => {
+    const html = await renderTopic({
+      list: { congress: 119, stage: "law" },
+      bills: noBills,
+    });
+    expect(textOf(html)).toContain(
+      "This site has no bills or resolutions in the 119th Congress labeled “Schools and education” and listed as “Became law”.",
+    );
+    expect(linksIn(html)).toContainEqual({
+      href: "/topics/schools-and-education?congress=119#list",
+      current: undefined,
+      text: "Show all stages",
+    });
+  });
+
+  test("a topic without bills has no chart, and says what may be missing", async () => {
+    const html = await renderTopic({ bills: noBills, stages: [] });
+    expect(html).not.toContain("<svg");
+    expect(textOf(html)).toContain("This site has no bills or resolutions");
+    expect(textOf(html)).toContain(missing);
+  });
+
+  test("come first in a search, whatever else it found", async () => {
+    const html = await renderResults(
+      inThe119th,
+      { bills: [foundBill], billTotal: 1 },
+      "Schools",
+    );
+    const headings = [...html.matchAll(/<h2\b[^>]*>([\s\S]*?)<\/h2>/g)].map(
+      ([, content = ""]) => textOf(content),
+    );
+    expect(headings).toEqual([
+      "Topics (1)",
+      "Bills and resolutions with a matching title (1)",
+    ]);
+    expect(linksIn(html)[0]).toMatchObject({
+      href: "/topics/schools-and-education?congress=119",
+      text: "Schools and education",
+    });
+  });
+
+  test("alone are a match, and a query that starts none shows no group", async () => {
+    const found = textOf(await renderResults(inThe119th, {}, "tax"));
+    expect(found).toContain("Topics (1)");
+    expect(found).not.toContain("Nothing matched");
+    const none = textOf(await renderResults(inThe119th, {}, "zebra"));
+    expect(none).not.toContain("Topics");
+    expect(none).toContain("Nothing matched");
   });
 });

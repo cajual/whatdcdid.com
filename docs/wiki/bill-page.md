@@ -10,7 +10,7 @@
 
 | Section | What it shows | Left out when |
 | --- | --- | --- |
-| Heading | The label, the Congress, the stage's label, and the title | Never |
+| Heading | The label, the Congress, the stage's label, a link to the bill's [topic](topics.md), and the title | Never; the topic, when the bill has no policy area |
 | Pending note | That an update is waiting, and what on the page may be behind it | `needsDetail` is false |
 | Stage tracker | The steps from `stageSteps` | The stage gives no steps |
 | What happened | The sentence from `whatHappened`, then the latest action as recorded | There is neither, as for a reserved number |

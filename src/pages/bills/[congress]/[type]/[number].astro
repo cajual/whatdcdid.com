@@ -25,6 +25,8 @@ import {
   stageSteps,
   whatHappened,
 } from "../../../../lib/stages";
+import { topicPath } from "../../../../lib/topic-pages";
+import { topicOfPolicyArea } from "../../../../lib/topics";
 import { billPage } from "../../../../queries/bills";
 
 // What each section shows, and when it is left out, is in docs/wiki/bill-page.md.
@@ -45,6 +47,8 @@ const steps = stageSteps(
 const sentence = whatHappened(bill, displayStage);
 const summaryText = summary && readSummary(summary.textHtml);
 const sourceUrl = bill.sourceUrl ?? congressGovUrl(congress, type, number);
+
+const topic = topicOfPolicyArea(bill.policyArea);
 
 const loaded = displayStage !== "not-loaded";
 const asOf = stageAsOf(bill);
@@ -79,7 +83,8 @@ const partyCounts = [...parties].map(([party, { length }]) => ({
   <p class="status">
     <span>{congressName}</span>{" "}
     {displayStage === "none" ? <a class="stage chip" href="/methodology#no-stage">{stage}</a> : <span class="stage chip">{stage}</span>}{" "}
-    {asOf && <span>{asOf}</span>}
+    {asOf && <span>{asOf}</span>}{" "}
+    {topic && <span>Topic: <a href={topicPath(topic, { congress })}>{topic.label}</a></span>}
   </p>
   {bill.pending && <PendingNote loaded={loaded} votes={hasVotes} />}
   <p class="title">
