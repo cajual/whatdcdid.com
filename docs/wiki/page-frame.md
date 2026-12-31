@@ -16,10 +16,15 @@ The colours, fonts, type sizes, and spacing are custom properties in `src/styles
 
 ## Using the frame
 
-- A page passes `sources`, the names of the publishers its data comes from, and the footer shows them under the time. The home page passes none for now, because it shows no data yet.
+- A page passes `sources`, the names of the publishers its data comes from, and the footer shows them under the time.
+- `lastUpdated` is required, so that no page leaves out the time by accident. A page that shows no data passes `undefined`, and its footer has no line about it. The 404 page and the methodology page do.
 - The navigation takes its links from `navLinks` in `src/lib/site.ts`. Add a link in the same change as its page, because a browser test requests every link and expects a 200. A link is marked with `aria-current="page"` on its own page and `aria-current="true"` on a page under it, such as a bill's page under the bills list. ARIA gives `page` for the current page and `true` for the current item in a set, and asks for the attribute wherever a link is styled as the current one.
 - `CongressSwitch` shows nothing until a second covered Congress has started. Its links keep the page's query, such as a filter, and drop only `page`, because page 7 of one Congress means nothing in another. The clock of the browser tests is inside the 119th, so they never see the switch; `src/components/components.test.ts` renders it with two Congresses.
 - `emptyListSentence` is for a list whose Congress has no records at all. It is not for a filter that matches nothing, because it would then say something untrue.
+
+## The 404 page
+
+`src/pages/404.astro` replaces the one built into Astro, which carries Astro's logo. Astro shows it for an address that no page has, and also when a page answers 404 without a body, as the bill and member pages do. It must not run a query: Astro would then fail to render it while the database is down, and `e2e/outage.spec.ts` checks that it still appears.
 
 ## Contrast
 

@@ -1,0 +1,108 @@
+import { expect, test } from "@playwright/test";
+import { displayStages, stageLabel } from "../src/lib/stages";
+
+test("the navigation leads to the methodology page", async ({ page }) => {
+  await page.goto("/");
+  await page
+    .getByRole("navigation")
+    .getByRole("link", { name: "Methodology" })
+    .click();
+  await expect(page).toHaveURL("/methodology");
+  await expect(page).toHaveTitle("Methodology | What DC Did");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Methodology",
+  );
+});
+
+test("it shows no data, so its footer gives no time for any", async ({
+  page,
+}) => {
+  await page.goto("/methodology");
+  await expect(page.getByRole("contentinfo")).not.toContainText("updated");
+});
+
+test("it has a section for stages, which defines every label the site uses", async ({
+  page,
+}) => {
+  await page.goto("/methodology");
+  const stages = page.locator("#stages");
+  await expect(stages.getByRole("heading").first()).toHaveText(
+    "How a bill's stage is worked out",
+  );
+  const main = page.getByRole("main");
+  for (const stage of displayStages) {
+    await expect(main, stage).toContainText(stageLabel(stage));
+  }
+});
+
+test("it has a section for cosponsors, which says who is not counted", async ({
+  page,
+}) => {
+  await page.goto("/methodology");
+  const cosponsors = page.locator("#cosponsors");
+  await expect(cosponsors.getByRole("heading")).toHaveText("Cosponsors");
+  await expect(cosponsors).toContainText("withdrew");
+});
+
+test("it links to its sources", async ({ page }) => {
+  await page.goto("/methodology");
+  const sources = page.locator("section").filter({
+    has: page.getByRole("heading", { name: "Sources", exact: true }),
+  });
+  const links = await sources
+    .getByRole("link")
+    .evaluateAll((all) => all.map((link) => link.getAttribute("href")));
+  expect(links).toEqual([
+    "https://www.congress.gov/",
+    "https://api.congress.gov/",
+    "https://bioguide.congress.gov/",
+  ]);
+});
+
+test("every link to a part of the page leads to a section", async ({
+  page,
+}) => {
+  const targets = new Set<string>();
+  // The pages that link to a definition: a bill without a stage and one with cosponsors.
+  for (const path of [
+    "/",
+    "/methodology",
+    "/bills/119/hres/9002",
+    "/bills/119/hr/139",
+  ]) {
+    await page.goto(path);
+    const hrefs = await page
+      .getByRole("main")
+      .locator('a[href^="/methodology#"], a[href^="#"]')
+      .evaluateAll((all) =>
+        all.map((link) => (link as HTMLAnchorElement).hash),
+      );
+    for (const hash of hrefs) targets.add(hash);
+  }
+  expect(targets).toContain("#counts");
+  expect(targets).toContain("#no-stage");
+  expect(targets).toContain("#cosponsors");
+  await page.goto("/methodology");
+  for (const hash of targets) {
+    await expect(page.locator(`section${hash}`), hash).toHaveCount(1);
+  }
+});
+
+test("its headings are in order, and it is not wider than a phone's screen", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("/methodology");
+  const levels = await page
+    .locator("h1, h2, h3, h4")
+    .evaluateAll((all) => all.map(({ tagName }) => Number(tagName[1])));
+  expect(levels.filter((level) => level === 1)).toHaveLength(1);
+  for (const [index, level] of levels.entries()) {
+    expect(level - (levels[index - 1] ?? 0)).toBeLessThanOrEqual(1);
+  }
+  const overflow = await page.evaluate(() => {
+    const { scrollWidth, clientWidth } = document.documentElement;
+    return scrollWidth - clientWidth;
+  });
+  expect(overflow).toBe(0);
+});

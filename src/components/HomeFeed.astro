@@ -1,0 +1,195 @@
+---
+import { billsPath, updateWaitingSentence } from "../lib/bills-list";
+import { emptyListSentence } from "../lib/congress-param";
+import { billLabel, billPath, formatCount, formatDate } from "../lib/format";
+import {
+  figuresLoadingSentence,
+  homeFigures,
+  isClosed,
+  stillPassed,
+} from "../lib/home";
+import type { StageCount } from "../queries/bills";
+import { type ActivityRow, HOME_ACTIONS } from "../queries/home";
+import ActionText from "./ActionText.astro";
+
+// Everything on the home page under its first lines, apart from the page for the same reason
+// as BillsListing.
+
+type Props = {
+  congress: number;
+  now: Date;
+  /** For every type. */
+  counts: StageCount[];
+  /** Newest first. */
+  activity: ActivityRow[];
+};
+
+const { congress, now, counts, activity } = Astro.props;
+const loading = figuresLoadingSentence(congress, counts);
+const closed = isClosed(counts);
+const kept = closed ? stillPassed(congress, counts) : [];
+const updates = updateWaitingSentence(undefined, counts);
+---
+
+{
+  counts.length === 0 ? (
+    <p>{emptyListSentence(congress, now)}</p>
+  ) : (
+    <>
+      <section>
+        <ul class="figures" role="list" aria-label="Figures">
+          {homeFigures(congress, counts).map(({ label, count, href }) => (
+            <li>
+              <a href={href}>
+                <span class="count">{formatCount(count)}</span>{" "}
+                <span class="label">{label}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+        <p class="note">
+          {closed
+            ? "Now that the Congress has ended, bills that would be listed as “Passed the House” or “Passed the Senate” are listed as “Unfinished when the Congress ended”."
+            : "“Passed the House” and “Passed the Senate” leave out bills that later reached another stage, such as becoming law."}{" "}
+          {kept.length > 0 && (
+            <>
+              Bills with an update waiting keep their stage until the update is loaded, so{" "}
+              {kept.map(({ text, href }, index) => (
+                <>{index > 0 && " and "}<a href={href}>{text}</a></>
+              ))}.{" "}
+            </>
+          )}
+          A resolution that only one chamber votes on is listed as “Agreed to” once that chamber has agreed to it.{" "}
+          <a href="/methodology#counts">What each number counts</a>
+        </p>
+        {loading && (
+          <p class="note">
+            {loading.loaded}{" "}
+            <a href={`${billsPath({ congress, stage: "not-loaded" })}#list`}>{loading.waiting}</a>{loading.leftOut}
+          </p>
+        )}
+        {updates && <p class="note">{updates}</p>}
+      </section>
+
+      {activity.length > 0 && (
+        <section>
+          <h2>Latest actions</h2>
+          <p class="note">
+            Each bill or resolution appears once, with its latest action. The titles and the actions are as recorded by Congress.gov.{" "}
+            {activity.length === HOME_ACTIONS && (
+              <>
+                The list stops at {HOME_ACTIONS}. Bills with the same date are in order of type and number, so some with the last date shown may be missing here, but <a href={`${billsPath({ congress })}#list`}>the full list</a> has them.
+              </>
+            )}
+          </p>
+          <ul class="actions" role="list" aria-label="Latest actions">
+            {activity.map(({ type, number, title, latestActionDate, latestActionText }) => (
+              <li>
+                <div class="bill">
+                  <a href={billPath(congress, type, number)}>{billLabel(type, number)}</a>{" "}
+                  {latestActionDate && <time datetime={latestActionDate}>{formatDate(latestActionDate)}</time>}
+                </div>{" "}
+                <div class="action">
+                  <cite>{title}</cite>{" "}
+                  <p><ActionText text={latestActionText} /></p>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <p>
+            <a href={`${billsPath({ congress })}#list`}>All bills and resolutions, by latest action</a>
+          </p>
+        </section>
+      )}
+    </>
+  )
+}
+
+<style>
+  .note {
+    max-width: 45rem;
+    margin-bottom: var(--space-2);
+    color: var(--muted);
+    font: var(--text-sm) / 1.5 var(--font-sans);
+  }
+
+  .figures {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 var(--space-4);
+    padding: 0;
+    border-bottom: 1px solid var(--rule);
+    list-style: none;
+  }
+
+  .figures li {
+    border-top: 1px solid var(--rule);
+  }
+
+  .figures a {
+    display: block;
+    height: 100%;
+    padding-block: var(--space-3);
+    text-decoration: none;
+  }
+
+  .count {
+    display: block;
+    font-size: var(--text-2xl);
+    font-weight: 700;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .label {
+    font: var(--text-sm) / 1.4 var(--font-sans);
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+  }
+
+  .actions {
+    padding: 0;
+    list-style: none;
+  }
+
+  .actions li {
+    display: grid;
+    gap: var(--space-1) var(--space-4);
+    padding-block: var(--space-3);
+    border-top: 1px solid var(--rule);
+  }
+
+  .bill a {
+    font-weight: 700;
+  }
+
+  time {
+    display: block;
+    color: var(--muted);
+    font: var(--text-sm) / 1.5 var(--font-sans);
+  }
+
+  .action {
+    min-width: 0;
+  }
+
+  cite {
+    display: block;
+    color: var(--muted);
+    font: var(--text-sm) / 1.5 var(--font-sans);
+  }
+
+  .action p {
+    margin: var(--space-1) 0 0;
+  }
+
+  @media (min-width: 48rem) {
+    .figures {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .actions li {
+      grid-template-columns: 10rem minmax(0, 1fr);
+    }
+  }
+</style>

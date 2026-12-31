@@ -1,0 +1,367 @@
+---
+import Sources from "../components/Sources.astro";
+import { congressStartYear, coveredCongresses } from "../congress/congresses";
+import { type BillStage, billStages } from "../db/schema";
+import Base from "../layouts/Base.astro";
+import { ordinal } from "../lib/format";
+import { SITE_NAME } from "../lib/site";
+import { stageLabel } from "../lib/stages";
+import { HOME_ACTIONS } from "../queries/home";
+
+// What this page may say, and what to change with it, is in docs/wiki/methodology-page.md.
+
+const [first] = coveredCongresses;
+const firstCongress = `${ordinal(first)} Congress, which began on January 3, ${congressStartYear(first)}`;
+
+// Each follows the rules in src/congress/bill-stage.ts.
+const stageMeanings: Record<BillStage, string> = {
+  introduced:
+    "The record shows the bill's introduction and no later step. Remarks by its sponsor do not count as a step.",
+  "in-committee":
+    "The latest step is a referral to a committee or a committee's own work on the bill, such as a hearing. No passage of the bill stands, and no failed vote on passing it does.",
+  "passed-house":
+    "The House's passage of the bill stands, and neither a passage nor a failed vote in the Senate does. A resolution that only the House votes on is listed under “Agreed to” instead.",
+  "passed-senate":
+    "The Senate's passage of the bill stands, and neither a passage nor a failed vote in the House does. A resolution that only the Senate votes on is listed under “Agreed to” instead.",
+  "failed-house":
+    "The latest vote on passing the bill was in the House, and the bill failed it. The record does not show that the House agreed to reconsider that vote.",
+  "failed-senate":
+    "The latest vote on passing the bill was in the Senate, and the bill failed it. The record does not show that the Senate agreed to reconsider that vote.",
+  "chambers-disagree":
+    "The passages of both chambers stand, and the record shows that their texts differ.",
+  "passed-both":
+    "The passages of both chambers stand, with the same text. The record does not show that the bill was sent to the president.",
+  "to-president":
+    "The bill was sent to the president. The record does not show a signature, a veto, or a law.",
+  law: "Congress.gov lists a law for the bill, or its recorded actions show that the president signed it or that it became law.",
+  vetoed:
+    "The president vetoed the bill. The record does not show that both chambers overrode the veto.",
+  "veto-overridden":
+    "The president vetoed the bill, and both chambers voted to override the veto.",
+  "pocket-vetoed":
+    "Congress.gov records that the president pocket vetoed the bill. This site does not explain that term yet.",
+  "sent-to-states":
+    "Both chambers have passed, with the same text, a joint resolution that proposes an amendment to the Constitution. The site recognizes such a resolution by its title.",
+  "agreed-to":
+    "One chamber agreed to a resolution that only it votes on, or both chambers agreed to a concurrent resolution with the same text.",
+  died: "The Congress ended with the bill at “Introduced”, “In committee”, “Passed the House”, “Passed the Senate”, or “House and Senate versions differ”. Bills at every other stage keep it when the Congress ends. A bill listed as “No stage determined” moves here too, with two exceptions. One is a bill that both chambers have passed. The other is a bill for which Congress.gov gives a latest action but no list of actions. A bill with a change waiting does not move before the change is loaded.",
+};
+---
+
+<Base
+  title={`Methodology | ${SITE_NAME}`}
+  lastUpdated={undefined}
+  sources={[]}
+>
+  <div class="methodology">
+    <h1>Methodology</h1>
+    <p>
+      {SITE_NAME} copies the public record of bills and members from Congress.gov. From that record it works out a few things of its own, such as the stage a bill has reached and the numbers on each page. This page says where everything comes from and how it is worked out. On this page, “bill” means a bill or a resolution of any type.
+    </p>
+
+    <section id="data">
+      <h2>Where the data comes from</h2>
+      <div>
+        <p>
+          The facts about bills and members come from the Congress.gov API, the service through which the Library of Congress offers the data behind Congress.gov to other sites. They include titles, actions, sponsors, cosponsors, summaries, and each member's terms and party.
+        </p>
+        <p>
+          Each bill's page links to the bill on Congress.gov. Each member's page links to the member's entry in the Biographical Directory of the United States Congress. The site only links to the directory and takes no data from it.
+        </p>
+      </div>
+    </section>
+
+    <section id="updates">
+      <h2>How often it is updated</h2>
+      <div>
+        <p>
+          The site is set to ask Congress.gov for changes every 30 minutes. A check can fail, for example because Congress.gov does not answer, and one is skipped if the check before it is still running. The pages then keep showing what was loaded before.
+        </p>
+        <p>
+          The foot of a page that shows bills or members says when that data was last updated, which is when the last successful check finished. A check also counts as successful if it stopped before it had loaded every detail, so some bills can still be waiting after it. Bills and members are checked separately, so a page that uses both shows the older of the two times.
+        </p>
+      </div>
+    </section>
+
+    <section id="waiting">
+      <h2>What “{stageLabel("not-loaded")}” means</h2>
+      <div>
+        <p>
+          A check first reads the list of new and changed bills. The list gives only a few facts about each bill, among them its title and its latest action, and the site shows those once the check is done. The sponsor, the cosponsors, the summary, and the full list of actions have to be requested for one bill at a time. A check can load only so many of these details, so some bills wait for a later one. A bill also waits if its details could not be loaded.
+        </p>
+        <p>
+          A bill whose details have never been loaded is marked “{stageLabel("not-loaded")}”. The site cannot show its stage, sponsor, cosponsors, summary, or history until they are.
+        </p>
+        <p>
+          If a bill was loaded before and a change to it is waiting, its title and latest action may be newer than everything else about it. The site then marks the older parts, including the stage, with “as of the last full load”.
+        </p>
+        <p>
+          Members are loaded in the same way. The members list, a member's own page, and a bill's page say when the details of a member shown there are not loaded, or are from the last full load.
+        </p>
+      </div>
+    </section>
+
+    <section id="stages">
+      <h2>How a bill's stage is worked out</h2>
+      <div>
+        <p>
+          The data from Congress.gov does not name a bill's stage, so the site works it out. A program reads the bill's recorded actions from oldest to newest and applies fixed rules to them. It also uses the list of laws that Congress.gov gives for the bill, and whether the Congress has ended. Nobody sets a stage by hand.
+        </p>
+        <p>
+          A bill has one stage at a time. One that passed the House and later became law is listed under “{stageLabel("law")}” and no longer under “{stageLabel("passed-house")}”.
+        </p>
+        <p>
+          On December 30, 2026, we tested the rules on the public bill status files that the Government Publishing Office offers for download, for the 116th to the 119th Congresses. For the 116th and the 117th we used only bills and joint resolutions, without the other types of resolution. In the files we used, 1,150 bills had become law. Without the list of laws, the actions alone gave the right answer for 1,149 of them. The record of the other one shows no signing. That result says nothing about how often the other stages are right.
+        </p>
+        <h3>What each stage means</h3>
+        <p>
+          In these descriptions, passing a bill includes agreeing to a resolution. A passage stands unless the chamber has taken it back. A failed vote stands until the bill is passed or the chamber agrees to reconsider the vote, which means to vote again.
+        </p>
+        <p>
+          The rules do not cover a chamber that agrees to reconsider a vote that the bill had passed. We found no example of that in the records. Such a bill would keep the stage it had.
+        </p>
+        <dl>
+          {billStages.map((stage) => (
+            <div>
+              <dt>{stageLabel(stage)}</dt>{" "}
+              <dd>{stageMeanings[stage]}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </section>
+
+    <section id="no-stage">
+      <h2>When a bill has no stage</h2>
+      <div>
+        <p>
+          A bill is listed as “{stageLabel("none")}” when the rules cannot settle its stage. Two cases can occur during a Congress and after it:
+        </p>
+        <ul>
+          <li>The passages of both chambers stand, and the record does not say whether they passed the same text.</li>
+          <li>Congress.gov gives a latest action for the bill but no list of actions.</li>
+        </ul>
+        <p>
+          Three more apply until the Congress ends. A bill in one of these cases is then listed as “{stageLabel("died")}”, unless a change to it is waiting to be loaded:
+        </p>
+        <ul>
+          <li>A committee has finished with the bill, and neither chamber has voted on it.</li>
+          <li>The latest step before any vote is one that the rules do not cover, such as a place on a chamber's calendar.</li>
+          <li>A chamber took back its passage of the bill, or agreed to reconsider a vote that the bill had failed, and no other passage stands.</li>
+        </ul>
+        <p>
+          The page of a bill without a stage shows the latest action in the words of Congress.gov.
+        </p>
+        <p>
+          “{stageLabel("no-actions")}” means that Congress.gov listed no actions for the bill when its details were last loaded. A reserved number is one example. That is a bill number set aside for a party leader, and it has no actions until it is used.
+        </p>
+      </div>
+    </section>
+
+    <section id="tracker">
+      <h2>What the stage tracker shows</h2>
+      <div>
+        <p>
+          The row of steps on a bill's page is a picture of the bill's stage. One step is marked as the latest one reached. If the bill failed a vote or was vetoed at that step, the mark says so.
+        </p>
+        <p>
+          A tick on an earlier step means that a bill at this stage has normally been through that step. It does not mean that the site found the step in this bill's record. A step without a mark is one that the stage does not show as reached, which does not prove that it never happened. The history on the same page lists every action that Congress.gov gives.
+        </p>
+        <p>
+          The step “Committee” appears only while the stage is “{stageLabel("introduced")}” or “{stageLabel("in-committee")}”, because later stages do not say whether the bill went to a committee. A bill has no tracker when its stage does not say how far it got.
+        </p>
+      </div>
+    </section>
+
+    <section id="cosponsors">
+      <h2>Cosponsors</h2>
+      <div>
+        <p>
+          The number of cosponsors on a bill's page counts the members whom Congress.gov lists as cosponsors and who have not withdrawn. The sponsor is not included. Members who withdrew stay in the list of names, marked with the date, but they are left out of the number and of the party bars. A cosponsor whose details are not loaded is counted, as a member whose party is not known.
+        </p>
+        <p>
+          In the same way, the number of bills a member has cosponsored leaves out those the member withdrew from.
+        </p>
+      </div>
+    </section>
+
+    <section id="members">
+      <h2>A member's party, office, and seat</h2>
+      <div>
+        <p>
+          A member can change party or move to the other chamber, so the site describes each member as of one Congress. A bill's page uses the bill's Congress, and the members list uses the Congress you are looking at. A member's own page uses the newest Congress on this site in which the member has a term.
+        </p>
+        <p>
+          The party is the last one the member joined before the year in which the next Congress starts. If a member served in both chambers during one Congress, a bill's page shows the seat in the chamber where the bill started. The members list and the member's page show the later seat, unless you filter the list by chamber.
+        </p>
+        <p>
+          The party, or the office and seat, are left blank when the member's details are not loaded, when Congress.gov gives none, or when its records do not say which of two came last. For a House member without a district number in the record, the site shows only the name of the place. Congress.gov gives no number for a state with one seat, for the Delegates, or for the Resident Commissioner of Puerto Rico.
+        </p>
+      </div>
+    </section>
+
+    <section id="counts">
+      <h2>What each number counts</h2>
+      <div>
+        <dl>
+          <div>
+            <dt>Bills and resolutions</dt>{" "}
+            <dd>Every bill and resolution that Congress.gov lists for the Congress, from both chambers. Reserved numbers and bills that are waiting to be loaded are included.</dd>
+          </div>
+          <div>
+            <dt>Became law</dt>{" "}
+            <dd>On the home page, every bill that became law and whose details are loaded, whether the president signed it, it became law without a signature, or Congress passed it over a veto. The chart on the bills list shows those passed over a veto as a stage of their own.</dd>
+          </div>
+          <div>
+            <dt>Passed the House, Passed the Senate</dt>{" "}
+            <dd>Loaded bills that are at that stage. A bill that has moved on to another stage is not included, and neither is a resolution that only one chamber votes on, which is counted under “{stageLabel("agreed-to")}”.</dd>
+          </div>
+          <div>
+            <dt>{stageLabel("died")}</dt>{" "}
+            <dd>Loaded bills that are at that stage. At the first successful check after a Congress ends, bills at “{stageLabel("passed-house")}” and “{stageLabel("passed-senate")}” move to this stage. From then on, the home page shows this number in place of the two for those stages. A bill with a change waiting does not move before the change is loaded.</dd>
+          </div>
+          <div>
+            <dt>Bills at each stage</dt>{" "}
+            <dd>The chart on the bills list covers the bills whose details are loaded. The longest bar fills the width, and the others are drawn to the same scale. A bar that would be too thin to see is drawn 2 pixels wide.</dd>
+          </div>
+          <div>
+            <dt>Members of a chamber</dt>{" "}
+            <dd>If the Congress has not ended, the people who hold a seat in the chamber now, according to Congress.gov. If it has ended, everyone who served in the chamber, which can be more people than it has seats. The number for the House includes the Delegates and the Resident Commissioner, who represent places that are not states. For a Congress that has not ended, the number leaves out a member whose current seat the records do not settle. The list of members also includes those who have left.</dd>
+          </div>
+          <div>
+            <dt>Sponsored and cosponsored</dt>{" "}
+            <dd>On a member's page, the bills since the start of the {firstCongress}.</dd>
+          </div>
+          <div>
+            <dt>Latest actions</dt>{" "}
+            <dd>The home page lists the {HOME_ACTIONS} bills with the newest latest actions. A bill appears once, however many actions it has. Bills with the same date are in order of type and number, not of time.</dd>
+          </div>
+        </dl>
+        <p>
+          Numbers that depend on a bill's details, such as those for stages and for sponsored bills, leave out the bills whose details are not loaded. The number of members in a chamber leaves out the members whose details are not loaded. A bill or a member with a change waiting is counted as of the last full load. If that load gave a member no term in a Congress that has not ended, the member is left out, although the change may add one. The page says how many bills or members are affected.
+        </p>
+      </div>
+    </section>
+
+    <section id="texts">
+      <h2>Titles, actions, and summaries</h2>
+      <div>
+        <p>
+          Titles and actions are shown in the words of Congress.gov. The title is the one that Congress.gov gives for the bill, which is often a short title. Some actions are recorded without text, and the page says so where that happens. Congress.gov often lists the same event more than once, and a bill's history shows every entry.
+        </p>
+        <p>
+          Summaries are written by the Congressional Research Service, part of the Library of Congress. The site shows the summary of the newest version that has one. The words are unchanged, but links in the summary are shown as plain text. If a summary has something that the site cannot show without changing what it says, such as a table, the page leaves the summary out and links to Congress.gov. The site does not write summaries itself.
+        </p>
+      </div>
+    </section>
+
+    <section id="wording">
+      <h2>How the site words things</h2>
+      <div>
+        <p>
+          The site's own sentences about what happened to a bill come from a fixed set. Which one appears depends on the bill's type and stage, and not on its sponsor or on any party. The sentences for the House and the Senate have the same wording. No list of bills or members is ordered by party.
+        </p>
+        <p>
+          Bills are listed by the date of their latest action, newest first. Those with the same date are in order of type and number, and those without an action come last. On a member's page, which covers every Congress on this site, the newer Congress comes before type and number. A bill's history is also newest first, and entries from the same day keep the order of Congress.gov. Cosponsors are in the order in which Congress.gov lists them. Members are listed by last name and then first name, and the terms and parties in a member's record by year, oldest first. The chart and the filter for stages follow the path of a bill, and the entries for bills without a stage come last. The bars for parties are in alphabetical order, with members whose party is not known last.
+        </p>
+      </div>
+    </section>
+
+    <section id="missing">
+      <h2>What the site does not have</h2>
+      <div>
+        <p>
+          The site has no pages for votes yet, so it does not show how each member voted. An action may give the result of a vote, because Congress.gov includes it in the text. The site also has no pages for committees or amendments, and it does not have the text of bills.
+        </p>
+        <p>
+          Its bills and resolutions start with the {firstCongress}, and so do the terms on a member's page. A member's party history can start earlier, because it is shown as Congress.gov gives it. The site covers only Congress, so it does not include what the president, the courts, or federal agencies do, apart from the president's actions on bills.
+        </p>
+      </div>
+    </section>
+
+    <section id="errors">
+      <h2>How to report an error</h2>
+      <div>
+        <p>
+          The site has no contact address yet. Its code is public, and anyone with a GitHub account can report an error <a href="https://github.com/cajual/whatdcdid.com/issues">as an issue on GitHub</a>. If Congress.gov has the same error, it has to be corrected there first, and this site shows the correction once it has loaded it.
+        </p>
+      </div>
+    </section>
+
+    <Sources
+      items={[
+        { label: "Congress.gov", href: "https://www.congress.gov/" },
+        { label: "Congress.gov API", href: "https://api.congress.gov/" },
+        {
+          label: "Biographical Directory of the United States Congress",
+          href: "https://bioguide.congress.gov/",
+        },
+      ]}
+    />
+  </div>
+</Base>
+
+<style>
+  .methodology {
+    max-width: 58rem;
+  }
+
+  /* `Sources` draws its own section, hence the selector that reaches into it. */
+  .methodology > :global(section) {
+    margin-top: var(--space-4);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--rule);
+  }
+
+  .methodology > :global(section > h2) {
+    margin-top: 0;
+  }
+
+  .methodology > :global(section > :last-child),
+  .methodology > :global(section > div > :last-child) {
+    margin-bottom: 0;
+  }
+
+  h3 {
+    margin-top: var(--space-4);
+  }
+
+  dl {
+    margin: 0 0 var(--space-3);
+  }
+
+  dl > div {
+    padding-block: var(--space-2);
+    border-top: 1px solid var(--rule);
+  }
+
+  dt {
+    font: 600 var(--text-sm) / 1.6 var(--font-sans);
+  }
+
+  dd {
+    margin: 0;
+  }
+
+  ul {
+    padding-left: 1.25em;
+  }
+
+  @media (min-width: 48rem) {
+    .methodology > :global(section) {
+      display: grid;
+      grid-template-columns: 11rem minmax(0, 1fr);
+      gap: var(--space-4);
+    }
+
+    .methodology > :global(section > h2) {
+      margin: 0.2rem 0 0;
+    }
+
+    dl > div {
+      display: grid;
+      grid-template-columns: 11rem minmax(0, 1fr);
+      gap: var(--space-3);
+    }
+  }
+</style>

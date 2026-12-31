@@ -13,6 +13,7 @@ import {
   type StageCount,
   stageCounts,
 } from "./bills";
+import { homePage } from "./home";
 import { memberPage, membersListPage } from "./members";
 
 // An ingest can commit between any two reads of one page. These tests commit a change after
@@ -206,4 +207,15 @@ test("a member's page shows one state of the database", async () => {
 
 test("a member who is not stored has no page", async () => {
   expect(await memberPage(db, "M1", 1)).toBeNull();
+});
+
+test("the home page shows one state of the database, whatever commits between its reads", async () => {
+  const changes = commitAfterEachRead(ingest);
+  const { counts, activity, updated } = await homePage(db, 119);
+  expect(changes()).toBeGreaterThan(1);
+  expect(sum(counts)).toBe(4);
+  expect(waiting(counts)).toBe(2);
+  expect(activity).toHaveLength(4);
+  expect(activity.map(({ title }) => title)).not.toContain("New title");
+  expect(updated).toEqual(before);
 });

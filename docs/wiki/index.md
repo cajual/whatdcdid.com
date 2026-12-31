@@ -4,6 +4,7 @@
 - [Data model](data-model.md): what each table for members and bills holds and where it comes from, which columns stay empty until the detail is fetched, the rules for a bill's stage, and how the ingest decides what to fetch.
 - [Congress.gov API](integration-congress-api.md): the endpoints used, how the key is sent, the limits, what a failed request does, and how the responses differ from what you might expect.
 - [Infrastructure](infrastructure.md): where the repo, domain, DNS, and hosting live and how they connect.
+- [Security headers](security-headers.md): the three headers and where they are set, how the hash of the theme script stays right, why nothing else may be inline, and why Astro's own setting was not used.
 - [Decision: hosting on Railway](decision-hosting.md): why Railway, and what was rejected.
 - [Conventions](conventions.md): the rules for tests and dependencies, how the browser tests get their data and their clock, how to run the local database, and why Biome is configured as it is.
 - [Design: foundation and Congress](../superpowers/specs/2026-12-30-foundation-and-congress-design.md): the approved design for project 1, with the product's purpose, the seven-project order, and the vetting rules.
@@ -11,8 +12,10 @@
 - [Writing guide](../writing-guide.md): how prose in this repository and on the site is written, and the machine-writing habits to avoid.
 - [Log](log.md): append-only record of changes to this wiki.
 - [Decisions: visual design](decisions-design.md): the mockup round, the direction Ryan chose, and what he asked for with it.
-- [Page frame and design tokens](page-frame.md): how the themes switch, why the party colours and fonts are what they are, and what a new page passes to the layout.
+- [Page frame and design tokens](page-frame.md): how the themes switch, why the party colours and fonts are what they are, what a new page passes to the layout, and how the 404 page works.
 - [Words and figures on pages](page-words.md): the functions that produce the site's own text, the wording rules for stages, what the stage tracker marks, and what a member's seat says.
+- [The home page](home-page.md): what the four figures count and why they have the labels they have, and where the latest actions come from.
+- [The methodology page](methodology-page.md): what it may say, what has to change together with it, and which pages link to it.
 - [The bill page](bill-page.md): what each section shows, where it comes from and when it is left out, why the party split has one bar for each party, and how the outside HTML of a summary is made safe.
 - [The bills list](bills-list.md): how the stage chart is scaled and what it leaves out, how a row marks a stage that may be behind, what the filters accept and offer, and what the page says when a list is empty.
 - [The members pages](members-pages.md): who the party figures count, when a member is marked as no longer serving, what a member's page shows and leaves out, and what its counts cover.

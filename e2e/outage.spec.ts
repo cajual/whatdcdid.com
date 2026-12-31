@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { expect, test } from "@playwright/test";
+import { securityHeaders } from "../src/lib/security-headers";
 
 const port = 4330;
 const address = `http://127.0.0.1:${port}`;
@@ -31,11 +32,19 @@ test("pages that read the database answer 503 when it is down", async ({
       const response = await request.get(address + path);
       expect(response.status(), path).toBe(503);
       expect(await response.text()).toContain("temporarily unavailable");
+      expect(response.headers(), path).toMatchObject(securityHeaders);
     }
-    // A malformed address is refused before any query.
-    for (const path of ["/bills/119/hr/0", "/members/A-1"]) {
-      expect((await request.get(address + path)).status(), path).toBe(404);
+    // An unknown or malformed address is refused before any query, and so its page must not
+    // need the database either.
+    for (const path of ["/nowhere", "/bills/119/hr/0", "/members/A-1"]) {
+      const response = await request.get(address + path);
+      expect(response.status(), path).toBe(404);
+      expect(await response.text(), path).toContain("Page not found");
+      expect(response.headers(), path).toMatchObject(securityHeaders);
     }
+    // The methodology page shows no data, so readers can still open it.
+    const methodology = await request.get(`${address}/methodology`);
+    expect(methodology.status()).toBe(200);
   } finally {
     server.kill();
   }

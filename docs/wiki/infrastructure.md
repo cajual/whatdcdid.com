@@ -38,6 +38,8 @@ Checked on 2026-12-30: `/healthz` returned 200, a run triggered by hand logged `
 
 The Railway CLI is the npm package `@railway/cli`. The Arch package named `railway` is an unrelated GNOME app.
 
+The [security headers](security-headers.md) come from the application, not from a setting here.
+
 ## DNS and the apex domain
 
 Railway needs two records per custom domain: a CNAME to the target it issues and a TXT record that proves ownership. The domain does not verify with the CNAME alone.

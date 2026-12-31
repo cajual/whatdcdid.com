@@ -69,7 +69,7 @@ const partyCounts = [...parties].map(([party, { length }]) => ({
     <h1>{label}</h1>
     <p class="status">
       <span>{congressName}</span>{" "}
-      <span class="stage">{stage}</span>{" "}
+      {displayStage === "none" ? <a class="stage" href="/methodology#no-stage">{stage}</a> : <span class="stage">{stage}</span>}{" "}
       {asOf && <span>{asOf}</span>}
     </p>
     {bill.pending && <PendingNote loaded={loaded} />}
@@ -171,6 +171,7 @@ const partyCounts = [...parties].map(([party, { length }]) => ({
                     : `${withdrawn} members withdrew and are not counted.`}
                 </p>
               )}
+              <p class="note"><a href="/methodology#cosponsors">How cosponsors are counted</a></p>
               <details>
                 <summary>
                   Names of cosponsors{withdrawn > 0 && `, including ${withdrawn} who withdrew`}

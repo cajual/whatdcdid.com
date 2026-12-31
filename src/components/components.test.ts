@@ -1,9 +1,13 @@
+import { createHash } from "node:crypto";
 import { experimental_AstroContainer as AstroContainer } from "astro/container";
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
+import Base from "../layouts/Base.astro";
+import { securityHeaders } from "../lib/security-headers";
 import { stageLabel, stageSteps } from "../lib/stages";
 import ActionText from "./ActionText.astro";
 import BillsListing from "./BillsListing.astro";
 import CongressSwitch from "./CongressSwitch.astro";
+import HomeFeed from "./HomeFeed.astro";
 import LastUpdated from "./LastUpdated.astro";
 import MemberDetailNote from "./MemberDetailNote.astro";
 import MemberName from "./MemberName.astro";
@@ -192,8 +196,10 @@ test("the party split orders parties by name and gives each count as text", asyn
     "R 5 Republicans",
     "– 2 whose party is not known",
   ]);
-  const widths = [...html.matchAll(/style="width: ?([\d.]+)%/g)];
+  const widths = [...html.matchAll(/<rect[^>]* width="([\d.]+)%"/g)];
   expect(widths.map(([, width]) => width)).toEqual(["20", "10", "50", "20"]);
+  // The Content-Security-Policy forbids inline styles.
+  expect(html).not.toContain("style=");
 });
 
 test("the party split renders nothing when there is nobody to count", async () => {
@@ -294,7 +300,7 @@ test("the stage chart follows a bill's path, then what has no stage, on one line
       (width) => ["2", width],
     ),
   );
-  // The Content-Security-Policy to come forbids inline styles.
+  // The Content-Security-Policy forbids inline styles.
   expect(html).not.toContain("style=");
 });
 
@@ -734,3 +740,204 @@ test.each([
     expect(textOf(under)).toBe(below);
   },
 );
+
+const action = {
+  congress: 119,
+  type: "hr",
+  number: 5,
+  title: "A title",
+  latestActionDate: "2025-06-05",
+  latestActionText: "Passed <b>House</b>",
+  displayStage: "in-committee",
+  pending: false,
+};
+
+test("the home feed of a Congress without bills is one sentence", async () => {
+  const html = await render(HomeFeed, {
+    congress: 120,
+    now: inThe120th,
+    counts: [],
+    activity: [],
+  });
+  expect(textOf(html)).toBe(
+    "The 120th Congress began on January 3, 2027, and this site has no records from it yet.",
+  );
+  expect(html).not.toMatch(/<(h2|ul|a)\b/);
+});
+
+test("the home feed says what its figures leave out and which may be behind", async () => {
+  const html = await render(HomeFeed, {
+    congress: 119,
+    now: inThe119th,
+    counts: [
+      { stage: "in-committee", count: 1500, awaitingUpdate: 3 },
+      { stage: "law", count: 4, awaitingUpdate: 0 },
+      { stage: "not-loaded", count: 2, awaitingUpdate: 0 },
+      { stage: "veto-overridden", count: 1, awaitingUpdate: 0 },
+    ],
+    activity: [action, { ...action, number: 6, latestActionText: null }],
+  });
+  const text = textOf(html);
+  expect(linksIn(html).slice(0, 4)).toEqual([
+    {
+      href: "/bills?congress=119#list",
+      current: undefined,
+      text: "1,507 Bills and resolutions",
+    },
+    {
+      href: "/bills?congress=119&stage=became-law#list",
+      current: undefined,
+      text: "5 Became law, including over a veto",
+    },
+    {
+      href: "/bills?congress=119&stage=passed-house#list",
+      current: undefined,
+      text: "0 Passed the House",
+    },
+    {
+      href: "/bills?congress=119&stage=passed-senate#list",
+      current: undefined,
+      text: "0 Passed the Senate",
+    },
+  ]);
+  expect(text).toContain(
+    "This site has loaded the details of 1,505 of the 1,507 bills and resolutions in the 119th Congress so far, and 2 are still waiting to be loaded , so “Bills and resolutions” is the only figure that counts them.",
+  );
+  expect(text).toContain(
+    "3 of the bills and resolutions counted here have an update waiting, so their stage is as of their last full load.",
+  );
+  expect(
+    stepsIn(html)
+      .slice(4)
+      .map((row) => row.text),
+  ).toEqual([
+    "H.R. 5 June 5, 2025 A title Passed &lt;b&gt;House&lt;/b&gt;",
+    "H.R. 6 June 5, 2025 A title Congress.gov recorded no text for this action",
+  ]);
+});
+
+test("once the Congress has ended, the home feed counts what was left unfinished", async () => {
+  const html = await render(HomeFeed, {
+    congress: 119,
+    now: inThe120th,
+    counts: [
+      { stage: "died", count: 1500, awaitingUpdate: 0 },
+      { stage: "law", count: 4, awaitingUpdate: 0 },
+      // Its update is waiting, so it keeps the stage it had.
+      { stage: "passed-house", count: 1, awaitingUpdate: 1 },
+    ],
+    activity: [action],
+  });
+  expect(
+    linksIn(html)
+      .slice(0, 3)
+      .map(({ href, text }) => [href, text]),
+  ).toEqual([
+    ["/bills?congress=119#list", "1,505 Bills and resolutions"],
+    [
+      "/bills?congress=119&stage=became-law#list",
+      "4 Became law, including over a veto",
+    ],
+    [
+      "/bills?congress=119&stage=died#list",
+      "1,500 Unfinished when the Congress ended",
+    ],
+  ]);
+  const text = textOf(html);
+  expect(text).toContain("1 of the bills and resolutions counted here has");
+  expect(text).not.toContain("later reached another stage");
+});
+
+describe("the home feed's note on bills that one chamber passed, after the Congress", () => {
+  const moved =
+    "Now that the Congress has ended, bills that would be listed as “Passed the House” or “Passed the Senate” are listed as “Unfinished when the Congress ended”.";
+  const died = { stage: "died", count: 1500, awaitingUpdate: 0 };
+  const house = { stage: "passed-house", count: 1, awaitingUpdate: 1 };
+  const senate = { stage: "passed-senate", count: 1200, awaitingUpdate: 1200 };
+  const houseLink = {
+    href: "/bills?congress=119&stage=passed-house#list",
+    text: "1 is still listed as “Passed the House”",
+  };
+  const senateLink = {
+    href: "/bills?congress=119&stage=passed-senate#list",
+    text: "1,200 are still listed as “Passed the Senate”",
+  };
+  const kept =
+    "Bills with an update waiting keep their stage until the update is loaded, so";
+
+  test.each([
+    ["none kept its stage", [], [], null],
+    ["one kept it", [house], [houseLink], `${kept} ${houseLink.text}`],
+    [
+      "some kept each of the two",
+      [house, senate],
+      [houseLink, senateLink],
+      `${kept} ${houseLink.text} and ${senateLink.text}`,
+    ],
+  ])("%s", async (_, waiting, links, sentence) => {
+    const html = await render(HomeFeed, {
+      congress: 119,
+      now: inThe120th,
+      counts: [died, ...waiting],
+      activity: [action],
+    });
+    const text = textOf(html);
+    expect(text).toContain(moved);
+    if (sentence) expect(text).toContain(`${moved} ${sentence}`);
+    else expect(text).not.toContain("keep their stage");
+    expect(
+      linksIn(html)
+        .filter(({ href }) => href?.includes("stage=passed-"))
+        .map(({ href, text }) => ({ href, text })),
+    ).toEqual(links);
+  });
+});
+
+test("a full list of latest actions says that others may be missing", async () => {
+  const activity = Array.from({ length: 30 }, (_, index) => ({
+    ...action,
+    number: index + 1,
+  }));
+  const props = {
+    congress: 119,
+    now: inThe119th,
+    counts: [{ stage: "in-committee", count: 40, awaitingUpdate: 0 }],
+  };
+  const missing = "The list stops at 30.";
+  const full = await render(HomeFeed, { ...props, activity });
+  expect(textOf(full)).toContain(missing);
+  const short = await render(HomeFeed, {
+    ...props,
+    activity: activity.slice(1),
+  });
+  expect(textOf(short)).not.toContain(missing);
+});
+
+test("the home feed has no list of actions when no bill has one", async () => {
+  const html = await render(HomeFeed, {
+    congress: 119,
+    now: inThe119th,
+    counts: [{ stage: "no-actions", count: 1, awaitingUpdate: 0 }],
+    activity: [],
+  });
+  expect(html).not.toContain("Latest actions");
+  expect(textOf(html)).not.toContain("waiting");
+});
+
+test("the policy allows the one inline script the layout renders", async () => {
+  const html = await render(Base, {
+    title: "A title",
+    lastUpdated: undefined,
+    sources: [],
+  });
+  const inline = [
+    ...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g),
+  ].map(([, script = ""]) => script);
+  expect(inline).toHaveLength(1);
+  const hash = createHash("sha256")
+    .update(inline[0] ?? "")
+    .digest("base64");
+  expect(securityHeaders["content-security-policy"]).toContain(
+    `script-src 'self' 'sha256-${hash}';`,
+  );
+});

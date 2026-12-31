@@ -2,7 +2,7 @@
 
 What DC Did is two processes that share one Postgres database. The web server renders pages from the database and never calls an official feed. The ingest command, `npm run ingest`, reads the feeds, writes to the database, and exits. A slow or broken feed therefore cannot slow down or break a page.
 
-This page describes the ingest framework and how a page fails when the database does. There are three sources so far. `heartbeat` fetches and writes nothing, and the home page reads its latest successful run to show when the data was last updated. `members` loads the members of the Congresses the site covers, and `bills` loads their bills with actions, cosponsors, and summaries. No page shows either yet. Railway runs the command every 30 minutes.
+This page describes the ingest framework and how a page fails when the database does. There are three sources so far. `heartbeat` fetches and writes nothing, and no page reads it. `members` loads the members of the Congresses the site covers, and `bills` loads their bills with actions, cosponsors, and summaries. Railway runs the command every 30 minutes.
 
 ## One transaction per source
 
@@ -93,6 +93,16 @@ A run that starts in that same moment does not see the other run's success yet, 
 ## How "last updated" is computed
 
 `lastUpdated` in `src/ingest/freshness.ts` takes the sources a page draws on, finds when the latest successful run of each one finished, and returns the oldest of those times. Failed and skipped runs do not count, so a failed run never makes old data look fresh. If any of the sources has never succeeded, the result is `null`.
+
+A page names exactly the sources whose data it shows. One source too many makes current data look old, or not loaded at all, whenever that source fails. One too few hides that part of the page is old.
+
+| Page | Sources |
+| --- | --- |
+| Home, bills list | `bills` |
+| Members list | `members` |
+| Bill | `bills`, and `members` for the sponsor and the cosponsors |
+| Member | `members`, and `bills` for the bills sponsored and cosponsored |
+| Methodology, 404 | none, because they show no data |
 
 ## When a page cannot be rendered
 

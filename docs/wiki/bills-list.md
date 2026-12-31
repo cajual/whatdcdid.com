@@ -12,7 +12,7 @@
 
 **Bills waiting to be loaded** have no bar. They are not at a stage, and on 2026-12-31 the local database had 18,149 of them against 2,776 in committee, so their bar made the others hard to compare. The sentence under the chart gives their number instead and links to them. The link keeps the type filter. The bars therefore add up to the first number in the sentence, the bills that are loaded, and not to the total above the list.
 
-**Drawing.** The widths are `width` attributes on SVG `rect` elements and not inline styles, because the `Content-Security-Policy` that is planned forbids those.
+**Drawing.** The widths are `width` attributes on SVG `rect` elements and not inline styles, because the [`Content-Security-Policy`](security-headers.md) forbids those.
 
 ## Bills with an update waiting
 

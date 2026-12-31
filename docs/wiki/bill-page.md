@@ -34,6 +34,8 @@
 
 **Members whose details are not current.** A sponsor or cosponsor can have an update waiting, or be known only from the member list. `billPage` gives the state of each, by the rule the [members pages](members-pages.md) use. A sentence under Sponsor or Cosponsors says how many of the members named there this applies to. A member who withdrew is named but not counted, so the party split can have different numbers. Only then does it get a sentence of its own.
 
+**Links to definitions.** "No stage determined" in the heading and a line under the cosponsors link to the [methodology page](methodology-page.md).
+
 **Members who withdrew** are in the list of names, marked with the date, but not in the count or the split.
 
 ## The party split

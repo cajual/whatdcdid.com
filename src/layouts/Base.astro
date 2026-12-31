@@ -10,7 +10,8 @@ import "../styles/base.css";
 type Props = {
   title: string;
   description?: string;
-  lastUpdated: Date | null;
+  /** Null when nothing is loaded yet. Undefined on a page that shows no data. */
+  lastUpdated: Date | null | undefined;
   /** Who published the data on the page, such as "Congress.gov". */
   sources: string[];
 };
@@ -38,7 +39,7 @@ const { title, description, lastUpdated, sources } = Astro.props;
       <slot />
     </main>
     <footer>
-      <LastUpdated at={lastUpdated} sources={sources} />
+      {lastUpdated !== undefined && <LastUpdated at={lastUpdated} sources={sources} />}
     </footer>
   </body>
 </html>

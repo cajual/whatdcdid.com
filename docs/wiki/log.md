@@ -263,3 +263,27 @@ The bill page repeated the note about members whose details are waiting under th
 ## [2026-12-31] fix | Members never loaded count only in the Congress in session
 
 New members of a Congress whose details are not loaded yet no longer make the list of an ended one look incomplete. The members pages' wiki page gives the limit this leaves, and the page on queries has the complete fix as an open question.
+
+## [2026-12-31] create | The home page, the methodology page, and the 404 page
+
+Added `home-page.md` and `methodology-page.md` along with the pages. The page on the frame now describes the 404 page and says when a page passes no time of the last update. The architecture page no longer says that the home page reads `heartbeat`.
+
+## [2026-12-31] create | Security headers
+
+Added `security-headers.md` along with the `Content-Security-Policy` header. It says why the middleware sets it, how the hash of the theme script is kept right, and which responses go without.
+
+## [2026-12-31] fix | The methodology page on members whose details are waiting
+
+The page now says that a bill's page also marks such members, that a cosponsor who is not loaded is still counted, and which members a chamber's number leaves out.
+
+## [2026-12-31] fix | What the end of a Congress changes on the home and methodology pages
+
+When a Congress ends, the home page now shows the bills left unfinished in place of the two figures that would fall to zero. The methodology page says which bills keep their stage then, defines each stage by the votes that stand, and gives the exact order of every list. The wiki pages on both explain the choices.
+
+## [2026-12-31] fix | Bills with an update waiting when a Congress ends
+
+The home and methodology pages said that every bill one chamber had passed becomes unfinished when the Congress ends. The ingest leaves out bills with an update waiting, so both pages now say so, and the home page counts and links those still at the two stages.
+
+## [2026-12-31] fix | Each page's update time comes from the data it shows
+
+The home page also read the time of the `members` source, so a failure there would have made current bills look old. It now reads `bills` alone. The methodology page shows no data and no longer gives a time. Architecture has the rule and a table of what each page reads.
