@@ -112,7 +112,7 @@ const figures = chambers
           </div>
           <section>
             <h2>{kind ? `${voteKindLabels[kind]}, by month and chamber` : "By month and kind of vote"}</h2>
-            <PartyLineGrid congress={congress} grid={gridOf(months, tallies, request)} />
+            <PartyLineGrid congress={congress} grid={gridOf(months, tallies, request)} sum={all} />
           </section>
         </div>
       )}

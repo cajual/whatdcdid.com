@@ -3,30 +3,37 @@ import { formatCount } from "../lib/format";
 import {
   type GridCell,
   type gridOf,
+  leftOutOfBoxesSentence,
   monthLabel,
   monthWindow,
   shadeLabels,
   shadeOf,
+  type VoteSum,
 } from "../lib/party-votes";
 import { votesPath } from "../lib/site";
 
-// How many votes there were in each month, shaded by the share that were party-line. It is a
+// How many votes count in each month, shaded by the share that were party-line. It is a
 // table with its numbers as text, so the shades are never the only sign. They are greys, because
 // a colour could be taken for a party's.
 
-type Props = { congress: number; grid: ReturnType<typeof gridOf> };
+type Props = {
+  congress: number;
+  grid: ReturnType<typeof gridOf>;
+  /** Of every vote that the filters allow, also those the grid has no column for. */
+  sum: VoteSum;
+};
 
-const { congress, grid } = Astro.props;
+const { congress, grid, sum } = Astro.props;
 
 const listOf = (month: string, { column: { chamber, kind } }: GridCell) =>
   `${votesPath({ congress, chamber, kind, window: monthWindow(month) })}`;
 
-const described = (month: string, { column, votes, share }: GridCell) =>
-  `${formatCount(votes)} ${votes === 1 ? "vote" : "votes"}, ${share === null ? "none counted" : `${share}% party-line`}: ${column.label}, ${monthLabel(month)}`;
+const described = (month: string, { column, counted, share }: GridCell) =>
+  `${formatCount(counted)} ${counted === 1 ? "vote" : "votes"}${share === null ? " that count" : `, ${share}% party-line`}: ${column.label}, ${monthLabel(month)}`;
 ---
 
 <p class="note">
-  Each box has the number of votes and the share of them that were party-line. The boxes are shaded by that share, as in the row below. Select a box to see its votes.
+  Each box has the number of votes that count and the share of them that were party-line. {leftOutOfBoxesSentence(sum)} The boxes are shaded by the share, as in the row below. Select a box to see all votes of its kind in that month.
 </p>
 <ul class="key" role="list" aria-label="Shades">
   {shadeLabels.map((label, shade) => <li class={`shade-${shade}`}>{label}</li>)}
@@ -49,7 +56,7 @@ const described = (month: string, { column, votes, share }: GridCell) =>
             ) : (
               <td class={cell.share === null ? undefined : `shade-${shadeOf(cell.share)}`}>
                 <a href={listOf(month, cell)} aria-label={described(month, cell)}>
-                  <b>{formatCount(cell.votes)}</b>
+                  <b>{formatCount(cell.counted)}</b>
                   <span>{cell.share === null ? "" : `${cell.share}%`}</span>
                 </a>
               </td>
