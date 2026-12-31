@@ -237,8 +237,21 @@ test("a redirect is an error, so the key is not sent to another host", async () 
   expect(requests[0]?.init?.redirect).toBe("manual");
 });
 
-test.each(["/bill/119?fromDateTime=2026-12-30T18:00:00Z", "/bill/119#top"])(
-  "a path that carries its own query or fragment, %s, is refused before any request",
+test("an api_key parameter is refused before any request", async () => {
+  const { client, requests } = setUp([]);
+  await expect(
+    client.get("/bill/119", anything, { api_key: "leak" }),
+  ).rejects.toThrow(/api_key/);
+  expect(requests).toHaveLength(0);
+});
+
+test.each([
+  "/bill/119?fromDateTime=2026-12-30T18:00:00Z",
+  "/bill/119#top",
+  "/member/../../elsewhere",
+  "member/H001082",
+])(
+  "a path that is not a plain path under the API root, %s, is refused before any request",
   async (path) => {
     const { client, requests } = setUp([]);
     await expect(client.get(path, anything)).rejects.toThrow(/params/);

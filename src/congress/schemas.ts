@@ -64,7 +64,11 @@ function orEmpty<Item>(list: z.ZodType<Item[]>) {
 function webAddress(hostname: RegExp) {
   return z
     .url({ protocol: /^https$/, hostname })
-    .transform((value) => new URL(value).href);
+    .transform((value) => new URL(value))
+    .refine((url) => !url.username && !url.password && !url.port, {
+      error: "the address must not carry a user name, a password, or a port",
+    })
+    .transform((url) => url.href);
 }
 
 export const memberListPage = z

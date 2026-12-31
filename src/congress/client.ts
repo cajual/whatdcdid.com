@@ -128,11 +128,16 @@ export function createCongressClient(options: {
   }
 
   function firstUrl(path: string, params: Record<string, string>): URL {
-    // Setting the query below would silently drop one written into the path.
-    if (/[?#]/.test(path)) {
+    // Setting the query below would silently drop one written into the path, and a path
+    // with no leading slash or with a ".." segment would land outside the API root.
+    if (!path.startsWith("/") || /[?#]|(^|\/)\.\.(\/|$)/.test(path)) {
       throw new TypeError(
-        `"${path}" carries a query or a fragment; pass the query as params`,
+        `"${path}" must be a plain path under the API root, with any query passed as params`,
       );
+    }
+    // The key goes in a header, so it can never be part of a URL.
+    if ("api_key" in params) {
+      throw new TypeError("api_key must not be passed in params");
     }
     const url = new URL(apiRoot + path);
     url.search = new URLSearchParams({ ...params, format: "json" }).toString();

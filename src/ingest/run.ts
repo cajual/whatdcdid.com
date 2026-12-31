@@ -14,17 +14,35 @@ const interruptedAfterMs = 60 * 60 * 1000;
 // real key passes it in `secrets`, which removes it wherever it appears.
 const apiKeyPattern = /(api[_-]?key["'\\]*\s*(?:=|:|%3D)\s*["'\\]*)[^&#\s"]+/gi;
 
+/**
+ * Replaces every stretch of `text` covered by a secret. Matches are found in the original
+ * text and merged, so a secret that contains or overlaps another leaves nothing behind.
+ */
+function redactSecrets(text: string, secrets: string[]): string {
+  const covered = new Array<boolean>(text.length).fill(false);
+  for (const secret of secrets) {
+    // An empty secret would match everywhere.
+    if (!secret) continue;
+    for (
+      let at = text.indexOf(secret);
+      at !== -1;
+      at = text.indexOf(secret, at + 1)
+    ) {
+      covered.fill(true, at, at + secret.length);
+    }
+  }
+  let redacted = "";
+  for (let index = 0; index < text.length; index++) {
+    if (!covered[index]) redacted += text[index];
+    else if (!covered[index - 1]) redacted += "REDACTED";
+  }
+  return redacted;
+}
+
 export function sanitizeError(text: string, secrets: string[] = []): string {
   // Redact before cutting, so a cut can never leave part of a key unrecognised.
   // NUL is replaced because Postgres text cannot hold it and would reject the run record.
-  let redacted = text;
-  // Longest first, so a secret that contains another is replaced whole.
-  const longestFirst = [...secrets].sort((a, b) => b.length - a.length);
-  for (const secret of longestFirst) {
-    // Replacing an empty string would insert REDACTED between all characters.
-    if (secret) redacted = redacted.replaceAll(secret, "REDACTED");
-  }
-  return redacted
+  return redactSecrets(text, secrets)
     .replace(apiKeyPattern, "$1REDACTED")
     .replaceAll("\u0000", "\uFFFD")
     .slice(0, maxErrorLength);

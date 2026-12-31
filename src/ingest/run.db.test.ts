@@ -242,6 +242,10 @@ test("a secret that contains another secret is redacted whole", () => {
   );
 });
 
+test("two secrets that overlap in the text are both redacted whole", () => {
+  expect(sanitizeError("x abcde y", ["abc", "cde"])).toBe("x REDACTED y");
+});
+
 test("an empty secret changes nothing", () => {
   expect(sanitizeError("x y", [""])).toBe("x y");
 });

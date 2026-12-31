@@ -199,6 +199,8 @@ test.each([
   ["legislationUrl", "https:foo"],
   ["legislationUrl", "https://elsewhere.example/bill/1"],
   ["legislationUrl", "http://www.congress.gov/bill/1"],
+  ["legislationUrl", "https://user:pw@www.congress.gov/bill/1"],
+  ["legislationUrl", "https://www.congress.gov:8443/bill/1"],
 ])("a bill whose %s is %s is rejected", (field, value) => {
   const body = fixture("bill.119.hr.1.json");
   body.bill[field] = value;
