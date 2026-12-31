@@ -1,6 +1,5 @@
 ---
 import { chambers, voteKinds, voteOutcomes } from "../db/schema";
-import { emptyListSentence } from "../lib/congress-param";
 import { chamberNames, formatCount, ordinal } from "../lib/format";
 import { votesPath } from "../lib/site";
 import {
@@ -18,9 +17,9 @@ import VoteRows from "./VoteRows.astro";
 type Props = Pick<
   VotesListPage,
   "votes" | "kindCounts" | "hasVotes" | "memberName"
-> & { list: VoteFilters; now: Date };
+> & { list: VoteFilters };
 
-const { list, now, votes, kindCounts, hasVotes, memberName } = Astro.props;
+const { list, votes, kindCounts, hasVotes, memberName } = Astro.props;
 const { congress, chamber, kind, outcome } = list;
 
 const listPath = (changes: Partial<VoteFilters> & { page?: number }) =>
@@ -154,7 +153,7 @@ const congressName = `the ${ordinal(congress)} Congress`;
       </section>
     </>
   ) : (
-    <p>{emptyListSentence(congress, now)}</p>
+    <p>This site has no roll-call votes from {congressName} yet.</p>
   )
 }
 

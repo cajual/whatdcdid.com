@@ -471,7 +471,7 @@ async function listTotal(href: string, at = now): Promise<number> {
   if (pathname === "/votes") {
     const { votes } = await votesListPage(
       db,
-      { congress, ...parseVotesParams(searchParams) },
+      { congress, ...parseVotesParams(searchParams, at) },
       at,
     );
     return votes.total;

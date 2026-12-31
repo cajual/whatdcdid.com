@@ -16,7 +16,7 @@ import { votesListPage } from "../../queries/votes";
 const time = now();
 const { searchParams } = Astro.url;
 const congress = congressOfVotes(searchParams, time);
-const { page, ...filters } = parseVotesParams(searchParams);
+const { page, ...filters } = parseVotesParams(searchParams, time);
 const list = { congress, ...filters };
 
 const { updated, sources, behind, ...listing } = await votesListPage(
@@ -39,6 +39,6 @@ const congressName = `${ordinal(congress)} Congress`;
     A roll-call vote is one for which the record says how each member voted. <a href="/methodology#votes">How votes are recorded</a>
   </p>
   <CongressSwitch current={congress} now={time} />
-  <VotesListing list={list} now={time} {...listing} />
+  <VotesListing list={list} {...listing} />
   {sources.length > 0 && <Sources items={voteSources(sources)} />}
 </Base>

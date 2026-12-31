@@ -391,9 +391,14 @@ export function votesBehindSentence(half: VotesBehind): string {
       : `${name} votes may be behind.`;
   }
   const { pending, rejected } = half;
-  return pending > 0
-    ? `${formatCount(pending)} ${name} ${pending === 1 ? "vote" : "votes"} could not be loaded.`
-    : `${formatCount(rejected)} ${rejected === 1 ? "entry" : "entries"} in the ${name}'s list of votes could not be read.`;
+  return [
+    pending > 0 &&
+      `${formatCount(pending)} ${name} ${pending === 1 ? "vote" : "votes"} could not be loaded.`,
+    rejected > 0 &&
+      `${formatCount(rejected)} ${rejected === 1 ? "entry" : "entries"} in the ${name}'s list of votes could not be read.`,
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 const publisherSites: Record<string, string> = {

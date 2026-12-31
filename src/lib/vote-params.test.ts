@@ -42,6 +42,7 @@ const none = {
   page: 1,
 };
 
+const inThe119th = new Date("2026-12-15T12:00:00Z");
 const hr1 = { congress: 119, type: "hr", number: 1 } as const;
 
 test.each([
@@ -56,6 +57,8 @@ test.each([
   ["bill=119-hr&member=A-1", {}],
   ["bill=119-hr-1-2&member=%00", {}],
   ["bill=118-hr-1", {}],
+  // The 120th has not begun.
+  ["bill=120-hr-1", {}],
   [
     "from=2026-12-01&to=2026-12-31",
     { window: { from: "2026-12-01", to: "2026-12-31" } },
@@ -64,7 +67,7 @@ test.each([
   ["from=2026-02-30&to=2026-12-01", {}],
   ["from=2026-12-01", {}],
 ])("?%s is read leniently", (query, expected) => {
-  expect(parseVotesParams(new URLSearchParams(query))).toEqual({
+  expect(parseVotesParams(new URLSearchParams(query), inThe119th)).toEqual({
     ...none,
     ...expected,
   });
@@ -87,11 +90,13 @@ test("a list of votes on a bill is of the bill's Congress, whatever the address 
   expect(congressOf("congress=x")).toBe(120);
   expect(congressOf("congress=119")).toBe(119);
   expect(congressOf("")).toBe(120);
-  // The 120th has not begun.
-  const inThe119th = new Date("2026-12-15T12:00:00Z");
-  expect(
-    congressOfVotes(new URLSearchParams("bill=120-hr-1"), inThe119th),
-  ).toBe(119);
+  // Before the 120th begins, a bill of it is no limit.
+  const early = new URLSearchParams("bill=120-hr-1");
+  expect(congressOfVotes(early, inThe119th)).toBe(119);
+  expect(parseVotesParams(early, inThe120th).bill).toEqual({
+    ...hr1,
+    congress: 120,
+  });
 });
 
 test("the address of a list has only the filters in force, and is read back the same", () => {
@@ -110,6 +115,9 @@ test("the address of a list has only the filters in force, and is read back the 
     "/votes?congress=119&chamber=house&kind=passage&outcome=passed&bill=119-hr-1&member=A000371&from=2026-12-01&to=2026-12-31&page=2",
   );
   expect(
-    parseVotesParams(new URL(path, "https://example.test").searchParams),
+    parseVotesParams(
+      new URL(path, "https://example.test").searchParams,
+      inThe119th,
+    ),
   ).toEqual(filters);
 });

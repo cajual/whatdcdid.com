@@ -234,6 +234,17 @@ test("a tie says who broke it, on the list and on its page", async ({
   );
 });
 
+test("a bill of a Congress that has not begun does not limit the list", async ({
+  page,
+}) => {
+  await page.goto("/votes?bill=120-hr-1");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Roll-call votes in the 119th Congress",
+  );
+  await expect(page.locator(".matching")).toHaveText(/^\s*9\s+votes\s*$/);
+  await expect(page.getByRole("main")).not.toContainText("Showing only votes");
+});
+
 test("an amendment shows the record's own word for a yes", async ({ page }) => {
   await page.goto("/votes/119/house/2/90002");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(

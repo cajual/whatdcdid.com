@@ -441,3 +441,7 @@ Architecture says that the time given after a stop is that of the last run in wh
 ## [2026-12-31] fix | The home page before votes are loaded, and the link under "Members voting"
 
 The home page says that its footer leaves votes out until a run of `votes` has succeeded, and why the links under "Members voting" say that they list all roll-call votes. Architecture has the first in its table of sources.
+
+## [2026-12-31] fix | What a votes list is missing, and bills of a Congress that has not begun
+
+The votes pages say that a `bill` of a Congress that has not begun is no limit. Before, the list of the current Congress was empty under a line that named the bill. A Congress without stored votes has a sentence about votes only, because the site can have its bills and members. Architecture says that the pages give both the votes that could not be loaded and the entries that could not be read.

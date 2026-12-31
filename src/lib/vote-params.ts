@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { congressStarted } from "../congress/congresses";
 import { type Chamber, chambers, voteKinds, voteOutcomes } from "../db/schema";
 import { isDate, isMemberId } from "../queries/bounds";
 import { congressNumber, parseBillParams, wholeNumber } from "./bill-params";
@@ -40,11 +41,12 @@ const votesParams = z.object({
   page: pageParam,
 });
 
-/** The bill that a value such as `119-hr-1` names. */
-function parseBill(value: string | null) {
+/** The bill that a value such as `119-hr-1` names, if its Congress has begun. */
+function parseBill(value: string | null, now: Date) {
   const [congress, type, number, ...rest] = (value ?? "").split("-");
   if (rest.length > 0) return undefined;
-  return parseBillParams({ congress, type, number }) ?? undefined;
+  const bill = parseBillParams({ congress, type, number });
+  return bill && congressStarted(bill.congress, now) ? bill : undefined;
 }
 
 /**
@@ -52,14 +54,14 @@ function parseBill(value: string | null) {
  * because no other Congress votes on it.
  */
 export function congressOfVotes(params: URLSearchParams, now: Date): number {
-  const bill = parseBill(params.get("bill"));
+  const bill = parseBill(params.get("bill"), now);
   return congressFromParam(
     bill ? String(bill.congress) : params.get("congress"),
     now,
   );
 }
 
-export function parseVotesParams(params: URLSearchParams) {
+export function parseVotesParams(params: URLSearchParams, now: Date) {
   const { page, ...filters } = votesParams.parse({
     chamber: params.get("chamber"),
     kind: params.get("kind"),
@@ -68,5 +70,5 @@ export function parseVotesParams(params: URLSearchParams) {
     window: { from: params.get("from"), to: params.get("to") },
     page: params.get("page"),
   });
-  return { ...filters, bill: parseBill(params.get("bill")), page };
+  return { ...filters, bill: parseBill(params.get("bill"), now), page };
 }

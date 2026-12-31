@@ -1577,7 +1577,6 @@ test("the list says whose titles its rows show", async () => {
     textOf(
       await render(VotesListing, {
         list: { congress: 119 },
-        now: inThe119th,
         votes: { items: votes, total: votes.length, page: 1, pages: 1 },
         kindCounts: [{ kind: "passage", count: votes.length }],
         hasVotes: true,
@@ -1975,14 +1974,14 @@ test("a source's word that only some of a group have stands beside their names",
 test("a Congress without votes gets one sentence and nothing to filter", async () => {
   const html = await render(VotesListing, {
     list: { congress: 120 },
-    now: inThe120th,
     votes: noBills,
     kindCounts: [],
     hasVotes: false,
     memberName: null,
   });
+  // The site can have its bills and members.
   expect(textOf(html)).toBe(
-    "The 120th Congress began on January 3, 2027, and this site has no records from it yet.",
+    "This site has no roll-call votes from the 120th Congress yet.",
   );
 });
 
