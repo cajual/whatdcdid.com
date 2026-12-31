@@ -55,7 +55,7 @@ export interface VotesFreshness {
   updated: Date | null;
   /** Who published the data, for the footer. */
   sources: string[];
-  /** Of the chambers whose votes the page shows. Empty when none is behind. */
+  /** Of the chambers whose votes the page shows or would show. Empty when none is behind. */
   behind: VotesBehind[];
 }
 
@@ -95,25 +95,34 @@ function completeAt(db: Db, field: "stoppedBy" | "senateStoppedBy") {
 }
 
 /**
- * How fresh a page is that shows votes of these chambers, with `bills` also something of a
- * bill, and with `members` of a member's record. A run succeeds even if one of its halves
- * stopped and left votes for a later run, so its time alone would claim too much. It is one
- * query, because a page about a bill or a member has a limit on how many it makes.
+ * How fresh a page is that can show votes of these chambers, with `bills` also something of a
+ * bill, and with `members` of a member's record. `found` are the chambers of the votes on it, if
+ * the page has a part on votes only when there are some. They decide which source it names, but
+ * not which chamber may be behind, because votes may be missing just then.
+ *
+ * A run succeeds even if one of its halves stopped and left votes for a later run, so its time
+ * alone would claim too much. It is one query, because a page about a bill or a member has a
+ * limit on how many it makes.
  */
 export async function votesFreshness(
   db: Db,
   {
     chambers,
+    found = chambers,
     bills,
     members = false,
-  }: { chambers: readonly Chamber[]; bills: boolean; members?: boolean },
+  }: {
+    chambers: readonly Chamber[];
+    found?: readonly Chamber[];
+    bills: boolean;
+    members?: boolean;
+  },
 ): Promise<VotesFreshness> {
   const sources = [
-    ...(bills || members || chambers.includes("house") ? ["Congress.gov"] : []),
-    ...(chambers.includes("senate") ? ["Senate.gov"] : []),
+    ...(bills || members || found.includes("house") ? ["Congress.gov"] : []),
+    ...(found.includes("senate") ? ["Senate.gov"] : []),
   ];
-  const sourceIds = [
-    "votes",
+  const otherIds = [
     ...(bills ? ["bills"] : []),
     ...(members ? ["members"] : []),
   ];
@@ -129,13 +138,12 @@ export async function votesFreshness(
     .from(ingestRuns)
     .where(
       and(
-        inArray(ingestRuns.source, sourceIds),
+        inArray(ingestRuns.source, ["votes", ...otherIds]),
         eq(ingestRuns.status, "succeeded"),
       ),
     )
     .groupBy(ingestRuns.source);
 
-  let updated = oldestOf(latest, sourceIds);
   const behind: VotesBehind[] = [];
   const run = latest.find(({ source }) => source === "votes");
   if (run?.houseStop && chambers.includes("house")) {
@@ -144,23 +152,14 @@ export async function votesFreshness(
   if (run?.senateStop && chambers.includes("senate")) {
     behind.push({ chamber: "senate", since: run.senateSince });
   }
+  // Without votes on the page or any that may be missing, their age says nothing about it.
+  const showsVotes = found.length > 0 || behind.length > 0;
+  let updated = oldestOf(latest, [
+    ...(showsVotes ? ["votes"] : []),
+    ...otherIds,
+  ]);
   for (const { since } of behind) {
     if (since && updated && since < updated) updated = since;
   }
   return { updated, sources, behind };
-}
-
-/** How fresh the page of a bill or a member is, which may show votes of these chambers. */
-export async function recordFreshness(
-  db: Db,
-  chambers: readonly Chamber[],
-): Promise<VotesFreshness> {
-  if (chambers.length > 0) {
-    return votesFreshness(db, { chambers, bills: true, members: true });
-  }
-  return {
-    updated: await lastUpdated(db, ["members", "bills"]),
-    sources: ["Congress.gov"],
-    behind: [],
-  };
 }

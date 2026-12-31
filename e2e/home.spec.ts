@@ -202,7 +202,7 @@ test("the cards on votes are as tall as the others in their row, with the same t
   }
 });
 
-test("a week into a new Congress the default page counts both, with a list for each, and the votes on a bill are of its own Congress", async ({
+test("a week into a new Congress the default page counts both, with a list for each, the votes on a bill are of its own Congress, and a bill without votes says that some may be missing", async ({
   page,
 }) => {
   // A second copy of the built server, with a later clock and the bills of the 120th too.
@@ -299,6 +299,20 @@ test("a week into a new Congress the default page counts both, with a list for e
     await expect(marked).toHaveText(["120th Congress"]);
     await expect(limit).toHaveCount(0);
     await expect(page.locator(".matching")).toHaveText(/^\s*1\s+vote\s*$/);
+
+    // The last run stopped before it had all of the House's votes.
+    await page.goto(`${address}/bills/120/hr/90108`);
+    await expect(
+      page.locator("section", {
+        has: page.getByRole("heading", { name: "Roll-call votes" }),
+      }),
+    ).toHaveText(
+      /^\s*Roll-call votes\s*This site has no roll-call votes on H\.R\. 90108\.\s*House votes may be behind\.\s*$/,
+    );
+    await expect(page.getByRole("contentinfo")).toContainText(
+      "House votes may be behind.",
+    );
+    await expect(page.getByRole("contentinfo")).not.toContainText("Senate");
   } finally {
     server.kill();
   }

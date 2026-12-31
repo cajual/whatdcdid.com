@@ -1789,7 +1789,11 @@ test.each([
 describe("the votes on a bill's page", () => {
   const recorded = "Votes in which each member's position was recorded.";
   const which = "Showing the votes to pass it and the most recent others.";
-  const votesOn = (count: number, hasHistory = false) =>
+  const votesOn = (
+    count: number,
+    hasHistory = false,
+    behind: Record<string, unknown>[] = [],
+  ) =>
     render(BillVotes, {
       bill: { congress: 119, type: "hr", number: 5 },
       votes: Array.from({ length: count }, (_, index) => ({
@@ -1798,7 +1802,22 @@ describe("the votes on a bill's page", () => {
         kind: index === 0 ? "passage" : "procedural",
       })),
       hasHistory,
+      behind,
     });
+
+  test("without any, only what may be missing is said", async () => {
+    const house = { chamber: "house", since: null };
+    // The footer says since when.
+    const senate = { chamber: "senate", since: inThe119th };
+    const html = await votesOn(0, true, [house, senate]);
+    expect(textOf(html)).toBe(
+      "Roll-call votes This site has no roll-call votes on H.R. 5. House votes may be behind. Senate votes may be behind.",
+    );
+    expect(stepsIn(html)).toEqual([]);
+    expect(textOf(await votesOn(0, true, [senate]))).toBe(
+      "Roll-call votes This site has no roll-call votes on H.R. 5. Senate votes may be behind.",
+    );
+  });
 
   test("up to ten are all shown, without a link to more", async () => {
     const html = await votesOn(10);

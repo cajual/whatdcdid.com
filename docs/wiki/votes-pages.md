@@ -33,6 +33,8 @@
 
 **Party and state** are those in the record of the vote and not the member's current ones. A letter that is not D, R, or I is shown as it stands in the record.
 
+**The names in each group** are by last name. The Senate's record is in that order already, so senators keep their place in it, stored or not. The House's data is not: in all 745 votes loaded by 2026-12-31 it is in the order of the members' Bioguide IDs, or close to it, with Arrington (`A000375`) before Alford (`A000379`). Representatives are therefore sorted by the name in the member list, such as "De La Cruz, Monica". One who is not stored comes last in the group. We do not guess the last name from the last word, which would put Chris Van Hollen under H. On that day this applied to one name, Matt Gaetz in the first vote of 2025.
+
 **The source's own word** stands beside a name only if it says more than the site's label, such as a paired vote. If a whole group has the same one, such as "Aye", it stands once beside the group's heading.
 
 ## Words

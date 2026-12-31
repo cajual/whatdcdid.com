@@ -455,3 +455,79 @@ test("a member without votes in a new Congress takes one more read, for those in
   expect(page).toEqual(expected);
   expect(page?.votes).toMatchObject({ congress: 120, total: 0, earlier: 119 });
 });
+
+/** Both halves of the last run of `votes` stopped. */
+const stopBoth = () =>
+  db.execute(
+    sql`update ingest_runs set summary = '{"stoppedBy": "deadline", "senateStoppedBy": "cap"}' where source = 'votes'`,
+  );
+const house = { chamber: "house", since: null };
+const senate = { chamber: "senate", since: null };
+
+test("a bill's page says which chambers may be behind, whichever votes it has, in as many reads", async () => {
+  await addMembers();
+  await addVote(1, "yea");
+  await stopBoth();
+  expect(
+    await billPage(db, { congress: 119, type: "hr", number: 1 }),
+  ).toMatchObject({
+    votes: [{ chamber: "house" }],
+    // It shows no vote of the Senate.
+    sources: ["Congress.gov"],
+    behind: [house, senate],
+  });
+  const changes = commitAfterEachRead(ingest);
+  expect(
+    await billPage(db, { congress: 119, type: "hr", number: 2 }),
+  ).toMatchObject({
+    votes: [],
+    updated: before,
+    sources: ["Congress.gov"],
+    behind: [house, senate],
+  });
+  expect(changes()).toBe(6);
+});
+
+test("the time of a bill's page counts the votes only if it has any or some may be missing", async () => {
+  const key = { congress: 119, type: "hr", number: 2 } as const;
+  const earlier = new Date("2026-11-20T00:00:00Z");
+  await db.execute(
+    sql`update ingest_runs set finished_at = ${earlier.toISOString()}::timestamptz where source = 'votes'`,
+  );
+  expect(await billPage(db, key)).toMatchObject({
+    updated: before,
+    behind: [],
+  });
+  await stopBoth();
+  expect((await billPage(db, key))?.updated).toEqual(earlier);
+  await db.execute(sql`delete from ingest_runs where source = 'votes'`);
+  expect(await billPage(db, key)).toMatchObject({
+    updated: before,
+    behind: [],
+  });
+});
+
+test("a member's page says it of the chambers of their terms in the Congress shown", async () => {
+  await addMember(db, "H1", { terms: [{ chamber: "house" }] });
+  await addMember(db, "S1", {
+    terms: [
+      { chamber: "house" },
+      { chamber: "senate", congress: 120, startYear: 2027 },
+    ],
+  });
+  await addMember(db, "B1", {
+    terms: [{ chamber: "house" }, { chamber: "senate", startYear: 2026 }],
+  });
+  // Their details are not loaded, so nothing says which chamber they are in.
+  await addMember(db, "N1");
+  await addVote(1, "yea", "house", "B1");
+  await stopBoth();
+  const behind = async (bioguideId: string) => {
+    const page = await memberPage(db, bioguideId, 1, before);
+    return [page?.votes.total, page?.sources, page?.behind];
+  };
+  expect(await behind("H1")).toEqual([0, ["Congress.gov"], [house]]);
+  expect(await behind("S1")).toEqual([0, ["Congress.gov"], [senate]]);
+  expect(await behind("B1")).toEqual([1, ["Congress.gov"], [house, senate]]);
+  expect(await behind("N1")).toEqual([0, ["Congress.gov"], [house, senate]]);
+});

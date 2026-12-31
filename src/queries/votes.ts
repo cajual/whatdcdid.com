@@ -597,19 +597,17 @@ export async function votePage(
       parties,
       states,
       filters,
-      members: positions
+      members: (chamber === "house"
+        ? positions.toSorted(byListedName)
+        : positions
+      )
         .filter(
           (member) =>
             (!party || member.party === party) &&
             (!state || member.state === state) &&
             (!cast || groupKey(member) === cast),
         )
-        .map(({ listedAs, ...member }) => ({
-          member,
-          order: listedAs ?? lastNameFirst(member.name),
-        }))
-        .toSorted((a, b) => a.order.localeCompare(b.order, "en-US"))
-        .map(({ member }) => member),
+        .map(({ listedAs: _listedAs, ...member }) => member),
       ...(await votesFreshness(snapshot, {
         chambers: [chamber],
         bills: vote.bill?.title != null,
@@ -618,8 +616,17 @@ export async function votePage(
   });
 }
 
-/** For someone who is not stored, whose last name is only known as the last word. */
-function lastNameFirst(name: string): string {
-  const words = name.trim().split(/\s+/);
-  return `${words.at(-1)}, ${words.slice(0, -1).join(" ")}`;
+/**
+ * By last name, for the House, whose record is in the order of the members' IDs. The Senate's is
+ * by last name already. Someone who is not stored comes last, because their name does not say
+ * which of its words are the last name.
+ */
+function byListedName(
+  a: { listedAs: string | null },
+  b: { listedAs: string | null },
+): number {
+  if (a.listedAs === null || b.listedAs === null) {
+    return Number(a.listedAs === null) - Number(b.listedAs === null);
+  }
+  return a.listedAs.localeCompare(b.listedAs, "en-US");
 }

@@ -59,6 +59,8 @@ const hasAccount = Boolean(
     bill.latestActionDate ||
     (summaryText && summaryText.kind !== "empty"),
 );
+// Without a vote, the section says that some may be missing.
+const hasVotes = votes.length > 0 || behind.length > 0;
 const hasPeople = Boolean(bill.sponsor) || loaded;
 const parties = Map.groupBy(cosponsors, ({ party }) => party?.name ?? null);
 const partyCounts = [...parties].map(([party, { length }]) => ({
@@ -79,7 +81,7 @@ const partyCounts = [...parties].map(([party, { length }]) => ({
     {displayStage === "none" ? <a class="stage chip" href="/methodology#no-stage">{stage}</a> : <span class="stage chip">{stage}</span>}{" "}
     {asOf && <span>{asOf}</span>}
   </p>
-  {bill.pending && <PendingNote loaded={loaded} votes={votes.length > 0} />}
+  {bill.pending && <PendingNote loaded={loaded} votes={hasVotes} />}
   <p class="title">
     <span class="note">Title on Congress.gov:</span>{" "}
     <cite>{bill.title}</cite>
@@ -217,8 +219,8 @@ const partyCounts = [...parties].map(([party, { length }]) => ({
 
     <div>
       {
-        votes.length > 0 && (
-          <BillVotes bill={bill} votes={votes} hasHistory={bill.actions.length > 0} />
+        hasVotes && (
+          <BillVotes bill={bill} votes={votes} hasHistory={bill.actions.length > 0} behind={behind} />
         )
       }
 

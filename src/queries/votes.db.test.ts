@@ -369,11 +369,63 @@ describe("the page of one vote", () => {
       found?.members.map(({ name, memberId }) => [name, memberId]),
     ).toEqual([
       ["Zed Aa", "Z000001"],
-      ["Cy Mm", null],
       ["Ann Zz", null],
+      ["Cy Mm", null],
     ]);
     expect(found?.parties).toEqual(["D", "R", "ID"]);
     expect(found?.states).toEqual(["OH", "TX"]);
+  });
+
+  test("senators keep the order of the Senate's record, stored or not", async () => {
+    const stored = async (name: string, bioguideId: string, listed: string) => {
+      await addMember(db, bioguideId, { invertedOrderName: listed });
+      return position(name, "D", "yea", { bioguideId });
+    };
+    await addVote(1, {
+      chamber: "senate",
+      positions: [
+        await stored("Maria Cantwell", "C000127", "Cantwell, Maria"),
+        position("Catherine Cortez Masto", "D", "yea"),
+        await stored("Tom Cotton", "C001095", "Cotton, Tom"),
+        await stored("Tommy Tuberville", "T000278", "Tuberville, Tommy"),
+        position("Chris Van Hollen", "D", "yea"),
+        await stored("Mark Warner", "W000805", "Warner, Mark R."),
+      ],
+    });
+    const found = await votePage(db, { ...key, chamber: "senate" });
+    expect(found?.members.map(({ name }) => name)).toEqual([
+      "Maria Cantwell",
+      "Catherine Cortez Masto",
+      "Tom Cotton",
+      "Tommy Tuberville",
+      "Chris Van Hollen",
+      "Mark Warner",
+    ]);
+  });
+
+  test("Representatives are by last name, because the House's record is not, and one who is not stored comes last", async () => {
+    // The order of their IDs, as in the record.
+    const listed = [
+      ["Jodey Arrington", "A000375", "Arrington, Jodey C."],
+      ["Mark Alford", "A000379", "Alford, Mark"],
+      ["Diana DeGette", "D000197", "DeGette, Diana"],
+      ["Monica De La Cruz", "D000594", "De La Cruz, Monica"],
+    ] as const;
+    const positions = [];
+    for (const [name, bioguideId, invertedOrderName] of listed) {
+      await addMember(db, bioguideId, { invertedOrderName });
+      positions.push(position(name, "R", "yea", { bioguideId }));
+    }
+    positions.splice(1, 0, position("Unstored Aa", "R", "yea"));
+    await addVote(1, { positions });
+    const found = await votePage(db, key);
+    expect(found?.members.map(({ name }) => name)).toEqual([
+      "Mark Alford",
+      "Jodey Arrington",
+      "Monica De La Cruz",
+      "Diana DeGette",
+      "Unstored Aa",
+    ]);
   });
 
   test("the filters work together, and one the vote does not have is dropped", async () => {

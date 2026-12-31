@@ -162,14 +162,15 @@ const hern = memberDetail.parse(recorded("member.H001082.json"));
 
 /**
  * Empties the data tables and loads the fixed set of rows the browser tests read, with `more`
- * bills and votes if given. Refuses a database that is not the browser tests' own.
+ * bills and votes if given, and why the House's half of the last run of `votes` stopped. Refuses a database that is not the browser tests' own.
  */
 export async function seedDatabase(
   db: Db,
-  more: { bills: FetchedBill[]; votes: StoredVote[] } = {
-    bills: [],
-    votes: [],
-  },
+  more: {
+    bills: FetchedBill[];
+    votes: StoredVote[];
+    stoppedBy: string | null;
+  } = { bills: [], votes: [], stoppedBy: null },
 ): Promise<void> {
   await db.transaction(async (tx) => {
     await requireE2eDatabase(tx);
@@ -193,7 +194,9 @@ export async function seedDatabase(
         startedAt: dataUpdatedAt,
         finishedAt: dataUpdatedAt,
         summary:
-          source === "votes" ? { stoppedBy: null, senateStoppedBy: null } : {},
+          source === "votes"
+            ? { stoppedBy: more.stoppedBy, senateStoppedBy: null }
+            : {},
       })),
     );
   });

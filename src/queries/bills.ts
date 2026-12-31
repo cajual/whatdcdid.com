@@ -23,11 +23,12 @@ import {
   bills,
   billTypes,
   type Chamber,
+  chambers,
 } from "../db/schema";
 import {
   lastUpdated,
-  recordFreshness,
   type VotesFreshness,
+  votesFreshness,
 } from "../ingest/freshness";
 import type { DisplayStage } from "../lib/stages";
 import { type BillMember, membersAsOf } from "./as-of";
@@ -99,8 +100,13 @@ export function billPage(
     const bill = await getBill(snapshot, key);
     if (!bill) return null;
     const votes = await billVotes(snapshot, key);
-    const chambers = [...new Set(votes.map(({ chamber }) => chamber))];
-    return { bill, votes, ...(await recordFreshness(snapshot, chambers)) };
+    const freshness = await votesFreshness(snapshot, {
+      chambers,
+      found: votes.map(({ chamber }) => chamber),
+      bills: true,
+      members: true,
+    });
+    return { bill, votes, ...freshness };
   });
 }
 

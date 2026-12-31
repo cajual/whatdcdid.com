@@ -1,12 +1,14 @@
 ---
 import type { BillType } from "../db/schema";
+import type { VotesBehind } from "../ingest/freshness";
 import { billLabel } from "../lib/format";
 import { votesPath } from "../lib/site";
-import { billVotesShown, titlesNote } from "../lib/votes";
+import { billVotesShown, titlesNote, votesBehindSentence } from "../lib/votes";
 import type { VoteRow } from "../queries/votes";
 import VoteRows from "./VoteRows.astro";
 
-// The roll-call votes on a bill's own page.
+// The roll-call votes on a bill's own page. Without any, the page has this only if some may be
+// missing.
 
 type Props = {
   bill: { congress: number; type: BillType; number: number };
@@ -14,32 +16,46 @@ type Props = {
   votes: VoteRow[];
   /** Whether the page has the bill's history below. */
   hasHistory: boolean;
+  /** The chambers whose votes may be behind. The footer says since when. */
+  behind: VotesBehind[];
 };
 
-const { bill, votes, hasHistory } = Astro.props;
+const { bill, votes, hasHistory, behind } = Astro.props;
 const { congress, type, number } = bill;
 const shown = billVotesShown(votes);
 const isCut = shown.length < votes.length;
+const label = billLabel(type, number);
 ---
 
 <section>
   <h2>Roll-call votes</h2>
-  <div>
-    <p class="note">
-      Votes in which each member's position was recorded.
-      {isCut && " Showing the votes to pass it and the most recent others."}
-      {hasHistory && " Any voice votes are in the history below."}{" "}
-      {titlesNote(shown, { onBillPage: true })}
-    </p>
-    <VoteRows votes={shown} label="Roll-call votes" onBillPage />
-    {
-      isCut && (
-        <p class="all">
-          <a class="button" href={votesPath({ congress, bill: { congress, type, number } })}>All {votes.length} roll-call votes on {billLabel(type, number)}</a>
+  {
+    votes.length === 0 ? (
+      <div>
+        <p>This site has no roll-call votes on {label}.</p>
+        {behind.map(({ chamber }) => (
+          <p class="note">{votesBehindSentence({ chamber, since: null })}</p>
+        ))}
+      </div>
+    ) : (
+      <div>
+        <p class="note">
+          Votes in which each member's position was recorded.
+          {isCut && " Showing the votes to pass it and the most recent others."}
+          {hasHistory && " Any voice votes are in the history below."}{" "}
+          {titlesNote(shown, { onBillPage: true })}
         </p>
-      )
-    }
-  </div>
+        <VoteRows votes={shown} label="Roll-call votes" onBillPage />
+        {
+          isCut && (
+            <p class="all">
+              <a class="button" href={votesPath({ congress, bill: { congress, type, number } })}>All {votes.length} roll-call votes on {label}</a>
+            </p>
+          )
+        }
+      </div>
+    )
+  }
 </section>
 
 <style>

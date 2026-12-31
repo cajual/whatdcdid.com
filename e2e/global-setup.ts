@@ -23,6 +23,7 @@ export default async function globalSetup() {
   await prepare(secondUrl, {
     bills: billsOfThe120th,
     votes: votesAroundThe120th,
+    stoppedBy: "deadline",
   });
 }
 

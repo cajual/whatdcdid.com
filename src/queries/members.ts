@@ -29,8 +29,8 @@ import {
 } from "../db/schema";
 import {
   lastUpdated,
-  recordFreshness,
   type VotesFreshness,
+  votesFreshness,
 } from "../ingest/freshness";
 import {
   describeMember,
@@ -360,7 +360,21 @@ export function memberPage(
       loadCounts(snapshot),
       memberVotes(snapshot, bioguideId, congress),
     ]);
-    const freshness = await recordFreshness(snapshot, votes.chambers);
+    // Without a term, nothing says which chamber's votes would list them.
+    const served = member.terms
+      .filter((term) => term.congress === congress)
+      .map(({ chamber }) => chamber);
+    const freshness = await votesFreshness(snapshot, {
+      chambers: chambers.filter(
+        (chamber) =>
+          served.length === 0 ||
+          served.includes(chamber) ||
+          votes.chambers.includes(chamber),
+      ),
+      found: votes.chambers,
+      bills: true,
+      members: true,
+    });
     return { member, sponsored, loading, votes, ...freshness };
   });
 }

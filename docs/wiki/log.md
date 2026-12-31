@@ -421,3 +421,7 @@ The bill page says which ten votes it shows when there are more. The members pag
 ## [2026-12-31] fix | The year of a vote, the Congress of a bill's votes, and House votes that may be behind
 
 The votes pages say that the year in a vote's short name is its session's, that a bill always decides the Congress of a list of its votes, and that the switch leaves the bill out, which Page frame says too. Architecture says that either half of a run of `votes` may be behind, and that every reason to stop counts, the cap included. Before, only the Senate's half was read and its cap was not counted. Roll-call votes, the home page, and the methodology page say the same.
+
+## [2026-12-31] fix | Late votes on the pages of bills and members, and the order of names in a vote
+
+The bill page, the members pages, and Architecture say that a chamber whose votes may be behind is named whichever votes are stored, and that a bill without a stored vote then has the section on votes. The votes pages say in which order the names in a vote are and why the House's need sorting, and so does the methodology page. Conventions says that the last run in the second database of the browser tests stopped early.
