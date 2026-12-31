@@ -10,3 +10,4 @@
 - [Plan: members and bills data](../superpowers/plans/2026-12-30-members-and-bills-data.md): the next plan to build, with what was checked against the Congress.gov API before writing it.
 - [Writing guide](../writing-guide.md): how prose in this repository and on the site is written, and the machine-writing habits to avoid.
 - [Log](log.md): append-only record of changes to this wiki.
+- [Decisions: visual design](decisions-design.md): the mockup round, the direction Ryan chose, and what he asked for with it.

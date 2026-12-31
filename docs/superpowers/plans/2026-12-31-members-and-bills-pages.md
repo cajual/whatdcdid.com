@@ -1,0 +1,193 @@
+# Members and bills pages Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Show the members and bills the ingest has loaded: a home page of recent activity, a bills list, a page for each bill, a members list, a page for each member, and a methodology page.
+
+**Architecture:** Astro pages rendered on the server for each request. A page calls one query function, which reads Postgres through Drizzle and returns plain data; pure functions turn that data into the words and figures shown; components only lay them out. No client-side framework: the only script is the theme toggle that exists already. Diagrams are HTML and SVG drawn on the server.
+
+**Tech Stack:** Astro 7.5.5 with `@astrojs/node`, TypeScript, Drizzle, Postgres 18, Vitest, Playwright (added in Task 1), plain CSS with custom properties.
+
+**Spec:** `docs/superpowers/specs/2026-12-30-foundation-and-congress-design.md`. This is plan 2b of project 1. Plan 2a (`2026-12-30-members-and-bills-data.md`) loaded the data. Votes are plan 3 and explainers plan 4, so this plan builds no vote page and no explainer page.
+
+## Global Constraints
+
+- **The three layers, in this order:** WHAT HAPPENED, WHY IT WORKS THIS WAY, SOURCES. The middle layer is left out when no approved explainer exists, which is every page in this plan. Do not write a stand-in for it.
+- **No machine-written prose about what a bill does or means.** A sentence the site writes is built from a fixed template and stored fields only (a stage, a date, a name, a count). Text from Congress.gov (titles, action text, CRS summaries) is shown as it came, and labelled as theirs. The site does not reword an action.
+- **A stage that is null is shown as no stage.** The page then shows the latest action as Congress.gov words it. Never infer a stage in a page.
+- **Every fact links to its primary source.** A bill page links to `bills.sourceUrl`; a member page to `members.sourceUrl`. A bill whose detail has not been fetched has no `sourceUrl`: build the Congress.gov address from Congress, type, and number in one function, and test it against stored `sourceUrl` values.
+- **No partisan framing in wording, ordering, or colour.** Lists order by date, number, or name, never by party. Party colours follow convention (Democratic blue, Republican red, others grey) and are never the only cue: every coloured mark also carries a letter or a label. Both parties' marks pass WCAG AA contrast against the background in both themes.
+- **Stale data is never presented as current.** Every page shows "Data last updated" from the sources it draws on (`members`, `bills`), through the existing `lastUpdated(db, sources)`. A bill with `needsDetail` set shows a note that an update is waiting to be loaded.
+- **Look:** direction D from the mockup round, which Ryan chose on 2026-12-30: the Broadsheet's typography and layout with the Ledger's figures. Colours from the mockup: light `bg #ffffff`, `fg #111111`, `muted #555555`, `rule #cfcfcf`; dark `bg #141414`, `fg #f2f2f2`, `muted #b0b0b0`, `rule #444444`. Ryan also asked for drill-down into the detail and for diagrams and short summaries a lay reader can take in quickly.
+- **Plain words.** Read `docs/writing-guide.md` before writing any text a reader sees, including labels, and check it against "Before you hand it over". Say "Representative" and "Senator", "the House" and "the Senate", "became law", not "enacted".
+- **Dates** are shown as `July 4, 2025`, in UTC for timestamps and as the calendar date for stored dates (a stored date has no time zone and must not shift by a day).
+- **Security:** CRS summaries are HTML from an outside source. They are sanitized to an allowlist before `set:html` (Task 5). No other outside text is rendered as HTML. Query parameters are validated with zod before they reach a query; an invalid one gives a 404 or the default, never an error page.
+- **Tests** do not depend on wall-clock time, randomness, network, or order. Pages take the time from one injectable place.
+- **Dependencies** are pinned exactly, with the lockfile committed. Each task that adds one says so in its report.
+- **A page whose query fails returns 503,** as the home page does now, and never a half-drawn page.
+
+## Review Focus
+
+1. **A bill that has only been listed** (no detail yet: no sponsor, no actions, null stage, null `sourceUrl`). Its page must render, say an update is waiting, and link to Congress.gov. Task 5.
+2. **A reserved bill number** (no actions at all, null latest action). Its page must render without an empty history heading. Task 5.
+3. **A member with no party record or no term in a covered Congress** (detail failed or not yet fetched). The lists and the page must render with what is known and no "undefined". Task 7.
+4. **A summary carrying markup outside the allowlist** (a script, an event handler, a link with a `javascript:` address). It must come out inert. Task 5.
+5. **A page number or filter that does not exist** (`?page=9999`, `?stage=nonsense`, `/bills/119/xx/1`, `/bills/119/hr/0`). 404 or the default list, never a 500. Tasks 5 and 6.
+
+---
+
+### Task 0: Record the chosen direction
+
+**Files:**
+- Modify: `docs/superpowers/specs/2026-12-30-foundation-and-congress-design.md` (the "Look" section)
+- Create: `docs/wiki/decisions-design.md`; modify `docs/wiki/index.md`, `docs/wiki/log.md`
+
+- [x] **Step 1:** In the spec's "Look" section, add that the mockup round happened on 2026-12-30, that Ryan chose direction D, and what he asked for with it (drill-down, diagrams, short summaries, plain prose that does not read as machine-written). Done in the commit that adds this plan.
+- [x] **Step 2:** Write `docs/wiki/decisions-design.md`: the five directions shown, which was chosen and why the others were not (in Ryan's words where he gave them), the colours, and the address of the canvas. Done in the same commit.
+
+### Task 1: Browser tests and a seeded database
+
+**Files:**
+- Create: `playwright.config.ts`, `e2e/home.spec.ts`, `e2e/seed.ts`, `e2e/fixtures.ts`
+- Modify: `package.json` (`@playwright/test`, scripts `e2e` and `e2e:install`), `.github/workflows/ci.yml` (a second job, `e2e`), `.gitignore`, `CLAUDE.md` (the command), `docs/wiki/conventions.md`
+
+**Interfaces:**
+- Produces: `npm run e2e` builds the site, starts it against the test database on a fixed port with the clock fixed by `E2E_NOW`, seeds that database, and runs the specs in Chromium. `seedDatabase(db)` in `e2e/seed.ts` empties the data tables and loads a small fixed set through the real schemas, from the recorded fixtures in `test/fixtures/congress/`: at least H.R. 1 with its actions, a bill that has only been listed, a reserved number, a resolution that was agreed to, a bill with a CRS summary and cosponsors from both parties, and the members those bills name. Later tasks add rows to it.
+- Produces: `src/lib/now.ts` exporting `now(): Date`, which returns `new Date(process.env.E2E_NOW)` when that is set and the real time otherwise. Pages call it; nothing else reads the clock.
+
+- [ ] **Step 1:** Add `@playwright/test`, pinned. Read its installed docs for `webServer`, `use.baseURL`, and `colorScheme` before configuring.
+- [ ] **Step 2:** Write `e2e/home.spec.ts`: the home page answers 200, has the site name as its `h1`, shows "Data last updated", and the theme toggle switches `data-theme` and survives a reload. Run it. Expected: FAIL until the config and the seed exist.
+- [ ] **Step 3:** Write the config and the seed. The server is `npm run build && npm start` with `DATABASE_URL` set to `TEST_DATABASE_URL`. The e2e run must refuse to seed a database whose name does not end in `_test`.
+- [ ] **Step 4:** Run `npm run e2e`. Expected: PASS.
+- [ ] **Step 5:** Add the `e2e` job to CI (its own Postgres service, `npx playwright install --with-deps chromium`, upload the report on failure) and add `e2e` to the `protect-main` ruleset as a required status check, as `CLAUDE.md` requires for a new job. This step is the lead's, not a subagent's.
+- [ ] **Step 6:** `npm run check`, commit as `test: add browser tests against a seeded database`.
+
+### Task 2: The page frame and the design tokens
+
+**Files:**
+- Create: `src/styles/tokens.css`, `src/styles/base.css`, `src/components/SiteNav.astro`, `src/components/Sources.astro`, `src/components/PendingNote.astro`
+- Modify: `src/layouts/Base.astro`, `src/components/LastUpdated.astro`, `e2e/home.spec.ts`
+
+**Interfaces:**
+- Produces: CSS custom properties `--bg`, `--fg`, `--muted`, `--rule`, `--party-d`, `--party-r`, `--party-other`, with the Global Constraints' values, switched by `[data-theme]` and by `prefers-color-scheme` when no choice is stored. A type scale and spacing scale as properties. `Base.astro` props: `title: string`, `description?: string`, `lastUpdated: Date | null`, `sources: string[]` (names shown beside "Data last updated", such as "Congress.gov").
+- Produces: `<Sources items={{ label: string; href: string }[]} />`, the third layer, rendered as a list under the heading "Sources". `<PendingNote />`, the sentence shown on a bill with an update waiting.
+
+- [ ] **Step 1:** Extend the browser test: the nav has links to Bills and Members and no link to a page that does not exist yet; the page has one `h1`, a `main`, and a skip link; text and party marks meet AA contrast in both themes (compute the ratio in the test from the resolved colours). Run it. Expected: FAIL.
+- [ ] **Step 2:** Build the tokens, the base styles, and the components. System font stacks only: a serif stack for headings and body, a sans stack for labels and figures. No web font request.
+- [ ] **Step 3:** Run `npm run e2e` and `npm run check`. Commit as `feat: add the page frame and design tokens`.
+
+### Task 3: Words and figures
+
+**Files:**
+- Create: `src/lib/format.ts`, `src/lib/format.test.ts`, `src/lib/stages.ts`, `src/lib/stages.test.ts`
+
+**Interfaces:**
+- Produces, all pure:
+  - `billLabel(type: BillType, number: number): string`: `H.R. 1`, `S. 5`, `H.J.Res. 93`, `S.J.Res. 33`, `H.Con.Res. 14`, `S.Con.Res. 22`, `H.Res. 214`, `S.Res. 29`.
+  - `billPath(congress, type, number): string`: `/bills/119/hr/1`. `congressGovUrl(congress, type, number): string`: the bill's address on `www.congress.gov`, in the form stored `sourceUrl` values have.
+  - `formatDate(date: string): string` for a stored `YYYY-MM-DD`, giving `July 4, 2025` with no time-zone shift. `formatInstant(at: Date): string` in UTC.
+  - `ordinal(n: number): string`: `119th`, `121st`, `122nd`, `123rd`, `111th`.
+  - `memberTitle(chamber, memberType): string`: `Representative`, `Senator`, `Delegate`, `Resident Commissioner`. `partyLetter(abbreviation): string` and `partyName`. `seat(stateCode, district | null, chamber): string`: `Texas, 19th district`, `Pennsylvania`, `Wyoming, at large` (a House member of a state with one seat has district 0 or null: check what the stored terms hold before deciding, and say which in the report).
+  - `stageLabel(stage: BillStage): string`, one short plain phrase for each value of `billStages`.
+  - `stageSteps(type: BillType, stage: BillStage | null): { label: string; state: "done" | "current" | "todo" | "ended" }[]`: the steps a measure of that type goes through (a simple resolution has no second chamber and no president; a concurrent resolution has no president; a constitutional amendment goes to the states), with the current one marked. A null stage returns an empty list, so the page shows no tracker. A stage that ends the path early (`failed-house`, `died`, `vetoed`) marks the step it stopped at as `ended`.
+  - `whatHappened(bill: { type, number, stage, introducedDate, latestActionDate, laws }): string | null`: one sentence from a fixed template per stage, such as `H.R. 1 became law on July 4, 2025.` or `H.Res. 214 was agreed to by the House on March 11, 2025.` Null when the stage is null. Templates use only the fields named.
+
+- [ ] **Step 1:** Write the tests: every value of `billTypes` and `billStages` has a label (iterate the arrays, so a new value fails the test until it has one); the examples above; `formatDate("2025-07-04")` is `July 4, 2025` whatever `TZ` the test runs under; `stageSteps` for each type and each stage, including null and the early endings; `whatHappened` for each stage; `congressGovUrl` equals the `legislationUrl` in three recorded bill fixtures of different types.
+- [ ] **Step 2:** Run them. Expected: FAIL.
+- [ ] **Step 3:** Implement. **Step 4:** Run. Expected: PASS.
+- [ ] **Step 5:** `npm run check`, commit as `feat: add labels, dates, and stage steps for pages`.
+
+The stage labels and the `whatHappened` templates are text a reader sees. The report lists every one, so Ryan can read them in one place.
+
+### Task 4: Queries
+
+**Files:**
+- Create: `src/queries/bills.ts`, `src/queries/members.ts`, `src/queries/home.ts`, and a `*.db.test.ts` beside each
+
+**Interfaces:**
+- Produces, each taking `db: Db` first and returning plain objects (no Drizzle types leak out):
+  - `getBill(db, { congress, type, number }): Promise<BillPage | null>`: the bill, its sponsor (name, party letter, state, chamber, or null), actions newest first, cosponsors in the order stored with name, party, state, and withdrawn date, the newest summary, and `pending: boolean` from `needsDetail`.
+  - `listBills(db, { congress, stage?, type?, page }): Promise<{ items: BillRow[]; total: number; page: number; pages: number }>`: 50 a page, newest latest action first, then by type and number so the order is total. `stage` accepts a stage or `"none"`.
+  - `stageCounts(db, congress): Promise<{ stage: BillStage | null; count: number }[]>`.
+  - `listMembers(db, { congress, chamber?, state? }): Promise<MemberRow[]>`: name, title, party, seat, `currentMember`, ordered by last name then first name.
+  - `getMember(db, bioguideId): Promise<MemberPage | null>`: the member, terms in covered Congresses, party history, and counts of bills sponsored and cosponsored. `listSponsored(db, bioguideId, page)`.
+  - `recentActivity(db, { limit }): Promise<ActivityRow[]>`: bills by latest action date, newest first, with the action text as stored.
+- A member's party is the last entry of `memberParties`; the seat is from the last term in the newest covered Congress.
+
+- [ ] **Step 1:** Write the database tests with hand-built rows: each function's happy path; `getBill` for a listed-only bill, a reserved number, and a bill whose sponsor has no party record; `listBills` paging (page beyond the end returns no items and the right `pages`), each filter, and a stable order when dates tie; `listMembers` for a member with no terms; `getMember` for an unknown ID (null).
+- [ ] **Step 2:** Run. Expected: FAIL. **Step 3:** Implement, with one query per function where a join does it, and no query inside a loop. **Step 4:** Run. Expected: PASS.
+- [ ] **Step 5:** Run `explain analyze` on `listBills` and `recentActivity` against the local database (about 21,000 bills) and add an index in a migration if either scans the table for a page of 50. Record the plans before and after in the report.
+- [ ] **Step 6:** `npm run check`, commit as `feat: add queries for bill and member pages`.
+
+### Task 5: The bill page
+
+**Files:**
+- Create: `src/pages/bills/[congress]/[type]/[number].astro`, `src/components/StageTracker.astro`, `src/components/PartySplit.astro`, `src/lib/sanitize-summary.ts`, `src/lib/sanitize-summary.test.ts`, `e2e/bill.spec.ts`
+- Modify: `e2e/seed.ts`
+
+**Interfaces:**
+- Consumes: `getBill`, `stageSteps`, `whatHappened`, the labels, `Sources`, `PendingNote`.
+- Produces: `sanitizeSummary(html: string): string`, which keeps only `p`, `ul`, `ol`, `li`, `b`, `strong`, `i`, `em`, and `br`, with no attributes, drops every other tag while keeping its text, and drops `script` and `style` with their contents. Use a maintained sanitizer library, pinned, configured to that allowlist; do not write a parser. `<PartySplit counts={{ party: string; count: number }[]} />`, a horizontal bar with a labelled count for each party, used for cosponsors here and for votes in plan 3.
+
+The page, top to bottom: the bill's label, Congress, and stage label; the official title, labelled as such; the stage tracker; **What happened** (the `whatHappened` sentence, then the latest action with its date, labelled "Latest action, as recorded by Congress.gov"); **What it does** (the newest CRS summary, sanitized, labelled "Summary by the Congressional Research Service" with its date; left out when there is none); the sponsor, linked to the member page; **Cosponsors** (the count, the party split, and the list in a `details` element, with withdrawn cosponsors marked and counted apart); **History** (every action, newest first, each with its date and its text as recorded); **Sources**. A pending bill shows `PendingNote` under the heading.
+
+- [ ] **Step 1:** Write `sanitize-summary.test.ts`: a recorded summary's paragraphs and lists survive; `<script>`, `onclick`, `<a href="javascript:...">`, `<img onerror>`, `<iframe>`, and `<style>` come out inert or gone; text inside a dropped tag other than `script` and `style` is kept; malformed markup does not throw.
+- [ ] **Step 2:** Write `e2e/bill.spec.ts` against the seed: H.R. 1 shows its label, title, stage, tracker with the right step current, sponsor link, a history whose first entry is the newest action, and a Congress.gov link; a listed-only bill shows the pending note, no tracker, no history heading, and a Congress.gov link; a reserved number renders with no history heading; a bill with a null stage shows no stage label and no tracker, and does show its latest action; `/bills/119/xx/1`, `/bills/119/hr/0`, `/bills/119/hr/abc`, and a bill that does not exist answer 404; the page has no accessibility violations that Playwright's own checks can assert (one `h1`, headings in order, every link has text); the summary's markup is the sanitized form.
+- [ ] **Step 3:** Run both. Expected: FAIL. **Step 4:** Implement. **Step 5:** Run. Expected: PASS, in both themes.
+- [ ] **Step 6:** `npm run check`, `npm run e2e`, commit as `feat: add the bill page`.
+
+### Task 6: The bills list
+
+**Files:**
+- Create: `src/pages/bills/index.astro`, `src/components/StageChart.astro`, `src/components/Pagination.astro`, `e2e/bills.spec.ts`
+
+- Consumes: `listBills`, `stageCounts`, the labels.
+- The page: a heading with the Congress; a chart of how many bills are at each stage (`StageChart`, horizontal bars with the count written on each, in the path's order, "No stage determined" last), each bar a link that filters the list; filters for stage and type as plain links or a `GET` form that works without scripts; 50 rows a page, each with the label, the title, the stage label, and the latest action date; pagination with the page count.
+
+- [ ] **Step 1:** Write `e2e/bills.spec.ts`: the list shows the seeded bills newest action first; a stage filter narrows it and the chart's counts add up to the total; `?page=2` works and `?page=9999` gives an empty list with a message, not an error; `?stage=nonsense` and `?type=nonsense` fall back to no filter; each row links to its bill page.
+- [ ] **Step 2:** Run. Expected: FAIL. **Step 3:** Implement. **Step 4:** Run. Expected: PASS.
+- [ ] **Step 5:** `npm run check`, `npm run e2e`, commit as `feat: add the bills list`.
+
+### Task 7: Members list and member page
+
+**Files:**
+- Create: `src/pages/members/index.astro`, `src/pages/members/[bioguideId].astro`, `e2e/members.spec.ts`
+- Modify: `e2e/seed.ts`
+
+- Consumes: `listMembers`, `getMember`, `listSponsored`, the labels, `PartySplit`.
+- The list: a party split for each chamber (current members only, said so in the caption), filters for chamber and state, and the members by name with title, party, and seat. Former members of the Congress are listed and marked "No longer serving".
+- The member page: name, title, party, and seat; whether they serve now; terms in the covered Congresses; party history when there is more than one entry; the bills they sponsored, paged, each with its stage label; the count they cosponsored; **Sources** (the Biographical Directory link). Votes and missed votes are plan 3: the page says nothing about them.
+
+- [ ] **Step 1:** Write `e2e/members.spec.ts`: the list shows seeded members by name; the chamber filter works; a member page shows title, party, seat, and sponsored bills linking to bill pages; a member with no party record or no term renders with what is known and no "undefined" or "null" anywhere in the page text; an unknown ID and a malformed one answer 404.
+- [ ] **Step 2:** Run. Expected: FAIL. **Step 3:** Implement. **Step 4:** Run. Expected: PASS.
+- [ ] **Step 5:** `npm run check`, `npm run e2e`, commit as `feat: add the members list and member page`.
+
+### Task 8: Home and methodology
+
+**Files:**
+- Modify: `src/pages/index.astro`, `e2e/home.spec.ts`
+- Create: `src/pages/methodology.astro`, `e2e/methodology.spec.ts`
+
+- Home: one line saying what the site is; the figures (bills introduced in this Congress, became law, passed one chamber, each linking to the filtered list); the latest actions, newest first, 30 of them, each with the bill's label, title, date, and the action as recorded, linking to the bill page; "Data last updated" from `members` and `bills`.
+- Methodology: where each thing on these pages comes from (Congress.gov's API, the Biographical Directory), how often it is fetched, how a stage is worked out and that it is left blank when the record does not settle it, what "cosponsor" counts and that withdrawn ones are shown apart, and what the site does not have yet. Every number on the site that is computed has its definition here.
+
+- [ ] **Step 1:** Extend the tests: the home page lists seeded actions newest first with links, and its figures match the seed; the methodology page has a section for stages and for cosponsors and links to its sources; the nav links to it.
+- [ ] **Step 2:** Run. Expected: FAIL. **Step 3:** Implement. **Step 4:** Run. Expected: PASS.
+- [ ] **Step 5:** `npm run check`, `npm run e2e`, commit as `feat: add the home feed and the methodology page`.
+
+The methodology page is prose about how the site works. It is not under `content/`, but Ryan reads it before launch: the pull request says so.
+
+### Task 9: Check production
+
+**Lead.** Not delegated.
+
+- [ ] **Step 1:** After the merge deploys, load the home page, the bills list, H.R. 1, a listed-only bill if any remain, the members list, and one member, in both themes, with a browser. Record response times.
+- [ ] **Step 2:** Compare three bill pages and three member pages with Congress.gov by eye and record the result in `docs/wiki/log.md`.
+- [ ] **Step 3:** Hand over to Ryan for the visual check, with the list of labels and templates from Task 3 and the methodology text.
+
+## What this plan leaves for later plans
+
+- Vote pages, the party breakdown of a vote, how each member voted, and missed votes: plan 3. `PartySplit` is built here so that plan can use it.
+- Explainers, the middle layer, and the younger-reader version: plan 4.
+- Search, committee pages, amendments: not in project 1.
+- An alert on failed runs or a growing `failed` count, and a `www` redirect: plan 5 (launch).
