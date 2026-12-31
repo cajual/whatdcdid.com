@@ -119,3 +119,7 @@ Changed on the architecture page what happens to records behind the fifth tempor
 ## [2026-12-30] update | Unchanged bills count as good
 
 Corrected on the architecture page which details the new failures of a run are compared with: for `bills`, unchanged bills now count along with the stored ones.
+
+## [2026-12-30] change | The ingest log carries each run's summary
+
+Each line the ingest command prints now ends with the run's summary as JSON, for example `bills succeeded {"listed":340,...,"pending":18149}`. Production's database has no public address, so the service log is the only place to read `pending` and the request counts without a shell on the service.
