@@ -7,8 +7,8 @@ import type {
 } from "../src/congress/schemas";
 
 // What the seed loads that is not in the recorded responses, written by hand with real names
-// and IDs, except for three made-up resolutions, H.Res. 9001 to 9003, and a made-up member who
-// sponsors the last two. `seed.ts` puts it in the database together with the recorded responses.
+// and IDs, except for four made-up resolutions, H.Res. 9001 to 9004, and a made-up member who
+// sponsors the last three. `seed.ts` puts it in the database together with the recorded responses.
 
 /** The time on the server's clock during the browser tests, inside the 119th Congress. */
 export const e2eNow = "2026-12-15T12:00:00Z";
@@ -376,4 +376,33 @@ export const hres9003Actions: BillActionItem[] = [
 export const hres9003ListedAction = {
   latestActionDate: "2025-04-02",
   latestActionText: "On agreeing to the resolution Agreed to by voice vote.",
+};
+
+/**
+ * A fourth resolution that does not exist. Its number was reserved when it was loaded in
+ * full, and the bill list has since given it its first action.
+ */
+export const hres9004Detail: BillDetail = {
+  congress: 119,
+  type: "hres",
+  number: 9004,
+  title: "Reserved in the test data.",
+  originChamber: "house",
+  introducedDate: "2025-01-03",
+  latestActionDate: null,
+  latestActionText: null,
+  updateDate: "2025-01-03T00:00:00Z",
+  sponsorBioguideId: "X009002",
+  policyArea: null,
+  laws: [],
+  sourceUrl:
+    "https://www.congress.gov/bill/119th-congress/house-resolution/9004",
+  actionCount: 0,
+  cosponsorCount: 0,
+  summaryCount: 0,
+};
+
+export const hres9004ListedAction = {
+  latestActionDate: "2025-04-03",
+  latestActionText: "A first action that exists only in the test data.",
 };

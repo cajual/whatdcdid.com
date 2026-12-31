@@ -247,6 +247,26 @@ test("a loaded bill with an update waiting does not present its stage as current
   await expect(entries).toContainText("March 13, 2025");
 });
 
+test("a reserved number used since its last load is not called introduced", async ({
+  page,
+}) => {
+  await page.goto("/bills/119/hres/9004");
+  const main = page.getByRole("main");
+  await expect(page.locator(".status")).toHaveText(
+    "119th Congress No actions recorded as of the last full load",
+  );
+  await expect(
+    main.getByText(/^\s*An update to this bill from Congress\.gov is waiting/),
+  ).toContainText("is from the last full load of the bill");
+  await expect(tracker(page)).toHaveCount(0);
+  await expect(section(page, "What happened").locator("p")).toHaveText([
+    "Latest action, as recorded by Congress.gov",
+    /April 3, 2025\s*A first action that exists only in the test data\./,
+  ]);
+  await expect(section(page, "History")).toHaveCount(0);
+  await expect(main).not.toContainText(/introduced/i);
+});
+
 test("a bill without an update waiting carries no such qualification", async ({
   page,
 }) => {
@@ -309,6 +329,7 @@ const seededPaths = [
   "hres/9001",
   "hres/9002",
   "hres/9003",
+  "hres/9004",
 ];
 
 for (const theme of ["light", "dark"] as const) {

@@ -9,6 +9,7 @@ import {
 import {
   type DisplayStage,
   displayStage,
+  stageAtLastLoad,
   stageLabel,
   stageSteps,
   whatHappened,
@@ -437,5 +438,29 @@ describe("whatHappened", () => {
     for (const type of billTypes) {
       expect(whatHappened({ type, number: 5 }, stage)).toBeNull();
     }
+  });
+});
+
+describe("stageAtLastLoad", () => {
+  const reserved = {
+    displayStage: "introduced",
+    pending: true,
+    actions: [],
+  } as const;
+
+  test("a reserved number that was used after its last load had no actions then", () => {
+    expect(stageAtLastLoad(reserved)).toBe("no-actions");
+  });
+
+  test.each([
+    ["with a stored action", { ...reserved, actions: [{}] }, "introduced"],
+    ["with no update waiting", { ...reserved, pending: false }, "introduced"],
+    [
+      "that was never loaded",
+      { ...reserved, displayStage: "not-loaded" },
+      "not-loaded",
+    ],
+  ] as const)("a bill %s keeps its stage", (_name, bill, expected) => {
+    expect(stageAtLastLoad(bill)).toBe(expected);
   });
 });

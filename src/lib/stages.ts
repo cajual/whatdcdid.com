@@ -21,6 +21,23 @@ export function displayStage(bill: {
   return bill.stage ?? "none";
 }
 
+/**
+ * The stage for a bill's own page. A reserved number that has been used since its last full
+ * load has a latest action from the bill list but no stored actions. Its stored stage then
+ * says that it was introduced, although nothing was when it was loaded.
+ */
+export function stageAtLastLoad(bill: {
+  displayStage: DisplayStage;
+  pending: boolean;
+  actions: readonly unknown[];
+}): DisplayStage {
+  const { displayStage, pending, actions } = bill;
+  const loaded = displayStage !== "not-loaded";
+  return loaded && pending && actions.length === 0
+    ? "no-actions"
+    : displayStage;
+}
+
 const stageLabels: Record<DisplayStage, string> = {
   introduced: "Introduced",
   "in-committee": "In committee",

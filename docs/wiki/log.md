@@ -207,3 +207,7 @@ The bill page now shows members' names as plain text until the members' pages ex
 ## [2026-12-31] fix | A stage that may be behind the latest action
 
 The bill page now says which parts are from the last full load when an update is waiting, because the bill list replaces the latest action before the stage is worked out again. The page on the bill page explains the wording and why it has no date. A summary or an action whose text is blank is now treated as having none.
+
+## [2026-12-31] fix | A reserved number that has just been used
+
+The bill page no longer calls such a bill introduced before its detail loads. The page on the bill page says why the list and the chart still count it as introduced.

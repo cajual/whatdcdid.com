@@ -39,6 +39,8 @@ import {
   hres9003Actions,
   hres9003Detail,
   hres9003ListedAction,
+  hres9004Detail,
+  hres9004ListedAction,
   recorded,
   type SeedMember,
   seedMembers,
@@ -100,6 +102,8 @@ const fetchedBills: FetchedBill[] = [
     actions: hres9003Actions,
     listedSince: hres9003ListedAction,
   },
+  // A reserved number when it was loaded, and used since.
+  { detail: hres9004Detail, listedSince: hres9004ListedAction },
   // Its actions settle no stage, and its sponsor has no party record.
   {
     detail: hres9002Detail,
