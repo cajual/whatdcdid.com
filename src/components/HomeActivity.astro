@@ -36,7 +36,7 @@ type Props = {
   window: DayWindow;
   cards: HomeCard[];
   loading: MilestoneLoading;
-  /** The chambers whose votes may be behind. The footer says since when. */
+  /** The chambers whose votes are not all loaded. The footer says since when. */
   behind: VotesBehind[];
 };
 
@@ -48,7 +48,9 @@ const edge =
   spanSentence(counted) ?? congressEdgeSentence(congress, now, window);
 const lists = cardLists(card, window);
 const loadingNotes = isVoteCard(show)
-  ? behind.map(({ chamber }) => votesBehindSentence({ chamber, since: null }))
+  ? behind.map((half) =>
+      votesBehindSentence("since" in half ? { ...half, since: null } : half),
+    )
   : milestoneSentences(loading);
 ---
 

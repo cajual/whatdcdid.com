@@ -42,19 +42,21 @@ function oldestOf(
 }
 
 /**
- * A chamber whose half of the last successful run of `votes` did not get every vote. `since` is
- * when a run last did, or null if no stored run is known to have.
+ * A chamber whose half of the last successful run of `votes` did not get every vote. If the half
+ * stopped, any number may be missing, and `since` is when a run last got them all, or null if no
+ * stored run is known to have. If it did not stop, it left out `pending` votes that it could not
+ * load and `rejected` entries of the list that it could not read.
  */
-export interface VotesBehind {
-  chamber: Chamber;
-  since: Date | null;
-}
+export type VotesBehind = { chamber: Chamber } & (
+  | { since: Date | null }
+  | { pending: number; rejected: number }
+);
 
 export interface VotesFreshness {
   updated: Date | null;
   /** Who published the data, for the footer. */
   sources: string[];
-  /** Of the chambers whose votes the page shows or would show. Empty when none is behind. */
+  /** A half that stopped if the page could show its votes, another only if it shows some. */
   behind: VotesBehind[];
 }
 
@@ -77,25 +79,17 @@ const halfFields = {
   },
 } as const;
 
-const summaryText = (field: string) =>
-  sql`${ingestRuns.summary} ->> ${field}::text`;
-
-/** Whether the last successful run left votes of this half out, for any reason. */
-function isBehind(db: Db, chamber: Chamber) {
-  const { stop, pending, rejected } = halfFields[chamber];
-  const behind = db
-    .select({
-      // A field that the run does not have says nothing.
-      behind:
-        sql`coalesce((${summaryText(stop)}) is not null or (${summaryText(pending)})::int > 0 or (${summaryText(rejected)})::int > 0, false)`.as(
-          "behind",
-        ),
-    })
+/** The summary of the last successful run. */
+function latestSummary(db: Db) {
+  const latest = db
+    .select({ summary: ingestRuns.summary })
     .from(ingestRuns)
     .where(succeededVotes)
     .orderBy(desc(ingestRuns.finishedAt))
     .limit(1);
-  return sql<boolean | null>`${behind}`;
+  return sql<Record<string, unknown> | null>`${latest}`.mapWith(
+    ingestRuns.summary,
+  );
 }
 
 /** When a run last got every vote of this half. */
@@ -123,8 +117,9 @@ function completeAt(db: Db, chamber: Chamber) {
 /**
  * How fresh a page is that can show votes of these chambers, with `bills` also something of a
  * bill, and with `members` of a member's record. `found` are the chambers of the votes on it, if
- * the page has a part on votes only when there are some. They decide which source it names, but
- * not which chamber may be behind, because votes may be missing just then.
+ * the page has a part on votes only when there are some. They decide which source it names and
+ * whose age counts, but not which half is said to have stopped, because the votes that are
+ * missing may be the reason why there are none.
  *
  * A run succeeds even if one of its halves left votes for a later run, so its time alone would
  * claim too much. It is one query, because a page about a bill or a member has a
@@ -156,9 +151,8 @@ export async function votesFreshness(
     .select({
       source: ingestRuns.source,
       finishedAt: max(ingestRuns.finishedAt),
-      houseBehind: isBehind(db, "house"),
+      summary: latestSummary(db),
       houseSince: completeAt(db, "house"),
-      senateBehind: isBehind(db, "senate"),
       senateSince: completeAt(db, "senate"),
     })
     .from(ingestRuns)
@@ -170,22 +164,26 @@ export async function votesFreshness(
     )
     .groupBy(ingestRuns.source);
 
-  const behind: VotesBehind[] = [];
-  const run = latest.find(({ source }) => source === "votes");
-  if (run?.houseBehind && chambers.includes("house")) {
-    behind.push({ chamber: "house", since: run.houseSince });
-  }
-  if (run?.senateBehind && chambers.includes("senate")) {
-    behind.push({ chamber: "senate", since: run.senateSince });
-  }
-  // Without votes on the page or any that may be missing, their age says nothing about it.
-  const showsVotes = found.length > 0 || behind.length > 0;
+  // Without votes on the page, their age says nothing about it.
   let updated = oldestOf(latest, [
-    ...(showsVotes ? ["votes"] : []),
+    ...(found.length > 0 ? ["votes"] : []),
     ...otherIds,
   ]);
-  for (const { since } of behind) {
-    if (since && updated && since < updated) updated = since;
+  const behind: VotesBehind[] = [];
+  const run = latest.find(({ source }) => source === "votes");
+  for (const chamber of chambers) {
+    const fields = halfFields[chamber];
+    const isShown = found.includes(chamber);
+    const pending = Number(run?.summary?.[fields.pending] ?? 0);
+    const rejected = Number(run?.summary?.[fields.rejected] ?? 0);
+    if (run?.summary?.[fields.stop] != null) {
+      const since = chamber === "house" ? run.houseSince : run.senateSince;
+      behind.push({ chamber, since });
+      if (isShown && since && updated && since < updated) updated = since;
+    } else if (isShown && (pending > 0 || rejected > 0)) {
+      // One vote can fail in every run, so this says nothing about how old the others are.
+      behind.push({ chamber, pending, rejected });
+    }
   }
   return { updated, sources, behind };
 }

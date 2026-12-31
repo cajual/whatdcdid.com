@@ -49,6 +49,6 @@ An ID that does not match `memberIdPattern` gets a 404 before the database is re
 - There is no share, ranking, or comparison, because the record does not say why a vote was missed.
 - A row shows the member's cast in place of the vote's result, in words such as "Voted no", so that it cannot be read as the result. The line on what the vote was about stays, because without it most rows of a senator would read alike.
 
-The foot names Senate.gov only if one of the counted votes was in the Senate. Whether it says that a chamber's votes may be behind goes by the chambers of the member's terms in that Congress, not by the votes found, so a senator without a stored vote gets the sentence too. A chamber in which they have a vote but no stored term counts as well, and without any term both do.
+The foot names Senate.gov only if one of the counted votes was in the Senate. If the last run stopped for a chamber, whether the foot says so goes by the chambers of the member's terms in that Congress, not by the votes found, so a senator without a stored vote gets the sentence too. A chamber in which they have a vote but no stored term counts as well, and without any term both do. If only some votes could not be loaded, the foot says how many, and only if the page shows votes of that chamber.
 
 **The source link** is `members.source_url`. We do not link to a member's page on Congress.gov, because no response we have recorded gives its address; see the [open questions](queries.md#open-questions).

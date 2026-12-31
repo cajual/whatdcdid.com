@@ -5,6 +5,7 @@ import type { VoteFilters, VoteRow } from "../queries/votes";
 import {
   billLabel,
   chamberNames,
+  formatCount,
   formatDate,
   formatDateRange,
   formatTime,
@@ -382,11 +383,17 @@ export function limitsOf(
 }
 
 /** For a page with this chamber's votes when the last run did not get them all. */
-export function votesBehindSentence({ chamber, since }: VotesBehind): string {
-  const votes = `${chamberNames[chamber]} votes`;
-  return since
-    ? `${votes} were last loaded in full on ${formatTime(since)}.`
-    : `${votes} may be behind.`;
+export function votesBehindSentence(half: VotesBehind): string {
+  const name = chamberNames[half.chamber];
+  if ("since" in half) {
+    return half.since
+      ? `${name} votes were last loaded in full on ${formatTime(half.since)}.`
+      : `${name} votes may be behind.`;
+  }
+  const { pending, rejected } = half;
+  return pending > 0
+    ? `${formatCount(pending)} ${name} ${pending === 1 ? "vote" : "votes"} could not be loaded.`
+    : `${formatCount(rejected)} ${rejected === 1 ? "entry" : "entries"} in the ${name}'s list of votes could not be read.`;
 }
 
 const publisherSites: Record<string, string> = {

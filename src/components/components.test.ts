@@ -1092,7 +1092,7 @@ describe("the cards on votes", () => {
       const senate = { chamber: "senate", since: inThe119th };
       const notes = async (changes: Record<string, unknown>) =>
         textOf(await renderActivity({ show, ...changes })).match(
-          /\w+ votes may be behind\./g,
+          /\w+ votes may be behind\.|1 \w+ vote could not be loaded\./g,
         );
       expect(await notes({ behind: [house, senate] })).toEqual([
         "House votes may be behind.",
@@ -1103,6 +1103,11 @@ describe("the cards on votes", () => {
       ]);
       expect(await notes({ behind: [senate] })).toEqual([
         "Senate votes may be behind.",
+      ]);
+      const incomplete = { chamber: "senate", pending: 1, rejected: 0 };
+      expect(await notes({ behind: [house, incomplete] })).toEqual([
+        "House votes may be behind.",
+        "1 Senate vote could not be loaded.",
       ]);
       expect(await notes({})).toBeNull();
       expect(await notes({ show: "law", behind: [house, senate] })).toBeNull();
@@ -1988,6 +1993,10 @@ test.each([
     " Senate votes were last loaded in full on December 15, 2026 at 12:00 PM UTC.",
   ],
   [[{ chamber: "house", since: null }], " House votes may be behind."],
+  [
+    [{ chamber: "senate", pending: 2, rejected: 0 }],
+    " 2 Senate votes could not be loaded.",
+  ],
   [
     [
       { chamber: "house", since: inThe119th },

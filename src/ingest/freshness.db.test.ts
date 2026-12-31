@@ -118,24 +118,34 @@ describe("the freshness of votes", () => {
   );
 
   test.each([
-    ["house", "pending"],
-    ["house", "listRejected"],
-    ["senate", "senatePending"],
-    ["senate", "senateListRejected"],
+    ["house", "pending", { pending: 12, rejected: 0 }],
+    ["house", "listRejected", { pending: 0, rejected: 12 }],
+    ["senate", "senatePending", { pending: 12, rejected: 0 }],
+    ["senate", "senateListRejected", { pending: 0, rejected: 12 }],
   ])(
-    "the %s is behind while %s is above zero, although nothing stopped the run",
-    async (chamber, field) => {
+    "the %s has left some votes out while %s is above zero, which does not change the time",
+    async (chamber, field, counts) => {
+      const at = (hour: string) => new Date(`2027-01-04T${hour}:00:00Z`);
       await votesRun("2027-01-04T08:00:00Z", complete);
-      // Such a run is not one that had everything either.
-      await votesRun("2027-01-04T09:00:00Z", { ...complete, [field]: 1 });
       await votesRun("2027-01-04T10:00:00Z", { ...complete, [field]: 12 });
-      const since = new Date("2027-01-04T08:00:00Z");
       expect(await votesFreshness(db, both)).toMatchObject({
-        updated: since,
-        behind: [{ chamber, since }],
+        updated: at("10"),
+        behind: [{ chamber, ...counts }],
       });
-      await votesRun("2027-01-04T11:00:00Z", complete);
-      expect((await votesFreshness(db, both)).behind).toEqual([]);
+      // A page without votes of the chamber says nothing about it.
+      expect(
+        await votesFreshness(db, { ...both, bills: true, found: [] }),
+      ).toMatchObject({ behind: [] });
+      // A later stop counts from the last run that left nothing out.
+      await votesRun("2027-01-04T11:00:00Z", {
+        ...complete,
+        [field]: 12,
+        [chamber === "house" ? "stoppedBy" : "senateStoppedBy"]: "deadline",
+      });
+      expect(await votesFreshness(db, both)).toMatchObject({
+        updated: at("08"),
+        behind: [{ chamber, since: at("08") }],
+      });
     },
   );
 

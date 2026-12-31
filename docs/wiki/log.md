@@ -429,3 +429,7 @@ The bill page, the members pages, and Architecture say that a chamber whose vote
 ## [2026-12-31] fix | Votes of two sessions on one day, and pending votes
 
 Queries for pages says that the newer session comes before the higher number on one day. Roll-call votes says exactly what makes a chamber's votes count as behind: a stop, a pending vote, or an entry of the list that could not be read. Before, a run that nothing stopped counted as complete although a vote had failed in it. The sentence in the foot now says "last loaded in full" and not "without a stop", because a run without a stop can leave votes out. Architecture and the methodology page say the same.
+
+## [2026-12-31] fix | One failing vote no longer marks a whole chamber as behind
+
+Architecture and Roll-call votes now tell two cases apart. If a chamber's half of the last run stopped, the pages say that its votes may be behind, as before. If it only could not load some votes, only pages that show votes of that chamber say so, with the number, and their time does not change. The time of a page without votes no longer depends on them. The bill page, the members pages, the home page, and the methodology page say the same.

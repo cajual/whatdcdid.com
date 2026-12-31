@@ -38,7 +38,7 @@ Both cards come from one query, `voteDays`, which reads the four totals on the r
 
 Without a vote to count, `voting` has no share (null), and the card says "No votes". A 0% would say that nobody voted. A day without such a vote reads "no votes" in the table for the same reason, also when an attendance call was held on it.
 
-The notes about loading do not show for these two, because they are about bills. If the House's or the Senate's half of the last run did not get every vote, a note says that the votes of that chamber may be behind.
+The notes about loading do not show for these two, because they are about bills. If the House's or the Senate's half of the last run stopped, a note says that the votes of that chamber may be behind. If it only could not load some votes, the note says how many.
 
 **The number in the heading** is in the ink, and only "became law" has it in green. The mockup has every one in green, but green means a law on this page, so "2 bills failed a vote" was in the colour of a law.
 

@@ -100,7 +100,12 @@ A run that starts in that same moment does not see the other run's success yet, 
 
 `lastUpdated` in `src/ingest/freshness.ts` takes the sources a page draws on, finds when the latest successful run of each one finished, and returns the oldest of those times. Failed and skipped runs do not count, so a failed run never makes old data look fresh. If any of the sources has never succeeded, the result is `null`.
 
-A page with votes calls `votesFreshness` instead, and so do the pages of a bill and a member, with or without a vote. A run of `votes` succeeds even if its House half or its Senate half did not get every vote, so the time of the run alone would claim too much. A half may be behind when, in the latest successful run, it stopped for any reason, left a vote pending, or could not read an entry of the list. [Roll-call votes](integration-votes.md#known-limits) names the fields. A page that can show votes of that chamber uses the time of the last run that is recorded as having none of these for that half, and the foot says so. If no stored run is, the foot says that the chamber's votes may be behind. With both halves behind, the foot has a sentence for each and the page uses the older time. Which votes the page found does not matter for this, because a missing vote may be the reason why it found none: a bill's page goes by both chambers, and a member's by those of their terms in the Congress shown. The votes found decide only whether Senate.gov is named, and whether the time covers `votes` when no chamber is behind.
+A page with votes calls `votesFreshness` instead, and so do the pages of a bill and a member, with or without a vote. A run of `votes` succeeds even if its House half or its Senate half did not get every vote, so the time of the run alone would claim too much. There are two levels, both read from the latest successful run. [Roll-call votes](integration-votes.md#known-limits) names the fields.
+
+- **A half stopped**, for any reason, so many votes may be missing. The foot says when a run last got every vote of that half: one without a stop, a pending vote, or an unreadable entry of the list. If no stored run did, it says that the chamber's votes may be behind. This is said on every page that shows votes of the chamber or could, because a missing vote may be the reason why the page has none: a bill's page goes by both chambers, and a member's by those of their terms in the Congress shown. The page's time is moved back to that run only if the page shows votes of that chamber. With both halves stopped, it is the older of the two.
+- **A half is incomplete**: nothing stopped it, but it could not load some votes or read some entries of the list. Only a page that shows votes of the chamber says so, with the number, and its time stays as it is. We first treated this like a stop. One vote that failed in every run would then have marked its whole chamber as behind on nearly every page.
+
+The votes on a page also decide whether Senate.gov is named and whether the time covers `votes`. The list of votes, the page of a vote, and the home page always count as showing votes, the list by the chambers its filters allow.
 
 A page names exactly the sources whose data it shows. One source too many makes current data look old, or not loaded at all, whenever that source fails. One too few hides that part of the page is old.
 
@@ -109,8 +114,8 @@ A page names exactly the sources whose data it shows. One source too many makes 
 | Home | `bills`, `members` for the seats, and `votes` for two of the cards |
 | Bills list | `bills` |
 | Members list | `members` |
-| Bill | `bills`, `members` for the sponsor and the cosponsors, and `votes` if the bill has any or a chamber may be behind |
-| Member | `members`, `bills` for the bills sponsored and cosponsored, and `votes` if the member has any or a chamber of theirs may be behind |
+| Bill | `bills`, `members` for the sponsor and the cosponsors, and `votes` if the bill has any |
+| Member | `members`, `bills` for the bills sponsored and cosponsored, and `votes` if the member has any |
 | Search | `bills` for a named bill, which is shown alone. Otherwise `members` and `bills`, even when only one group has results, because what the page shows, including the absence of the other group, depends on both |
 | Methodology, President, Courts, Agencies, 404, search without a query | none, because they show no data |
 

@@ -488,18 +488,58 @@ test("a bill's page says which chambers may be behind, whichever votes it has, i
   expect(changes()).toBe(6);
 });
 
-test("the time of a bill's page counts the votes only if it has any or some may be missing", async () => {
-  const key = { congress: 119, type: "hr", number: 2 } as const;
-  const earlier = new Date("2026-11-20T00:00:00Z");
-  await db.execute(
-    sql`update ingest_runs set finished_at = ${earlier.toISOString()}::timestamptz where source = 'votes'`,
-  );
-  expect(await billPage(db, key)).toMatchObject({
-    updated: before,
-    behind: [],
+test("the time of a page goes by the votes of the chambers it shows, and by no other", async () => {
+  await addMembers();
+  await addVote(1, "yea");
+  const page = (number: number) =>
+    billPage(db, { congress: 119, type: "hr", number });
+  const summarize = (summary: object) =>
+    db.execute(
+      sql`update ingest_runs set summary = ${JSON.stringify(summary)}::text::jsonb where source = 'votes' and finished_at = ${before.toISOString()}::timestamptz`,
+    );
+  // The last run in which nothing was left out.
+  const since = new Date("2026-11-20T00:00:00Z");
+  const complete = {
+    stoppedBy: null,
+    pending: 0,
+    listRejected: 0,
+    senateStoppedBy: null,
+    senatePending: 0,
+    senateListRejected: 0,
+  };
+  await db.insert(ingestRuns).values({
+    source: "votes",
+    status: "succeeded",
+    startedAt: since,
+    finishedAt: since,
+    summary: complete,
   });
+
+  // H.R. 1 has a vote of the House, and H.R. 2 has none.
+  await summarize({ ...complete, stoppedBy: "deadline" });
+  const house = { chamber: "house", since };
+  expect(await page(1)).toMatchObject({ updated: since, behind: [house] });
+  expect(await page(2)).toMatchObject({ updated: before, behind: [house] });
+
+  await summarize({ ...complete, senateStoppedBy: "cap" });
+  const senate = { chamber: "senate", since };
+  expect(await page(1)).toMatchObject({ updated: before, behind: [senate] });
+
+  await summarize({ ...complete, pending: 1, senatePending: 1 });
+  expect(await page(1)).toMatchObject({
+    updated: before,
+    behind: [{ chamber: "house", pending: 1, rejected: 0 }],
+  });
+  expect(await page(2)).toMatchObject({ updated: before, behind: [] });
+});
+
+test("the time of a bill's page without votes does not depend on the votes at all", async () => {
+  const key = { congress: 119, type: "hr", number: 2 } as const;
   await stopBoth();
-  expect((await billPage(db, key))?.updated).toEqual(earlier);
+  await db.execute(
+    sql`update ingest_runs set finished_at = '2026-11-20T00:00:00Z' where source = 'votes'`,
+  );
+  expect((await billPage(db, key))?.updated).toEqual(before);
   await db.execute(sql`delete from ingest_runs where source = 'votes'`);
   expect(await billPage(db, key)).toMatchObject({
     updated: before,
@@ -530,4 +570,14 @@ test("a member's page says it of the chambers of their terms in the Congress sho
   expect(await behind("S1")).toEqual([0, ["Congress.gov"], [senate]]);
   expect(await behind("B1")).toEqual([1, ["Congress.gov"], [house, senate]]);
   expect(await behind("N1")).toEqual([0, ["Congress.gov"], [house, senate]]);
+  // One vote that could not be loaded is said only beside votes of its chamber.
+  await db.execute(
+    sql`update ingest_runs set summary = '{"stoppedBy": null, "pending": 1, "senatePending": 1}' where source = 'votes'`,
+  );
+  expect(await behind("H1")).toEqual([0, ["Congress.gov"], []]);
+  expect(await behind("B1")).toEqual([
+    1,
+    ["Congress.gov"],
+    [{ chamber: "house", pending: 1, rejected: 0 }],
+  ]);
 });

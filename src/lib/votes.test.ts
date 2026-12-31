@@ -480,4 +480,14 @@ test.each([
   expect(votesBehindSentence({ chamber, since: null })).toBe(
     `${name} votes may be behind.`,
   );
+  const left = (pending: number, rejected: number) =>
+    votesBehindSentence({ chamber, pending, rejected });
+  expect(left(1, 0)).toBe(`1 ${name} vote could not be loaded.`);
+  expect(left(1200, 3)).toBe(`1,200 ${name} votes could not be loaded.`);
+  expect(left(0, 1)).toBe(
+    `1 entry in the ${name}'s list of votes could not be read.`,
+  );
+  expect(left(0, 2)).toBe(
+    `2 entries in the ${name}'s list of votes could not be read.`,
+  );
 });
