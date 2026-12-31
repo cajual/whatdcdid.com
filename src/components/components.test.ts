@@ -1,10 +1,15 @@
 import { experimental_AstroContainer as AstroContainer } from "astro/container";
 import { expect, test } from "vitest";
+import { stageLabel, stageSteps } from "../lib/stages";
+import ActionText from "./ActionText.astro";
 import CongressSwitch from "./CongressSwitch.astro";
 import LastUpdated from "./LastUpdated.astro";
+import MemberName from "./MemberName.astro";
+import PartySplit from "./PartySplit.astro";
 import PendingNote from "./PendingNote.astro";
 import SiteNav from "./SiteNav.astro";
 import Sources from "./Sources.astro";
+import StageTracker from "./StageTracker.astro";
 
 const container = await AstroContainer.create();
 
@@ -107,4 +112,114 @@ test("the navigation marks the home link on the home page only", async () => {
   });
   const elsewhere = await render(SiteNav, {}, "/bills");
   expect(linksIn(elsewhere)[0]?.current).toBeUndefined();
+});
+
+/** The state and the text of each list item. */
+function stepsIn(html: string) {
+  return [...html.matchAll(/<li\b([^>]*)>([\s\S]*?)<\/li>/g)].map(
+    ([, attributes = "", content = ""]) => ({
+      state: /\bdata-state="([^"]*)"/.exec(attributes)?.[1],
+      current: /\baria-current="([^"]*)"/.exec(attributes)?.[1],
+      text: textOf(content),
+    }),
+  );
+}
+
+function renderTracker(stage: "passed-senate" | "vetoed") {
+  return render(StageTracker, {
+    bill: "H.R. 1",
+    steps: stageSteps({ type: "hr", isAmendment: false }, stage),
+    stageLabel: stageLabel(stage, "hr"),
+  });
+}
+
+test("the tracker draws each step from its own state, whatever its place", async () => {
+  const html = await renderTracker("passed-senate");
+  expect(html).toContain('aria-label="Progress of H.R. 1"');
+  // The House took back its passage, so its step is to come although the Senate's is not.
+  expect(stepsIn(html)).toEqual([
+    { state: "done", current: undefined, text: "Introduced (reached)" },
+    { state: "todo", current: undefined, text: "House" },
+    { state: "current", current: "step", text: "Senate Latest step reached" },
+    { state: "todo", current: undefined, text: "President" },
+    { state: "todo", current: undefined, text: "Law" },
+  ]);
+});
+
+test("the tracker names what happened at a step where a bill was stopped", async () => {
+  expect(stepsIn(await renderTracker("vetoed"))[3]).toEqual({
+    state: "ended",
+    current: "step",
+    text: "President Vetoed",
+  });
+});
+
+test("the party split orders parties by name and gives each count as text", async () => {
+  const html = await render(PartySplit, {
+    counts: [
+      { party: null, count: 2 },
+      { party: "Republican", count: 5 },
+      { party: "Independent", count: 1 },
+      { party: "Democrat", count: 2 },
+    ],
+  });
+  expect(stepsIn(html).map(({ text }) => text)).toEqual([
+    "D 2 Democrats",
+    "I 1 Independent",
+    "R 5 Republicans",
+    "– 2 whose party is not known",
+  ]);
+  const widths = [...html.matchAll(/style="width: ?([\d.]+)%/g)];
+  expect(widths.map(([, width]) => width)).toEqual(["20", "10", "50", "20"]);
+});
+
+test("the party split renders nothing when there is nobody to count", async () => {
+  expect((await render(PartySplit, { counts: [] })).trim()).toBe("");
+});
+
+test("a member is linked and described by what is known", async () => {
+  const member = {
+    bioguideId: "M001204",
+    name: "Daniel Meuser",
+    title: "Representative",
+    chamber: "house",
+    stateCode: "PA",
+    seat: "Pennsylvania, 9th district",
+    party: { letter: "R", name: "Republican" },
+  };
+  const html = await render(MemberName, { member });
+  expect(linksIn(html)).toEqual([
+    { href: "/members/M001204", current: undefined, text: "Daniel Meuser" },
+  ]);
+  expect(textOf(html)).toBe(
+    "Daniel Meuser Representative, Republican, Pennsylvania, 9th district",
+  );
+
+  const withoutParty = await render(MemberName, {
+    member: { ...member, party: null },
+  });
+  expect(textOf(withoutParty)).toBe(
+    "Daniel Meuser Representative, Pennsylvania, 9th district",
+  );
+
+  const nameOnly = await render(MemberName, {
+    member: {
+      bioguideId: "M001204",
+      name: "Daniel Meuser",
+      title: null,
+      chamber: null,
+      stateCode: null,
+      seat: null,
+      party: null,
+    },
+  });
+  expect(textOf(nameOnly)).toBe("Daniel Meuser");
+});
+
+test("an action is shown as recorded, escaped, or with the phrase for no text", async () => {
+  const html = await render(ActionText, { text: "Passed <b>House</b>" });
+  expect(html).toContain("Passed &lt;b&gt;House&lt;/b&gt;");
+  expect(textOf(await render(ActionText, { text: null }))).toBe(
+    "Congress.gov recorded no text for this action",
+  );
 });

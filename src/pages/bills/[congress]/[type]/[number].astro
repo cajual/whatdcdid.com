@@ -1,0 +1,316 @@
+---
+import ActionText from "../../../../components/ActionText.astro";
+import MemberName from "../../../../components/MemberName.astro";
+import PartySplit from "../../../../components/PartySplit.astro";
+import PendingNote from "../../../../components/PendingNote.astro";
+import Sources from "../../../../components/Sources.astro";
+import StageTracker from "../../../../components/StageTracker.astro";
+import { isConstitutionalAmendment } from "../../../../congress/bill-stage";
+import { db } from "../../../../db/instance";
+import { lastUpdated } from "../../../../ingest/freshness";
+import Base from "../../../../layouts/Base.astro";
+import { parseBillParams } from "../../../../lib/bill-params";
+import {
+  billLabel,
+  congressGovUrl,
+  formatDate,
+  ordinal,
+} from "../../../../lib/format";
+import {
+  sanitizeSummary,
+  splitSummary,
+} from "../../../../lib/sanitize-summary";
+import { SITE_NAME } from "../../../../lib/site";
+import { stageLabel, stageSteps, whatHappened } from "../../../../lib/stages";
+import { getBill } from "../../../../queries/bills";
+
+// What each section shows, and when it is left out, is in docs/wiki/bill-page.md.
+
+const key = parseBillParams(Astro.params);
+const bill = key && (await getBill(db, key));
+if (!bill) return new Response(null, { status: 404 });
+const updated = await lastUpdated(db, ["members", "bills"]);
+
+const { congress, type, number, displayStage, summary } = bill;
+const label = billLabel(type, number);
+const congressName = `${ordinal(congress)} Congress`;
+const stage = stageLabel(displayStage, type);
+const steps = stageSteps(
+  { type, isAmendment: isConstitutionalAmendment(type, bill.title) },
+  displayStage,
+);
+const sentence = whatHappened(bill, displayStage);
+const summaryHtml = summary && splitSummary(sanitizeSummary(summary.textHtml));
+
+const cosponsors = bill.cosponsors.filter(
+  ({ withdrawnDate }) => withdrawnDate === null,
+);
+const withdrawn = bill.cosponsors.length - cosponsors.length;
+const parties = Map.groupBy(cosponsors, ({ party }) => party?.name ?? null);
+const partyCounts = [...parties].map(([party, { length }]) => ({
+  party,
+  count: length,
+}));
+---
+
+<Base
+  title={`${label}, ${congressName} | ${SITE_NAME}`}
+  lastUpdated={updated}
+  sources={["Congress.gov"]}
+>
+  <div class="bill">
+    <h1>{label}</h1>
+    <p class="status">
+      <span>{congressName}</span>
+      <span class="stage">{stage}</span>
+    </p>
+    {bill.pending && <PendingNote />}
+    <p class="title">
+      <span class="note">Official title:</span>{" "}
+      <cite>{bill.title}</cite>
+    </p>
+    {steps.length > 0 && <StageTracker bill={label} steps={steps} stageLabel={stage} />}
+
+    {
+      (sentence || bill.latestActionDate) && (
+        <section>
+          <h2>What happened</h2>
+          <div>
+            {sentence && <p class="sentence">{sentence}</p>}
+            {bill.latestActionDate && (
+              <>
+                <p class="note">Latest action, as recorded by Congress.gov</p>
+                <p>
+                  <time datetime={bill.latestActionDate}>{formatDate(bill.latestActionDate)}</time>
+                  <br />
+                  <ActionText text={bill.latestActionText} />
+                </p>
+              </>
+            )}
+          </div>
+        </section>
+      )
+    }
+
+    {
+      summary && summaryHtml && (
+        <section>
+          <h2>What it does</h2>
+          <div>
+            <p class="note">
+              Summary by the Congressional Research Service
+              <br />
+              Version summarized: {summary.actionDesc}, {formatDate(summary.actionDate)}
+            </p>
+            <div class="summary-text" set:html={summaryHtml.lead} />
+            {summaryHtml.rest && (
+              <details>
+                <summary>Read the rest of the summary</summary>
+                <div class="summary-text" set:html={summaryHtml.rest} />
+              </details>
+            )}
+          </div>
+        </section>
+      )
+    }
+
+    {
+      bill.sponsor && (
+        <section>
+          <h2>Sponsor</h2>
+          <p>
+            <MemberName member={bill.sponsor} />
+          </p>
+        </section>
+      )
+    }
+
+    {
+      displayStage !== "not-loaded" && (
+        <section>
+          <h2>Cosponsors</h2>
+          {bill.cosponsors.length === 0 ? (
+            <p>Congress.gov lists no cosponsors for {label}.</p>
+          ) : (
+            <div>
+              <p class="count">
+                {cosponsors.length} {cosponsors.length === 1 ? "cosponsor" : "cosponsors"}
+              </p>
+              <PartySplit counts={partyCounts} />
+              {withdrawn > 0 && (
+                <p class="note">
+                  {withdrawn === 1
+                    ? "1 member withdrew and is not counted."
+                    : `${withdrawn} members withdrew and are not counted.`}
+                </p>
+              )}
+              <details>
+                <summary>
+                  Names of cosponsors{withdrawn > 0 && `, including ${withdrawn} who withdrew`}
+                </summary>
+                <ul class="plain" role="list">
+                  {bill.cosponsors.map((cosponsor) => (
+                    <li>
+                      <MemberName member={cosponsor} />
+                      {cosponsor.withdrawnDate && (
+                        <strong class="withdrew">
+                          Withdrew {formatDate(cosponsor.withdrawnDate)}
+                        </strong>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            </div>
+          )}
+        </section>
+      )
+    }
+
+    {
+      bill.actions.length > 0 && (
+        <section>
+          <h2>History</h2>
+          <div>
+            <p class="note">
+              Congress.gov often lists the same event more than once, and every entry is shown as recorded.
+            </p>
+            <ol class="plain history" role="list">
+              {bill.actions.map(({ actionDate, text, sourceSystemName }) => (
+                <li>
+                  <time datetime={actionDate}>{formatDate(actionDate)}</time>
+                  <div>
+                    <ActionText text={text} />
+                    {sourceSystemName && <p class="note">Recorded by: {sourceSystemName}</p>}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+      )
+    }
+
+    <Sources
+      items={[
+        {
+          label: `${label} on Congress.gov`,
+          href: bill.sourceUrl ?? congressGovUrl(congress, type, number),
+        },
+      ]}
+    />
+  </div>
+</Base>
+
+<style>
+  .bill {
+    max-width: 58rem;
+    padding-block: var(--space-4) var(--space-5);
+  }
+
+  h1 {
+    margin-bottom: var(--space-2);
+  }
+
+  .status {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-3);
+    align-items: center;
+    font: var(--text-sm) / 1.5 var(--font-sans);
+  }
+
+  .stage {
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--fg);
+    font-weight: 600;
+  }
+
+  .note,
+  time {
+    color: var(--muted);
+    font: var(--text-sm) / 1.5 var(--font-sans);
+  }
+
+  .note {
+    margin-bottom: var(--space-2);
+  }
+
+  .title {
+    font-size: var(--text-lg);
+  }
+
+  .sentence,
+  .count {
+    font-size: var(--text-xl);
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  /* `Sources` draws its own section, hence the selector that reaches into it. */
+  .bill > :global(section) {
+    margin-top: var(--space-4);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--rule);
+  }
+
+  .bill > :global(section > h2) {
+    margin-top: 0;
+  }
+
+  .bill > :global(section > :last-child),
+  .bill > :global(section > div > :last-child) {
+    margin-bottom: 0;
+  }
+
+  .summary-text:last-child > :global(:last-child) {
+    margin-bottom: 0;
+  }
+
+  .summary-text :global(ul),
+  .summary-text :global(ol) {
+    padding-left: 1.25em;
+  }
+
+  summary {
+    padding-block: var(--space-2);
+    font: 600 var(--text-sm) / 1.75 var(--font-sans);
+    cursor: pointer;
+  }
+
+  .plain {
+    padding: 0;
+    list-style: none;
+  }
+
+  .plain li {
+    padding-block: var(--space-2);
+    border-top: 1px solid var(--rule);
+  }
+
+  .withdrew {
+    font: 600 var(--text-sm) / 1.5 var(--font-sans);
+  }
+
+  .history .note {
+    margin: 0;
+  }
+
+  @media (min-width: 48rem) {
+    .bill > :global(section) {
+      display: grid;
+      grid-template-columns: 9rem minmax(0, 1fr);
+      gap: var(--space-4);
+    }
+
+    .bill > :global(section > h2) {
+      margin: 0.2rem 0 0;
+    }
+
+    .history li {
+      display: grid;
+      grid-template-columns: 10rem minmax(0, 1fr);
+      gap: var(--space-3);
+    }
+  }
+</style>

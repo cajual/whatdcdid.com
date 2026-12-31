@@ -34,6 +34,11 @@ export function billPath(
   return `/bills/${congress}/${type}/${number}`;
 }
 
+/** A member's page on this site. */
+export function memberPath(bioguideId: string): string {
+  return `/members/${bioguideId}`;
+}
+
 /** A bill's page on Congress.gov, in the form the API gives as `legislationUrl`. */
 export function congressGovUrl(
   congress: number,

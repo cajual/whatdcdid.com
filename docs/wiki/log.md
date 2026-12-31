@@ -191,3 +191,7 @@ The page on queries now says how the last of two terms that start in one year is
 ## [2026-12-31] update | Text values no row can have
 
 The page on queries now says what a query does with a member ID, bill type, stage, chamber, or state that cannot exist, and why it does not ignore such a filter.
+
+## [2026-12-31] create | The bill page
+
+Added `bill-page.md` along with the first page that shows loaded data: its sections, the party split, and the allowlist for the HTML of summaries, with the new dependency `sanitize-html`. The conventions page now lists the second made-up resolution in the browser tests' data.

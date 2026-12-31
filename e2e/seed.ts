@@ -31,6 +31,10 @@ import {
   hres214Detail,
   hres9001Actions,
   hres9001Detail,
+  hres9002Actions,
+  hres9002Cosponsors,
+  hres9002Detail,
+  hres9002Summaries,
   recorded,
   type SeedMember,
   seedMembers,
@@ -77,6 +81,13 @@ const fetchedBills: FetchedBill[] = [
   },
   // Its newest action has no text.
   { detail: hres9001Detail, actions: hres9001Actions },
+  // Its actions settle no stage, and its sponsor has no party record.
+  {
+    detail: hres9002Detail,
+    actions: hres9002Actions,
+    cosponsors: hres9002Cosponsors,
+    summaries: hres9002Summaries,
+  },
 ];
 
 /** H.R. 647, which has been listed and still waits for its detail. */
@@ -111,7 +122,7 @@ export async function seedDatabase(db: Db): Promise<void> {
 }
 
 async function insertMember(tx: Tx, member: SeedMember) {
-  const { party, partySince, stateCode, district, ...names } = member;
+  const { party, stateCode, district, ...names } = member;
   const { bioguideId } = names;
   const updateDate = "2026-12-01T00:00:00Z";
   await tx.insert(members).values({
@@ -131,12 +142,13 @@ async function insertMember(tx: Tx, member: SeedMember) {
     district,
     startYear: 2025,
   });
+  if (!party) return;
   await tx.insert(memberParties).values({
     bioguideId,
     position: 0,
-    partyAbbreviation: party,
-    partyName: party === "D" ? "Democratic" : "Republican",
-    startYear: partySince,
+    partyAbbreviation: party.letter,
+    partyName: party.letter === "D" ? "Democratic" : "Republican",
+    startYear: party.since,
   });
 }
 

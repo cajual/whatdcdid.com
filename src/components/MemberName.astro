@@ -1,0 +1,25 @@
+---
+import { memberPath } from "../lib/format";
+import type { MemberAsOf } from "../queries/as-of";
+
+type Props = { member: MemberAsOf };
+
+const { member } = Astro.props;
+// Any of these is null when the stored records do not settle it.
+const known = [member.title, member.party?.name, member.seat].filter(Boolean);
+---
+
+<a href={memberPath(member.bioguideId)}>{member.name}</a>{" "}
+{known.length > 0 && <span>{known.join(", ")}</span>}
+
+<style>
+  a {
+    font-weight: 700;
+  }
+
+  span {
+    display: block;
+    color: var(--muted);
+    font: var(--text-sm) / 1.5 var(--font-sans);
+  }
+</style>

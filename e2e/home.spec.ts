@@ -119,7 +119,7 @@ function contrast(first: string, second: string): number {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-/** The colours the page resolves. No page shows a party yet, so the test adds a mark for each. */
+/** The colours the page resolves. The home page shows no party, so the test adds a mark for each. */
 function resolvedColors(page: Page) {
   return page.evaluate(() => {
     const colorOf = (element: Element) => getComputedStyle(element).color;
