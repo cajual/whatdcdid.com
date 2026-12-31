@@ -15,9 +15,7 @@ async function main(): Promise<void> {
     !fileName ||
     basename(fileName) !== fileName
   ) {
-    throw new Error(
-      'Usage: pnpm run fixture "/api/path?query" file-name.json',
-    );
+    throw new Error('Usage: pnpm run fixture "/api/path?query" file-name.json');
   }
   if (!apiKey) {
     throw new Error("CONGRESS_API_KEY is not set. Put it in .env.");
