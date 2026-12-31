@@ -203,3 +203,7 @@ The bill page, the writing guide, and the plan no longer call a bill's title off
 ## [2026-12-31] fix | Names on the bill page are not links yet
 
 The bill page now shows members' names as plain text until the members' pages exist. The plan's members task turns them into links. Its last page task gains a 404 page and a `Content-Security-Policy` header.
+
+## [2026-12-31] fix | A stage that may be behind the latest action
+
+The bill page now says which parts are from the last full load when an update is waiting, because the bill list replaces the latest action before the stage is worked out again. The page on the bill page explains the wording and why it has no date. A summary or an action whose text is blank is now treated as having none.

@@ -90,6 +90,12 @@ test("the pending note says that an update is waiting", async () => {
   );
 });
 
+test("on a bill that was loaded in full, the pending note says what may be behind", async () => {
+  expect(textOf(await render(PendingNote, { loaded: true }))).toBe(
+    "An update to this bill from Congress.gov is waiting to be loaded. Everything on this page except the title and the latest action, including the stage and the history, is from the last full load of the bill, and the latest action may be newer.",
+  );
+});
+
 test.each([
   [[], ""],
   [["Congress.gov"], " Source: Congress.gov"],
@@ -125,8 +131,9 @@ function stepsIn(html: string) {
   );
 }
 
-function renderTracker(stage: "passed-senate" | "vetoed") {
+function renderTracker(stage: "passed-senate" | "vetoed", asOf?: string) {
   return render(StageTracker, {
+    asOf,
     bill: "H.R. 1",
     steps: stageSteps({ type: "hr", isAmendment: false }, stage),
     stageLabel: stageLabel(stage, "hr"),
@@ -152,6 +159,16 @@ test("the tracker names what happened at a step where a bill was stopped", async
     current: "step",
     text: "President Vetoed",
   });
+});
+
+test("the tracker says when its stage may be behind", async () => {
+  const asOf = "as of the last full load";
+  const passed = stepsIn(await renderTracker("passed-senate", asOf));
+  expect(passed[2]?.text).toBe(
+    "Senate Latest step reached as of the last full load",
+  );
+  const vetoed = stepsIn(await renderTracker("vetoed", asOf));
+  expect(vetoed[3]?.text).toBe("President Vetoed as of the last full load");
 });
 
 test("the party split orders parties by name and gives each count as text", async () => {
@@ -223,7 +240,9 @@ test("a member is described by what is known, and linked only when asked", async
 test("an action is shown as recorded, escaped, or with the phrase for no text", async () => {
   const html = await render(ActionText, { text: "Passed <b>House</b>" });
   expect(html).toContain("Passed &lt;b&gt;House&lt;/b&gt;");
-  expect(textOf(await render(ActionText, { text: null }))).toBe(
-    "Congress.gov recorded no text for this action",
-  );
+  for (const text of [null, "", " \n\u00a0"]) {
+    expect(textOf(await render(ActionText, { text }))).toBe(
+      "Congress.gov recorded no text for this action",
+    );
+  }
 });

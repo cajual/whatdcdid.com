@@ -221,16 +221,45 @@ test("a summary comes out as sanitized markup", async ({ page }) => {
   );
 });
 
-test("a loaded bill with an update waiting says so and still shows its record", async ({
+test("a loaded bill with an update waiting does not present its stage as current", async ({
   page,
 }) => {
-  await page.goto("/bills/119/hres/9001");
+  await page.goto("/bills/119/hres/9003");
   await expect(
-    page.getByText(/^\s*An update to this bill from Congress\.gov is waiting/),
+    page.getByText(
+      "Everything on this page except the title and the latest action, including the stage and the history, is from the last full load of the bill, and the latest action may be newer.",
+    ),
   ).toBeVisible();
-  await expect(page.locator(".stage")).toHaveText("Introduced");
-  await expect(tracker(page)).toHaveCount(1);
-  await expect(section(page, "History").getByRole("listitem")).toHaveCount(1);
+  await expect(page.locator(".status")).toHaveText(
+    "119th Congress In committee as of the last full load",
+  );
+  await expect(tracker(page).locator("[aria-current=step]")).toHaveText(
+    "Committee Latest step reached as of the last full load",
+  );
+  await expect(section(page, "What happened").locator("p")).toHaveText([
+    "As of the last full load",
+    "H.Res. 9003 is in committee.",
+    "Latest action, as recorded by Congress.gov",
+    /April 2, 2025\s*On agreeing to the resolution Agreed to by voice vote\./,
+  ]);
+  const entries = section(page, "History").getByRole("listitem");
+  await expect(entries).toHaveCount(1);
+  await expect(entries).toContainText("March 13, 2025");
+});
+
+test("a bill without an update waiting carries no such qualification", async ({
+  page,
+}) => {
+  for (const path of ["hr/1", "hr/647"]) {
+    await page.goto(`/bills/119/${path}`);
+    await expect(page.getByRole("main")).not.toContainText(/last full load/i);
+  }
+});
+
+test("a summary without text gets no section", async ({ page }) => {
+  await page.goto("/bills/119/hres/9001");
+  await expect(section(page, "History")).toBeVisible();
+  await expect(section(page, "What it does")).toHaveCount(0);
 });
 
 test("an action without text says so", async ({ page }) => {
@@ -279,6 +308,7 @@ const seededPaths = [
   "hres/214",
   "hres/9001",
   "hres/9002",
+  "hres/9003",
 ];
 
 for (const theme of ["light", "dark"] as const) {

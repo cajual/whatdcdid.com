@@ -11,14 +11,16 @@
 | Section | What it shows | Left out when |
 | --- | --- | --- |
 | Heading | The label, the Congress, the stage's label, and the title | Never |
-| Pending note | That an update is waiting | `needsDetail` is false |
+| Pending note | That an update is waiting, and what on the page may be behind it | `needsDetail` is false |
 | Stage tracker | The steps from `stageSteps` | The stage gives no steps |
 | What happened | The sentence from `whatHappened`, then the latest action as recorded | There is neither, as for a reserved number |
-| What it does | The newest summary by the Congressional Research Service (CRS) | There is no summary |
+| What it does | The newest summary by the Congressional Research Service (CRS) | There is no summary, or it has no text once it is sanitized |
 | Sponsor | The name, title, party, and seat that are known | Congress.gov gives no sponsor, or the detail is not loaded |
 | Cosponsors | The count, the party split, and the names | The detail is not loaded, because we then do not know whether there are any |
 | History | Every stored action, newest first | There are no actions |
 | Sources | The bill on Congress.gov | Never |
+
+**A bill with an update waiting.** The bill list replaces a bill's title and latest action at once, while the stage, the actions, and everything else wait for the full load. In between, a page could say "H.R. 5 is in committee." above a latest action that records its passage. If the bill was loaded in full before, the page therefore says which parts are from the last full load, and repeats "as of the last full load" beside the stage, in the tracker, and above the sentence. We kept the stage instead of leaving it out, because a bill whose stage is undetermined has no sentence, and the page has to say so somewhere. The note says that the latest action "may be newer", not that it is, because Congress.gov also marks bills as updated when nothing in them changed. It gives no date, because no column holds the time of the last full load: `detail_version` starts with Congress.gov's own update time, and `list_update_date` moves with the list.
 
 **The title** is labelled "Title on Congress.gov" and never "Official title". The API gives one `title` for each bill, and it is often the short title, such as "Sunshine Protection Act of 2025". For a reserved number it is a note, such as "Reserved for the Minority Leader."
 

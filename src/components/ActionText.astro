@@ -1,11 +1,11 @@
 ---
-// Congress.gov records some actions without text.
+// Congress.gov records some actions without text. Blank text is treated the same way.
 type Props = { text: string | null };
 
 const { text } = Astro.props;
 ---
 
-{text ?? <span>Congress.gov recorded no text for this action</span>}
+{text?.trim() ? text : <span>Congress.gov recorded no text for this action</span>}
 
 <style>
   span {

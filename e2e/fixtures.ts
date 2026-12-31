@@ -7,8 +7,8 @@ import type {
 } from "../src/congress/schemas";
 
 // What the seed loads that is not in the recorded responses, written by hand with real names
-// and IDs, except for two made-up resolutions, H.Res. 9001 and 9002, and a made-up member who
-// sponsors the second. `seed.ts` puts it in the database together with the recorded responses.
+// and IDs, except for three made-up resolutions, H.Res. 9001 to 9003, and a made-up member who
+// sponsors the last two. `seed.ts` puts it in the database together with the recorded responses.
 
 /** The time on the server's clock during the browser tests, inside the 119th Congress. */
 export const e2eNow = "2026-12-15T12:00:00Z";
@@ -251,7 +251,7 @@ export const hres9001Detail: BillDetail = {
     "https://www.congress.gov/bill/119th-congress/house-resolution/9001",
   actionCount: 1,
   cosponsorCount: 0,
-  summaryCount: 0,
+  summaryCount: 1,
 };
 
 export const hres9001Actions: BillActionItem[] = [
@@ -324,3 +324,56 @@ export const hres9002Summaries: BillSummaryItem[] = [
     updateDate: "2025-03-14T00:00:00Z",
   },
 ];
+
+/** The newest summary of H.Res. 9001, which has nothing to show. */
+export const hres9001Summaries: BillSummaryItem[] = [
+  {
+    versionCode: "00",
+    actionDate: "2025-03-11",
+    actionDesc: "Introduced in House",
+    textHtml: '<script>document.title = "changed"</script><p> </p>',
+    updateDate: "2025-03-11T00:00:00Z",
+  },
+];
+
+/**
+ * A third resolution that does not exist. It was loaded in full while it was in committee,
+ * and the bill list has since given it a newer action.
+ */
+export const hres9003Detail: BillDetail = {
+  congress: 119,
+  type: "hres",
+  number: 9003,
+  title: "A third resolution that exists only in the test data.",
+  originChamber: "house",
+  introducedDate: "2025-03-13",
+  latestActionDate: "2025-03-13",
+  latestActionText: "Referred to the Committee on Test Data.",
+  updateDate: "2025-03-13T00:00:00Z",
+  sponsorBioguideId: "X009002",
+  policyArea: null,
+  laws: [],
+  sourceUrl:
+    "https://www.congress.gov/bill/119th-congress/house-resolution/9003",
+  actionCount: 1,
+  cosponsorCount: 0,
+  summaryCount: 0,
+};
+
+export const hres9003Actions: BillActionItem[] = [
+  {
+    actionDate: "2025-03-13",
+    actionTime: null,
+    text: "Referred to the Committee on Test Data.",
+    type: "IntroReferral",
+    actionCode: "H11100",
+    sourceSystemCode: 2,
+    sourceSystemName: "House floor actions",
+    recordedVotes: [],
+  },
+];
+
+export const hres9003ListedAction = {
+  latestActionDate: "2025-04-02",
+  latestActionText: "On agreeing to the resolution Agreed to by voice vote.",
+};

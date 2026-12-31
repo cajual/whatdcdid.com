@@ -5,16 +5,18 @@ import sanitizeHtml from "sanitize-html";
 /**
  * A Congressional Research Service summary, safe to put in a page as HTML. It keeps the
  * tags listed here without their attributes, and the text of every other tag except
- * `script` and `style`.
+ * `script` and `style`. A summary without any text comes out as an empty string.
  */
 export function sanitizeSummary(html: string): string {
-  return sanitizeHtml(html, {
+  const clean = sanitizeHtml(html, {
     allowedTags: ["p", "ul", "ol", "li", "b", "strong", "i", "em", "br"],
     allowedAttributes: {},
     // The tags that lose their text too. The library's own list also has `textarea`,
     // `option`, and `xmp`.
     nonTextTags: ["script", "style"],
   });
+  const text = clean.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ");
+  return text.trim() === "" ? "" : clean;
 }
 
 const leadLength = 600;

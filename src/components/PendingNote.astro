@@ -1,11 +1,28 @@
 ---
-// For a bill with needsDetail set, whether or not its detail was ever loaded.
+// For a bill with needsDetail set.
+type Props = {
+  /** Whether the bill was ever loaded in full. */
+  loaded?: boolean;
+};
+
+const { loaded = false } = Astro.props;
 ---
 
-<p>
-  An update to this bill from Congress.gov is waiting to be loaded, so this page may be
-  incomplete or out of date.
-</p>
+{
+  loaded ? (
+    // "May be newer", because Congress.gov also marks bills as updated when nothing changed.
+    <p>
+      An update to this bill from Congress.gov is waiting to be loaded. Everything on this page
+      except the title and the latest action, including the stage and the history, is from the
+      last full load of the bill, and the latest action may be newer.
+    </p>
+  ) : (
+    <p>
+      An update to this bill from Congress.gov is waiting to be loaded, so this page may be
+      incomplete or out of date.
+    </p>
+  )
+}
 
 <style>
   p {

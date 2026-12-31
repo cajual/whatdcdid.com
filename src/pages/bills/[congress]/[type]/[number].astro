@@ -40,7 +40,13 @@ const steps = stageSteps(
   displayStage,
 );
 const sentence = whatHappened(bill, displayStage);
-const summaryHtml = summary && splitSummary(sanitizeSummary(summary.textHtml));
+const cleanSummary = summary && sanitizeSummary(summary.textHtml);
+const summaryHtml = cleanSummary ? splitSummary(cleanSummary) : null;
+
+// The bill list updates the latest action at once. The stage waits for the full load, so
+// until then the two can disagree, and everything about the stage says how old it is.
+const loaded = displayStage !== "not-loaded";
+const asOf = bill.pending && loaded ? "as of the last full load" : undefined;
 
 const cosponsors = bill.cosponsors.filter(
   ({ withdrawnDate }) => withdrawnDate === null,
@@ -61,21 +67,23 @@ const partyCounts = [...parties].map(([party, { length }]) => ({
   <div class="bill">
     <h1>{label}</h1>
     <p class="status">
-      <span>{congressName}</span>
-      <span class="stage">{stage}</span>
+      <span>{congressName}</span>{" "}
+      <span class="stage">{stage}</span>{" "}
+      {asOf && <span>{asOf}</span>}
     </p>
-    {bill.pending && <PendingNote />}
+    {bill.pending && <PendingNote loaded={loaded} />}
     <p class="title">
       <span class="note">Title on Congress.gov:</span>{" "}
       <cite>{bill.title}</cite>
     </p>
-    {steps.length > 0 && <StageTracker bill={label} steps={steps} stageLabel={stage} />}
+    {steps.length > 0 && <StageTracker bill={label} steps={steps} stageLabel={stage} asOf={asOf} />}
 
     {
       (sentence || bill.latestActionDate) && (
         <section>
           <h2>What happened</h2>
           <div>
+            {sentence && asOf && <p class="note">As of the last full load</p>}
             {sentence && <p class="sentence">{sentence}</p>}
             {bill.latestActionDate && (
               <>
@@ -126,7 +134,7 @@ const partyCounts = [...parties].map(([party, { length }]) => ({
     }
 
     {
-      displayStage !== "not-loaded" && (
+      loaded && (
         <section>
           <h2>Cosponsors</h2>
           {bill.cosponsors.length === 0 ? (

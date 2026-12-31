@@ -6,9 +6,11 @@ type Props = {
   bill: string;
   steps: StageStep[];
   stageLabel: string;
+  /** Said after the last step reached, when the stage may be behind the record. */
+  asOf?: string | undefined;
 };
 
-const { bill, steps, stageLabel } = Astro.props;
+const { bill, steps, stageLabel, asOf } = Astro.props;
 
 // A step still to come gets no words: the stage does not say that it never happened. See
 // docs/wiki/page-words.md.
@@ -33,8 +35,11 @@ const marks: Record<StageStep["state"], string> = {
         </svg>
         <span class="label">{label}</span>{" "}
         {state === "done" && <span class="for-screen-readers">(reached)</span>}
-        {state === "current" && <span class="note">Latest step reached</span>}
-        {state === "ended" && <span class="note">{stageLabel}</span>}
+        {(state === "current" || state === "ended") && (
+          <span class="note">
+            {state === "current" ? "Latest step reached" : stageLabel} {asOf}
+          </span>
+        )}
       </li>
     ))
   }

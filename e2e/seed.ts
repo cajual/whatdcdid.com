@@ -31,10 +31,14 @@ import {
   hres214Detail,
   hres9001Actions,
   hres9001Detail,
+  hres9001Summaries,
   hres9002Actions,
   hres9002Cosponsors,
   hres9002Detail,
   hres9002Summaries,
+  hres9003Actions,
+  hres9003Detail,
+  hres9003ListedAction,
   recorded,
   type SeedMember,
   seedMembers,
@@ -49,8 +53,11 @@ type FetchedBill = {
   actions?: BillActionItem[];
   cosponsors?: BillCosponsorItem[];
   summaries?: BillSummaryItem[];
-  /** True when a newer version waits to be fetched. */
-  needsDetail?: boolean;
+  /**
+   * The latest action that the bill list has given since. As in the ingest, it replaces the
+   * one on the bill's row at once, and the rest waits for the detail.
+   */
+  listedSince?: { latestActionDate: string; latestActionText: string };
 };
 
 const fetchedBills: FetchedBill[] = [
@@ -81,8 +88,18 @@ const fetchedBills: FetchedBill[] = [
     actions: billActionsPage.parse(recorded("bill.119.hres.214.actions.json"))
       .items,
   },
-  // Its newest action has no text, and an update to it is waiting.
-  { detail: hres9001Detail, actions: hres9001Actions, needsDetail: true },
+  // Its newest action has no text, and neither does its summary.
+  {
+    detail: hres9001Detail,
+    actions: hres9001Actions,
+    summaries: hres9001Summaries,
+  },
+  // Loaded in full, with a newer update waiting.
+  {
+    detail: hres9003Detail,
+    actions: hres9003Actions,
+    listedSince: hres9003ListedAction,
+  },
   // Its actions settle no stage, and its sponsor has no party record.
   {
     detail: hres9002Detail,
@@ -160,7 +177,6 @@ async function insertListedBills(tx: Tx, listed: BillListItem[]) {
 
 async function insertFetchedBill(tx: Tx, bill: FetchedBill) {
   const { detail, actions = [], cosponsors = [], summaries = [] } = bill;
-  const { needsDetail = false } = bill;
   const { updateDate, actionCount, cosponsorCount, summaryCount, ...fields } =
     detail;
   const [row] = await tx
@@ -174,7 +190,8 @@ async function insertFetchedBill(tx: Tx, bill: FetchedBill) {
         actions,
         congressEnded: congressEnded(detail.congress, new Date(e2eNow)),
       }),
-      needsDetail,
+      ...bill.listedSince,
+      needsDetail: bill.listedSince !== undefined,
       detailVersion: [
         updateDate,
         actionCount,

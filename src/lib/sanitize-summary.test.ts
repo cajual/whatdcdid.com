@@ -128,6 +128,16 @@ describe("sanitizeSummary", () => {
     expectInert(sanitizeSummary(html));
   });
 
+  test.each([
+    "",
+    " \n",
+    "<script>alert(1)</script>",
+    "<style>p{color:red}</style> ",
+    "<p> </p><p>&nbsp;<br/></p><ul><li></li></ul>",
+  ])("a summary without text comes out empty: %j", (html) => {
+    expect(sanitizeSummary(html)).toBe("");
+  });
+
   test("tags left open are closed", () => {
     expect(sanitizeSummary("<p>a<b>b")).toBe("<p>a<b>b</b></p>");
   });
