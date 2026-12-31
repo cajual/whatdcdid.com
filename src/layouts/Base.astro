@@ -1,4 +1,6 @@
 ---
+import bold from "../assets/fonts/ArchivoNarrow-Bold.woff2?url";
+import semiBold from "../assets/fonts/ArchivoNarrow-SemiBold.woff2?url";
 import LastUpdated from "../components/LastUpdated.astro";
 import SiteNav from "../components/SiteNav.astro";
 import ThemeToggle from "../components/ThemeToggle.astro";
@@ -24,8 +26,8 @@ const { title, description, lastUpdated, sources } = Astro.props;
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width" />
     <script is:inline set:html={themeBootScript()} />
-    <link rel="preload" href="/fonts/ArchivoNarrow-SemiBold.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/fonts/ArchivoNarrow-Bold.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={semiBold} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={bold} as="font" type="font/woff2" crossorigin />
     <title>{title}</title>
     {description && <meta name="description" content={description} />}
   </head>

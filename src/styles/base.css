@@ -1,16 +1,20 @@
-/* Archivo Narrow, under the licence in public/fonts/OFL.txt. Base.astro preloads both files. */
+/*
+ * Archivo Narrow, under the licence in src/assets/fonts/OFL.txt. Base.astro preloads both files.
+ * The relative addresses let the build name each file by its contents, so that it is served
+ * with a long cache time like the stylesheets.
+ */
 @font-face {
   font-family: "Archivo Narrow";
   font-weight: 600;
   font-display: swap;
-  src: url("/fonts/ArchivoNarrow-SemiBold.woff2") format("woff2");
+  src: url("../assets/fonts/ArchivoNarrow-SemiBold.woff2") format("woff2");
 }
 
 @font-face {
   font-family: "Archivo Narrow";
   font-weight: 700;
   font-display: swap;
-  src: url("/fonts/ArchivoNarrow-Bold.woff2") format("woff2");
+  src: url("../assets/fonts/ArchivoNarrow-Bold.woff2") format("woff2");
 }
 
 *,

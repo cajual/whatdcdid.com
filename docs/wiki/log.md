@@ -307,3 +307,7 @@ The page on the frame now says that type follows the text size set in the browse
 ## [2026-12-31] fix | The current link in forced colours, and one-paragraph sections
 
 The page on the frame says why only the current navigation link has a line, and that a methodology section with one block keeps the full width.
+
+## [2026-12-31] fix | The fonts are named by their contents
+
+The page on the frame says why the font files moved from `public/` to `src/assets/`.

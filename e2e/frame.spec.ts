@@ -238,7 +238,12 @@ test("the heading font comes from the site itself, and nothing from elsewhere", 
   baseURL,
 }) => {
   const requests: string[] = [];
+  const caching: (string | undefined)[] = [];
   page.on("request", (request) => requests.push(request.url()));
+  page.on("response", (response) => {
+    if (response.url().endsWith(".woff2"))
+      caching.push(response.headers()["cache-control"]);
+  });
   await page.goto("/");
   const loaded = await page.evaluate(async () => {
     await document.fonts.ready;
@@ -253,8 +258,13 @@ test("the heading font comes from the site itself, and nothing from elsewhere", 
   const fonts = requests.filter((url) => url.endsWith(".woff2"));
   // Once each: a preload that did not match its use would fetch the file twice.
   expect(fonts.toSorted()).toEqual([
-    `${baseURL}/fonts/ArchivoNarrow-Bold.woff2`,
-    `${baseURL}/fonts/ArchivoNarrow-SemiBold.woff2`,
+    expect.stringMatching(/\/_astro\/ArchivoNarrow-Bold\.[\w-]+\.woff2$/),
+    expect.stringMatching(/\/_astro\/ArchivoNarrow-SemiBold\.[\w-]+\.woff2$/),
+  ]);
+  // Named by their contents, so a browser keeps them and headings do not flash on each page.
+  expect(caching).toEqual([
+    "public, max-age=31536000, immutable",
+    "public, max-age=31536000, immutable",
   ]);
   expect(requests.filter((url) => !url.startsWith(`${baseURL}/`))).toEqual([]);
   await expect(page.locator("h1")).toHaveCSS(
@@ -268,9 +278,14 @@ test("a methodology section with one paragraph fills the width of its heading", 
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/methodology");
-  const heading = await page.locator("#errors h2").boundingBox();
-  const paragraph = await page.locator("#errors p").boundingBox();
-  expect(paragraph?.width).toBe(heading?.width);
+  for (const [section, paragraph] of [
+    ["#errors", "p"],
+    ["#counts", "dl + p"],
+  ]) {
+    const heading = await page.locator(`${section} h2`).boundingBox();
+    const box = await page.locator(`${section} ${paragraph}`).boundingBox();
+    expect(box?.width, section).toBe(heading?.width);
+  }
 });
 
 test("in forced colours only the current navigation link has a line under it", async ({

@@ -341,6 +341,11 @@ const stageMeanings: Record<BillStage, string> = {
       column-span: all;
     }
 
+    /* One paragraph after something that spans would sit alone in the left column. */
+    :is(h3, dl) + p:last-child {
+      column-span: all;
+    }
+
     dl {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
