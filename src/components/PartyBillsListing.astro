@@ -16,6 +16,7 @@ import {
   formatShare,
   stepLabel,
   stepsFor,
+  undatedStepSentence,
 } from "../lib/party-bills";
 import type { PartyBills, PartyBillsPage } from "../queries/party-bills";
 import PartyBars from "./PartyBars.astro";
@@ -28,7 +29,7 @@ type Props = Omit<PartyBillsPage, "updated"> & {
   now: Date;
 };
 
-const { list, now, rows, reservedNumbers, counts } = Astro.props;
+const { list, now, rows, reservedNumbers, undated, counts } = Astro.props;
 const { congress, type } = list;
 
 const nameOf = ({ party, letter }: PartyBills) => ({
@@ -88,6 +89,7 @@ const updates = updateWaitingSentence(
   counts.filter(({ stage }) => stage !== "not-loaded"),
 );
 const committee = committeeSentence(loadedRows);
+const undatedNote = undatedStepSentence(undated, type);
 ---
 
 {
@@ -159,6 +161,7 @@ const committee = committeeSentence(loadedRows);
               </div>
               <p class="note">
                 Each number counts the bills that reached the step, including those that went further. A full bar stands for all the bills of that party counted here.
+                {undatedNote && ` ${undatedNote}`}
                 {committee && ` ${committee}`}
                 {!type && " House, Senate, and concurrent resolutions are counted too, although they do not become law."}{" "}
                 <a href="/methodology#party-bills">How this is counted</a>

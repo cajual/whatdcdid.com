@@ -183,6 +183,43 @@ describe("the steps", () => {
     ).toBe(0);
   });
 
+  test("counts the bills whose passage could be hidden, because their dates are not current", async () => {
+    const old = { milestonesVersion: 0, passedHouseOn: "2025-03-01" };
+    let number = 0;
+    const add = (type: "hr" | "s", fields: Parameters<typeof addBill>[3]) => {
+      number += 1;
+      return addBill(db, type, number, { ...by("D1"), ...fields });
+    };
+    for (const stage of [
+      "died",
+      "failed-house",
+      "failed-senate",
+      null,
+    ] as const) {
+      await add("hr", { ...old, stage });
+      // Never filled, and filled by the current rules.
+      await add("s", { ...by("N1"), stage });
+      await add("hr", { ...old, milestonesVersion: 1, stage });
+    }
+    // The stage of these settles whether a chamber passed them, whatever the dates.
+    for (const stage of [
+      "introduced",
+      "in-committee",
+      "passed-house",
+      "law",
+    ] as const) {
+      await add("hr", { ...old, stage });
+    }
+    await add("hr", { ...old, ...reserved });
+    await add("hr", listedOnly);
+    const undated = async (type?: "hr" | "s" | "hres") =>
+      (await partyBillsPage(db, { congress: 119, type })).undated;
+    expect(await undated()).toBe(8);
+    expect(await undated("hr")).toBe(4);
+    expect(await undated("s")).toBe(4);
+    expect(await undated("hres")).toBe(0);
+  });
+
   test("bills in committee are counted by party", async () => {
     await addBill(db, "hr", 1, by("D1"));
     await addBill(db, "hr", 2, { ...by("D1"), stage: "introduced" });

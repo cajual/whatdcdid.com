@@ -19,7 +19,11 @@ The percentages leave out both rows. A share of all bills would say more about h
 
 Not every stage lies on one path, so the page does not have a column for each. It has five steps: introduced, passed at least one chamber, passed both, sent to the president, and became law. `stagesAt` in `src/lib/party-bills.ts` lists the stages that count for each. A type that cannot reach a step does not show it.
 
-The stage names one thing and can hide an earlier passage, for example once the Congress has ended. The step for one chamber therefore also counts a bill with a [passage date](data-model.md#milestone-dates) that stands. The other steps go by the stage alone, because two passage dates do not say whether the text was the same.
+The stage names one thing and can hide an earlier passage, for example once the Congress has ended. The step for one chamber therefore also counts a bill with a [passage date](data-model.md#milestone-dates) that stands.
+
+A date counts only if the current rules filled it, as on the home page. After `MILESTONES_VERSION` is raised, the dates stay out of use until the ingest has filled them again, and the step is then too low for bills at the stages in `stagesHidingPassage`: a failed vote, `died`, or none. `undated` counts those among the loaded bills, and the note says how many may be missing. Bills at other stages are not in it, because their stage settles whether a chamber has passed them. On 2026-12-31 it was 0 in the local database.
+
+The other steps go by the stage alone, because two passage dates do not say whether the text was the same.
 
 **No step for committees.** The stages after `in-committee` do not say whether a bill went to a committee, which is also why [the stage tracker](page-words.md#the-stage-tracker) drops that step. The note gives the number of bills in committee now. It says "most of the bills of every party" only when that is true of each party shown.
 

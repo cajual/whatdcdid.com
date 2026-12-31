@@ -2081,6 +2081,7 @@ describe("the bills by party", () => {
       { ...row(null, null, 0), introduced: 7, inCommittee: 0 },
     ],
     reservedNumbers: 3,
+    undated: 0,
     counts: [
       { stage: "in-committee", count: 50, awaitingUpdate: 2 },
       { stage: "no-actions", count: 3, awaitingUpdate: 0 },
@@ -2142,6 +2143,17 @@ describe("the bills by party", () => {
     );
     expect(text).toContain("Agreed to 1");
     expect(text).not.toMatch(/president|became law/i);
+  });
+
+  test("says how many bills a step may be missing, only when there are any", async () => {
+    const sentence =
+      "3 bills may be missing from “Passed at least one chamber”, because their dates are not loaded yet.";
+    expect(
+      textOf(await render(PartyBillsListing, { ...props, undated: 3 })),
+    ).toContain(sentence);
+    expect(
+      textOf(await render(PartyBillsListing, { ...props, undated: 0 })),
+    ).not.toContain("may be missing");
   });
 
   test("bars share one scale, and a count of zero has none", async () => {

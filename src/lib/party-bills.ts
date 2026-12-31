@@ -49,6 +49,14 @@ export const stagesAt = {
   law: becameLaw,
 } satisfies Record<Exclude<Step, "introduced">, DisplayStage[]>;
 
+/** The stages that can hide a passage, for which the step for one chamber needs the dates. */
+export const stagesHidingPassage: DisplayStage[] = [
+  "failed-house",
+  "failed-senate",
+  "died",
+  "none",
+];
+
 /** The steps a measure of the type can reach, or all of them without a type. */
 export function stepsFor(type?: BillType): readonly Step[] {
   if (!type || !isAgreedTo(type)) return steps;
@@ -121,6 +129,18 @@ export function committeeSentence(
   return parties.every(({ loaded, inCommittee }) => 2 * inCommittee > loaded)
     ? `Most of the bills of every party are in committee: ${count} counted here.`
     : `${count} bills counted here ${waiting === 1 ? "is" : "are"} in committee.`;
+}
+
+/** For the step that goes by dates some bills lack, or null when none does. */
+export function undatedStepSentence(
+  undated: number,
+  type?: BillType,
+): string | null {
+  if (undated === 0) return null;
+  const step = `“${stepLabel("one-chamber", type)}”`;
+  return undated === 1
+    ? `1 bill may be missing from ${step}, because its dates are not loaded yet.`
+    : `${formatCount(undated)} bills may be missing from ${step}, because their dates are not loaded yet.`;
 }
 
 export function crossPartySentence(count: number, total: number): string {

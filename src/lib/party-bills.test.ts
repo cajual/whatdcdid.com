@@ -7,6 +7,7 @@ import {
   partyBillsPath,
   stepLabel,
   stepsFor,
+  undatedStepSentence,
 } from "./party-bills";
 
 test("the address names the Congress, and the type if there is one", () => {
@@ -108,4 +109,14 @@ test.each([
   [1, 1, "1 of 1 bill has a cosponsor from another party"],
 ])("%i of %i bills with a cosponsor from another party", (n, m, sentence) => {
   expect(crossPartySentence(n, m)).toBe(sentence);
+});
+
+test("the step that goes by dates says how many bills it may be missing", () => {
+  expect(undatedStepSentence(0)).toBeNull();
+  expect(undatedStepSentence(1)).toBe(
+    "1 bill may be missing from “Passed at least one chamber”, because its dates are not loaded yet.",
+  );
+  expect(undatedStepSentence(1200, "hres")).toBe(
+    "1,200 bills may be missing from “Agreed to”, because their dates are not loaded yet.",
+  );
 });

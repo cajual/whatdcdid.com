@@ -16,11 +16,16 @@ import {
   type SponsorParty,
   sponsorPartyOf,
 } from "../lib/parties";
-import { type Step, stagesAt } from "../lib/party-bills";
+import { type Step, stagesAt, stagesHidingPassage } from "../lib/party-bills";
 import type { DisplayStage } from "../lib/stages";
 import { partiesDuring } from "./as-of";
 import { displayStageSql } from "./bill-rows";
-import { current, type StageCount, stageCounts } from "./bills";
+import {
+  current,
+  datesNotCurrent,
+  type StageCount,
+  stageCounts,
+} from "./bills";
 import { isFilter, isStorable } from "./bounds";
 import { inSnapshot } from "./snapshot";
 
@@ -49,6 +54,8 @@ export interface PartyBillsPage {
   rows: PartyBills[];
   /** The bills that `rows` leaves out, so that both add up to the total of the bills list. */
   reservedNumbers: number;
+  /** The loaded bills that may have passed a chamber, but whose dates are not current. */
+  undated: number;
   /** For every bill of the type. */
   counts: StageCount[];
   updated: Date | null;
@@ -62,7 +69,7 @@ export function partyBillsPage(
   return inSnapshot(db, async (snapshot) => {
     const updated = await lastUpdated(snapshot, ["members", "bills"]);
     if (!isStorable(congress) || !isFilter(type, billTypes)) {
-      return { rows: [], reservedNumbers: 0, counts: [], updated };
+      return { rows: [], reservedNumbers: 0, undated: 0, counts: [], updated };
     }
     const parties = await partiesDuring(snapshot, congress);
     // The rule for a member's party is in TypeScript, so the queries get its result.
@@ -85,6 +92,9 @@ export function partyBillsPage(
           loaded: countIf(isLoaded),
           inCommittee: countIf(and(isLoaded, isAt(["in-committee"]))),
           oneChamber: countIf(and(isLoaded, passedOneChamber)),
+          undated: countIf(
+            and(isLoaded, isAt(stagesHidingPassage), datesNotCurrent),
+          ),
           bothChambers: countIf(and(isLoaded, passedBothChambers)),
           president: countIf(and(isLoaded, isAt(stagesAt.president))),
           law: countIf(and(isLoaded, isAt(stagesAt.law))),
@@ -141,6 +151,7 @@ export function partyBillsPage(
         (sum, { stored, introduced }) => sum + stored - introduced,
         0,
       ),
+      undated: counted.reduce((sum, row) => sum + row.undated, 0),
       counts,
       updated,
     };
