@@ -437,3 +437,7 @@ Architecture and Roll-call votes now tell two cases apart. If a chamber's half o
 ## [2026-12-31] fix | A stop is dated from the last run without one
 
 Architecture says that the time given after a stop is that of the last run in which that chamber's half did not stop, even if it left a few votes out. The sentence in the foot says "last loaded without a stop" again, because such a run is not always "in full". The methodology page says the same.
+
+## [2026-12-31] fix | The home page before votes are loaded, and the link under "Members voting"
+
+The home page says that its footer leaves votes out until a run of `votes` has succeeded, and why the links under "Members voting" say that they list all roll-call votes. Architecture has the first in its table of sources.

@@ -1065,7 +1065,7 @@ describe("the cards on votes", () => {
     expect(text).toContain(
       "Of all the votes members could have cast in roll-call votes in these days, the share in which they voted yes, no, or present.",
     );
-    expect(text).toContain("List the votes in this chart");
+    expect(text).toContain("List all roll-call votes in these days");
     expect(text).not.toMatch(/still loading|update waiting|not filled in/);
     expect(html).not.toMatch(/\sstyle=/);
   });

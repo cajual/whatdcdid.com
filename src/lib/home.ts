@@ -112,6 +112,8 @@ export function cardListPath(
 /**
  * The lists with exactly the bills or votes that a card counts, one for each Congress, because a
  * list is of one Congress. When there are several, each link names its Congress and the number.
+ * The list of `voting` also has the attendance calls and elections that its share leaves out, so
+ * its links do not claim to be the votes in the chart.
  */
 export function cardLists(
   { key, byCongress }: Pick<HomeCard, "key" | "byCongress">,
@@ -119,10 +121,17 @@ export function cardLists(
 ): { text: string; href: string }[] {
   const several = byCongress.length > 1;
   const noun = isVoteCard(key) ? "vote" : "bill";
+  const textOf = (congress: number, total: number) => {
+    const from = several ? ` from the ${ordinal(congress)} Congress` : "";
+    if (key === "voting") {
+      return `List all roll-call votes${from} in these days`;
+    }
+    return several
+      ? `List ${formatCount(total)} ${total === 1 ? noun : `${noun}s`}${from}`
+      : `List the ${noun}s in this chart`;
+  };
   return byCongress.map(({ congress, total }) => ({
-    text: several
-      ? `List ${formatCount(total)} ${total === 1 ? noun : `${noun}s`} from the ${ordinal(congress)} Congress`
-      : `List the ${noun}s in this chart`,
+    text: textOf(congress, total),
     href: cardListPath(congress, key, window),
   }));
 }

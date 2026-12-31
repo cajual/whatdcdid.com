@@ -120,9 +120,21 @@ for (const [show, label, title, lines] of [
   });
 }
 
-for (const [show, label, title, lines] of [
-  ["votes", "Roll-call votes", "9 roll-call votes", "House votes"],
-  ["voting", "Members voting", "96% of possible votes cast", "House"],
+for (const [show, label, title, lines, link] of [
+  [
+    "votes",
+    "Roll-call votes",
+    "9 roll-call votes",
+    "House votes",
+    "List the votes in this chart",
+  ],
+  [
+    "voting",
+    "Members voting",
+    "96% of possible votes cast",
+    "House",
+    "List all roll-call votes in these days",
+  ],
 ] as const) {
   test(`the card “${label}” is drawn by the server, and leads to the votes of these days`, async ({
     browser,
@@ -143,9 +155,7 @@ for (const [show, label, title, lines] of [
       page.getByRole("list", { name: "Lines" }).getByRole("listitem").first(),
     ).toHaveText(lines);
     await expect(page.locator("#activity")).not.toContainText("still loading");
-    await page
-      .getByRole("link", { name: "List the votes in this chart" })
-      .click();
+    await page.getByRole("link", { name: link }).click();
     await expect(page).toHaveURL(
       "/votes?congress=119&from=2026-11-16&to=2026-12-15#list",
     );

@@ -389,6 +389,31 @@ describe("the cards on votes", () => {
     );
     expect((await read()).behind).toEqual([{ chamber: "house", since: null }]);
   });
+
+  test("before votes were ever loaded, the page's age is that of the bills and members", async () => {
+    const run = (
+      source: string,
+      finishedAt: Date,
+      status: "succeeded" | "failed" = "succeeded",
+    ) => ({ source, status, startedAt: finishedAt, finishedAt });
+    const older = new Date("2026-12-15T09:00:00Z");
+    await db
+      .insert(ingestRuns)
+      .values([run("bills", now), run("votes", now, "failed")]);
+    // Without the members the page still lacks a part that it always had.
+    expect((await read()).lastUpdated).toBeNull();
+    await db.insert(ingestRuns).values(run("members", older));
+    const page = await read();
+    expect(page).toMatchObject({
+      lastUpdated: older,
+      sources: ["Congress.gov"],
+      behind: [],
+    });
+    expect(page.cards.slice(-2)).toMatchObject([
+      { key: "votes", total: 0 },
+      { key: "voting", total: null },
+    ]);
+  });
 });
 
 /** Bills with every kind of event, in the window, before it, and in neither. */
@@ -825,7 +850,8 @@ test("the page is as old as the oldest of its three sources", async () => {
   await db.insert(ingestRuns).values(run("bills", billsAt));
   expect((await read()).lastUpdated).toBeNull();
   await db.insert(ingestRuns).values(run("members", membersAt));
-  expect((await read()).lastUpdated).toBeNull();
+  // The votes count once they have been loaded.
+  expect((await read()).lastUpdated).toEqual(membersAt);
   await db.insert(ingestRuns).values(run("votes", votesAt));
   expect((await read()).lastUpdated).toEqual(votesAt);
 });

@@ -111,7 +111,7 @@ A page names exactly the sources whose data it shows. One source too many makes 
 
 | Page | Sources |
 | --- | --- |
-| Home | `bills`, `members` for the seats, and `votes` for two of the cards |
+| Home | `bills`, `members` for the seats, and `votes` for two of the cards once it has been loaded |
 | Bills list | `bills` |
 | Members list | `members` |
 | Bill | `bills`, `members` for the sponsor and the cosponsors, and `votes` if the bill has any |

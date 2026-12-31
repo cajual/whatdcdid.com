@@ -147,9 +147,27 @@ describe("the lists of a card", () => {
     ]);
   });
 
-  test.each(["votes", "voting"] as const)(
-    "the card %s links to the votes it counts",
-    (key) => {
+  // The share leaves out some of the votes in its list, so its link does not say "this chart".
+  test.each([
+    [
+      "votes",
+      ["List the votes in this chart"],
+      [
+        "List 61 votes from the 119th Congress",
+        "List 1 vote from the 120th Congress",
+      ],
+    ],
+    [
+      "voting",
+      ["List all roll-call votes in these days"],
+      [
+        "List all roll-call votes from the 119th Congress in these days",
+        "List all roll-call votes from the 120th Congress in these days",
+      ],
+    ],
+  ] as const)(
+    "the card %s says which votes its links open",
+    (key, ofOne, ofTwo) => {
       const textsOf = (...totals: [number, number][]) =>
         cardLists(
           {
@@ -161,11 +179,8 @@ describe("the lists of a card", () => {
           },
           window,
         ).map(({ text }) => text);
-      expect(textsOf([119, 61])).toEqual(["List the votes in this chart"]);
-      expect(textsOf([119, 61], [120, 1])).toEqual([
-        "List 61 votes from the 119th Congress",
-        "List 1 vote from the 120th Congress",
-      ]);
+      expect(textsOf([119, 61])).toEqual(ofOne);
+      expect(textsOf([119, 61], [120, 1])).toEqual(ofTwo);
     },
   );
 

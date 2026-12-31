@@ -11,7 +11,11 @@ import {
 } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { billActions, bills, type Chamber, chambers } from "../db/schema";
-import { type VotesFreshness, votesFreshness } from "../ingest/freshness";
+import {
+  lastUpdated,
+  type VotesFreshness,
+  votesFreshness,
+} from "../ingest/freshness";
 import type { Values } from "../lib/chart";
 import {
   type CardKey,
@@ -385,6 +389,11 @@ export function homePage(
       membersListPage(snapshot, { congress }, now),
       votesFreshness(snapshot, { chambers, bills: true, members: true }),
     ]);
+    // Until votes are first loaded, the page is as old as the rest of it.
+    const withoutVotes =
+      updated === null
+        ? await lastUpdated(snapshot, ["bills", "members"])
+        : null;
     return {
       window: homeWindow(now).window,
       counted,
@@ -396,8 +405,8 @@ export function homePage(
       laws,
       halfway,
       members: { byChamber: members.byChamber, loading: members.loading },
-      lastUpdated: updated,
-      sources,
+      lastUpdated: updated ?? withoutVotes,
+      sources: withoutVotes ? ["Congress.gov"] : sources,
       behind,
     };
   });
