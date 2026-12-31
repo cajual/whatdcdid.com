@@ -21,5 +21,6 @@
 - [The bills list](bills-list.md): how the stage chart is scaled and what it leaves out, how a row marks a stage that may be behind, what the filters and the dates accept, and what the page says when a list is empty.
 - [The members pages](members-pages.md): who the party figures count, when a member is marked as no longer serving, what a member's page shows and leaves out, and what its counts of bills and votes cover.
 - [The votes pages](votes-pages.md): what the list of votes and the page of one vote show, when a part is left out, the words for each kind, outcome, and cast, how the bars are drawn, and what the foot says when the Senate's votes may be behind.
+- [Topics](topics.md): the labels a reader can look bills up by, which policy area each stands for, what an alias may be used for, and what the pages say about bills without a topic.
 - [Search](search.md): which bills and members a search covers, how a query is read, what counts as a match, and how long the queries take.
 - [Queries for pages](queries.md): which Congress a member is described as of, how the stage rule and the events by day are kept the same in SQL, how lists are ordered, what the counts leave out, why each call reads from one snapshot, what a query does with a value no row can have, and what the indexes are for.

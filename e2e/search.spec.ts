@@ -104,6 +104,25 @@ test("a member who left is marked, and one who was only listed is not found", as
   await expect(members(page)).toHaveCount(0);
 });
 
+test("a topic is found by an everyday word, and comes before everything else", async ({
+  page,
+}) => {
+  const topics = page
+    .getByRole("list", { name: "Topics" })
+    .getByRole("listitem");
+  for (const q of ["school", "Schools"]) {
+    await page.goto(`/search?q=${q}`);
+    await expect(headings(page).first(), q).toHaveText("Topics (1)");
+    await expect(topics, q).toHaveText("Schools and education");
+  }
+  await page.goto("/search?q=tax");
+  await expect(topics).toHaveText("Taxes");
+  await topics.getByRole("link").click();
+  await expect(page).toHaveURL("/topics/taxes?congress=119");
+  await page.goto("/search?q=zebra");
+  await expect(topics).toHaveCount(0);
+});
+
 test("a search that matches nothing says so and what can be searched", async ({
   page,
 }) => {

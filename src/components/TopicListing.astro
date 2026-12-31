@@ -1,0 +1,95 @@
+---
+import { updateWaitingSentence } from "../lib/bills-list";
+import { emptyListSentence } from "../lib/congress-param";
+import {
+  type LabelCounts,
+  type TopicList,
+  topicCountSentence,
+  topicPath,
+  unlabeledSentence,
+} from "../lib/topic-pages";
+import type { Topic } from "../lib/topics";
+import type { BillRow, Page } from "../queries/bill-rows";
+import type { StageCount } from "../queries/bills";
+import BillRows from "./BillRows.astro";
+import StageChart from "./StageChart.astro";
+
+// Everything on the page of one topic under its heading.
+
+type Props = {
+  topic: Topic;
+  list: TopicList;
+  now: Date;
+  bills: Page<BillRow>;
+  /** At every stage, whatever the one in force. */
+  stages: StageCount[];
+  labels: LabelCounts;
+};
+
+const { topic, list, now, bills, stages, labels } = Astro.props;
+const { congress, stage } = list;
+
+const unlabeled = unlabeledSentence(congress, labels);
+const updates = updateWaitingSentence(undefined, stages);
+const total = topicCountSentence(topic, list, bills.total);
+
+/** Leads past the chart to the list, as on the bills list. */
+const listPath = (changes: Partial<TopicList> & { page?: number }) =>
+  `${topicPath(topic, { ...list, ...changes })}#list`;
+---
+
+{
+  labels.total === 0 ? (
+    <p>{emptyListSentence(congress, now)}</p>
+  ) : (
+    <div class="beside">
+      <div>
+        <section>
+          <h2>{stages.length > 0 ? "Bills and resolutions at each stage" : "About this topic"}</h2>
+          {stages.length > 0 && (
+            <StageChart
+              counts={stages}
+              selected={stage}
+              hrefOf={(chosen) => listPath({ stage: chosen })}
+            />
+          )}
+        </section>
+        {updates && <p class="note">{updates}</p>}
+        <p class="note">
+          The Library of Congress calls this policy area “{topic.policyArea}”.{" "}
+          <a href="/methodology#topics">How topics work</a>
+        </p>
+        {unlabeled && <p class="note">{unlabeled}</p>}
+      </div>
+
+      <section id="list">
+        <h2>Bills and resolutions</h2>
+        {stage && <p class="note"><a href={listPath({ stage: undefined })}>Show all stages</a></p>}
+        {bills.total === 0 && <p>{total}</p>}
+        <BillRows
+          bills={bills}
+          label="Bills and resolutions"
+          hrefOf={(page) => listPath({ page })}
+        >
+          <p class="total">{total}</p>
+        </BillRows>
+      </section>
+    </div>
+  )
+}
+
+<style>
+  .note {
+    color: var(--muted);
+    font: var(--text-sm) / 1.5 var(--sans);
+  }
+
+  section + .note {
+    margin-top: var(--space-3);
+  }
+
+  .total {
+    margin-bottom: var(--space-1);
+    font: 700 1.45rem / 1.2 var(--head);
+  }
+</style>
