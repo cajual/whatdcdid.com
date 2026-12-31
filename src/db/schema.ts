@@ -163,6 +163,8 @@ export const bills = pgTable(
     sourceUrl: text("source_url"),
     needsDetail: boolean("needs_detail").notNull().default(true),
     detailVersion: text("detail_version"),
+    // When the latest attempt to fetch or store the detail failed. Null after a success.
+    detailFailedAt: timestamp("detail_failed_at", { withTimezone: true }),
   },
   (table) => [
     unique().on(table.congress, table.type, table.number),

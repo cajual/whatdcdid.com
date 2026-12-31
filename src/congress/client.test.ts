@@ -262,3 +262,49 @@ test.each([
     expect(client.remaining).toBe(10);
   },
 );
+
+test("calls that overlap share the budget, and each counts its own requests", async () => {
+  const next = "https://api.congress.gov/v3/things?offset=250";
+  const { client, requests } = setUp(
+    [
+      json({ things: ["a"], pagination: { next } }),
+      json({ bill: 1 }),
+      json({ things: ["b"], pagination: {} }),
+    ],
+    3,
+  );
+  const counts = { list: 0, single: 0, late: 0 };
+  const results = await Promise.allSettled([
+    client.getAll("/things", page, {}, () => {
+      counts.list += 1;
+    }),
+    client.get("/bill/119/hr/1", anything, {}, () => {
+      counts.single += 1;
+    }),
+  ]);
+  expect(results.map(({ status }) => status)).toEqual([
+    "fulfilled",
+    "fulfilled",
+  ]);
+  const late = client.get("/late", anything, {}, () => {
+    counts.late += 1;
+  });
+  expect(await errorFrom(late)).toBeInstanceOf(RequestBudgetExhausted);
+  expect(counts).toEqual({ list: 2, single: 1, late: 0 });
+  expect(requests).toHaveLength(3);
+});
+
+test("requests started together never exceed the budget", async () => {
+  const { client, requests } = setUp([json({}), json({})], 2);
+  const results = await Promise.allSettled(
+    ["/a", "/b", "/c", "/d"].map((path) => client.get(path, anything)),
+  );
+  expect(results.map(({ status }) => status)).toEqual([
+    "fulfilled",
+    "fulfilled",
+    "rejected",
+    "rejected",
+  ]);
+  expect(requests).toHaveLength(2);
+  expect(client.remaining).toBe(0);
+});

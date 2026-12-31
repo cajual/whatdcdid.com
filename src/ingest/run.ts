@@ -13,6 +13,8 @@ export type RunDeps = {
   secrets: string[];
   /** The same for every source, so it limits the whole command. */
   deadline: Date;
+  /** Set by tests that need one request to follow another. */
+  detailConcurrency?: number | undefined;
 };
 
 const maxErrorLength = 2000;
@@ -135,7 +137,14 @@ export async function runSource(
 
 /** Returns the source's summary, or null if another run of the source holds the lock. */
 function runInTransaction(
-  { db, clock, fetch, createCongressClient, deadline }: RunDeps,
+  {
+    db,
+    clock,
+    fetch,
+    createCongressClient,
+    deadline,
+    detailConcurrency,
+  }: RunDeps,
   source: Source,
   now: Date,
 ): Promise<RunSummary | null> {
@@ -186,6 +195,7 @@ function runInTransaction(
       congress: createCongressClient(source.requestBudget ?? 0),
       clock,
       deadline,
+      detailConcurrency,
     });
   });
 }

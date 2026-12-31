@@ -27,6 +27,8 @@ export interface SourceContext {
   clock: () => Date;
   /** A long source stops at this time and leaves the rest for its next run. */
   deadline: Date;
+  /** How many records' details to fetch at once. The default is in details.ts. */
+  detailConcurrency?: number | undefined;
 }
 
 export interface Source {

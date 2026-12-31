@@ -103,3 +103,19 @@ Added to the architecture page that a run of `members` fails when at least ten d
 ## [2026-12-30] update | Members source remembers failures
 
 Added `detail_failed_at` to the data model page with migration `0003`, and rewrote on the architecture page the order in which `members` fetches details, what it skips, and what fails a run. Recorded on the Congress.gov API page that the member list of a Congress includes former members, and which Bioguide IDs the schemas accept.
+
+## [2026-12-30] update | Bills source
+
+Added to the architecture page how the `bills` source lists and fetches bills, what its summary holds, and how long a first load takes, with the numbers of its first live run. The rules for a record that fails now cover members and bills together, as the code does in `src/ingest/details.ts`. Added `detail_failed_at` for bills to the data model page with migration `0004`, and the slow evening to the Congress.gov API page.
+
+## [2026-12-30] update | Sources fetch eight records at once
+
+Added to the architecture page why `members` and `bills` fetch eight details at the same time, with the measurements behind it, and what that changes in the rules for stopping. The estimate for the first load of bills is now about 6 hours, from a live run at that setting.
+
+## [2026-12-30] update | Outages at eight records at once, and stages with a change waiting
+
+Changed on the architecture page what happens to records behind the fifth temporary failure, and added the limit on how far ahead of a slow record the sources fetch. A bill that still needs its detail no longer becomes `died` when its Congress ends; the data model page says so too.
+
+## [2026-12-30] update | Unchanged bills count as good
+
+Corrected on the architecture page which details the new failures of a run are compared with: for `bills`, unchanged bills now count along with the stored ones.

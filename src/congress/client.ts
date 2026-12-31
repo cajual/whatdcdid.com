@@ -28,11 +28,16 @@ export class RequestBudgetExhausted extends Error {
 }
 
 export interface CongressClient {
-  /** One GET, parsed with `schema`. Throws RequestBudgetExhausted before sending if none remain. */
+  /**
+   * One GET, parsed with `schema`. Throws RequestBudgetExhausted before sending if none
+   * remain. `onRequest` is called for each request sent, here and in `getAll`, so that a
+   * caller can count its own when several share the budget.
+   */
   get<T>(
     path: string,
     schema: z.ZodType<T>,
     params?: Record<string, string>,
+    onRequest?: () => void,
   ): Promise<T>;
   /**
    * Follows `pagination.next` until it is absent, 250 results a page. It returns the whole
@@ -44,6 +49,7 @@ export interface CongressClient {
     path: string,
     pageSchema: z.ZodType<{ items: Item[]; next?: string }>,
     params?: Record<string, string>,
+    onRequest?: () => void,
   ): Promise<Item[]>;
   readonly remaining: number;
 }
@@ -59,14 +65,20 @@ export function createCongressClient(options: {
 }): CongressClient {
   let remaining = options.budget;
 
-  async function request<T>(url: URL, schema: z.ZodType<T>): Promise<T> {
+  async function request<T>(
+    url: URL,
+    schema: z.ZodType<T>,
+    onRequest?: () => void,
+  ): Promise<T> {
     const label = `GET ${url.pathname}${url.search}`;
     if (remaining <= 0) {
       throw new RequestBudgetExhausted(
         `no requests left in this run's budget of ${options.budget} for ${label}`,
       );
     }
+    // Counted before anything is awaited, so calls that overlap cannot overspend.
     remaining -= 1;
+    onRequest?.();
 
     let response: Response;
     try {
@@ -145,18 +157,19 @@ export function createCongressClient(options: {
   }
 
   return {
-    get: async (path, schema, params = {}) =>
-      request(firstUrl(path, params), schema),
+    get: async (path, schema, params = {}, onRequest) =>
+      request(firstUrl(path, params), schema, onRequest),
 
     async getAll<Item>(
       path: string,
       pageSchema: z.ZodType<{ items: Item[]; next?: string }>,
       params: Record<string, string> = {},
+      onRequest?: () => void,
     ) {
       const items: Item[] = [];
       let url = firstUrl(path, { ...params, limit: pageSize });
       while (true) {
-        const page = await request(url, pageSchema);
+        const page = await request(url, pageSchema, onRequest);
         items.push(...page.items);
         if (page.next === undefined) return items;
         const next = URL.parse(page.next);

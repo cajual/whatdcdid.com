@@ -1,6 +1,6 @@
 # Congress.gov API
 
-Members and bills come from the Congress.gov API, version 3, at `https://api.congress.gov/v3`. `src/congress/client.ts` sends the requests, and `src/congress/schemas.ts` checks each response and turns it into the values the tables store. The `members` source uses both. The `bills` source in [the members and bills plan](../superpowers/plans/2026-12-30-members-and-bills-data.md) will too, but is not built yet.
+Members and bills come from the Congress.gov API, version 3, at `https://api.congress.gov/v3`. `src/congress/client.ts` sends the requests, and `src/congress/schemas.ts` checks each response and turns it into the values the tables store. The `members` and `bills` sources use both.
 
 The facts about the API on this page were checked against the live service on 2026-12-30, unless the text says otherwise.
 
@@ -28,9 +28,9 @@ The key is the environment variable `CONGRESS_API_KEY`, free from [api.congress.
 
 The `x-ratelimit-limit` header gives our key 20,000 requests an hour. The API's documentation says 5,000. Over the limit, the API answers 429 with the code `OVER_RATE_LIMIT`. The public `DEMO_KEY` works but allows ten requests an hour.
 
-Each client is created with a budget, the number of requests it may send. Every request counts, including one that fails. When none are left, the client throws `RequestBudgetExhausted` without sending anything, so a source can stop there and leave the rest for its next run. A list is fetched whole or not at all: if a page fails or the budget runs out partway, the pages already fetched are discarded and their requests stay spent. A source's budget therefore has to cover its longest list with room to spare. The longest is the bill list of a whole Congress, about 85 pages, against a bills budget of 6,000.
+Each client is created with a budget, the number of requests it may send. Every request counts, including one that fails, and it counts before it is sent, so calls that overlap cannot exceed the budget. When none are left, the client throws `RequestBudgetExhausted` without sending anything, so a source can stop there and leave the rest for its next run. A list is fetched whole or not at all: if a page fails or the budget runs out partway, the pages already fetched are discarded and their requests stay spent. A source's budget therefore has to cover its longest list with room to spare. The longest is the bill list of a whole Congress, about 85 pages, against a bills budget of 6,000.
 
-Requests are fast: over 368 sent one after another, the median took 0.11 seconds and nine in ten took under 0.6 seconds. The first run of `members`, the same day, averaged 0.14 seconds a request over 500, including the time to store the results.
+Requests are fast: over 368 sent one after another, the median took 0.11 seconds and nine in ten took under 0.6 seconds. The first run of `members`, the same day, averaged 0.14 seconds a request over 500, including the time to store the results. The API can be much slower: that evening the first run of `bills` averaged 1.8 seconds a request over 655. It answers requests sent side by side without slowing down much, so the sources fetch [eight records at once](architecture.md#eight-records-at-once).
 
 ## When a request fails
 
