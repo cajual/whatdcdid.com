@@ -279,3 +279,7 @@ The page now says that a bill's page also marks such members, that a cosponsor w
 ## [2026-12-31] fix | What the end of a Congress changes on the home and methodology pages
 
 When a Congress ends, the home page now shows the bills left unfinished in place of the two figures that would fall to zero. The methodology page says which bills keep their stage then, defines each stage by the votes that stand, and gives the exact order of every list. The wiki pages on both explain the choices.
+
+## [2026-12-31] fix | Bills with an update waiting when a Congress ends
+
+The home and methodology pages said that every bill one chamber had passed becomes unfinished when the Congress ends. The ingest leaves out bills with an update waiting, so both pages now say so, and the home page counts and links those still at the two stages.

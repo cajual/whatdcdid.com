@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { experimental_AstroContainer as AstroContainer } from "astro/container";
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import Base from "../layouts/Base.astro";
 import { securityHeaders } from "../lib/security-headers";
 import { stageLabel, stageSteps } from "../lib/stages";
@@ -844,11 +844,53 @@ test("once the Congress has ended, the home feed counts what was left unfinished
     ],
   ]);
   const text = textOf(html);
-  expect(text).toContain(
-    "When the Congress ended, the bills listed as “Passed the House” or “Passed the Senate” moved to “Unfinished when the Congress ended”.",
-  );
   expect(text).toContain("1 of the bills and resolutions counted here has");
   expect(text).not.toContain("later reached another stage");
+});
+
+describe("the home feed's note on bills that one chamber passed, after the Congress", () => {
+  const moved =
+    "Now that the Congress has ended, bills that would be listed as “Passed the House” or “Passed the Senate” are listed as “Unfinished when the Congress ended”.";
+  const died = { stage: "died", count: 1500, awaitingUpdate: 0 };
+  const house = { stage: "passed-house", count: 1, awaitingUpdate: 1 };
+  const senate = { stage: "passed-senate", count: 1200, awaitingUpdate: 1200 };
+  const houseLink = {
+    href: "/bills?congress=119&stage=passed-house#list",
+    text: "1 is still listed as “Passed the House”",
+  };
+  const senateLink = {
+    href: "/bills?congress=119&stage=passed-senate#list",
+    text: "1,200 are still listed as “Passed the Senate”",
+  };
+  const kept =
+    "Bills with an update waiting keep their stage until the update is loaded, so";
+
+  test.each([
+    ["none kept its stage", [], [], null],
+    ["one kept it", [house], [houseLink], `${kept} ${houseLink.text}`],
+    [
+      "some kept each of the two",
+      [house, senate],
+      [houseLink, senateLink],
+      `${kept} ${houseLink.text} and ${senateLink.text}`,
+    ],
+  ])("%s", async (_, waiting, links, sentence) => {
+    const html = await render(HomeFeed, {
+      congress: 119,
+      now: inThe120th,
+      counts: [died, ...waiting],
+      activity: [action],
+    });
+    const text = textOf(html);
+    expect(text).toContain(moved);
+    if (sentence) expect(text).toContain(`${moved} ${sentence}`);
+    else expect(text).not.toContain("keep their stage");
+    expect(
+      linksIn(html)
+        .filter(({ href }) => href?.includes("stage=passed-"))
+        .map(({ href, text }) => ({ href, text })),
+    ).toEqual(links);
+  });
 });
 
 test("a full list of latest actions says that others may be missing", async () => {

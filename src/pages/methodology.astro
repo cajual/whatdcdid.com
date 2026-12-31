@@ -28,16 +28,16 @@ const stageMeanings: Record<BillStage, string> = {
   "passed-senate":
     "The Senate's passage of the bill stands, and neither a passage nor a failed vote in the House does. A resolution that only the Senate votes on is listed under “Agreed to” instead.",
   "failed-house":
-    "The latest vote on passing the bill was in the House, and the bill failed it. The House has not agreed to reconsider that vote.",
+    "The latest vote on passing the bill was in the House, and the bill failed it. The record does not show that the House agreed to reconsider that vote.",
   "failed-senate":
-    "The latest vote on passing the bill was in the Senate, and the bill failed it. The Senate has not agreed to reconsider that vote.",
+    "The latest vote on passing the bill was in the Senate, and the bill failed it. The record does not show that the Senate agreed to reconsider that vote.",
   "chambers-disagree":
     "The passages of both chambers stand, and the record shows that their texts differ.",
   "passed-both":
     "The passages of both chambers stand, with the same text. The record does not show that the bill was sent to the president.",
   "to-president":
     "The bill was sent to the president. The record does not show a signature, a veto, or a law.",
-  law: "Congress.gov lists a law for the bill, or its recorded actions show that the president signed it, that it became law without a signature, or that it became a public or private law.",
+  law: "Congress.gov lists a law for the bill, or its recorded actions show that the president signed it or that it became law.",
   vetoed:
     "The president vetoed the bill. The record does not show that both chambers overrode the veto.",
   "veto-overridden":
@@ -48,7 +48,7 @@ const stageMeanings: Record<BillStage, string> = {
     "Both chambers have passed, with the same text, a joint resolution that proposes an amendment to the Constitution. The site recognizes such a resolution by its title.",
   "agreed-to":
     "One chamber agreed to a resolution that only it votes on, or both chambers agreed to a concurrent resolution with the same text.",
-  died: "The Congress ended while the bill was at “Introduced”, “In committee”, “Passed the House”, “Passed the Senate”, or “House and Senate versions differ”. A bill that had no stage is listed here too, except in the two cases under “When a bill has no stage” that can also occur after a Congress. Bills at every other stage keep it. A bill with a change waiting also keeps its stage until the change is loaded.",
+  died: "The Congress ended with the bill at “Introduced”, “In committee”, “Passed the House”, “Passed the Senate”, or “House and Senate versions differ”. Bills at every other stage keep it when the Congress ends. A bill listed as “No stage determined” moves here too, with two exceptions. One is a bill that both chambers have passed. The other is a bill for which Congress.gov gives a latest action but no list of actions. A bill with a change waiting does not move before the change is loaded.",
 };
 ---
 
@@ -115,11 +115,14 @@ const stageMeanings: Record<BillStage, string> = {
           A bill has one stage at a time. One that passed the House and later became law is listed under “{stageLabel("law")}” and no longer under “{stageLabel("passed-house")}”.
         </p>
         <p>
-          On December 30, 2026, we tested the rules on the public bill status files that the Government Publishing Office offers for download, for the 116th to the 119th Congresses. In those files, 1,150 bills had become law. Without the list of laws, the actions alone gave the right answer for 1,149 of them. The record of the other one shows no signing. That result says nothing about how often the other stages are right.
+          On December 30, 2026, we tested the rules on the public bill status files that the Government Publishing Office offers for download, for the 116th to the 119th Congresses. For the 116th and the 117th we used only bills and joint resolutions, without the other types of resolution. In the files we used, 1,150 bills had become law. Without the list of laws, the actions alone gave the right answer for 1,149 of them. The record of the other one shows no signing. That result says nothing about how often the other stages are right.
         </p>
         <h3>What each stage means</h3>
         <p>
-          In these descriptions, passing a bill includes agreeing to a resolution. A passage stands unless the chamber has taken it back. A failed vote stands until the chamber agrees to reconsider it or the bill is passed.
+          In these descriptions, passing a bill includes agreeing to a resolution. A passage stands unless the chamber has taken it back. A failed vote stands until the bill is passed or the chamber agrees to reconsider the vote, which means to vote again.
+        </p>
+        <p>
+          The rules do not cover a chamber that agrees to reconsider a vote that the bill had passed. We found no example of that in the records. Such a bill would keep the stage it had.
         </p>
         <dl>
           {billStages.map((stage) => (
@@ -143,7 +146,7 @@ const stageMeanings: Record<BillStage, string> = {
           <li>Congress.gov gives a latest action for the bill but no list of actions.</li>
         </ul>
         <p>
-          Three more occur only until the Congress ends. The bill is then listed as “{stageLabel("died")}”:
+          Three more apply until the Congress ends. A bill in one of these cases is then listed as “{stageLabel("died")}”, unless a change to it is waiting to be loaded:
         </p>
         <ul>
           <li>A committee has finished with the bill, and neither chamber has voted on it.</li>
@@ -219,7 +222,7 @@ const stageMeanings: Record<BillStage, string> = {
           </div>
           <div>
             <dt>{stageLabel("died")}</dt>{" "}
-            <dd>Loaded bills that are at that stage. Once a Congress has ended, the home page shows this number in place of the two for “{stageLabel("passed-house")}” and “{stageLabel("passed-senate")}”, because bills at those stages move to this one.</dd>
+            <dd>Loaded bills that are at that stage. At the first successful check after a Congress ends, bills at “{stageLabel("passed-house")}” and “{stageLabel("passed-senate")}” move to this stage. From then on, the home page shows this number in place of the two for those stages. A bill with a change waiting does not move before the change is loaded.</dd>
           </div>
           <div>
             <dt>Bills at each stage</dt>{" "}
@@ -263,7 +266,7 @@ const stageMeanings: Record<BillStage, string> = {
           The site's own sentences about what happened to a bill come from a fixed set. Which one appears depends on the bill's type and stage, and not on its sponsor or on any party. The sentences for the House and the Senate have the same wording. No list of bills or members is ordered by party.
         </p>
         <p>
-          Bills are listed by the date of their latest action, newest first. Those with the same date are in order of type and number, and those without an action come last. On a member's page, which covers every Congress on this site, the newer Congress comes before type and number. A bill's history is also newest first, and entries from the same day keep the order of Congress.gov. Cosponsors are in the order in which Congress.gov lists them. Members are listed by last name and then first name, and the terms and parties in a member's record by year, oldest first. The chart and the filter for stages follow the path of a bill. The bars for parties are in alphabetical order, with members whose party is not known last.
+          Bills are listed by the date of their latest action, newest first. Those with the same date are in order of type and number, and those without an action come last. On a member's page, which covers every Congress on this site, the newer Congress comes before type and number. A bill's history is also newest first, and entries from the same day keep the order of Congress.gov. Cosponsors are in the order in which Congress.gov lists them. Members are listed by last name and then first name, and the terms and parties in a member's record by year, oldest first. The chart and the filter for stages follow the path of a bill, and the entries for bills without a stage come last. The bars for parties are in alphabetical order, with members whose party is not known last.
         </p>
       </div>
     </section>

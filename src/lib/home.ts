@@ -1,5 +1,6 @@
 import { type StageCount, type StageFilter, stagesOf } from "../queries/bills";
 import { billsPath, loadingSentence, stageFilterLabel } from "./bills-list";
+import { formatCount } from "./format";
 
 // The figures of the home page. See docs/wiki/home-page.md.
 
@@ -43,6 +44,24 @@ export function homeFigures(
       href: `${billsPath({ congress, stage })}#list`,
     })),
   ];
+}
+
+/**
+ * The bills of a closed Congress that are still at a "Passed" stage. The ingest passes over a
+ * bill with an update waiting when it closes a Congress, so these all have one.
+ */
+export function stillPassed(
+  congress: number,
+  counts: Counts,
+): { text: string; href: string }[] {
+  return (["passed-house", "passed-senate"] as const).flatMap((stage) => {
+    const count = sum(counts.filter((counted) => counted.stage === stage));
+    if (count === 0) return [];
+    return {
+      text: `${formatCount(count)} ${count === 1 ? "is" : "are"} still listed as “${stageFilterLabel(stage)}”`,
+      href: `${billsPath({ congress, stage })}#list`,
+    };
+  });
 }
 
 /**
