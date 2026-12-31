@@ -163,3 +163,7 @@ The page on words and figures now says that a label or a sentence does not expla
 ## [2026-12-31] update | Stage labels without a type, and the tracker for amendments
 
 The page on words and figures now says when to leave the bill's type out of a stage label, and that the tracker keeps "States" still to come after both chambers pass a constitutional amendment.
+
+## [2026-12-31] update | Seats without "at large", and two sentences about stages
+
+The page on words and figures now says why a member without a district gets only the state's name, when a sentence may name a chamber, and why the sentence for an unfinished bill says "without" and not "before".

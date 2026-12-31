@@ -168,7 +168,7 @@ export function whatHappened(
     case "introduced":
       return `${label} was introduced in ${chamber}.`;
     case "in-committee":
-      return `${label} is in committee in ${chamber}.`;
+      return `${label} is in committee.`;
     case "passed-house":
       return `The House ${passed} ${label}.`;
     case "passed-senate":
@@ -200,14 +200,14 @@ export function whatHappened(
         : `The House and the Senate agreed to ${label}.`;
     case "died":
       if (type === "hr" || type === "s") {
-        return `The Congress ended before ${label} became law.`;
+        return `The Congress ended without ${label} becoming law.`;
       }
       if (isSimple(type)) {
-        return `The Congress ended before ${chamber} agreed to ${label}.`;
+        return `The Congress ended without ${chamber} agreeing to ${label}.`;
       }
       // For a joint resolution too: one that proposes a constitutional amendment never
       // becomes law. A measure both chambers passed in one version is not "died".
-      return `The Congress ended before the House and the Senate ${passed} the same version of ${label}.`;
+      return `The Congress ended without the House and the Senate ${isConcurrent(type) ? "agreeing to" : "passing"} the same version of ${label}.`;
     case "none":
     case "not-loaded":
     case "no-actions":

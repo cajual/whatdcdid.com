@@ -48,15 +48,10 @@ const dateFormat = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
 });
 
-/** The day of a point in time, in UTC, as "July 4, 2025". */
-export function formatInstant(at: Date): string {
-  return dateFormat.format(at);
-}
-
 /** A stored YYYY-MM-DD as "July 4, 2025". */
 export function formatDate(date: string): string {
   // A date without a time is read as midnight UTC, so formatting in UTC keeps the day.
-  return formatInstant(new Date(date));
+  return dateFormat.format(new Date(date));
 }
 
 /** What a member is called. In the House the stored member type is already the title. */
@@ -74,7 +69,7 @@ export function partyName(storedName: string): string {
   return storedName === "Democratic" ? "Democrat" : storedName;
 }
 
-const states: Record<string, string> = {
+const placeNames: Record<string, string> = {
   AL: "Alabama",
   AK: "Alaska",
   AZ: "Arizona",
@@ -125,10 +120,8 @@ const states: Record<string, string> = {
   WV: "West Virginia",
   WI: "Wisconsin",
   WY: "Wyoming",
-};
-
-// Each sends one Delegate to the House, or in Puerto Rico's case a Resident Commissioner.
-const nonStates: Record<string, string> = {
+  // Not states. Each sends a Delegate to the House, or in Puerto Rico's case a Resident
+  // Commissioner.
   AS: "American Samoa",
   DC: "District of Columbia",
   GU: "Guam",
@@ -139,16 +132,16 @@ const nonStates: Record<string, string> = {
 
 /**
  * The place a member represents. A House term has no district when the state has one seat,
- * and in every place that is not a state.
+ * and in every place that is not a state. The name then stands alone, because a missing
+ * district does not prove that there is only one seat.
  */
 export function seat(
   stateCode: string,
   district: number | null,
   chamber: Chamber,
 ): string {
-  const state = states[stateCode];
-  const place = state ?? nonStates[stateCode] ?? stateCode;
-  if (chamber === "senate") return place;
-  if (district !== null) return `${place}, ${ordinal(district)} district`;
-  return state === undefined ? place : `${place}, at large`;
+  const place = placeNames[stateCode] ?? stateCode;
+  return chamber === "senate" || district === null || district < 1
+    ? place
+    : `${place}, ${ordinal(district)} district`;
 }

@@ -6,7 +6,6 @@ import {
   billPath,
   congressGovUrl,
   formatDate,
-  formatInstant,
   memberTitle,
   ordinal,
   partyLetter,
@@ -19,7 +18,16 @@ afterEach(() => {
 });
 
 test.each([
+  [11, "11th"],
+  [12, "12th"],
+  [13, "13th"],
+  [21, "21st"],
+  [22, "22nd"],
+  [23, "23rd"],
+  [101, "101st"],
   [111, "111th"],
+  [112, "112th"],
+  [113, "113th"],
   [119, "119th"],
   [120, "120th"],
   [121, "121st"],
@@ -83,18 +91,12 @@ describe.each([
   ["UTC", 4],
   ["Pacific/Kiritimati", 4],
 ])("in the time zone %s", (zone, localDay) => {
-  test("dates are the stored day and times are the day in UTC", () => {
+  test("a stored date keeps its day", () => {
     vi.stubEnv("TZ", zone);
     // Shows that the zone took effect.
     expect(new Date("2025-07-04T00:00:00Z").getDate()).toBe(localDay);
 
     expect(formatDate("2025-07-04")).toBe("July 4, 2025");
-    expect(formatInstant(new Date("2025-07-04T00:00:00Z"))).toBe(
-      "July 4, 2025",
-    );
-    expect(formatInstant(new Date("2025-07-04T23:59:59Z"))).toBe(
-      "July 4, 2025",
-    );
   });
 });
 
@@ -124,7 +126,10 @@ test.each([
   ["VA", 1, "house", "Virginia, 1st district"],
   ["PA", null, "senate", "Pennsylvania"],
   ["WY", null, "senate", "Wyoming"],
-  ["WY", null, "house", "Wyoming, at large"],
+  ["WY", null, "house", "Wyoming"],
+  ["WY", 0, "house", "Wyoming"],
+  // As it would be if the source left a district out.
+  ["TX", null, "house", "Texas"],
   ["DC", null, "house", "District of Columbia"],
   ["GU", null, "house", "Guam"],
   ["PR", null, "house", "Puerto Rico"],

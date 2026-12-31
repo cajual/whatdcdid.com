@@ -16,7 +16,8 @@ These apply to every label and sentence, on top of the [writing guide](../writin
 - A bill "became law". It was not "enacted".
 - Write "the president", in lower case and without a name.
 - A bill "failed a vote". It was not "voted down" or "voted against", because some votes in the House need two-thirds and can fail with a majority in favour.
-- When the Congress ends first, say so. Do not say the bill was killed or failed. For a joint resolution, the sentence says that the two chambers had not passed the same version. "Before it became law" would be wrong for a constitutional amendment, which never becomes a law, and the sentence does not know the title.
+- When the Congress ends first, say so. Do not say the bill was killed or failed. For a joint resolution, the sentence says that the two chambers had not passed the same version. "Without becoming law" would mislead for a constitutional amendment, which never becomes a law, and the sentence does not know the title. Write "without" and not "before", because "ended before it became law" can be read as saying that it became law later.
+- Name a chamber only when the stage or the bill's type settles it. The type says where a bill was introduced, so that sentence names the chamber. The stage `in-committee` does not say whose committee has the bill, so that sentence names none.
 - The stage `sent-to-states` comes from the two chambers' votes and not from a record of the sending. The site therefore says that Congress passed the proposed amendment, and does not say that it was sent to the states.
 - The sentence carries no date. A bill's row holds only the date of its latest action, which is often another event: the latest action of H.R. 139 is the Senate receiving it, weeks after the House passed it.
 
@@ -30,4 +31,4 @@ There is no tracker when the stage does not say how far the bill got (`died`) or
 
 ## Seats
 
-Congress.gov gives a House member no district when the state has one seat, and gives none to the five Delegates and the Resident Commissioner. We checked this on 2026-12-31 against all 557 stored members of the 119th Congress; no district is 0. `seat` adds "at large" for a state and gives only the name for a place that is not a state, where the member's title already says that they are a Delegate.
+A House member whose district is null gets the state's name alone, such as "Wyoming". Congress.gov gives no district when the state has one seat, and gives none to the five Delegates and the Resident Commissioner. We checked this on 2026-12-31 against all 557 stored members of the 119th Congress; no district is 0. The site does not add "at large", because if the source left out the district of a member from a larger state, the page would then say something false.

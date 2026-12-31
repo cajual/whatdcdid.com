@@ -1,4 +1,4 @@
-import type { BillStage, BillType } from "../db/schema";
+import type { BillStage, BillType, Chamber } from "../db/schema";
 
 // The rules are described in docs/wiki/data-model.md, under "Bill stages". Five-digit and
 // four-digit action codes are the Library of Congress's. Codes that start with H or E are
@@ -8,8 +8,6 @@ import type { BillStage, BillType } from "../db/schema";
 // recorded actions, most of them from the 116th to the 119th Congresses. It is anchored so
 // that a mention of an event is not taken for the event. Unfamiliar wording never settles
 // a stage.
-
-type Chamber = "house" | "senate";
 
 export interface StageInput {
   type: BillType;
