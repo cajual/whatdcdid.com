@@ -1,6 +1,6 @@
 # Page frame and design tokens
 
-Every page renders inside `src/layouts/Base.astro`, which holds the site's name, the navigation, the theme button, and the footer with the time of the last update. The look follows mockup G in [Decisions: visual design](decisions-design.md), which replaced direction D on 2026-12-31.
+Every page renders inside `src/layouts/Base.astro`, which holds the site's name, the navigation, the [search](search.md) field, the theme button, and the footer with the time of the last update. The look follows mockup G in [Decisions: visual design](decisions-design.md), which replaced direction D on 2026-12-31.
 
 ## Tokens
 
@@ -20,10 +20,13 @@ The colours, fonts, type sizes, and spacing are custom properties in `src/styles
 
 **Navigation on a phone.** The links wrap onto more rows, so there is no menu that needs a script. Below 1120px the theme button stands beside the name, down to a width of 320px, and the links get the rows below. The button is then drawn before the links but still gets the keyboard focus after them, because the order in the markup is the one for a wide screen.
 
+**The search field.** From 1760px on, the field stands between the links and the theme button, as in the mockup. Below that it has a row of its own under the links, as wide as the page. We measured where the change has to be: at 1504px the field fits beside the seven links but cuts off about a third of its placeholder, and at 1664px the whole placeholder shows in the fonts of the machine we measured on. The body font is the reader's own system font, so its width differs between machines: on the CI machine the placeholder was 2px too long at 1664px. The change is therefore at 1760px, which leaves about 90px to spare. A new navigation link moves that point, and `e2e/search.spec.ts` then fails. At 320px the last letters of the placeholder are cut off. The label is for screen readers only. As with the theme button, the keyboard focus follows the markup, so on a narrower screen the field gets it before the button that is drawn above it.
+
 ## Using the frame
 
 - A page passes `sources`, the names of the publishers its data comes from, and the footer shows them under the time.
 - `lastUpdated` is required, so that no page leaves out the time by accident. A page that shows no data passes `undefined` and gets no footer. The 404 page, the methodology page, and the pages that are not built yet do.
+- `searchQuery` puts the query in the search field and `noindex` asks search engines to leave the page out. Only the search page passes them.
 - The navigation takes its links from `navLinks` in `src/lib/site.ts`. Add a link in the same change as its page, because a browser test requests every link and expects a 200. "Congress" leads to the bills list until Congress has a page of its own. A link is marked with `aria-current="page"` on its own page and `aria-current="true"` on a page under it, such as a bill's page under the bills list. ARIA gives `page` for the current page and `true` for the current item in a set, and asks for the attribute wherever a link is styled as the current one.
 - The current navigation link is marked by a line that only it has. The other links have no line at all, not a transparent one, because a forced-colours mode such as Windows High Contrast draws transparent borders and every link would then look current. For the same reason the current Congress in the switch is also underlined in that mode, where its filled background is removed.
 - `NotBuilt` stands for a part of the site without data, such as `/president`. It has a fixed sentence and a list of what the part will show. It must not hold a number, a date, a status, or a dash that could be read as zero. Its heading is an `h2` unless the page passes `level={1}`.

@@ -1,0 +1,131 @@
+---
+import { congressEnded, currentCongress } from "../congress/congresses";
+import { formatCount, ordinal } from "../lib/format";
+import { memberUpdatesSentence, noLongerServingSentence } from "../lib/members";
+import {
+  firstOfSentence,
+  firstWordsSentence,
+  searchableSentence,
+} from "../lib/search";
+import type { BillRow, Page } from "../queries/bill-rows";
+import type { FoundMember, SearchPage } from "../queries/search";
+import BillRows from "./BillRows.astro";
+import MemberRows from "./MemberRows.astro";
+
+// Everything a search found, under the page's heading. A group without results is left out.
+
+type Props = {
+  query: string;
+  congress: number;
+  now: Date;
+  results: Omit<SearchPage, "lastUpdated">;
+};
+
+const { query, congress, now, results } = Astro.props;
+const { bill, bills, billTotal, members, memberTotal } = results;
+
+const hasBills = bill !== null || billTotal > 0;
+// A named bill is found by its number and not by words.
+const firstWords = bill ? null : firstWordsSentence(query);
+const moreBills = firstOfSentence(bills.length, billTotal);
+const moreMembers = firstOfSentence(members.length, memberTotal);
+
+/** A search has no further pages, so its rows are the whole of one. */
+const onePage = (items: BillRow[]): Page<BillRow> => ({
+  items,
+  total: items.length,
+  page: 1,
+  pages: 1,
+});
+const thisPage = () => `${Astro.url.pathname}${Astro.url.search}`;
+
+// `serving` says nothing about a Congress that has ended.
+const hasLeft = (member: FoundMember) =>
+  !congressEnded(member.congress, now) && member.serving === false;
+const markOf = (member: FoundMember) => {
+  if (member.congress !== currentCongress(now)) {
+    return `As of the ${ordinal(member.congress)} Congress`;
+  }
+  return hasLeft(member) ? "No longer serving" : undefined;
+};
+const leftNote = noLongerServingSentence(members.filter(hasLeft).length);
+const memberUpdates = memberUpdatesSentence(
+  "listed",
+  members.filter(({ updateWaiting }) => updateWaiting).length,
+);
+---
+
+{!hasBills && memberTotal === 0 && <p>Nothing matched this search.</p>}
+{firstWords && <p>{firstWords}</p>}
+<p class="note">{searchableSentence(congress)}</p>
+
+<div class:list={["groups", { both: hasBills && memberTotal > 0 }]}>
+  {
+    hasBills && (
+      <div>
+        {bill && (
+          <section>
+            <h2>Bill or resolution with this number (1)</h2>
+            <BillRows bills={onePage([bill])} label="Bill or resolution with this number" hrefOf={thisPage} />
+          </section>
+        )}
+        {billTotal > 0 && (
+          <section>
+            <h2>
+              Bills and resolutions with a matching title ({formatCount(billTotal)})
+            </h2>
+            <BillRows bills={onePage(bills)} label="Bills and resolutions with a matching title" hrefOf={thisPage}>
+              {moreBills && <p class="more">{moreBills}</p>}
+            </BillRows>
+          </section>
+        )}
+      </div>
+    )
+  }
+  {
+    memberTotal > 0 && (
+      <section>
+        <h2>Members with a matching name ({formatCount(memberTotal)})</h2>
+        {moreMembers && <p class="more">{moreMembers}</p>}
+        {memberUpdates && <p class="note">{memberUpdates}</p>}
+        {(memberTotal > 1 || leftNote) && (
+          <p class="note">
+            {memberTotal > 1 && "Listed by last name."} {leftNote}
+          </p>
+        )}
+        <MemberRows members={members.map((member) => ({ member, mark: markOf(member) }))} />
+      </section>
+    )
+  }
+</div>
+
+<style>
+  .note {
+    margin-bottom: var(--space-2);
+    color: var(--muted);
+    font: var(--text-sm) / 1.5 var(--sans);
+  }
+
+  .more {
+    margin-bottom: var(--space-1);
+  }
+
+  .groups {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5) 2rem;
+    align-items: start;
+    margin-top: var(--space-4);
+  }
+
+  .groups > section,
+  .groups section:first-child {
+    margin-top: 0;
+  }
+
+  @media (min-width: 62rem) {
+    .both {
+      grid-template-columns: minmax(0, 2.6fr) minmax(0, 1fr);
+    }
+  }
+</style>

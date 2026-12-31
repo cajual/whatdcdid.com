@@ -1,0 +1,44 @@
+---
+import CongressSwitch from "../components/CongressSwitch.astro";
+import SearchResults from "../components/SearchResults.astro";
+import Sources from "../components/Sources.astro";
+import { db } from "../db/instance";
+import Base from "../layouts/Base.astro";
+import { congressFromParam } from "../lib/congress-param";
+import { now } from "../lib/now";
+import { normalizeQuery, searchableSentence } from "../lib/search";
+import { SITE_NAME } from "../lib/site";
+import { searchPage } from "../queries/search";
+
+// What a search covers and how it matches is in docs/wiki/search.md.
+
+const time = now();
+const { searchParams } = Astro.url;
+const congress = congressFromParam(searchParams.get("congress"), time);
+const query = normalizeQuery(searchParams.get("q") ?? "");
+
+const results = query
+  ? await searchPage(db, { q: query, congress, now: time })
+  : null;
+---
+
+<Base
+  title={`${query ? `Search results for “${query}”` : "Search"} | ${SITE_NAME}`}
+  lastUpdated={results?.lastUpdated}
+  sources={["Congress.gov"]}
+  searchQuery={query}
+  noindex
+>
+  <h1>{query ? `Search results for “${query}”` : "Search"}</h1>
+  <CongressSwitch current={congress} now={time} />
+  {
+    results ? (
+      <>
+        <SearchResults query={query} congress={congress} now={time} results={results} />
+        <Sources items={[{ label: "Congress.gov", href: "https://www.congress.gov/" }]} />
+      </>
+    ) : (
+      <p>{searchableSentence(congress)}</p>
+    )
+  }
+</Base>

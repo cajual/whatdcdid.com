@@ -19,4 +19,5 @@
 - [The bill page](bill-page.md): what each section shows, where it comes from and when it is left out, why the party split has one bar for each party, and how the outside HTML of a summary is made safe.
 - [The bills list](bills-list.md): how the stage chart is scaled and what it leaves out, how a row marks a stage that may be behind, what the filters accept and offer, and what the page says when a list is empty.
 - [The members pages](members-pages.md): who the party figures count, when a member is marked as no longer serving, what a member's page shows and leaves out, and what its counts cover.
+- [Search](search.md): which bills and members a search covers, how a query is read, what counts as a match, and how long the queries take.
 - [Queries for pages](queries.md): which Congress a member is described as of, how the stage rule is kept the same in SQL, how lists are ordered, what the counts leave out, why each call reads from one snapshot, what a query does with a value no row can have, and what the indexes are for.

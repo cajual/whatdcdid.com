@@ -15,8 +15,8 @@ import { memberTitle, partyLetter, partyName, seat } from "../lib/format";
 
 // A member described as of one Congress. The rules are in docs/wiki/queries.md.
 
-type Term = typeof memberTerms.$inferSelect;
-type PartyRecord = typeof memberParties.$inferSelect;
+export type Term = typeof memberTerms.$inferSelect;
+export type PartyRecord = typeof memberParties.$inferSelect;
 
 export interface Party {
   letter: string;

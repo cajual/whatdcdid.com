@@ -15,6 +15,7 @@ import {
 } from "./bills";
 import { homePage } from "./home";
 import { memberPage, membersListPage } from "./members";
+import { searchPage } from "./search";
 
 // An ingest can commit between any two reads of one page. These tests commit a change after
 // every read, and the page still has to show one state of the database.
@@ -218,4 +219,45 @@ test("the home page shows one state of the database, whatever commits between it
   expect(activity).toHaveLength(4);
   expect(activity.map(({ title }) => title)).not.toContain("New title");
   expect(updated).toEqual(before);
+});
+
+test("the search page of a named bill shows one state of the database", async () => {
+  const request = { q: "hr 2", congress: 119, now: before };
+  const expected = await searchPage(db, request);
+  const changes = commitAfterEachRead(ingest);
+  const page = await searchPage(db, request);
+  // Only the bill and the update time.
+  expect(changes()).toBe(2);
+  expect(page).toEqual(expected);
+  expect(page.bill).toMatchObject({ title: "Title of hr 2", pending: true });
+  expect(page.lastUpdated).toEqual(before);
+});
+
+test("so does that of a number no bill has", async () => {
+  await addMembers();
+  await db.execute(
+    sql`update bills set title = 'To amend hr 77' where number > 1`,
+  );
+  const request = { q: "hr 77", congress: 119, now: before };
+  const expected = await searchPage(db, request);
+  const changes = commitAfterEachRead(ingestMembers);
+  const page = await searchPage(db, request);
+  // The bill, the titles and their total, the members and theirs, and the update time.
+  expect(changes()).toBe(6);
+  expect(page).toEqual(expected);
+  expect(page.bill).toBeNull();
+  expect(page.bills).toHaveLength(2);
+  expect(page.billTotal).toBe(2);
+  expect(page.lastUpdated).toEqual(before);
+});
+
+test("so do the members a search finds", async () => {
+  await addMembers();
+  const request = { q: "pat m", congress: 119, now: before };
+  const expected = await searchPage(db, request);
+  commitAfterEachRead(ingestMembers);
+  const page = await searchPage(db, request);
+  expect(page).toEqual(expected);
+  expect(page.memberTotal).toBe(2);
+  expect(page.members.map(({ serving }) => serving)).toEqual([true, true]);
 });

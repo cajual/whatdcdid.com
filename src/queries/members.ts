@@ -31,8 +31,10 @@ import {
   type MemberAsOf,
   type Office,
   type Party,
+  type PartyRecord,
   partiesInOrder,
   partyDuring,
+  type Term,
   termsInOrder,
   toOffice,
   toParty,
@@ -112,6 +114,22 @@ async function readCongress(db: Db, congress: number) {
   });
 }
 
+/** A member with the term `shown`. `last` is their last one in the same Congress. */
+export function memberRow(
+  member: typeof members.$inferSelect,
+  shown: Term | undefined,
+  last: Term | undefined,
+  party: PartyRecord | undefined,
+): MemberRow {
+  const { currentMember } = member;
+  return {
+    ...describeMember(member, shown, party),
+    currentMember,
+    serving: currentMember && (last ? shown === last : null),
+    updateWaiting: memberDetailState(member) === "update-waiting",
+  };
+}
+
 /** Filters in memory and not in the query, because `serving` needs the last term of all. */
 function selectMembers(
   everyone: Awaited<ReturnType<typeof readCongress>>,
@@ -134,13 +152,7 @@ function selectMembers(
       return [];
     }
     const last = latestTerm(terms);
-    const { currentMember } = member;
-    return {
-      ...describeMember(member, shown, party),
-      currentMember,
-      serving: currentMember && (last ? shown === last : null),
-      updateWaiting: memberDetailState(member) === "update-waiting",
-    };
+    return memberRow(member, shown, last, party);
   });
 }
 

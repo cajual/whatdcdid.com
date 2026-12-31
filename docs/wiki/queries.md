@@ -1,6 +1,6 @@
 # Queries for pages
 
-Each page about bills or members calls a function in `src/queries/`, which reads the database and returns plain objects. `bills.ts`, `members.ts`, and `home.ts` hold the functions that pages call. `bill-rows.ts`, `as-of.ts`, `snapshot.ts`, and `bounds.ts` hold what those three share. The functions leave dates as stored, and the page formats them.
+Each page about bills or members calls a function in `src/queries/`, which reads the database and returns plain objects. `bills.ts`, `members.ts`, `home.ts`, and `search.ts` hold the functions that pages call. `bill-rows.ts`, `as-of.ts`, `snapshot.ts`, and `bounds.ts` hold what those four share. The functions leave dates as stored, and the page formats them.
 
 ## A member as of a Congress
 
@@ -11,6 +11,7 @@ A member can change party or move from the House to the Senate, and an old bill 
 | `getBill` | The bill's | The one in the chamber where the bill started, or the last one if none is in that chamber |
 | `listMembers` | The one asked for | The last one, or the last in the chamber asked for |
 | `getMember` | The newest one the member has a stored term in | The last one |
+| `searchPage` | The newest one that has started and that the member has a stored term in | The last one |
 
 The party is the last one that started before the year in which the next Congress starts. For the 119th Congress that means 2026 or earlier. Congress.gov gives only the year of a change, so a member who changed party on January 1 or 2, 2027, would still be shown in the 119th under the old party.
 
@@ -24,13 +25,15 @@ A member without a term in a Congress is left out of its list, because nothing e
 
 ## One snapshot for each call
 
-A function that reads more than once does so in one read-only transaction at the isolation level `repeatable read`, through `inSnapshot`. Every read then sees the database as it was at the first one. Without this, an ingest that commits between two reads could give a page the old row of a bill with its new actions. Each page makes one call, because two calls could see different states. `homePage`, `billsListPage`, `billPage`, `membersListPage`, and `memberPage` therefore gather everything their page shows, including the time of the last update in the footer. The functions they call use `inSnapshot` too, which joins a snapshot that is already open.
+A function that reads more than once does so in one read-only transaction at the isolation level `repeatable read`, through `inSnapshot`. Every read then sees the database as it was at the first one. Without this, an ingest that commits between two reads could give a page the old row of a bill with its new actions. Each page makes one call, because two calls could see different states. `homePage`, `billsListPage`, `billPage`, `membersListPage`, `memberPage`, and `searchPage` therefore gather everything their page shows, including the time of the last update in the footer. The functions they call use `inSnapshot` too, which joins a snapshot that is already open.
 
 ## Values no row can have
 
 A page checks its parameters before it calls a query, and the queries are also safe without that check, because Postgres rejects a number that does not fit its `integer` type and any text with a NUL character. A Congress or a bill number that no row could hold gives null or an empty list. A page number is cut to a whole number from 1 to `MAX_PAGE` (10,000), and one that is not a finite number is read as page 1. The rules for numbers and member IDs are in `bounds.ts`.
 
 A member's ID must match the pattern the ingest requires, `memberIdPattern`, and have at most 20 characters. Otherwise `getMember` returns null and `listSponsored` an empty page. A bill type, stage, chamber, or state that does not exist, including an empty string, gives null or an empty result. The query does not ignore such a filter, because a list of everything would look like the answer to the question asked. Falling back to no filter is the page's choice, made before it calls the query.
+
+`searchPage` takes any text as its query and cleans it itself; [Search](search.md#how-a-query-is-read) has the rules. A query of which nothing is left finds nothing.
 
 ## Stages
 
@@ -73,7 +76,7 @@ Some queries still read the whole table. We measured these the same day, after t
 | `stageCounts` | Sequential scan and hash aggregate | 2.9 ms |
 | `stageCounts` for House bills | Sequential scan and hash aggregate | 2.1 ms |
 
-Each is fast enough without an index of its own. `bill_cosponsors` had 14,928 rows when we measured, with the detail of 2,911 bills stored, and will grow as the rest load.
+Each is fast enough without an index of its own. `bill_cosponsors` had 14,928 rows when we measured, with the detail of 2,911 bills stored, and will grow as the rest load. The times of the search queries are on [the page about search](search.md#speed).
 
 ## Open questions
 

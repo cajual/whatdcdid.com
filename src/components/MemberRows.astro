@@ -1,0 +1,46 @@
+---
+import type { MemberRow } from "../queries/members";
+import MemberName from "./MemberName.astro";
+
+// A list of members, each linked to their page.
+
+type Props = {
+  members: {
+    member: MemberRow /** Shown in bold after the member. */;
+    mark?: string | undefined;
+  }[];
+};
+
+const { members } = Astro.props;
+---
+
+<ul role="list" aria-label="Members">
+  {
+    members.map(({ member, mark }) => (
+      <li>
+        <MemberName member={member} link />{" "}
+        {mark && <strong>{mark}</strong>}
+      </li>
+    ))
+  }
+</ul>
+
+<style>
+  ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+    column-gap: 2rem;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    min-width: 0;
+    padding-block: var(--space-2);
+    border-top: 1px solid var(--rule);
+  }
+
+  strong {
+    font: 600 var(--text-sm) / 1.5 var(--sans);
+  }
+</style>

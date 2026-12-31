@@ -311,3 +311,15 @@ The page on the frame says why only the current navigation link has a line, and 
 ## [2026-12-31] fix | The fonts are named by their contents
 
 The page on the frame says why the font files moved from `public/` to `src/assets/`.
+
+## [2026-12-31] add | Search for bills and members
+
+A new page says what a search covers, how a query is read and matched, and how long the queries take. The page on the frame says where the field stands in the header and why it moves at 1664px. Queries and Architecture have the new function and the sources of its update time.
+
+## [2026-12-31] fix | A bill's number finds that bill alone
+
+The page about search says that nothing else is searched when the query names a stored bill, and why. Architecture has the source of the update time in that case.
+
+## [2026-12-31] fix | What the review of search found
+
+The page about search now says that an apostrophe matches only an apostrophe, that accents are ignored in names and not in titles, and why, and that the results page says when only the first 8 words were used. Its query times were measured again. Architecture says why the update time covers both sources when one group is empty.
