@@ -13,3 +13,4 @@
 - [Decisions: visual design](decisions-design.md): the mockup round, the direction Ryan chose, and what he asked for with it.
 - [Page frame and design tokens](page-frame.md): how the themes switch, why the party colours and fonts are what they are, and what a new page passes to the layout.
 - [Words and figures on pages](page-words.md): the functions that produce the site's own text, the wording rules for stages, what the stage tracker marks, and what a member's seat says.
+- [Queries for pages](queries.md): which Congress a member is described as of, how the stage rule is kept the same in SQL, how lists are ordered, what the counts leave out, and why `bills` has two indexes.

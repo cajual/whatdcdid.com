@@ -175,3 +175,7 @@ Corrected the page on words and figures, which treated a House bill at `passed-s
 ## [2026-12-31] decision | What a tracker step still to come claims
 
 A review asked that the tracker never show a chamber as to come when its passage stands. The tracker is built from the stage alone, and a stage cannot say which other passages stand, so the page on words and figures now says what such a step means and what it does not. The alternative, passing the tracker every standing passage, would make every list query read a bill's actions for a case no recorded bill has.
+
+## [2026-12-31] create | Queries for pages
+
+Added `queries.md` with the functions in `src/queries/`: which Congress a member is described as of, the order of each list, and the two new indexes on `bills` with their measurements. Corrected the Congress.gov API page, which suggested that `partyHistory` runs oldest first: for two current members it runs newest first. The data model page now says that `position` does not give the order of a member's parties.

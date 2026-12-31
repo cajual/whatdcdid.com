@@ -52,7 +52,7 @@ One row per term in the member's detail, which has a separate term for each Cong
 
 ## member_parties
 
-One row per entry in the detail's party history, with the year the member's time in that party started. A member who changes party has more than one row.
+One row per entry in the detail's party history, with the year the member's time in that party started. A member who changes party has more than one row, and `position` does not say which is newer, because the API gives some histories newest first. [Queries for pages](queries.md#a-member-as-of-a-congress) has the rule for choosing one.
 
 ## bills
 

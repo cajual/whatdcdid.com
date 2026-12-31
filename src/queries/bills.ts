@@ -1,0 +1,189 @@
+import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
+import type { Db } from "../db/client";
+import {
+  type BillType,
+  billActions,
+  billCosponsors,
+  billSummaries,
+  bills,
+  type Chamber,
+} from "../db/schema";
+import type { DisplayStage } from "../lib/stages";
+import { type MemberAsOf, membersAsOf } from "./as-of";
+import {
+  type BillRow,
+  displayStageSql,
+  newestAction,
+  type Page,
+  pageOfBills,
+  withDisplayStage,
+} from "./bill-rows";
+
+export interface BillPage extends BillRow {
+  originChamber: Chamber;
+  introducedDate: string;
+  /** Null for a reserved number, and when Congress.gov gives the action no text. */
+  latestActionText: string | null;
+  policyArea: string | null;
+  laws: { type: string; number: string }[];
+  /** Null until the detail is fetched. */
+  sourceUrl: string | null;
+  /** Congress.gov may have a change that is not stored yet. */
+  pending: boolean;
+  sponsor: MemberAsOf | null;
+  /** Newest first. */
+  actions: {
+    actionDate: string;
+    actionTime: string | null;
+    text: string | null;
+    sourceSystemName: string | null;
+  }[];
+  /** Includes those who withdrew, who are not cosponsors now. */
+  cosponsors: (MemberAsOf & {
+    sponsorshipDate: string;
+    withdrawnDate: string | null;
+  })[];
+  /** `textHtml` is as received, so it has to be sanitized before it is shown. */
+  summary: { actionDate: string; actionDesc: string; textHtml: string } | null;
+}
+
+export async function getBill(
+  db: Db,
+  key: { congress: number; type: BillType; number: number },
+): Promise<BillPage | null> {
+  const [bill] = await db
+    .select()
+    .from(bills)
+    .where(
+      and(
+        eq(bills.congress, key.congress),
+        eq(bills.type, key.type),
+        eq(bills.number, key.number),
+      ),
+    );
+  if (!bill) return null;
+
+  const [actions, cosponsors, [summary]] = await Promise.all([
+    db
+      .select({
+        actionDate: billActions.actionDate,
+        actionTime: billActions.actionTime,
+        text: billActions.text,
+        sourceSystemName: billActions.sourceSystemName,
+      })
+      .from(billActions)
+      .where(eq(billActions.billId, bill.id))
+      // Within a day the API's own order is newest first, and not every action has a time.
+      .orderBy(desc(billActions.actionDate), asc(billActions.position)),
+    db
+      .select({
+        bioguideId: billCosponsors.bioguideId,
+        sponsorshipDate: billCosponsors.sponsorshipDate,
+        withdrawnDate: billCosponsors.withdrawnDate,
+      })
+      .from(billCosponsors)
+      .where(eq(billCosponsors.billId, bill.id))
+      .orderBy(asc(billCosponsors.position)),
+    db
+      .select({
+        actionDate: billSummaries.actionDate,
+        actionDesc: billSummaries.actionDesc,
+        textHtml: billSummaries.textHtml,
+      })
+      .from(billSummaries)
+      .where(eq(billSummaries.billId, bill.id))
+      // Not by `updateDate`: CRS revises the summaries of earlier versions.
+      .orderBy(desc(billSummaries.actionDate), desc(billSummaries.position))
+      .limit(1),
+  ]);
+
+  const { sponsorBioguideId } = bill;
+  const people = await membersAsOf(
+    db,
+    [
+      ...(sponsorBioguideId ? [sponsorBioguideId] : []),
+      ...cosponsors.map(({ bioguideId }) => bioguideId),
+    ],
+    bill.congress,
+    bill.originChamber,
+  );
+  const person = (bioguideId: string): MemberAsOf => {
+    const found = people.get(bioguideId);
+    // A foreign key says that the member is stored.
+    if (!found) throw new Error(`no member ${bioguideId}`);
+    return found;
+  };
+
+  const { congress, type, number, title, latestActionDate } = bill;
+  const { stage, detailVersion } = bill;
+  return {
+    ...withDisplayStage({
+      congress,
+      type,
+      number,
+      title,
+      latestActionDate,
+      stage,
+      detailVersion,
+    }),
+    originChamber: bill.originChamber,
+    introducedDate: bill.introducedDate,
+    latestActionText: bill.latestActionText,
+    policyArea: bill.policyArea,
+    laws: bill.laws,
+    sourceUrl: bill.sourceUrl,
+    pending: bill.needsDetail,
+    sponsor: sponsorBioguideId ? person(sponsorBioguideId) : null,
+    actions,
+    cosponsors: cosponsors.map((cosponsor) => ({
+      ...person(cosponsor.bioguideId),
+      sponsorshipDate: cosponsor.sponsorshipDate,
+      withdrawnDate: cosponsor.withdrawnDate,
+    })),
+    summary: summary ?? null,
+  };
+}
+
+/** `became-law` is every bill that became law, whether signed or passed over a veto. */
+export type StageFilter = DisplayStage | "became-law";
+
+export async function listBills(
+  db: Db,
+  {
+    congress,
+    stage,
+    type,
+    page,
+  }: {
+    congress: number;
+    stage?: StageFilter | undefined;
+    type?: BillType | undefined;
+    page: number;
+  },
+): Promise<Page<BillRow>> {
+  const stages: DisplayStage[] | undefined =
+    stage === "became-law" ? ["law", "veto-overridden"] : stage && [stage];
+  return pageOfBills(
+    db,
+    and(
+      eq(bills.congress, congress),
+      type && eq(bills.type, type),
+      stages && inArray(displayStageSql, stages),
+    ),
+    [newestAction, asc(bills.type), asc(bills.number)],
+    page,
+  );
+}
+
+/** How many bills are at each stage, by the stage's name. A stage with none is left out. */
+export async function stageCounts(
+  db: Db,
+  { congress, type }: { congress: number; type?: BillType | undefined },
+): Promise<{ stage: DisplayStage; count: number }[]> {
+  return db
+    .select({ stage: displayStageSql, count: count() })
+    .from(bills)
+    .where(and(eq(bills.congress, congress), type && eq(bills.type, type)))
+    .groupBy(displayStageSql)
+    .orderBy(displayStageSql);
+}

@@ -1,0 +1,87 @@
+import { count, type SQL, sql } from "drizzle-orm";
+import type { Db } from "../db/client";
+import { type BillType, bills } from "../db/schema";
+import { type DisplayStage, displayStage } from "../lib/stages";
+
+// What the queries that list bills share. The rules are in docs/wiki/queries.md.
+
+const PAGE_SIZE = 50;
+
+export interface BillRow {
+  congress: number;
+  type: BillType;
+  number: number;
+  title: string;
+  /** Null for a reserved number. */
+  latestActionDate: string | null;
+  displayStage: DisplayStage;
+}
+
+export interface Page<Item> {
+  items: Item[];
+  total: number;
+  page: number;
+  /** 0 when there are no items at all. */
+  pages: number;
+}
+
+/**
+ * `displayStage` in SQL, for counting and filtering. A database test fails if the two stop
+ * agreeing.
+ */
+export const displayStageSql = sql<DisplayStage>`case
+  when ${bills.detailVersion} is null then 'not-loaded'
+  when ${bills.latestActionDate} is null then 'no-actions'
+  else coalesce(${bills.stage}, 'none')
+end`;
+
+/** Newest first. Postgres would put the bills that have no action at the top. */
+export const newestAction = sql`${bills.latestActionDate} desc nulls last`;
+
+export const billRowColumns = {
+  congress: bills.congress,
+  type: bills.type,
+  number: bills.number,
+  title: bills.title,
+  latestActionDate: bills.latestActionDate,
+  stage: bills.stage,
+  detailVersion: bills.detailVersion,
+};
+
+/** Puts `displayStage` in place of the two columns that only it may read. */
+export function withDisplayStage<
+  Row extends Parameters<typeof displayStage>[0],
+>(
+  row: Row,
+): Omit<Row, "stage" | "detailVersion"> & { displayStage: DisplayStage } {
+  const { stage, detailVersion, ...rest } = row;
+  return { ...rest, displayStage: displayStage(row) };
+}
+
+/** One page of the bills that match. A page below 1 is read as page 1. */
+export async function pageOfBills(
+  db: Db,
+  where: SQL | undefined,
+  orderBy: SQL[],
+  requestedPage: number,
+): Promise<Page<BillRow>> {
+  const page = Math.max(1, requestedPage);
+  // A page past the end has no rows to carry the total, so the total is its own query.
+  const [rows, [counted]] = await Promise.all([
+    db
+      .select(billRowColumns)
+      .from(bills)
+      .where(where)
+      .orderBy(...orderBy)
+      .limit(PAGE_SIZE)
+      .offset((page - 1) * PAGE_SIZE),
+    db.select({ total: count() }).from(bills).where(where),
+  ]);
+  const total = counted?.total ?? 0;
+  return {
+    items: rows.map(withDisplayStage),
+    total,
+    page,
+    pages: Math.ceil(total / PAGE_SIZE),
+  };
+}
