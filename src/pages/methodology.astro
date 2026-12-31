@@ -330,7 +330,8 @@ const stageMeanings: Record<BillStage, string> = {
    * them starts new columns, so that a reader never goes far back up the page.
    */
   @media (min-width: 62rem) {
-    section > div {
+    /* A section with one block keeps the full width, or half the page would stand empty. */
+    section > div:has(> :nth-child(2)) {
       columns: 2;
       column-gap: 2rem;
     }

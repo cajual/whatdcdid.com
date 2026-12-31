@@ -262,3 +262,35 @@ test("the heading font comes from the site itself, and nothing from elsewhere", 
     '"Archivo Narrow", "Arial Narrow", system-ui, sans-serif',
   );
 });
+
+test("a methodology section with one paragraph fills the width of its heading", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/methodology");
+  const heading = await page.locator("#errors h2").boundingBox();
+  const paragraph = await page.locator("#errors p").boundingBox();
+  expect(paragraph?.width).toBe(heading?.width);
+});
+
+test("in forced colours only the current navigation link has a line under it", async ({
+  page,
+}) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await page.goto("/members");
+  const lines = await page
+    .getByRole("navigation")
+    .getByRole("link")
+    .evaluateAll((links) =>
+      links.map((link) => [
+        link.textContent?.trim(),
+        getComputedStyle(link).borderBottomWidth,
+        link.getBoundingClientRect().height,
+      ]),
+    );
+  expect(
+    lines.filter(([, width]) => width !== "0px").map(([label]) => label),
+  ).toEqual(["Members"]);
+  // The line replaces padding of the same height, so the current link is no taller.
+  expect(new Set(lines.map(([, , height]) => height)).size).toBe(1);
+});

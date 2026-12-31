@@ -303,3 +303,7 @@ The page on the frame now describes the light first view, the font and its licen
 ## [2026-12-31] fix | What the review of the new frame found
 
 The page on the frame now says that type follows the text size set in the browser, that a page without data has no footer, where the brand colour may be used for text, and in which order the header is focused on a narrow screen.
+
+## [2026-12-31] fix | The current link in forced colours, and one-paragraph sections
+
+The page on the frame says why only the current navigation link has a line, and that a methodology section with one block keeps the full width.

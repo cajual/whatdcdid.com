@@ -33,15 +33,20 @@ import { navLinks, navMark } from "../lib/site";
     text-transform: uppercase;
   }
 
+  /*
+   * Only the current link and the one under the pointer have a line. A transparent line on the
+   * others would be drawn in a forced-colours mode, and every link would look current.
+   */
   a {
     display: block;
-    padding-block: 0.4rem 0.2rem;
-    border-bottom: 3px solid transparent;
+    padding-block: 0.4rem calc(0.2rem + 3px);
     text-decoration: none;
   }
 
-  a:hover {
-    border-bottom-color: var(--rule);
+  a:hover,
+  a[aria-current] {
+    padding-bottom: 0.2rem;
+    border-bottom: 3px solid var(--rule);
   }
 
   a[aria-current] {

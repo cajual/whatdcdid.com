@@ -158,6 +158,15 @@ button[type="submit"],
   color: var(--bg);
 }
 
+/* Forced colours remove the filled background, so the current one needs a cue that stays. */
+@media (forced-colors: active) {
+  .button[aria-current] {
+    text-decoration: underline;
+    text-decoration-thickness: 3px;
+    text-underline-offset: 0.25em;
+  }
+}
+
 label {
   display: grid;
   gap: var(--space-1);
