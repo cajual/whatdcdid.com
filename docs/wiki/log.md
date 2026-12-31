@@ -132,3 +132,14 @@ Recorded the mockup round and Ryan's choice of direction D in `decisions-design.
 
 The `members` source filled production in two scheduled runs on 2026-12-30. The first `bills` run, at 05:00 UTC on 2026-12-31, listed 21,060 bills and stored 660 before its deadline, with 2,057 requests. Four bills got no response and were marked to be tried again. The API was slow at that hour, about 2 to 3 seconds a request.
 
+## [2026-12-31] change | Browser tests against a seeded database
+
+Added a section on the browser tests to the conventions page: their separate database, what the seed holds and where it differs from the real record, and how the server's clock is fixed. Added `npm run e2e` and `npm run e2e:install` to `CLAUDE.md`.
+
+## [2026-12-31] ci | Browser tests run in CI
+
+Added the `e2e` job to `.github/workflows/ci.yml`: its own Postgres service, the Chromium that Playwright downloads, and `npm run e2e`. A failed run uploads the Playwright report. `e2e` is a required status check in the `protect-main` ruleset beside `ci`.
+
+## [2026-12-31] update | Stricter checks around the browser tests' database
+
+The conventions page now says that the browser tests' database name must end in `_e2e_test`, that the run stops if Vitest uses a database of the same name, and that `E2E_NOW` must never be set on a deployed service. The seed's bill without action text is now a made-up resolution, H.Res. 9001, instead of an altered H.Res. 213. Fixed the order of two sentences about CI on the infrastructure page.

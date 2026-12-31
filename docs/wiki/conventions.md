@@ -13,11 +13,23 @@ Tests sit next to the file they test and run in one of two Vitest projects, chos
 
 The recorded responses so far are from the Congress.gov API; [its page](integration-congress-api.md) says how to record one.
 
+## Browser tests
+
+`npm run e2e` runs the specs in `e2e/*.spec.ts` in Chromium with Playwright. It builds the site, starts the production server on port 4329, and stops it afterwards. `npm run e2e:install` downloads the browser that belongs to the pinned Playwright version into your user cache. To run one file, use `npm run e2e -- e2e/home.spec.ts`. After a failure, `npx playwright show-report` opens the report, which includes a trace of each failed test.
+
+**The database.** The browser tests use the database named by `E2E_DATABASE_URL`, not the one Vitest uses, because both empty their tables and would delete each other's rows if they ran at the same time. Before the first test, `e2e/global-setup.ts` creates the database if it is missing, applies the migrations, and calls `seedDatabase` in `e2e/seed.ts`. The setup stops the run unless the database name ends in `_e2e_test`, and also if `TEST_DATABASE_URL` leads to a database of the same name. `seedDatabase` checks the name again itself, so a script that passes it another database empties nothing. The database is seeded once for the whole run, so a spec must not change it.
+
+**The order of starting.** Playwright starts the web server before it runs the setup, so the server is up before its database exists. Playwright waits for `/healthz`, which does not use the database.
+
+**The seed.** Bills, actions, cosponsors, and summaries come from the recorded responses in `test/fixtures/congress/`, parsed with the schemas the ingest uses. What is not recorded is written by hand in `e2e/fixtures.ts`, with real names and IDs. Two things there differ from Congress.gov. H.R. 139 has four of its twelve actions and six of its 35 cosponsors, to keep the seed small. H.Res. 9001 does not exist: we needed a bill whose newest action has no text and found no real one.
+
+**The time.** The server runs with `E2E_NOW` set to noon UTC on December 15, 2026, which is inside the 119th Congress. A page that needs the time calls `now()` in `src/lib/now.ts`, which returns that time when the variable is set and the real time otherwise. Nothing else in a page may read the clock. Never set `E2E_NOW` on a deployed service, because it freezes the site's clock. One server has one clock, so what a page does in another Congress is covered by unit tests.
+
 ## Local database
 
-`npm run db:up` starts Postgres in a podman container and returns once it accepts connections; `npm run db:down` stops it and keeps the data. The container holds two databases, `whatdcdid` for development and `whatdcdid_test` for the tests. Copy `.env.example` to `.env` to point the scripts at them, then run `npm run db:migrate` to create the tables in `whatdcdid`.
+`npm run db:up` starts Postgres in a podman container and returns once it accepts connections; `npm run db:down` stops it and keeps the data. The container starts with two databases, `whatdcdid` for development and `whatdcdid_test` for the Vitest tests; the first `npm run e2e` adds `whatdcdid_e2e_test`. Copy `.env.example` to `.env` to point the scripts at them, then run `npm run db:migrate` to create the tables in `whatdcdid`.
 
-The scripts `dev`, `test`, `db:migrate`, and `ingest` read `.env` through Node's `--env-file-if-exists` option. A variable that is already set in the environment wins over the file. `dev` and `test` start Node on the tool's own entry file, because the `astro` and `vitest` commands do not pass Node's options on.
+The scripts `dev`, `test`, `e2e`, `db:migrate`, and `ingest` read `.env` through Node's `--env-file-if-exists` option. A variable that is already set in the environment wins over the file. `dev`, `test`, and `e2e` start Node on the tool's own entry file, because the `astro`, `vitest`, and `playwright` commands do not pass Node's options on.
 
 To change the schema, edit `src/db/schema.ts`, run `npm run db:generate`, and commit the SQL it writes to `drizzle/`.
 
