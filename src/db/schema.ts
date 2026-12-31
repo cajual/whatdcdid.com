@@ -167,6 +167,15 @@ export const bills = pgTable(
     detailVersion: text("detail_version"),
     // When the latest attempt to fetch or store the detail failed. Null after a success.
     detailFailedAt: timestamp("detail_failed_at", { withTimezone: true }),
+    // The dates of a bill's milestones, worked out from its actions when its detail is stored,
+    // so that a window of days can be counted in SQL. docs/wiki/data-model.md says what each means.
+    passedHouseOn: date("passed_house_on"),
+    passedSenateOn: date("passed_senate_on"),
+    becameLawOn: date("became_law_on"),
+    failedHouseOn: date("failed_house_on"),
+    failedSenateOn: date("failed_senate_on"),
+    // The version of the rules that filled the five dates. Null until they are filled.
+    milestonesVersion: integer("milestones_version"),
   },
   (table) => [
     unique().on(table.congress, table.type, table.number),
