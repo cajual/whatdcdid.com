@@ -1,0 +1,174 @@
+---
+import { type Chamber, chambers, type VoteKind, voteKinds } from "../db/schema";
+import { chamberNames, formatCount, ordinal } from "../lib/format";
+import {
+  gridOf,
+  leftOutSentence,
+  monthsShown,
+  partyLineFigure,
+  sharesByMonth,
+  sumOf,
+  tallied,
+} from "../lib/party-votes";
+import { partyVotesPath } from "../lib/site";
+import { voteKindLabels } from "../lib/votes";
+import type { PartyVotesPage } from "../queries/party-votes";
+import FilterLinks from "./FilterLinks.astro";
+import PartyLineChart from "./PartyLineChart.astro";
+import PartyLineGrid from "./PartyLineGrid.astro";
+import PartySplits from "./PartySplits.astro";
+
+// Everything on the page about the parties under its heading. The page only runs the queries.
+
+type Props = Pick<PartyVotesPage, "tallies" | "splits"> & {
+  request: {
+    congress: number;
+    chamber?: Chamber | undefined;
+    kind?: VoteKind | undefined;
+  };
+  now: Date;
+};
+
+const { request, now, tallies, splits } = Astro.props;
+const { congress, chamber, kind } = request;
+const congressName = `the ${ordinal(congress)} Congress`;
+
+const pathWith = (changes: Partial<Props["request"]>) =>
+  partyVotesPath({ ...request, ...changes });
+
+const filters = [
+  {
+    name: "Chamber",
+    options: [undefined, ...chambers].map((option) => ({
+      label: option ? chamberNames[option] : "All",
+      href: pathWith({ chamber: option }),
+      current: option === chamber,
+    })),
+  },
+  {
+    name: "Kind of vote",
+    options: [undefined, ...voteKinds].map((option) => ({
+      label: option ? voteKindLabels[option] : "All kinds",
+      href: pathWith({ kind: option }),
+      current: option === kind,
+    })),
+  },
+];
+
+const shown = tallied(tallies, request);
+const all = sumOf(shown);
+const months = monthsShown(congress, now, tallies);
+const figures = chambers
+  .map((each) => {
+    const own = tallied(shown, { chamber: each });
+    return {
+      chamber: each,
+      sum: sumOf(own),
+      values: sharesByMonth(months, own),
+    };
+  })
+  .filter(({ sum }) => sum.votes > 0);
+---
+
+{
+  tallies.length === 0 ? (
+    <p>This site has no roll-call votes from {congressName} yet.</p>
+  ) : (
+    <>
+      <div class="card filters">
+        {filters.map((filter) => <FilterLinks {...filter} />)}
+      </div>
+      {all.counted === 0 ? (
+        <p class="empty">
+          {all.votes === 0
+            ? `This site has no votes in ${congressName} that match these filters.`
+            : all.votes === 1
+              ? "The one vote that matches these filters is left out."
+              : `The ${formatCount(all.votes)} votes that match these filters are all left out.`}
+        </p>
+      ) : (
+        <div class="columns">
+          <div>
+            <section>
+              <h2>Party-line votes</h2>
+              <div class="chambers">
+                {figures.map(({ chamber: each, sum }) => (
+                  <div class="card">
+                    <h3>{chamberNames[each]}</h3>{" "}
+                    <p class="figure">{partyLineFigure(sum)}</p>{" "}
+                    <p class="note">{leftOutSentence(sum)}</p>
+                  </div>
+                ))}
+              </div>
+              <PartyLineChart months={months} tallies={shown} lines={figures} />
+            </section>
+            <section>
+              <h2>Members voting with most of their party</h2>
+              <p class="note">
+                Of the yes and no votes that a party's members cast, the share on the same side as more than half of that party's yes and no votes.
+              </p>
+              <PartySplits splits={tallied(splits, request)} />
+            </section>
+          </div>
+          <section>
+            <h2>{kind ? `${voteKindLabels[kind]}, by month and chamber` : "By month and kind of vote"}</h2>
+            <PartyLineGrid congress={congress} grid={gridOf(months, tallies, request)} />
+          </section>
+        </div>
+      )}
+    </>
+  )
+}
+
+<style>
+  .filters {
+    display: grid;
+    gap: var(--space-3) 3rem;
+  }
+
+  .empty {
+    margin-top: var(--space-4);
+  }
+
+  .columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0 2rem;
+    align-items: start;
+  }
+
+  .chambers {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+    gap: var(--space-3);
+    margin-bottom: var(--space-3);
+  }
+
+  h3 {
+    margin-bottom: var(--space-1);
+  }
+
+  .figure {
+    margin: 0;
+    font: 700 1.2rem / 1.3 var(--head);
+  }
+
+  .note {
+    color: var(--muted);
+    font: var(--text-sm) / 1.5 var(--sans);
+  }
+
+  .chambers .note:empty {
+    display: none;
+  }
+
+  @media (min-width: 62rem) {
+    .filters {
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    .columns {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+</style>

@@ -1,0 +1,114 @@
+---
+import { voteKinds } from "../db/schema";
+import { partyClass, partyOfLetter } from "../lib/parties";
+import { shareText } from "../lib/party-votes";
+import { voteKindLabels } from "../lib/votes";
+import type { PartySplit } from "../queries/party-votes";
+import PartyMark from "./PartyMark.astro";
+
+// For each kind of vote, one bar for each party: of the yes and no votes of its members, the share
+// on the side of most of the party. The end of every bar's track is 100%.
+
+type Props = {
+  /** Those that the filters allow. */
+  splits: PartySplit[];
+};
+
+const { splits } = Astro.props;
+
+const barsOf = (rows: PartySplit[]) =>
+  ["D", "R"].flatMap((party) => {
+    const own = rows.filter((row) => row.party === party);
+    const whole = own.reduce((sum, { cast }) => sum + cast, 0);
+    const part = own.reduce((sum, { withParty }) => sum + withParty, 0);
+    return whole === 0 ? [] : [{ party, part, whole }];
+  });
+
+const kinds = voteKinds
+  .map((kind) => ({
+    label: voteKindLabels[kind],
+    bars: barsOf(splits.filter((split) => split.kind === kind)),
+  }))
+  .filter(({ bars }) => bars.length > 0);
+const groups =
+  kinds.length > 1
+    ? [{ label: "All kinds", bars: barsOf(splits) }, ...kinds]
+    : kinds;
+---
+
+<ul class="card" role="list">
+  {
+    groups.map(({ label, bars }) => (
+      <li>
+        <span class="label">{label}</span>{" "}
+        <div>
+          {bars.map(({ party, part, whole }) => (
+            <p>
+              <PartyMark letter={party} />{" "}
+              <svg class={partyClass(partyOfLetter(party))} aria-hidden="true">
+                <rect width={`${(100 * part) / whole}%`} height="100%" />
+              </svg>
+              <span class="share">{shareText({ part, whole })}</span>{" "}
+            </p>
+          ))}
+        </div>
+      </li>
+    ))
+  }
+</ul>
+
+<style>
+  ul {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    list-style: none;
+  }
+
+  li {
+    display: grid;
+    grid-template-columns: 7rem minmax(0, 1fr);
+    gap: var(--space-3);
+    align-items: center;
+  }
+
+  .label,
+  .share {
+    font: 700 1.05rem / 1.2 var(--head);
+  }
+
+  p {
+    display: grid;
+    grid-template-columns: 1.6rem minmax(0, 1fr) 3.5rem;
+    gap: var(--space-2);
+    align-items: center;
+    margin: 0;
+  }
+
+  p + p {
+    margin-top: var(--space-1);
+  }
+
+  .share {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  svg {
+    display: block;
+    width: 100%;
+    height: 0.9rem;
+    border-left: 1px solid var(--ink);
+    background: var(--surface2);
+    /* Keeps the bar when a forced-colours mode replaces the colours. */
+    forced-color-adjust: none;
+  }
+
+  .democrat {
+    fill: var(--dem);
+  }
+
+  .republican {
+    fill: var(--rep);
+  }
+</style>

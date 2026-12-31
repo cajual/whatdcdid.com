@@ -1,0 +1,190 @@
+---
+import { formatCount } from "../lib/format";
+import {
+  type GridCell,
+  type gridOf,
+  monthLabel,
+  monthWindow,
+  shadeLabels,
+  shadeOf,
+} from "../lib/party-votes";
+import { votesPath } from "../lib/site";
+
+// How many votes there were in each month, shaded by the share that were party-line. It is a
+// table with its numbers as text, so the shades are never the only sign. They are greys, because
+// a colour could be taken for a party's.
+
+type Props = { congress: number; grid: ReturnType<typeof gridOf> };
+
+const { congress, grid } = Astro.props;
+
+const listOf = (month: string, { column: { chamber, kind } }: GridCell) =>
+  `${votesPath({ congress, chamber, kind, window: monthWindow(month) })}`;
+
+const described = (month: string, { column, votes, share }: GridCell) =>
+  `${formatCount(votes)} ${votes === 1 ? "vote" : "votes"}, ${share === null ? "none counted" : `${share}% party-line`}: ${column.label}, ${monthLabel(month)}`;
+---
+
+<p class="note">
+  Each box has the number of votes and the share of them that were party-line. The boxes are shaded by that share, as in the row below. Select a box to see its votes.
+</p>
+<ul class="key" role="list" aria-label="Shades">
+  {shadeLabels.map((label, shade) => <li class={`shade-${shade}`}>{label}</li>)}
+</ul>
+<table class:list={["grid", { narrow: grid.columns.length > 3 }]}>
+  <thead>
+    <tr>
+      <th scope="col">Month</th>
+      {grid.columns.map(({ label }) => <th scope="col"><span>{label}</span></th>)}
+    </tr>
+  </thead>
+  <tbody>
+    {
+      grid.rows.map(({ month, cells }) => (
+        <tr>
+          <th scope="row">{monthLabel(month, "short")}</th>
+          {cells.map((cell) =>
+            cell.votes === 0 ? (
+              <td class="none">0</td>
+            ) : (
+              <td class={cell.share === null ? undefined : `shade-${shadeOf(cell.share)}`}>
+                <a href={listOf(month, cell)} aria-label={described(month, cell)}>
+                  <b>{formatCount(cell.votes)}</b>
+                  <span>{cell.share === null ? "" : `${cell.share}%`}</span>
+                </a>
+              </td>
+            ),
+          )}
+        </tr>
+      ))
+    }
+  </tbody>
+</table>
+
+<style>
+  .note {
+    color: var(--muted);
+    font: var(--text-sm) / 1.5 var(--sans);
+  }
+
+  .key {
+    display: flex;
+    gap: 2px;
+    padding: 0;
+    list-style: none;
+    font: 600 var(--text-xs) / 1 var(--head);
+  }
+
+  .key li {
+    flex: 1;
+    padding: 0.4rem 0.2rem;
+    text-align: center;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 2px;
+    table-layout: fixed;
+    font: var(--text-sm) / 1.2 var(--head);
+    font-variant-numeric: tabular-nums;
+  }
+
+  th {
+    font-weight: 600;
+  }
+
+  th:first-child {
+    width: 4.2rem;
+    text-align: left;
+  }
+
+  thead th {
+    padding-bottom: var(--space-1);
+    vertical-align: bottom;
+  }
+
+  /* On a phone the columns are narrower than their names. */
+  .narrow thead th + th span {
+    writing-mode: vertical-rl;
+    rotate: 180deg;
+  }
+
+  td {
+    padding: 0;
+    background: var(--surface2);
+    text-align: center;
+  }
+
+  .none {
+    padding-block: 0.35rem;
+    background: none;
+    color: var(--muted);
+  }
+
+  a {
+    display: flex;
+    flex-direction: column;
+    gap: 0 0.5rem;
+    align-items: center;
+    padding: 0.35rem 0.1rem;
+    text-decoration: none;
+  }
+
+  a:hover b {
+    text-decoration: underline;
+  }
+
+  a:focus-visible {
+    position: relative;
+    outline-offset: 1px;
+  }
+
+  b {
+    font-size: 1.05rem;
+  }
+
+  a span {
+    font-size: var(--text-xs);
+  }
+
+  /* None is a grey between the third and the fourth, on which neither text colour can be read. */
+  .shade-0 {
+    background: color-mix(in srgb, var(--ink) 6%, var(--surface));
+  }
+
+  .shade-1 {
+    background: color-mix(in srgb, var(--ink) 19%, var(--surface));
+  }
+
+  .shade-2 {
+    background: color-mix(in srgb, var(--ink) 34%, var(--surface));
+  }
+
+  .shade-3 {
+    background: color-mix(in srgb, var(--ink) 70%, var(--surface));
+    color: var(--surface);
+  }
+
+  .shade-4 {
+    background: var(--ink);
+    color: var(--surface);
+  }
+
+  @media (min-width: 48rem) {
+    th:first-child {
+      width: 5rem;
+    }
+
+    .narrow thead th + th span {
+      writing-mode: horizontal-tb;
+      rotate: none;
+    }
+
+    a {
+      flex-direction: row;
+      align-items: baseline;
+      justify-content: center;
+    }
+  }
+</style>

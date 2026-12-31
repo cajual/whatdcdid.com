@@ -458,3 +458,6 @@ After pull request 37 was deployed: `/votes`, two vote pages, three filtered lis
 
 Infrastructure says what the build log of the first pnpm deploy shows: where Railpack takes pnpm's version from and the install command it runs. Both services built and started, and five pages answered 200 afterwards. `scripts/worktree.sh` was run for the first time after the merge: the worktree it made passed `pnpm run check` and `pnpm run e2e` while using its own databases and ports.
 
+## [2026-12-31] update | How the parties voted
+
+A new wiki page covers `/votes/parties`: the definition of a party-line vote, the choices the definition left open, and the measured time. The methodology page has a section with the definitions.

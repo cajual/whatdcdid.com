@@ -68,3 +68,12 @@ export function votesPath({
   if (page > 1) params.set("page", String(page));
   return `/votes?${params}`;
 }
+
+/** The address of the page on how the parties voted. */
+export function partyVotesPath({
+  congress,
+  chamber,
+  kind,
+}: Pick<VoteFilters, "congress" | "chamber" | "kind">): string {
+  return votesPath({ congress, chamber, kind }).replace("?", "/parties?");
+}

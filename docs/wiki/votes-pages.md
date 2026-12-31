@@ -1,6 +1,6 @@
 # The votes pages
 
-`/votes` lists the roll-call votes of one Congress, and `/votes/119/house/2/74` is the page of one vote: Congress, chamber, session, number. `votesPath` and `votePath` in `src/lib/site.ts` build the addresses. The queries are in `src/queries/votes.ts`, and [Roll-call votes](integration-votes.md) says where the data comes from.
+`/votes` lists the roll-call votes of one Congress, and `/votes/119/house/2/74` is the page of one vote: Congress, chamber, session, number. `votesPath` and `votePath` in `src/lib/site.ts` build the addresses. The queries are in `src/queries/votes.ts`, and [Roll-call votes](integration-votes.md) says where the data comes from. `/votes/parties` adds the votes up, and has [a page of its own](party-votes.md).
 
 ## The list
 

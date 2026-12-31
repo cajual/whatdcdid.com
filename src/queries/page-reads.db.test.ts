@@ -16,6 +16,7 @@ import {
 } from "./bills";
 import { homePage } from "./home";
 import { memberPage, membersListPage } from "./members";
+import { partyVotesPage } from "./party-votes";
 import { searchPage } from "./search";
 import { votePage, votesListPage } from "./votes";
 
@@ -390,6 +391,22 @@ test("the page of a vote shows one state of the database", async () => {
   expect(page).toMatchObject({
     vote: { outcome: "passed", yeas: 1 },
     members: [{ name: "Pat M1", cast: "yea" }],
+    updated: before,
+  });
+});
+
+test("the page on the parties shows one state of the database", async () => {
+  await addMembers();
+  await addVote(1, "yea");
+  const expected = await partyVotesPage(db, { congress: 119 });
+  const changes = commitAfterEachRead(ingestVotes);
+  const page = await partyVotesPage(db, { congress: 119 });
+  // The votes by month, the splits of the parties, and the update time.
+  expect(changes()).toBe(3);
+  expect(page).toEqual(expected);
+  expect(page).toMatchObject({
+    tallies: [{ votes: 1 }],
+    splits: [{ party: "D", cast: 1 }],
     updated: before,
   });
 });
