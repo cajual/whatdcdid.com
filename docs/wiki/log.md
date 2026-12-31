@@ -263,6 +263,7 @@ The bill page repeated the note about members whose details are waiting under th
 ## [2026-12-31] fix | Members never loaded count only in the Congress in session
 
 New members of a Congress whose details are not loaded yet no longer make the list of an ended one look incomplete. The members pages' wiki page gives the limit this leaves, and the page on queries has the complete fix as an open question.
+
 ## [2026-12-31] create | The home page, the methodology page, and the 404 page
 
 Added `home-page.md` and `methodology-page.md` along with the pages. The page on the frame now describes the 404 page and says when a page passes no time of the last update. The architecture page no longer says that the home page reads `heartbeat`.
