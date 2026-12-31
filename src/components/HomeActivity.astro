@@ -1,16 +1,20 @@
 ---
+import type { VotesBehind } from "../ingest/freshness";
 import { emptyListSentence } from "../lib/congress-param";
-import { formatCount, formatDateRange } from "../lib/format";
+import { formatDateRange } from "../lib/format";
 import {
   type CardKey,
+  cardFigure,
   cardLists,
   cardWords,
   congressEdgeSentence,
   headline,
+  isVoteCard,
   milestoneSentences,
   spanSentence,
   windowLabel,
 } from "../lib/home";
+import { votesBehindSentence } from "../lib/votes";
 import type { DayWindow } from "../queries/bills";
 import type { HomeCard, MilestoneLoading } from "../queries/home";
 import ActivityCards from "./ActivityCards.astro";
@@ -21,26 +25,33 @@ import DayChart from "./DayChart.astro";
 type Props = {
   /** The one that the rest of the page shows. */
   congress: number;
-  /** The Congresses whose bills the cards count, oldest first. */
+  /** The Congresses whose bills and votes the cards count, oldest first. */
   counted: number[];
   now: Date;
   show: CardKey;
   /** Whether the page's address names the Congress, which its links then keep. */
   named?: boolean;
-  /** Whether the site has any bill of the Congresses counted. */
-  hasBills: boolean;
+  /** Whether the site has any bill or vote of the Congresses counted. */
+  hasRecords: boolean;
   window: DayWindow;
   cards: HomeCard[];
   loading: MilestoneLoading;
+  /** The chambers whose votes are not all loaded. The footer says since when. */
+  behind: VotesBehind[];
 };
 
 const { congress, counted, now, show, named } = Astro.props;
-const { hasBills, window, cards, loading } = Astro.props;
+const { hasRecords, window, cards, loading, behind } = Astro.props;
 const card = cards.find(({ key }) => key === show);
 if (!card) throw new Error(`no card ${show}`);
 const edge =
   spanSentence(counted) ?? congressEdgeSentence(congress, now, window);
 const lists = cardLists(card, window);
+const loadingNotes = isVoteCard(show)
+  ? behind.map((half) =>
+      votesBehindSentence("since" in half ? { ...half, since: null } : half),
+    )
+  : milestoneSentences(loading);
 ---
 
 <section id="activity">
@@ -48,10 +59,10 @@ const lists = cardLists(card, window);
     <span class="kicker">
       {windowLabel(counted, now)} · {formatDateRange(window.from, window.to)}
     </span>{" "}
-    {hasBills && <><em class={show === "law" ? "law" : undefined}>{formatCount(card.total)}</em> {headline(show, card.total)}</>}
+    {hasRecords && <><em class={show === "law" ? "law" : undefined}>{cardFigure(show, card.total)}</em> {headline(show, card.total)}</>}
   </h1>
   {
-    hasBills ? (
+    hasRecords ? (
       <>
         {edge && <p class="edge">{edge}</p>}
         <ActivityCards cards={cards} selected={show} congress={named ? congress : undefined} />
@@ -62,7 +73,7 @@ const lists = cardLists(card, window);
         <p class="note">
           {cardWords[show].rule} <a href="/methodology#counts">How this is counted</a>
         </p>
-        {milestoneSentences(loading).map((sentence) => <p class="note">{sentence}</p>)}
+        {loadingNotes.map((sentence) => <p class="note">{sentence}</p>)}
       </>
     ) : (
       <p class="edge">{emptyListSentence(congress, now)}</p>

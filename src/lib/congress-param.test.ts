@@ -45,6 +45,8 @@ test.each([
   ["stage=law&page=3", "?stage=law&congress=120"],
   ["congress=119&stage=law", "?congress=120&stage=law"],
   ["congress=119&congress=7", "?congress=120"],
+  // A bill is of one Congress, so the votes on it are not in another.
+  ["congress=119&bill=119-hr-1&chamber=house", "?congress=120&chamber=house"],
   ["state=%26page%3D2%22%3E", "?state=%26page%3D2%22%3E&congress=120"],
 ])("switching Congress on ?%s gives %s", (query, expected) => {
   const params = new URLSearchParams(query);

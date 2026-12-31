@@ -1,9 +1,13 @@
+import type { Chamber } from "../db/schema";
+import type { VoteFilters } from "../queries/votes";
+
 export const SITE_NAME = "What DC Did";
 
 /** The links in the navigation, in order. Add a page here in the change that builds it. */
 export const navLinks = [
   { label: "Home", href: "/" },
   { label: "Congress", href: "/bills" },
+  { label: "Votes", href: "/votes" },
   { label: "Members", href: "/members" },
   { label: "President", href: "/president" },
   { label: "Courts", href: "/courts" },
@@ -23,4 +27,44 @@ export function navMark(
   if (pathname === href || pathname === `${href}/`) return "page";
   if (href !== "/" && pathname.startsWith(`${href}/`)) return "true";
   return undefined;
+}
+
+/** A roll-call vote's page on this site. */
+export function votePath({
+  congress,
+  chamber,
+  session,
+  number,
+}: {
+  congress: number;
+  chamber: Chamber;
+  session: number;
+  number: number;
+}): string {
+  return `/votes/${congress}/${chamber}/${session}/${number}`;
+}
+
+/** The address of a page of the list of votes. It leaves out the filters that are not in force. */
+export function votesPath({
+  congress,
+  chamber,
+  kind,
+  outcome,
+  bill,
+  member,
+  window,
+  page = 1,
+}: VoteFilters & { page?: number }): string {
+  const params = new URLSearchParams({ congress: String(congress) });
+  if (chamber) params.set("chamber", chamber);
+  if (kind) params.set("kind", kind);
+  if (outcome) params.set("outcome", outcome);
+  if (bill) params.set("bill", `${bill.congress}-${bill.type}-${bill.number}`);
+  if (member) params.set("member", member);
+  if (window) {
+    params.set("from", window.from);
+    params.set("to", window.to);
+  }
+  if (page > 1) params.set("page", String(page));
+  return `/votes?${params}`;
 }

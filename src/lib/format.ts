@@ -101,6 +101,17 @@ export function formatDate(date: string): string {
   return dateFormat.format(new Date(date));
 }
 
+const timeFormat = new Intl.DateTimeFormat("en-US", {
+  dateStyle: "long",
+  timeStyle: "short",
+  timeZone: "UTC",
+});
+
+/** "December 31, 2026 at 6:35 PM UTC" */
+export function formatTime(time: Date): string {
+  return `${timeFormat.format(time)} UTC`;
+}
+
 const shortDateFormat = new Intl.DateTimeFormat("en-US", {
   month: "short",
   day: "numeric",

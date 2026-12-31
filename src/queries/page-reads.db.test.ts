@@ -5,6 +5,7 @@ import { addBill, addMember, democrat, listedOnly } from "../../test/db/rows";
 import { createDb } from "../db/client";
 import { ingestRuns } from "../db/schema";
 import { lastUpdated } from "../ingest/freshness";
+import { storeVote } from "../ingest/sources/votes";
 import {
   billPage,
   billsListPage,
@@ -16,6 +17,7 @@ import {
 import { homePage } from "./home";
 import { memberPage, membersListPage } from "./members";
 import { searchPage } from "./search";
+import { votePage, votesListPage } from "./votes";
 
 // An ingest can commit between any two reads of one page. These tests commit a change after
 // every read, and the page still has to show one state of the database.
@@ -28,7 +30,7 @@ const after = new Date("2026-12-02T00:00:00Z");
 
 async function finishRuns(finishedAt: Date) {
   await db.insert(ingestRuns).values(
-    ["members", "bills"].map((source) => ({
+    ["members", "bills", "votes"].map((source) => ({
       source,
       status: "succeeded" as const,
       startedAt: finishedAt,
@@ -38,7 +40,7 @@ async function finishRuns(finishedAt: Date) {
 }
 
 beforeEach(async () => {
-  await db.execute("truncate table members, bills, ingest_runs cascade");
+  await db.execute("truncate table votes, members, bills, ingest_runs cascade");
   await addBill(db, "hr", 1);
   await addBill(db, "hr", 2, { needsDetail: true });
   await addBill(db, "hr", 3, listedOnly);
@@ -134,8 +136,16 @@ test("without one snapshot the same reads disagree", async () => {
 test("a bill's page and its time of the last update are of one state", async () => {
   const key = { congress: 119, type: "hr", number: 2 } as const;
   const expected = await getBill(db, key);
-  commitAfterEachRead(ingest);
-  expect(await billPage(db, key)).toEqual({ bill: expected, updated: before });
+  const changes = commitAfterEachRead(ingest);
+  expect(await billPage(db, key)).toEqual({
+    bill: expected,
+    votes: [],
+    updated: before,
+    sources: ["Congress.gov"],
+    behind: [],
+  });
+  // The bill, its actions, cosponsors, and summary, its votes, and the update time.
+  expect(changes()).toBe(6);
   expect(await lastUpdated(db, ["members", "bills"])).toEqual(after);
 });
 
@@ -193,10 +203,12 @@ test("the members list shows one state of the database", async () => {
 
 test("a member's page shows one state of the database", async () => {
   await addMembers();
-  const expected = await memberPage(db, "M1", 1);
+  const expected = await memberPage(db, "M1", 1, before);
   const changes = commitAfterEachRead(ingestMembers);
-  const page = await memberPage(db, "M1", 1);
-  expect(changes()).toBeGreaterThan(1);
+  const page = await memberPage(db, "M1", 1, before);
+  // Five for the member, the sponsored bills and their total, how many bills are loaded, the
+  // votes with their totals, and the update time.
+  expect(changes()).toBe(10);
   expect(page).toEqual(expected);
   expect(page).toMatchObject({
     member: { currentMember: true, sponsoredCount: 1 },
@@ -207,12 +219,16 @@ test("a member's page shows one state of the database", async () => {
 });
 
 test("a member who is not stored has no page", async () => {
-  expect(await memberPage(db, "M1", 1)).toBeNull();
+  expect(await memberPage(db, "M1", 1, before)).toBeNull();
 });
 
 /** Every bill has an action and becomes law on the day of `before`, and every member leaves. */
 async function ingestMilestones() {
   await ingestMembers();
+  const [{ next } = { next: 0 }] = await db.execute<{ next: number }>(
+    sql`select max(number) + 1 as next from votes`,
+  );
+  await addVote(next, "nay");
   await db.execute(
     sql`update bills set stage = 'law', milestones_version = 1, latest_action_date = '2026-12-01',
       introduced_date = '2026-12-01', passed_house_on = '2026-12-01', became_law_on = '2026-12-01',
@@ -233,15 +249,16 @@ test("the home page shows one state of the database, whatever commits between it
     latestActionDate: "2026-11-30",
     actionDays: ["2026-11-30"],
   });
+  await addVote(1, "yea");
   const request = { congress: 119, now: before, named: false };
   const expected = await homePage(db, request);
   const changes = commitAfterEachRead(ingestMilestones);
   const page = await homePage(db, request);
-  // The totals, the days of the actions and of the other events, the stages, the two lists, four
-  // for the members, and the update time.
-  expect(changes()).toBe(11);
+  // The totals, the days of the actions and of the other events, the votes, the stages, the two
+  // lists, four for the members, and the update time.
+  expect(changes()).toBe(12);
   expect(page).toEqual(expected);
-  expect(page.cards.map(({ total }) => total)).toEqual([1, 0, 1, 0, 0]);
+  expect(page.cards.map(({ total }) => total)).toEqual([1, 0, 1, 0, 0, 1, 100]);
   expect(sum(page.counts)).toBe(5);
   expect(page.laws).toEqual([]);
   expect(page.halfway).toHaveLength(1);
@@ -293,4 +310,274 @@ test("so do the members a search finds", async () => {
   expect(page).toEqual(expected);
   expect(page.memberTotal).toBe(2);
   expect(page.members.map(({ serving }) => serving)).toEqual([true, true]);
+});
+
+const voteKey = { congress: 119, chamber: "house", session: 2 } as const;
+
+/** A vote of M1 on H.R. 1, who changes what they cast each time the vote is stored again. */
+const addVote = (
+  number: number,
+  cast: "yea" | "nay",
+  chamber: "house" | "senate" = "house",
+  bioguideId = "M1",
+) =>
+  db.transaction((tx) =>
+    storeVote(tx, {
+      ...voteKey,
+      chamber,
+      number,
+      votedOn: "2026-11-30",
+      votedAt: null,
+      question: "On Passage",
+      voteType: null,
+      requirement: null,
+      resultText: cast === "yea" ? "Passed" : "Failed",
+      bill: { congress: 119, type: "hr", number: 1 },
+      amendment: null,
+      subject: null,
+      tieBreaker: null,
+      sourceUrl: "https://clerk.house.gov/evs/2026/roll001.xml",
+      listStamp: "x",
+      positions: [
+        {
+          bioguideId,
+          name: `Pat ${bioguideId}`,
+          party: "D",
+          state: "OK",
+          cast,
+          castText: cast === "yea" ? "Yea" : "Nay",
+        },
+      ],
+    }),
+  );
+
+/** The stored vote is corrected, a new one comes in, and M1 and every bill get new names. */
+async function ingestVotes() {
+  await ingest();
+  await db.execute(sql`update members set direct_order_name = 'New name'`);
+  await addVote(1, "nay");
+  const [{ next } = { next: 0 }] = await db.execute<{ next: number }>(
+    sql`select max(number) + 1 as next from votes`,
+  );
+  await addVote(next, "nay");
+}
+
+test("the list of votes shows one state of the database", async () => {
+  await addMembers();
+  await addVote(1, "yea");
+  const list = { congress: 119, member: "M1", page: 1 };
+  const expected = await votesListPage(db, list, before);
+  const changes = commitAfterEachRead(ingestVotes);
+  const page = await votesListPage(db, list, before);
+  expect(changes()).toBeGreaterThan(2);
+  expect(page).toEqual(expected);
+  expect(page).toMatchObject({
+    votes: { total: 1, items: [{ outcome: "passed", yeas: 1 }] },
+    memberName: "Pat M1",
+    updated: before,
+  });
+});
+
+test("the page of a vote shows one state of the database", async () => {
+  await addMembers();
+  await addVote(1, "yea");
+  const key = { ...voteKey, number: 1 };
+  const expected = await votePage(db, key);
+  const changes = commitAfterEachRead(ingestVotes);
+  const page = await votePage(db, key);
+  expect(changes()).toBeGreaterThan(1);
+  expect(page).toEqual(expected);
+  expect(page).toMatchObject({
+    vote: { outcome: "passed", yeas: 1 },
+    members: [{ name: "Pat M1", cast: "yea" }],
+    updated: before,
+  });
+});
+
+/** M1 has a vote in each chamber, and the last run stopped before it had the Senate's. */
+async function addVotesOfBoth() {
+  await addMembers();
+  await addVote(1, "yea");
+  await addVote(1, "yea", "senate");
+  await db.execute(
+    sql`update ingest_runs set summary = '{"senateStoppedBy": "fault"}' where source = 'votes'`,
+  );
+}
+
+test("the votes on a bill's page are of the same state, with one read more than without them", async () => {
+  await addVotesOfBoth();
+  const key = { congress: 119, type: "hr", number: 1 } as const;
+  const expected = await billPage(db, key);
+  const changes = commitAfterEachRead(ingestVotes);
+  const page = await billPage(db, key);
+  // As above, and three for the sponsor.
+  expect(changes()).toBe(9);
+  expect(page).toEqual(expected);
+  expect(page).toMatchObject({
+    votes: [
+      { chamber: "house", outcome: "passed" },
+      { chamber: "senate", outcome: "passed" },
+    ],
+    updated: before,
+    sources: ["Congress.gov", "Senate.gov"],
+    behind: [{ chamber: "senate", since: null }],
+  });
+});
+
+test("so are those on a member's page, with no more reads than without them", async () => {
+  await addVotesOfBoth();
+  const expected = await memberPage(db, "M1", 1, before);
+  const changes = commitAfterEachRead(ingestVotes);
+  const page = await memberPage(db, "M1", 1, before);
+  expect(changes()).toBe(10);
+  expect(page).toEqual(expected);
+  expect(page).toMatchObject({
+    votes: { total: 2, items: [{ yeas: 1 }, { yeas: 1 }] },
+    updated: before,
+    sources: ["Congress.gov", "Senate.gov"],
+    behind: [{ chamber: "senate", since: null }],
+  });
+});
+
+test("a member without votes in a new Congress takes one more read, for those in the one before", async () => {
+  await addMembers();
+  await addMember(db, "M9", {
+    terms: [
+      { chamber: "house" },
+      { chamber: "house", congress: 120, startYear: 2027 },
+    ],
+  });
+  await addVote(1, "yea", "house", "M9");
+  const expected = await memberPage(db, "M9", 1, before);
+  const changes = commitAfterEachRead(ingestVotes);
+  const page = await memberPage(db, "M9", 1, before);
+  expect(changes()).toBe(11);
+  expect(page).toEqual(expected);
+  expect(page?.votes).toMatchObject({ congress: 120, total: 0, earlier: 119 });
+});
+
+/** Both halves of the last run of `votes` stopped. */
+const stopBoth = () =>
+  db.execute(
+    sql`update ingest_runs set summary = '{"stoppedBy": "deadline", "senateStoppedBy": "cap"}' where source = 'votes'`,
+  );
+const house = { chamber: "house", since: null };
+const senate = { chamber: "senate", since: null };
+
+test("a bill's page says which chambers may be behind, whichever votes it has, in as many reads", async () => {
+  await addMembers();
+  await addVote(1, "yea");
+  await stopBoth();
+  expect(
+    await billPage(db, { congress: 119, type: "hr", number: 1 }),
+  ).toMatchObject({
+    votes: [{ chamber: "house" }],
+    // It shows no vote of the Senate.
+    sources: ["Congress.gov"],
+    behind: [house, senate],
+  });
+  const changes = commitAfterEachRead(ingest);
+  expect(
+    await billPage(db, { congress: 119, type: "hr", number: 2 }),
+  ).toMatchObject({
+    votes: [],
+    updated: before,
+    sources: ["Congress.gov"],
+    behind: [house, senate],
+  });
+  expect(changes()).toBe(6);
+});
+
+test("the time of a page goes by the votes of the chambers it shows, and by no other", async () => {
+  await addMembers();
+  await addVote(1, "yea");
+  const page = (number: number) =>
+    billPage(db, { congress: 119, type: "hr", number });
+  const summarize = (summary: object) =>
+    db.execute(
+      sql`update ingest_runs set summary = ${JSON.stringify(summary)}::text::jsonb where source = 'votes' and finished_at = ${before.toISOString()}::timestamptz`,
+    );
+  // The last run without a stop.
+  const since = new Date("2026-11-20T00:00:00Z");
+  const complete = {
+    stoppedBy: null,
+    pending: 0,
+    listRejected: 0,
+    senateStoppedBy: null,
+    senatePending: 0,
+    senateListRejected: 0,
+  };
+  await db.insert(ingestRuns).values({
+    source: "votes",
+    status: "succeeded",
+    startedAt: since,
+    finishedAt: since,
+    summary: complete,
+  });
+
+  // H.R. 1 has a vote of the House, and H.R. 2 has none.
+  await summarize({ ...complete, stoppedBy: "deadline" });
+  const house = { chamber: "house", since };
+  expect(await page(1)).toMatchObject({ updated: since, behind: [house] });
+  expect(await page(2)).toMatchObject({ updated: before, behind: [house] });
+
+  await summarize({ ...complete, senateStoppedBy: "cap" });
+  const senate = { chamber: "senate", since };
+  expect(await page(1)).toMatchObject({ updated: before, behind: [senate] });
+
+  await summarize({ ...complete, pending: 1, senatePending: 1 });
+  expect(await page(1)).toMatchObject({
+    updated: before,
+    behind: [{ chamber: "house", pending: 1, rejected: 0 }],
+  });
+  expect(await page(2)).toMatchObject({ updated: before, behind: [] });
+});
+
+test("the time of a bill's page without votes does not depend on the votes at all", async () => {
+  const key = { congress: 119, type: "hr", number: 2 } as const;
+  await stopBoth();
+  await db.execute(
+    sql`update ingest_runs set finished_at = '2026-11-20T00:00:00Z' where source = 'votes'`,
+  );
+  expect((await billPage(db, key))?.updated).toEqual(before);
+  await db.execute(sql`delete from ingest_runs where source = 'votes'`);
+  expect(await billPage(db, key)).toMatchObject({
+    updated: before,
+    behind: [],
+  });
+});
+
+test("a member's page says it of the chambers of their terms in the Congress shown", async () => {
+  await addMember(db, "H1", { terms: [{ chamber: "house" }] });
+  await addMember(db, "S1", {
+    terms: [
+      { chamber: "house" },
+      { chamber: "senate", congress: 120, startYear: 2027 },
+    ],
+  });
+  await addMember(db, "B1", {
+    terms: [{ chamber: "house" }, { chamber: "senate", startYear: 2026 }],
+  });
+  // Their details are not loaded, so nothing says which chamber they are in.
+  await addMember(db, "N1");
+  await addVote(1, "yea", "house", "B1");
+  await stopBoth();
+  const behind = async (bioguideId: string) => {
+    const page = await memberPage(db, bioguideId, 1, before);
+    return [page?.votes.total, page?.sources, page?.behind];
+  };
+  expect(await behind("H1")).toEqual([0, ["Congress.gov"], [house]]);
+  expect(await behind("S1")).toEqual([0, ["Congress.gov"], [senate]]);
+  expect(await behind("B1")).toEqual([1, ["Congress.gov"], [house, senate]]);
+  expect(await behind("N1")).toEqual([0, ["Congress.gov"], [house, senate]]);
+  // One vote that could not be loaded is said only beside votes of its chamber.
+  await db.execute(
+    sql`update ingest_runs set summary = '{"stoppedBy": null, "pending": 1, "senatePending": 1}' where source = 'votes'`,
+  );
+  expect(await behind("H1")).toEqual([0, ["Congress.gov"], []]);
+  expect(await behind("B1")).toEqual([
+    1,
+    ["Congress.gov"],
+    [{ chamber: "house", pending: 1, rejected: 0 }],
+  ]);
 });

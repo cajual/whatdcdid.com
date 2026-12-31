@@ -1,0 +1,238 @@
+---
+import Sources from "../../../../../components/Sources.astro";
+import VoteBar from "../../../../../components/VoteBar.astro";
+import VoteMembers from "../../../../../components/VoteMembers.astro";
+import VotePartyTable from "../../../../../components/VotePartyTable.astro";
+import { db } from "../../../../../db/instance";
+import Base from "../../../../../layouts/Base.astro";
+import {
+  billLabel,
+  billPath,
+  chamberNames,
+  formatCount,
+  formatDate,
+  ordinal,
+} from "../../../../../lib/format";
+import { SITE_NAME, votesPath } from "../../../../../lib/site";
+import { parseVoteParams } from "../../../../../lib/vote-params";
+import {
+  excerpt,
+  kindSentence,
+  requirementLine,
+  sourceLink,
+  tieLine,
+  voteHeadline,
+  voteKindLabels,
+  voteShortName,
+} from "../../../../../lib/votes";
+import { votePage } from "../../../../../queries/votes";
+
+// What each part shows, and when it is left out, is in docs/wiki/votes-pages.md.
+
+const key = parseVoteParams(Astro.params);
+const { searchParams } = Astro.url;
+const found =
+  key &&
+  (await votePage(db, key, {
+    party: searchParams.get("party") ?? undefined,
+    state: searchParams.get("state") ?? undefined,
+    cast: searchParams.get("cast") ?? undefined,
+  }));
+if (!found) return new Response(null, { status: 404 });
+const { updated, sources, behind, ...names } = found;
+const { vote, groups } = names;
+
+const { headline, outcome } = voteHeadline(vote);
+const shortName = voteShortName(vote);
+const { bill, subject, amendment } = vote;
+const lead = subject && excerpt(subject);
+const sentence = kindSentence(vote);
+const requirement = requirementLine(vote.requirement);
+const tie = tieLine(vote);
+const source = sourceLink(vote.sourceUrl);
+
+// An election and an attendance call have no yes and no, so every group gets a bar, and the
+// bars already say all that a table would.
+const hasSides = vote.kind !== "election" && vote.kind !== "quorum";
+const bars = hasSides
+  ? groups.filter(({ key }) => key === "yea" || key === "nay")
+  : groups;
+---
+
+<Base
+  title={`${headline}, ${shortName} | ${SITE_NAME}`}
+  lastUpdated={updated}
+  sources={sources}
+  behind={behind}
+>
+  <nav class="trail" aria-label="Breadcrumb">
+    <a href={votesPath({ congress: vote.congress })}>Votes in the {ordinal(vote.congress)} Congress</a>
+  </nav>
+  <p class="label">
+    {chamberNames[vote.chamber]} · <time datetime={vote.votedOn}>{formatDate(vote.votedOn)}</time> · <span>{shortName}</span>
+  </p>
+  <h1>{headline}</h1>
+  {outcome && <p class="outcome">{outcome}</p>}
+  <div class="about">
+    {
+      subject && (
+        <p>
+          <span class="note">Title in the Senate's record:</span>{" "}
+          {lead ?? subject}
+        </p>
+      )
+    }
+    {
+      lead && (
+        <details>
+          <summary>Read the whole title</summary>
+          <p>{subject}</p>
+        </details>
+      )
+    }
+    {amendment && <p><span class="note">Amendment:</span> {amendment}</p>}
+    {
+      bill && (
+        <p>
+          {bill.title === null ? billLabel(bill.type, bill.number) : (
+            <>
+              <a class="bill" href={billPath(bill.congress, bill.type, bill.number)}>{billLabel(bill.type, bill.number)}</a>{" "}
+              <span class="note">Title on Congress.gov:</span>{" "}
+              <cite>{bill.title}</cite>
+            </>
+          )}
+        </p>
+      )
+    }
+  </div>
+
+  <div class="record">
+    <section>
+      <h2>The count</h2>
+      <dl class="numbers">
+        {
+          groups.map(({ label, total }) => (
+            <div>
+              <dt>{label}</dt>
+              <dd>{formatCount(total)}</dd>
+            </div>
+          ))
+        }
+      </dl>
+      <div class="card"><VoteBar groups={bars} /></div>
+      {hasSides && <VotePartyTable groups={groups} />}
+    </section>
+
+    <section>
+      <h2>What kind of vote this is</h2>
+      <p class="kind">{voteKindLabels[vote.kind]}</p>
+      {sentence && <p>{sentence}</p>}
+      {requirement && <p>{requirement}</p>}
+      {tie && <p>{tie}</p>}
+      <p>Recorded result: {vote.resultText}</p>
+      <p class="note"><a href="/methodology#votes">How votes are recorded</a></p>
+    </section>
+  </div>
+
+  <VoteMembers {...names} />
+
+  {source && <Sources items={[{ label: `See this vote on ${source.label}`, href: source.href }]} />}
+</Base>
+
+<style>
+  .trail {
+    margin-bottom: var(--space-3);
+    font-size: var(--text-sm);
+  }
+
+  .label {
+    margin-bottom: var(--space-2);
+    color: var(--muted);
+    font: 600 0.95rem / 1.5 var(--head);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .label > * {
+    white-space: nowrap;
+  }
+
+  h1 {
+    margin-bottom: var(--space-2);
+  }
+
+  .outcome {
+    font: 700 var(--text-xl) / 1.1 var(--head);
+  }
+
+  .about p {
+    margin-bottom: var(--space-2);
+    text-wrap: pretty;
+  }
+
+  .bill {
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .note {
+    color: var(--muted);
+    font-size: var(--text-sm);
+  }
+
+  cite {
+    font-style: normal;
+  }
+
+  summary {
+    padding-block: var(--space-2);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .record {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5) 2rem;
+    align-items: start;
+    margin-top: var(--space-4);
+  }
+
+  .record > section {
+    margin-top: 0;
+  }
+
+  .numbers {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+    gap: var(--space-3) 2rem;
+    margin: 0 0 var(--space-3);
+  }
+
+  dt {
+    font: 600 0.95rem / 1.5 var(--head);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  dd {
+    margin: 0;
+    font: 700 2.6rem / 1 var(--head);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .card {
+    margin-bottom: var(--space-3);
+  }
+
+  .kind {
+    font: 700 1.45rem / 1.1 var(--head);
+  }
+
+  @media (min-width: 62rem) {
+    .record {
+      grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+    }
+  }
+</style>

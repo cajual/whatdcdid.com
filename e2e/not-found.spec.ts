@@ -4,6 +4,9 @@ for (const path of [
   "/nowhere",
   "/bills/119/hr/99999",
   "/bills/119/hr/0",
+  "/votes/119/house/2/99999",
+  "/votes/119/house/3/90001",
+  "/votes/119/x/2/90001",
   "/members/Z999999",
   "/members/A-1",
 ]) {

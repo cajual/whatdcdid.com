@@ -15,10 +15,11 @@
 - [Decisions: visual design](decisions-design.md): the mockup rounds, the directions Ryan chose, and what he asked for with them.
 - [Page frame and design tokens](page-frame.md): why the first view is light, where the font comes from, how type and width grow with the window, what a new page passes to the layout, and how the pages that are not built yet and the 404 page work.
 - [Words and figures on pages](page-words.md): the functions that produce the site's own text, the wording rules for stages, what the stage tracker marks, and what a member's seat says.
-- [The home page](home-page.md): what each part of the front page shows, what the cards of the last 30 days count, how the chart is drawn, what changes when a Congress starts or ends, and which parts are not built yet.
+- [The home page](home-page.md): what each part of the front page shows, what the cards of the last 30 days count, for bills and for votes, how the chart is drawn, what changes when a Congress starts or ends, and which parts are not built yet.
 - [The methodology page](methodology-page.md): what it may say, what has to change together with it, and which pages link to it.
-- [The bill page](bill-page.md): what each section shows, where it comes from and when it is left out, why the party split has one bar for each party, and how the outside HTML of a summary is made safe.
+- [The bill page](bill-page.md): what each section shows, where it comes from and when it is left out, which roll-call votes it lists, why the party split has one bar for each party, and how the outside HTML of a summary is made safe.
 - [The bills list](bills-list.md): how the stage chart is scaled and what it leaves out, how a row marks a stage that may be behind, what the filters and the dates accept, and what the page says when a list is empty.
-- [The members pages](members-pages.md): who the party figures count, when a member is marked as no longer serving, what a member's page shows and leaves out, and what its counts cover.
+- [The members pages](members-pages.md): who the party figures count, when a member is marked as no longer serving, what a member's page shows and leaves out, and what its counts of bills and votes cover.
+- [The votes pages](votes-pages.md): what the list of votes and the page of one vote show, when a part is left out, the words for each kind, outcome, and cast, how the bars are drawn, and what the foot says when the Senate's votes may be behind.
 - [Search](search.md): which bills and members a search covers, how a query is read, what counts as a match, and how long the queries take.
 - [Queries for pages](queries.md): which Congress a member is described as of, how the stage rule and the events by day are kept the same in SQL, how lists are ordered, what the counts leave out, why each call reads from one snapshot, what a query does with a value no row can have, and what the indexes are for.

@@ -1,7 +1,7 @@
 ---
-import { axisTicks, linePath } from "../lib/chart";
-import { formatCount, formatDate, formatShortDate } from "../lib/format";
-import { cardWords, chartDescription } from "../lib/home";
+import { axisTicks, isolatedPoints, linePath } from "../lib/chart";
+import { formatDate, formatShortDate } from "../lib/format";
+import { cardFigure, cardWords, chartDescription } from "../lib/home";
 import type { DayWindow } from "../queries/bills";
 import type { HomeCard } from "../queries/home";
 
@@ -12,13 +12,23 @@ type Props = { card: HomeCard; window: DayWindow };
 
 const { card, window } = Astro.props;
 const { days } = card;
-const { label, house, senate } = cardWords[card.key];
+const { label, house, senate, empty } = cardWords[card.key];
+const isShare = card.key === "voting";
 
-const ticks = axisTicks(
-  Math.max(...days.flatMap((day) => [day.house, day.senate])),
-);
+const lines = (["house", "senate"] as const).map((chamber) => ({
+  chamber,
+  values: days.map((day) => day[chamber]),
+}));
+const all = lines.flatMap(({ values }) => values);
+
+const ticks = isShare
+  ? [0, 25, 50, 75, 100]
+  : axisTicks(Math.max(...all.map((value) => value ?? 0)));
 const top = ticks.at(-1) ?? 1;
-const empty = days.every((day) => day.house + day.senate === 0);
+// A share of 0% is a vote that nobody cast, and a count of 0 is nothing.
+const isEmpty = all.every((value) => (isShare ? value === null : !value));
+const dayFigure = (value: number | null) =>
+  value === null ? "no votes" : cardFigure(card.key, value);
 const xOf = (index: number) => `${(100 * index) / (days.length - 1)}%`;
 const yOf = (value: number) => `${100 - (100 * value) / top}%`;
 ---
@@ -28,13 +38,13 @@ const yOf = (value: number) => `${100 - (100 * value) / top}%`;
     <h2>{label}, by day</h2>
     <p>Pick a card above to chart it here.</p>
   </div>
-  {empty && <p class="empty">This site has no bill to count here on any of these 30 days.</p>}
+  {isEmpty && <p class="empty">{empty}</p>}
   <svg class="chart" role="img" aria-label={chartDescription(card, window)}>
     {
       ticks.map((tick) => (
         <>
           <line x1="0" x2="100%" y1={yOf(tick)} y2={yOf(tick)} />
-          <text class="value" x="0" y={yOf(tick)} dx="-0.7em" dy="0.35em">{formatCount(tick)}</text>
+          <text class="value" x="0" y={yOf(tick)} dx="-0.7em" dy="0.35em">{cardFigure(card.key, tick)}</text>
         </>
       ))
     }
@@ -46,9 +56,15 @@ const yOf = (value: number) => `${100 - (100 * value) / top}%`;
       )
     }
     <svg class="lines" viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%">
-      <path class="house" d={linePath(days.map((day) => day.house), top)} />
-      <path class="senate" d={linePath(days.map((day) => day.senate), top)} />
+      {lines.map(({ chamber, values }) => <path class={chamber} d={linePath(values, top)} />)}
     </svg>
+    {
+      lines.map(({ chamber, values }) =>
+        isolatedPoints(values).map((index) => (
+          <circle class={chamber} cx={xOf(index)} cy={yOf(values[index] ?? 0)} r="3.5" />
+        )),
+      )
+    }
   </svg>
   <ul role="list" aria-label="Lines">
     <li><svg aria-hidden="true"><line class="house" x1="0" x2="100%" y1="50%" y2="50%" /></svg>{house}</li>
@@ -64,8 +80,8 @@ const yOf = (value: number) => `${100 - (100 * value) / top}%`;
         {days.map((day) => (
           <tr>
             <th scope="row">{formatDate(day.date)}</th>
-            <td>{formatCount(day.house)}</td>
-            <td>{formatCount(day.senate)}</td>
+            <td>{dayFigure(day.house)}</td>
+            <td>{dayFigure(day.senate)}</td>
           </tr>
         ))}
       </tbody>
@@ -149,6 +165,16 @@ const yOf = (value: number) => `${100 - (100 * value) / top}%`;
   .senate {
     stroke: var(--line2);
     stroke-dasharray: 7 4;
+  }
+
+  /* A day with no votes on the days beside it. Filled or hollow, as the lines are whole or dashed. */
+  circle.house {
+    fill: var(--ink);
+  }
+
+  circle.senate {
+    fill: var(--surface);
+    stroke-dasharray: none;
   }
 
   ul {

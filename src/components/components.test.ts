@@ -7,6 +7,7 @@ import { stageLabel, stageSteps } from "../lib/stages";
 import ActionText from "./ActionText.astro";
 import BillRows from "./BillRows.astro";
 import BillsListing from "./BillsListing.astro";
+import BillVotes from "./BillVotes.astro";
 import CongressColumn from "./CongressColumn.astro";
 import CongressSwitch from "./CongressSwitch.astro";
 import HomeActivity from "./HomeActivity.astro";
@@ -27,6 +28,11 @@ import Sources from "./Sources.astro";
 import StageChart from "./StageChart.astro";
 import StageTracker from "./StageTracker.astro";
 import Trackers from "./Trackers.astro";
+import VoteBar from "./VoteBar.astro";
+import VoteMembers from "./VoteMembers.astro";
+import VotePartyTable from "./VotePartyTable.astro";
+import VoteRows from "./VoteRows.astro";
+import VotesListing from "./VotesListing.astro";
 
 const container = await AstroContainer.create();
 
@@ -122,6 +128,12 @@ test("the pending note says that an update is waiting", async () => {
 test("on a bill that was loaded in full, the pending note says what may be behind", async () => {
   expect(textOf(await render(PendingNote, { loaded: true }))).toBe(
     "An update to this bill from Congress.gov is waiting to be loaded. Everything on this page except the title and the latest action, including the stage and the history, is from the last full load of the bill, and the latest action may be newer.",
+  );
+  // The votes are loaded on their own, so they do not wait for the bill.
+  expect(
+    textOf(await render(PendingNote, { loaded: true, votes: true })),
+  ).toContain(
+    "Everything on this page except the title, the latest action, and the roll-call votes, including the stage and the history, is from the last full load of the bill,",
   );
 });
 
@@ -623,12 +635,27 @@ const profile = {
   cosponsoredCount: 1234,
 };
 
-function renderProfile(changes: Record<string, unknown>, now: Date) {
+const noVotes = {
+  congress: 119,
+  total: 0,
+  notVoting: 0,
+  chambers: [],
+  items: [],
+  earlier: null,
+};
+
+function renderProfile(
+  changes: Record<string, unknown>,
+  now: Date,
+  props: Record<string, unknown> = {},
+) {
   return render(MemberProfile, {
     member: { ...profile, ...changes },
     sponsored: noBills,
     loading: { total: 5, notLoaded: 0, awaitingUpdate: 0 },
+    votes: noVotes,
     now,
+    ...props,
   });
 }
 
@@ -779,15 +806,38 @@ const homeDays = Array.from({ length: 30 }, (_, index) => ({
   senate: 0,
 }));
 
-const homeCards = ["moved", "introduced", "passed", "law", "failed"].map(
-  (key, index) => ({
-    key,
-    total: index,
-    byCongress: [{ congress: 119, total: index }],
-    previous: 1000 * index,
-    days: homeDays,
+const homeCards = [
+  "moved",
+  "introduced",
+  "passed",
+  "law",
+  "failed",
+  "votes",
+  "voting",
+].map((key, index) => ({
+  key,
+  total: index,
+  byCongress: [{ congress: 119, total: index }],
+  previous: 1000 * index,
+  days: homeDays,
+  trend: homeDays.map(() => 0),
+}));
+
+/** The card on members voting, with a share for the days given by their place in the window. */
+const votingCard = (
+  shares: Record<number, [number | null, number | null]>,
+  total: number | null = 95,
+) => ({
+  key: "voting",
+  total,
+  byCongress: [{ congress: 119, total: 61 }],
+  previous: total === null ? 94 : null,
+  days: homeDays.map(({ date }, index) => {
+    const [house = null, senate = null] = shares[index] ?? [];
+    return { date, house, senate };
   }),
-);
+  trend: homeDays.map((_, index) => shares[index]?.find(Boolean) ?? null),
+});
 
 function renderActivity(changes: Record<string, unknown> = {}) {
   return render(HomeActivity, {
@@ -795,7 +845,8 @@ function renderActivity(changes: Record<string, unknown> = {}) {
     counted: [119],
     now: inThe119th,
     show: "moved",
-    hasBills: true,
+    hasRecords: true,
+    behind: [],
     window: { from: "2026-11-16", to: "2026-12-15" },
     cards: homeCards,
     loading: { notLoaded: 0, undated: 0, awaitingUpdate: 0 },
@@ -805,7 +856,7 @@ function renderActivity(changes: Record<string, unknown> = {}) {
 
 test("each real card is a link with its total and the one before, and only the chosen one is marked", async () => {
   const html = await renderActivity({ show: "passed" });
-  expect(linksIn(html).slice(0, 5)).toEqual([
+  expect(linksIn(html).slice(0, 7)).toEqual([
     {
       href: "/?show=moved#activity",
       current: undefined,
@@ -831,22 +882,28 @@ test("each real card is a link with its total and the one before, and only the c
       current: undefined,
       text: "Failed a vote 4 4,000 in the 30 days before",
     },
+    {
+      href: "/?show=votes#activity",
+      current: undefined,
+      text: "Roll-call votes 5 5,000 in the 30 days before",
+    },
+    {
+      href: "/?show=voting#activity",
+      current: undefined,
+      text: "Members voting 6% 6000% in the 30 days before",
+    },
   ]);
   expect(textOf(html)).toMatch(
     /^Last 30 days in Congress · November 16 to December 15, 2026 2 bills passed a chamber /,
   );
 });
 
-test("the three cards without data say so, with no figure, link, or line", async () => {
+test("the card without data says so, with no figure, link, or line", async () => {
   const html = await renderActivity();
   const cards = [...html.matchAll(/<li[^>]*>\s*<div[\s\S]*?<\/li>/g)].map(
     ([card]) => card,
   );
-  expect(cards.map(textOf)).toEqual([
-    "Roll-call votes Not built yet",
-    "Members voting Not built yet",
-    "Days in session Not built yet",
-  ]);
+  expect(cards.map(textOf)).toEqual(["Days in session Not built yet"]);
   expect(cards.join()).not.toMatch(/<(a|svg)\b/);
 });
 
@@ -882,7 +939,7 @@ describe("on January 10, 2027, a week into the 120th Congress", () => {
     });
     const text = textOf(html);
     expect(text).toMatch(
-      /^Last 30 days in Congress · December 12, 2026 to January 10, 2027 1,198 bills moved The cards count bills from two Congresses: the 119th ended and the 120th began on January 3, 2027\. /,
+      /^Last 30 days in Congress · December 12, 2026 to January 10, 2027 1,198 bills moved The cards count bills and votes from two Congresses: the 119th ended and the 120th began on January 3, 2027\. /,
     );
     expect(text).not.toContain("The cards compare");
     expect(listLinks(html)).toEqual([
@@ -943,17 +1000,132 @@ test("a chart with a bill on one day is not called empty", async () => {
   expect(textOf(await renderActivity({ cards }))).not.toContain(emptyChart);
 });
 
+describe("the cards on votes", () => {
+  const withVoting = (card: ReturnType<typeof votingCard>) => ({
+    show: "voting",
+    cards: homeCards.map((each) => (each.key === "voting" ? card : each)),
+  });
+  const largeLines = (html: string) =>
+    [...html.matchAll(/<path class="(house|senate)"[^>]*\bd="([^"]*)"/g)].map(
+      ([, line, d]) => [line, d],
+    );
+  const bills = { notLoaded: 9, undated: 9, awaitingUpdate: 9 };
+
+  test("the number of votes has its own heading, lines, rule, and list", async () => {
+    const html = await renderActivity({ show: "votes", loading: bills });
+    const text = textOf(html);
+    expect(text).toMatch(/2026 5 roll-call votes Bills with an action /);
+    expect(text).toContain("House votes Senate votes Every day in numbers");
+    expect(text).toContain(
+      "This site has no roll-call vote to count here on any of these 30 days.",
+    );
+    expect(text).toContain("List the votes in this chart");
+    expect(text).toContain(
+      "Each roll-call vote counts once, on the day it was held.",
+    );
+    // The notes on bills say nothing about votes.
+    expect(text).not.toMatch(/still loading|update waiting|not filled in/);
+    expect(linksIn(html)).toContainEqual(
+      expect.objectContaining({
+        href: "/votes?congress=119&from=2026-11-16&to=2026-12-15#list",
+      }),
+    );
+  });
+
+  test("the share runs from 0% to 100%, with a gap for days without votes and a dot for one alone", async () => {
+    const html = await renderActivity({
+      ...withVoting(
+        votingCard({
+          0: [100, null],
+          1: [50, null],
+          3: [75, null],
+          4: [null, 80],
+        }),
+      ),
+      loading: bills,
+    });
+    const text = textOf(html);
+    expect(text).toMatch(/2026 95% of possible votes cast Bills/);
+    expect(text).toContain("Members voting 95% No votes in the 30 days before");
+    expect(text).toContain("0% 25% 50% 75% 100% Nov");
+    expect(largeLines(html)).toEqual([
+      ["house", "M0 0L3.45 50M10.34 25"],
+      ["senate", "M13.79 20"],
+    ]);
+    const dots = [
+      ...html.matchAll(/<circle class="(\w+)"[^>]*cx="([^"]*)" cy="([^"]*)"/g),
+    ];
+    expect(dots.map(([, line, , cy]) => [line, cy])).toEqual([
+      ["house", "25%"],
+      ["senate", "20%"],
+    ]);
+    expect(text).toContain(
+      "November 16, 2026 100% no votes November 17, 2026 50% no votes November 18, 2026 no votes no votes",
+    );
+    expect(text).toContain(
+      "Of all the votes members could have cast in roll-call votes in these days, the share in which they voted yes, no, or present.",
+    );
+    expect(text).toContain("List all roll-call votes in these days");
+    expect(text).not.toMatch(/still loading|update waiting|not filled in/);
+    expect(html).not.toMatch(/\sstyle=/);
+  });
+
+  test("without a vote there is no percentage", async () => {
+    const html = await renderActivity(withVoting(votingCard({}, null)));
+    const text = textOf(html);
+    expect(text).toMatch(/2026 No votes in these 30 days Bills/);
+    expect(text).toContain("Members voting No votes 94% in the 30 days before");
+    expect(text).toContain(
+      "This site has no vote to count here on any of these 30 days.",
+    );
+    expect(text).not.toMatch(/ 0% (?!25%)/);
+    // Neither line has a point.
+    expect(largeLines(html)).toEqual([]);
+    expect(html).not.toContain("<circle");
+  });
+
+  test.each(["votes", "voting"])(
+    "%s says when a chamber's votes may be behind, and a card on bills does not",
+    async (show) => {
+      const house = { chamber: "house", since: null };
+      // The footer says since when.
+      const senate = { chamber: "senate", since: inThe119th };
+      const notes = async (changes: Record<string, unknown>) =>
+        textOf(await renderActivity({ show, ...changes })).match(
+          /\w+ votes may be behind\.|1 \w+ vote could not be loaded\./g,
+        );
+      expect(await notes({ behind: [house, senate] })).toEqual([
+        "House votes may be behind.",
+        "Senate votes may be behind.",
+      ]);
+      expect(await notes({ behind: [house] })).toEqual([
+        "House votes may be behind.",
+      ]);
+      expect(await notes({ behind: [senate] })).toEqual([
+        "Senate votes may be behind.",
+      ]);
+      const incomplete = { chamber: "senate", pending: 1, rejected: 0 };
+      expect(await notes({ behind: [house, incomplete] })).toEqual([
+        "House votes may be behind.",
+        "1 Senate vote could not be loaded.",
+      ]);
+      expect(await notes({})).toBeNull();
+      expect(await notes({ show: "law", behind: [house, senate] })).toBeNull();
+    },
+  );
+});
+
 test("the chart draws an empty window as two lines at zero, and lists all 30 days", async () => {
   const html = await renderActivity();
   expect(html).toMatch(
     /role="img" aria-label="[^"]* Both lines are at zero on every day\."/,
   );
   expect(textOf(html)).toContain(emptyChart);
-  // The five small lines, then the two large ones.
+  // The seven small lines, then the two large ones.
   const paths = [...html.matchAll(/<path[^>]*\bd="([^"]*)"/g)].map(
     ([, d = ""]) => d,
   );
-  expect(paths).toHaveLength(7);
+  expect(paths).toHaveLength(9);
   for (const path of paths) {
     expect(path.match(/ 100(?=L|$)/g)).toHaveLength(30);
   }
@@ -966,7 +1138,7 @@ test("a Congress without bills has a heading and one sentence, with no cards or 
     congress: 120,
     counted: [120],
     now: inThe120th,
-    hasBills: false,
+    hasRecords: false,
   });
   expect(textOf(html)).toBe(
     "Last 30 days in the 120th Congress · November 16 to December 15, 2026 The 120th Congress began on January 3, 2027, and this site has no records from it yet.",
@@ -1333,4 +1505,511 @@ test("a member found is marked as having left, or dated when the seat is from an
   const after = textOf(await renderResults(inThe120th, found));
   expect(after.match(/As of the 119th Congress/g)).toHaveLength(2);
   expect(after).not.toContain("No longer serving");
+});
+
+const voteRow = {
+  congress: 119,
+  chamber: "house",
+  session: 2,
+  number: 74,
+  votedOn: "2026-02-24",
+  question: "On Passage",
+  kind: "passage",
+  outcome: "passed",
+  resultText: "Passed",
+  requirement: null,
+  tieBreakerBy: null,
+  tieBreakerCast: null,
+  bill: { congress: 119, type: "hr", number: 5, title: "A title" },
+  amendment: null,
+  subject: null,
+  yeas: 3,
+  nays: 1,
+  present: 0,
+  notVoting: 0,
+};
+
+const votesOf = (votes: object[]) =>
+  render(VoteRows, { votes, label: "Votes" });
+
+test("a vote's row links its headline and its stored bill, and draws yes against no", async () => {
+  const html = await votesOf([voteRow]);
+  expect(textOf(html)).toBe(
+    "February 24, 2026 House The House passed H.R. 5 H.R. 5 A title Passed Vote to pass 3 yes, 1 no",
+  );
+  expect(linksIn(html).map(({ href }) => href)).toEqual([
+    "/votes/119/house/2/74",
+    "/bills/119/hr/5",
+  ]);
+  const widths = [...html.matchAll(/<rect[^>]* width="([\d.]+)%"/g)];
+  expect(widths.map(([, width]) => width)).toEqual(["100", "75"]);
+  expect(html).not.toContain("style=");
+  // No party has a part in a row.
+  expect(html).not.toMatch(/democrat|republican/i);
+});
+
+test("a row of a House vote on an amendment names it before the bill", async () => {
+  const html = await votesOf([
+    {
+      ...voteRow,
+      kind: "amendment",
+      question: "On Agreeing to the Amendment",
+      amendment: "H.Amdt. 87",
+    },
+    // The Senate's title says which amendment it was.
+    {
+      ...voteRow,
+      chamber: "senate",
+      kind: "amendment",
+      question: "On the Amendment",
+      amendment: "S.Amdt. 9",
+      subject: "Test Amdt. No. 9",
+    },
+  ]);
+  expect(stepsIn(html).map(({ text }) => text)).toEqual([
+    "February 24, 2026 House On Agreeing to the Amendment H.Amdt. 87, H.R. 5 A title Passed Amendment 3 yes, 1 no",
+    "February 24, 2026 Senate On the Amendment H.R. 5 Test Amdt. No. 9 Passed Amendment 3 yes, 1 no",
+  ]);
+});
+
+test("the list says whose titles its rows show", async () => {
+  const listing = async (votes: object[]) =>
+    textOf(
+      await render(VotesListing, {
+        list: { congress: 119 },
+        votes: { items: votes, total: votes.length, page: 1, pages: 1 },
+        kindCounts: [{ kind: "passage", count: votes.length }],
+        hasVotes: true,
+        memberName: null,
+      }),
+    );
+  expect(await listing([voteRow])).toContain(
+    "Votes Titles of bills are the ones on Congress.gov. February",
+  );
+  expect(
+    await listing([
+      {
+        ...voteRow,
+        chamber: "senate",
+        kind: "nomination",
+        bill: null,
+        subject: "Test",
+      },
+    ]),
+  ).toContain(
+    "Votes The text under a Senate vote is the Senate&#39;s own title for it. February",
+  );
+  expect(await listing([{ ...voteRow, bill: null }])).toContain(
+    "Votes February",
+  );
+});
+
+test("a row names a bill that is not stored without a link", async () => {
+  const html = await votesOf([
+    { ...voteRow, bill: { ...voteRow.bill, title: null } },
+  ]);
+  expect(textOf(html)).toContain("On Passage H.R. 5 Passed");
+  expect(linksIn(html)).toHaveLength(1);
+});
+
+test("a row of an election or an attendance call has no yes and no", async () => {
+  const none = { bill: null, outcome: null, yeas: 0, nays: 0 };
+  const html = await votesOf([
+    {
+      ...voteRow,
+      ...none,
+      kind: "election",
+      question: "Election of the Speaker",
+      resultText: "Johnson (LA)",
+    },
+    {
+      ...voteRow,
+      ...none,
+      kind: "quorum",
+      question: "Call of the House",
+      present: 406,
+    },
+  ]);
+  expect(stepsIn(html).map(({ text }) => text)).toEqual([
+    "February 24, 2026 House Election of the Speaker Johnson (LA) Election",
+    "February 24, 2026 House Call of the House Attendance call 406 present",
+  ]);
+  expect(html).not.toContain("<svg");
+});
+
+test("a row with equal totals says who broke the tie", async () => {
+  const html = await votesOf([
+    {
+      ...voteRow,
+      yeas: 50,
+      nays: 50,
+      tieBreakerBy: "Vice President of the United States",
+      tieBreakerCast: "Yea",
+    },
+  ]);
+  expect(textOf(html)).toMatch(
+    /50 yes, 50 no The Vice President of the United States broke the tie, voting Yea\.$/,
+  );
+});
+
+const castRow = (cast: string, castText: string) => ({
+  ...voteRow,
+  memberCast: { cast, castText },
+});
+
+test("a row in the list of one member's votes also says what the member cast", async () => {
+  const html = await votesOf([
+    castRow("yea", "Aye"),
+    castRow("not-voting", "Not Voting"),
+    castRow("other", "Emmer"),
+    { ...voteRow, memberCast: null },
+  ]);
+  const result = "Passed Vote to pass 3 yes, 1 no";
+  expect(stepsIn(html).map(({ text }) => text.split("A title ")[1])).toEqual([
+    `${result} Voted yes`,
+    `${result} Did not vote`,
+    `${result} Voted for Emmer`,
+    result,
+  ]);
+});
+
+test("on a member's page a row has the member's cast in place of the result", async () => {
+  const html = await render(VoteRows, {
+    votes: [castRow("nay", "No")],
+    label: "Votes",
+    show: "cast",
+  });
+  expect(textOf(html)).toBe(
+    "February 24, 2026 House The House passed H.R. 5 H.R. 5 A title Voted no",
+  );
+  expect(html).not.toContain("<svg");
+});
+
+test("on a bill's page a row does not repeat the bill, and tells amendments apart", async () => {
+  const html = await render(VoteRows, {
+    votes: [
+      voteRow,
+      { ...voteRow, chamber: "senate", subject: "H.R. 5, As Amended" },
+      {
+        ...voteRow,
+        kind: "amendment",
+        question: "On Agreeing to the Amendment",
+        amendment: "H.Amdt. 87",
+      },
+    ],
+    label: "Votes",
+    onBillPage: true,
+  });
+  expect(stepsIn(html).map(({ text }) => text)).toEqual([
+    "February 24, 2026 House The House passed H.R. 5 Passed Vote to pass 3 yes, 1 no",
+    "February 24, 2026 Senate The Senate passed H.R. 5 H.R. 5, As Amended Passed Vote to pass 3 yes, 1 no",
+    "February 24, 2026 House On Agreeing to the Amendment H.Amdt. 87 Passed Amendment 3 yes, 1 no",
+  ]);
+  expect(linksIn(html).every(({ href }) => href?.startsWith("/votes/"))).toBe(
+    true,
+  );
+});
+
+test("a member's page gives the three numbers, the newest votes, and a link to the rest", async () => {
+  const html = await renderProfile({}, inThe119th, {
+    votes: {
+      ...noVotes,
+      total: 1200,
+      notVoting: 34,
+      chambers: ["house"],
+      items: [castRow("nay", "Nay"), castRow("present", "Present")],
+    },
+  });
+  const text = textOf(html);
+  expect(text).toContain(
+    "Votes Roll-call votes that list this member 1,200 Voted 1,166 Did not vote 34 These numbers are for the 119th Congress.",
+  );
+  expect(text).toContain(
+    `The 2 newest of these votes, each with how ${houseMember.name} voted. Titles of bills are the ones on Congress.gov.`,
+  );
+  expect(text).not.toMatch(/%|percent/);
+  expect(linksIn(html)).toContainEqual(
+    expect.objectContaining({
+      href: `/votes?congress=119&member=${houseMember.bioguideId}`,
+      text: `All of ${houseMember.name}'s votes`,
+    }),
+  );
+});
+
+test("a member in no stored vote gets one line and no numbers", async () => {
+  const html = await renderProfile({}, inThe119th);
+  expect(textOf(html)).toContain(
+    `Votes This site has no roll-call votes recorded for ${houseMember.name} in the 119th Congress. Sponsored bills`,
+  );
+  expect(html).not.toContain("/votes?");
+});
+
+test("a member in no vote of a new Congress gets a link to those of the one before", async () => {
+  const html = await renderProfile({}, inThe120th, {
+    votes: { ...noVotes, congress: 120, earlier: 119 },
+  });
+  const link = `See ${houseMember.name}'s votes in the 119th Congress`;
+  expect(textOf(html)).toContain(
+    `This site has no roll-call votes recorded for ${houseMember.name} in the 120th Congress. ${link}`,
+  );
+  expect(linksIn(html)).toContainEqual(
+    expect.objectContaining({
+      href: `/votes?congress=119&member=${houseMember.bioguideId}`,
+      text: link,
+    }),
+  );
+});
+
+test.each([
+  ["Delegate", 119, true],
+  ["Resident Commissioner", 119, true],
+  ["Representative", 119, false],
+  // An earlier term says nothing about the votes shown.
+  ["Delegate", 118, false],
+])(
+  "under the votes of a %s of Congress %i, the note on fewer votes is shown: %s",
+  async (title, congress, isShown) => {
+    const [term] = profile.terms;
+    const terms = [
+      { ...term, congress, title },
+      ...(congress === 119 ? [] : [term]),
+    ];
+    const html = await renderProfile({ terms }, inThe119th, {
+      votes: {
+        ...noVotes,
+        total: 85,
+        chambers: ["house"],
+        items: [castRow("yea", "Aye")],
+      },
+    });
+    expect(
+      textOf(html).includes(
+        "Delegates and the Resident Commissioner may vote on some questions only, such as amendments, so the House's record lists them in fewer votes.",
+      ),
+    ).toBe(isShown);
+  },
+);
+
+describe("the votes on a bill's page", () => {
+  const recorded = "Votes in which each member's position was recorded.";
+  const which = "Showing the votes to pass it and the most recent others.";
+  const votesOn = (
+    count: number,
+    hasHistory = false,
+    behind: Record<string, unknown>[] = [],
+  ) =>
+    render(BillVotes, {
+      bill: { congress: 119, type: "hr", number: 5 },
+      votes: Array.from({ length: count }, (_, index) => ({
+        ...voteRow,
+        number: index + 1,
+        kind: index === 0 ? "passage" : "procedural",
+      })),
+      hasHistory,
+      behind,
+    });
+
+  test("without any, only what may be missing is said", async () => {
+    const house = { chamber: "house", since: null };
+    // The footer says since when.
+    const senate = { chamber: "senate", since: inThe119th };
+    const html = await votesOn(0, true, [house, senate]);
+    expect(textOf(html)).toBe(
+      "Roll-call votes This site has no roll-call votes on H.R. 5. House votes may be behind. Senate votes may be behind.",
+    );
+    expect(stepsIn(html)).toEqual([]);
+    expect(textOf(await votesOn(0, true, [senate]))).toBe(
+      "Roll-call votes This site has no roll-call votes on H.R. 5. Senate votes may be behind.",
+    );
+  });
+
+  test("up to ten are all shown, without a link to more", async () => {
+    const html = await votesOn(10);
+    expect(stepsIn(html)).toHaveLength(10);
+    expect(textOf(html)).toMatch(
+      new RegExp(`^Roll-call votes ${recorded} February`),
+    );
+    expect(html).not.toContain("/votes?");
+  });
+
+  test("of more, ten are shown, with a line on which and a link to all", async () => {
+    const html = await votesOn(47, true);
+    const steps = stepsIn(html);
+    expect(steps).toHaveLength(10);
+    expect(steps[0]?.text).toContain("The House passed H.R. 5");
+    expect(textOf(html)).toContain(
+      `${recorded} ${which} Any voice votes are in the history below. `,
+    );
+    expect(linksIn(html).at(-1)).toMatchObject({
+      href: "/votes?congress=119&bill=119-hr-5",
+      text: "All 47 roll-call votes on H.R. 5",
+    });
+  });
+});
+
+const castGroup = (key: string, label: string, counts: number[]) => ({
+  key,
+  label,
+  total: counts.reduce((sum, count) => sum + count, 0),
+  parties: ["D", "R", "ID"].map((party, index) => ({
+    party,
+    count: counts[index],
+  })),
+});
+
+test("the vote bars share one scale, and the parties of each add up to its total", async () => {
+  const html = await render(VoteBar, {
+    groups: [
+      castGroup("yea", "Yes", [1, 3, 0]),
+      castGroup("nay", "No", [1, 0, 1]),
+    ],
+  });
+  expect(textOf(html)).toBe(
+    "Yes 4 D 1 Democrat R 3 Republicans ID 0 listed as “ID” No 2 D 1 Democrat R 0 Republicans ID 1 listed as “ID”",
+  );
+  const segments = [
+    ...html.matchAll(/<rect[^>]* x="([\d.]+)%" width="([\d.]+)%"/g),
+  ].map(([, x, width]) => [Number(x), Number(width)]);
+  // The last party is drawn first, and a party with nobody is not drawn.
+  expect(segments).toEqual([
+    [25, 75],
+    [0, 25],
+    [25, 25],
+    [0, 25],
+  ]);
+  expect(html).not.toContain("style=");
+});
+
+test("bars without anybody in them are drawn without failing", async () => {
+  const html = await render(VoteBar, {
+    groups: [castGroup("yea", "Yes", [0, 0, 0])],
+  });
+  expect(html).not.toMatch(/<rect|NaN/);
+});
+
+test("the party table has every cast, a zero for nobody, and the totals", async () => {
+  const html = await render(VotePartyTable, {
+    groups: [
+      castGroup("yea", "Yes", [1, 3, 0]),
+      castGroup("nay", "No", [1, 0, 1]),
+    ],
+  });
+  const cells = [...html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)].map(
+    ([, row = ""]) => textOf(row),
+  );
+  expect(cells).toEqual([
+    "Party Yes No",
+    "D Democrat 1 1",
+    "R Republican 3 0",
+    "ID ID 0 1",
+    "All 4 2",
+  ]);
+});
+
+test("the names keep the filters in every link, and link only stored members", async () => {
+  const member = {
+    name: "Ann One",
+    party: "R",
+    state: "TX",
+    cast: "yea",
+    castText: "Aye",
+    memberId: "A000001",
+  };
+  const html = await render(VoteMembers, {
+    vote: voteRow,
+    groups: [castGroup("yea", "Yes", [1, 2, 0])],
+    parties: ["D", "R"],
+    states: ["OH", "TX"],
+    filters: { party: "R", state: "TX", cast: undefined },
+    members: [member, { ...member, name: "Bo Two", memberId: null }],
+  });
+  const path = "/votes/119/house/2/74";
+  expect(linksIn(html)).toEqual([
+    { href: `${path}?state=TX#members`, current: undefined, text: "All" },
+    {
+      href: `${path}?party=D&state=TX#members`,
+      current: undefined,
+      text: "Democrat",
+    },
+    {
+      href: `${path}?party=R&state=TX#members`,
+      current: "true",
+      text: "Republican",
+    },
+    { href: `${path}?party=R&state=TX#members`, current: "true", text: "All" },
+    {
+      href: `${path}?party=R&state=TX&cast=yea#members`,
+      current: undefined,
+      text: "Yes",
+    },
+    { href: `${path}#members`, current: undefined, text: "Show all" },
+    { href: "/members/A000001", current: undefined, text: "Ann One" },
+  ]);
+  expect(html).toContain('<input type="hidden" name="party" value="R"');
+  expect(textOf(html)).toContain("Showing 2 of 3 members.");
+  // Both cast an Aye, so the word is given once.
+  expect(textOf(html)).toContain(
+    "Yes 2 recorded as “Aye” Ann One R Texas Bo Two R Texas",
+  );
+});
+
+test("a source's word that only some of a group have stands beside their names", async () => {
+  const member = { party: "R", state: "TX", cast: "present", memberId: null };
+  const html = await render(VoteMembers, {
+    vote: voteRow,
+    groups: [castGroup("present", "Present", [0, 2, 0])],
+    parties: ["R"],
+    states: ["TX"],
+    filters: {},
+    members: [
+      { ...member, name: "Ann One", castText: "Present" },
+      { ...member, name: "Bo Two", castText: "Present, Giving Live Pair" },
+    ],
+  });
+  expect(textOf(html)).toContain(
+    "Present 2 Ann One R Texas Bo Two R Texas · Present, Giving Live Pair",
+  );
+});
+
+test("a Congress without votes gets one sentence and nothing to filter", async () => {
+  const html = await render(VotesListing, {
+    list: { congress: 120 },
+    votes: noBills,
+    kindCounts: [],
+    hasVotes: false,
+    memberName: null,
+  });
+  // The site can have its bills and members.
+  expect(textOf(html)).toBe(
+    "This site has no roll-call votes from the 120th Congress yet.",
+  );
+});
+
+test.each([
+  [[], ""],
+  [
+    [{ chamber: "senate", since: inThe119th }],
+    " Senate votes were last loaded without a stop on December 15, 2026 at 12:00 PM UTC.",
+  ],
+  [[{ chamber: "house", since: null }], " House votes may be behind."],
+  [
+    [{ chamber: "senate", pending: 2, rejected: 0 }],
+    " 2 Senate votes could not be loaded.",
+  ],
+  [
+    [
+      { chamber: "house", since: inThe119th },
+      { chamber: "senate", since: null },
+    ],
+    " House votes were last loaded without a stop on December 15, 2026 at 12:00 PM UTC. Senate votes may be behind.",
+  ],
+])("with %j behind the footer adds%s", async (behind, added) => {
+  const html = await render(LastUpdated, {
+    at: inThe119th,
+    sources: ["Senate.gov"],
+    behind,
+  });
+  expect(textOf(html)).toBe(
+    `Data last updated December 15, 2026 at 12:00 PM UTC Source: Senate.gov${added}`,
+  );
 });

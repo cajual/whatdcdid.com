@@ -1,0 +1,100 @@
+---
+import { formatCount } from "../lib/format";
+import { partyOfLetter } from "../lib/parties";
+import type { CastGroup } from "../lib/votes";
+import PartyMark from "./PartyMark.astro";
+
+type Props = {
+  /** The four casts, each with every party of the vote in the same order. */
+  groups: CastGroup[];
+};
+
+const { groups } = Astro.props;
+const parties = groups[0]?.parties.map(({ party }) => party) ?? [];
+---
+
+<table>
+  <caption>How each party voted</caption>
+  <thead>
+    <tr>
+      <th scope="col">Party</th>
+      {groups.map(({ label }) => <th scope="col">{label}</th>)}
+    </tr>
+  </thead>
+  <tbody>
+    {
+      parties.map((party, index) => (
+        <tr>
+          <th scope="row">
+            <PartyMark letter={party} decorative /> {partyOfLetter(party)}
+          </th>
+          {groups.map((group) => (
+            <td>{formatCount(group.parties[index]?.count ?? 0)}</td>
+          ))}
+        </tr>
+      ))
+    }
+  </tbody>
+  <tfoot>
+    <tr>
+      <th scope="row">All</th>
+      {groups.map(({ total }) => <td>{formatCount(total)}</td>)}
+    </tr>
+  </tfoot>
+</table>
+
+<style>
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font: var(--text-sm) / 1.4 var(--sans);
+  }
+
+  /* The bars above say what this is, so only a screen reader needs the title. */
+  caption {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+
+  th,
+  td {
+    padding: var(--space-2) 0 var(--space-2) var(--space-2);
+    border-top: 1px solid var(--rule);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  th {
+    font-weight: 600;
+  }
+
+  th:first-child {
+    padding-left: 0;
+    text-align: left;
+  }
+
+  thead th {
+    border-top: 0;
+    color: var(--muted);
+    vertical-align: bottom;
+  }
+
+  tfoot :is(th, td) {
+    border-top: 2px solid var(--ink);
+    font-weight: 700;
+  }
+
+  /* Columns of one width. On a phone each is as wide as its own label needs. */
+  @media (min-width: 48rem) {
+    table {
+      table-layout: fixed;
+    }
+
+    thead th:first-child {
+      width: 34%;
+    }
+  }
+</style>
