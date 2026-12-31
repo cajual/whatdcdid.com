@@ -71,12 +71,16 @@ function webAddress(hostname: RegExp) {
     .transform((url) => url.href);
 }
 
+// The ID becomes part of a request's path and of a link, so it must not hold a character
+// that means something in either. The API does not promise the usual letter and six digits.
+const memberId = z.string().regex(/^[A-Za-z0-9]+$/);
+
 export const memberListPage = z
   .object({
     members: z.array(
       z
         .object({
-          bioguideId: z.string(),
+          bioguideId: memberId,
           name: z.string(),
           updateDate: z.string(),
         })
@@ -95,7 +99,7 @@ export type MemberListItem = z.infer<typeof memberListPage>["items"][number];
 export const memberDetail = z
   .object({
     member: z.object({
-      bioguideId: z.string(),
+      bioguideId: memberId,
       firstName: z.string(),
       lastName: z.string(),
       directOrderName: z.string(),

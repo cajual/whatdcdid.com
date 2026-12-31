@@ -1,0 +1,1 @@
+ALTER TABLE "members" ADD COLUMN "detail_failed_at" timestamp with time zone;

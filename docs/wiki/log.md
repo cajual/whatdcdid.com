@@ -75,3 +75,31 @@ Tightened the stage rules so that only recorded wording settles a stage, and add
 ## [2026-12-30] update | Bill stages after the code review
 
 Added to the data model page what a second conference report does, when a House motion to reconsider counts, and the check against the 108th to the 115th Congresses. The design now names the third kind of bill that does not become "died" when its Congress ends: one both chambers passed when the record does not say whether in the same text.
+
+## [2026-12-30] update | Members source
+
+Added to the architecture page the limits on a run's requests and time, and how the `members` source behaves at each, along with the source itself. The ingest command now needs `CONGRESS_API_KEY`. The data model and Congress.gov API pages no longer say that nothing fills the member tables or calls the client.
+
+## [2026-12-30] update | Members source stops at a passing API failure
+
+Changed on the architecture page what `members` does when a request for a detail times out or gets a 429 or a 5xx: it keeps what it fetched and succeeds, where it used to fail. Added `stoppedBy`, the field of the run's summary that says why a run stopped.
+
+## [2026-12-30] update | Members source after review
+
+Added to the architecture page the two summary fields that name the member and the HTTP status a run of `members` stopped at. Added to the data model page that only listed members get their detail fetched, and what that leaves empty.
+
+## [2026-12-30] update | Sources fetch before they write, and members skips a bad record
+
+Added to the architecture page the rule that a source makes every request before it touches a table, and what it means for a migration that runs during an ingest. The `members` source now skips a member whose detail fails and stops only after five failures in a row, so the summary fields `stoppedAt` and `stoppedStatus` are replaced by `failed` and `failedIds`. Noted that nothing alerts on a record that fails in every run, which has to be closed before launch.
+
+## [2026-12-30] update | Members source and broken records
+
+Changed on the architecture page which failures stop the `members` source: only temporary ones count, so broken records cannot stall the queue. A detail that Postgres rejects is now skipped too, where it used to fail the run.
+
+## [2026-12-30] update | Members source fails when most details fail
+
+Added to the architecture page that a run of `members` fails when at least ten details fail and they outnumber the ones stored, so that a fault in every record shows as failed runs.
+
+## [2026-12-30] update | Members source remembers failures
+
+Added `detail_failed_at` to the data model page with migration `0003`, and rewrote on the architecture page the order in which `members` fetches details, what it skips, and what fails a run. Recorded on the Congress.gov API page that the member list of a Congress includes former members, and which Bioguide IDs the schemas accept.

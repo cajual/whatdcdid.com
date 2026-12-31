@@ -1,6 +1,6 @@
 # Congress.gov API
 
-Members and bills come from the Congress.gov API, version 3, at `https://api.congress.gov/v3`. `src/congress/client.ts` sends the requests, and `src/congress/schemas.ts` checks each response and turns it into the values the tables store. Nothing in production calls them yet. The `members` and `bills` sources in [the members and bills plan](../superpowers/plans/2026-12-30-members-and-bills-data.md) will be the first to.
+Members and bills come from the Congress.gov API, version 3, at `https://api.congress.gov/v3`. `src/congress/client.ts` sends the requests, and `src/congress/schemas.ts` checks each response and turns it into the values the tables store. The `members` source uses both. The `bills` source in [the members and bills plan](../superpowers/plans/2026-12-30-members-and-bills-data.md) will too, but is not built yet.
 
 The facts about the API on this page were checked against the live service on 2026-12-30, unless the text says otherwise.
 
@@ -22,7 +22,7 @@ Lists come in pages. The client asks for 250 results a page and follows the `pag
 
 The key is the environment variable `CONGRESS_API_KEY`, free from [api.congress.gov/sign-up](https://api.congress.gov/sign-up/). It is sent in an `X-Api-Key` header and never as the `api_key` query parameter, so it cannot appear in a URL. The client also refuses a `next` address on any other host and does not follow redirects, because either would send the key to someone else.
 
-`loadIngestEnv` in `src/env.ts` requires the key, and `loadEnv`, which the web server uses, does not. The ingest command still calls `loadEnv`; it changes when the `members` source is added. From then on it has to pass the key to `sanitizeError` as a secret, which removes the key's value from an error wherever it appears.
+`loadIngestEnv` in `src/env.ts` requires the key, and `loadEnv`, which the web server uses, does not. Without a valid key the ingest command exits before any source runs. The command passes the key to `sanitizeError` as a secret, which removes the key's value from an error wherever it appears, before the error is stored or printed.
 
 ## Limits
 
@@ -30,13 +30,13 @@ The `x-ratelimit-limit` header gives our key 20,000 requests an hour. The API's 
 
 Each client is created with a budget, the number of requests it may send. Every request counts, including one that fails. When none are left, the client throws `RequestBudgetExhausted` without sending anything, so a source can stop there and leave the rest for its next run. A list is fetched whole or not at all: if a page fails or the budget runs out partway, the pages already fetched are discarded and their requests stay spent. A source's budget therefore has to cover its longest list with room to spare. The longest is the bill list of a whole Congress, about 85 pages, against a bills budget of 6,000.
 
-Requests are fast: over 368 sent one after another, the median took 0.11 seconds and nine in ten took under 0.6 seconds.
+Requests are fast: over 368 sent one after another, the median took 0.11 seconds and nine in ten took under 0.6 seconds. The first run of `members`, the same day, averaged 0.14 seconds a request over 500, including the time to store the results.
 
 ## When a request fails
 
 The client does not retry, because the next scheduled run is the retry. It throws a `CongressApiError` that names the status and the path. Its `isTransient` is true for a 429, a 5xx, a timeout, or a lost connection, which may be gone by the next run. It is false for any other status and for a response that does not match its schema, because those need someone to look at them.
 
-The schemas reject a bill type or a chamber they do not know instead of guessing. They also reject a bill with two sponsors, because the table holds one and dropping the other would be wrong. We have not seen such a bill.
+The schemas reject a bill type or a chamber they do not know instead of guessing. The member schemas reject a Bioguide ID with anything but letters and digits, because the ID becomes part of a request's path and of a link. They do not require the usual letter and six digits, which the API does not promise. They also reject a bill with two sponsors, because the table holds one and dropping the other would be wrong. We have not seen such a bill.
 
 ## What the responses do that you might not expect
 
@@ -61,6 +61,13 @@ The schemas reject a bill type or a chamber they do not know instead of guessing
 - Summary text is HTML. It is stored as received, so a page has to sanitize it before showing it.
 
 **Members**
+
+- The list of a Congress includes members who have since left it, without asking for them. Checked on 2026-12-30, by the value of the `currentMember` parameter:
+
+  | List | No parameter | `false` | `true` |
+  | --- | --- | --- | --- |
+  | `/member/congress/119` | 557 | 557 | 537 |
+  | `/member/congress/118` | 554 | 554 | 454 |
 
 - A member's detail has one term for each Congress and chamber, so a member who moved from the House to the Senate within a Congress has two terms for it. Terms give years, not dates.
 - `partyHistory` has one entry for each party, in the order the member joined them in the one party change we recorded (Kyrsten Sinema, `S001191`).

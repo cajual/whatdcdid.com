@@ -1,27 +1,36 @@
 import { and, desc, eq } from "drizzle-orm";
 import { afterAll, beforeEach, expect, test } from "vitest";
+import { z } from "zod";
+import { createCongressClient } from "../congress/client";
 import { createDb } from "../db/client";
 import { ingestRuns, type RunStatus } from "../db/schema";
 import {
   describeError,
+  describeResult,
   type RunDeps,
   runAll,
   runSource,
   sanitizeError,
 } from "./run";
-import type { Source, Tx } from "./types";
+import type { Source, SourceContext, Tx } from "./types";
 
 // test/db/setup.ts has already checked that this is set and names a test database.
 const testDatabaseUrl = process.env.TEST_DATABASE_URL ?? "";
 const { db, close } = createDb(testDatabaseUrl);
 
 const now = new Date("2027-01-04T12:00:00Z");
+const apiKey = "test-key-value";
+const noNetwork: typeof fetch = () => {
+  throw new Error("tests must not use the network");
+};
 const deps: RunDeps = {
   db,
   clock: () => now,
-  fetch: () => {
-    throw new Error("tests must not use the network");
-  },
+  fetch: noNetwork,
+  createCongressClient: (budget) =>
+    createCongressClient({ fetch: noNetwork, apiKey, budget }),
+  secrets: [apiKey],
+  deadline: new Date("2027-01-04T12:20:00Z"),
 };
 
 beforeEach(async () => {
@@ -144,7 +153,11 @@ async function insertRun(
 
 test("a successful source commits its writes and records succeeded", async () => {
   const result = await runSource(deps, writesProbe("a"));
-  expect(result).toEqual({ source: "a", status: "succeeded" });
+  expect(result).toEqual({
+    source: "a",
+    status: "succeeded",
+    summary: { written: 1 },
+  });
   expect(await countRows("probe")).toBe(1);
   const run = await latestRun("a");
   expect(run.status).toBe("succeeded");
@@ -162,6 +175,19 @@ test("a source that throws rolls back its writes and records the failure", async
   expect(await countRows("probe")).toBe(0);
   expect((await latestRun("a")).status).toBe("failed");
   expect((await latestRun("a")).error).toContain("bad response from feed");
+});
+
+test.each([
+  [
+    { status: "succeeded" as const, summary: { failed: 3 } },
+    "a succeeded, 3 failed",
+  ],
+  [{ status: "succeeded" as const, summary: { failed: 0 } }, "a succeeded"],
+  [{ status: "succeeded" as const, summary: {} }, "a succeeded"],
+  [{ status: "skipped" as const }, "a skipped"],
+  [{ status: "failed" as const, error: "x\n  y" }, "a failed: x y"],
+])("a result is described on one line: %j", (result, line) => {
+  expect(describeResult({ source: "a", ...result })).toBe(line);
 });
 
 test("one failing source does not stop the others", async () => {
@@ -260,6 +286,45 @@ test("the returned error is the sanitized one", async () => {
   );
   expect(result.error).toContain("api_key=REDACTED");
   expect(result.error).not.toContain("abc123");
+});
+
+test("a secret in an error is redacted even without a name in front of it", async () => {
+  const result = await runSource(
+    deps,
+    writesProbeThenThrows("a", `invalid header value ${apiKey}`),
+  );
+  expect(result.error).toBe("invalid header value REDACTED");
+  expect((await latestRun("a")).error).toBe("invalid header value REDACTED");
+});
+
+test("a source gets the clock, the deadline, and a client with its budget", async () => {
+  const seen: SourceContext[] = [];
+  const source: Source = {
+    id: "a",
+    requestBudget: 7,
+    async run(ctx) {
+      seen.push(ctx);
+      return {};
+    },
+  };
+  await runSource(deps, source);
+  expect(seen[0]?.congress.remaining).toBe(7);
+  expect(seen[0]?.db).toBe(db);
+  expect(seen[0]?.clock).toBe(deps.clock);
+  expect(seen[0]?.deadline).toBe(deps.deadline);
+});
+
+test("a source without a request budget cannot make a request", async () => {
+  const source: Source = {
+    id: "a",
+    async run({ congress }) {
+      await congress.get("/member/H001082", z.unknown());
+      return {};
+    },
+  };
+  const result = await runSource(deps, source);
+  expect(result.status).toBe("failed");
+  expect(result.error).toContain("no requests left");
 });
 
 test("a database error is recorded by its cause, not by the SQL", async () => {
