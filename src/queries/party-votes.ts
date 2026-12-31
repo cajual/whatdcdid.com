@@ -28,7 +28,7 @@ export interface VoteTally {
   partyLine: number;
 }
 
-/** The yes and no votes of a party's members in the votes of one kind. */
+/** The yes and no votes of a party's members in the votes of one kind that count. */
 export interface PartySplit {
   chamber: Chamber;
   kind: VoteKind;
@@ -48,16 +48,27 @@ export interface PartyVotesPage extends VotesFreshness {
 /** The two parties compared, by the letters in the votes' records. */
 export const partyLetters = ["D", "R"];
 
+const democrats = alias(votePartyTotals, "democrats");
+const republicans = alias(votePartyTotals, "republicans");
+const isOfDemocrats = and(
+  eq(democrats.voteId, votes.id),
+  eq(democrats.party, "D"),
+);
+const isOfRepublicans = and(
+  eq(republicans.voteId, votes.id),
+  eq(republicans.party, "R"),
+);
+
+/** Whether a vote counts, for every figure on the page. It needs the totals of both parties. */
+const isCounted = and(
+  notInArray(votes.kind, uncountedKinds),
+  gt(sql`${democrats.yeas} + ${democrats.nays}`, 0),
+  gt(sql`${republicans.yeas} + ${republicans.nays}`, 0),
+);
+
 /** For every filter, because the page also says how many votes another kind would have. */
 function voteTallies(db: Db, congress: number): Promise<VoteTally[]> {
-  const democrats = alias(votePartyTotals, "democrats");
-  const republicans = alias(votePartyTotals, "republicans");
   const month = sql<string>`to_char(${votes.votedOn}, 'YYYY-MM')`;
-  const isCounted = and(
-    notInArray(votes.kind, uncountedKinds),
-    gt(sql`${democrats.yeas} + ${democrats.nays}`, 0),
-    gt(sql`${republicans.yeas} + ${republicans.nays}`, 0),
-  );
   // More than half of those who voted yes or no is more than voted the other way.
   const isPartyLine = sql`${isCounted} and (
     (${democrats.yeas} > ${democrats.nays} and ${republicans.nays} > ${republicans.yeas}) or
@@ -72,14 +83,8 @@ function voteTallies(db: Db, congress: number): Promise<VoteTally[]> {
       partyLine: sql<number>`(count(*) filter (where ${isPartyLine}))::int`,
     })
     .from(votes)
-    .leftJoin(
-      democrats,
-      and(eq(democrats.voteId, votes.id), eq(democrats.party, "D")),
-    )
-    .leftJoin(
-      republicans,
-      and(eq(republicans.voteId, votes.id), eq(republicans.party, "R")),
-    )
+    .leftJoin(democrats, isOfDemocrats)
+    .leftJoin(republicans, isOfRepublicans)
     .where(eq(votes.congress, congress))
     .groupBy(month, votes.chamber, votes.kind)
     .orderBy(month, votes.chamber, votes.kind);
@@ -87,20 +92,26 @@ function voteTallies(db: Db, congress: number): Promise<VoteTally[]> {
 
 function partySplits(db: Db, congress: number): Promise<PartySplit[]> {
   const { yeas, nays, party } = votePartyTotals;
-  const cast = sum(sql`${yeas} + ${nays}`).mapWith(Number);
   return db
     .select({
       chamber: votes.chamber,
       kind: votes.kind,
       party,
-      cast,
+      cast: sum(sql`${yeas} + ${nays}`).mapWith(Number),
       withParty: sql<number>`(coalesce(sum(greatest(${yeas}, ${nays})) filter (where ${yeas} <> ${nays}), 0))::int`,
     })
     .from(votePartyTotals)
     .innerJoin(votes, eq(votes.id, votePartyTotals.voteId))
-    .where(and(eq(votes.congress, congress), inArray(party, partyLetters)))
+    .innerJoin(democrats, isOfDemocrats)
+    .innerJoin(republicans, isOfRepublicans)
+    .where(
+      and(
+        eq(votes.congress, congress),
+        inArray(party, partyLetters),
+        isCounted,
+      ),
+    )
     .groupBy(votes.chamber, votes.kind, party)
-    .having(gt(cast, 0))
     .orderBy(votes.chamber, votes.kind, party);
 }
 

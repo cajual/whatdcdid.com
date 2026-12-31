@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
 import { addSeveral, addVote, cast, type Position } from "../../test/db/votes";
+import type { StoredVote } from "../congress/votes";
 import { createDb } from "../db/client";
 import { chambers, voteKinds } from "../db/schema";
 import { monthWindow, sumOf, tallied } from "../lib/party-votes";
@@ -109,17 +110,45 @@ test("a party's split counts its yes and no votes, and none of an even split as 
     ...cast("D", 1, "yea"),
     ...cast("D", 1, "nay", 2),
     ...cast("D", 1, "present", 3),
+    ...cast("R", 1, "yea"),
     ...cast("I", 1, "yea"),
   ]);
   const { splits } = await partyVotesPage(db, { congress: 119 });
   expect(splits.filter(({ kind }) => kind === "passage")).toEqual([
     { chamber: "house", kind: "passage", party: "D", cast: 10, withParty: 6 },
-    { chamber: "house", kind: "passage", party: "R", cast: 10, withParty: 10 },
+    // Not the two votes of the one in which no Democrat voted.
+    { chamber: "house", kind: "passage", party: "R", cast: 9, withParty: 9 },
   ]);
   expect(
     splits.filter(({ kind }) => kind === "quorum" || kind === "election"),
   ).toEqual([]);
 });
+
+const bothParties = [...cast("D", 1, "yea"), ...cast("R", 1, "nay")];
+
+test.each<[string, number, Position[], Partial<StoredVote>]>([
+  ["one of both parties", 1, bothParties, {}],
+  ["one of Democrats only", 0, cast("D", 2, "yea"), {}],
+  ["one of Republicans only", 0, cast("R", 2, "yea"), {}],
+  [
+    "one in which a party was only present",
+    0,
+    [...cast("D", 2, "yea"), ...cast("R", 1, "present")],
+    {},
+  ],
+  ["an attendance call", 0, bothParties, { voteType: "Quorum" }],
+  ["an election", 0, bothParties, { question: "Election of the Speaker" }],
+])(
+  "a vote feeds the bars exactly if it counts: %s",
+  async (_, expected, positions, fields) => {
+    await addVote(db, 1, positions, fields);
+    const { tallies, splits } = await partyVotesPage(db, { congress: 119 });
+    expect(sumOf(tallies)).toMatchObject({ votes: 1, counted: expected });
+    expect(splits.map(({ party }) => party)).toEqual(
+      expected === 1 ? ["D", "R"] : [],
+    );
+  },
+);
 
 test("the foot names only the chambers the filters allow", async () => {
   const sources = async (filters: object) =>

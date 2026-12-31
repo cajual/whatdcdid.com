@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { PostgresJsPreparedQuery } from "drizzle-orm/postgres-js";
 import { afterAll, afterEach, beforeEach, expect, test, vi } from "vitest";
 import { addBill, addMember, democrat, listedOnly } from "../../test/db/rows";
+import { addVote as addVoteOf, cast } from "../../test/db/votes";
 import { createDb } from "../db/client";
 import { ingestRuns } from "../db/schema";
 import { lastUpdated } from "../ingest/freshness";
@@ -445,7 +446,10 @@ test("the page of a vote shows one state of the database", async () => {
 
 test("the page on the parties shows one state of the database", async () => {
   await addMembers();
-  await addVote(1, "yea");
+  // The vote that the ingest replaces with one of a single Democrat, which does not count.
+  await addVoteOf(db, 1, [...cast("D", 1, "yea"), ...cast("R", 1, "nay")], {
+    session: 2,
+  });
   const expected = await partyVotesPage(db, { congress: 119 });
   const changes = commitAfterEachRead(ingestVotes);
   const page = await partyVotesPage(db, { congress: 119 });
@@ -453,8 +457,11 @@ test("the page on the parties shows one state of the database", async () => {
   expect(changes()).toBe(3);
   expect(page).toEqual(expected);
   expect(page).toMatchObject({
-    tallies: [{ votes: 1 }],
-    splits: [{ party: "D", cast: 1 }],
+    tallies: [{ votes: 1, counted: 1 }],
+    splits: [
+      { party: "D", cast: 1 },
+      { party: "R", cast: 1 },
+    ],
     updated: before,
   });
 });

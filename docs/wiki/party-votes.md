@@ -6,7 +6,7 @@
 
 A party-line vote is one in which more than half of the Democrats who voted yes or no voted one way and more than half of the Republicans who voted yes or no voted the other way. Attendance calls, elections, and votes in which either party cast no yes or no votes are left out. A database test checks that the votes on the page add up to the total of the list of votes for every chamber and kind.
 
-The bars show the share of a party's yes and no votes cast the same way as more than half of the party's in that vote. The definition left two points open:
+Every figure on the page uses the same condition for this, `isCounted`. The bars show the share of a party's yes and no votes in the votes that count that were cast the same way as more than half of the party's in that vote. The definition left two points open:
 
 - **An even split** has no side with more than half. Its votes stay in the total and are not in the share.
 - **Independents** have no bar, because they have no party to vote with.
