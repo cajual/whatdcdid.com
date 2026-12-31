@@ -79,6 +79,7 @@ test("a run stores every document but the reprint of one", async () => {
     stored: 11,
     unchanged: 0,
     rejected: 0,
+    malformedFields: 0,
     corrections: 1,
     unknownSubtypes: 0,
     withoutPresident: 0,
@@ -189,6 +190,25 @@ test("a list of one page is complete, however late it is", async () => {
   const { status, summary } = await run([recorded], now, deadline);
   expect(status).toBe("succeeded");
   expect(summary).toMatchObject({ stored: 11 });
+});
+
+test("a malformed optional field is stored as null and counted, and the document is kept", async () => {
+  const { summary } = await run([
+    answer([
+      { ...order, pdf_url: "ftp://a", signing_date: "soon" },
+      { ...order, document_number: "a", pdf_url: "", signing_date: "" },
+    ]),
+  ]);
+  expect(summary).toMatchObject({
+    stored: 2,
+    rejected: 0,
+    malformedFields: 2,
+  });
+  const empty = { signedOn: null, pdfUrl: null };
+  expect(await stored()).toEqual([
+    expect.objectContaining(empty),
+    expect.objectContaining(empty),
+  ]);
 });
 
 test("a malformed document, a new subtype, and a missing president are counted", async () => {

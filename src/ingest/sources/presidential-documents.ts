@@ -85,10 +85,13 @@ export async function storeDocuments(
   const written = await tx
     .insert(documentsTable)
     .values(
-      documents.map(({ isCorrection: _isCorrection, ...document }) => ({
-        ...document,
-        fetchedAt: now,
-      })),
+      documents.map(
+        ({
+          isCorrection: _isCorrection,
+          malformedFields: _malformedFields,
+          ...document
+        }) => ({ ...document, fetchedAt: now }),
+      ),
     )
     .onConflictDoUpdate({
       target: documentNumber,
@@ -122,6 +125,10 @@ export const presidentialDocuments: Source = {
       stored,
       unchanged: originals.length - stored,
       rejected,
+      malformedFields: originals.reduce(
+        (sum, document) => sum + document.malformedFields,
+        0,
+      ),
       corrections: documents.length - originals.length,
       unknownSubtypes: originals.filter(
         ({ subtype }) => !isKnownSubtype(subtype),

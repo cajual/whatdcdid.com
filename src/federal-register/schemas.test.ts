@@ -49,6 +49,7 @@ test("an executive order keeps the words of the Federal Register", () => {
     pdfUrl: order.pdf_url,
     dispositionNotes: null,
     isCorrection: false,
+    malformedFields: 0,
   });
 });
 
@@ -101,15 +102,6 @@ test.each(["Royal Decree", null])("a subtype %s is another kind", (subtype) => {
   expect(parsed({ subtype })).toMatchObject({ kind: "other", subtype });
 });
 
-test("an order without a usable number keeps its place without one", () => {
-  expect(parsed({ executive_order_number: null })?.executiveOrderNumber).toBe(
-    null,
-  );
-  expect(
-    parsed({ executive_order_number: "14444-A" })?.executiveOrderNumber,
-  ).toBe(null);
-});
-
 test("empty notes are no notes", () => {
   const { items } = documentsPage.parse(recorded);
   expect(
@@ -117,15 +109,63 @@ test("empty notes are no notes", () => {
   ).toMatchObject({ executiveOrderNumber: 14299, dispositionNotes: null });
 });
 
-test("a document can lack a president, a PDF, and a signing date", () => {
-  expect(
-    parsed({ president: null, pdf_url: null, signing_date: null }),
-  ).toMatchObject({
+const optional = {
+  subtype: { subtype: null },
+  executive_order_number: { executiveOrderNumber: null },
+  signing_date: { signedOn: null },
+  president: { presidentId: null, presidentName: null },
+  pdf_url: { pdfUrl: null },
+  disposition_notes: { dispositionNotes: null },
+};
+
+test.each(Object.entries(optional))(
+  "a document without %s is kept, whether it is null or empty",
+  (field, expected) => {
+    for (const value of [null, ""]) {
+      expect(parsed({ [field]: value })).toMatchObject({
+        documentNumber: "2026-25792",
+        malformedFields: 0,
+        ...expected,
+      });
+    }
+  },
+);
+
+test("a president with an empty identifier and name is none", () => {
+  expect(parsed({ president: { identifier: "", name: "" } })).toMatchObject({
     presidentId: null,
-    presidentName: null,
-    pdfUrl: null,
-    signedOn: null,
+    malformedFields: 0,
   });
+});
+
+test.each([
+  ["subtype", 7],
+  ["executive_order_number", "14444-A"],
+  ["signing_date", "December 11"],
+  ["signing_date", "2026-02-30"],
+  // The API gives every field it was asked for, so one that is absent is not one without a value.
+  ["signing_date", undefined],
+  ["president", { identifier: "donald-trump" }],
+  ["president", { identifier: "", name: "Donald Trump" }],
+  ["pdf_url", "http://www.govinfo.gov/a.pdf"],
+  ["pdf_url", "javascript:alert(1)"],
+  ["disposition_notes", "a\u0000b"],
+] as const)(
+  "a malformed %s, %o, costs the field and not the document, and is counted",
+  (field, value) => {
+    expect(parsed({ [field]: value })).toMatchObject({
+      documentNumber: "2026-25792",
+      malformedFields: 1,
+      ...optional[field],
+    });
+  },
+);
+
+test("any value in the field for corrections marks one, and only an empty one does not", () => {
+  expect(parsed({ correction_of: "" })?.isCorrection).toBe(false);
+  expect(parsed({ correction_of: { url: "a" } })?.isCorrection).toBe(true);
+  // Without the field a reprint would count as a second document.
+  expect(parsed({ correction_of: undefined })).toBeNull();
 });
 
 test.each([
@@ -134,10 +174,8 @@ test.each([
   { title: "a\u0000b" },
   { publication_date: "2026-02-30" },
   { publication_date: null },
-  { signing_date: "December 11" },
   { html_url: "javascript:alert(1)" },
   { html_url: "https://example.com/documents/1" },
-  { pdf_url: "http://www.govinfo.gov/a.pdf" },
 ])(
   "a document with %o is null, and the rest of the list is kept",
   (changes) => {
