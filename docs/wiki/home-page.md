@@ -2,7 +2,7 @@
 
 `src/pages/index.astro` is the front page for the three branches of government. Congress is drawn from stored data. Every other section is in its place and says that it is not built yet. The layout follows [mockup G](../superpowers/specs/2026-12-31-home-mockup-g.html), third version, which Ryan approved on 2026-12-31.
 
-The page makes one call, `homePage(db, { congress, now })` in `src/queries/home.ts`, which reads everything in one snapshot. `src/lib/home.ts` has the fixed words and the addresses. The footer's time covers `bills` and `members`, because the page shows both.
+The page makes one call, `homePage(db, { congress, now, named })` in `src/queries/home.ts`, which reads everything in one snapshot. `src/lib/home.ts` has the fixed words and the addresses. The footer's time covers `bills` and `members`, because the page shows both.
 
 | Part | Component | Data |
 | --- | --- | --- |
@@ -31,11 +31,11 @@ The page makes one call, `homePage(db, { congress, now })` in `src/queries/home.
 
 **The number in the heading** is in the ink, and only "became law" has it in green. The mockup has every one in green, but green means a law on this page, so "2 bills failed a vote" was in the colour of a law.
 
-**The link under the chart** opens the bills list with the same event and dates. The card's total and the list use one condition in SQL, `happenedIn`, and tests compare the two; see [the bills list](bills-list.md#dates).
+**The link under the chart** opens the bills list with the same event and dates. The card's total and the list use one condition in SQL, `happenedIn`, and tests compare the two; see [the bills list](bills-list.md#dates). While the cards count two Congresses there is a link for each, as the next section says.
 
 **What is missing.** Every card but `introduced` needs a bill's detail: `moved` its stored actions, and `passed`, `law`, and `failed` its milestone dates. The sentences under the chart say how many bills these cards leave out:
 
-- **Bills still loading** have no detail, and all four cards leave them out. This is the `not-loaded` count of `stageCounts`, which the note under the trackers uses too, so the two notes always give the same number for the same bills.
+- **Bills still loading** have no detail, and all four cards leave them out. They are the bills whose `displayStageSql` is `not-loaded`. The note under the trackers goes by the same stage, so the two notes give the same number whenever the cards and the trackers cover the same Congress.
 - **Loaded bills whose dates are not filled in yet** have a detail, and a `milestones_version` that is null or not the current `MILESTONES_VERSION`. A date filled by an older version of the rules is not counted until the ingest has filled it again, so that raising the version never leaves old dates in the cards without a note. Only `passed`, `law`, and `failed` leave these out, because their actions are stored. Between a deploy and the first ingest after it, that can be every loaded bill. The trackers go by stage and do count these bills, so their note does not mention them.
 
 Another sentence gives the bills with an update waiting, which the four cards count as of the last full load. The bills with the newest actions are the ones likely to be waiting, so the last days of the chart can be too low until the next ingest has loaded them. While many bills are still loading, `introduced` can be higher than `moved`, although every introduction is an action.
@@ -46,7 +46,15 @@ Another sentence gives the bills with an update waiting, which the four cards co
 
 ## The start and end of a Congress
 
-The cards cover one Congress, like every other list on the site. A few days into a new Congress the window is therefore mostly empty. The page then says when the Congress began, or when it ended if the reader chose the old one. The first note stays until day 59 of the Congress, because the line under each count compares with 30 days that reach back to before it began, and the note says on how many of them the Congress existed. The label names the Congress, because the switch offers two. A Congress without any stored bill gets one sentence in place of the cards, and no real trackers, because a zero would look like a record of nothing.
+The cards, their lines, the chart, and the loading notes count by date, across a change of Congress. If they counted one Congress only, the default page would show almost nothing for the first weeks of a new one, although the page is there to show the work of the last 30 days. Everything else on the page is of one Congress, the newest that has begun.
+
+**Which Congresses count.** `windowCongresses(now)` gives the covered Congresses that have begun by `now` and had not ended at 00:00 UTC on the first day of the 30 days before the window. A Congress ends at noon in Washington, 17:00 UTC, so the day on which it ends still counts as one of its days. The 119th is therefore counted alone until 16:59:59 UTC on January 3, 2027, together with the 120th from 17:00 UTC until the end of March 3, and not at all from March 4. For the rest of its two years a Congress is counted alone.
+
+**While two are counted**, a sentence under the heading names both. It does not say that the 30 days span both, because from February 2 only the 30 days before reach back to the old one. Under the chart is one link for each Congress, oldest first, with the number of bills in its list. `byCongress` on each card holds those numbers, and they add up to the card's total. A Congress without a bill in the window gets no link, because "List 0 bills" offers nothing to open. Before the new Congress has a stored bill, the cards still show those of the old one, while the Congress column says that the site has none from the new one.
+
+**A Congress in the address** is counted alone, for instance after a click on the switch. The page treats any `congress` parameter as a choice, also one with a value it does not know, which shows the newest Congress. The label then names the Congress, and a note says when it began, or when it ended if it is the old one. The note on the beginning stays until day 59, because the line under each count compares with 30 days that reach back to before it began, and it says on how many of them the Congress existed. When none of the counted Congresses has a stored bill, one sentence stands in place of the cards. The trackers of a Congress without a bill are left out too, because a zero would look like a record of nothing.
+
+**Alternatives we rejected.** A bills list across Congresses would need only one link for each card, but bill numbers repeat between Congresses, so every row and filter would have to name one. Keeping the old Congress as the default for another 30 days would make the home page disagree with every other page about which Congress is current.
 
 ## The trackers
 

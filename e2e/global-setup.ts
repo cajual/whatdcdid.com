@@ -1,19 +1,26 @@
 import { sql } from "drizzle-orm";
 import { createDb } from "../src/db/client";
 import { applyMigrations } from "../src/db/migrator";
+import { billsOfThe120th } from "./fixtures";
 import {
+  databaseInThe120th,
   databaseName,
   requireE2eDatabase,
   requireE2eName,
   requireSeparateDatabase,
 } from "./guard";
-import { seedDatabase } from "./seed";
+import { type FetchedBill, seedDatabase } from "./seed";
 
-/** Runs once before the browser tests: creates the database if needed, migrates, and seeds it. */
+/** Runs once before the browser tests, to prepare their two databases. */
 export default async function globalSetup() {
   // playwright.config.ts has checked that it is set.
   const url = process.env.E2E_DATABASE_URL ?? "";
+  await prepare(url);
+  await prepare(databaseInThe120th(url), billsOfThe120th);
+}
 
+/** Creates the database if needed, migrates it, and seeds it. */
+async function prepare(url: string, more?: FetchedBill[]) {
   if ((await databaseName(url)) === null) await createDatabase(url);
   await requireSeparateDatabase(url, process.env.TEST_DATABASE_URL);
 
@@ -22,7 +29,7 @@ export default async function globalSetup() {
     // The seed checks this too, but the migrations come first.
     await requireE2eDatabase(db);
     await applyMigrations(url);
-    await seedDatabase(db);
+    await seedDatabase(db, more);
   } finally {
     await close();
   }

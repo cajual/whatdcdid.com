@@ -708,6 +708,7 @@ function windowBill(
   number: number,
   introducedDate: string,
   happened: [keyof typeof events, string][] = [],
+  congress = 119,
 ): { detail: BillDetail; actions: BillActionItem[] } {
   const actions = [
     [introducedDate, "Intro-H", "Introduced in the test data."] as const,
@@ -725,12 +726,13 @@ function windowBill(
   const latest = actions.at(-1);
   if (!latest) throw new Error("no action");
   const type = chamber === "house" ? "hr" : "s";
+  const period = congress === 119 ? "late 2026" : "early 2027";
   return {
     detail: {
-      congress: 119,
+      congress,
       type,
       number,
-      title: `A ${chamber === "house" ? "House" : "Senate"} bill of late 2026 that exists only in the test data, number ${number}.`,
+      title: `A ${chamber === "house" ? "House" : "Senate"} bill of ${period} that exists only in the test data, number ${number}.`,
       originChamber: chamber,
       introducedDate,
       latestActionDate: latest.actionDate,
@@ -739,9 +741,9 @@ function windowBill(
       sponsorBioguideId: null,
       policyArea: null,
       laws: happened.some(([event]) => event === "signed")
-        ? [{ type: "Public Law", number: `119-${number}` }]
+        ? [{ type: "Public Law", number: `${congress}-${number}` }]
         : [],
-      sourceUrl: `https://www.congress.gov/bill/119th-congress/${chamber}-bill/${number}`,
+      sourceUrl: `https://www.congress.gov/bill/${congress}th-congress/${chamber}-bill/${number}`,
       actionCount: actions.length,
       cosponsorCount: 0,
       summaryCount: 0,
@@ -793,4 +795,24 @@ export const windowBills = [
   ]),
   // The day before both.
   windowBill("house", 90107, "2026-10-16"),
+];
+
+/** The clock of the one browser test that runs a server of its own, a week into the 120th Congress. */
+export const e2eNowInThe120th = "2027-01-10T12:00:00Z";
+
+/**
+ * Three bills of the 120th Congress that do not exist, for the last 30 days at `e2eNowInThe120th`.
+ * Two have the type and number of a bill in `windowBills`. They are only in the database that
+ * `databaseInThe120th` names, because the members' pages count the bills of every Congress.
+ */
+export const billsOfThe120th = [
+  windowBill(
+    "house",
+    90101,
+    "2027-01-04",
+    [["passedHouse", "2027-01-08"]],
+    120,
+  ),
+  windowBill("senate", 90101, "2027-01-06", [], 120),
+  windowBill("house", 90108, "2027-01-10", [], 120),
 ];

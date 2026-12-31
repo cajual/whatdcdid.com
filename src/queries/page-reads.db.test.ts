@@ -233,7 +233,7 @@ test("the home page shows one state of the database, whatever commits between it
     latestActionDate: "2026-11-30",
     actionDays: ["2026-11-30"],
   });
-  const request = { congress: 119, now: before };
+  const request = { congress: 119, now: before, named: false };
   const expected = await homePage(db, request);
   const changes = commitAfterEachRead(ingestMilestones);
   const page = await homePage(db, request);

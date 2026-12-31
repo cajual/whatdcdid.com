@@ -1,14 +1,17 @@
-import { expect, test } from "vitest";
-import { homeWindow } from "../queries/home";
+import { describe, expect, test } from "vitest";
 import {
   cardListPath,
+  cardLists,
   chartDescription,
   congressEdgeSentence,
   headline,
+  homeWindow,
   milestoneSentences,
   parseShow,
   showPath,
+  spanSentence,
   trackers,
+  windowCongresses,
   windowLabel,
 } from "./home";
 
@@ -48,10 +51,72 @@ test("the heading has the number of its count", () => {
 });
 
 test("the label names the Congress once there are two to choose from", () => {
-  expect(windowLabel(119, inThe119th)).toBe("Last 30 days in Congress");
-  expect(windowLabel(120, inThe120th)).toBe(
+  expect(windowLabel([119], inThe119th)).toBe("Last 30 days in Congress");
+  expect(windowLabel([120], inThe120th)).toBe(
     "Last 30 days in the 120th Congress",
   );
+  // The bills of both are those of Congress as a whole.
+  expect(windowLabel([119, 120], inThe120th)).toBe("Last 30 days in Congress");
+});
+
+test.each([
+  // Before the site covers any Congress, and on the first days of the 119th.
+  ["2024-06-01T00:00:00Z", [119]],
+  ["2025-01-10T12:00:00Z", [119]],
+  ["2026-12-15T12:00:00Z", [119]],
+  // The 120th begins at noon in Washington.
+  ["2027-01-03T16:59:59Z", [119]],
+  ["2027-01-03T17:00:00Z", [119, 120]],
+  ["2027-01-10T12:00:00Z", [119, 120]],
+  // The 30 days are now the first 30 of the 120th, and the 30 before them are of the 119th.
+  ["2027-02-01T12:00:00Z", [119, 120]],
+  ["2027-02-02T12:00:00Z", [119, 120]],
+  // The 30 days before start on January 3, on which the 119th ended, and then on January 4.
+  ["2027-03-03T23:59:59Z", [119, 120]],
+  ["2027-03-04T00:00:00Z", [120]],
+  // The 120th has ended, and the site does not cover the next one.
+  ["2029-06-01T00:00:00Z", [120]],
+])("at %s the two windows touch the Congresses %j", (at, congresses) => {
+  expect(windowCongresses(new Date(at))).toEqual(congresses);
+});
+
+test("the sentence on two Congresses names both and the day one followed the other", () => {
+  expect(spanSentence([119])).toBeNull();
+  expect(spanSentence([119, 120])).toBe(
+    "The cards count bills from two Congresses: the 119th ended and the 120th began on January 3, 2027.",
+  );
+});
+
+describe("the lists of a card", () => {
+  const listsOf = (...totals: [number, number][]) =>
+    cardLists(
+      {
+        key: "law",
+        byCongress: totals.map(([congress, total]) => ({ congress, total })),
+      },
+      window,
+    );
+  const href = (congress: number) => cardListPath(congress, "law", window);
+
+  test("one Congress has one link without a number, also when it has no bill", () => {
+    const text = "List the bills in this chart";
+    expect(listsOf([119, 7])).toEqual([{ text, href: href(119) }]);
+    expect(listsOf([119, 0])).toEqual([{ text, href: href(119) }]);
+  });
+
+  test("each of two Congresses has its own, with its number", () => {
+    expect(listsOf([119, 1150], [120, 1])).toEqual([
+      { text: "List 1,150 bills from the 119th Congress", href: href(119) },
+      { text: "List 1 bill from the 120th Congress", href: href(120) },
+    ]);
+  });
+
+  test("of two Congresses, one without a bill has no link", () => {
+    expect(listsOf([119, 0], [120, 48])).toEqual([
+      { text: "List 48 bills from the 120th Congress", href: href(120) },
+    ]);
+    expect(listsOf([119, 0], [120, 0])).toEqual([]);
+  });
 });
 
 test("a Congress that has ended says when, and one in its midst says nothing", () => {
