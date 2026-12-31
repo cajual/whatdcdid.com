@@ -215,3 +215,7 @@ The bill page no longer calls such a bill introduced before its detail loads. Th
 ## [2026-12-31] decision | A summary is shown faithfully or not at all
 
 Dropping a tag from a summary can change what it says, as when the cells of a table run together. The bill page now shows a summary only if every tag in it can be shown or removed without changing the words, and otherwise links to Congress.gov. No summary stored so far is affected. The page on the bill page lists the tags.
+
+## [2026-12-31] create | The bills list
+
+Added `bills-list.md` along with the page at `/bills`: the scale and order of the stage chart, the filters, and the sentences for a list with nothing on it. The conventions page now lists the made-up bills that give the browser tests a second page.

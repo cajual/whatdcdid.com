@@ -5,10 +5,12 @@ import ActionText from "./ActionText.astro";
 import CongressSwitch from "./CongressSwitch.astro";
 import LastUpdated from "./LastUpdated.astro";
 import MemberName from "./MemberName.astro";
+import Pagination from "./Pagination.astro";
 import PartySplit from "./PartySplit.astro";
 import PendingNote from "./PendingNote.astro";
 import SiteNav from "./SiteNav.astro";
 import Sources from "./Sources.astro";
+import StageChart from "./StageChart.astro";
 import StageTracker from "./StageTracker.astro";
 
 const container = await AstroContainer.create();
@@ -245,4 +247,83 @@ test("an action is shown as recorded, escaped, or with the phrase for no text", 
       "Congress.gov recorded no text for this action",
     );
   }
+});
+
+test("the stage chart follows a bill's path, then what has no stage, on one linear scale", async () => {
+  const html = await render(StageChart, {
+    // By name, as the query gives them.
+    counts: [
+      { stage: "in-committee", count: 12000 },
+      { stage: "introduced", count: 30 },
+      { stage: "law", count: 3 },
+      { stage: "no-actions", count: 6 },
+      { stage: "none", count: 60 },
+      { stage: "not-loaded", count: 6000 },
+      { stage: "passed-house", count: 600 },
+      { stage: "veto-overridden", count: 12 },
+    ],
+    selected: "became-law",
+    hrefOf: (stage: string) => `/bills?stage=${stage}`,
+  });
+  expect(linksIn(html)).toEqual(
+    (
+      [
+        ["introduced", undefined, "Introduced 30"],
+        ["in-committee", undefined, "In committee 12,000"],
+        ["passed-house", undefined, "Passed the House 600"],
+        ["law", "true", "Became law 3"],
+        ["veto-overridden", "true", "Became law over a veto 12"],
+        ["none", undefined, "No stage determined 60"],
+        ["no-actions", undefined, "No actions recorded 6"],
+        ["not-loaded", undefined, "Waiting to be loaded 6,000"],
+      ] as const
+    ).map(([stage, current, text]) => ({
+      href: `/bills?stage=${stage}`,
+      current,
+      text,
+    })),
+  );
+  const widths = [...html.matchAll(/<rect[^>]* width="([\d.]+)%"/g)];
+  expect(widths.map(([, width]) => Number(width))).toEqual([
+    0.25, 100, 5, 0.025, 0.1, 0.5, 0.05, 50,
+  ]);
+  // The Content-Security-Policy to come forbids inline styles.
+  expect(html).not.toContain("style=");
+});
+
+test("the stage chart has no group without a stage when every bill has one", async () => {
+  const html = await render(StageChart, {
+    counts: [{ stage: "law", count: 1 }],
+    selected: undefined,
+    hrefOf: () => "/bills",
+  });
+  expect(textOf(html)).toBe("Became law 1");
+});
+
+test.each([
+  [1, [["next", "/list?page=2"]]],
+  [
+    2,
+    [
+      ["prev", "/list?page=1"],
+      ["next", "/list?page=3"],
+    ],
+  ],
+  [3, [["prev", "/list?page=2"]]],
+])("page %i of 3 links to the pages beside it", async (page, expected) => {
+  const html = await render(Pagination, {
+    page,
+    pages: 3,
+    hrefOf: (other: number) => `/list?page=${other}`,
+  });
+  expect(textOf(html)).toContain(`Page ${page} of 3`);
+  const rels = [...html.matchAll(/\brel="([^"]*)"/g)].map(([, rel]) => rel);
+  expect(linksIn(html).map(({ href }, index) => [rels[index], href])).toEqual(
+    expected,
+  );
+});
+
+test("a list of one page has no pagination", async () => {
+  const props = { page: 1, pages: 1, hrefOf: () => "/list" };
+  expect((await render(Pagination, props)).trim()).toBe("");
 });

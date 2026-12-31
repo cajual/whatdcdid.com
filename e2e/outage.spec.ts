@@ -21,7 +21,7 @@ test("pages that read the database answer 503 when it is down", async ({
     await expect(async () => {
       expect((await request.get(`${address}/healthz`)).status()).toBe(200);
     }).toPass();
-    for (const path of ["/", "/bills/119/hr/1"]) {
+    for (const path of ["/", "/bills", "/bills/119/hr/1"]) {
       const response = await request.get(address + path);
       expect(response.status(), path).toBe(503);
       expect(await response.text()).toContain("temporarily unavailable");

@@ -9,20 +9,57 @@ export function ordinal(n: number): string {
   return `${n}${rule in suffixes ? suffixes[rule as keyof typeof suffixes] : "th"}`;
 }
 
-const billTypeNames: Record<BillType, { label: string; address: string }> = {
-  hr: { label: "H.R.", address: "house-bill" },
-  s: { label: "S.", address: "senate-bill" },
-  hjres: { label: "H.J.Res.", address: "house-joint-resolution" },
-  sjres: { label: "S.J.Res.", address: "senate-joint-resolution" },
-  hconres: { label: "H.Con.Res.", address: "house-concurrent-resolution" },
-  sconres: { label: "S.Con.Res.", address: "senate-concurrent-resolution" },
-  hres: { label: "H.Res.", address: "house-resolution" },
-  sres: { label: "S.Res.", address: "senate-resolution" },
+const billTypeNames: Record<
+  BillType,
+  { label: string; name: string; address: string }
+> = {
+  hr: { label: "H.R.", name: "House bill", address: "house-bill" },
+  s: { label: "S.", name: "Senate bill", address: "senate-bill" },
+  hjres: {
+    label: "H.J.Res.",
+    name: "House joint resolution",
+    address: "house-joint-resolution",
+  },
+  sjres: {
+    label: "S.J.Res.",
+    name: "Senate joint resolution",
+    address: "senate-joint-resolution",
+  },
+  hconres: {
+    label: "H.Con.Res.",
+    name: "House concurrent resolution",
+    address: "house-concurrent-resolution",
+  },
+  sconres: {
+    label: "S.Con.Res.",
+    name: "Senate concurrent resolution",
+    address: "senate-concurrent-resolution",
+  },
+  hres: {
+    label: "H.Res.",
+    name: "House resolution",
+    address: "house-resolution",
+  },
+  sres: {
+    label: "S.Res.",
+    name: "Senate resolution",
+    address: "senate-resolution",
+  },
 };
 
 /** "H.R. 1" */
 export function billLabel(type: BillType, number: number): string {
   return `${billTypeNames[type].label} ${number}`;
+}
+
+/** What one bill of a type is called, such as "House joint resolution". Add "s" for several. */
+export function billTypeName(type: BillType): string {
+  return billTypeNames[type].name;
+}
+
+/** The part of a bill's label that its type gives, such as "H.J.Res." */
+export function billTypeLabel(type: BillType): string {
+  return billTypeNames[type].label;
 }
 
 /** A bill's page on this site. */
@@ -46,6 +83,11 @@ export function congressGovUrl(
   number: number,
 ): string {
   return `https://www.congress.gov/bill/${ordinal(congress)}-congress/${billTypeNames[type].address}/${number}`;
+}
+
+/** 21060 as "21,060". */
+export function formatCount(count: number): string {
+  return count.toLocaleString("en-US");
 }
 
 const dateFormat = new Intl.DateTimeFormat("en-US", {

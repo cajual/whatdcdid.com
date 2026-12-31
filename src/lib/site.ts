@@ -1,7 +1,10 @@
 export const SITE_NAME = "What DC Did";
 
 /** The links in the navigation, in order. Add a page here in the change that builds it. */
-export const navLinks = [{ label: "Home", href: "/" }];
+export const navLinks = [
+  { label: "Home", href: "/" },
+  { label: "Bills", href: "/bills" },
+];
 
 /**
  * The aria-current value of a navigation link: "page" on the page it leads to, and "true" on a

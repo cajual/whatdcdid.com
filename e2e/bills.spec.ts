@@ -1,0 +1,270 @@
+import { expect, type Page, test } from "@playwright/test";
+
+// The seed has 72 bills in the 119th Congress, 62 of them made up and in committee.
+
+const rows = (page: Page) =>
+  page
+    .getByRole("list", { name: "Bills and resolutions" })
+    .getByRole("listitem");
+
+const bars = (page: Page) =>
+  page
+    .locator("section")
+    .filter({ has: page.getByRole("heading", { name: / at each stage$/ }) })
+    .getByRole("listitem");
+
+const chosen = (page: Page, name: "Stage" | "Type") =>
+  page.getByRole("combobox", { name }).locator("option:checked");
+
+async function chartTotal(page: Page): Promise<number> {
+  const counts = await bars(page).locator(".count").allTextContents();
+  return counts.reduce((sum, count) => sum + Number(count), 0);
+}
+
+test("the list shows bills by their newest action, with a reserved number last", async ({
+  page,
+}) => {
+  const response = await page.goto("/bills");
+  expect(response?.status()).toBe(200);
+  await expect(page).toHaveTitle(
+    "Bills and resolutions, 119th Congress | What DC Did",
+  );
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Bills and resolutions in the 119th Congress",
+  );
+  // Only one covered Congress has started, so there is nothing to choose between.
+  await expect(
+    page.getByRole("navigation", { name: "Choose a Congress" }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByText("72 bills and resolutions in the 119th Congress."),
+  ).toBeVisible();
+
+  await expect(rows(page)).toHaveCount(50);
+  const labels = await rows(page).getByRole("link").allTextContents();
+  expect(labels.slice(0, 11)).toEqual([
+    "H.R. 139",
+    "H.R. 647",
+    "H.R. 1",
+    "H.Res. 9004",
+    "H.Res. 9003",
+    "H.Res. 9002",
+    "H.Res. 9005",
+    "H.Res. 214",
+    "H.Res. 9001",
+    "H.Con.Res. 9006",
+    "H.R. 9127",
+  ]);
+  await expect(rows(page).nth(2)).toHaveText(
+    /^\s*H\.R\. 1\s+An act to provide for reconciliation pursuant to title II of H\. Con\. Res\. 14\.\s+Became law\s+Latest action: July 4, 2025\s*$/,
+  );
+
+  await page.goto("/bills?page=2");
+  await expect(rows(page)).toHaveCount(22);
+  // A reserved number has no action, so its row has no date.
+  await expect(rows(page).last()).toContainText("H.R. 16");
+  await expect(rows(page).last()).toContainText("No actions recorded");
+  await expect(rows(page).last()).not.toContainText("Latest action");
+  await expect(page.getByRole("main")).not.toContainText(/null|undefined/);
+});
+
+test("a stage in a row has the verb for the bill's type", async ({ page }) => {
+  await page.goto("/bills?type=hconres");
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page)).toContainText("Agreed to by the House");
+});
+
+test("each row leads to its bill's page", async ({ page }) => {
+  for (const address of ["/bills", "/bills?page=2"]) {
+    await page.goto(address);
+    for (const link of await rows(page).getByRole("link").all()) {
+      const href = (await link.getAttribute("href")) ?? "";
+      expect(href).toMatch(/^\/bills\/119\/[a-z]+\/\d+$/);
+      expect((await page.request.get(href)).status(), href).toBe(200);
+    }
+  }
+  await page.goto("/bills");
+  await page.getByRole("link", { name: "H.R. 139", exact: true }).click();
+  await expect(page).toHaveURL("/bills/119/hr/139");
+  await expect(
+    page.getByRole("navigation", { name: "Main" }).getByRole("link", {
+      name: "Bills",
+    }),
+  ).toHaveAttribute("aria-current", "true");
+});
+
+test("the chart counts every bill once, and says how many are loaded", async ({
+  page,
+}) => {
+  await page.goto("/bills");
+  await expect(bars(page)).toHaveText([
+    /^\s*Introduced\s+3\s*$/,
+    /^\s*In committee\s+62\s*$/,
+    /^\s*Passed the House\s+2\s*$/,
+    /^\s*Became law\s+1\s*$/,
+    /^\s*Agreed to\s+1\s*$/,
+    /^\s*No stage determined\s+1\s*$/,
+    /^\s*No actions recorded\s+1\s*$/,
+    /^\s*Waiting to be loaded\s+1\s*$/,
+  ]);
+  expect(await chartTotal(page)).toBe(72);
+  const loading =
+    "This site has loaded the details of 71 of the 72 bills and resolutions in the 119th Congress so far, and 1 is still waiting to be loaded.";
+  await expect(page.getByText(loading)).toBeVisible();
+
+  // With a type, the chart covers that type. The sentence still covers the Congress.
+  await page.goto("/bills?type=hr");
+  await expect(
+    page.getByText("65 House bills in the 119th Congress."),
+  ).toBeVisible();
+  expect(await chartTotal(page)).toBe(65);
+  await expect(page.getByText(loading)).toBeVisible();
+});
+
+test("a bar filters the list, and keeps the type and the other bars", async ({
+  page,
+}) => {
+  await page.goto("/bills?type=hr&page=2");
+  await page.getByRole("link", { name: /^Passed the House/ }).click();
+  await expect(page).toHaveURL(
+    "/bills?congress=119&stage=passed-house&type=hr#list",
+  );
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page)).toContainText("H.R. 139");
+  await expect(
+    page.getByText(
+      "1 House bill in the 119th Congress listed as “Passed the House”.",
+    ),
+  ).toBeVisible();
+  expect(await chartTotal(page)).toBe(65);
+  await expect(bars(page).locator("[aria-current=true]")).toHaveText(
+    /Passed the House/,
+  );
+  await expect(chosen(page, "Stage")).toHaveText("Passed the House");
+  await expect(chosen(page, "Type")).toHaveText("House bills (H.R.)");
+
+  await page.getByRole("link", { name: "Clear filters" }).click();
+  await expect(rows(page)).toHaveCount(50);
+});
+
+test("the form filters without scripts, and starts again at page 1", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto("/bills?congress=119&page=2");
+  await page.getByRole("combobox", { name: "Type" }).selectOption("hres");
+  await page.getByRole("button", { name: "Apply filters" }).click();
+  await expect(page).toHaveURL("/bills?congress=119&stage=&type=hres#list");
+  await expect(rows(page)).toHaveCount(6);
+
+  await page
+    .getByRole("combobox", { name: "Stage" })
+    .selectOption({ label: "No stage determined" });
+  await page.getByRole("button", { name: "Apply filters" }).click();
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page)).toContainText("H.Res. 9002");
+  await context.close();
+});
+
+test("a link to every bill that became law shows its filter in the form", async ({
+  page,
+}) => {
+  await page.goto("/bills");
+  await expect(
+    page.getByRole("option", { name: "Became law, including over a veto" }),
+  ).toHaveCount(0);
+  await page.goto("/bills?stage=became-law");
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page)).toContainText("H.R. 1");
+  await expect(chosen(page, "Stage")).toHaveText(
+    "Became law, including over a veto",
+  );
+});
+
+test("the pages of a filtered list lead to each other", async ({ page }) => {
+  await page.goto("/bills?stage=in-committee");
+  const pages = page.getByRole("navigation", { name: "Pages" });
+  await expect(pages).toContainText("Page 1 of 2");
+  await expect(pages.locator("[rel=prev]")).toHaveCount(0);
+  await expect(rows(page)).toHaveCount(50);
+  const first = await rows(page).getByRole("link").allTextContents();
+
+  await pages.locator("[rel=next]").click();
+  await expect(page).toHaveURL(
+    "/bills?congress=119&stage=in-committee&page=2#list",
+  );
+  await expect(pages).toContainText("Page 2 of 2");
+  await expect(pages.locator("[rel=next]")).toHaveCount(0);
+  await expect(rows(page)).toHaveCount(12);
+  const second = await rows(page).getByRole("link").allTextContents();
+  expect(new Set([...first, ...second]).size).toBe(62);
+
+  await pages.locator("[rel=prev]").click();
+  await expect(pages).toContainText("Page 1 of 2");
+});
+
+test("a page past the end says so and leads to page 1 of the same list", async ({
+  page,
+}) => {
+  const response = await page.goto("/bills?type=hr&page=9999");
+  expect(response?.status()).toBe(200);
+  await expect(rows(page)).toHaveCount(0);
+  await expect(
+    page.getByText("This list has no page 9,999. Its last page is page 2."),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Go to page 1" }).click();
+  await expect(page).toHaveURL("/bills?congress=119&type=hr#list");
+  await expect(rows(page)).toHaveCount(50);
+});
+
+test("a filter that matches nothing says so", async ({ page }) => {
+  await page.goto("/bills?stage=vetoed&type=s");
+  await expect(rows(page)).toHaveCount(0);
+  await expect(
+    page.getByText(
+      "This site has no Senate bills in the 119th Congress listed as “Vetoed”.",
+    ),
+  ).toBeVisible();
+  await expect(chosen(page, "Stage")).toHaveText("Vetoed");
+  await expect(page.getByRole("navigation", { name: "Pages" })).toHaveCount(0);
+});
+
+for (const query of [
+  "stage=nonsense",
+  "type=nonsense",
+  "stage=",
+  "type=",
+  "stage=%00",
+  "page=99999999999999999999",
+  "page=0",
+  "page=",
+  "congress=120",
+  "congress=7",
+]) {
+  test(`?${query} shows the whole list of the 119th from page 1`, async ({
+    page,
+  }) => {
+    const response = await page.goto(`/bills?${query}`);
+    expect(response?.status()).toBe(200);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(
+      "119th Congress",
+    );
+    await expect(
+      page.getByText("72 bills and resolutions in the 119th Congress."),
+    ).toBeVisible();
+    await expect(rows(page).first()).toContainText("H.R. 139");
+    await expect(chosen(page, "Stage")).toHaveText("All stages");
+    await expect(chosen(page, "Type")).toHaveText("All types");
+  });
+}
+
+test("the list fits a screen 320 pixels wide", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/bills?stage=became-law");
+  const overflow = await page.evaluate(() => {
+    const { scrollWidth, clientWidth } = document.documentElement;
+    return scrollWidth - clientWidth;
+  });
+  expect(overflow).toBe(0);
+});

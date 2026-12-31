@@ -4,7 +4,9 @@ import { type BillType, billTypes } from "../db/schema";
 import {
   billLabel,
   billPath,
+  billTypeName,
   congressGovUrl,
+  formatCount,
   formatDate,
   memberTitle,
   ordinal,
@@ -140,3 +142,25 @@ test.each([
     expect(seat(state, district, chamber)).toBe(expected);
   },
 );
+
+test("a type is named in words", () => {
+  expect(billTypes.map(billTypeName)).toEqual([
+    "House bill",
+    "Senate bill",
+    "House joint resolution",
+    "Senate joint resolution",
+    "House concurrent resolution",
+    "Senate concurrent resolution",
+    "House resolution",
+    "Senate resolution",
+  ]);
+});
+
+test("a count has commas between the thousands", () => {
+  expect([0, 999, 1000, 21060].map(formatCount)).toEqual([
+    "0",
+    "999",
+    "1,000",
+    "21,060",
+  ]);
+});

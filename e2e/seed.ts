@@ -27,6 +27,8 @@ import {
 import {
   dataUpdatedAt,
   e2eNow,
+  hconres9006Actions,
+  hconres9006Detail,
   hr139Actions,
   hres214Detail,
   hres9001Actions,
@@ -46,6 +48,7 @@ import {
   hres9005Actions,
   hres9005Detail,
   hres9005Summaries,
+  madeUpBills,
   recorded,
   type SeedMember,
   seedMembers,
@@ -124,6 +127,10 @@ const fetchedBills: FetchedBill[] = [
     cosponsors: hres9002Cosponsors,
     summaries: hres9002Summaries,
   },
+  // Agreed to by the House.
+  { detail: hconres9006Detail, actions: hconres9006Actions },
+  // In committee.
+  ...madeUpBills,
 ];
 
 /** H.R. 647, which has been listed and still waits for its detail. */

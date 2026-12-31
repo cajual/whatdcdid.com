@@ -1,4 +1,9 @@
-import type { BillStage, BillType, Chamber } from "../db/schema";
+import {
+  type BillStage,
+  type BillType,
+  billStages,
+  type Chamber,
+} from "../db/schema";
 import { billLabel } from "./format";
 
 // The wording rules are in docs/wiki/page-words.md.
@@ -72,6 +77,19 @@ export function stageLabel(stage: DisplayStage, type?: BillType): string {
   }
   return stageLabels[stage];
 }
+
+/** What a page calls a bill that is at no stage, in the order a page lists them. */
+export const withoutStage: readonly DisplayStage[] = [
+  "none",
+  "no-actions",
+  "not-loaded",
+];
+
+/** Every value of `DisplayStage`: the stages along a bill's path, then the others. */
+export const displayStages: readonly DisplayStage[] = [
+  ...billStages,
+  ...withoutStage,
+];
 
 const chamberNames: Record<Chamber, string> = {
   house: "House",

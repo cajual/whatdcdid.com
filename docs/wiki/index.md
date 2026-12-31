@@ -14,4 +14,5 @@
 - [Page frame and design tokens](page-frame.md): how the themes switch, why the party colours and fonts are what they are, and what a new page passes to the layout.
 - [Words and figures on pages](page-words.md): the functions that produce the site's own text, the wording rules for stages, what the stage tracker marks, and what a member's seat says.
 - [The bill page](bill-page.md): what each section shows, where it comes from and when it is left out, why the party split has one bar for each party, and how the outside HTML of a summary is made safe.
+- [The bills list](bills-list.md): how the stage chart is scaled and ordered, what the filters accept and offer, and what the page says when a list is empty.
 - [Queries for pages](queries.md): which Congress a member is described as of, how the stage rule is kept the same in SQL, how lists are ordered, what the counts leave out, why each call reads from one snapshot, what a query does with a value no row can have, and what the indexes are for.
