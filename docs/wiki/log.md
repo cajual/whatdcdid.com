@@ -347,3 +347,13 @@ The first card of the home page went by each bill's latest action, so its count 
 ## [2026-12-31] fix | Dates from older rules are not counted
 
 The page on the home page says that the cards and the bills list count only dates filled by the current version of the rules.
+
+## [2026-12-31] check | The redesign and the first full load, on the live site
+
+Every bill of the 119th Congress was loaded by the run that ended at 16:52 UTC, with none waiting and none failed. The run at 16:30 UTC had filled the milestone dates of 20,970 bills.
+
+After the home page went live at 17:15 UTC we checked it in a browser at 2560, 1280, and 390 pixels wide, and at 2560 in the dark theme. Nothing scrolled sideways and the browser reported no breach of the Content-Security-Policy. For each of the five cards, the number on the page was the total of the list its link opens: 1,198 bills with an action, 786 introduced, 332 passed a chamber, 121 became law, and 11 failed a vote, for December 2 to 31. The bills list held 272 laws with a date since January 3, 2025, and 272 bills at a law stage, so no law lacks its date. The tracker showed the same 272.
+
+We also compared a sample of pages with the Congress.gov API. For ten bills (H.R. 1, H.R. 139, H.J.Res. 93, H.Con.Res. 14, H.Res. 214, S. 1077, S.J.Res. 33, S.Con.Res. 22, S.Res. 29, H.Res. 713) the title, the latest action and its date, the sponsor, and the number of cosponsors who have not withdrawn agreed, and for the two we looked at more closely every action's text was on the page. For eleven members (F000479 and every sixtieth of the 557 on the list, by Bioguide ID) the name, party, state, and chamber agreed. The API's count of sponsored bills covers a member's whole career, so we counted its entries for the 119th Congress for four members, and each equalled the page: 30, 13, 148, and 47.
+
+Not checked: Safari, a screen reader, and a forced-colours mode.
