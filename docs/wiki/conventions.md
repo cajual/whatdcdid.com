@@ -4,12 +4,13 @@
 
 Tests never touch the network or the wall clock, so a test that passed yesterday fails today only if the code changed. Code that needs the time or makes requests takes its clock and its `fetch` as arguments, and the test passes in its own. Responses from the official feeds are recorded once and committed as fixtures.
 
-Tests sit next to the file they test and run in one of two Vitest projects, chosen by the file name:
+Tests sit next to the file they test and run in one of three Vitest projects, chosen by the file name:
 
-- `unit` runs `src/**/*.test.ts`, except the files that `db` runs. These tests need no database.
+- `unit` runs `src/**/*.test.ts`, except the files that the other two run. These tests need no database.
+- `components` runs `src/components/**/*.test.ts`, which render `.astro` components to HTML with Astro's container API. They need no database either. They are a project of their own because Astro's Vite configuration has to compile the components. The API is still marked experimental, so an Astro upgrade may change it.
 - `db` runs `src/**/*.db.test.ts` against the Postgres database named by `TEST_DATABASE_URL`. Before the first test, `test/db/setup.ts` applies the migrations. The files run one at a time because they share the database, and each file empties the tables it uses before every test. Because the tests delete data, the setup stops the run unless the database name ends in `_test`.
 
-`npm test` runs both projects. To run one file, use `npm test -- src/env.test.ts`. Running `npx vitest` directly does not read `.env`, so database tests fail there unless `TEST_DATABASE_URL` is already set.
+`npm test` runs all three projects. To run one file, use `npm test -- src/env.test.ts`. Running `npx vitest` directly does not read `.env`, so database tests fail there unless `TEST_DATABASE_URL` is already set.
 
 The recorded responses so far are from the Congress.gov API; [its page](integration-congress-api.md) says how to record one.
 

@@ -34,7 +34,7 @@ const { title, description, lastUpdated, sources } = Astro.props;
       <SiteNav />
       <ThemeToggle />
     </header>
-    <main id="main">
+    <main id="main" tabindex="-1">
       <slot />
     </main>
     <footer>
@@ -87,6 +87,11 @@ const { title, description, lastUpdated, sources } = Astro.props;
   main {
     flex-grow: 1;
     padding-block: var(--space-5);
+  }
+
+  /* The skip link moves focus here. It is not a control, so it needs no outline. */
+  main:focus {
+    outline: none;
   }
 
   footer {

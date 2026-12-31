@@ -1,5 +1,9 @@
 import { expect, test } from "vitest";
-import { congressFromParam, emptyListSentence } from "./congress-param";
+import {
+  congressFromParam,
+  congressQuery,
+  emptyListSentence,
+} from "./congress-param";
 
 // The 120th Congress starts at noon in Washington, which is 17:00 UTC in January.
 const before = new Date("2027-01-03T16:59:59Z");
@@ -33,4 +37,18 @@ test("an empty list in an ended Congress says when that Congress ended", () => {
   expect(emptyListSentence(119, after)).toBe(
     "This site has no records from the 119th Congress, which ended on January 3, 2027.",
   );
+});
+
+test.each([
+  ["", "?congress=120"],
+  ["stage=law&type=hr", "?stage=law&type=hr&congress=120"],
+  ["stage=law&page=3", "?stage=law&congress=120"],
+  ["congress=119&stage=law", "?congress=120&stage=law"],
+  ["congress=119&congress=7", "?congress=120"],
+  ["state=%26page%3D2%22%3E", "?state=%26page%3D2%22%3E&congress=120"],
+])("switching Congress on ?%s gives %s", (query, expected) => {
+  const params = new URLSearchParams(query);
+  expect(congressQuery(params, 120)).toBe(expected);
+  // The caller's own parameters are left alone.
+  expect(params.toString()).toBe(query);
 });

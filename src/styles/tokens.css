@@ -1,20 +1,20 @@
 /*
  * The inline script in Base.astro sets data-theme before the first paint, from the reader's
- * choice or else the system's preference. Without scripts there is no attribute, and the
- * color-scheme on :root lets light-dark() follow the system.
+ * choice or else the system's preference. Without scripts there is no attribute, and the media
+ * query follows the system. The dark values therefore stand here twice; tokens.test.ts checks
+ * that both copies are the same and match the light theme's list.
  */
 :root {
-  color-scheme: light dark;
-
-  --bg: light-dark(#ffffff, #141414);
-  --fg: light-dark(#111111, #f2f2f2);
-  --muted: light-dark(#555555, #b0b0b0);
-  --rule: light-dark(#cfcfcf, #444444);
+  color-scheme: light;
+  --bg: #ffffff;
+  --fg: #111111;
+  --muted: #555555;
+  --rule: #cfcfcf;
 
   /* Never the only cue: a mark in one of these also carries a letter or a label. */
-  --party-d: light-dark(#1f5fae, #7fb2f5);
-  --party-r: light-dark(#b8322a, #f59a92);
-  --party-other: light-dark(#666666, #a0a0a0);
+  --party-d: #1f5fae;
+  --party-r: #b8322a;
+  --party-other: #666666;
 
   /* System fonts only. The serif is for headings and text, the sans for labels and figures. */
   --font-serif:
@@ -37,10 +37,26 @@
   --space-6: 4rem;
 }
 
-[data-theme="light"] {
-  color-scheme: light;
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --bg: #141414;
+    --fg: #f2f2f2;
+    --muted: #b0b0b0;
+    --rule: #444444;
+    --party-d: #7fb2f5;
+    --party-r: #f59a92;
+    --party-other: #a0a0a0;
+  }
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
+  --bg: #141414;
+  --fg: #f2f2f2;
+  --muted: #b0b0b0;
+  --rule: #444444;
+  --party-d: #7fb2f5;
+  --party-r: #f59a92;
+  --party-other: #a0a0a0;
 }

@@ -1,15 +1,11 @@
 ---
 import { startedCongresses } from "../congress/congresses";
+import { congressQuery } from "../lib/congress-param";
 import { ordinal } from "../lib/format";
 
-type Props = {
-  current: number;
-  now: Date;
-  /** The page's address without its query, such as "/bills". */
-  path: string;
-};
+type Props = { current: number; now: Date };
 
-const { current, now, path } = Astro.props;
+const { current, now } = Astro.props;
 const congresses = startedCongresses(now);
 ---
 
@@ -20,7 +16,7 @@ const congresses = startedCongresses(now);
         {congresses.map((congress) => (
           <li>
             <a
-              href={`${path}?congress=${congress}`}
+              href={congressQuery(Astro.url.searchParams, congress)}
               aria-current={congress === current ? "page" : undefined}
             >
               {ordinal(congress)} Congress

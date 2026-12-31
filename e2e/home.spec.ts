@@ -62,8 +62,20 @@ test("the first Tab shows a link that skips to the main content", async ({
   await expect(skip).toBeInViewport();
   await expect(skip).toHaveCSS("outline-style", "solid");
 
+  // The home page has nothing to focus in its main content yet.
+  const main = page.getByRole("main");
+  await main.evaluate((element) => {
+    const link = document.createElement("a");
+    link.href = "/";
+    link.textContent = "First link in the content";
+    element.append(link);
+  });
   await page.keyboard.press("Enter");
-  await expect(page.locator("main:target")).toHaveCount(1);
+  await expect(main).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(
+    page.getByRole("link", { name: "First link in the content" }),
+  ).toBeFocused();
 });
 
 test("every link in the navigation leads to a page", async ({ page }) => {

@@ -147,3 +147,7 @@ The conventions page now says that the browser tests' database name must end in 
 ## [2026-12-31] change | The page frame and design tokens
 
 Added `page-frame.md`: how the themes switch, the reasons for the party colours and the fonts, and what a new page passes to the layout.
+
+## [2026-12-31] update | Component tests, and themes without light-dark()
+
+The page frame page now says why the dark colours are written twice, what the Congress switch keeps, and how a navigation link is marked. The conventions page describes the new `components` test project.

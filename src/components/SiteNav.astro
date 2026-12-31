@@ -1,5 +1,5 @@
 ---
-import { navLinks } from "../lib/site";
+import { navLinks, navMark } from "../lib/site";
 ---
 
 <nav aria-label="Main">
@@ -7,7 +7,7 @@ import { navLinks } from "../lib/site";
     {
       navLinks.map(({ label, href }) => (
         <li>
-          <a href={href} aria-current={href === Astro.url.pathname ? "page" : undefined}>
+          <a href={href} aria-current={navMark(href, Astro.url.pathname)}>
             {label}
           </a>
         </li>
