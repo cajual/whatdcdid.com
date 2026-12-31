@@ -210,15 +210,39 @@ test("a member who is not stored has no page", async () => {
   expect(await memberPage(db, "M1", 1)).toBeNull();
 });
 
+/** Every bill becomes law on the day of `before`, and every member leaves. */
+async function ingestMilestones() {
+  await ingestMembers();
+  await db.execute(
+    sql`update bills set stage = 'law', milestones_version = 1, latest_action_date = '2026-12-01',
+      introduced_date = '2026-12-01', passed_house_on = '2026-12-01', became_law_on = '2026-12-01',
+      failed_senate_on = '2026-12-01'`,
+  );
+}
+
 test("the home page shows one state of the database, whatever commits between its reads", async () => {
-  const changes = commitAfterEachRead(ingest);
-  const { counts, activity, updated } = await homePage(db, 119);
-  expect(changes()).toBeGreaterThan(1);
-  expect(sum(counts)).toBe(4);
-  expect(waiting(counts)).toBe(2);
-  expect(activity).toHaveLength(4);
-  expect(activity.map(({ title }) => title)).not.toContain("New title");
-  expect(updated).toEqual(before);
+  await addMembers();
+  await addBill(db, "hr", 10, {
+    stage: "passed-house",
+    milestonesVersion: 1,
+    passedHouseOn: "2026-11-30",
+    latestActionDate: "2026-11-30",
+  });
+  const request = { congress: 119, now: before };
+  const expected = await homePage(db, request);
+  const changes = commitAfterEachRead(ingestMilestones);
+  const page = await homePage(db, request);
+  // The totals, the days, the stages, the two lists, what is loading, four for the members, and
+  // the update time.
+  expect(changes()).toBe(11);
+  expect(page).toEqual(expected);
+  expect(page.cards.map(({ total }) => total)).toEqual([1, 0, 1, 0, 0]);
+  expect(sum(page.counts)).toBe(5);
+  expect(page.laws).toEqual([]);
+  expect(page.halfway).toHaveLength(1);
+  expect(page.loading).toEqual({ missing: 4, awaitingUpdate: 0 });
+  expect(page.members.byChamber.house).toHaveLength(1);
+  expect(page.lastUpdated).toEqual(before);
 });
 
 test("the search page of a named bill shows one state of the database", async () => {

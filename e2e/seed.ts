@@ -1,5 +1,9 @@
 import { sql } from "drizzle-orm";
-import { deriveStage } from "../src/congress/bill-stage";
+import {
+  billMilestones,
+  deriveStage,
+  MILESTONES_VERSION,
+} from "../src/congress/bill-stage";
 import { congressEnded, coveredCongresses } from "../src/congress/congresses";
 import {
   type BillActionItem,
@@ -57,6 +61,7 @@ import {
   recorded,
   type SeedMember,
   seedMembers,
+  windowBills,
 } from "./fixtures";
 import { requireE2eDatabase } from "./guard";
 
@@ -139,6 +144,8 @@ const fetchedBills: FetchedBill[] = [
   { detail: hconres9006Detail, actions: hconres9006Actions },
   // In committee.
   ...madeUpBills,
+  // What happened in the last 30 days and before.
+  ...windowBills,
 ];
 
 /** H.R. 647, which has been listed and still waits for its detail. */
@@ -266,6 +273,8 @@ async function insertFetchedBill(tx: Tx, bill: FetchedBill) {
         actions,
         congressEnded: congressEnded(detail.congress, new Date(e2eNow)),
       }),
+      ...billMilestones({ ...fields, actions }),
+      milestonesVersion: MILESTONES_VERSION,
       ...bill.listedSince,
       needsDetail: bill.listedSince !== undefined,
       detailVersion: [

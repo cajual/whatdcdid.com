@@ -7,7 +7,9 @@ import { THEME_STORAGE_KEY, type Theme } from "../src/lib/theme";
  */
 export const pagePaths = [
   "/",
+  "/?show=passed",
   "/bills",
+  "/bills?event=law&from=2026-11-16&to=2026-12-15",
   "/bills/119/hr/1",
   "/bills/119/hr/139",
   "/bills/119/hres/9005",

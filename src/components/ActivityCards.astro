@@ -1,0 +1,109 @@
+---
+import { formatCount } from "../lib/format";
+import { type CardKey, cardsNotBuilt, cardWords, showPath } from "../lib/home";
+import type { HomeCard } from "../queries/home";
+import TrendLine from "./TrendLine.astro";
+
+type Props = {
+  cards: HomeCard[];
+  selected: CardKey;
+  /** The Congress to keep in the links, when the page's address names one. */
+  congress?: number | undefined;
+};
+
+const { cards, selected, congress } = Astro.props;
+---
+
+<ul role="list" aria-label="What to chart">
+  {
+    cards.map(({ key, total, previous, days }) => (
+      <li>
+        <a href={showPath(key, congress)} aria-current={key === selected ? "true" : undefined}>
+          <span class="label">{cardWords[key].label}</span>{" "}
+          <b>{formatCount(total)}</b>{" "}
+          <TrendLine values={days.map(({ house, senate }) => house + senate)} />
+          <small>{formatCount(previous)} in the 30 days before</small>
+        </a>
+      </li>
+    ))
+  }
+  {
+    cardsNotBuilt.map((label) => (
+      <li>
+        <div>
+          <span class="label">{label}</span>{" "}
+          <small>Not built yet</small>
+        </div>
+      </li>
+    ))
+  }
+</ul>
+
+<style>
+  ul {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+    margin: 1rem 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* The width of the column the cards are in, which is not the window's on a wide screen. */
+  @container (min-width: 35rem) {
+    ul {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  a,
+  div {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding: 0.6rem 0.75rem 0.55rem;
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    background: var(--surface);
+    text-decoration: none;
+  }
+
+  a:hover {
+    border-color: var(--ink);
+  }
+
+  [aria-current] {
+    border-color: var(--ink);
+    box-shadow: inset 0 -4px 0 var(--ink);
+  }
+
+  /* Forced colours remove the shadow and give every card one colour of border. */
+  @media (forced-colors: active) {
+    [aria-current] {
+      border-width: 4px;
+    }
+  }
+
+  .label {
+    font: 700 0.8rem / 1.4 var(--head);
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+  }
+
+  a .label {
+    text-decoration-line: underline;
+    text-decoration-color: var(--brand);
+    text-underline-offset: 0.2em;
+  }
+
+  b {
+    margin-top: auto;
+    font: 700 1.9rem / 1.15 var(--head);
+  }
+
+  small {
+    color: var(--muted);
+    font-size: 0.8rem;
+    line-height: 1.4;
+  }
+</style>

@@ -8,7 +8,7 @@
 
 **Order.** The stages follow a bill's path, in the order of `billStages`. "No stage determined" and "No actions recorded" come last, under a rule, because they are not stages. A stage without bills has no bar.
 
-**What it counts.** The chart follows the type filter and ignores the stage filter, so a reader can go from one stage to another and see each count against the rest. The sentence under it, which says how many bills are loaded, covers the same bills as the bars and names the type in force. When all of them are loaded there is no sentence, even if bills of other types are still waiting.
+**What it counts.** The chart follows the type filter and the [dates](#dates) and ignores the stage filter, so a reader can go from one stage to another and see each count against the rest. The sentence under it, which says how many bills are loaded, covers the same bills as the bars and names the type in force. When all of them are loaded there is no sentence, even if bills of other types are still waiting.
 
 **Bills waiting to be loaded** have no bar. They are not at a stage, and on 2026-12-31 the local database had 18,149 of them against 2,776 in committee, so their bar made the others hard to compare. The sentence under the chart gives their number instead and links to them. The link keeps the type filter. The bars therefore add up to the first number in the sentence, the bills that are loaded, and not to the total above the list.
 
@@ -28,7 +28,22 @@ The stage filter offers only the stages at which the Congress has bills, whateve
 
 With a type in force, the chart, the filter, and the count above the list use the wording of a stage for that type, as every row does. Without one they use the general wording, so a concurrent resolution under "Passed the House" reads "Agreed to by the House" in its row; see [Words and figures on pages](page-words.md).
 
+`passed-one-chamber`, which covers `passed-house` and `passed-senate`, follows the same rule as `became-law`. The home page's "Halfway there" links to it.
+
 The bars, the form, and the page links lead to `#list`, so that a reader who follows one sees the list and not the chart again.
+
+## Dates
+
+Three parameters limit the list to bills to which something happened in a range of days. The home page's cards link to such lists.
+
+| Parameter | Value |
+| --- | --- |
+| `event` | `moved`, `introduced`, `passed`, `law`, or `failed`, as on [the home page](home-page.md#the-last-30-days) |
+| `from`, `to` | Days as `YYYY-MM-DD`, both included |
+
+They work only together. If one is missing or wrong, or `from` is after `to`, the page ignores all three, as it does an unknown stage. The form has no fields for them but sends them along, and the bars and page links keep them. A sentence above the list gives the event and the dates, with a link that drops them and keeps the other filters. "Clear filters" drops everything.
+
+The other sentences say "within the dates of this list", because without that they would claim a count for the whole Congress. A list by `passed`, `law`, or `failed` also says how many bills it leaves out because they have no milestone dates yet.
 
 ## When there is nothing to list
 

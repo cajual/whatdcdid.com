@@ -1,21 +1,66 @@
 # The home page
 
-`src/pages/index.astro` shows one Congress: four figures, then the 30 bills and resolutions with the newest latest actions. It makes one call, to `homePage` in `src/queries/home.ts`, and `HomeFeed` draws everything under the first lines, apart from the page for the same reason as [the bills list](bills-list.md). `src/lib/home.ts` works out the figures and their sentence. The time in the footer is that of the `bills` source alone, as on the bills list, because the page shows nothing about members; see [Architecture](architecture.md#how-last-updated-is-computed).
+`src/pages/index.astro` is the front page for the three branches of government. Congress is drawn from stored data. Every other section is in its place and says that it is not built yet. The layout follows [mockup G](../superpowers/specs/2026-12-31-home-mockup-g.html), third version, which Ryan approved on 2026-12-31.
 
-## The figures
+The page makes one call, `homePage(db, { congress, now })` in `src/queries/home.ts`, which reads everything in one snapshot. `src/lib/home.ts` has the fixed words and the addresses. The footer's time covers `bills` and `members`, because the page shows both.
 
-Each figure is a link to the bills list, filtered to exactly the bills it counts. The figure and the total of that list come from the same rule in SQL, `displayStageSql`, and a browser test follows every link and compares the two.
+| Part | Component | Data |
+| --- | --- | --- |
+| The last 30 days, with the page's heading | `HomeActivity`, `ActivityCards`, `TrendLine`, `DayChart` | Real for five of the eight cards |
+| Top headlines | `NotBuilt` | None |
+| Trackers | `Trackers` | Real for two of the five |
+| Congress, President, Courts | `CongressColumn`, `BranchHeading`, `NotBuilt` | Real for Congress |
+| Agencies | `NotBuilt` | None |
+| Who is in Congress | `SeatCharts`, `SeatChart` | Real |
 
-**The labels** are those of the bills list and its stage filter. The plan called two of the figures "passed the House and waiting on the Senate" and the reverse. The stage shows only the passage, so the page says "Passed the House" and "Passed the Senate". A sentence under the figures says that they leave out bills that later reached another stage, because a reader could otherwise take them for every bill a chamber ever passed. Another says that a resolution only one chamber votes on is under "Agreed to".
+## The last 30 days
 
-**After a Congress ends**, the first successful ingest moves the bills at those two stages to `died`, except those with an update waiting, so their figures would fall to about zero and suggest that the chambers passed nothing. The page then shows one figure in their place, "Unfinished when the Congress ended". There is no figure for the bills among them that one chamber had passed, because the stage no longer says so. A bill with an update waiting keeps its stage until the update is loaded, because it may have gone further since. If any is still at one of the two stages, the note says how many and links to them (`stillPassed`). The note does not say that the bills "moved", because one whose update was waiting can go from "Passed the Senate" straight to "Became law". `isClosed` decides by whether any bill is at `died` and not by the clock. The Congress ends at noon, the ingest closes it some time later, and in between the old figures are still the right ones.
+**The window** is the 30 days that end on the UTC day of `now`, both ends included. The line under each count compares it with the 30 days before those. It has no colour and no word such as "up", because more bills is neither good nor bad.
 
-**While bills are waiting to be loaded**, only the first figure counts them. The page says so with the bills list's own sentence, from `loadingSentence`, and a different ending. `updateWaitingSentence` adds how many loaded bills have an update waiting. Its number covers every bill, as it does under the chart on the bills list.
+**The cards.** Each real card is a link, `?show=<key>`, and the server draws the page again, so the page needs no script. `parseShow` reads an unknown value as `moved`. The link leads to `#activity`, so the reader stays at the cards, and it keeps `congress` when the address has one.
 
-## The latest actions
+| Key | Counts a bill on | Its line |
+| --- | --- | --- |
+| `moved` | The day of its latest action | The chamber where it started |
+| `introduced` | The day it was introduced | The chamber where it started |
+| `passed` | The day a chamber passed it | The chamber that voted |
+| `law` | The day it became law | The chamber where it started |
+| `failed` | The day of a failed vote | The chamber that voted |
 
-These come from the bill's row, which the bill list updates at once, so an action here can be newer than the bill's stage. The rows therefore show no stage. The action is in the words of Congress.gov, and the note above the list says so.
+A bill with several actions in the window appears once under `moved`, because only the date of the latest one is on its row. The page says so under the chart. A bill that both chambers passed in the window is in both lines and counts once in the total, so the days of `passed` and `failed` can add up to more than the total. A reserved number has an introduction date although nothing was introduced, so `introduced` leaves it out until it has an action. The last three columns are the [milestone dates](data-model.md#milestone-dates).
 
-The list stops at 30, and bills with one date are in order of type and number. On a busy day some are therefore missing, and when the list is full the note says that and links to the bills list.
+**The link under the chart** opens the bills list with the same event and dates. The card's total and the list use one condition in SQL, `happenedIn`, and tests compare the two; see [the bills list](bills-list.md#dates).
 
-A bill without a latest action, such as an unused reserved number, is not in the list. If no bill has one, the section is left out.
+**What is missing.** `passed`, `law`, and `failed` need dates that a bill has only once its detail is loaded and its milestones are filled. A bill without a `milestones_version` is counted in the sentence that says how many the three cards leave out. A second sentence gives the bills with an update waiting. The bills that moved most recently are the ones likely to be waiting, so these three cards can trail behind `moved`.
+
+**The three cards without data** (roll-call votes, members voting, days in session) need votes, which the site does not have. They have no figure, dash, line, or link, because any of those could be read as data. "Members voting" is the name because Congress records who voted and not who attended.
+
+**The chart** has a line for the House in the ink and a dashed one for the Senate in `--line2`, a grey. The mockup used amber for the Senate, but amber means "halfway there" on this page. The dashes show both lines where they meet, and tell them apart without colour. Positions are percentages, and only the lines are in a drawing that stretches, so the labels stay readable on a phone. The text alternative names the busiest day with both counts. The same numbers are in a table inside a `<details>`, open to every reader.
+
+## The start and end of a Congress
+
+The cards cover one Congress, like every other list on the site. A few days into a new Congress the window is therefore mostly empty. The page then says when the Congress began, or when it ended if the reader chose the old one, and the label names the Congress, because the switch offers two. A Congress without any stored bill gets one sentence in place of the cards, and no real trackers, because a zero would look like a record of nothing.
+
+## The trackers
+
+"New laws" and "Halfway there" count the whole Congress by [stage](page-words.md#what-a-page-calls-a-stage), and each is the total of the list it links to. "Halfway there" covers the stages `passed-house` and `passed-senate`, which the filter `passed-one-chamber` puts together.
+
+**After a Congress ends**, the first successful ingest moves the bills at those two stages to `died`, except those with an update waiting, so "Halfway there" would fall to about zero and suggest that the chambers passed nothing. The page then shows "Unfinished when it ended" in its place. A bill with an update waiting keeps its stage until the update is loaded, because it may have gone further since. If any is still at one of the two stages, a note says how many and links to them (`stillPassed`). `isClosed` decides by whether any bill is at `died` and not by the clock. The Congress ends at noon, the ingest closes it some time later, and in between "Halfway there" is still right.
+
+The other three trackers have a name and one line on what they will count.
+
+## The Congress column
+
+It shows the three newest laws and the two newest bills that one chamber passed, by the day of that event. A law without a recorded date comes last and shows none. Titles stop after three lines, because some run to a paragraph.
+
+## The seats
+
+There is one dot for each member that [the members list](members-pages.md#the-list) counts. Both pages get their figures and notes from `chamberFigures`, so the notes on members who are not loaded are the same. The parties run from left to right by name, and members whose party is not known come last, as rings, because an independent is a grey dot. A dot's place is not a member's real seat.
+
+## Order
+
+The centre comes first in the markup, so that the page starts with its `h1` and a phone shows data before a panel that is not built. On a wide screen the grid puts the headlines on its left. The keyboard order still matches what a reader sees, because that panel has no links. When headlines get links, look at this again.
+
+## Parts that are not built
+
+What each will hold is in `src/lib/not-built.ts`, which `/president`, `/courts`, and `/agencies` read too. There are no tiles for named agencies, although the mockup has them, because a status beside a real agency's name could be read as fact.

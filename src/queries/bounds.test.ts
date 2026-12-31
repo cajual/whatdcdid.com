@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { clampPage, isStorable, MAX_PAGE } from "./bounds";
+import { clampPage, isDate, isStorable, MAX_PAGE } from "./bounds";
 
 test.each([
   [1, 1],
@@ -28,4 +28,18 @@ test.each([
   [Number.POSITIVE_INFINITY, false],
 ])("%s can be a stored Congress or bill number: %s", (value, expected) => {
   expect(isStorable(value)).toBe(expected);
+});
+
+test.each([
+  ["2026-12-15", true],
+  ["2028-02-29", true],
+  ["2026-02-29", false],
+  ["2026-02-30", false],
+  ["2026-13-01", false],
+  ["0000-01-01", false],
+  ["2026-12-15T00:00:00Z", false],
+  ["2026-12-15\u0000", false],
+  ["", false],
+])("%j as a stored day: %s", (value, expected) => {
+  expect(isDate(value)).toBe(expected);
 });

@@ -1,13 +1,23 @@
 import { z } from "zod";
 import { type BillType, billTypes } from "../db/schema";
 import {
+  type BillEvent,
+  billEvents,
+  type EventWindow,
   type StageCount,
   type StageFilter,
   stageFilters,
 } from "../queries/bills";
-import { billTypeName, formatCount, ordinal } from "./format";
+import { isDate } from "../queries/bounds";
+import {
+  billTypeName,
+  formatCount,
+  formatDate,
+  formatDateRange,
+  ordinal,
+} from "./format";
 import { pageParam } from "./page-param";
-import { stageLabel } from "./stages";
+import { isConcurrent, stageLabel } from "./stages";
 
 // The address and the words of the bills list. See docs/wiki/bills-list.md.
 
@@ -15,12 +25,24 @@ export interface BillsList {
   congress: number;
   stage?: StageFilter | undefined;
   type?: BillType | undefined;
+  /** Only the bills to which something happened on one of these days. */
+  window?: EventWindow | undefined;
 }
+
+const day = z.string().refine(isDate);
+
+// The three make sense only together, so one that is missing or wrong drops them all.
+const windowParams = z
+  .object({ event: z.enum(billEvents), from: day, to: day })
+  .refine(({ from, to }) => from <= to)
+  .optional()
+  .catch(undefined);
 
 // A value that is missing, empty, or unknown is dropped, so the list shows without it.
 const billsParams = z.object({
   stage: z.enum(stageFilters).optional().catch(undefined),
   type: z.enum(billTypes).optional().catch(undefined),
+  window: windowParams,
   page: pageParam,
 });
 
@@ -28,6 +50,11 @@ export function parseBillsParams(params: URLSearchParams) {
   return billsParams.parse({
     stage: params.get("stage"),
     type: params.get("type"),
+    window: {
+      event: params.get("event"),
+      from: params.get("from"),
+      to: params.get("to"),
+    },
     page: params.get("page"),
   });
 }
@@ -37,26 +64,63 @@ export function billsPath({
   congress,
   stage,
   type,
+  window,
   page = 1,
 }: BillsList & { page?: number }): string {
   const params = new URLSearchParams({ congress: String(congress) });
   if (stage) params.set("stage", stage);
   if (type) params.set("type", type);
+  if (window) {
+    params.set("event", window.event);
+    params.set("from", window.from);
+    params.set("to", window.to);
+  }
   if (page > 1) params.set("page", String(page));
   return `/bills?${params}`;
 }
 
 /** The name of a stage filter, with the verb for the type in force if there is one. */
 export function stageFilterLabel(stage: StageFilter, type?: BillType): string {
-  return stage === "became-law"
-    ? "Became law, including over a veto"
-    : stageLabel(stage, type);
+  if (stage === "became-law") return "Became law, including over a veto";
+  if (stage === "passed-one-chamber") {
+    const verb = type && isConcurrent(type) ? "Agreed to by" : "Passed";
+    return `${verb} one chamber, waiting on the other`;
+  }
+  return stageLabel(stage, type);
 }
 
+const eventPhrases: Record<BillEvent, string> = {
+  moved: "whose latest action was",
+  introduced: "introduced",
+  passed: "that passed a chamber",
+  law: "that became law",
+  failed: "that failed a vote",
+};
+
+/** Which dates limit the list, whatever the other filters. */
+export function windowSentence({ event, from, to }: EventWindow): string {
+  const days =
+    from === to
+      ? `on ${formatDate(from)}`
+      : `from ${formatDateRange(from, to)}`;
+  return `This list is limited to bills and resolutions ${eventPhrases[event]} ${days}.`;
+}
+
+/** For a list that goes by a date some bills lack, or null when none does. */
+export function undatedSentence(undated: number): string | null {
+  if (undated === 0) return null;
+  return `${formatCount(undated)} ${undated === 1 ? "bill is" : "bills are"} still loading and left out of this list.`;
+}
+
+/** " within the dates of this list", which `windowSentence` gives. */
+const withinWindow = ({ window }: Pick<BillsList, "window">) =>
+  window ? " within the dates of this list" : "";
+
 /** " in the 119th Congress listed as “In committee”." */
-function scope({ congress, stage, type }: BillsList): string {
+function scope(list: BillsList): string {
+  const { congress, stage, type } = list;
   const listedAs = stage ? ` listed as “${stageFilterLabel(stage, type)}”` : "";
-  return ` in the ${ordinal(congress)} Congress${listedAs}.`;
+  return ` in the ${ordinal(congress)} Congress${withinWindow(list)}${listedAs}.`;
 }
 
 /** "House bills", or the general name without a type, in the number that `count` needs. */
@@ -84,21 +148,22 @@ export function nothingFoundSentence(list: BillsList): string {
  * can make it a link.
  */
 export function loadingSentence(
-  { congress, type }: BillsList,
+  { congress, type, window }: BillsList,
   counts: Pick<StageCount, "stage" | "count">[],
 ): { loaded: string; waiting: string } | null {
   const waiting =
     counts.find(({ stage }) => stage === "not-loaded")?.count ?? 0;
   if (waiting === 0) return null;
   const total = counts.reduce((sum, { count }) => sum + count, 0);
+  const where = ` in the ${ordinal(congress)} Congress${withinWindow({ window })}`;
   if (waiting === total) {
     return {
-      loaded: `The details of the ${total === 1 ? "one" : formatCount(total)} ${counted(type, total)} in the ${ordinal(congress)} Congress`,
+      loaded: `The details of the ${total === 1 ? "one" : formatCount(total)} ${counted(type, total)}${where}`,
       waiting: "are still waiting to be loaded",
     };
   }
   return {
-    loaded: `This site has loaded the details of ${formatCount(total - waiting)} of the ${formatCount(total)} ${counted(type, total)} in the ${ordinal(congress)} Congress so far, and`,
+    loaded: `This site has loaded the details of ${formatCount(total - waiting)} of the ${formatCount(total)} ${counted(type, total)}${where} so far, and`,
     waiting: `${formatCount(waiting)} ${waiting === 1 ? "is" : "are"} still waiting to be loaded`,
   };
 }

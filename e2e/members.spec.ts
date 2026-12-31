@@ -289,7 +289,7 @@ test("a member's page shows the seat, the terms, the counts, and the bills", asy
     "Both counts start with the 119th Congress, which began on January 3, 2025. The cosponsored count leaves out bills and resolutions the member stopped cosponsoring.",
   );
   await expect(counts).toContainText(
-    "This site has not yet loaded the details of 1 of 73 bills and resolutions, so the counts leave it out. 2 others have an update waiting and are counted as of their last full load.",
+    "This site has not yet loaded the details of 1 of 87 bills and resolutions, so the counts leave it out. 2 others have an update waiting and are counted as of their last full load.",
   );
 
   await expect(sponsored(page)).toHaveText([

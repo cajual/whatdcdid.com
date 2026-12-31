@@ -1,0 +1,47 @@
+---
+import type { Chamber } from "../db/schema";
+import { chamberFigures } from "../lib/members";
+import type { MemberRow, MembersLeftOut } from "../queries/members";
+import SeatChart from "./SeatChart.astro";
+
+type Props = {
+  congress: number;
+  now: Date;
+  /** Everyone with a term in each chamber. */
+  byChamber: Record<Chamber, MemberRow[]>;
+  loading: MembersLeftOut;
+};
+
+const { congress, now, byChamber, loading } = Astro.props;
+const { figures, ended, leftOut, updates } = chamberFigures(
+  congress,
+  now,
+  byChamber,
+  loading,
+);
+---
+
+<div class="chambers">
+  {
+    figures.map(({ notes, ...figure }) => (
+      // The first note says whom the figure counts, which needs saying only after the Congress.
+      <SeatChart congress={congress} {...figure} notes={ended ? notes : notes.slice(1)} />
+    ))
+  }
+</div>
+{leftOut.map((sentence) => <p class="note">{sentence}</p>)}
+{updates && <p class="note">{updates}</p>}
+
+<style>
+  .chambers {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+    gap: 1.25rem;
+  }
+
+  .note {
+    margin: var(--space-2) 0 0;
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+</style>

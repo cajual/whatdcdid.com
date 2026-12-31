@@ -1,0 +1,196 @@
+---
+import { axisTicks, linePath } from "../lib/chart";
+import { formatCount, formatDate, formatShortDate } from "../lib/format";
+import { cardWords, chartDescription } from "../lib/home";
+import type { DayWindow } from "../queries/bills";
+import type { HomeCard } from "../queries/home";
+
+// The two lines of the selected card. Every position is a share of the drawing, so the text keeps
+// its size when the chart is narrow.
+
+type Props = { card: HomeCard; window: DayWindow };
+
+const { card, window } = Astro.props;
+const { days } = card;
+const { label, house, senate } = cardWords[card.key];
+
+const ticks = axisTicks(
+  Math.max(...days.flatMap((day) => [day.house, day.senate])),
+);
+const top = ticks.at(-1) ?? 1;
+const xOf = (index: number) => `${(100 * index) / (days.length - 1)}%`;
+const yOf = (value: number) => `${100 - (100 * value) / top}%`;
+---
+
+<div class="card">
+  <div class="head">
+    <h2>{label}, by day</h2>
+    <p>Pick a card above to chart it here.</p>
+  </div>
+  <svg class="chart" role="img" aria-label={chartDescription(card, window)}>
+    {
+      ticks.map((tick) => (
+        <>
+          <line x1="0" x2="100%" y1={yOf(tick)} y2={yOf(tick)} />
+          <text class="value" x="0" y={yOf(tick)} dx="-0.7em" dy="0.35em">{formatCount(tick)}</text>
+        </>
+      ))
+    }
+    {
+      days.map(({ date }, index) =>
+        index % 7 === 0 && (
+          <text class="day" x={xOf(index)} y="100%" dy="1.8em">{formatShortDate(date)}</text>
+        ),
+      )
+    }
+    <svg class="lines" viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%">
+      <path class="house" d={linePath(days.map((day) => day.house), top)} />
+      <path class="senate" d={linePath(days.map((day) => day.senate), top)} />
+    </svg>
+  </svg>
+  <ul role="list" aria-label="Lines">
+    <li><svg aria-hidden="true"><line class="house" x1="0" x2="100%" y1="50%" y2="50%" /></svg>{house}</li>
+    <li><svg aria-hidden="true"><line class="senate" x1="0" x2="100%" y1="50%" y2="50%" /></svg>{senate}</li>
+  </ul>
+  <details>
+    <summary>Every day in numbers</summary>
+    <table>
+      <thead>
+        <tr><th scope="col">Day</th><th scope="col">{house}</th><th scope="col">{senate}</th></tr>
+      </thead>
+      <tbody>
+        {days.map((day) => (
+          <tr>
+            <th scope="row">{formatDate(day.date)}</th>
+            <td>{formatCount(day.house)}</td>
+            <td>{formatCount(day.senate)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </details>
+</div>
+
+<style>
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+  }
+
+  h2 {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font-size: 1.05rem;
+    letter-spacing: 0.06em;
+  }
+
+  .head p {
+    margin: 0;
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+
+  /* The values stand in the margin on the left and the days in the one below. */
+  .chart {
+    display: block;
+    width: calc(100% - 4rem);
+    height: clamp(10rem, 34cqi, 17rem);
+    margin: 1.5rem 1.25rem 2.5rem 2.75rem;
+    overflow: visible;
+  }
+
+  .lines {
+    overflow: visible;
+  }
+
+  .chart > line {
+    stroke: var(--rule);
+    stroke-width: 1;
+  }
+
+  text {
+    fill: var(--muted);
+    font: 600 0.8rem var(--head);
+    letter-spacing: 0.03em;
+  }
+
+  .value {
+    text-anchor: end;
+  }
+
+  .day {
+    text-anchor: middle;
+  }
+
+  .house,
+  .senate {
+    fill: none;
+    stroke-width: 2.5;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .house {
+    stroke: var(--ink);
+  }
+
+  /* Dashed, so that the lines differ by more than colour and both show where they meet. */
+  .senate {
+    stroke: var(--line2);
+    stroke-dasharray: 7 4;
+  }
+
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.3rem 1.4rem;
+    margin-bottom: var(--space-2);
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-sm);
+  }
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  li svg {
+    width: 2rem;
+    height: 0.75rem;
+  }
+
+  summary {
+    width: fit-content;
+    color: var(--muted);
+    font-size: var(--text-xs);
+    cursor: pointer;
+  }
+
+  table {
+    width: 100%;
+    margin-top: var(--space-2);
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
+  th,
+  td {
+    padding: 0.2rem 0.5rem;
+    border-top: 1px solid var(--rule);
+    text-align: right;
+  }
+
+  th:first-child {
+    padding-left: 0;
+    font-weight: 400;
+    text-align: left;
+  }
+</style>

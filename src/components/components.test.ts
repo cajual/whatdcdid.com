@@ -7,8 +7,9 @@ import { stageLabel, stageSteps } from "../lib/stages";
 import ActionText from "./ActionText.astro";
 import BillRows from "./BillRows.astro";
 import BillsListing from "./BillsListing.astro";
+import CongressColumn from "./CongressColumn.astro";
 import CongressSwitch from "./CongressSwitch.astro";
-import HomeFeed from "./HomeFeed.astro";
+import HomeActivity from "./HomeActivity.astro";
 import LastUpdated from "./LastUpdated.astro";
 import MemberDetailNote from "./MemberDetailNote.astro";
 import MemberName from "./MemberName.astro";
@@ -20,10 +21,12 @@ import PartySplit from "./PartySplit.astro";
 import PendingNote from "./PendingNote.astro";
 import SearchForm from "./SearchForm.astro";
 import SearchResults from "./SearchResults.astro";
+import SeatCharts from "./SeatCharts.astro";
 import SiteNav from "./SiteNav.astro";
 import Sources from "./Sources.astro";
 import StageChart from "./StageChart.astro";
 import StageTracker from "./StageTracker.astro";
+import Trackers from "./Trackers.astro";
 
 const container = await AstroContainer.create();
 
@@ -758,116 +761,162 @@ test.each([
   },
 );
 
-const action = {
-  congress: 119,
-  type: "hr",
-  number: 5,
-  title: "A title",
-  latestActionDate: "2025-06-05",
-  latestActionText: "Passed <b>House</b>",
-  displayStage: "in-committee",
-  pending: false,
-};
+const homeDays = Array.from({ length: 30 }, (_, index) => ({
+  date: new Date(Date.UTC(2026, 10, 16 + index)).toISOString().slice(0, 10),
+  house: 0,
+  senate: 0,
+}));
 
-test("the home feed of a Congress without bills is one sentence", async () => {
-  const html = await render(HomeFeed, {
-    congress: 120,
-    now: inThe120th,
-    counts: [],
-    activity: [],
-  });
-  expect(textOf(html)).toBe(
-    "The 120th Congress began on January 3, 2027, and this site has no records from it yet.",
-  );
-  expect(html).not.toMatch(/<(h2|ul|a)\b/);
-});
+const homeCards = ["moved", "introduced", "passed", "law", "failed"].map(
+  (key, index) => ({
+    key,
+    total: index,
+    previous: 1000 * index,
+    days: homeDays,
+  }),
+);
 
-test("the home feed says what its figures leave out and which may be behind", async () => {
-  const html = await render(HomeFeed, {
+function renderActivity(changes: Record<string, unknown> = {}) {
+  return render(HomeActivity, {
     congress: 119,
     now: inThe119th,
+    show: "moved",
+    hasBills: true,
+    window: { from: "2026-11-16", to: "2026-12-15" },
+    cards: homeCards,
+    loading: { missing: 0, awaitingUpdate: 0 },
+    ...changes,
+  });
+}
+
+test("each real card is a link with its total and the one before, and only the chosen one is marked", async () => {
+  const html = await renderActivity({ show: "passed" });
+  expect(linksIn(html).slice(0, 5)).toEqual([
+    {
+      href: "/?show=moved#activity",
+      current: undefined,
+      text: "Bills with an action 0 0 in the 30 days before",
+    },
+    {
+      href: "/?show=introduced#activity",
+      current: undefined,
+      text: "Introduced 1 1,000 in the 30 days before",
+    },
+    {
+      href: "/?show=passed#activity",
+      current: "true",
+      text: "Passed a chamber 2 2,000 in the 30 days before",
+    },
+    {
+      href: "/?show=law#activity",
+      current: undefined,
+      text: "Became law 3 3,000 in the 30 days before",
+    },
+    {
+      href: "/?show=failed#activity",
+      current: undefined,
+      text: "Failed a vote 4 4,000 in the 30 days before",
+    },
+  ]);
+  expect(textOf(html)).toMatch(
+    /^Last 30 days in Congress · November 16 to December 15, 2026 2 bills passed a chamber /,
+  );
+});
+
+test("the three cards without data say so, with no figure, link, or line", async () => {
+  const html = await renderActivity();
+  const cards = [...html.matchAll(/<li[^>]*>\s*<div[\s\S]*?<\/li>/g)].map(
+    ([card]) => card,
+  );
+  expect(cards.map(textOf)).toEqual([
+    "Roll-call votes Not built yet",
+    "Members voting Not built yet",
+    "Days in session Not built yet",
+  ]);
+  expect(cards.join()).not.toMatch(/<(a|svg)\b/);
+});
+
+test("the cards keep a Congress that the address names", async () => {
+  const html = await renderActivity({ named: true });
+  expect(linksIn(html)[1]?.href).toBe(
+    "/?show=introduced&congress=119#activity",
+  );
+});
+
+test("the chart draws an empty window as two lines at zero, and lists all 30 days", async () => {
+  const html = await renderActivity();
+  expect(html).toMatch(
+    /role="img" aria-label="[^"]* Both lines are at zero on every day\."/,
+  );
+  // The five small lines, then the two large ones.
+  const paths = [...html.matchAll(/<path[^>]*\bd="([^"]*)"/g)].map(
+    ([, d = ""]) => d,
+  );
+  expect(paths).toHaveLength(7);
+  for (const path of paths) {
+    expect(path.match(/ 100(?=L|$)/g)).toHaveLength(30);
+  }
+  expect(html.match(/<th scope="row"/g)).toHaveLength(30);
+  expect(html).not.toMatch(/\sstyle=/);
+});
+
+test("a Congress without bills has a heading and one sentence, with no cards or chart", async () => {
+  const html = await renderActivity({
+    congress: 120,
+    now: inThe120th,
+    hasBills: false,
+  });
+  expect(textOf(html)).toBe(
+    "Last 30 days in the 120th Congress · November 16 to December 15, 2026 The 120th Congress began on January 3, 2027, and this site has no records from it yet.",
+  );
+  expect(html).not.toMatch(/<(a|ul|svg)\b/);
+});
+
+test("the trackers of a Congress without bills are only those that are not built", async () => {
+  const html = await render(Trackers, { congress: 120, counts: [] });
+  expect(textOf(html)).toBe(
+    "Trackers Executive orders Not built yet. Orders signed this term. Supreme Court rulings Not built yet. Cases decided this term. Top jobs unfilled Not built yet. Posts vacant or held by an acting official.",
+  );
+  expect(html).not.toMatch(/<a\b/);
+});
+
+test("the trackers say which bills they leave out and which may be behind", async () => {
+  const html = await render(Trackers, {
+    congress: 119,
     counts: [
       { stage: "in-committee", count: 1500, awaitingUpdate: 3 },
       { stage: "law", count: 4, awaitingUpdate: 0 },
       { stage: "not-loaded", count: 2, awaitingUpdate: 0 },
+      { stage: "passed-senate", count: 6, awaitingUpdate: 2 },
       { stage: "veto-overridden", count: 1, awaitingUpdate: 0 },
     ],
-    activity: [action, { ...action, number: 6, latestActionText: null }],
   });
-  const text = textOf(html);
-  expect(linksIn(html).slice(0, 4)).toEqual([
-    {
-      href: "/bills?congress=119#list",
-      current: undefined,
-      text: "1,507 Bills and resolutions",
-    },
+  expect(linksIn(html)).toEqual([
     {
       href: "/bills?congress=119&stage=became-law#list",
       current: undefined,
-      text: "5 Became law, including over a veto",
+      text: "5 New laws Became law, including over a veto",
     },
     {
-      href: "/bills?congress=119&stage=passed-house#list",
+      href: "/bills?congress=119&stage=passed-one-chamber#list",
       current: undefined,
-      text: "0 Passed the House",
+      text: "6 Halfway there Passed one chamber, waiting on the other",
     },
     {
-      href: "/bills?congress=119&stage=passed-senate#list",
+      href: "/bills?congress=119&stage=not-loaded#list",
       current: undefined,
-      text: "0 Passed the Senate",
+      text: "2 bills still loading",
     },
-  ]);
-  expect(text).toContain(
-    "This site has loaded the details of 1,505 of the 1,507 bills and resolutions in the 119th Congress so far, and 2 are still waiting to be loaded , so “Bills and resolutions” is the only figure that counts them.",
-  );
-  expect(text).toContain(
-    "3 of the bills and resolutions counted here have an update waiting, so their stage is as of their last full load.",
-  );
-  expect(
-    stepsIn(html)
-      .slice(4)
-      .map((row) => row.text),
-  ).toEqual([
-    "H.R. 5 June 5, 2025 A title Passed &lt;b&gt;House&lt;/b&gt;",
-    "H.R. 6 June 5, 2025 A title Congress.gov recorded no text for this action",
-  ]);
-});
-
-test("once the Congress has ended, the home feed counts what was left unfinished", async () => {
-  const html = await render(HomeFeed, {
-    congress: 119,
-    now: inThe120th,
-    counts: [
-      { stage: "died", count: 1500, awaitingUpdate: 0 },
-      { stage: "law", count: 4, awaitingUpdate: 0 },
-      // Its update is waiting, so it keeps the stage it had.
-      { stage: "passed-house", count: 1, awaitingUpdate: 1 },
-    ],
-    activity: [action],
-  });
-  expect(
-    linksIn(html)
-      .slice(0, 3)
-      .map(({ href, text }) => [href, text]),
-  ).toEqual([
-    ["/bills?congress=119#list", "1,505 Bills and resolutions"],
-    [
-      "/bills?congress=119&stage=became-law#list",
-      "4 Became law, including over a veto",
-    ],
-    [
-      "/bills?congress=119&stage=died#list",
-      "1,500 Unfinished when the Congress ended",
-    ],
   ]);
   const text = textOf(html);
-  expect(text).toContain("1 of the bills and resolutions counted here has");
-  expect(text).not.toContain("later reached another stage");
+  expect(text).toContain("“New laws” and “Halfway there” cover the 119th");
+  // Only of the bills the two trackers count.
+  expect(text).toContain(
+    "2 of the bills and resolutions counted here have an update waiting, so their stage is as of their last full load.",
+  );
 });
 
-describe("the home feed's note on bills that one chamber passed, after the Congress", () => {
-  const moved =
-    "Now that the Congress has ended, bills that would be listed as “Passed the House” or “Passed the Senate” are listed as “Unfinished when the Congress ended”.";
+describe("the trackers once the Congress has ended", () => {
   const died = { stage: "died", count: 1500, awaitingUpdate: 0 };
   const house = { stage: "passed-house", count: 1, awaitingUpdate: 1 };
   const senate = { stage: "passed-senate", count: 1200, awaitingUpdate: 1200 };
@@ -891,16 +940,15 @@ describe("the home feed's note on bills that one chamber passed, after the Congr
       [houseLink, senateLink],
       `${kept} ${houseLink.text} and ${senateLink.text}`,
     ],
-  ])("%s", async (_, waiting, links, sentence) => {
-    const html = await render(HomeFeed, {
+  ])("when %s", async (_, waiting, links, sentence) => {
+    const html = await render(Trackers, {
       congress: 119,
-      now: inThe120th,
       counts: [died, ...waiting],
-      activity: [action],
     });
     const text = textOf(html);
-    expect(text).toContain(moved);
-    if (sentence) expect(text).toContain(`${moved} ${sentence}`);
+    expect(text).toContain("1,500 Unfinished when it ended");
+    expect(text).not.toContain("Halfway there");
+    if (sentence) expect(text).toContain(sentence);
     else expect(text).not.toContain("keep their stage");
     expect(
       linksIn(html)
@@ -910,35 +958,110 @@ describe("the home feed's note on bills that one chamber passed, after the Congr
   });
 });
 
-test("a full list of latest actions says that others may be missing", async () => {
-  const activity = Array.from({ length: 30 }, (_, index) => ({
-    ...action,
-    number: index + 1,
-  }));
-  const props = {
-    congress: 119,
-    now: inThe119th,
-    counts: [{ stage: "in-committee", count: 40, awaitingUpdate: 0 }],
-  };
-  const missing = "The list stops at 30.";
-  const full = await render(HomeFeed, { ...props, activity });
-  expect(textOf(full)).toContain(missing);
-  const short = await render(HomeFeed, {
+const homeBill = {
+  congress: 119,
+  type: "hconres",
+  number: 5,
+  title: "A <b>title</b>",
+  latestActionDate: "2025-06-05",
+  displayStage: "passed-house",
+  pending: true,
+  date: "2025-06-04",
+};
+
+test("the Congress column gives each bill's number, title, stage, and the day of the stage", async () => {
+  const props = { congress: 119, now: inThe119th, hasBills: true };
+  const html = await render(CongressColumn, {
     ...props,
-    activity: activity.slice(1),
+    laws: [
+      {
+        ...homeBill,
+        displayStage: "law",
+        type: "hr",
+        date: null,
+        pending: false,
+      },
+    ],
+    halfway: [homeBill],
   });
-  expect(textOf(short)).not.toContain(missing);
+  expect(stepsIn(html).map(({ text }) => text)).toEqual([
+    "H.R. 5 A &lt;b&gt;title&lt;/b&gt; Became law",
+    "H.Con.Res. 5 A &lt;b&gt;title&lt;/b&gt; Agreed to by the House June 4, 2025 as of the last full load",
+  ]);
+  const none = await render(CongressColumn, {
+    ...props,
+    laws: [],
+    halfway: [],
+  });
+  expect(textOf(none)).toBe(
+    "Congress makes the laws All bills No bill loaded so far has become law or is waiting on the second chamber.",
+  );
 });
 
-test("the home feed has no list of actions when no bill has one", async () => {
-  const html = await render(HomeFeed, {
+function renderSeats(changes: Record<string, unknown> = {}) {
+  const independent = { letter: "I", name: "Independent" };
+  const republican = { letter: "R", name: "Republican" };
+  const seated = [
+    { ...houseMember, party: republican },
+    { ...houseMember, party: null },
+    { ...houseMember, party: republican },
+    { ...houseMember, party: independent },
+    houseMember,
+    leftTheHouse,
+  ].map((member, index) => ({ ...member, bioguideId: `X00000${index}` }));
+  return render(SeatCharts, {
     congress: 119,
     now: inThe119th,
-    counts: [{ stage: "no-actions", count: 1, awaitingUpdate: 0 }],
-    activity: [],
+    byChamber: { house: seated, senate: [] },
+    loading: allLoaded,
+    ...changes,
   });
-  expect(html).not.toContain("Latest actions");
-  expect(textOf(html)).not.toContain("waiting");
+}
+
+test("the seats have one mark for each member, by party name with an unknown party last", async () => {
+  const html = await renderSeats();
+  const dots = [...html.matchAll(/<circle([^>]*)>/g)].map(
+    ([, attributes = ""]) => ({
+      party: /\bclass="([^"]*)"/.exec(attributes)?.[1],
+      x: Number(/\bcx="([^"]*)"/.exec(attributes)?.[1]),
+    }),
+  );
+  expect(dots.map(({ party }) => party)).toEqual([
+    "democrat",
+    undefined,
+    "republican",
+    "republican",
+    "unknown",
+  ]);
+  const places = dots.map(({ x }) => x);
+  expect(places).toEqual(places.toSorted((a, b) => a - b));
+  expect(html).toContain(
+    'aria-label="House members by party: 1 Democrat, 1 Independent, 2 Republicans, 1 whose party is not known."',
+  );
+  expect(textOf(html)).toBe(
+    "House 5 members 1 Democrat 1 Independent 2 Republicans 1 whose party is not known Senate This site has no record of anyone serving in the Senate now.",
+  );
+  expect(linksIn(html)[0]?.href).toBe(
+    "/members?congress=119&chamber=house#list",
+  );
+});
+
+test("the seats say when members may be missing, as the members list does", async () => {
+  const text = textOf(
+    await renderSeats({ loading: { notLoaded: 2, updatesWithoutTerm: 0 } }),
+  );
+  expect(text).toContain("5 members loaded so far");
+  expect(text).toContain(
+    "This site has not yet loaded the details of 2 members. The figures leave those members out, so they may not show a whole chamber.",
+  );
+});
+
+test("after the Congress the seats count everyone who served, and say so", async () => {
+  const text = textOf(await renderSeats({ now: inThe120th }));
+  expect(text).toContain("6 members");
+  expect(text).toContain(
+    "Everyone who served in the House during the 119th Congress, which can be more people than the House has seats.",
+  );
 });
 
 test("a part that is not built says so and lists what it will show", async () => {
@@ -950,6 +1073,8 @@ test("a part that is not built says so and lists what it will show", async () =>
   // A section of a page, unless it is the whole page.
   expect(panel).toMatch(/<h2\b/);
   expect(await render(NotBuilt, { ...props, level: 1 })).toMatch(/<h1\b/);
+  // Under a heading of the page's own it has none.
+  expect(await render(NotBuilt, { holds: ["Cases"] })).not.toMatch(/<h\d/);
 });
 
 test("the layout has nothing that asks for the system's theme", async () => {

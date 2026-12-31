@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { congressStartYear, coveredCongresses } from "../congress/congresses";
+import {
+  congressEnded,
+  congressStartYear,
+  coveredCongresses,
+} from "../congress/congresses";
 import { type Chamber, chambers } from "../db/schema";
 import type { LoadCounts } from "../queries/bills";
 import type { MemberRow, MembersLeftOut } from "../queries/members";
@@ -193,6 +197,38 @@ export function chamberFigure(
     empty: ended
       ? `This site has no record of anyone who ${during}.`
       : `This site has no record of anyone serving in the ${name} now.`,
+  };
+}
+
+/**
+ * The figures of both chambers, for the members list and the home page, with what they leave out
+ * and what may be out of date.
+ */
+export function chamberFigures(
+  congress: number,
+  now: Date,
+  byChamber: Record<Chamber, MemberRow[]>,
+  loading: MembersLeftOut,
+) {
+  const ended = congressEnded(congress, now);
+  const partial = loading.notLoaded > 0 || loading.updatesWithoutTerm > 0;
+  // One who served in both chambers is in two figures, but it is one member.
+  const countedWaiting = new Set(
+    Object.values(byChamber)
+      .flat()
+      .filter((member) => member.updateWaiting && (ended || member.serving))
+      .map(({ bioguideId }) => bioguideId),
+  );
+  return {
+    ended,
+    partial,
+    figures: chambers.map((chamber) => ({
+      chamber,
+      name: chamberNames[chamber],
+      ...chamberFigure(chamber, congress, byChamber[chamber], ended, partial),
+    })),
+    leftOut: membersLeftOutSentences("figures", congress, loading),
+    updates: memberUpdatesSentence("counted", countedWaiting.size),
   };
 }
 

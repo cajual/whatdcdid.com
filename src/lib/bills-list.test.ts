@@ -6,7 +6,9 @@ import {
   nothingFoundSentence,
   parseBillsParams,
   stageFilterLabel,
+  undatedSentence,
   updateWaitingSentence,
+  windowSentence,
 } from "./bills-list";
 
 test.each([
@@ -198,4 +200,90 @@ test("the update sentence adds up the stages it is given", () => {
   ];
   expect(updateWaitingSentence("s", counts)).toContain("3 of the Senate bills");
   expect(updateWaitingSentence("s", [])).toBeNull();
+});
+
+const lawWindow = {
+  event: "law",
+  from: "2026-11-16",
+  to: "2026-12-15",
+} as const;
+
+test("the dates of a list are read together and written back", () => {
+  const query = "congress=119&type=hr&event=law&from=2026-11-16&to=2026-12-15";
+  const list = parseBillsParams(new URLSearchParams(query));
+  expect(list).toEqual({ type: "hr", window: lawWindow, page: 1 });
+  expect(billsPath({ congress: 119, ...list, page: 2 })).toBe(
+    `/bills?${query}&page=2`,
+  );
+});
+
+test.each([
+  "from=2026-11-16&to=2026-12-15",
+  "event=nonsense&from=2026-11-16&to=2026-12-15",
+  "event=law&from=2026-11-16",
+  "event=law&from=&to=2026-12-15",
+  "event=law&from=2026-11-31&to=2026-12-15",
+  "event=law&from=2026-11-16&to=2026-13-01",
+  "event=law&from=0000-01-01&to=2026-12-15",
+  "event=law&from=2026-11-16T00:00&to=2026-12-15",
+  "event=law&from=2026-12-15&to=2026-11-16",
+  "event=law&from=2026-11-16%00&to=2026-12-15",
+])("?%s limits the list to no dates", (query) => {
+  const list = parseBillsParams(new URLSearchParams(`${query}&type=s`));
+  expect(list).toEqual({ type: "s", page: 1 });
+});
+
+test.each([
+  ["moved", "whose latest action was"],
+  ["introduced", "introduced"],
+  ["passed", "that passed a chamber"],
+  ["law", "that became law"],
+  ["failed", "that failed a vote"],
+] as const)("a list by %s says so and gives the dates", (event, phrase) => {
+  expect(windowSentence({ ...lawWindow, event })).toBe(
+    `This list is limited to bills and resolutions ${phrase} from November 16 to December 15, 2026.`,
+  );
+});
+
+test("a list of one day names that day", () => {
+  expect(windowSentence({ ...lawWindow, from: "2026-12-15" })).toMatch(
+    / that became law on December 15, 2026\.$/,
+  );
+});
+
+test("the sentences about a list with dates do not claim more than those dates", () => {
+  const list = { congress: 119, type: "hr", window: lawWindow } as const;
+  expect(countSentence({ ...list, stage: "law" }, 2)).toBe(
+    "2 House bills in the 119th Congress within the dates of this list listed as “Became law”.",
+  );
+  expect(nothingFoundSentence(list)).toBe(
+    "This site has no House bills in the 119th Congress within the dates of this list.",
+  );
+  expect(
+    loadingSentence(list, [
+      { stage: "law", count: 2 },
+      { stage: "not-loaded", count: 1 },
+    ])?.loaded,
+  ).toBe(
+    "This site has loaded the details of 2 of the 3 House bills in the 119th Congress within the dates of this list so far, and",
+  );
+});
+
+test("a list by a date that some bills lack says how many", () => {
+  expect(undatedSentence(0)).toBeNull();
+  expect(undatedSentence(1)).toBe(
+    "1 bill is still loading and left out of this list.",
+  );
+  expect(undatedSentence(18149)).toBe(
+    "18,149 bills are still loading and left out of this list.",
+  );
+});
+
+test("the filter for both chambers has a label of its own", () => {
+  expect(stageFilterLabel("passed-one-chamber")).toBe(
+    "Passed one chamber, waiting on the other",
+  );
+  expect(stageFilterLabel("passed-one-chamber", "sconres")).toBe(
+    "Agreed to by one chamber, waiting on the other",
+  );
 });

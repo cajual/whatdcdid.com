@@ -16,13 +16,10 @@ import { billsListPage } from "../../queries/bills";
 const time = now();
 const { searchParams } = Astro.url;
 const congress = congressFromParam(searchParams.get("congress"), time);
-const { stage, type, page } = parseBillsParams(searchParams);
-const list = { congress, stage, type };
+const { page, ...filters } = parseBillsParams(searchParams);
+const list = { congress, ...filters };
 
-const { bills, congressCounts, chartCounts, updated } = await billsListPage(
-  db,
-  { ...list, page },
-);
+const { updated, ...listing } = await billsListPage(db, { ...list, page });
 
 const congressName = `${ordinal(congress)} Congress`;
 ---
@@ -34,12 +31,6 @@ const congressName = `${ordinal(congress)} Congress`;
 >
   <h1>Bills and resolutions in the {congressName}</h1>
   <CongressSwitch current={congress} now={time} />
-  <BillsListing
-    list={list}
-    now={time}
-    bills={bills}
-    congressCounts={congressCounts}
-    chartCounts={chartCounts}
-  />
+  <BillsListing list={list} now={time} {...listing} />
   <Sources items={[{ label: "Congress.gov", href: "https://www.congress.gov/" }]} />
 </Base>

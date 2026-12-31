@@ -3,7 +3,8 @@
 // that could be taken for a fact.
 
 type Props = {
-  title: string;
+  /** Left out where the page has a heading of its own above the panel. */
+  title?: string;
   /** What the part will show, each a few words. */
   holds: string[];
   /** 1 when the part is the whole page. */
@@ -15,7 +16,7 @@ const Heading = level === 1 ? "h1" : "h2";
 ---
 
 <div class="card">
-  <Heading>{title}</Heading>
+  {title && <Heading>{title}</Heading>}
   <p>This part of the site is not built yet. It will show:</p>
   <ul role="list">
     {holds.map((item) => <li>{item}</li>)}

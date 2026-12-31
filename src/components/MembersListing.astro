@@ -1,10 +1,9 @@
 ---
-import { congressEnded } from "../congress/congresses";
 import { type Chamber, chambers } from "../db/schema";
 import { emptyListSentence } from "../lib/congress-param";
 import { chamberNames, places } from "../lib/format";
 import {
-  chamberFigure,
+  chamberFigures,
   type MembersList,
   memberCountSentence,
   membersLeftOutSentences,
@@ -32,25 +31,17 @@ type Props = {
 
 const { list, now, members, byChamber, loading } = Astro.props;
 const { congress, chamber, state } = list;
-const ended = congressEnded(congress, now);
-const partial = loading.notLoaded > 0 || loading.updatesWithoutTerm > 0;
-const figures = chambers.map((each) => ({
-  name: chamberNames[each],
-  ...chamberFigure(each, congress, byChamber[each], ended, partial),
-}));
+const { ended, partial, figures, leftOut, updates } = chamberFigures(
+  congress,
+  now,
+  byChamber,
+  loading,
+);
 
 // `serving` says nothing about a Congress that has ended.
 const hasLeft = (member: MemberRow) => !ended && member.serving === false;
 const leftNote = noLongerServingSentence(members.filter(hasLeft).length);
 
-// The figures count one who served in both chambers twice, but it is one member.
-const countedWaiting = new Set(
-  Object.values(byChamber)
-    .flat()
-    .filter((member) => member.updateWaiting && (ended || member.serving))
-    .map(({ bioguideId }) => bioguideId),
-);
-const figuresUpdates = memberUpdatesSentence("counted", countedWaiting.size);
 const listLeftOut = membersLeftOutSentences("list", congress, loading);
 const listUpdates = memberUpdatesSentence(
   "listed",
@@ -70,7 +61,7 @@ const listUpdates = memberUpdatesSentence(
     <div class="beside">
       <section>
         <h2>Members by party</h2>
-        {membersLeftOutSentences("figures", congress, loading).map((sentence) => (
+        {leftOut.map((sentence) => (
           <p class="note">{sentence}</p>
         ))}
         <div class="chambers">
@@ -97,7 +88,7 @@ const listUpdates = memberUpdatesSentence(
             {(chamber || state) && "The filters change the list and not these figures."}
           </p>
         )}
-        {figuresUpdates && <p class="note">{figuresUpdates}</p>}
+        {updates && <p class="note">{updates}</p>}
       </section>
 
       <section id="list">

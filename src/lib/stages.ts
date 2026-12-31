@@ -107,7 +107,7 @@ function isSimple(type: BillType): boolean {
   return type === "hres" || type === "sres";
 }
 
-function isConcurrent(type: BillType): boolean {
+export function isConcurrent(type: BillType): boolean {
   return type === "hconres" || type === "sconres";
 }
 

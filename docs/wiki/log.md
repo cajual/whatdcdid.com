@@ -331,3 +331,7 @@ Data model says what each of the five new dates means, when one is null although
 ## [2026-12-31] fix | What the review of the milestone dates found
 
 Data model says that a law has a date whenever an action carries one, how the dates and the stage can differ on failed votes, and what to do about the dates after a rollback. Architecture says which locks a batch of milestone dates holds and why it skips a bill that is being written.
+
+## [2026-12-31] update | The home page as the front page for all three branches
+
+The page about the home page is new: the last 30 days in eight cards and a chart, the trackers, a column for each branch, and the seats, with the reasons for what differs from the mockup. The bills list has a section on its dates, and Queries says where the meaning of each event is written. The methodology page, the members pages, the page on the frame, the table of footer sources in Architecture, and the conventions on the test data follow the change.

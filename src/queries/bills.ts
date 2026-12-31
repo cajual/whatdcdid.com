@@ -1,4 +1,15 @@
-import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  inArray,
+  or,
+  type SQL,
+  sql,
+} from "drizzle-orm";
+import type { PgColumn } from "drizzle-orm/pg-core";
 import { coveredCongresses } from "../congress/congresses";
 import type { Db } from "../db/client";
 import {
@@ -23,7 +34,7 @@ import {
   pageOfBills,
   withDisplayStage,
 } from "./bill-rows";
-import { isFilter, isStorable } from "./bounds";
+import { isDate, isFilter, isStorable } from "./bounds";
 import { inSnapshot } from "./snapshot";
 
 export interface BillPage extends BillRow {
@@ -171,20 +182,115 @@ async function readBill(db: Db, key: BillKey): Promise<BillPage | null> {
   };
 }
 
-/** `became-law` is every bill that became law, whether signed or passed over a veto. */
+/**
+ * `became-law` is every bill that became law, whether signed or passed over a veto, and
+ * `passed-one-chamber` is every bill that one chamber passed and that waits on the other.
+ */
 export const stageFilters = [
   ...billStages,
   "none",
   "not-loaded",
   "no-actions",
   "became-law",
-] as const satisfies (DisplayStage | "became-law")[];
+  "passed-one-chamber",
+] as const satisfies (DisplayStage | "became-law" | "passed-one-chamber")[];
 
 export type StageFilter = (typeof stageFilters)[number];
 
 /** The stages that a filter covers. */
 export function stagesOf(filter: StageFilter): DisplayStage[] {
-  return filter === "became-law" ? ["law", "veto-overridden"] : [filter];
+  if (filter === "became-law") return ["law", "veto-overridden"];
+  if (filter === "passed-one-chamber") return ["passed-house", "passed-senate"];
+  return [filter];
+}
+
+/** What can happen to a bill on a day. The home page counts each over a window of days. */
+export const billEvents = [
+  "moved",
+  "introduced",
+  "passed",
+  "law",
+  "failed",
+] as const;
+
+export type BillEvent = (typeof billEvents)[number];
+
+/** Days as YYYY-MM-DD, both included. */
+export interface DayWindow {
+  from: string;
+  to: string;
+}
+
+export type EventWindow = DayWindow & { event: BillEvent };
+
+/** The events that a bill has a date for only once its detail is loaded. */
+export const milestoneEvents: readonly BillEvent[] = [
+  "passed",
+  "law",
+  "failed",
+];
+
+/**
+ * The columns that hold the day of each event. `chamber` is the one that voted. Without it, the
+ * event belongs to the chamber where the bill started.
+ */
+export const eventDays: Record<
+  BillEvent,
+  { day: PgColumn | SQL; chamber?: Chamber }[]
+> = {
+  moved: [{ day: bills.latestActionDate }],
+  // A reserved number has a date here too, although nothing was introduced, but no action.
+  introduced: [
+    {
+      day: sql`case when ${bills.latestActionDate} is not null then ${bills.introducedDate} end`,
+    },
+  ],
+  passed: [
+    { day: bills.passedHouseOn, chamber: "house" },
+    { day: bills.passedSenateOn, chamber: "senate" },
+  ],
+  law: [{ day: bills.becameLawOn }],
+  failed: [
+    { day: bills.failedHouseOn, chamber: "house" },
+    { day: bills.failedSenateOn, chamber: "senate" },
+  ],
+};
+
+/** The bills to which the event happened in the window, each once. */
+export function happenedIn({ event, from, to }: EventWindow): SQL | undefined {
+  return or(
+    ...eventDays[event].map(({ day }) => sql`${day} between ${from} and ${to}`),
+  );
+}
+
+const isWindow = (window: EventWindow | undefined) =>
+  window === undefined ||
+  (billEvents.includes(window.event) &&
+    isDate(window.from) &&
+    isDate(window.to));
+
+/** How far the dates of a Congress's milestones can be relied on. */
+export interface MilestoneLoading {
+  /** Bills without these dates, because their detail is not loaded or the dates are not filled. */
+  missing: number;
+  /** Bills with the dates of their last full load and an update waiting. */
+  awaitingUpdate: number;
+}
+
+export async function milestoneLoading(
+  db: Db,
+  congress: number,
+): Promise<MilestoneLoading> {
+  const [row] = isStorable(congress)
+    ? await db
+        .select({
+          missing: sql<number>`(count(*) filter (where ${bills.milestonesVersion} is null))::int`,
+          awaitingUpdate: sql<number>`(count(*) filter (where ${bills.needsDetail} and ${bills.milestonesVersion} is not null))::int`,
+        })
+        .from(bills)
+        .where(eq(bills.congress, congress))
+    : [];
+  return row ?? { missing: 0, awaitingUpdate: 0 };
 }
 
 export interface StageCount {
@@ -199,25 +305,28 @@ export interface StageCount {
 
 const awaitingUpdateSql = sql<number>`(count(*) filter (where ${bills.needsDetail} and ${bills.detailVersion} is not null))::int`;
 
-/** A type or a stage that does not exist matches nothing. The page drops such a filter. */
+/** A type, stage, or window that does not exist matches nothing. The page drops such a filter. */
 export async function listBills(
   db: Db,
   {
     congress,
     stage,
     type,
+    window,
     page,
   }: {
     congress: number;
     stage?: StageFilter | undefined;
     type?: BillType | undefined;
+    window?: EventWindow | undefined;
     page: number;
   },
 ): Promise<Page<BillRow>> {
   if (
     !isStorable(congress) ||
     !isFilter(type, billTypes) ||
-    !isFilter(stage, stageFilters)
+    !isFilter(stage, stageFilters) ||
+    !isWindow(window)
   ) {
     return emptyPage(page);
   }
@@ -227,6 +336,7 @@ export async function listBills(
       eq(bills.congress, congress),
       type && eq(bills.type, type),
       stage && inArray(displayStageSql, stagesOf(stage)),
+      window && happenedIn(window),
     ),
     [newestAction, asc(bills.type), asc(bills.number)],
     page,
@@ -236,9 +346,23 @@ export async function listBills(
 /** How many bills are at each stage, by the stage's name. A stage with none is left out. */
 export async function stageCounts(
   db: Db,
-  { congress, type }: { congress: number; type?: BillType | undefined },
+  {
+    congress,
+    type,
+    window,
+  }: {
+    congress: number;
+    type?: BillType | undefined;
+    window?: EventWindow | undefined;
+  },
 ): Promise<StageCount[]> {
-  if (!isStorable(congress) || !isFilter(type, billTypes)) return [];
+  if (
+    !isStorable(congress) ||
+    !isFilter(type, billTypes) ||
+    !isWindow(window)
+  ) {
+    return [];
+  }
   return db
     .select({
       stage: displayStageSql,
@@ -246,7 +370,13 @@ export async function stageCounts(
       awaitingUpdate: awaitingUpdateSql,
     })
     .from(bills)
-    .where(and(eq(bills.congress, congress), type && eq(bills.type, type)))
+    .where(
+      and(
+        eq(bills.congress, congress),
+        type && eq(bills.type, type),
+        window && happenedIn(window),
+      ),
+    )
     .groupBy(displayStageSql)
     .orderBy(displayStageSql);
 }
@@ -259,22 +389,29 @@ export function billsListPage(
   bills: Page<BillRow>;
   /** For every type. */
   congressCounts: StageCount[];
-  /** For the type asked for, or for every type. */
+  /** For the type and the window asked for. */
   chartCounts: StageCount[];
+  /** How many bills lack the date that the window goes by. */
+  undated: number;
   updated: Date | null;
 }> {
-  const { congress, type } = list;
+  const { congress, type, window } = list;
   return inSnapshot(db, async (snapshot) => {
-    const [bills, congressCounts, typeCounts, updated] = await Promise.all([
-      listBills(snapshot, { ...list, page }),
-      stageCounts(snapshot, { congress }),
-      type && stageCounts(snapshot, { congress, type }),
-      lastUpdated(snapshot, ["bills"]),
-    ]);
+    const [bills, congressCounts, listCounts, loading, updated] =
+      await Promise.all([
+        listBills(snapshot, { ...list, page }),
+        stageCounts(snapshot, { congress }),
+        (type || window) && stageCounts(snapshot, { congress, type, window }),
+        window &&
+          milestoneEvents.includes(window.event) &&
+          milestoneLoading(snapshot, congress),
+        lastUpdated(snapshot, ["bills"]),
+      ]);
     return {
       bills,
       congressCounts,
-      chartCounts: typeCounts ?? congressCounts,
+      chartCounts: listCounts ?? congressCounts,
+      undated: loading ? loading.missing : 0,
       updated,
     };
   });

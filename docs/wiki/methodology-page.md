@@ -20,10 +20,10 @@ The labels of the stages come from `stageLabel`, and TypeScript fails if a stage
 | How the site words things | The order of every list; see [Queries for pages](queries.md#order) |
 | What the stage tracker shows | `stageSteps`; see [Words and figures on pages](page-words.md#the-stage-tracker) |
 | A member's party, office, and seat | [Queries for pages](queries.md#a-member-as-of-a-congress) |
-| What each number counts | The figures on every page. A new figure needs an entry. |
+| What each number counts | The figures on every page, including the five cards, the trackers, and the seats on [the home page](home-page.md). A new figure needs an entry. |
 | What the site does not have | Anything the site gains, such as votes |
 | How to report an error | It names only GitHub issues, because no contact address exists |
 
 ## Links to it
 
-The page is in the navigation as "How this works". A bill's "No stage determined" links to `#no-stage`, the cosponsors to `#cosponsors`, and the figures on the home page to `#counts`. A browser test fails if one of these links leads to no section.
+The page is in the navigation as "How this works". A bill's "No stage determined" links to `#no-stage`, the cosponsors to `#cosponsors`, and the cards on the home page to `#counts`. A browser test fails if one of these links leads to no section.

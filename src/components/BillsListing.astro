@@ -7,7 +7,9 @@ import {
   loadingSentence,
   nothingFoundSentence,
   stageFilterLabel,
+  undatedSentence,
   updateWaitingSentence,
+  windowSentence,
 } from "../lib/bills-list";
 import { emptyListSentence } from "../lib/congress-param";
 import { billTypeLabel, billTypeName } from "../lib/format";
@@ -26,12 +28,21 @@ type Props = {
   bills: Page<BillRow>;
   /** For every type. */
   congressCounts: StageCount[];
-  /** For the type in force, or for every type. */
+  /** For the type and the dates in force. */
   chartCounts: StageCount[];
+  /** How many bills lack the date that the list is limited by. */
+  undated?: number;
 };
 
-const { list, now, bills, congressCounts, chartCounts } = Astro.props;
-const { congress, stage, type } = list;
+const {
+  list,
+  now,
+  bills,
+  congressCounts,
+  chartCounts,
+  undated = 0,
+} = Astro.props;
+const { congress, stage, type, window } = list;
 
 const chartSubject = type ? `${billTypeName(type)}s` : "Bills and resolutions";
 // Waiting to be loaded is not a stage, and the sentence under the chart gives its count.
@@ -52,7 +63,11 @@ const stageOptions: StageFilter[] = displayStages.filter(
     option === stage ||
     congressCounts.some((counted) => counted.stage === option),
 );
-if (stage === "became-law") stageOptions.push(stage);
+if (stage === "became-law" || stage === "passed-one-chamber") {
+  stageOptions.push(stage);
+}
+
+const undatedNote = undatedSentence(undated);
 
 /** Whether the column beside the list has anything in it. Without it the list takes the full width. */
 const aside = bars.length > 0 || loading != null || chartUpdates != null;
@@ -79,6 +94,11 @@ const listPath = (changes: Partial<BillsList> & { page?: number }) =>
             />
           </section>
         )}
+        {window && bars.length > 0 && (
+          <p class="note">
+            The chart counts only the bills within the dates of this list.
+          </p>
+        )}
         {loading && (
           <p class="note">
             {loading.loaded}{" "}
@@ -92,6 +112,9 @@ const listPath = (changes: Partial<BillsList> & { page?: number }) =>
         <h2>Bills and resolutions</h2>
         <form class="card" action="/bills#list" method="get">
           <input type="hidden" name="congress" value={congress} />
+          {window && Object.entries(window).map(([name, value]) => (
+            <input type="hidden" name={name} value={value} />
+          ))}
           <label>
             Stage
             <select name="stage">
@@ -115,9 +138,16 @@ const listPath = (changes: Partial<BillsList> & { page?: number }) =>
             </select>
           </label>
           <button type="submit">Apply filters</button>
-          {(stage || type) && <a href={listPath({ stage: undefined, type: undefined })} class="button">Clear filters</a>}
+          {(stage || type) && <a href={listPath({ stage: undefined, type: undefined, window: undefined })} class="button">Clear filters</a>}
         </form>
 
+        {window && (
+          <p class="note">
+            {windowSentence(window)}{" "}
+            <a href={listPath({ window: undefined })}>Show all dates</a>
+          </p>
+        )}
+        {undatedNote && <p class="note">{undatedNote}</p>}
         {bills.total === 0 && <p>{nothingFoundSentence(list)}</p>}
         <BillRows
           bills={bills}

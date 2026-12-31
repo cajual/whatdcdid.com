@@ -35,3 +35,13 @@ export function isFilter<Value extends string>(
 ): boolean {
   return value === undefined || known.includes(value);
 }
+
+/** Whether a value is a day that Postgres can compare with a `date`, as YYYY-MM-DD. */
+export function isDate(value: string): boolean {
+  // Postgres has no year 0. A day such as 30 February would be read as one in March.
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value < "0001") return false;
+  const time = Date.parse(value);
+  return (
+    !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === value
+  );
+}
