@@ -52,6 +52,16 @@ export function leftOutSentence({ votes, counted }: VoteSum): string | null {
   return `${formatCount(leftOut)} more ${leftOut === 1 ? "vote is" : "votes are"} left out.`;
 }
 
+/** The same for the grid, which gives no number for them in the boxes. */
+export function leftOutOfBoxesSentence({
+  votes,
+  counted,
+}: VoteSum): string | null {
+  const leftOut = votes - counted;
+  if (leftOut === 0) return null;
+  return `${formatCount(leftOut)} ${leftOut === 1 ? "vote is" : "votes are"} left out of the boxes.`;
+}
+
 /**
  * The months of a Congress up to the present one, as "2025-01". The two or three days in January
  * at its end are only there if a vote was held on one.
@@ -120,7 +130,10 @@ export interface GridColumn extends Filters {
 
 export interface GridCell {
   column: GridColumn;
+  /** All of them, as in the list that the box leads to. */
   votes: number;
+  /** Those that the share is of. */
+  counted: number;
   /** Null when no vote is counted. */
   share: number | null;
 }
@@ -157,7 +170,8 @@ export function gridOf(
       month,
       cells: columns.map((column) => {
         const sum = sumOf(tallied(byMonth.get(month) ?? [], column));
-        return { column, votes: sum.votes, share: shareOfSum(sum) };
+        const { votes, counted } = sum;
+        return { column, votes, counted, share: shareOfSum(sum) };
       }),
     })),
   };

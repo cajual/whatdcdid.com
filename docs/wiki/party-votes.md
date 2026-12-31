@@ -15,7 +15,7 @@ The bars have one decimal. In whole numbers, Republicans on nominations would re
 
 ## What the page shows
 
-- **The grid** counts every vote of a kind in a month, so a box says as many as the list it links to, and shades it by the share of those that count. The shades are mixed from the ink and the card's colour, so in the dark theme a larger share is lighter. The text says "shaded" and not "darker" for that reason. No shade lies between the third and the fourth, because neither text colour could be read on it, and a browser test checks the contrast of each.
+- **The grid** counts the votes of a kind in a month that count, so that the number and the share in a box are of the same votes. The list it links to has every vote of the kind in the month and can be longer. The note above the grid says how many votes are left out, the same number as in the chamber cards together. The shades are mixed from the ink and the card's colour, so in the dark theme a larger share is lighter. The text says "shaded" and not "darker" for that reason. No shade lies between the third and the fourth, because neither text colour could be read on it, and a browser test checks the contrast of each.
 
 ## Speed
 

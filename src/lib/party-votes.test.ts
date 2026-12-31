@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { VoteTally } from "../queries/party-votes";
 import {
   gridOf,
+  leftOutOfBoxesSentence,
   leftOutSentence,
   monthLabel,
   monthsShown,
@@ -73,6 +74,15 @@ test("the votes left out are named, if there are any", () => {
     "1,002 more votes are left out.",
   );
   expect(leftOutSentence({ votes: 8, counted: 8, partyLine: 1 })).toBeNull();
+  expect(leftOutOfBoxesSentence({ votes: 9, counted: 8, partyLine: 1 })).toBe(
+    "1 vote is left out of the boxes.",
+  );
+  expect(
+    leftOutOfBoxesSentence({ votes: 1010, counted: 8, partyLine: 1 }),
+  ).toBe("1,002 votes are left out of the boxes.");
+  expect(
+    leftOutOfBoxesSentence({ votes: 8, counted: 8, partyLine: 1 }),
+  ).toBeNull();
 });
 
 describe("the months", () => {
@@ -129,10 +139,16 @@ describe("the grid", () => {
       "Ending debate",
     ]);
     expect(rows.map(({ month }) => month)).toEqual(months);
-    expect(rows[0]?.cells.map(({ votes, share }) => [votes, share])).toEqual([
-      [5, 25],
-      [0, null],
-      [3, 100],
+    expect(
+      rows[0]?.cells.map(({ votes, counted, share }) => [
+        votes,
+        counted,
+        share,
+      ]),
+    ).toEqual([
+      [5, 4, 25],
+      [0, 0, null],
+      [3, 3, 100],
     ]);
     expect(rows[1]?.cells.map(({ votes }) => votes)).toEqual([0, 0, 0]);
   });

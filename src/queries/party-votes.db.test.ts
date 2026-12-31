@@ -92,7 +92,7 @@ test("the counted votes and those left out add up to the list's total, for all f
       if (kind === "quorum" || kind === "election") expect(counted).toBe(0);
     }
   }
-  // Each cell of the grid leads to a list with as many votes as it says.
+  // The list that a box of the grid leads to has the votes that count and those left out.
   for (const { month, chamber, kind, votes } of tallies) {
     const list = await votesListPage(
       db,

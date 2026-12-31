@@ -86,6 +86,35 @@ test("a cell of the grid says its numbers, and leads to the votes it counts", as
   expect(html).toMatch(/<td[^>]*class="[^"]*shade-3/);
 });
 
+test("a box counts only the votes that its share is of, and the note says how many are left out", async () => {
+  const html = await page({}, [
+    tally({ votes: 3, counted: 2, partyLine: 1 }),
+    tally({ month: "2025-02", votes: 1, counted: 0, partyLine: 0 }),
+    tally({ kind: "quorum", votes: 2, counted: 0, partyLine: 0 }),
+  ]);
+  const text = textOf(html);
+  expect(text).toContain(
+    "Each box has the number of votes that count and the share of them that were party-line.",
+  );
+  // The same four that the card of the House leaves out.
+  expect(text).toContain("House 1 of 2 votes (50%) 4 more votes are left out.");
+  expect(text).toContain("4 votes are left out of the boxes.");
+  expect(text).toContain("January 2025 1 of 2 votes (50%)");
+  expect(text).toMatch(/Jan 2025 2 50% Feb 2025 0 Mar 2025 0/);
+  const labels = [...html.matchAll(/aria-label="([^"]*: Vote to pass[^"]*)"/g)];
+  expect(labels.map(([, label]) => label)).toEqual([
+    "2 votes, 50% party-line: Vote to pass, January 2025",
+    "0 votes that count: Vote to pass, February 2025",
+  ]);
+  // The list also has the vote left out.
+  expect(hrefs(html)).toContain(
+    "/votes?congress=119&kind=passage&from=2025-02-01&to=2025-02-28",
+  );
+  expect(textOf(await page({}, [tally({})]))).not.toContain(
+    "left out of the boxes",
+  );
+});
+
 test("each kind has one bar for each party, in the order of their names", async () => {
   const split = { chamber: "house", kind: "passage", cast: 200 };
   const text = textOf(
