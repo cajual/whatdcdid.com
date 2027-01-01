@@ -1,0 +1,33 @@
+{
+ "actions": [
+  {
+   "actionCode": "S05330",
+   "actionDate": "2026-11-09",
+   "text": "Received message of withdrawal of nomination from the President.",
+   "type": "Floor"
+  },
+  {
+   "actionCode": "S05120",
+   "actionDate": "2026-01-13",
+   "committees": [
+    {
+     "name": "Commerce, Science, and Transportation Committee",
+     "systemCode": "sscm00",
+     "url": "https://api.congress.gov/v3/committee/senate/sscm00?format=json"
+    }
+   ],
+   "text": "Received in the Senate and referred to the Committee on Commerce, Science, and Transportation.",
+   "type": "IntroReferral"
+  }
+ ],
+ "pagination": {
+  "count": 2
+ },
+ "request": {
+  "congress": "119",
+  "contentType": "application/json",
+  "format": "json",
+  "nominationUrl": "https://api.congress.gov/v3/nomination/119/730-45?format=json",
+  "number": "730-45"
+ }
+}

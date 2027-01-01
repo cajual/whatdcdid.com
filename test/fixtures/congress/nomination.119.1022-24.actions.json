@@ -1,0 +1,108 @@
+{
+ "actions": [
+  {
+   "actionCode": "S05315",
+   "actionDate": "2026-12-20",
+   "text": "Nomination disapproved by the Senate by Yea-Nay Vote. 44 - 54. Record Vote Number: 337.",
+   "type": "Floor"
+  },
+  {
+   "actionCode": "S05220",
+   "actionDate": "2026-12-20",
+   "text": "Considered by Senate.",
+   "type": "Floor"
+  },
+  {
+   "actionCode": "S05307",
+   "actionDate": "2026-12-20",
+   "text": "By unanimous consent agreement, vote 12/20/2026.",
+   "type": "Floor"
+  },
+  {
+   "actionCode": "S05235",
+   "actionDate": "2026-12-20",
+   "text": "Cloture motion withdrawn by unanimous consent in Senate.",
+   "type": "Floor"
+  },
+  {
+   "actionCode": "S05235",
+   "actionDate": "2026-12-17",
+   "text": "Cloture motion presented in Senate.",
+   "type": "Floor"
+  },
+  {
+   "actionCode": "S05205",
+   "actionDate": "2026-12-17",
+   "text": "Motion to proceed to executive session to consideration of nomination agreed to in Senate by Voice Vote.",
+   "type": "Floor"
+  },
+  {
+   "actionCode": "S05181",
+   "actionDate": "2026-11-18",
+   "text": "Placed on Senate Executive Calendar. Calendar No. 994. Subject to nominee's commitment to respond to requests to appear and testify before any duly constituted committee of the Senate.",
+   "type": "Calendars"
+  },
+  {
+   "actionCode": "S05155",
+   "actionDate": "2026-11-18",
+   "committees": [
+    {
+     "name": "Foreign Relations Committee",
+     "systemCode": "ssfr00",
+     "url": "https://api.congress.gov/v3/committee/senate/ssfr00?format=json"
+    }
+   ],
+   "text": "Reported by Senator Risch, Committee on Foreign Relations, without printed report.",
+   "type": "Committee"
+  },
+  {
+   "actionCode": "S05890",
+   "actionDate": "2026-11-18",
+   "committees": [
+    {
+     "name": "Foreign Relations Committee",
+     "systemCode": "ssfr00",
+     "url": "https://api.congress.gov/v3/committee/senate/ssfr00?format=json"
+    }
+   ],
+   "text": "Committee on Foreign Relations. Ordered to be reported favorably.",
+   "type": "Committee"
+  },
+  {
+   "actionCode": "S05750",
+   "actionDate": "2026-08-05",
+   "committees": [
+    {
+     "name": "Foreign Relations Committee",
+     "systemCode": "ssfr00",
+     "url": "https://api.congress.gov/v3/committee/senate/ssfr00?format=json"
+    }
+   ],
+   "text": "Committee on Foreign Relations. Hearings held.",
+   "type": "Committee"
+  },
+  {
+   "actionCode": "S05120",
+   "actionDate": "2026-06-01",
+   "committees": [
+    {
+     "name": "Foreign Relations Committee",
+     "systemCode": "ssfr00",
+     "url": "https://api.congress.gov/v3/committee/senate/ssfr00?format=json"
+    }
+   ],
+   "text": "Received in the Senate and referred to the Committee on Foreign Relations.",
+   "type": "IntroReferral"
+  }
+ ],
+ "pagination": {
+  "count": 11
+ },
+ "request": {
+  "congress": "119",
+  "contentType": "application/json",
+  "format": "json",
+  "nominationUrl": "https://api.congress.gov/v3/nomination/119/1022-24?format=json",
+  "number": "1022-24"
+ }
+}

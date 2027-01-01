@@ -1,0 +1,42 @@
+{
+ "nomination": {
+  "actions": {
+   "count": 4,
+   "url": "https://api.congress.gov/v3/nomination/119/1473/actions?format=json"
+  },
+  "authorityDate": "2026-12-11",
+  "citation": "PN1473",
+  "committees": {
+   "count": 1,
+   "url": "https://api.congress.gov/v3/nomination/119/1473/committees?format=json"
+  },
+  "congress": 119,
+  "isList": true,
+  "latestAction": {
+   "actionDate": "2026-12-10",
+   "text": "Confirmed by the Senate by Voice Vote."
+  },
+  "nominationType": {
+   "isCivilian": true
+  },
+  "nominees": [
+   {
+    "introText": "The following-named Career Members of the Foreign Service of the Department of State to be a Foreign Service Officer, a Consular Officer, and a Secretary in the Diplomatic Service of the United States of America:",
+    "nomineeCount": 139,
+    "ordinal": 1,
+    "organization": "Foreign Service",
+    "url": "https://api.congress.gov/v3/nomination/119/1473/1?format=json"
+   }
+  ],
+  "number": 1473,
+  "partNumber": "00",
+  "receivedDate": "2026-11-09",
+  "updateDate": "2026-12-11T12:00:44Z"
+ },
+ "request": {
+  "congress": "119",
+  "contentType": "application/json",
+  "format": "json",
+  "number": "1473"
+ }
+}

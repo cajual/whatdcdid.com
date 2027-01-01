@@ -1,0 +1,168 @@
+{
+  "nominations": [
+    {
+      "citation": "PN1505-3",
+      "congress": 119,
+      "description": "James P. Sullivan, of Texas, to be United States District Judge for the Western District of Texas, vice Alan D. Albright, resigned.",
+      "latestAction": {
+        "actionDate": "2026-12-19",
+        "text": "Confirmed by the Senate by Yea-Nay Vote. 51 - 45. Record Vote Number: 329."
+      },
+      "nominationType": {
+        "isCivilian": true
+      },
+      "number": 1505,
+      "organization": "The Judiciary",
+      "partNumber": "03",
+      "receivedDate": "2026-11-16",
+      "updateDate": "2026-12-30T16:34:28Z",
+      "url": "https://api.congress.gov/v3/nomination/119/1505-3?format=json"
+    },
+    {
+      "citation": "PN1515",
+      "congress": 119,
+      "latestAction": {
+        "actionDate": "2026-12-20",
+        "text": "Confirmed by the Senate by Voice Vote."
+      },
+      "nominationType": {
+        "isMilitary": true
+      },
+      "number": 1515,
+      "organization": "Marine Corps",
+      "partNumber": "00",
+      "receivedDate": "2026-11-18",
+      "updateDate": "2026-12-30T16:34:28Z",
+      "url": "https://api.congress.gov/v3/nomination/119/1515?format=json"
+    },
+    {
+      "citation": "PN1514",
+      "congress": 119,
+      "latestAction": {
+        "actionDate": "2026-12-20",
+        "text": "Confirmed by the Senate by Voice Vote."
+      },
+      "nominationType": {
+        "isMilitary": true
+      },
+      "number": 1514,
+      "organization": "Navy",
+      "partNumber": "00",
+      "receivedDate": "2026-11-16",
+      "updateDate": "2026-12-30T16:34:28Z",
+      "url": "https://api.congress.gov/v3/nomination/119/1514?format=json"
+    },
+    {
+      "citation": "PN1507",
+      "congress": 119,
+      "latestAction": {
+        "actionDate": "2026-12-20",
+        "text": "Confirmed by the Senate by Voice Vote."
+      },
+      "nominationType": {
+        "isMilitary": true
+      },
+      "number": 1507,
+      "organization": "Air Force",
+      "partNumber": "00",
+      "receivedDate": "2026-11-16",
+      "updateDate": "2026-12-30T16:34:28Z",
+      "url": "https://api.congress.gov/v3/nomination/119/1507?format=json"
+    },
+    {
+      "citation": "PN1518",
+      "congress": 119,
+      "latestAction": {
+        "actionDate": "2026-12-20",
+        "text": "Confirmed by the Senate by Voice Vote."
+      },
+      "nominationType": {
+        "isMilitary": true
+      },
+      "number": 1518,
+      "organization": "Air Force",
+      "partNumber": "00",
+      "receivedDate": "2026-11-30",
+      "updateDate": "2026-12-30T16:34:27Z",
+      "url": "https://api.congress.gov/v3/nomination/119/1518?format=json"
+    },
+    {
+      "citation": "PN1516-1",
+      "congress": 119,
+      "description": "Kirsten Davies, of Tennessee, to be National Cyber Director, vice Sean Cairncross.",
+      "latestAction": {
+        "actionDate": "2026-12-20",
+        "text": "Cloture motion withdrawn by unanimous consent in Senate."
+      },
+      "nominationType": {
+        "isCivilian": true
+      },
+      "number": 1516,
+      "organization": "Executive Office of the President",
+      "partNumber": "01",
+      "receivedDate": "2026-11-30",
+      "updateDate": "2026-12-30T16:34:27Z",
+      "url": "https://api.congress.gov/v3/nomination/119/1516-1?format=json"
+    },
+    {
+      "citation": "PN1519",
+      "congress": 119,
+      "latestAction": {
+        "actionDate": "2026-12-20",
+        "text": "Confirmed by the Senate by Voice Vote."
+      },
+      "nominationType": {
+        "isMilitary": true
+      },
+      "number": 1519,
+      "organization": "Marine Corps",
+      "partNumber": "00",
+      "receivedDate": "2026-11-30",
+      "updateDate": "2026-12-30T16:34:27Z",
+      "url": "https://api.congress.gov/v3/nomination/119/1519?format=json"
+    },
+    {
+      "citation": "PN1520-1",
+      "congress": 119,
+      "latestAction": {
+        "actionDate": "2026-12-20",
+        "text": "Confirmed by the Senate by Voice Vote."
+      },
+      "nominationType": {
+        "isMilitary": true
+      },
+      "number": 1520,
+      "organization": "Army",
+      "partNumber": "01",
+      "receivedDate": "2026-11-30",
+      "updateDate": "2026-12-30T16:34:26Z",
+      "url": "https://api.congress.gov/v3/nomination/119/1520-1?format=json"
+    },
+    {
+      "citation": "PN1520-2",
+      "congress": 119,
+      "latestAction": {
+        "actionDate": "2026-12-20",
+        "text": "Placed on Senate Executive Calendar. Calendar No. DESK."
+      },
+      "nominationType": {
+        "isMilitary": true
+      },
+      "number": 1520,
+      "organization": "Army",
+      "partNumber": "02",
+      "receivedDate": "2026-11-30",
+      "updateDate": "2026-12-30T16:34:26Z",
+      "url": "https://api.congress.gov/v3/nomination/119/1520-2?format=json"
+    }
+  ],
+  "pagination": {
+    "count": 18,
+    "prev": "https://api.congress.gov/v3/nomination/119?offset=0&limit=250&format=json"
+  },
+  "request": {
+    "congress": "119",
+    "contentType": "application/json",
+    "format": "json"
+  }
+}
