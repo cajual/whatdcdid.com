@@ -39,14 +39,23 @@ export function commonSplitFact({ read, rows }: Splits): Fact | null {
       };
 }
 
-/** The month with the most opinions. */
-export const busiestMonthFact = (
+/** The month with the most opinions. A term that is not over can still have more. */
+export function busiestMonthFact(
   term: number,
   opinions: OpinionRow[],
-): Fact | null =>
-  opinions.length < ENOUGH
-    ? null
-    : opinionsMonthFact({ term, opinions, counts: null });
+  isOver: boolean,
+): Fact | null {
+  if (opinions.length < ENOUGH) return null;
+  const fact = opinionsMonthFact({ term, opinions, counts: null });
+  return (
+    fact && {
+      ...fact,
+      text: isOver
+        ? fact.text
+        : fact.text.replace("opinions", "opinions so far"),
+    }
+  );
+}
 
 /** The results that an opinion of the term had, the most frequent first, with room for a name or not. */
 export function resultBand({ read, rows }: ReturnType<typeof resultCounts>) {
@@ -74,6 +83,8 @@ export function majorityNorm(opinions: Pick<OpinionRow, "positions">[]): {
   read: number;
   median: number;
   shares: MajorityShare[];
+  /** How many justices took part in too few of those opinions for a share. */
+  leftOut: number;
   /** The one furthest from the median, unless several are as far. */
   furthest: MajorityShare | null;
 } | null {
@@ -107,6 +118,12 @@ export function majorityNorm(opinions: Pick<OpinionRow, "positions">[]): {
     read: read.length,
     median,
     shares: sorted,
+    leftOut:
+      new Set(
+        read.flatMap(({ positions }) =>
+          positions.map(({ justiceCode }) => justiceCode),
+        ),
+      ).size - shares.length,
     furthest: second && distance(first) === distance(second) ? null : first,
   };
 }

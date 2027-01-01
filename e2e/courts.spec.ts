@@ -512,7 +512,7 @@ test("without a record the page says so, and has no number", async ({
         );
         await expect(
           page.locator(
-            ".figure, .stat, .sticker, .splits, .band, .port.into, #opinions",
+            ".figure, .stat, .sticker, .splits, .band, .port.into, #opinions, .sources",
           ),
         ).toHaveCount(0);
         expect(await sidewaysScroll(page)).toBe(0);

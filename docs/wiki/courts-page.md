@@ -34,9 +34,9 @@ All of them are worked out in `src/lib/courts-overview.ts` from what the page ha
 
 - **The most common split** is left out if two are tied.
 - **With no vote against, and at 6 to 3 or 5 to 4** count the same opinions as the chart of splits. "With no vote against the judgment" includes an 8 to 0. The page does not call these unanimous, because a justice who voted for the judgment may not have joined the opinion.
-- **The month with the most opinions** is the fact that the home page shows for the last complete term.
+- **The month with the most opinions** is the fact that the home page shows for the last complete term. For the term in progress it says "so far".
 - **Reversed: N of M results** is there whether or not it is the most frequent result.
-- **In the majority** gives for each justice the share of opinions in which the stored position is `majority`. Only opinions with every position read are counted, and for each justice only those they took part in. A justice who agreed with the outcome alone, or in part, is not counted as in the majority, and the page says so. The justice furthest from the median is named only if there is no tie. The page says which opinions it covers, that the others can differ, and that the record does not say why.
+- **In the majority** gives for each justice the share of opinions in which the stored position is `majority`. Only opinions with every position read are counted, and for each justice only those they took part in. A justice who agreed with the outcome alone, or in part, is not counted as in the majority, and the page says so. A justice with fewer than ten is left out, and the page then says so. That can leave an even number of justices, so the sentence on the median covers both cases. The justice furthest from the median is named only if there is no tie, and "Far from the norm" is there only with a name. The page says which opinions it covers, that the others can differ, and that the record does not say why.
 
 The page of the earlier term has a breadcrumb back to the current one, and the current term has none because the section starts there.
 
@@ -106,6 +106,8 @@ The counts come from the summary of the last run that stored the lists, in the s
 "The Court's list had no opinion" appears only if the last run read the term's list and found it empty. If the list had opinions and none could be read, the page says that. If the run did not read the term, it says only that the site has none yet. In both cases there is no figure, because "0 opinions listed by the Court" would be untrue. Arguments have the same three cases (`noneSentence` and `knownCount`).
 
 If the site has nothing at all from the term and the last run found that the Court had not posted a list of the term yet (`listsMissing`), the page says which one. Otherwise it says that the lists are not loaded yet, which happens between the first Monday of October and the first run that succeeds after it.
+
+The sources at the end of the page are only the lists that the site has read, so there are none if it has neither.
 
 A revision is shown by its day and without a link, because the Court removes those links.
 

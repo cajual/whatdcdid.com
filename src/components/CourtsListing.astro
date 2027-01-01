@@ -83,7 +83,7 @@ const lastRead = lastReadSentence(
 const splits = splitCounts(opinions);
 const { noneAgainst, narrow } = agreementCounts(splits);
 const splitFact = commonSplitFact(splits);
-const monthFact = busiestMonthFact(term, opinions);
+const monthFact = busiestMonthFact(term, opinions, term !== current);
 const norm = majorityNorm(opinions);
 const positions = positionsIn(opinions);
 const stretches = opinionStretches(opinions).filter(
@@ -207,14 +207,14 @@ const hasResults = resultCounts(opinions).read > 0;
                 <div class="metro on-right">
                   {norm && (
                     <>
-                      <p class="slab">Far from the norm</p>
+                      {norm.furthest && <p class="slab">Far from the norm</p>}
                       <h2 id="justices">In the majority</h2>
                       <div class="about">
                         <div>
                           {norm.furthest && <p class="say">{norm.furthest.fullName} was the furthest from the median: in the majority in {formatCount(norm.furthest.part)} of {formatCount(norm.furthest.whole)} opinions.</p>}
-                          <p>The median is the middle justice when all of them are put in order. The record does not say why.</p>
+                          <p>The median is the middle justice when all of them are put in order, or halfway between the two in the middle. {norm.furthest && "The record does not say why."}</p>
                         </div>
-                        <p>These are the {formatCount(norm.read)} opinions for which this site has read where every justice stood, of {formatCount(opinions.length)} listed. {norm.read < opinions.length && splitsLeaveOut} “In the majority” means that the justice joined the whole of the Court's opinion, or wrote it. One who agreed only with the outcome, or only in part, is not counted. Opinions in which a justice took no part are left out for that justice.</p>
+                        <p>These are the {formatCount(norm.read)} opinions for which this site has read where every justice stood, of {formatCount(opinions.length)} listed. {norm.read < opinions.length && splitsLeaveOut} “In the majority” means that the justice joined the whole of the Court's opinion, or wrote it. One who agreed only with the outcome, or only in part, is not counted. Opinions in which a justice took no part are left out for that justice. {norm.leftOut > 0 && `${norm.leftOut === 1 ? "A justice" : "Justices"} who took part in fewer than ${ENOUGH} of these opinions ${norm.leftOut === 1 ? "is" : "are"} not shown.`}</p>
                       </div>
                       <MajorityNorm norm={norm} />
                     </>
@@ -244,7 +244,7 @@ const hasResults = resultCounts(opinions).read > 0;
                 <p class="stat"><b>{formatCount(waiting.length)}</b>{" "}with no opinion listed under the docket number</p>
               </div>
             )}
-            {argumentGapSentences(counts, unreadOpinions).map((sentence) => <p class="note">{sentence}</p>)}{" "}
+            {hasArguments && argumentGapSentences(counts, argued.length > 0 ? unreadOpinions : 0).map((sentence) => <p class="note">{sentence}</p>)}{" "}
             {argued.length === 0 ? (
               <p class="say none">{noneSentence("argument", term, counts)}</p>
             ) : (

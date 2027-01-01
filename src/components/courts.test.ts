@@ -560,7 +560,7 @@ test("the callouts count the term, and a short one has none of them", async () =
     "Did you know 7 to 1 was the most common split, in 12 of the 12 opinions with a count of the votes.",
   );
   expect(text).toContain(
-    "Did you know 12 of the 12 opinions in October Term 2026 came in December 2026.",
+    "Did you know 12 of the 12 opinions so far in October Term 2026 came in December 2026.",
   );
   expect(text).toContain(
     "Justice Jackson was the furthest from the median: in the majority in 6 of 12 opinions.",
@@ -572,5 +572,111 @@ test("the callouts count the term, and a short one has none of them", async () =
   const short = await render({ opinions: term.slice(0, 9) });
   expect(short.text).not.toMatch(
     /Did you know|Far from the norm|Important to know/,
+  );
+});
+
+test("the median's words hold for an even number, and a justice left out is mentioned", async () => {
+  const words =
+    "The median is the middle justice when all of them are put in order, or halfway between the two in the middle.";
+  const leftOut =
+    "A justice who took part in fewer than 10 of these opinions is not shown.";
+  const all = await render({ opinions: term });
+  expect(all.text).toContain(words);
+  expect(all.text).not.toContain(leftOut);
+  const without = await render({
+    opinions: term.map((each) => ({
+      ...each,
+      positions: [
+        ...each.positions,
+        { justiceCode: "T", position: "did-not-take-part" },
+      ],
+    })),
+  });
+  expect(without.text).toContain(leftOut);
+});
+
+test("nobody is called far from the norm when two are equally far", async () => {
+  const { text } = await render({
+    opinions: term.map((each) => ({
+      ...each,
+      positions: [
+        { justiceCode: "R", position: "majority" },
+        { justiceCode: "KJ", position: "dissented" },
+      ],
+    })),
+  });
+  expect(text).toContain("Median of the justices");
+  expect(text).not.toMatch(/Far from the norm|furthest from the median:|why\./);
+});
+
+test("the line comes out of the ground as often as it goes in, whatever the site has", async () => {
+  const states = {
+    nothing: { opinions: [], arguments: [], counts: null },
+    "no opinion": { opinions: [] },
+    "no argument": { arguments: [] },
+    "no votes": {},
+    "a few": { opinions: [judged, unsigned] },
+    "a result without votes": {
+      opinions: [
+        {
+          ...judged,
+          judgment: { ...judgment, majorityCount: null, dissentCount: null },
+        },
+      ],
+    },
+    "votes without a result": {
+      opinions: [{ ...judged, judgment: { ...judgment, result: null } }],
+    },
+    "a term": { opinions: term },
+  };
+  for (const [name, changes] of Object.entries(states)) {
+    const { html } = await render(changes);
+    const into = html.match(/class="port into"/g)?.length ?? 0;
+    const out = html.match(/class="port out"/g)?.length ?? 0;
+    // One more comes out: the line starts under the title.
+    expect(out, name).toBe(into + 1);
+    expect(html.match(/class="metro-lane[^"]*back/g)?.length ?? 0, name).toBe(
+      (html.match(/class="metro-lane/g)?.length ?? 0) / 2,
+    );
+  }
+});
+
+test("a list without arguments has no sentence on what its arguments may lack", async () => {
+  const { text } = await render({
+    arguments: [],
+    counts: { ...counts, argumentsListed: 1, argumentsRejected: 1 },
+    unreadOpinions: 1,
+  });
+  expect(text).toContain("This site could not read any argument");
+  expect(text).not.toMatch(/an argument may be shown|number of arguments/);
+});
+
+test("an explainer is text and never markup, right after its label", async () => {
+  const hostile = '<img src=x onerror="alert(1)"><script>alert(2)</script>';
+  const { html } = await render({
+    opinions: [
+      {
+        ...opinion,
+        explainer: {
+          body: {
+            inOneSentence: hostile,
+            whatHappened: [hostile, hostile],
+            whatTheCourtDecided: [hostile, hostile],
+            whatItMeans: [hostile],
+            precedent: hostile,
+            overruled: [hostile],
+            termsExplained: [{ term: hostile, meaning: hostile }],
+          },
+          model: hostile,
+          generatedAt: new Date("2026-12-31T12:00:00Z"),
+        },
+      },
+    ],
+  });
+  expect(html).not.toMatch(/<img src=x|<script>alert/);
+  expect(html.match(/&lt;script&gt;/g)).toHaveLength(11);
+  // Nothing stands between the label and the first sentence.
+  expect(html).toMatch(
+    /<div class="label"[^>]*>(?:(?!<\/div>)[\s\S])*opinion is the record\.(?:(?!<\/div>)[\s\S])*<\/div>\s*<p class="lead"/,
   );
 });

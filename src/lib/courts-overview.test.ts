@@ -68,11 +68,16 @@ test("names the most common split only if there is one, and enough opinions", ()
 
 test("names the month with the most opinions only once there are enough", () => {
   const june = Array.from({ length: 9 }, () => opinionOn("2026-06-30"));
-  expect(busiestMonthFact(2025, june)).toBeNull();
-  expect(busiestMonthFact(2025, [...june, opinionOn("2026-05-01")])).toEqual({
+  expect(busiestMonthFact(2025, june, true)).toBeNull();
+  const ten = [...june, opinionOn("2026-05-01")];
+  expect(busiestMonthFact(2025, ten, true)).toEqual({
     figure: "9",
     text: "of the 10 opinions in October Term 2025 came in June 2026.",
   });
+  // A term in progress can still have more.
+  expect(busiestMonthFact(2025, ten, false)?.text).toBe(
+    "of the 10 opinions so far in October Term 2025 came in June 2026.",
+  );
 });
 
 test("the band has the results there are, and names those with a tenth or more", () => {
@@ -135,6 +140,22 @@ test("a justice's share is of the opinions they took part in, and only the major
     ["Thomas", 10, 14],
   ]);
   expect(norm?.furthest?.fullName).toBe("Chief Justice Roberts");
+});
+
+test("a justice with too few opinions is left out and counted as left out", () => {
+  const norm = majorityNorm([
+    ...stood(12, { R: "majority", T: "dissented", KJ: "did-not-take-part" }),
+  ]);
+  expect(norm?.shares.map(({ name }) => name).toSorted()).toEqual([
+    "Roberts",
+    "Thomas",
+  ]);
+  expect(norm?.leftOut).toBe(1);
+  // Two are left, so the median is halfway between them.
+  expect(norm?.median).toBe(0.5);
+  expect(
+    majorityNorm(stood(12, { R: "majority", T: "dissented" }))?.leftOut,
+  ).toBe(0);
 });
 
 test("there is no norm with few opinions or when nobody differs, and no furthest in a tie", () => {

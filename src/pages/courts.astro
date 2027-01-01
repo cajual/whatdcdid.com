@@ -24,6 +24,25 @@ const asked = Astro.url.searchParams.get("term");
 const term = parseTerm(asked, time);
 const unheld = unheldSentence(asked, time);
 const listing = await courtsPage(db, term);
+// Only the lists that the site has read, so that no source stands under a page without its data.
+const sources = [
+  ...(listing.counts || listing.opinions.length > 0
+    ? [
+        {
+          label: `Supreme Court: Opinions of the Court, ${term}`,
+          href: opinionsUrl(term),
+        },
+      ]
+    : []),
+  ...(listing.counts || listing.arguments.length > 0
+    ? [
+        {
+          label: `Supreme Court: Argument Transcripts, ${term}`,
+          href: argumentsUrl(term),
+        },
+      ]
+    : []),
+];
 const shown = await shownCongresses(db, null, time);
 ---
 
@@ -38,14 +57,7 @@ const shown = await shownCongresses(db, null, time);
   <div slot="wide" class="votes-page courts-page">
     <CourtsListing term={term} current={current} now={time} {...listing} />
     <KeepGoing stations={afterCourts(shown, term, current)} meets="money" />
-    <div class="stretch sources">
-      <Sources
-        items={[
-          { label: `Supreme Court: Opinions of the Court, ${term}`, href: opinionsUrl(term) },
-          { label: `Supreme Court: Argument Transcripts, ${term}`, href: argumentsUrl(term) },
-        ]}
-      />
-    </div>
+    {sources.length > 0 && <div class="stretch sources"><Sources items={sources} /></div>}
   </div>
 </Base>
 
