@@ -6,6 +6,7 @@ import {
   civilianHeading,
   daysText,
   nominationsPath,
+  outsideBar,
   readCounts,
   stateWords,
   thinPartsSentence,
@@ -48,13 +49,7 @@ const description = `${whole}. ${read.parts
       `${stateWords[state].many}: ${formatCount(count)}, ${shareOf(count)}`,
   )
   .join(". ")}.`;
-const lists = countOf("list");
-const waiting = countOf("waiting");
-const outside = [
-  lists > 0 &&
-    `${formatCount(lists)} ${lists === 1 ? "list" : "lists"} of people`,
-  waiting > 0 && `${formatCount(waiting)} waiting for an update`,
-].filter(Boolean);
+const outside = outsideBar(stateCounts);
 const parts = barParts(read.parts);
 // Whether the chosen outcome is in the bar, which then shows the others paler.
 const isPicked = selected !== undefined && isRead(selected);
@@ -105,6 +100,10 @@ const solid = ["confirmed", "rejected"];
           <rect class="paper" width="4" height="4" />
           <rect class="ink" width="4" height="1.2" />
         </pattern>
+      <pattern id="nomination-posts" width="4" height="4" patternUnits="userSpaceOnUse">
+        <rect class="paper" width="4" height="4" />
+        <rect class="ink" width="1.2" height="4" />
+      </pattern>
       </defs>
   </svg>
   {read.total > 0 && (
@@ -121,7 +120,7 @@ const solid = ["confirmed", "rejected"];
   )}
   {read.total > 0 && (
     <p class="key">
-      The whole bar is the {whole}.{outside.length > 0 && ` Not in it: ${outside.join(" and ")}.`}{thinParts && ` ${thinParts}`}
+      The whole bar is the {whole}.{outside && ` Not in it: ${outside}.`}{thinParts && ` ${thinParts}`}
     </p>
   )}
 

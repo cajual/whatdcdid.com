@@ -71,7 +71,7 @@ The run fails, and writes nothing, if the list has a gap, is out of order, is em
 | `split` | Stored nominations that the list no longer has because it has their parts |
 | `unlisted`, `unlistedIds` | Other stored nominations that the list no longer has, and the first ten of them |
 
-Nothing is deleted. Pages have to leave out a nomination with part 0 if the same number has parts, or the same people would count twice. The row of a nomination that vanished from the list for another reason stays too, and no query can leave it out: nothing in the table says when the list last had it. That would take a column for it. Until then, `unlistedIds` is the only place that names them.
+Nothing is deleted. Pages have to leave out a nomination with part 0 if the same number has parts, or the same people would count twice. The row of a nomination that vanished from the list for another reason stays too, and no query can leave it out: nothing in the table says when the list last had it. That would take a column for it. Until then, `unlistedIds` is the only place that names them, and it has at most ten. A nomination that leaves the list while `needs_detail` is set is never asked for again, so the flag stays set for good. [The page](nominations-page.md#what-counts) tells those that the run names apart from the ones that wait, and can only give an upper limit for the rest. A later change should add the column and have the loader mark every unlisted row.
 
 ## Outcomes
 

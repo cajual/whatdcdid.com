@@ -27,11 +27,13 @@ import Pagination from "./Pagination.astro";
 // Everything on the page of nominations under its introduction. The page only runs the query.
 
 type Props = Omit<NominationsPage, "updated"> & {
-  filters: NominationFilters;
+  /** As asked for. The query drops an organization that the record does not have. */
+  asked: NominationFilters;
   now: Date;
 };
 
-const { filters, now, ...page } = Astro.props;
+const { asked, now, ...page } = Astro.props;
+const filters = { ...asked, organization: page.organization };
 const { stateCounts, civilian, military, organizations, list } = page;
 const { organizationCounts, confirmedDays } = page;
 const { congress, state, organization } = filters;
@@ -62,6 +64,7 @@ const outcomeOptions = [
 ];
 ---
 
+{page.hasUnknownOrganization && <p>That organization is not in the record.</p>}
 {
   civilian + military === 0 ? (
     <p>{emptyListSentence(congress, now)}</p>
@@ -141,7 +144,7 @@ const outcomeOptions = [
               <h2>How long a confirmation took</h2>
               <ConfirmationChart times={times} />
               <p class="note">
-                {times.total === 1 && `The one confirmation took ${daysText(times.longest)}. `}{confirmedSentence({ timed: times.total, confirmed: countOf("confirmed"), waiting: countOf("waiting"), organization })} The days run from the one on which the Senate received a nomination to the one on which it confirmed it. Someone who was nominated again counts from the new nomination.
+                {times.total === 1 && `The one confirmation took ${daysText(times.longest)}. `}{confirmedSentence({ timed: times.total, confirmed: countOf("confirmed"), waiting: countOf("waiting"), unlisted: countOf("unlisted"), organization })} The days run from the one on which the Senate received a nomination to the one on which it confirmed it. Someone who was nominated again counts from the new nomination.
               </p>
             </section>
           )}

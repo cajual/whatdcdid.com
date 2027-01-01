@@ -78,6 +78,15 @@ beforeEach(async () => {
 
 afterAll(close);
 
+const addRun = (summary: Record<string, unknown>) =>
+  db.insert(ingestRuns).values({
+    source: "nominations",
+    status: "succeeded",
+    startedAt: new Date("2026-12-30T00:00:00Z"),
+    finishedAt: new Date("2026-12-30T00:00:00Z"),
+    summary,
+  });
+
 async function addOneOfEach() {
   await add(1, confirmed);
   await add(2, { outcome: "rejected", outcomeOn: "2026-12-20" });
@@ -88,6 +97,8 @@ async function addOneOfEach() {
   await add(7, { ...listedOnly, organization: "Peace Corps" });
   await add(8, military);
   await add(9, { ...confirmed, congress: 120 });
+  await add(10, { ...confirmed, needsDetail: true });
+  await addRun({ unlisted: 1, unlistedIds: ["119 PN10"] });
 }
 
 test("every nomination is counted once, and every number is that of its list", async () => {
@@ -97,13 +108,13 @@ test("every nomination is counted once, and every number is that of its list", a
     nominationStates.map((state) => ({ state, count: 1 })),
   );
   expect(all).toMatchObject({
-    civilian: 7,
+    civilian: 8,
     military: 1,
     withoutOrganization: 1,
     organizations: ["Peace Corps", "The Judiciary"],
-    list: { total: 7, pages: 1 },
+    list: { total: 8, pages: 1 },
   });
-  expect(citations(all)).toHaveLength(7);
+  expect(citations(all)).toHaveLength(8);
   for (const organization of [undefined, ...all.organizations]) {
     const { stateCounts, list } = await show({ organization });
     expect(stateCounts.reduce((sum, { count }) => sum + count, 0)).toBe(
@@ -243,7 +254,7 @@ test("counts the organizations as their lists do, the largest first", async () =
   await addOneOfEach();
   const all = await show();
   expect(all.organizationCounts).toEqual([
-    { organization: "The Judiciary", count: 4 },
+    { organization: "The Judiciary", count: 5 },
     { organization: "Peace Corps", count: 2 },
   ]);
   for (const filters of [{}, { state: "waiting" }] as const) {
@@ -272,8 +283,16 @@ test("a chosen outcome and organization stay, also when nothing matches them", a
     { organization: "The Judiciary", count: 1 },
     { organization: "Peace Corps", count: 0 },
   ]);
-  // One that only another Congress has, or none.
+  // One that only another Congress or the military has.
+  await add(3, { organization: "Navy", congress: 120 });
+  await add(4, { ...military, organization: "Army" });
+  expect((await show({ organization: "Army" })).organization).toBe("Army");
   const unknown = await show({ organization: "Navy" });
+  expect(unknown).toMatchObject({
+    organization: "Navy",
+    hasUnknownOrganization: false,
+    list: { total: 0 },
+  });
   expect(unknown.organizations).toEqual([
     "Navy",
     "Peace Corps",
@@ -286,9 +305,63 @@ test("a chosen outcome and organization stay, also when nothing matches them", a
   expect(unknown.stateCounts).toEqual([]);
 });
 
+test("an organization that no nomination has is no filter, and is not repeated", async () => {
+  await add(1);
+  await add(2, confirmed);
+  for (const organization of ["Buy now", "the judiciary", "The Judiciary "]) {
+    const { hasUnknownOrganization, ...page } = await show({ organization });
+    expect(hasUnknownOrganization).toBe(true);
+    expect(page).toEqual({
+      ...(await show()),
+      hasUnknownOrganization: undefined,
+    });
+  }
+  expect((await show()).hasUnknownOrganization).toBe(false);
+});
+
+test("one that left the list while it waited is not waiting", async () => {
+  await add(1, { ...confirmed, needsDetail: true });
+  await add(1, { ...listedOnly, partNumber: 2 });
+  await add(2, listedOnly);
+  // Its outcome was read, so that stays.
+  await add(3, confirmed);
+  await add(1, { ...listedOnly, congress: 120 });
+  await addRun({
+    unlisted: 15,
+    unlistedIds: ["118 PN2", "119 PN1-2", "119 PN3"],
+  });
+  const page = await show();
+  expect(page.stateCounts).toEqual([
+    { state: "confirmed", count: 1 },
+    { state: "waiting", count: 1 },
+    { state: "unlisted", count: 1 },
+  ]);
+  const unlisted = await show({ state: "unlisted" });
+  expect(citations(unlisted)).toEqual(["PN1-2"]);
+  expect(unlisted.list.items[0]).toMatchObject({ outcomeOn: null, vote: null });
+  // The run names only some of them.
+  expect(page.gaps.unnamed).toBe(12);
+  expect((await show({}, 120)).stateCounts).toEqual([
+    { state: "waiting", count: 1 },
+  ]);
+});
+
+test("shows no outcome of one that is no longer listed", async () => {
+  await add(1, {
+    ...confirmed,
+    outcomeVoteSession: 2,
+    outcomeVoteNumber: 331,
+    needsDetail: true,
+  });
+  await addRun({ unlisted: 1, unlistedIds: ["119 PN1"] });
+  const page = await show();
+  expect(page.stateCounts).toEqual([{ state: "unlisted", count: 1 }]);
+  expect(page.confirmedDays).toEqual([]);
+  expect(page.list.items[0]).toMatchObject({ outcomeOn: null, vote: null });
+});
+
 test("an unknown filter or Congress gives an empty list and not everything", async () => {
   await add(1);
-  expect((await show({ organization: "None" })).list.total).toBe(0);
   // @ts-expect-error a value the type rules out
   expect((await show({ state: "vacant" })).list.total).toBe(0);
   for (const congress of [120, 1.5, -1]) {
@@ -308,6 +381,7 @@ test("takes the time and the gaps from the last run that succeeded", async () =>
       malformedOrganizations: 0,
       unlisted: 0,
       unlistedIds: [],
+      unnamed: 0,
       lagging: 0,
       unknownAfterOutcome: 0,
       outcomeOnlyInText: 0,
@@ -346,6 +420,7 @@ test("takes the time and the gaps from the last run that succeeded", async () =>
       // Of this Congress, as far as the run names them all.
       unlisted: 2,
       unlistedIds: ["PN2", "PN3-1"],
+      unnamed: 0,
       lagging: 4,
       unknownAfterOutcome: 5,
       outcomeOnlyInText: 6,
@@ -357,5 +432,6 @@ test("takes the time and the gaps from the last run that succeeded", async () =>
   expect((await show()).gaps).toMatchObject({
     unlisted: 30,
     unlistedIds: ["PN2"],
+    unnamed: 28,
   });
 });

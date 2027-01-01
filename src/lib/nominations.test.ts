@@ -90,6 +90,7 @@ const gaps: NominationGaps = {
   malformedOrganizations: 6,
   unlisted: 3,
   unlistedIds: ["PN7", "PN8", "PN9"],
+  unnamed: 0,
   lagging: 12,
   unknownAfterOutcome: 11,
   outcomeOnlyInText: 13,
@@ -99,6 +100,7 @@ const noGaps: NominationGaps = {
   malformedOrganizations: 0,
   unlisted: 0,
   unlistedIds: [],
+  unnamed: 0,
   lagging: 0,
   unknownAfterOutcome: 0,
   outcomeOnlyInText: 0,
@@ -157,6 +159,19 @@ test("a number of the whole run is never more than the page has", () => {
   );
 });
 
+test("says that some of those that wait may never be updated, when the run does not name all", () => {
+  const notes = (unnamed: number) =>
+    nominationNotes({ ...counted, gaps: { ...gaps, unlisted: 30, unnamed } });
+  expect(notes(14)[1]).toBe(
+    "Up to 14 of these are no longer listed and will not be updated.",
+  );
+  expect(notes(50)[1]).toContain("Up to 20 of these");
+  expect(notes(1)[1]).toBe(
+    "Up to 1 of these is no longer listed and will not be updated.",
+  );
+  expect(notes(0).join()).not.toContain("will not be updated");
+});
+
 test("leaves out a number of the run when the page has none it can be about", () => {
   const page = {
     ...counted,
@@ -204,12 +219,13 @@ test("counts as read only what has a current outcome or none", () => {
     readCounts([
       { state: "rejected", count: 0 },
       { state: "list", count: 4 },
+      { state: "unlisted", count: 2 },
     ]),
   ).toEqual({ total: 0, parts: [] });
 });
 
 test("says whose confirmations are counted, and who is left out", () => {
-  const all = { timed: 734, confirmed: 734, waiting: 0 };
+  const all = { timed: 734, confirmed: 734, waiting: 0, unlisted: 0 };
   expect(confirmedSentence(all)).toBe(
     "Counts the 734 civilian nominations that this site has recorded as confirmed; lists of people are not in it.",
   );
@@ -218,10 +234,18 @@ test("says whose confirmations are counted, and who is left out", () => {
   ).toBe(
     "Counts the 734 civilian nominations under Peace Corps that this site has recorded as confirmed; lists of people are not in it, nor are 2 waiting for an update.",
   );
-  expect(confirmedSentence({ timed: 1, confirmed: 1, waiting: 1 })).toBe(
+  expect(confirmedSentence({ ...all, waiting: 2, unlisted: 1 })).toContain(
+    "nor are 2 waiting for an update and 1 no longer listed.",
+  );
+  expect(confirmedSentence({ ...all, unlisted: 1 })).toContain(
+    "nor is 1 no longer listed.",
+  );
+  expect(
+    confirmedSentence({ ...all, timed: 1, confirmed: 1, waiting: 1 }),
+  ).toBe(
     "Counts the 1 civilian nomination that this site has recorded as confirmed; lists of people are not in it, nor is 1 waiting for an update.",
   );
-  expect(confirmedSentence({ timed: 8, confirmed: 10, waiting: 0 })).toBe(
+  expect(confirmedSentence({ ...all, timed: 8, confirmed: 10 })).toBe(
     "Counts 8 of the 10 civilian nominations that this site has recorded as confirmed; lists of people are not in it. The dates of the other 2 are in the wrong order in the record.",
   );
 });

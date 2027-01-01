@@ -104,6 +104,13 @@ const seeds: Seed[] = [
       text: "Confirmed by the Senate by Voice Vote.",
     },
   },
+  {
+    // It left Congress.gov's list before its details were loaded, as the summary below says.
+    number: 90010,
+    receivedOn: "2026-06-08",
+    description: officer(90010),
+    isWaiting: true,
+  },
   { number: 90007, organization: "Air Force", isMilitary: true },
   { number: 90008, organization: "Navy", isMilitary: true },
   ...Array.from({ length: 90 }, (_, index) => ({
@@ -114,7 +121,7 @@ const seeds: Seed[] = [
 
 /** What the last run said: one entry it could not read, and a detail that was behind the list. */
 export const nominationsSummary = {
-  listed: seeds.length + 1,
+  listed: seeds.length,
   military: 2,
   fetched: 1,
   failed: 0,
@@ -132,8 +139,8 @@ export const nominationsSummary = {
   unknownAfterOutcome: 0,
   outcomeOnlyInText: 0,
   split: 0,
-  unlisted: 0,
-  unlistedIds: [],
+  unlisted: 1,
+  unlistedIds: ["119 PN90010"],
   requests: 4,
   stoppedBy: null,
 };

@@ -1,6 +1,6 @@
 # The nominations page
 
-`/nominations` shows the [nominations](integration-nominations.md) of one Congress and what became of them. `nominationsPage` in `src/queries/nominations.ts` reads everything in one snapshot with five queries, and `src/lib/nominations.ts` has the words and the addresses.
+`/nominations` shows the [nominations](integration-nominations.md) of one Congress and what became of them. `nominationsPage` in `src/queries/nominations.ts` reads everything in one snapshot with five queries, and a sixth when the address names an organization that the Congress does not have, and `src/lib/nominations.ts` has the words and the addresses.
 
 ## What counts
 
@@ -13,9 +13,14 @@ Every civilian nomination is in exactly one state, so the numbers of the outcome
 | Confirmed, rejected, withdrawn, returned | The stored outcome, if it is current | 734, 2, 76, 91 |
 | No final action recorded | The outcome is current, and there is none | 85 |
 | Lists of people | The detail says that it is a list, and nothing waits. Its actions are not loaded | 19 |
-| Waiting for an update | `needs_detail` is set, whether a detail is stored or not | 0 |
+| Waiting for an update | `needs_detail` is set, whether a detail is stored or not, and the last run does not name it as unlisted | 0 |
+| No longer listed | `needs_detail` is set, and the last successful run names it in `unlistedIds` | 0 |
 
 “Current” is `outcomeIsCurrent` in `src/db/nominations.ts`. While an update waits, the page shows neither the stored outcome nor its date or vote, because any of them can be old. The latest action in the words of Congress.gov stays, because it comes from the list. After a bulk update of the list, many nominations can wait for a run or two.
+
+A run asks only for what the list has, so a nomination that leaves the list while it waits would wait for good. The page therefore shows those that the run names as a state of their own, without an outcome. The run names at most ten, over every Congress. If there are more, the note on waiting nominations says that up to that many of them will not be updated. One that left the list after its outcome was read keeps its outcome.
+
+An organization in the address counts only if a stored nomination of any Congress, military ones included, has exactly that name. Otherwise the page shows everything, says that the organization is not in the record, and does not repeat the text.
 
 A state with no nomination has no card, unless it is the one that is chosen. The query returns the chosen outcome and the chosen organization with a count of 0, so that the cards, the track, the list of organizations, and the form still show what is in force when nothing matches. With an organization chosen, the numbers are those of the organization.
 
@@ -30,8 +35,8 @@ A nomination with part 0 is left out if the same number has parts, as [the sourc
 Everything above the list comes from the same counts as the list, so no drawing can say something else.
 
 - **Three figures** (`KeyFigures`): all civilian nominations, the confirmed ones, and the number of days within which half of those were confirmed, if there are at least five. The first two lead to the lists they count. The days have no list, so they have no link. There are no arrows between the three, because the days are not a step after the confirmations.
-- **The shares** are of the nominations whose outcome the site has read, 988 on 2026-12-31, and not of all 1,007. Lists and waiting nominations have no outcome here, so a share of all would count them as not confirmed, although most of the lists were. `readCounts` has the rule.
-- **The bar** is of the same 988, and the line under it says so and how many lists and waiting nominations are not in it. Each other state has a part as wide as its share. A part below 1.2% is drawn at 1.2%, or the two rejected ones would not be seen on a phone. The others then share the rest. A sentence under the bar names each part that is wider than its share (`thinPartsSentence`), and there is none when no part is. Pointing at the card of an outcome picks out its part. The parts are in the ink, its greys, and patterns (`NominationMark.astro`), and not in the accent or in green and red, because [no colour may judge an outcome](design-system.md#a-colour-for-each-section).
+- **The shares** are of the nominations whose outcome the site has read, 988 on 2026-12-31, and not of all 1,007. Lists, waiting nominations, and those no longer listed have no outcome here, so a share of all would count them as not confirmed, although most of the lists were. `readCounts` has the rule.
+- **The bar** is of the same 988, and the line under it says so and how many of those three are not in it. Each other state has a part as wide as its share. A part below 1.2% is drawn at 1.2%, or the two rejected ones would not be seen on a phone. The others then share the rest. A sentence under the bar names each part that is wider than its share (`thinPartsSentence`), and there is none when no part is. Pointing at the card of an outcome picks out its part. The parts are in the ink, its greys, and patterns (`NominationMark.astro`), and not in the accent or in green and red, because [no colour may judge an outcome](design-system.md#a-colour-for-each-section).
 - **How long a confirmation took** counts the days from `received_on` to `outcome_on` of the confirmed nominations whose outcome is current, in groups of 30. It follows the organization, and not the outcome. The middle is the fewest days within which at least half were confirmed: 127 on 2026-12-31, when the longest took 350. With fewer than five there is no middle, because it would say little. A nomination confirmed before its receipt would be left out, and the page would say so; there was none. Nominations that are not confirmed are not in it, so it does not say how long a nomination takes.
 - **The organizations** are the eight with the most nominations, each with the number of its list. They follow the outcome that is chosen. One that is chosen and not among the eight is added. The form below has all of them. They are numbers of nominations and not of posts.
 

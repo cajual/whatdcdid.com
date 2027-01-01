@@ -32,6 +32,6 @@ const sources = ["Congress.gov"];
     The nominations that the president sent to the Senate, and what became of those whose outcome this site has read. It has not read the outcome of lists of people or of military nominations. The record does not say who holds a post now.
   </p>
   <CongressSwitch current={congress} now={time} />
-  <NominationsListing filters={filters} now={time} {...listing} />
+  <NominationsListing asked={filters} now={time} {...listing} />
   <Sources items={voteSources(sources)} />
 </Base>

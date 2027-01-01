@@ -57,6 +57,12 @@ export const stateWords: Record<
     sentence:
       "This site has not loaded the current details of these, so it does not say what became of them.",
   },
+  unlisted: {
+    one: "No longer listed",
+    many: "No longer listed",
+    sentence:
+      "No longer in Congress.gov's list. This site shows what it last loaded.",
+  },
 };
 
 const nominationParams = z.object({
@@ -151,24 +157,51 @@ export function confirmationTimes(
   return { total, median, longest, groups };
 }
 
+/** "2 waiting for an update", "1 no longer listed", without those that are none. */
+function behindWords(waiting: number, unlisted: number): string[] {
+  return [
+    ...(waiting > 0 ? [`${formatCount(waiting)} waiting for an update`] : []),
+    ...(unlisted > 0 ? [`${formatCount(unlisted)} no longer listed`] : []),
+  ];
+}
+
+/** What the bar leaves out, as in "1 list of people and 2 waiting for an update", or null. */
+export function outsideBar(
+  stateCounts: NominationsPage["stateCounts"],
+): string | null {
+  const countOf = (state: NominationState) =>
+    stateCounts.find((counted) => counted.state === state)?.count ?? 0;
+  const lists = countOf("list");
+  const names = [
+    ...(lists > 0
+      ? [`${formatCount(lists)} ${lists === 1 ? "list" : "lists"} of people`]
+      : []),
+    ...behindWords(countOf("waiting"), countOf("unlisted")),
+  ];
+  return names.length > 0 ? new Intl.ListFormat("en-US").format(names) : null;
+}
+
 /** Whose days are counted, and who is left out. All are of one organization if it is given. */
 export function confirmedSentence({
   timed,
   confirmed,
   waiting,
+  unlisted,
   organization,
 }: {
   /** The confirmed ones whose dates are in order. */
   timed: number;
   confirmed: number;
   waiting: number;
+  unlisted: number;
   organization?: string | undefined;
 }): string {
   const wrong = confirmed - timed;
   const who = `${wrong > 0 ? `${formatCount(timed)} of ` : ""}the ${civilianHeading(confirmed)}${organization ? ` under ${organization}` : ""}`;
+  const others = behindWords(waiting, unlisted);
   const alsoOut =
-    waiting > 0
-      ? `, nor ${waiting === 1 ? "is" : "are"} ${formatCount(waiting)} waiting for an update`
+    others.length > 0
+      ? `, nor ${waiting + unlisted === 1 ? "is" : "are"} ${others.join(" and ")}`
       : "";
   const undated =
     wrong > 0
@@ -182,7 +215,7 @@ export function saysVice(rows: { description: string | null }[]): boolean {
   return rows.some(({ description }) => /, vice [A-Z]/.test(description ?? ""));
 }
 
-const unread: NominationState[] = ["list", "waiting"];
+const unread: NominationState[] = ["list", "waiting", "unlisted"];
 
 /** The states that say what became of a nomination, which the shares and the bar are of. */
 export function readCounts(stateCounts: NominationsPage["stateCounts"]) {
@@ -290,6 +323,11 @@ export function nominationNotes({
       waiting,
       (n, isOne) =>
         `${n} ${isOne ? "nomination waits" : "nominations wait"} for an update, so the number of any outcome, or of lists, may be up to ${n} too low.`,
+    ],
+    [
+      Math.min(gaps.unnamed, waiting),
+      (n, isOne) =>
+        `Up to ${n} of these ${isOne ? "is" : "are"} no longer listed and will not be updated.`,
     ],
     [
       Math.min(gaps.lagging, waiting),

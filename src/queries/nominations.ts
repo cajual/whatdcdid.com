@@ -32,7 +32,8 @@ import { inSnapshot } from "./snapshot";
 
 /**
  * What a page says became of a civilian nomination. Each is in exactly one state. `list` names a
- * list of people, whose actions are not loaded, and `waiting` has no current detail.
+ * list of people, whose actions are not loaded, `waiting` has no current detail, and `unlisted` never
+ * gets one, because it left the list before it was loaded.
  */
 export const nominationStates = [
   "confirmed",
@@ -42,11 +43,13 @@ export const nominationStates = [
   "no-final-action",
   "list",
   "waiting",
+  "unlisted",
 ] as const satisfies (
   | NominationOutcome
   | "no-final-action"
   | "list"
   | "waiting"
+  | "unlisted"
 )[];
 
 export type NominationState = (typeof nominationStates)[number];
@@ -86,12 +89,17 @@ export interface NominationGaps {
   unlisted: number;
   /** Those of this Congress that the run names. */
   unlistedIds: string[];
+  /** How many more are no longer listed, of any Congress. The run names only the first ones. */
+  unnamed: number;
   lagging: number;
   unknownAfterOutcome: number;
   outcomeOnlyInText: number;
 }
 
 export interface NominationsPage {
+  /** The one in force. One that no stored nomination has is dropped. */
+  organization: string | undefined;
+  hasUnknownOrganization: boolean;
   /** Civilian nominations in each state that has any, and in the one that is chosen. */
   stateCounts: { state: NominationState; count: number }[];
   /** All of the Congress, whatever the filters. */
@@ -112,9 +120,11 @@ export interface NominationsPage {
   gaps: NominationGaps;
 }
 
-const state = sql<NominationState>`case
+/** `unlistedIds` are those of the Congress that the query is limited to. */
+const stateSql = (unlistedIds: string[]) => sql<NominationState>`case
   when ${outcomeIsCurrent} then coalesce(${nominations.outcome}, 'no-final-action')
   when ${nominations.isList} and not ${nominations.needsDetail} then 'list'
+  when ${inArray(nominations.citation, unlistedIds)} then 'unlisted'
   else 'waiting' end`;
 
 /** A nomination that the Senate split stays stored, and its parts stand for it. */
@@ -172,6 +182,7 @@ async function freshness(
           ? unlistedIds.length
           : field("unlisted"),
       unlistedIds,
+      unnamed: Math.max(0, field("unlisted") - ids.length),
       lagging: field("lagging"),
       unknownAfterOutcome: field("unknownAfterOutcome"),
       outcomeOnlyInText: field("outcomeOnlyInText"),
@@ -179,17 +190,22 @@ async function freshness(
   };
 }
 
+const isBehind = (state: NominationState) =>
+  state === "waiting" || state === "unlisted";
+
 /** What the page of nominations shows, in one snapshot. */
 export function nominationsPage(
   db: Db,
   filters: NominationFilters & { page: number },
 ): Promise<NominationsPage> {
-  const { congress, state: only, organization } = filters;
+  const { congress, state: only } = filters;
   return inSnapshot(db, async (snapshot) => {
     const page = clampPage(filters.page);
     const inCongress = isStorable(congress)
       ? current(snapshot, congress)
       : sql`false`;
+    const { updated, gaps } = await freshness(snapshot, congress);
+    const state = stateSql(gaps.unlistedIds);
     const hasUnknownAction = sql`exists (${snapshot
       .select({ one: sql`1` })
       .from(nominationActions)
@@ -203,17 +219,30 @@ export function nominationsPage(
       .select({
         isMilitary: nominations.isMilitary,
         organization: nominations.organization,
-        state,
+        state: state.as("state"),
         count: count(),
         unknownActions: sql<number>`(count(*) filter (where ${state} = 'no-final-action' and ${hasUnknownAction}))::int`,
       })
       .from(nominations)
       .where(inCongress)
-      .groupBy(nominations.isMilitary, nominations.organization, state);
+      .groupBy(nominations.isMilitary, nominations.organization, sql`"state"`);
     const sum = (
       some: typeof groups,
       field: "count" | "unknownActions" = "count",
     ) => some.reduce((total, group) => total + group[field], 0);
+
+    const asked = filters.organization;
+    const isKnown =
+      asked === undefined ||
+      groups.some((group) => group.organization === asked) ||
+      (
+        await snapshot
+          .select({ one: sql`1` })
+          .from(nominations)
+          .where(eq(nominations.organization, asked))
+          .limit(1)
+      ).length > 0;
+    const organization = isKnown ? asked : undefined;
 
     const civilian = groups.filter(({ isMilitary }) => !isMilitary);
     const ofOrganization = civilian.filter(
@@ -332,6 +361,8 @@ export function nominationsPage(
     const postsOf = Map.groupBy(posts, ({ nominationId }) => nominationId);
 
     return {
+      organization,
+      hasUnknownOrganization: !isKnown,
       stateCounts,
       civilian: sum(civilian),
       military: sum(groups.filter(({ isMilitary }) => isMilitary)),
@@ -346,10 +377,10 @@ export function nominationsPage(
         items: rows.map(
           ({ id, session, number, voteId, outcomeOn, ...row }) => ({
             ...row,
-            // While an update waits, the outcome that is stored can be an old one.
-            outcomeOn: row.state === "waiting" ? null : outcomeOn,
+            // Without the current detail, the outcome that is stored can be an old one.
+            outcomeOn: isBehind(row.state) ? null : outcomeOn,
             vote:
-              row.state === "waiting" || session === null || number === null
+              isBehind(row.state) || session === null || number === null
                 ? null
                 : { session, number, isStored: voteId !== null },
             posts: (postsOf.get(id) ?? []).map(
@@ -365,7 +396,8 @@ export function nominationsPage(
         page,
         pages: Math.ceil(total / PAGE_SIZE),
       },
-      ...(await freshness(snapshot, congress)),
+      updated,
+      gaps,
     };
   });
 }

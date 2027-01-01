@@ -12,13 +12,13 @@ test("the outcomes add up to all civilian nominations, and each leads to its lis
 }) => {
   await page.goto("/nominations");
   await expect(page).toHaveTitle("Nominations, 119th Congress | What DC Did");
-  await expect(figures(page).locator("dd").first()).toHaveText("97");
+  await expect(figures(page).locator("dd").first()).toHaveText("98");
   const parts = (
     await outcomes(page).locator(".count b").allTextContents()
   ).map(Number);
-  expect(parts).toEqual([1, 1, 1, 1, 90, 1, 2]);
-  expect(parts.reduce((sum, count) => sum + count, 0)).toBe(97);
-  await expect(list(page)).toContainText("97 civilian nominations");
+  expect(parts).toEqual([1, 1, 1, 1, 90, 1, 2, 1]);
+  expect(parts.reduce((sum, count) => sum + count, 0)).toBe(98);
+  await expect(list(page)).toContainText("98 civilian nominations");
   for (const [index, count] of parts.entries()) {
     await outcomes(page).getByRole("link").nth(index).click();
     await expect(list(page)).toContainText(
@@ -94,13 +94,17 @@ test("leads with the figures and a bar of the outcomes that this site has read",
   );
   const main = page.getByRole("main");
   await expect(main).toContainText(
-    "The whole bar is the 94 civilian nominations whose outcome this site has read. Not in it: 1 list of people and 2 waiting for an update.",
+    "The whole bar is the 94 civilian nominations whose outcome this site has read. Not in it: 1 list of people, 2 waiting for an update, and 1 no longer listed.",
   );
   await expect(main).toContainText(
     "In the bar, “Confirmed” (1.1%), “Rejected” (1.1%), “Withdrawn” (1.1%), and “Returned” (1.1%) are drawn wider than their shares",
   );
   // No share for those whose outcome this site does not state.
-  for (const name of ["Lists of people", "Waiting for an update"]) {
+  for (const name of [
+    "Lists of people",
+    "Waiting for an update",
+    "No longer listed",
+  ]) {
     await expect(
       outcomes(page).getByRole("listitem").filter({ hasText: name }),
     ).not.toContainText("%");
@@ -119,7 +123,7 @@ test("says whose days the chart counts, without a middle for so few", async ({
   });
   await expect(days).toContainText("The one confirmation took 192 days.");
   await expect(days).toContainText(
-    "Counts the 1 civilian nomination that this site has recorded as confirmed; lists of people are not in it, nor are 2 waiting for an update.",
+    "Counts the 1 civilian nomination that this site has recorded as confirmed; lists of people are not in it, nor are 2 waiting for an update and 1 no longer listed.",
   );
   await expect(page.getByRole("main")).not.toContainText(/\bhalf\b/i);
 });
@@ -141,7 +145,7 @@ test("says what the last run could not read, and no more than the page has", asy
 });
 
 test("keeps what was chosen when nothing matches it", async ({ page }) => {
-  await page.goto("/nominations?outcome=rejected&organization=Nobody");
+  await page.goto("/nominations?outcome=rejected&organization=Air+Force");
   await expect(list(page)).toContainText(
     "This site has no civilian nominations that match these filters.",
   );
@@ -157,11 +161,40 @@ test("keeps what was chosen when nothing matches it", async ({ page }) => {
     page
       .getByRole("navigation", { name: "Organization" })
       .locator("[aria-current]"),
-  ).toHaveText(/Nobody\s*0/);
+  ).toHaveText(/Air Force\s*0/);
   await expect(
     page.getByRole("combobox", { name: /^Organization/ }),
-  ).toHaveValue("Nobody");
+  ).toHaveValue("Air Force");
   await expect(page.getByRole("main")).not.toContainText(/null|undefined|NaN/);
+});
+
+test("text that is no organization of the record is not shown as one", async ({
+  page,
+}) => {
+  await page.goto("/nominations?organization=Nobody+At+All");
+  const main = page.getByRole("main");
+  await expect(main).toContainText("That organization is not in the record.");
+  await expect(main).not.toContainText("Nobody At All");
+  expect(await page.content()).not.toContain("Nobody");
+  await expect(list(page)).toContainText("98 civilian nominations");
+  await expect(
+    page.getByRole("combobox", { name: /^Organization/ }),
+  ).toHaveValue("");
+  await page.goto("/nominations");
+  await expect(main).not.toContainText("That organization");
+});
+
+test("one that left the list while it waited says so, without an outcome", async ({
+  page,
+}) => {
+  await page.goto("/nominations?outcome=unlisted");
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page)).toContainText("PN90010");
+  await expect(rows(page)).toContainText("No longer listed");
+  await expect(rows(page)).not.toContainText("Waiting");
+  await expect(outcomes(page)).toContainText(
+    "No longer in Congress.gov's list. This site shows what it last loaded.",
+  );
 });
 
 for (const [from, name] of [
@@ -271,12 +304,12 @@ test("pages through the list, and says when there is no such page", async ({
   await page.goto("/nominations");
   await expect(rows(page)).toHaveCount(50);
   await page.getByRole("link", { name: "Next page" }).click();
-  await expect(rows(page)).toHaveCount(47);
+  await expect(rows(page)).toHaveCount(48);
   await page.goto("/nominations?page=9");
   await expect(list(page)).toContainText(
     "This list has no page 9. Its last page is page 2.",
   );
-  await page.goto("/nominations?organization=Nobody");
+  await page.goto("/nominations?organization=Air+Force");
   await expect(list(page)).toContainText(
     "This site has no civilian nominations that match these filters.",
   );
