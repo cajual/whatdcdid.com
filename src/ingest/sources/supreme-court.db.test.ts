@@ -195,7 +195,7 @@ test("a run stores both terms with four requests and asks for 20 docket pages, e
     judgmentsFailed: 0,
     judgmentsPending: 56,
     judgmentsWaiting: 0,
-    docketFailedRuns: 1,
+    docketFailedRuns: 0,
     judgmentsStoppedBy: "budget",
     judgmentsUnresolved: expect.any(Array),
     judgmentsOnApplications: 0,
@@ -1219,10 +1219,14 @@ test("the docket pages stop at the deadline", async () => {
   });
 });
 
-/** Loads every entry but those of `names`, whose pages answer with `status`. */
-async function loadAllBut(names: string[], status: number) {
-  const answer = (name: string) =>
-    names.includes(name) ? new Response("", { status }) : docketPage(name);
+/** Loads every entry but those of `names`, whose pages answer with `status` or `page`. */
+async function loadAllBut(names: string[], page: number | string) {
+  const answer = (name: string) => {
+    if (!names.includes(name)) return docketPage(name);
+    return typeof page === "number"
+      ? new Response("", { status: page })
+      : new Response(page);
+  };
   for (let times = 0; times < 4; times += 1) await runWith(answer);
   return answer;
 }
@@ -1319,7 +1323,7 @@ test.each([401, 403, 429])(
   },
 );
 
-test("three runs in a row whose docket pages all fail end in a failed run with its writes, until one gives an entry", async () => {
+test("three runs in a row whose docket pages are all refused end in a failed run with its writes, until one gives an entry", async () => {
   const refuse = () => new Response("", { status: 403 });
   const at = (runs: number) => minutesAfter(now, 30 * runs);
   for (const runs of [0, 1]) {
@@ -1333,7 +1337,7 @@ test("three runs in a row whose docket pages all fail end in a failed run with i
   const third = await runWith(refuse, at(2), newLink);
   expect(third.status).toBe("failed");
   expect(third.error).toBe(
-    "supreme-court: no docket page gave an entry in 3 runs that asked for at least 3",
+    "supreme-court: the site refused or failed every docket page, or none could be read, in 3 runs that asked for at least 3",
   );
   expect(third.summary).toMatchObject({
     opinionsStored: 1,
@@ -1347,9 +1351,64 @@ test("three runs in a row whose docket pages all fail end in a failed run with i
   expect(mended.summary).toMatchObject({ docketFailedRuns: 0 });
 });
 
+/** The three newest opinions. */
+const newest = ["25-459", "26a560", "26a476"];
+const otherPage = "<html>another page</html>";
+const withoutEntry = (name: string) => {
+  const entry = entryOf(name);
+  return entry
+    ? docketPage(name, { ...entry, entry: "Application referred." })
+    : docketPage(name);
+};
+
+test.each([
+  ["403", () => new Response("", { status: 403 }), true],
+  ["429", () => new Response("", { status: 429 }), true],
+  ["503", () => new Response("", { status: 503 }), true],
+  ["a page that is no docket page", () => new Response(otherPage), true],
+  ["404", () => new Response("", { status: 404 }), false],
+  ["a docket page without the entry", withoutEntry, false],
+])(
+  "three pages that always answer with %s, and nothing else due",
+  async (_, answer, fails) => {
+    await loadAllBut(newest, 503);
+    const results = [];
+    for (const hours of [0.5, 1, 4, 28, 196, 364]) {
+      const { status, events } = await runWith(answer, hoursAfter(now, hours));
+      results.push([askedFor(events).length, status]);
+    }
+    const later = [3, fails ? "failed" : "succeeded"];
+    expect(results).toEqual([
+      [3, "succeeded"],
+      [3, "succeeded"],
+      later,
+      later,
+      later,
+      later,
+    ]);
+  },
+);
+
+test("one page that says the site works keeps the run from counting, and ends the count", async () => {
+  await loadAllBut(newest, 503);
+  const refuse = () => new Response("", { status: 503 });
+  const mixed = (name: string) =>
+    name === "25-459" ? new Response("", { status: 404 }) : refuse();
+  const counts = [];
+  for (const [minutes, answer] of [
+    [30, refuse],
+    [60, refuse],
+    [90, mixed],
+    [120, refuse],
+  ] as const) {
+    const { summary } = await runWith(answer, minutesAfter(now, minutes));
+    counts.push(summary?.docketFailedRuns);
+  }
+  expect(counts).toEqual([1, 2, 0, 1]);
+});
+
 test("a run stays failed while the pages wait, and they are asked for again within a day", async () => {
-  const names = ["25-459", "26a560", "26a476"];
-  const answer = await loadAllBut(names, 404);
+  const answer = await loadAllBut(newest, otherPage);
   // The four runs gave entries of other opinions, so the count starts after them.
   for (const [hours, status, asked] of [
     [3, "succeeded", 3],

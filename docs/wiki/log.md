@@ -564,4 +564,4 @@ Conventions says that `scripts/worktree.sh` now refuses a slot another worktree 
 
 ## [2027-01-01] fix | Docket pages that never give an entry
 
-Supreme Court says how long an opinion waits after each failed request for its docket page, when a run stops asking, and when pages that give nothing fail the run. Architecture names that failure too.
+Supreme Court says how long an opinion waits after each failed request for its docket page, when a run stops asking, and which answers, in three runs, fail the run. Architecture names that failure too.

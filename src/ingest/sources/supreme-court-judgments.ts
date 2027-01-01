@@ -33,7 +33,7 @@ import {
 
 // The part of `supreme-court` that reads the Court's docket pages. One page never fails a run:
 // what could not be read is counted and named in the summary. A run fails, with its writes kept,
-// only once the pages have given nothing for several runs.
+// only once the site, or our reading of it, has failed for every page in several runs.
 
 /** The most docket pages one run asks for. */
 const docketBudget = 20;
@@ -43,11 +43,11 @@ const refusalStatuses = new Set([401, 403, 429]);
 const maxRefusedRequests = 3;
 /** A run says something about the site, and not about a page, from this many requests on. */
 const minRequestsToJudge = 3;
-/** This many such runs without one entry fail the run. */
+/** This many such runs, in which every page failed because of the site, fail the run. */
 const maxFailedRuns = 3;
 /** The summary's field with the opinions that failed, for the next run. */
 const unresolvedKey = "judgmentsUnresolved";
-/** The summary's field with the number of runs in a row whose pages all failed. */
+/** The summary's field with the number of runs in a row that failed for every page. */
 const failedRunsKey = "docketFailedRuns";
 /** How many refused opinions the summary names. */
 const maxRefusals = 20;
@@ -169,7 +169,7 @@ function readPage(page: string, opinion: JudgedOpinion): Read {
 
 /**
  * Reads the docket pages that are due, and counts every one that gave no entry. `error` is set if
- * the pages have given nothing for so long that the run has to fail.
+ * the site, or our reading of it, has failed for so long that the run has to fail.
  */
 export async function fetchEntries(
   { db, clock, deadline, now }: SourceContext,
@@ -203,17 +203,28 @@ export async function fetchEntries(
   const isRefusing = () => refusedInARow >= maxRefusedRequests;
   // A page that failed for a reason that passes is asked for again in the next run.
   const temporary = new Set<string>();
+  // Whether any answer was an entry, or a failure that is about one opinion, such as a 404. The
+  // others are about the site or our reading of it.
+  let siteWorks = false;
 
   async function readTarget(target: Target): Promise<Read> {
     try {
       const page = await client.get(addresses.get(target.label) ?? "");
       refusedInARow = 0;
-      return readPage(page, target);
+      const read = readPage(page, target);
+      if (read.kind === "entry" || read.reason !== "unreadable page") {
+        siteWorks = true;
+      }
+      return read;
     } catch (error) {
       if (error instanceof RequestError) {
         const isRefusal = refusalStatuses.has(error.status ?? 0);
         refusedInARow = isRefusal ? refusedInARow + 1 : 0;
         if (error.isTransient && !isRefusal) temporary.add(target.label);
+        // A 200 that fails for good is a page too large to be a docket page.
+        if (!error.isTransient && !isRefusal && error.status !== 200) {
+          siteWorks = true;
+        }
       }
       throw error;
     }
@@ -266,10 +277,10 @@ export async function fetchEntries(
   const untried = unstored.filter(({ label }) => !tried.has(label));
 
   const docketRequests = client.requests - before;
-  // A run with few requests says nothing, so it neither counts nor starts the count again. With
-  // few opinions left without an entry, the fault is in their pages and not in the site.
+  // A run with few requests, all of which failed because of the site, leaves the count as it is.
+  // With too few opinions left to make a run count, the count could not be trusted to end.
   const failedRunsNow =
-    entries.length > 0 || unstored.length < minRequestsToJudge
+    siteWorks || unstored.length < minRequestsToJudge
       ? 0
       : failedRuns + (docketRequests >= minRequestsToJudge ? 1 : 0);
   const isFailing = failedRunsNow >= maxFailedRuns;
@@ -279,14 +290,14 @@ export async function fetchEntries(
       const last = earlier.get(label);
       return temporary.has(label)
         ? { label, reason, count: last?.count ?? 0, notBefore: now }
-        : // A failing run is mended by a page, so no longer than a day goes by without asking.
+        : // An answer ends the failing of runs, so no longer than a day goes by without asking.
           afterFailure(label, reason, last, now, isFailing ? day : undefined);
     }),
   ];
   return {
     entries,
     error: isFailing
-      ? `supreme-court: no docket page gave an entry in ${failedRunsNow} runs that asked for at least ${minRequestsToJudge}`
+      ? `supreme-court: the site refused or failed every docket page, or none could be read, in ${failedRunsNow} runs that asked for at least ${minRequestsToJudge}`
       : null,
     summary: {
       docketRequests,

@@ -177,9 +177,17 @@ The first two steps are short because the entry may be put on the docket later t
 
 The waits are in `judgmentsUnresolved` in the run's summary, one line for each opinion: `2026-3: 404; 2; 2027-01-01T15:00:00.000Z` is the second failure in a row, not to be asked for before that time. A run that is rolled back writes no summary, so the one before it counts. The list has at most 200 lines, and two terms have about 150 opinions. If there are more, those with the earliest times are left out, and the next run asks for them as if they had not failed. To ask for a page at once, remove its line from the summary of the newest run that has the list.
 
-**A run fails when the docket pages have given nothing for three runs.** Only runs that sent at least three of these requests count, and the three need not follow each other directly: a run with fewer says nothing and leaves the count as it is. Any reason counts, temporary failures included, so this also notices a new layout of the pages. The run keeps what it wrote and is recorded as failed, so "last updated" on the pages that use this source stops moving, although the lists themselves are current.
+**A run fails after three failed docket runs.** A run is a failed docket run when it sent at least three requests for docket pages and every one of them ended in one of these ways:
 
-Every run after it fails too, until a page gives an entry. Otherwise the next run, in which all the pages wait, would succeed and hide it. While runs fail, an opinion that fails again waits no longer than a day, so the source mends itself within a day after the site answers again. The count also ends when fewer than three opinions are without their entry, because then the fault is in their pages.
+- a refusal: 401, 403, or 429
+- a temporary failure: an error of the server, or no answer
+- a page that arrived and that we could not read as a docket page, as after a change of its layout
+
+These say something about the site or about our reading of it. A 404, a page without the entry, and a page with several entries are about one opinion, and the growing wait is enough for them. They never count, so opinions whose pages never give an entry cannot fail a run. Any other status, such as a redirect, does not count either.
+
+The count ends with the first answer that is not in the list above, whether an entry or a 404, because the site then works. A run with fewer than three requests that has no such answer leaves the count as it is, so the three need not follow each other directly. The failing run keeps what it wrote and is recorded as failed, so "last updated" on the pages that use this source stops moving, although the lists themselves are current.
+
+Every run after it fails too, until the count ends. Otherwise the next run, in which all the pages wait, would succeed and hide it. While runs fail, an opinion that fails again waits no longer than a day, so the source mends itself within a day after the site answers again. The count also ends when fewer than three opinions are without their entry, because there could then be no page left to end it.
 
 This does not notice a site that refuses us while only one or two opinions are due. `judgmentsStoppedBy` and `judgmentsUnresolved` say so, and nothing alerts on them.
 
@@ -244,7 +252,7 @@ The day is 2026-12-09, that of *Salazar v. Paramount Global* (25-459), the newes
 | `judgmentsReadAgain` | Stored entries read again without their page, because the rules or the opinion changed |
 | `judgmentsRemoved` | Entries deleted because the opinion's day or docket number changed |
 | `judgmentsMissing`, `judgmentsSeveralEntries`, `judgmentsNotFound`, `judgmentsFailed` | Pages without an entry, pages with more than one, pages that do not exist, and pages that could not be used, in this run |
-| `docketFailedRuns` | Runs so far that asked for at least three docket pages and got no entry, without one since. From 3 on the run fails |
+| `docketFailedRuns` | Failed docket runs, [as defined above](#when-to-ask-again), since the site last worked. From 3 on the run fails |
 | `judgmentsPending` | Opinions whose page is due and was not asked for in this run |
 | `judgmentsWaiting` | Opinions whose page failed before and is not due yet |
 | `judgmentsStoppedBy` | Why the requests ended early: `budget`, `deadline`, `failures`, or `refusals` |
