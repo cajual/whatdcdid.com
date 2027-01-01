@@ -625,3 +625,7 @@ The `bills` source stores the Congressional Budget Office's estimates that Congr
 ## [2027-01-01] update | The bill page in the poster design
 
 The page of one bill is rebuilt as chapters along one metro line, with the bill's steps as stations. The bill page is rewritten for the new chapters, how the line is drawn, the cost estimates, and the counts under "For scale". Queries has the new number of reads, and Words and figures on pages says how the steps are drawn now. The methodology page has an entry on cost estimates.
+
+## [2027-01-01] fix | Cost estimates that cannot be read, and the counts on a bill's page
+
+A cost estimate in an unexpected form no longer keeps its bill from loading, and one that Postgres rejects no longer stops a run. Data model says what `cost_estimates_loaded` means for such a bill, Integration with the Congress.gov API and Architecture name the new fields of a run's summary, and The bill page says what the reader sees. The bill page also says which label a stage has under "For scale", and that a bill left unfinished has no such chapter.

@@ -603,6 +603,40 @@ test("a cost estimate that cannot be read is left out and reported, and its bill
   });
 });
 
+test("an unchanged bill whose cost estimate Postgres rejects is skipped, and the others are stored", async () => {
+  const api = manyBills(3);
+  addBill(api, 1).bill.cboCostEstimates = [costEstimate(1)];
+  await runSource(setUp(api).deps, bills);
+
+  // The schema accepts the year 0, and Postgres has none.
+  const noSuchYear = {
+    ...costEstimate(2),
+    pubDate: "0000-01-01T00:00:00Z",
+  };
+  addBill(api, 1).bill.cboCostEstimates = [noSuchYear];
+  addBill(api, 2).bill.cboCostEstimates = [costEstimate(3)];
+  api[list119] = page([listed(1, "2026-12-02"), listed(2, "2026-12-02")]);
+  expect(await runSource(setUp(api).deps, bills)).toEqual(succeeded);
+  // Nothing of the rejected bill was changed, and it waits for another try.
+  expect(await estimateTitles(1)).toEqual(["Estimate 1"]);
+  expect(await storedBill(1)).toMatchObject({
+    needsDetail: true,
+    detailFailedAt: expect.any(Date),
+  });
+  expect(await estimateTitles(2)).toEqual(["Estimate 3"]);
+  expect(await storedBill(2)).toMatchObject({
+    needsDetail: false,
+    detailFailedAt: null,
+  });
+  expect(await latestSummary()).toMatchObject({
+    fetched: 0,
+    unchanged: 1,
+    failed: 1,
+    failedIds: [expect.stringMatching(/^119 hr 1: not stored \(22\d{3}\)$/)],
+    pending: 1,
+  });
+});
+
 test("a listed bill whose detail is unchanged costs one request and is no longer pending", async () => {
   const api = manyBills(1);
   await runSource(setUp(api).deps, bills);

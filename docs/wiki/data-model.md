@@ -136,7 +136,7 @@ One row per official summary of the bill, taken from its summaries list. A bill 
 
 One row per cost estimate of the Congressional Budget Office that the bill's detail lists: its title, the office's description, when it was published, and its address. The record has no amount. `title` is stored as received and can hold HTML entities, such as `CBO&#039;s`, so a page reads it with `plainText`. `description` is most often the version of the bill that the estimate is for, such as "As passed by the Senate on July 1, 2025". One of the nine on H.R. 1 is a remark instead, so a page does not call it a version.
 
-The rows of a bill are replaced as a set each time its detail is fetched, even when `detail_version` is the same. The version has no count of estimates, and nobody has shown that the update time moves when one is added.
+The rows of a bill are replaced as a set each time its detail is fetched, even when `detail_version` is the same. The version has no count of estimates, and nobody has shown that the update time moves when one is added. A bill that is otherwise unchanged is stored in a savepoint of its own too. If Postgres rejects one of its estimates, the bill keeps its old rows, counts as failed, and is tried again.
 
 `bills.cost_estimates_loaded` is true only after a fetch has stored the whole list. The table came after about 2,900 bills were stored, and a bill's page must not say that the office has no estimate when this site has not looked. Such a bill gets its estimates when Congress.gov next lists it as changed. A bill that never changes again needs its `needs_detail` set once by hand, which costs one request for each bill.
 
