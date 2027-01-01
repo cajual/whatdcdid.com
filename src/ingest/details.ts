@@ -4,10 +4,17 @@ import {
   RequestBudgetExhausted,
 } from "../congress/client";
 import { RequestError } from "./fetch";
-import type { SourceContext, Tx } from "./types";
+import {
+  IncompleteRun,
+  type RunSummary,
+  type SourceContext,
+  type Tx,
+} from "./types";
 
-// What `members`, `bills`, and `votes` share: fetching details of listed records, and skipping
-// a record that fails. The rules are in docs/wiki/architecture.md, under "Limits on a run".
+// What `members`, `bills`, and `votes` share: ending a run that has a short list, fetching
+// details of listed records, and skipping a record that fails. The rules are in
+// docs/wiki/architecture.md, under "Limits on a run", and for lists in
+// docs/wiki/integration-congress-api.md, under "A list can skip records".
 
 // How many records are fetched at once. The wait is per request and the API answers requests
 // side by side, as the measurements in docs/wiki/architecture.md show.
@@ -62,6 +69,42 @@ function badValueCode(error: unknown): string | null {
   const cause = error instanceof Error ? (error.cause ?? error) : error;
   if (!(cause instanceof PostgresError)) return null;
   return /^2[23]/.test(cause.code) ? cause.code : null;
+}
+
+/**
+ * A list that gave `distinct` different records, fewer than the API counts in it, or one
+ * without a count, which nothing shows to be whole.
+ */
+export type ShortList = {
+  path: string;
+  distinct: number;
+  count: number | null;
+};
+
+export function isShort({ distinct, count }: Omit<ShortList, "path">): boolean {
+  return count === null || distinct < count;
+}
+
+/**
+ * What a run returns. One with short lists must not succeed, because that would hide the
+ * missing records. `source` is the source's ID, which is also the plural of what it stores.
+ */
+export function endRun(
+  source: string,
+  shortLists: ShortList[],
+  summary: RunSummary,
+): RunSummary | IncompleteRun {
+  if (shortLists.length === 0) return summary;
+  return new IncompleteRun(
+    shortLists
+      .map(({ path, distinct, count }) =>
+        count === null
+          ? `${source}: the list ${path} gave no count of its ${source}`
+          : `${source}: the list ${path} has ${distinct} of its ${count} ${source}`,
+      )
+      .join("; "),
+    summary,
+  );
 }
 
 type StopReason = "budget" | "deadline" | "failures";
@@ -119,6 +162,8 @@ export function fetchDetails<R extends DetailRecord, D>(
           client.get(path, schema, params, onRequest),
         getAll: (path, schema, params) =>
           client.getAll(path, schema, params, onRequest),
+        getList: (path, schema, params) =>
+          client.getList(path, schema, params, onRequest),
         get remaining() {
           return client.remaining;
         },

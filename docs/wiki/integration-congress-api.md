@@ -21,7 +21,7 @@ The facts about the API on this page were checked against the live service on 20
 
 [Roll-call votes](integration-votes.md) describes the last three. The API has no endpoint for Senate votes, which come from [the Senate's own files](integration-votes.md#the-senates-files).
 
-Lists come in pages, except the members of a vote. The client asks for 250 results a page and follows the `pagination.next` address until a page has none.
+Lists come in pages, except the members of a vote. The client asks for 250 results a page and follows the `pagination.next` address until a page has none. [A list can skip records](#a-list-can-skip-records) says what can go wrong and how a run notices.
 
 ## The key
 
@@ -53,7 +53,8 @@ The schemas reject a bill type or a chamber they do not know instead of guessing
 
 **Lists**
 
-- Listing bills with the oldest update first skips some. A bill that changes during the scan moves to the end and shifts the later ones up, and one scan of 21,060 bills missed 57 this way. The default order, newest first, can repeat a bill but not skip one.
+- Listing bills in the order of their update date can skip some, in either direction. One scan of 21,060 bills with the oldest update first missed 57. We put that down to bills that changed during the scan, which move to the end and shift the later ones up, but bills with the same date may also have been the cause. [A list can skip records](#a-list-can-skip-records) has the measurement with the newest first.
+- The default order of the bill list is not newest first. On 2026-12-31 the list of the 119th Congress began with bills updated on 2026-09-19, 2026-03-21, and 2026-12-10, roughly in the order of their numbers. The API does not say what the order is, so it could change. The member list came with the newest update first.
 - A Congress that has not started answers 200 with an empty list. The 120th did.
 
 **Bills**
@@ -76,6 +77,39 @@ The schemas reject a bill type or a chamber they do not know instead of guessing
 
 - A member's detail has one term for each Congress and chamber, so a member who moved from the House to the Senate within a Congress has two terms for it. Terms give years, not dates.
 - `partyHistory` has one entry for each party, in no fixed order. The entries run oldest first for Kyrsten Sinema (`S001191`), whose response we recorded, and newest first for Jefferson Van Drew (`V000133`) and Kevin Kiley (`K000401`). Use `startYear` to tell which is later.
+
+## A list can skip records
+
+Each page of a list is a separate request for the results from some position on. When several records have the same value in the field that the API sorts by, it can put them in a different order for each page. A record at the edge between two pages can then be on both, and another on neither. The list still has as many entries as it should, so nothing looks wrong until the repeated ones are removed.
+
+Measured on 2026-12-31, as different records read against the `pagination.count` of the list:
+
+| List | Order | Read | `count` |
+| --- | --- | --- | --- |
+| Nominations of the 119th Congress | default | 2,463 | 2,468 |
+| Bills updated in three days | `sort=updateDate desc` | 892 | 897 |
+| Bills updated in three days | default | 897 | 897 |
+| All bills of the 119th Congress, read twice | default | 21,060 | 21,060 |
+| Members of the 119th Congress, read twice | default | 557 | 557 |
+| House votes, first and second session, each read twice | default | 362 and 383 | 362 and 383 |
+
+The lists that `bills`, `members`, and `votes` ask for were therefore complete, but nothing in the API promises that. The member list is the most exposed: 107 members had the same update time, across the edge of the first page. All the readings fell within 20 minutes, so they say nothing about other hours. Do not add `sort=updateDate desc` to the bill list, because that is what lost the five bills.
+
+So the three sources read their lists with `getList`, which also gives the `count` of the first page, and a run with a list that gave fewer different records than that ends as failed. Each Congress, and each session of House votes, is checked on its own. More records than the `count` are no fault, because a record can arrive while the list is read. A list whose first page has no `count`, or one that is not a whole number from 0, is treated as short too, because nothing shows that it is whole. The rest of it is not requested. A `count` like that on any other page is ignored. For bills the failure matters most: a later run asks only for what changed since the last successful one, so a bill skipped by a run that succeeded could stay missing for good. After a failed run, the next one asks from the same time again.
+
+**What a short list stops.** The run uses none of its records. It still does, and keeps, the work that does not depend on that list:
+
+- `bills` stores the bills of the other Congress and fetches the details of stored bills that were waiting for one. If the Congress with the short list has ended, its unfinished bills keep their stage for now, because the list may have left out their last change, and would otherwise read as died.
+- `members` stores the members of the other Congress and fetches the details of stored members that were waiting for one.
+- `votes` stores the House votes of the other sessions and the Senate votes.
+
+At the end the run is recorded as failed, with an error that names every short list. Its summary counts what the run did apart from the short lists, so `listed` leaves their records out. We first let a short list stop the whole run. That was wrong for a list that is short every time, because all the other work would have stopped with it. If something else fails the run as well, such as a request for another list, everything is rolled back as usual and the error names that fault.
+
+The check has limits:
+
+- It trusts `count`. It cannot find a record that the API leaves out of both the list and the `count`. A record that arrives while the list is read can also make up for one that was skipped.
+- If the API skips the same record every time, every run fails until the order changes, and the time of the last update that the pages show stops moving, although the other work goes on. `bills` then asks for a longer and longer time in the other Congress's list, and each bill on it costs a request in every run. The list then has to be read in windows of update dates that each fit on one page, which is how the source for nominations is meant to read its list.
+- The actions, cosponsors, and summaries of a bill are read with `getAll` and not checked. Nobody has measured whether they can skip entries. Only a bill with more than 250 of one kind has a second page.
 
 ## Why not the bulk files
 
