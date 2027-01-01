@@ -54,3 +54,7 @@ The first complete load, on 2026-12-31, stored 692 of 693 listed documents; the 
 ## Fixtures
 
 `test/fixtures/federal-register/README.md` says what each recorded answer is and what was shortened.
+
+## A value that can no longer be read
+
+An optional field that is malformed costs the field and not the document, and is counted in `malformedFields`. For a document stored before, the run keeps the stored value of that field (`keepStoredValues`): null means "the document has none", and writing it over a value that was read correctly would make the record say less than the Federal Register did. A field that comes back empty does replace the stored value, because that is the Federal Register saying the document has none. A new document with a malformed field is stored with null there. The run reads the stored rows only when some listed document has a malformed field, so it usually costs no query.

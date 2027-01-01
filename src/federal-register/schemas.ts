@@ -130,6 +130,21 @@ const presidentialDocument = z
       document.pdf_url,
       document.disposition_notes,
     ].filter(({ isMalformed }) => isMalformed).length,
+    /** The columns those fields fill, so that a value stored before can be kept. */
+    malformedColumns: [
+      ...(document.subtype.isMalformed ? (["subtype", "kind"] as const) : []),
+      ...(document.executive_order_number.isMalformed
+        ? (["executiveOrderNumber"] as const)
+        : []),
+      ...(document.signing_date.isMalformed ? (["signedOn"] as const) : []),
+      ...(document.president.isMalformed
+        ? (["presidentId", "presidentName"] as const)
+        : []),
+      ...(document.pdf_url.isMalformed ? (["pdfUrl"] as const) : []),
+      ...(document.disposition_notes.isMalformed
+        ? (["dispositionNotes"] as const)
+        : []),
+    ],
   }));
 
 export type PresidentialDocument = z.infer<typeof presidentialDocument>;

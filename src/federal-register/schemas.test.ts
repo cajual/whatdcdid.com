@@ -50,6 +50,7 @@ test("an executive order keeps the words of the Federal Register", () => {
     dispositionNotes: null,
     isCorrection: false,
     malformedFields: 0,
+    malformedColumns: [],
   });
 });
 

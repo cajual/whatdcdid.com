@@ -266,6 +266,42 @@ test("a malformed optional field is stored as null and counted, and the document
   ]);
 });
 
+test("a value that can no longer be read does not replace the one stored", async () => {
+  await run([answer([order])]);
+  const before = await stored();
+  const { status, summary } = await run(
+    [
+      answer([
+        {
+          ...order,
+          subtype: 7,
+          executive_order_number: "none",
+          signing_date: "soon",
+          president: { identifier: "a" },
+          pdf_url: "ftp://a",
+          disposition_notes: 7,
+        },
+      ]),
+    ],
+    later,
+  );
+  expect(status).toBe("succeeded");
+  expect(summary).toMatchObject({
+    stored: 0,
+    unchanged: 1,
+    malformedFields: 6,
+  });
+  expect(await stored()).toEqual(before);
+});
+
+test("a field that is now empty does replace the one stored", async () => {
+  await run([answer([order])]);
+  await run([answer([{ ...order, pdf_url: "", signing_date: null }])], later);
+  expect(await stored()).toEqual([
+    expect.objectContaining({ signedOn: null, pdfUrl: null }),
+  ]);
+});
+
 test("a malformed document, a new subtype, and a missing president are counted", async () => {
   const { summary } = await run([
     answer([
