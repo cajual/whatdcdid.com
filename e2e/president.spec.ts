@@ -19,12 +19,12 @@ for (const width of [1280, 390]) {
       expect(response?.status()).toBe(200);
       await expect(page).toHaveTitle("President | What DC Did");
       await expect(page.getByRole("main")).toContainText(
-        "What President Donald Trump has signed since the term began on January 20, 2025",
+        "This page lists the documents that President Donald Trump has signed since the term began on January 20, 2025 and that the Federal Register, the government's daily journal of official documents, has published. It also counts the bills of one Congress that became law or were vetoed.",
       );
       await expect(rows(page)).toHaveCount(10);
       // One without a signing date goes by the day it was published.
       await expect(rows(page).first()).toHaveText(
-        /Published\s+December 16, 2026\s+\(no signing date given\)\s*Memorandum/,
+        /Published\s+December 16, 2026\s+\(no signing date on this site\)\s*Memorandum/,
       );
       await expect(rows(page).nth(1)).toHaveText(
         /Signed\s+December 11, 2026\s*Executive Order 14444\s+Providing for the Closing/,
@@ -83,7 +83,7 @@ test("the chart is described in words and in a table with every month", async ({
     page.getByRole("img", { name: /^Bar chart of the documents/ }),
   ).toHaveAttribute(
     "aria-label",
-    /from January 2025 to December 2026\. .* The most in a month was 4, in December 2026: executive orders 1, proclamations 1, all other kinds 2\.$/,
+    /from January 2025 to December 2026\. .* The month with the most was December 2026, with 4: executive orders 1, proclamations 1, all other kinds 2\.$/,
   );
   await page.getByText("Every month in numbers").first().click();
   const months = page.getByRole("table").locator("tbody tr");

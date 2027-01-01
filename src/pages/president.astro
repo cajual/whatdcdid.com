@@ -30,7 +30,7 @@ const { updated, sources, ...listing } = await presidentPage(db, {
   {
     listing.president && (
       <p>
-        What President {listing.president} has signed since the term began on {formatDate(TERM_START)}, as published in the Federal Register, the government's daily journal of official documents.
+        This page lists the documents that President {listing.president} has signed since the term began on {formatDate(TERM_START)} and that the Federal Register, the government's daily journal of official documents, has published. It also counts the bills of one Congress that became law or were vetoed.
       </p>
     )
   }

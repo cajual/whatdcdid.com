@@ -1,6 +1,6 @@
 # The home page
 
-`src/pages/index.astro` is the front page for the three branches of government. Congress is drawn from stored data. Every other section is in its place and says that it is not built yet. The layout follows [mockup G](../superpowers/specs/2026-12-31-home-mockup-g.html), third version, which Ryan approved on 2026-12-31.
+`src/pages/index.astro` is the front page for the three branches of government. Congress is drawn from stored data. The President column has a fixed text on what the president's page holds. Every other section is in its place and says that it is not built yet. The layout follows [mockup G](../superpowers/specs/2026-12-31-home-mockup-g.html), third version, which Ryan approved on 2026-12-31.
 
 The page makes one call, `homePage(db, { congress, now, named })` in `src/queries/home.ts`, which reads everything in one snapshot. `src/lib/home.ts` has the fixed words and the addresses. The footer's time covers `bills`, `members`, and `votes`, because the page shows all three. Until a run of `votes` has succeeded, it covers the other two and names only Congress.gov, so that a site with bills and members does not say that no data is loaded. That takes one more query. It comes from `votesFreshness`, so the footer names Senate.gov too and says when the House's or the Senate's half of the last run stopped. The president's documents are treated in the same way: once their source has succeeded, the footer names the Federal Register, and its time is the older of the two.
 
@@ -9,7 +9,7 @@ The page makes one call, `homePage(db, { congress, now, named })` in `src/querie
 | The last 30 days, with the page's heading | `HomeActivity`, `ActivityCards`, `TrendLine`, `DayChart` | Real for seven of the eight cards |
 | Top headlines | `NotBuilt` | None |
 | Trackers | `Trackers` | Real for three of the five |
-| Congress, President, Courts | `CongressColumn`, `BranchHeading`, `NotBuilt` | Real for Congress |
+| Congress, President, Courts | `CongressColumn`, `BranchHeading`, `NotBuilt` | Real for Congress, and a fixed text for the president |
 | Agencies | `NotBuilt` | None |
 | Who is in Congress | `SeatCharts`, `SeatChart` | Real |
 
@@ -77,7 +77,7 @@ The rule has a known limit. An action can be dated after its Congress ended, suc
 
 **After a Congress ends**, the first successful ingest moves the bills at those two stages to `died`, except those with an update waiting, so "Halfway there" would fall to about zero and suggest that the chambers passed nothing. The page then shows "Unfinished when it ended" in its place. A bill with an update waiting keeps its stage until the update is loaded, because it may have gone further since. If any is still at one of the two stages, a note says how many and links to them (`stillPassed`). `isClosed` decides by whether any bill is at `died` and not by the clock. The Congress ends at noon, the ingest closes it some time later, and in between "Halfway there" is still right.
 
-"Executive orders" counts the orders that the current president has signed since the term began, whichever Congress the page shows. It is the total of [the list](president-page.md#what-counts) it links to. Before any document is loaded it says so and gives no number. A note under the trackers says when [the number may be off](president-page.md#when-the-numbers-may-be-off).
+"Executive orders" counts the orders that the current president has signed since the term began, whichever Congress the page shows. It is the total of [the list](president-page.md#what-counts) it links to. Without a document from the current term it says so and gives no number. It does not say "not loaded", because right after a change of president the documents can be loaded and none be from the new term. A note under the trackers says when [the number may be off](president-page.md#when-the-numbers-may-be-off).
 
 The other two trackers have a name and one line on what they will count.
 
@@ -95,4 +95,4 @@ The centre comes first in the markup, so that the page starts with its `h1` and 
 
 ## Parts that are not built
 
-What each will hold is in `src/lib/not-built.ts`, which `/courts` and `/agencies` read too. The president has [a page](president-page.md) already, so that column lists only what the page lacks. There are no tiles for named agencies, although the mockup has them, because a status beside a real agency's name could be read as fact.
+What each will hold is in `src/lib/not-built.ts`, which `/courts` and `/agencies` read too. The president has [a page](president-page.md) already, so that column does not use `NotBuilt`. It says what the page lists and counts, and that travel and meetings with foreign leaders are not built yet. Change the text when the page gains one of those. There are no tiles for named agencies, although the mockup has them, because a status beside a real agency's name could be read as fact.

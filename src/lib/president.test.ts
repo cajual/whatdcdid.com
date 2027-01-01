@@ -10,6 +10,7 @@ import {
   documentLabel,
   documentsHeading,
   formatMonth,
+  kindDefinitions,
   kindWords,
   monthLabels,
   notesOf,
@@ -42,9 +43,9 @@ test.each([
   expect(parsePresidentParams(new URLSearchParams(query))).toEqual(expected);
 });
 
-test("each kind has its words, and one sentence on what it is", () => {
+test("each kind has its words, and a definition", () => {
   for (const kind of presidentialDocumentKinds) {
-    expect(kindWords[kind].sentence, kind).toMatch(/^[A-Z][^.]+\.$/);
+    expect(kindDefinitions[kind], kind).toMatch(/^[A-Z].+\.$/);
   }
   expect(kindWords["executive-order"].many).toBe("Executive orders");
 });
@@ -96,7 +97,20 @@ test("the chart has every month of the term, also one without a document", () =>
 
 test("the chart in words gives its range and its highest month", () => {
   expect(chartDescription(chartMonths(months, march))).toBe(
-    "Bar chart of the documents signed in each month from January 2025 to March 2025. Each bar has a part for executive orders, one for proclamations, and one for all other kinds. The most in a month was 47, in January 2025: executive orders 45, proclamations 0, all other kinds 2.",
+    "Bar chart of the documents signed in each month from January 2025 to March 2025. Each bar has a part for executive orders, one for proclamations, and one for all other kinds. A document without a signing date is in the month it was published. The month with the most was January 2025, with 47: executive orders 45, proclamations 0, all other kinds 2.",
+  );
+});
+
+test("of several months with the most, the chart in words names the last and says there are others", () => {
+  const tied: MonthCount[] = [
+    { month: "2025-01", kind: "notice", count: 3 },
+    { month: "2025-02", kind: "executive-order", count: 3 },
+    { month: "2025-03", kind: "notice", count: 1 },
+  ];
+  expect(
+    chartDescription(chartMonths(tied, new Date("2025-03-15T00:00:00Z"))),
+  ).toMatch(
+    / One of the months with the most was February 2025, with 3: executive orders 3, proclamations 0, all other kinds 0\.$/,
   );
 });
 
@@ -117,6 +131,11 @@ test("months are named in full, and an axis names one in six or one in twelve", 
     { index: 18, text: "Jul 2026" },
   ]);
   expect(labels(48).map(({ index }) => index)).toEqual([0, 12, 24, 36]);
+  // A label at the right edge would leave the chart, so it waits for room.
+  expect(labels(25).at(-1)?.index).toBe(18);
+  expect(labels(26).at(-1)?.index).toBe(18);
+  expect(labels(27).at(-1)?.index).toBe(24);
+  expect(labels(1).map(({ index }) => index)).toEqual([0]);
 });
 
 test("the notes are given line by line, and long ones are folded", () => {

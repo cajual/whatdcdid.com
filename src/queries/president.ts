@@ -63,7 +63,7 @@ async function currentPresident(db: Db) {
   return president ?? null;
 }
 
-/** The executive orders the current president signed in this term, or null before any document is loaded. */
+/** The executive orders the current president signed in this term, or null without a document from it. */
 export async function signedOrders(db: Db): Promise<number | null> {
   return (await currentPresident(db))?.orders ?? null;
 }

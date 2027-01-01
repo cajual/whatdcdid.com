@@ -12,7 +12,7 @@ These apply to every label and sentence, on top of the [writing guide](../writin
 
 - Say what the record shows and no more, with no adjectives of judgement and the same construction for both chambers.
 - The chambers pass a bill or a joint resolution. They agree to a concurrent or simple resolution. For one bill, give `stageLabel` the type, so that the label and the sentence use the same verb. The stage chart and the stage filter pass the type that the list is filtered by. Without one they cover every type at once, so they leave it out and get the general wording, "Passed the House". Do not pass `hr` to mean "no type".
-- Do not explain a rule in a label or a sentence. That is the job of an explainer, which Ryan has to approve before it is published. "Pocket vetoed" is a term most readers will not know, and it waits for its explainer.
+- Do not explain a rule in a label or a sentence. That is the job of an explainer, which Ryan has to approve before it is published. The definitions of [the kinds of presidential document](president-page.md#where-the-sentences-on-the-kinds-come-from) are an exception that still waits for that approval. "Pocket vetoed" is a term most readers will not know, and it waits for its explainer.
 - A bill "became law". It was not "enacted".
 - Write "the president", in lower case and without a name. Only [the president's page](president-page.md#what-counts) gives the name, to say whose documents it lists.
 - A vote on passing a measure is a "vote to pass", and not a "final vote". The chamber can vote on the measure again later.

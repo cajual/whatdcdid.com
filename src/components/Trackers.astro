@@ -16,7 +16,7 @@ type Props = {
   congress: number;
   /** Every bill of the Congress by stage. */
   counts: StageCount[];
-  /** The executive orders of the term, or null before any document of the president is loaded. */
+  /** The executive orders of the term, or null without a document from the term. */
   orders: number | null;
   gaps: DocumentGaps;
 };
@@ -53,13 +53,13 @@ const kept = stillPassed(congress, counts);
       {orders === null ? (
         <div class="president">
           <span class="label">Executive orders</span>{" "}
-          <small>Not loaded yet.</small>
+          <small>This site has none from the current term yet.</small>
         </div>
       ) : (
         <a class="president" href={`${presidentPath({ kind: "executive-order" })}#list`}>
           <b>{formatCount(orders)}</b>{" "}
           <span class="label">Executive orders</span>{" "}
-          <small>Signed since the president's term began on {formatDate(TERM_START)}</small>
+          <small>Signed since the president's term began on {formatDate(TERM_START)}, and published</small>
         </a>
       )}
     </li>

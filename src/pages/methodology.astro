@@ -10,7 +10,7 @@ import {
 import { TERM_START } from "../federal-register/schemas";
 import Base from "../layouts/Base.astro";
 import { formatDate, ordinal } from "../lib/format";
-import { kindWords } from "../lib/president";
+import { kindDefinitions, kindWords } from "../lib/president";
 import { SITE_NAME } from "../lib/site";
 import { stageLabel } from "../lib/stages";
 import {
@@ -95,7 +95,7 @@ const stageMeanings: Record<BillStage, string> = {
         The site is set to ask Congress.gov, the Senate, and the Federal Register for changes every 30 minutes. A check can fail, for example because Congress.gov does not answer, and one is skipped if the check before it is still running. The pages then keep showing what was loaded before.
       </p>
       <p>
-        The foot of a page that shows bills, members, votes, or the president's documents says when that data was last updated, which is when the last successful check finished. A check also counts as successful if it stopped before it had loaded every detail, so some bills can still be waiting after it. Bills, members, votes, and the president's documents are checked separately, so a page that uses more than one shows the oldest of the times.
+        The foot of a page that shows bills, members, votes, or the president's documents says when that data was last updated, which is when the last successful check finished. A check also counts as successful if it stopped before it had loaded every detail, so some bills can still be waiting after it. The check of the president's documents is different: one that stops early counts as failed, and nothing from it is stored. Bills, members, votes, and the president's documents are checked separately, so a page that uses more than one shows the oldest of the times.
       </p>
       <p>
         A check loads the House's votes and the Senate's votes separately, and either part can end without every vote. There are two cases. If the last successful check stopped early for a chamber, because of a fault or a limit on how long a check runs or how much it loads, many of its votes may be missing. Every page that shows that chamber's votes, or would show them if there were any, then says when they were last loaded without a stop, or that they may be behind. That earlier check may have left a few votes out too. If the check did not stop, but could not load a few of the chamber's votes or read a few entries in its list of votes, only pages that show votes of that chamber say so, with the number. The time at the foot of a page is moved back only in the first case, and only on pages that show votes of that chamber.
@@ -276,26 +276,29 @@ const stageMeanings: Record<BillStage, string> = {
     <h2>The president's documents</h2>
     <div>
       <p>
-        The site counts the documents of the current president that were signed since the term began on {formatDate(TERM_START)} and that the Federal Register has published. The current president is the one who signed last. A document goes by the day it was signed. If the Federal Register gives no signing date, it goes by the day it was published, and the list says so.
+        The site counts the documents of the current president that were signed since the term began on {formatDate(TERM_START)} and that the Federal Register has published. The current president is the one with the newest signing date. A document goes by the day it was signed. If this site has no signing date for it, because the Federal Register gives none, or one that cannot be read or is later than the day of publication, it goes by the day it was published, and the list says so.
       </p>
       <p>
-        A document is usually published some days after it is signed, so the newest ones can be missing. Executive orders and proclamations normally have to be published. The president can choose not to publish a memorandum or another document, and those are not counted here.
+        A document is usually published some days after it is signed, so the newest ones can be missing. Executive orders and proclamations normally have to be published. A memorandum is published only if the president decides that it should be, so more can have been signed than the site counts.
       </p>
       <p>
-        The kind of each document is the one the Federal Register gives it. When it publishes a document again to correct it, the site counts the document once and shows the first version, whose notes can name the later one. Titles and notes are the Federal Register's own words. The site adds no summary of what a document does.
+        The kind of each document is the one the Federal Register gives it. One of a kind that this site does not know is listed under “{kindWords.other.many}”, and one that names no president is left out. When it publishes a document again to correct it, the site counts the document once and shows the first version, whose notes can name the later one. Titles are those of the documents themselves. The notes are the Federal Register's. The site adds no summary of what a document does.
       </p>
       <p>
-        If the last successful check could not read a document or one of its details, or if a document on this site is no longer in the Federal Register's list, the president's page and the home page say how far the numbers may be off.
+        After each successful check, the president's page and the home page say how far the numbers may be off if there was a document that could not be read, one whose kind, signing date, or president could not be read, one of a kind this site does not know, one that names no president, or one on this site that is no longer in the Federal Register's list.
       </p>
       <p>
         The number of executive orders on the home page is the one on the president's page. The numbers of bills on that page are of one Congress and not of the president's term. A bill that became law over a veto counts under “Became law” and not under “{stageLabel("vetoed")}”.
+      </p>
+      <p>
+        The longest bar beside the kinds fills the width, and the others are drawn to the same scale. A bar that would be too thin to see is drawn 2 pixels wide. In the chart of months, each document is in the month of the day it goes by.
       </p>
       <h3>What each kind of document is</h3>
       <dl>
         {presidentialDocumentKinds.map((kind) => (
           <div>
             <dt>{kindWords[kind].one}</dt>{" "}
-            <dd>{kindWords[kind].sentence}</dd>
+            <dd>{kindDefinitions[kind]}</dd>
           </div>
         ))}
       </dl>
@@ -429,7 +432,7 @@ const stageMeanings: Record<BillStage, string> = {
         The site's own sentences about what happened to a bill come from a fixed set. Which one appears depends on the bill's type and stage, and not on its sponsor or on any party. For a vote it depends on the kind of vote and its outcome. The sentences for the House and the Senate have the same wording. No list of bills or members is ordered by party, though the list of bills can be limited to one party's sponsors.
       </p>
       <p>
-        Bills are listed by the date of their latest action, newest first. Those with the same date are in order of type and number, and those without an action come last. The Congress column on the home page is different: it lists laws by the day they became law and bills that one chamber passed by the day of the passage, each newest first, and one without a recorded day comes last. On a member's page, which covers every Congress on this site, the newer Congress comes before type and number. A bill's history is also newest first, and entries from the same day keep the order of Congress.gov. Cosponsors are in the order in which Congress.gov lists them. Members are listed by last name and then first name, and the terms and parties in a member's record by year, oldest first. The chart and the filter for stages follow the path of a bill, and the entries for bills without a stage come last. The bars and the dots for parties are in alphabetical order, with members whose party is not known last. Votes are listed by day, newest first. On one day those of the House come first, and in each chamber the higher number comes first. The numbers start again with each yearly session, and on a day with votes from two sessions those of the newer session come first. A bill's page lists its votes the other way round, oldest first, and on one day again those of the House come first. The names in a vote are in groups by what each member cast, and by last name in each group. For the Senate that is the order of its own record. Representatives are sorted by the site, and one who is not among the members on this site comes last in the group. The president's documents are listed by the day they count on, newest first.
+        Bills are listed by the date of their latest action, newest first. Those with the same date are in order of type and number, and those without an action come last. The Congress column on the home page is different: it lists laws by the day they became law and bills that one chamber passed by the day of the passage, each newest first, and one without a recorded day comes last. On a member's page, which covers every Congress on this site, the newer Congress comes before type and number. A bill's history is also newest first, and entries from the same day keep the order of Congress.gov. Cosponsors are in the order in which Congress.gov lists them. Members are listed by last name and then first name, and the terms and parties in a member's record by year, oldest first. The chart and the filter for stages follow the path of a bill, and the entries for bills without a stage come last. The bars and the dots for parties are in alphabetical order, with members whose party is not known last. Votes are listed by day, newest first. On one day those of the House come first, and in each chamber the higher number comes first. The numbers start again with each yearly session, and on a day with votes from two sessions those of the newer session come first. A bill's page lists its votes the other way round, oldest first, and on one day again those of the House come first. The names in a vote are in groups by what each member cast, and by last name in each group. For the Senate that is the order of its own record. Representatives are sorted by the site, and one who is not among the members on this site comes last in the group. The president's documents are listed by the day they go by, newest first. On one day the executive orders with a number come first, highest number first, and then the other documents by the Federal Register's document number, in descending order.
       </p>
     </div>
   </section>
@@ -441,7 +444,7 @@ const stageMeanings: Record<BillStage, string> = {
         The site has no names for votes that were not taken by roll call, because the record has none. It has no votes taken in committees. The site also has no pages for committees or amendments, and it does not have the text of bills.
       </p>
       <p>
-        Its bills and resolutions start with the {firstCongress}, and so do the terms on a member's page. A member's party history can start earlier, because it is shown as Congress.gov gives it. Of what the president does, the site has the documents published in the Federal Register in the current term and the actions on bills. It does not include what the courts or federal agencies do.
+        Its bills and resolutions start with the {firstCongress}, and so do the terms on a member's page. A member's party history can start earlier, because it is shown as Congress.gov gives it. Of what the president does, the site has the documents that the current president has signed in this term and the Federal Register has published, and the actions on bills. It does not include what the courts or federal agencies do.
       </p>
     </div>
   </section>

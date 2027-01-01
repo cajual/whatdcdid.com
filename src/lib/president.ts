@@ -17,50 +17,39 @@ import { stageLabel } from "./stages";
 
 export const kindWords: Record<
   PresidentialDocumentKind,
-  { one: string; many: string; sentence: string }
+  { one: string; many: string }
 > = {
-  "executive-order": {
-    one: "Executive order",
-    many: "Executive orders",
-    sentence:
-      "A numbered order in which the president directs how federal agencies work.",
-  },
-  proclamation: {
-    one: "Proclamation",
-    many: "Proclamations",
-    sentence:
-      "Marks a special day or event, or sets a policy, usually on foreign trade or federal land.",
-  },
-  memorandum: {
-    one: "Memorandum",
-    many: "Memorandums",
-    sentence:
-      "Usually an instruction to federal officials, without a number, which the president can choose not to publish.",
-  },
-  determination: {
-    one: "Determination",
-    many: "Determinations",
-    sentence:
-      "Records a decision that a law leaves to the president, such as how many refugees to admit in a year.",
-  },
-  notice: {
-    one: "Notice",
-    many: "Notices",
-    sentence:
-      "Usually says that a national emergency declared earlier continues for another year.",
-  },
+  "executive-order": { one: "Executive order", many: "Executive orders" },
+  proclamation: { one: "Proclamation", many: "Proclamations" },
+  memorandum: { one: "Memorandum", many: "Memorandums" },
+  determination: { one: "Determination", many: "Determinations" },
+  notice: { one: "Notice", many: "Notices" },
   "presidential-order": {
     one: "Presidential order",
     many: "Presidential orders",
-    sentence:
-      "An order that the Federal Register lists apart from the numbered executive orders.",
   },
-  other: {
-    one: "Other document",
-    many: "Other documents",
-    sentence:
-      "What the Federal Register puts under no other kind, such as permits for pipelines and border crossings.",
-  },
+  other: { one: "Other document", many: "Other documents" },
+};
+
+/**
+ * What each kind is, for the president's page and the methodology page. They explain a rule of
+ * government, which the wording rules leave to an explainer. Ryan has still to approve them.
+ */
+export const kindDefinitions: Record<PresidentialDocumentKind, string> = {
+  "executive-order":
+    "A numbered order from the president, usually telling federal agencies what to do.",
+  proclamation:
+    "Usually marks a special day or event, or sets a policy on foreign trade or federal land.",
+  memorandum:
+    "Usually an instruction to federal officials. It is published only if the president decides that it should be, so there can be others that are not listed here.",
+  determination:
+    "Usually records a finding or decision that a law asks the president to make.",
+  notice:
+    "Usually says that a national emergency declared earlier continues for another year.",
+  "presidential-order":
+    "An order that the Federal Register lists apart from the numbered executive orders.",
+  other:
+    "A document of any other kind, such as a permit for a pipeline or a border crossing.",
 };
 
 const presidentParams = z.object({
@@ -240,13 +229,13 @@ export function formatMonth(month: string): string {
   return monthFormat.format(new Date(`${month}-01`));
 }
 
-/** The months an axis names, few enough to fit on a phone. */
+/** The months an axis names, few enough to fit on a phone, and none that would pass the right edge. */
 export function monthLabels(
   months: string[],
 ): { index: number; text: string }[] {
   const step = months.length > 30 ? 12 : 6;
   return months.flatMap((month, index) =>
-    index % step === 0
+    index % step === 0 && (index === 0 || months.length - index >= step / 2)
       ? [{ index, text: shortMonthFormat.format(new Date(`${month}-01`)) }]
       : [],
   );
@@ -256,10 +245,12 @@ export function monthLabels(
 export function chartDescription(months: ChartMonth[]): string {
   const [first] = months;
   const last = months.at(-1);
-  const highest = months.toSorted((a, b) => b.total - a.total)[0];
-  if (!first || !last || !highest) throw new Error("the chart has no month");
-  const [orders, proclamations, others] = highest.counts;
-  return `Bar chart of the documents signed in each month from ${formatMonth(first.month)} to ${formatMonth(last.month)}. Each bar has a part for executive orders, one for proclamations, and one for all other kinds. The most in a month was ${highest.total}, in ${formatMonth(highest.month)}: executive orders ${orders}, proclamations ${proclamations}, all other kinds ${others}.`;
+  if (!first || !last) throw new Error("the chart has no month");
+  const most = Math.max(...months.map(({ total }) => total));
+  const highest = months.filter(({ total }) => total === most);
+  const { month, counts } = highest.at(-1) ?? last;
+  const [orders, proclamations, others] = counts;
+  return `Bar chart of the documents signed in each month from ${formatMonth(first.month)} to ${formatMonth(last.month)}. Each bar has a part for executive orders, one for proclamations, and one for all other kinds. A document without a signing date is in the month it was published. ${highest.length === 1 ? "The month with the most was" : "One of the months with the most was"} ${formatMonth(month)}, with ${most}: executive orders ${orders}, proclamations ${proclamations}, all other kinds ${others}.`;
 }
 
 const longNotes = 200;

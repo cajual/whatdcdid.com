@@ -4,7 +4,7 @@
 
 ## What it may say
 
-It states how this site reads the record, not how Congress works. Why a bill goes to a committee is for an explainer, which needs Ryan's approval. "Pocket vetoed" is therefore named there and not explained. The page also makes no claim to be unbiased. It describes the practice instead: fixed sentences, the same wording for both chambers, and the order of lists.
+It states how this site reads the record, not how Congress works. Why a bill goes to a committee is for an explainer, which needs Ryan's approval. "Pocket vetoed" is therefore named there and not explained. The seven definitions of the kinds of presidential document are an exception, and Ryan has still to approve them. The page also makes no claim to be unbiased. It describes the practice instead: fixed sentences, the same wording for both chambers, and the order of lists.
 
 The page shows no bills, members, or votes, so it reads nothing from the database and it has no footer. It therefore stays up while the database is down, which `e2e/outage.spec.ts` checks.
 
@@ -24,7 +24,7 @@ The labels of the stages come from `stageLabel`, and TypeScript fails if a stage
 | Bills by the sponsor's party | `stagesAt` in `src/lib/party-bills.ts` and the conditions in `src/queries/party-bills.ts`; see [Bills by party](party-bills.md) |
 | Votes | The kinds, outcomes, and casts in `src/lib/votes.ts`, and how [a senator is linked](integration-votes.md). The labels and most sentences come from the code, so they change with it. |
 | How the parties and members voted | The definitions in [How the parties and members voted](party-votes.md), `voteTallies` in `src/queries/party-votes.ts` and `toMember` in `src/queries/member-votes.ts` |
-| The president's documents | [What counts](president-page.md#what-counts), and the sentences in `kindWords`, which come from the code |
+| The president's documents | [What counts](president-page.md#what-counts), how the list is ordered, and the definitions in `kindDefinitions`, which come from the code |
 | Topics | The vocabulary, `matchTopics`, and what the numbers leave out; see [Topics](topics.md) |
 | What the site does not have | Anything the site gains |
 | How to report an error | It names only GitHub issues, because no contact address exists |

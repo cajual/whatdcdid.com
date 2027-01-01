@@ -493,3 +493,7 @@ The president's page is new: `/president`, with what counts and the source of ea
 ## [2026-12-31] update | When the numbers of documents may be off
 
 The president's page says what the notes on unreadable and unlisted documents mean and why they stand beside the numbers. Queries for pages now also names `partyVotesPage` and its file.
+
+## [2026-12-31] fix | What the president's page may claim
+
+The president's page says how the current president is chosen, which doubts about the numbers get a sentence, how the parts of the chart differ, and that the definitions of the kinds wait for Ryan's approval. Federal Register says what happens when the president changes, and corrects the claim that runs fail until the new president's first document. The home page's President column now says what the president's page has. Words and figures and the methodology page name the exception for the definitions.

@@ -1,9 +1,10 @@
 ---
 import type { PresidentialDocumentKind } from "../db/schema";
 import { presidentialDocumentKinds } from "../db/schema";
+import { TERM_START } from "../federal-register/schemas";
 import { updateWaitingSentence } from "../lib/bills-list";
 import { emptyListSentence } from "../lib/congress-param";
-import { formatCount, ordinal } from "../lib/format";
+import { formatCount, formatDate, ordinal } from "../lib/format";
 import { trackersLoading } from "../lib/home";
 import {
   billOutcomes,
@@ -11,6 +12,7 @@ import {
   countOf,
   documentGapSentences,
   documentsHeading,
+  kindDefinitions,
   kindWords,
   presidentPath,
 } from "../lib/president";
@@ -97,7 +99,7 @@ const updates = updateWaitingSentence(
                       )}
                     </svg>
                   </a>
-                  <p>{kindWords[value].sentence}</p>
+                  <p>{kindDefinitions[value]}</p>
                 </li>
               ))}
             </ul>
@@ -111,6 +113,7 @@ const updates = updateWaitingSentence(
     <section>
       <h2>Bills of the {ordinal(congress)} Congress</h2>
       <CongressSwitch current={congress} now={now} />
+      <p class="note">These are the bills of one Congress, not of the president's whole term.</p>
       {
         billCounts.length === 0 ? (
           <p>{emptyListSentence(congress, now)}</p>
@@ -149,7 +152,7 @@ const updates = updateWaitingSentence(
             <h2>Documents signed each month</h2>
             <MonthChart months={chartMonths(months, now)} counts={months} />
             <p class="note">
-              Each document counts once, in the month it was signed, or published if the Federal Register gives no signing date. It appears here only after it is published, usually some days after the signing. <a href="/methodology#president">How documents are counted</a>
+              Each document counts once, in the month it was signed, or published if this site has no signing date for it. It appears here only after it is published, usually some days after the signing. The first bar starts on {formatDate(TERM_START)}, and the last covers the current month so far. <a href="/methodology#president">How documents are counted</a>
             </p>
           </section>
           <section id="list">
@@ -164,8 +167,13 @@ const updates = updateWaitingSentence(
             {documents.items.length > 0 && (
               <>
                 <p class="note">
-                  The newest comes first. Titles are the Federal Register's own.{hasNotes && " In its notes, “EO” stands for executive order and “Proc.” for proclamation."}
+                  The newest comes first. Each title is the document's own, as the president issued it, and not this site's description.
                 </p>
+                {hasNotes && (
+                  <p class="note">
+                    The notes are the Federal Register's. In them, “EO” stands for executive order, “Proc.” for proclamation, and “Memo.” for memorandum. “91 FR 17839” means page 17839 of volume 91 of the Federal Register, which has one volume a year.
+                  </p>
+                )}
                 <DocumentRows documents={documents.items} />
                 <Pagination page={documents.page} pages={documents.pages} hrefOf={(page) => listPath({ page })} />
               </>
@@ -243,13 +251,20 @@ const updates = updateWaitingSentence(
     height: 0.8rem;
     border-left: 1px solid var(--ink);
     fill: var(--muted);
-    /* Keeps the bar when a forced-colours mode replaces the colours. */
-    forced-color-adjust: none;
   }
 
   a:hover svg,
   [aria-current] svg {
     fill: var(--ink);
+  }
+
+  /* Forced colours do not reach the fill of a drawing. */
+  @media (forced-colors: active) {
+    svg,
+    a:hover svg,
+    [aria-current] svg {
+      fill: CanvasText;
+    }
   }
 
   .outcomes a {

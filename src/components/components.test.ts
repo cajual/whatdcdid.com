@@ -1238,7 +1238,7 @@ test("the trackers of a Congress without bills count none, and neither do orders
     gaps: noGaps,
   });
   expect(textOf(html)).toBe(
-    "Trackers Executive orders Not loaded yet. Supreme Court rulings Not built yet. Cases decided this term. Top jobs unfilled Not built yet. Posts vacant or held by an acting official.",
+    "Trackers Executive orders This site has none from the current term yet. Supreme Court rulings Not built yet. Cases decided this term. Top jobs unfilled Not built yet. Posts vacant or held by an acting official.",
   );
   expect(html).not.toMatch(/<a\b/);
 });
@@ -2118,7 +2118,7 @@ test("the tracker of executive orders does not depend on the Congress", async ()
     {
       href: "/president?kind=executive-order#list",
       current: undefined,
-      text: "1,298 Executive orders Signed since the president's term began on January 20, 2025",
+      text: "1,298 Executive orders Signed since the president's term began on January 20, 2025, and published",
     },
   ]);
 });
@@ -2212,10 +2212,24 @@ test("a document without a signing date, a PDF, or notes says so or leaves them 
     }),
   );
   expect(text).toContain(
-    "Published December 17, 2026 (no signing date given) Memorandum A",
+    "Published December 17, 2026 (no signing date on this site) Memorandum A",
   );
   expect(text).not.toContain("PDF");
   expect(text).not.toMatch(/notes: |In its notes/);
+});
+
+test("the page says what its list, its chart, and its bills cover", async () => {
+  const text = textOf(await renderPresident());
+  for (const sentence of [
+    "Each title is the document's own, as the president issued it, and not this site's description.",
+    "“EO” stands for executive order, “Proc.” for proclamation, and “Memo.” for memorandum.",
+    "“91 FR 17839” means page 17839 of volume 91 of the Federal Register, which has one volume a year.",
+    "or published if this site has no signing date for it",
+    "The first bar starts on January 20, 2025, and the last covers the current month so far.",
+    "These are the bills of one Congress, not of the president's whole term.",
+  ]) {
+    expect(text).toContain(sentence);
+  }
 });
 
 test("the parts of a bar differ by fill and outline, and the legend shows the same", async () => {

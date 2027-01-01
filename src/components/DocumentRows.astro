@@ -19,7 +19,7 @@ const rows = Astro.props.documents.map((document) => ({
         <div class="when">
           {signedOn ? "Signed" : "Published"}{" "}
           <time datetime={signedOn ?? publishedOn}>{formatDate(signedOn ?? publishedOn)}</time>
-          {!signedOn && <>{" "}<span>(no signing date given)</span></>}
+          {!signedOn && <>{" "}<span>(no signing date on this site)</span></>}
         </div>{" "}
         <div>
           <span class="label">{label}</span>{" "}

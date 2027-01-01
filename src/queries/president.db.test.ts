@@ -94,6 +94,11 @@ test("of two who signed last on one day, the president is the one who started si
   expect(await numbers()).toEqual(["first"]);
 });
 
+test("documents from before the term give no number of orders", async () => {
+  await addDocument(db, "a", { signedOn: "2025-01-19" });
+  expect(await signedOrders(db)).toBeNull();
+});
+
 test("a president without a name is not shown", async () => {
   await addDocument(db, "a", { presidentName: null });
   expect((await read()).president).toBeNull();

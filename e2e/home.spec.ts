@@ -368,7 +368,7 @@ test("each tracker equals the total of the list its link opens", async ({
   await expect(trackerItems(page)).toHaveText([
     /^\s*4\s+New laws\s+Became law, including over a veto\s*$/,
     /^\s*4\s+Halfway there\s+Passed one chamber, waiting on the other\s*$/,
-    /^\s*4\s+Executive orders\s+Signed since the president's term began on January 20, 2025\s*$/,
+    /^\s*4\s+Executive orders\s+Signed since the president's term began on January 20, 2025, and published\s*$/,
     /^\s*Supreme Court rulings\s+Not built yet\. [^\d—–]*$/,
     /^\s*Top jobs unfilled\s+Not built yet\. [^\d—–]*$/,
   ]);
@@ -442,11 +442,11 @@ test("each part that is not built says so, what it will hold, and nothing else",
   const main = page.getByRole("main");
   await expect(
     main.getByText("This part of the site is not built yet. It will show:"),
-  ).toHaveCount(4);
+  ).toHaveCount(3);
   const sections = main.locator("section").filter({
     hasText: "This part of the site is not built yet.",
   });
-  const names = ["Top headlines", "President", "Courts", "Agencies"];
+  const names = ["Top headlines", "Courts", "Agencies"];
   for (const [index, name] of names.entries()) {
     const section = sections.nth(index);
     await expect(section.getByRole("heading")).toHaveText(name);
@@ -468,6 +468,26 @@ test("each part that is not built says so, what it will hold, and nothing else",
       holds,
     );
   }
+});
+
+test("the President column says what the president's page has and what is not built", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const column = page
+    .getByRole("main")
+    .locator("section")
+    .filter({
+      has: page.getByRole("heading", { name: "President", exact: true }),
+    });
+  await expect(column).toContainText(
+    "The president's page lists the documents that the president has signed in this term and the Federal Register has published. It also counts the bills of one Congress that became law or were vetoed.",
+  );
+  await expect(column).toContainText(
+    "Travel and meetings with foreign leaders are not built yet.",
+  );
+  await column.getByRole("link").click();
+  await expect(page).toHaveURL("/president");
 });
 
 test("every link on the page leads to a page", async ({ page }) => {
