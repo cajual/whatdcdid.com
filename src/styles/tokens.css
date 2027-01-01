@@ -73,8 +73,11 @@
   --text-lg: 1.2rem;
   --text-xl: 1.9rem;
   --text-2xl: clamp(2.1rem, 1.2rem + 2vw, 3.2rem);
-  /* The title of a page. */
-  --text-poster: clamp(2.5rem, 1rem + 5.4vw, 6rem);
+  /*
+   * The title of a page. On a phone it shrinks with the window, so that the longest word of any
+   * title, the "Notwithstanding" of a vote on a veto at 9.3em, fits on one line at 320px.
+   */
+  --text-poster: min(9.6vw, clamp(2.5rem, 1rem + 5.4vw, 6rem));
 
   --space-1: 0.25rem;
   --space-2: 0.5rem;

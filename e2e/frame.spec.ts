@@ -424,6 +424,40 @@ test("without scripts a long line can still be moved, and the arrow says so", as
   await context.close();
 });
 
+test("on a phone no word of a page title is broken", async ({ page }) => {
+  // The words that take more than one line, with a hyphen counting as a place to break.
+  const broken = () =>
+    page.locator("h1").evaluate((title) => {
+      const text = title.firstChild as Text;
+      return [...text.data.matchAll(/[^\s-]+/g)]
+        .filter(({ 0: word, index }) => {
+          const range = document.createRange();
+          range.setStart(text, index);
+          range.setEnd(text, index + word.length);
+          const tops = [...range.getClientRects()].map(({ top }) => top);
+          return new Set(tops).size > 1;
+        })
+        .map(([word]) => word);
+    });
+  for (const width of [320, 360]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const path of [
+      "/topics/science-technology-and-communications",
+      "/topics/transportation-and-public-works",
+      "/methodology",
+    ]) {
+      await page.goto(path);
+      expect(await broken(), `${path} at ${width}`).toEqual([]);
+    }
+    // The longest word in a question the House or the Senate has voted on. The seed has no such vote.
+    await page.locator("h1").evaluate((title) => {
+      title.textContent =
+        "Passage, Objections of the President To The Contrary Notwithstanding";
+    });
+    expect(await broken(), `a vote at ${width}`).toEqual([]);
+  }
+});
+
 test("on a phone everything in the header and on the line is at least 44 pixels high", async ({
   page,
 }) => {
