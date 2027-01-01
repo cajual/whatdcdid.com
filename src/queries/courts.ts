@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lte, or, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
 import {
   courtArguments,
@@ -6,7 +6,7 @@ import {
   courtOpinions,
   ingestRuns,
 } from "../db/schema";
-import { latestFinish, latestSummary } from "../ingest/freshness";
+import { latestFinish } from "../ingest/freshness";
 import { knownCount } from "../lib/courts";
 import { shareDocket } from "../supreme-court/dockets";
 import {
@@ -47,13 +47,45 @@ export interface CourtsPage {
   opinions: OpinionRow[];
   /** The newest first, and those of one day by docket number. */
   arguments: ArgumentRow[];
-  /** What the last successful run says about the term, or null if it did not read it. */
+  /** What the last run that stored the lists says about the term, or null if it did not read it. */
   counts: TermCounts | null;
   /** How many opinions of this term and the next that run could not read. */
   unreadOpinions: number;
   /** The lists of the term that the Court did not have yet when that run asked for them. */
   missing: CourtList[];
+  /** When that run finished. It can be later than `updated`, because it may have failed. */
+  readAt: Date | null;
+  /** When a run last succeeded. */
   updated: Date | null;
+}
+
+/**
+ * The runs that stored what the Court's lists gave. A run that read the lists and then failed on
+ * the pages of single cases is one of them: it is recorded as failed, and its summary says what
+ * it stored. Any other failed run stored nothing.
+ */
+const storedLists = and(
+  eq(ingestRuns.source, "supreme-court"),
+  or(
+    eq(ingestRuns.status, "succeeded"),
+    and(
+      eq(ingestRuns.status, "failed"),
+      sql`jsonb_exists(${ingestRuns.summary}, 'opinionsStored')`,
+    ),
+  ),
+);
+
+/** The summary of the last run that stored the lists. */
+function listsSummary(db: Db) {
+  const latest = db
+    .select({ summary: ingestRuns.summary })
+    .from(ingestRuns)
+    .where(storedLists)
+    .orderBy(desc(ingestRuns.finishedAt))
+    .limit(1);
+  return sql<Record<string, unknown> | null>`${latest}`.mapWith(
+    ingestRuns.summary,
+  );
 }
 
 /** What the home page shows of a term. */
@@ -88,7 +120,7 @@ export async function courtsSummary(
           limit 3
         ) n
       )`,
-      summary: latestSummary(db, "supreme-court"),
+      summary: listsSummary(db),
       updated: latestFinish(db, "supreme-court"),
     })
     .from(sql`(select 1) as one`);
@@ -114,14 +146,10 @@ export function courtsPage(db: Db, term: number): Promise<CourtsPage> {
       .select({
         finishedAt: ingestRuns.finishedAt,
         summary: ingestRuns.summary,
+        updated: latestFinish(snapshot, "supreme-court"),
       })
       .from(ingestRuns)
-      .where(
-        and(
-          eq(ingestRuns.source, "supreme-court"),
-          eq(ingestRuns.status, "succeeded"),
-        ),
-      )
+      .where(storedLists)
       .orderBy(desc(ingestRuns.finishedAt))
       .limit(1);
     const opinions = await snapshot
@@ -212,7 +240,8 @@ export function courtsPage(db: Db, term: number): Promise<CourtsPage> {
       unreadOpinions:
         (counts?.opinionsRejected ?? 0) + (next?.opinionsRejected ?? 0),
       missing: missingLists(run?.summary ?? null, term),
-      updated: run?.finishedAt ?? null,
+      readAt: run?.finishedAt ?? null,
+      updated: run?.updated ?? null,
     };
   });
 }

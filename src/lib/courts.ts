@@ -205,7 +205,9 @@ export function termMonths(
   const thisMonth = monthOf(dayInWashington(now));
   const lastDay = readAt ? dayInWashington(readAt) : "";
   const lastRead = monthOf(lastDay);
-  const oldMonth = readAt && isOld(readAt, now) ? lastRead : null;
+  // After the end of the term the numbers are final, so none of them goes only up to a day.
+  const oldMonth =
+    readAt && isOld(readAt, now) && lastDay <= termEnd(term) ? lastRead : null;
   const stateOf = (month: string) => {
     if (month > thisMonth) return "ahead";
     return month > lastRead ? "unread" : "read";

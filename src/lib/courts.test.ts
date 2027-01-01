@@ -245,6 +245,19 @@ test("the months of a term run from October, and those ahead are marked", () => 
   ).toEqual({ month: "2026-10", signed: 0, unsigned: 1, state: "read" });
 });
 
+test("a month says the day its number goes up to only while the term can still get an opinion", () => {
+  const lastMonth = (readAt: string) =>
+    termMonths(
+      [{ decidedOn: "2027-10-01", authorCode: "PC" }],
+      2026,
+      new Date("2027-10-22T12:00:00Z"),
+      new Date(readAt),
+    ).at(-1);
+  // The term ended on October 3, so a read on October 20 has all of it.
+  expect(lastMonth("2027-10-20T12:00:00Z")?.readTo).toBeUndefined();
+  expect(lastMonth("2027-10-02T12:00:00Z")?.readTo).toBe("2027-10-02");
+});
+
 test("a term that is not loaded says whether the Court had its lists", () => {
   expect(notLoadedSentence(2027, [])).toBe(
     "This site has not loaded the Court's lists for October Term 2027 yet.",

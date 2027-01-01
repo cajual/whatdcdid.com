@@ -576,3 +576,7 @@ The money page has a link in the navigation, a part of the home page, cards on t
 ## [2026-12-31] add | The courts page
 
 The courts page is new: what it counts, what it must not say, how the bench is drawn, and what to change when the Court's membership changes. The home page describes the Courts column and the tracker of the Supreme Court's opinions, the methodology page lists its new section, and architecture gives the sources of both pages.
+
+## [2027-01-01] fix | The courts page and a run that failed after it stored the lists
+
+The courts page says which run its counts and its months go by, which is the last one that stored the lists, also if it then failed, and why the time in the foot stays that of the last success.

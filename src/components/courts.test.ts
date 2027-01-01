@@ -64,7 +64,7 @@ async function render(changes: Record<string, unknown> = {}) {
       counts,
       unreadOpinions: 0,
       missing: [],
-      updated: new Date("2026-12-15T11:30:00Z"),
+      readAt: new Date("2026-12-15T11:30:00Z"),
       now: new Date("2026-12-15T12:00:00Z"),
       ...changes,
     },
@@ -247,7 +247,7 @@ test("the page claims no votes, no winner, and nothing about orders it does not 
 test("a month that began after the last read has no number", async () => {
   const stale = {
     opinions: [{ ...opinion, decidedOn: "2026-10-14" }],
-    updated: new Date("2026-11-03T12:00:00Z"),
+    readAt: new Date("2026-11-03T12:00:00Z"),
   };
   const { text } = await render(stale);
   expect(text).toContain("November 2026: 0 opinions to November 3");
@@ -267,7 +267,7 @@ test("the month of an old last read has its number only to that day", async () =
   const at = (readAt: string, decidedOn = "2026-10-14") =>
     render({
       opinions: [{ ...opinion, decidedOn }],
-      updated: new Date(readAt),
+      readAt: new Date(readAt),
       now: new Date("2026-12-20T12:00:00Z"),
     });
   const old = await at("2026-12-01T12:00:00Z");
@@ -296,7 +296,7 @@ test("a term that was read after its end is complete", async () => {
       await render({
         term: 2025,
         opinions: [{ ...opinion, decidedOn: "2026-06-30" }],
-        updated: new Date(readAt),
+        readAt: new Date(readAt),
         now: new Date("2026-12-20T12:00:00Z"),
       })
     ).text;
