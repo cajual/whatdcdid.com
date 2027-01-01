@@ -31,15 +31,15 @@ fi
 
 # Two worktrees with one slot share their test databases, and each then fails tests at random
 # while the other runs. The slot of a worktree is read from the port in its .env.
-# The directory claims the slot until this run ends, so that a second run started at the same
-# time with the same slot stops here: mkdir fails if the directory is there.
+# A lock on this file claims the slot until the run ends, so that a second run started at the
+# same time with the same slot stops here. The kernel drops the lock when the process ends,
+# however it ends, so a killed run cannot leave the slot claimed. The file itself stays.
 mkdir -p "$root/.claude/worktrees"
-lock="$root/.claude/worktrees/.slot-$slot.lock"
-if ! mkdir "$lock" 2>/dev/null; then
-  echo "Another run is taking slot $slot now ($lock). Nothing was created." >&2
+exec 9>"$root/.claude/worktrees/.slot-$slot.lock"
+if ! flock --nonblock 9; then
+  echo "Another run is taking slot $slot now. Nothing was created." >&2
   exit 1
 fi
-trap 'rmdir "$lock"' EXIT
 taken=$(git -C "$root" worktree list --porcelain | sed -n 's/^worktree //p' | node -e '
 const { readFileSync } = require("node:fs");
 const { parseEnv } = require("node:util");
@@ -63,7 +63,7 @@ fi
 # stops here leaves nothing behind and can be repeated. It holds the API key: mktemp makes
 # the file readable by its owner only, and moving it into the worktree keeps that.
 env_file=$(mktemp)
-trap 'rm -f "$env_file"; rmdir "$lock"' EXIT
+trap 'rm -f "$env_file"' EXIT
 # Node reads the file as it does for the scripts (quotes, comments, `export`), and the
 # two addresses are rebuilt from what it read, so nothing depends on how a line is written.
 # The old lines for the three variables are left out and new ones are added at the end.
