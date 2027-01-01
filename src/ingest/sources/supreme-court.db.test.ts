@@ -72,13 +72,13 @@ const isDocket = (address: string | number) =>
 /**
  * Runs the source once, with `changes` to the recorded pages. Null is a server error, and a URL
  * is a redirect to it. `clock` is given how many requests were sent. `docket` gives the answer
- * for a docket page; without it there is none.
+ * for a docket page; without it that is the recorded entry.
  */
 async function run(
   changes: Partial<Record<keyof typeof pages, string | URL | null>> = {},
   at = now,
   clock: (requests: number) => Date = () => at,
-  docket: (name: string) => Response = () => new Response("", { status: 404 }),
+  docket: (name: string) => Response = (name) => docketPage(name),
 ) {
   const answers = new Map(
     Object.entries({ ...pages, ...changes }).map(([key, answer]) => [
@@ -151,7 +151,12 @@ beforeEach(async () => {
 afterAll(close);
 
 test("a run stores both terms with four requests and asks for 20 docket pages, each more than a second after the last", async () => {
-  const { status, error, summary, events } = await run();
+  const { status, error, summary, events } = await run(
+    {},
+    now,
+    undefined,
+    () => new Response("", { status: 404 }),
+  );
   expect(error).toBeUndefined();
   expect(status).toBe("succeeded");
   // The term before comes first, and then the docket pages.
@@ -189,6 +194,8 @@ test("a run stores both terms with four requests and asks for 20 docket pages, e
     signedRefusals: [],
     judgmentsFailed: 0,
     judgmentsPending: 56,
+    judgmentsWaiting: 0,
+    docketFailedRuns: 1,
     judgmentsStoppedBy: "budget",
     judgmentsUnresolved: expect.any(Array),
     judgmentsOnApplications: 0,
@@ -1147,10 +1154,10 @@ test("a page that gives no entry is counted by its reason, named, and tried last
   const { status, summary } = await runWith(faulty);
   expect(status).toBe("succeeded");
   const unresolved = [
-    "2026-2: unreadable page",
-    "2025-73: no entry",
-    "2026-3: 404",
-    "2026-1: 403",
+    "2026-2: unreadable page; 1; 2026-12-31T12:00:00.000Z",
+    "2025-73: no entry; 1; 2026-12-31T12:00:00.000Z",
+    "2026-3: 404; 1; 2026-12-31T12:00:00.000Z",
+    "2026-1: 403; 1; 2026-12-31T12:00:00.000Z",
   ];
   expect(summary).toMatchObject({
     judgmentsStored: 16,
@@ -1210,6 +1217,171 @@ test("the docket pages stop at the deadline", async () => {
     judgmentsPending: 74,
     judgmentsStoppedBy: "deadline",
   });
+});
+
+/** Loads every entry but those of `names`, whose pages answer with `status`. */
+async function loadAllBut(names: string[], status: number) {
+  const answer = (name: string) =>
+    names.includes(name) ? new Response("", { status }) : docketPage(name);
+  for (let times = 0; times < 4; times += 1) await runWith(answer);
+  return answer;
+}
+const hoursAfter = (time: Date, hours: number) =>
+  minutesAfter(time, hours * 60);
+
+test("a page that never gives an entry is asked for less and less often", async () => {
+  // Its first failure is in the first of four runs, and its second in the last of them.
+  const answer = await loadAllBut(["25-459"], 404);
+  const asked = async (at: Date) => {
+    const { summary, events } = await runWith(answer, at);
+    return [askedFor(events).length, summary?.judgmentsWaiting];
+  };
+  expect(await asked(hoursAfter(now, 2.5))).toEqual([0, 1]);
+  expect(await asked(hoursAfter(now, 3))).toEqual([1, 0]);
+  expect(await asked(hoursAfter(now, 26.5))).toEqual([0, 1]);
+  expect(await asked(hoursAfter(now, 27))).toEqual([1, 0]);
+  expect(await asked(hoursAfter(now, 27 + 167.5))).toEqual([0, 1]);
+  const week = await runWith(answer, hoursAfter(now, 27 + 168));
+  expect(askedFor(week.events)).toEqual(["25-459"]);
+  expect(week.status).toBe("succeeded");
+  expect(week.summary).toMatchObject({
+    judgmentsNotFound: 1,
+    judgmentsUnresolved: ["2026-3: 404; 5; 2027-01-15T15:00:00.000Z"],
+  });
+  const found = await runWith(docketPage, hoursAfter(now, 27 + 336));
+  expect(found.summary).toMatchObject({
+    judgmentsStored: 1,
+    judgmentsUnresolved: [],
+  });
+});
+
+test("a correction of the opinion ends its wait", async () => {
+  const answer = await loadAllBut(["25-459"], 404);
+  const changes = {
+    opinions2026: change(pages.opinions2026, "25-459_new", "25-459_b"),
+  };
+  const corrected = await runWith(answer, later, changes);
+  expect(askedFor(corrected.events)).toEqual(["25-459"]);
+  expect(corrected.summary).toMatchObject({
+    judgmentsUnresolved: ["2026-3: 404; 1; 2026-12-31T12:30:00.000Z"],
+  });
+});
+
+test("a correction ends the wait also if the run has no time to ask", async () => {
+  const answer = await loadAllBut(["25-459"], 404);
+  const changes = {
+    opinions2026: change(pages.opinions2026, "25-459_new", "25-459_b"),
+  };
+  const stopped = await runWith(answer, later, changes, (requests) =>
+    minutesAfter(later, requests >= 4 ? minutesLeft : 0),
+  );
+  expect(stopped.summary).toMatchObject({
+    judgmentsPending: 1,
+    judgmentsUnresolved: [],
+  });
+  const next = await runWith(answer, minutesAfter(later, 30), changes);
+  expect(askedFor(next.events)).toEqual(["25-459"]);
+});
+
+test("a temporary failure does not make an opinion wait", async () => {
+  const answer = await loadAllBut(["25-459"], 503);
+  for (const minutes of [30, 60, 90]) {
+    const { events, summary } = await runWith(
+      answer,
+      minutesAfter(now, minutes),
+    );
+    expect(askedFor(events)).toEqual(["25-459"]);
+    expect(summary).toMatchObject({ judgmentsWaiting: 0 });
+  }
+});
+
+test.each([401, 403, 429])(
+  "three refusals in a row with %i stop the docket pages",
+  async (refusal) => {
+    let sent = 0;
+    const answer = (name: string) => {
+      sent += 1;
+      // The third of these is an answer, so the count starts again after it.
+      return sent === 3
+        ? docketPage(name)
+        : new Response("", { status: refusal });
+    };
+    const { status, summary } = await runWith(answer);
+    expect(status).toBe("succeeded");
+    expect(summary).toMatchObject({
+      opinionsStored: 76,
+      docketRequests: 6,
+      judgmentsStored: 1,
+      judgmentsFailed: 5,
+      judgmentsPending: 70,
+      judgmentsStoppedBy: "refusals",
+    });
+  },
+);
+
+test("three runs in a row whose docket pages all fail end in a failed run with its writes, until one gives an entry", async () => {
+  const refuse = () => new Response("", { status: 403 });
+  const at = (runs: number) => minutesAfter(now, 30 * runs);
+  for (const runs of [0, 1]) {
+    const { status, summary } = await runWith(refuse, at(runs));
+    expect(status).toBe("succeeded");
+    expect(summary).toMatchObject({
+      docketRequests: 3,
+      docketFailedRuns: runs + 1,
+    });
+  }
+  const third = await runWith(refuse, at(2), newLink);
+  expect(third.status).toBe("failed");
+  expect(third.error).toBe(
+    "supreme-court: no docket page gave an entry in 3 runs that asked for at least 3",
+  );
+  expect(third.summary).toMatchObject({
+    opinionsStored: 1,
+    docketFailedRuns: 3,
+  });
+  expect((await stored()).opinions[2]?.pdfUrl).toContain("610us1r01_b");
+  expect(await lastUpdated(db, ["supreme-court"])).toEqual(at(1));
+
+  const mended = await runWith(docketPage, at(3), newLink);
+  expect(mended.status).toBe("succeeded");
+  expect(mended.summary).toMatchObject({ docketFailedRuns: 0 });
+});
+
+test("a run stays failed while the pages wait, and they are asked for again within a day", async () => {
+  const names = ["25-459", "26a560", "26a476"];
+  const answer = await loadAllBut(names, 404);
+  // The four runs gave entries of other opinions, so the count starts after them.
+  for (const [hours, status, asked] of [
+    [3, "succeeded", 3],
+    [27, "succeeded", 3],
+    [28, "succeeded", 0],
+    [195, "failed", 3],
+    [196, "failed", 0],
+    [218.5, "failed", 0],
+    [219, "failed", 3],
+  ] as const) {
+    const result = await runWith(answer, hoursAfter(now, hours));
+    expect([hours, result.status, askedFor(result.events).length]).toEqual([
+      hours,
+      status,
+      asked,
+    ]);
+  }
+  const mended = await runWith(docketPage, hoursAfter(now, 243));
+  expect(mended.status).toBe("succeeded");
+  expect(mended.summary).toMatchObject({ judgmentsStored: 3 });
+});
+
+test("fewer than three opinions without an entry never fail a run", async () => {
+  const answer = await loadAllBut(["25-459", "26a560"], 404);
+  for (const days of [1, 2, 10, 20, 30]) {
+    const { status, summary } = await runWith(
+      answer,
+      hoursAfter(now, 24 * days),
+    );
+    expect(status).toBe("succeeded");
+    expect(summary).toMatchObject({ docketFailedRuns: 0 });
+  }
 });
 
 const newLink = {
@@ -1291,7 +1463,7 @@ test("the entry of a case that is no longer the opinion's is removed at once", a
   expect(summary).toMatchObject({
     judgmentsRemoved: 1,
     judgmentsNotFound: 1,
-    judgmentsUnresolved: ["2026-3: 404"],
+    judgmentsUnresolved: ["2026-3: 404; 1; 2026-12-31T12:30:00.000Z"],
   });
   expect(await judgments()).toHaveLength(75);
   expect(await positions()).toHaveLength((placedCount - 1) * 9);
@@ -1394,7 +1566,9 @@ test("a day with two judgments stores nothing and is counted", async () => {
     judgmentsStored: 19,
     judgmentsMissing: 0,
     judgmentsSeveralEntries: 1,
-    judgmentsUnresolved: ["2026-3: several entries"],
+    judgmentsUnresolved: [
+      "2026-3: several entries; 1; 2026-12-31T12:00:00.000Z",
+    ],
   });
 });
 

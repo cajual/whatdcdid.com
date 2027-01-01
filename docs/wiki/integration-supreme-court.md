@@ -140,26 +140,48 @@ A run reads the docket page of an opinion when:
 - its row in `court_opinions` changed, in this run or after the entry was fetched. The stored entry is also read again at once, without waiting for the page: if the list now has another author, the positions are removed in the same run
 - its day or docket number is no longer the one that the stored entry belongs to. The entry and the positions are then deleted at once, because they may be another case's
 
-A run sends at most 20 of these requests, for the newest opinions first. Those that gave no entry in an earlier run come last, so that they cannot hold up the others.
+A run sends at most 20 of these requests, for the newest opinions first. Those that gave no entry in an earlier run come last, so that they cannot hold up the others, and [wait longer each time](#when-to-ask-again).
 
 **A change that the Court makes only to the docket entry is not noticed.** In practice the row of an opinion changes when its link or citation does, as when the edited version replaces the first one, and that leads to another read. To read an entry again by hand, delete its row from `court_judgments`.
 
-When a second request fails or finds no entry, the stored entry stays, and the next run tries again.
+When a second request fails or finds no entry, the stored entry stays, and the page is asked for again like any other that failed.
 
 A change of the rules needs no request. Raise `JUDGMENT_RULES_VERSION`, and the next run reads every stored entry again, those of earlier terms too. So does going back to an older version. There is one limit: whether the docket calls the parties petitioner or appellant is on the page and not in the entry. It is known only from an earlier `prevailing_party`. If that is null, as for every vacated judgment, and newer rules give a result with a winner, the party stays null and is counted in `partyUnread`, until the row is deleted and read anew.
 
 ### What can go wrong with a page
 
-None of these fails the run. Each one is counted, and `judgmentsUnresolved` names the opinion with the reason.
+None of these fails the run by itself. Each one is counted, and `judgmentsUnresolved` names the opinion with the reason.
 
 - The page is missing (404).
 - The page arrives, but the day has no entry with an opinion or a judgment.
 - More than one entry of the day has an opinion or a judgment, in any wording. One of them alone could be wrong about the case, so none is stored.
 - The page cannot be used: another error status, a page over 1 MB, a title of another case, a page that was cut off, an entry of a form that we do not know, or a docket number that gives no address.
 
-Five temporary failures with no success between them stop the docket pages for this run. The rules for the four lists are unchanged.
+Two things stop the docket pages for this run. The rules for the four lists are unchanged.
 
-If the Court changes the layout of its docket pages, runs go on succeeding. Only `judgmentsFailed` and `judgmentsUnresolved` say so, and nothing alerts on them.
+- Five temporary failures (an error of the server, or no answer) with no page between them.
+- Three answers in a row of 401, 403, or 429, which say that the site does not want our requests. Any other answer starts the count again.
+
+### When to ask again
+
+Some pages never give an entry. Without a limit every run, one each half hour, would ask for them again, and nobody would notice. So an opinion waits after each failure, counted in a row:
+
+| Failure | Asked again |
+| --- | --- |
+| First | In the next run |
+| Second | After 3 hours |
+| Third | After a day |
+| Fourth and later | After 7 days |
+
+The first two steps are short because the entry may be put on the docket later than the opinion on the list. We have not measured how much later. A temporary failure adds nothing to the count and has no wait. A 429 does, although it passes, because it asks us to send less. When the Court corrects the opinion in its list, the count starts again.
+
+The waits are in `judgmentsUnresolved` in the run's summary, one line for each opinion: `2026-3: 404; 2; 2027-01-01T15:00:00.000Z` is the second failure in a row, not to be asked for before that time. A run that is rolled back writes no summary, so the one before it counts. The list has at most 200 lines, and two terms have about 150 opinions. If there are more, those with the earliest times are left out, and the next run asks for them as if they had not failed. To ask for a page at once, remove its line from the summary of the newest run that has the list.
+
+**A run fails when the docket pages have given nothing for three runs.** Only runs that sent at least three of these requests count, and the three need not follow each other directly: a run with fewer says nothing and leaves the count as it is. Any reason counts, temporary failures included, so this also notices a new layout of the pages. The run keeps what it wrote and is recorded as failed, so "last updated" on the pages that use this source stops moving, although the lists themselves are current.
+
+Every run after it fails too, until a page gives an entry. Otherwise the next run, in which all the pages wait, would succeed and hide it. While runs fail, an opinion that fails again waits no longer than a day, so the source mends itself within a day after the site answers again. The count also ends when fewer than three opinions are without their entry, because then the fault is in their pages.
+
+This does not notice a site that refuses us while only one or two opinions are due. `judgmentsStoppedBy` and `judgmentsUnresolved` say so, and nothing alerts on them.
 
 ### The result
 
@@ -222,9 +244,11 @@ The day is 2026-12-09, that of *Salazar v. Paramount Global* (25-459), the newes
 | `judgmentsReadAgain` | Stored entries read again without their page, because the rules or the opinion changed |
 | `judgmentsRemoved` | Entries deleted because the opinion's day or docket number changed |
 | `judgmentsMissing`, `judgmentsSeveralEntries`, `judgmentsNotFound`, `judgmentsFailed` | Pages without an entry, pages with more than one, pages that do not exist, and pages that could not be used, in this run |
+| `docketFailedRuns` | Runs so far that asked for at least three docket pages and got no entry, without one since. From 3 on the run fails |
 | `judgmentsPending` | Opinions whose page is due and was not asked for in this run |
-| `judgmentsStoppedBy` | Why it was not: `budget`, `deadline`, or `failures` |
-| `judgmentsUnresolved` | Each opinion that gave no entry when last tried, with the reason |
+| `judgmentsWaiting` | Opinions whose page failed before and is not due yet |
+| `judgmentsStoppedBy` | Why the requests ended early: `budget`, `deadline`, `failures`, or `refusals` |
+| `judgmentsUnresolved` | Each opinion that gave no entry when last tried, with the reason, the failures in a row, and the time before which it is not asked for |
 | `positionsPlaced`, `positionsRefused` | Opinions with an entry, with and without rows for the justices |
 | `judgmentsOnApplications` | Entries on applications, which have no result |
 | `resultUnread` | Other entries whose result could not be read |
