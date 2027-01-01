@@ -190,8 +190,11 @@ export async function votesFreshness(
  */
 export interface DocumentGaps {
   rejected: number;
-  malformedFields: number;
+  /** The kinds, signing dates, and presidents that could not be read. Other fields change no number. */
+  malformed: number;
   unlisted: number;
+  unknownSubtypes: number;
+  withoutPresident: number;
 }
 
 /**
@@ -222,14 +225,19 @@ export async function documentsFreshness(
     )
     .groupBy(ingestRuns.source);
   const summary = latest.find(({ source }) => source === id)?.summary;
-  const gap = (field: keyof DocumentGaps) => Number(summary?.[field] ?? 0);
+  const gap = (field: string) => Number(summary?.[field] ?? 0);
   return {
     updated: oldestOf(latest, [id]),
     othersUpdated: oldestOf(latest, otherIds),
     gaps: {
       rejected: gap("rejected"),
-      malformedFields: gap("malformedFields"),
+      malformed:
+        gap("malformedSubtypes") +
+        gap("malformedSigningDates") +
+        gap("malformedPresidents"),
       unlisted: gap("unlisted"),
+      unknownSubtypes: gap("unknownSubtypes"),
+      withoutPresident: gap("withoutPresident"),
     },
   };
 }

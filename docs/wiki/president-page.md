@@ -36,9 +36,17 @@ Until the first run of `presidential-documents` has succeeded, the page says tha
 
 ## When the numbers may be off
 
-A run of the loader succeeds even if it could not read every document. `documentsFreshness` reads the counts of `rejected`, `malformedFields`, and `unlisted` from the last successful run, in the same query as the time of the last update. For each that is above zero there is one fixed sentence under the kinds and one under the home page's trackers, from `documentGapSentences`. They stand beside the numbers and not in the foot, because they qualify those numbers and not the age of the page.
+A run of the loader succeeds even if it could not read every document. `documentsFreshness` reads the [counts of the run](integration-federal-register.md#how-a-run-works) from the last successful one, in the same query as the time of the last update. For each of these that is above zero there is one fixed sentence under the kinds and one under the home page's trackers, from `documentGapSentences`:
 
-Each says "may be" and "up to", because the run does not know more. An unreadable document may already be stored from an earlier run, a malformed field may be only the link to the PDF, and a document that is no longer listed may be the previous president's. A document can have several malformed fields, so their number is the most documents that they can affect.
+- documents that could not be read (`rejected`)
+- kinds, signing dates, and presidents that could not be read (the three `malformed` counts together)
+- stored documents that are no longer listed (`unlisted`)
+- documents of a kind we do not know (`unknownSubtypes`)
+- documents that name no president (`withoutPresident`)
+
+A malformed link to a PDF, note, or order number changes no number, so it is only in the run's summary. The sentences stand beside the numbers and not in the foot, because they qualify those numbers and not the age of the page.
+
+Each says "may be" and "up to", because the run does not know more. An unreadable document may already be stored from an earlier run, a malformed field may have kept its stored value, and a document that is no longer listed may be the previous president's. One document can have several malformed fields, so their number is the most documents that they can affect.
 
 ## Where the sentences on the kinds come from
 

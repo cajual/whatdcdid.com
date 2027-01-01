@@ -2,6 +2,7 @@ import { afterAll, beforeEach, expect, test } from "vitest";
 import { addBill, addDocument } from "../../test/db/rows";
 import { createDb } from "../db/client";
 import { ingestRuns } from "../db/schema";
+import { chartMonths } from "../lib/president";
 import { homePage } from "./home";
 import { presidentPage, signedOrders } from "./president";
 
@@ -159,15 +160,35 @@ test("the gaps are those of the last run that succeeded, also for the home page"
       summary,
     };
   };
-  const none = { rejected: 0, malformedFields: 0, unlisted: 0 };
+  const none = {
+    rejected: 0,
+    malformed: 0,
+    unlisted: 0,
+    unknownSubtypes: 0,
+    withoutPresident: 0,
+  };
   expect((await read()).gaps).toEqual(none);
   // A run from before the fields existed says nothing.
   await db.insert(ingestRuns).values(run(1, "succeeded", { rejected: 4 }));
   expect((await read()).gaps).toEqual({ ...none, rejected: 4 });
-  const gaps = { rejected: 1, malformedFields: 2, unlisted: 3 };
+  const same = {
+    rejected: 1,
+    unlisted: 3,
+    unknownSubtypes: 4,
+    withoutPresident: 5,
+  };
+  const summary = {
+    ...same,
+    // Two of these, such as a link to a PDF, change no number.
+    malformedFields: 8,
+    malformedSubtypes: 1,
+    malformedSigningDates: 2,
+    malformedPresidents: 3,
+  };
+  const gaps = { ...same, malformed: 6 };
   await db
     .insert(ingestRuns)
-    .values([run(2, "succeeded", gaps), run(3, "failed", {})]);
+    .values([run(2, "succeeded", summary), run(3, "failed", {})]);
   expect((await read()).gaps).toEqual(gaps);
   const home = await homePage(db, {
     congress: 119,
@@ -175,4 +196,14 @@ test("the gaps are those of the last run that succeeded, also for the home page"
     named: false,
   });
   expect(home.gaps).toEqual(gaps);
+});
+
+test("every document that counts is in a month of the chart", async () => {
+  await addDocument(db, "a", { signedOn: "2025-01-20" });
+  await addDocument(db, "b", { signedOn: "2026-12-31" });
+  await addDocument(db, "c", { signedOn: null, publishedOn: "2026-12-31" });
+  const { months, documents } = await read();
+  const shown = chartMonths(months, new Date("2026-12-31T23:59:59Z"));
+  expect(documents.total).toBe(3);
+  expect(shown.reduce((sum, { total }) => sum + total, 0)).toBe(3);
 });

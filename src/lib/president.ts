@@ -126,19 +126,54 @@ export function documentsHeading(
   return `${formatCount(total)} ${(total === 1 ? one : many).toLowerCase()}`;
 }
 
-/** For a page with `numbers` of documents, when the last run left doubt about them. */
+/**
+ * For a page with `numbers` of documents, when the last run left doubt about them. `ofKind` is
+ * what a document under the wrong kind is missing from.
+ */
 export function documentGapSentences(
-  { rejected, malformedFields, unlisted }: DocumentGaps,
+  {
+    rejected,
+    malformed,
+    unlisted,
+    unknownSubtypes,
+    withoutPresident,
+  }: DocumentGaps,
   numbers: string,
+  ofKind = "the number of another kind",
 ): string[] {
-  return [
-    rejected > 0 &&
-      `${formatCount(rejected)} ${rejected === 1 ? "document" : "documents"} in the Federal Register's list could not be read, so ${numbers} may be up to ${formatCount(rejected)} too low.`,
-    malformedFields > 0 &&
-      `${formatCount(malformedFields)} ${malformedFields === 1 ? "detail" : "details"} of the documents, such as a signing date or a link, could not be read, so ${numbers} may be off by ${malformedFields === 1 ? "1" : `up to ${formatCount(malformedFields)}`}.`,
-    unlisted > 0 &&
-      `The Federal Register no longer lists ${formatCount(unlisted)} ${unlisted === 1 ? "document stored here, or lists it as a correction of another" : "documents stored here, or lists them as corrections of others"}, so ${numbers} may be up to ${formatCount(unlisted)} too high.`,
-  ].filter((sentence) => sentence !== false);
+  const sentences: string[] = [];
+  const say = (
+    count: number,
+    write: (figure: string, isOne: boolean) => string,
+  ) => {
+    if (count > 0) sentences.push(write(formatCount(count), count === 1));
+  };
+  say(
+    rejected,
+    (n, isOne) =>
+      `${n} ${isOne ? "document" : "documents"} in the Federal Register's list could not be read, so ${numbers} may be up to ${n} too low.`,
+  );
+  say(
+    malformed,
+    (n, isOne) =>
+      `${n} ${isOne ? "kind, signing date, or president of a document" : "kinds, signing dates, or presidents of documents"} could not be read, so ${numbers} may be off by up to ${n}.`,
+  );
+  say(
+    unlisted,
+    (n, isOne) =>
+      `The Federal Register no longer lists ${n} ${isOne ? "document stored here, or lists it as a correction of another" : "documents stored here, or lists them as corrections of others"}, so ${numbers} may be up to ${n} too high.`,
+  );
+  say(
+    unknownSubtypes,
+    (n, isOne) =>
+      `${n} ${isOne ? "document has a kind this site does not know and is" : "documents have a kind this site does not know and are"} counted under “${kindWords.other.many}”, so ${ofKind} may be up to ${n} too low.`,
+  );
+  say(
+    withoutPresident,
+    (n, isOne) =>
+      `${n} ${isOne ? "document names no president and is" : "documents name no president and are"} not counted, so ${numbers} may be up to ${n} too low.`,
+  );
+  return sentences;
 }
 
 /** The parts of a bar, from the bottom up. */
@@ -156,13 +191,19 @@ export interface ChartMonth {
   total: number;
 }
 
-/** Every month from the start of the term to that of `now`, in UTC. */
+/**
+ * Every month from the start of the term to that of `now`, in UTC, or to the last with a document
+ * if that is later, so that the bars always add up to the number of documents.
+ */
 export function chartMonths(months: MonthCount[], now: Date): ChartMonth[] {
   const byMonth = Map.groupBy(months, ({ month }) => month);
   const start = new Date(TERM_START);
+  const end = new Date(
+    Math.max(now.getTime(), ...months.map(({ month }) => Date.parse(month))),
+  );
   const length =
-    12 * (now.getUTCFullYear() - start.getUTCFullYear()) +
-    now.getUTCMonth() -
+    12 * (end.getUTCFullYear() - start.getUTCFullYear()) +
+    end.getUTCMonth() -
     start.getUTCMonth() +
     1;
   return Array.from({ length }, (_, index) => {

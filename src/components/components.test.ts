@@ -75,7 +75,13 @@ function linksIn(html: string) {
 const inThe119th = new Date("2026-12-15T12:00:00Z");
 const inThe120th = new Date("2027-01-03T17:00:00Z");
 
-const noGaps = { rejected: 0, malformedFields: 0, unlisted: 0 };
+const noGaps = {
+  rejected: 0,
+  malformed: 0,
+  unlisted: 0,
+  unknownSubtypes: 0,
+  withoutPresident: 0,
+};
 
 test("the switch links to each started Congress, marks the one shown, and keeps the filter", async () => {
   const html = await render(

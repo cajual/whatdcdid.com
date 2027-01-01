@@ -80,6 +80,9 @@ test("a run stores every document but the reprint of one", async () => {
     unchanged: 0,
     rejected: 0,
     malformedFields: 0,
+    malformedSubtypes: 0,
+    malformedSigningDates: 0,
+    malformedPresidents: 0,
     corrections: 1,
     unlisted: 0,
     unknownSubtypes: 0,
@@ -369,4 +372,25 @@ test("a list whose pages never end fails the run", async () => {
   expect(status).toBe("failed");
   expect(error).toContain("more than 20 pages");
   expect(requests).toHaveLength(20);
+});
+
+test("the malformed fields that can change a number are counted one by one, and only once", async () => {
+  const { summary } = await run([
+    answer([
+      { ...order, subtype: 7, signing_date: "2027-12-11", president: "x" },
+      { ...order, document_number: "a", signing_date: "soon" },
+      { ...order, document_number: "b", pdf_url: "ftp://a" },
+      { ...order, document_number: "c", subtype: "Royal Decree" },
+      { ...order, document_number: "d", president: null },
+    ]),
+  ]);
+  expect(summary).toMatchObject({
+    malformedFields: 5,
+    malformedSubtypes: 1,
+    malformedSigningDates: 2,
+    malformedPresidents: 1,
+    // Not the first document, whose kind and president could not be read.
+    unknownSubtypes: 1,
+    withoutPresident: 1,
+  });
 });

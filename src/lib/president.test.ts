@@ -87,6 +87,11 @@ test("the chart has every month of the term, also one without a document", () =>
   const later = chartMonths(months, new Date("2026-12-31T23:00:00Z"));
   expect(later).toHaveLength(24);
   expect(later.at(-1)?.month).toBe("2026-12");
+  // A month that is counted is in the chart, even if this clock has not reached it.
+  const early = chartMonths(months, new Date("2025-01-31T00:00:00Z"));
+  expect(early.reduce((sum, { total }) => sum + total, 0)).toBe(
+    countOf(months),
+  );
 });
 
 test("the chart in words gives its range and its highest month", () => {
@@ -149,18 +154,35 @@ test("a bill that became law over a veto counts as a law, and each count has its
 });
 
 test("each way in which the numbers can be off has one sentence, and only if it happened", () => {
-  const none = { rejected: 0, malformedFields: 0, unlisted: 0 };
+  const none = {
+    rejected: 0,
+    malformed: 0,
+    unlisted: 0,
+    unknownSubtypes: 0,
+    withoutPresident: 0,
+  };
   const say = (gaps: Partial<typeof none>) =>
     documentGapSentences({ ...none, ...gaps }, "these numbers");
   expect(say({})).toEqual([]);
-  expect(say({ rejected: 1, malformedFields: 1, unlisted: 1 })).toEqual([
+  const all = (count: number) => ({
+    rejected: count,
+    malformed: count,
+    unlisted: count,
+    unknownSubtypes: count,
+    withoutPresident: count,
+  });
+  expect(say(all(1))).toEqual([
     "1 document in the Federal Register's list could not be read, so these numbers may be up to 1 too low.",
-    "1 detail of the documents, such as a signing date or a link, could not be read, so these numbers may be off by 1.",
+    "1 kind, signing date, or president of a document could not be read, so these numbers may be off by up to 1.",
     "The Federal Register no longer lists 1 document stored here, or lists it as a correction of another, so these numbers may be up to 1 too high.",
+    "1 document has a kind this site does not know and is counted under “Other documents”, so the number of another kind may be up to 1 too low.",
+    "1 document names no president and is not counted, so these numbers may be up to 1 too low.",
   ]);
-  expect(say({ rejected: 1200, malformedFields: 2, unlisted: 3 })).toEqual([
+  expect(say(all(1200))).toEqual([
     "1,200 documents in the Federal Register's list could not be read, so these numbers may be up to 1,200 too low.",
-    "2 details of the documents, such as a signing date or a link, could not be read, so these numbers may be off by up to 2.",
-    "The Federal Register no longer lists 3 documents stored here, or lists them as corrections of others, so these numbers may be up to 3 too high.",
+    "1,200 kinds, signing dates, or presidents of documents could not be read, so these numbers may be off by up to 1,200.",
+    "The Federal Register no longer lists 1,200 documents stored here, or lists them as corrections of others, so these numbers may be up to 1,200 too high.",
+    "1,200 documents have a kind this site does not know and are counted under “Other documents”, so the number of another kind may be up to 1,200 too low.",
+    "1,200 documents name no president and are not counted, so these numbers may be up to 1,200 too low.",
   ]);
 });

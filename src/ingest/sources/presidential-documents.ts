@@ -154,6 +154,16 @@ export async function storeDocuments(
   return written.length;
 }
 
+const countOf = (
+  documents: PresidentialDocument[],
+  test: (document: PresidentialDocument) => boolean,
+) => documents.filter(test).length;
+
+const isMalformed =
+  (column: PresidentialDocument["malformedColumns"][number]) =>
+  ({ malformedColumns }: PresidentialDocument) =>
+    malformedColumns.includes(column);
+
 /**
  * The president's documents of the current term, from the Federal Register. A correction or a
  * reprint is not stored, because it would count what the president signed once twice. A document
@@ -194,15 +204,25 @@ export const presidentialDocuments: Source = {
         (sum, document) => sum + document.malformedFields,
         0,
       ),
+      // Only these three can change a number on a page.
+      malformedSubtypes: countOf(originals, isMalformed("kind")),
+      malformedSigningDates: countOf(originals, isMalformed("signedOn")),
+      malformedPresidents: countOf(originals, isMalformed("presidentId")),
       corrections: documents.length - originals.length,
       unlisted,
-      unknownSubtypes: originals.filter(
-        ({ subtype }) => !isKnownSubtype(subtype),
-      ).length,
+      // A value that could not be read is counted above, and not here again.
+      unknownSubtypes: countOf(
+        originals,
+        (document) =>
+          !isKnownSubtype(document.subtype) && !isMalformed("kind")(document),
+      ),
       // Pages count the documents of one president, so they leave these out.
-      withoutPresident: originals.filter(
-        ({ presidentId }) => presidentId === null,
-      ).length,
+      withoutPresident: countOf(
+        originals,
+        (document) =>
+          document.presidentId === null &&
+          !isMalformed("presidentId")(document),
+      ),
       requests,
     };
   },

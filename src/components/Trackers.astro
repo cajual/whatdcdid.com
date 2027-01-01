@@ -31,6 +31,7 @@ const updates = updateWaitingSentence(
     shown.some((tracker) => stagesOf(tracker.stage).includes(stage)),
   ),
 );
+const numbers = "the number of executive orders";
 const kept = stillPassed(congress, counts);
 ---
 
@@ -95,7 +96,7 @@ const kept = stillPassed(congress, counts);
   }
   {
     orders !== null &&
-      documentGapSentences(gaps, "the number of executive orders").map((sentence) => (
+      documentGapSentences(gaps, numbers, numbers).map((sentence) => (
         <p class="note">{sentence}</p>
       ))
   }
