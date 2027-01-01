@@ -82,6 +82,18 @@ export const pageLinks = (shown: number | Congresses) => {
       icon: "agencies",
       line: "The president's nominations in this Congress, by outcome and by organization.",
     },
+    agencies: {
+      label: "Agencies",
+      href: "/agencies",
+      icon: "agencies",
+      line: "What this page will show about the agencies. It is not built yet.",
+    },
+    courts: {
+      label: "Courts",
+      href: "/courts",
+      icon: "courts",
+      line: "The Supreme Court's opinions and arguments, term by term.",
+    },
     money: {
       label: "Money",
       href: "/money",
