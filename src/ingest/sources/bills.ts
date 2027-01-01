@@ -467,27 +467,10 @@ async function fillMilestones({ db, clock, deadline }: SourceContext) {
 }
 
 /**
- * Whether what the list last gave for a bill is no newer than its stored detail. The list gives the
- * day of a change and no time, so a later change on the day of the detail shows only in the latest
- * action. Null or false if no detail is stored.
- */
-const noChangeListedSince = and(
-  // The version starts with the detail's own update time. See `versionOf`.
-  sql`left(${billsTable.listUpdateDate}, 10) <= left(${billsTable.detailVersion}, 10)`,
-  sql`(${billsTable.latestActionDate} is null or exists (
-    select 1 from ${billActions}
-    where ${billActions.billId} = ${billsTable.id}
-      and ${billActions.actionDate} = ${billsTable.latestActionDate}
-      and ${billActions.text} is not distinct from ${billsTable.latestActionText}
-  ))`,
-);
-
-/**
  * Works out again the stage of each fetched bill that its Congress left unfinished, so that
- * it becomes "died" even if the API never lists the bill again. That includes a bill whose detail
- * fails, if the list has shown no change since the stored one. With a change it keeps its last
- * stage until the detail is stored, and so does every bill of a Congress in `unread`, whose list
- * may have left out a change.
+ * it becomes "died" even if the API never lists the bill again. A bill whose detail always
+ * fails keeps its last stage, and so does every bill of a Congress in `unread`, whose list may
+ * have left out a change.
  */
 async function closeEndedCongresses(tx: Tx, now: Date, unread: number[]) {
   const ended = coveredCongresses.filter(
@@ -507,10 +490,7 @@ async function closeEndedCongresses(tx: Tx, now: Date, unread: number[]) {
         inArray(billsTable.congress, ended),
         // The stored actions have to be all of them. A bill with a change waiting may have
         // passed since, and one that was only listed has no actions yet.
-        or(
-          eq(billsTable.needsDetail, false),
-          and(isNotNull(billsTable.detailFailedAt), noChangeListedSince),
-        ),
+        eq(billsTable.needsDetail, false),
         or(
           isNull(billsTable.stage),
           notInArray(billsTable.stage, stagesThatOutliveCongress),

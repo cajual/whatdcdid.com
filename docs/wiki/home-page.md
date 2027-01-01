@@ -44,7 +44,7 @@ The chart's "counts two Congresses" rule is older, and goes by the calendar. An 
 
 A bills list across Congresses would need only one link, but bill numbers repeat between Congresses, so every row and filter would have to name one.
 
-**After a Congress ends**, the first successful ingest moves the bills that one chamber passed to `died`. "Halfway there" would fall to about zero and suggest that the chambers passed nothing, so the page shows "Unfinished when it ended" in its place. `isClosed` decides by whether any bill is at `died` and not by the clock, because the ingest closes the Congress some time after noon. A bill with a change waiting keeps its stage, and a note says how many do (`stillPassed`).
+**After a Congress ends**, the first successful ingest moves the bills that one chamber passed to `died`. "Halfway there" would fall to about zero and suggest that the chambers passed nothing, so the page shows "Unfinished when it ended" in its place. `isClosed` decides by whether any bill is at `died` and not by the clock, because the ingest closes the Congress some time after noon. A bill with an update waiting keeps its stage, and a note says how many do (`stillPassed`).
 
 ## Zero and unknown
 
