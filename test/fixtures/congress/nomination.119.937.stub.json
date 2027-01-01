@@ -1,0 +1,21 @@
+{
+ "nomination": {
+  "authorityDate": "2026-04-27",
+  "citation": "PN937",
+  "congress": 119,
+  "description": "David Brat, of , to be Ambassador to Australia",
+  "nominationType": {
+   "isCivilian": true
+  },
+  "number": 937,
+  "partNumber": "00",
+  "receivedDate": "2026-04-27",
+  "updateDate": "2026-04-28T11:00:36Z"
+ },
+ "request": {
+  "congress": "119",
+  "contentType": "application/json",
+  "format": "json",
+  "number": "937"
+ }
+}

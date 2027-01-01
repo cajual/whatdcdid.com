@@ -1,0 +1,78 @@
+# Nominations
+
+The source `nominations` loads what the president sent to the Senate for its consent, and what became of it, from the [Congress.gov API](integration-congress-api.md). The tables are described in the [data model](data-model.md#nominations-nomination_actions).
+
+Everything here was checked against the live API on 2026-12-31.
+
+## Endpoints
+
+| Path | What it gives | Schema in `src/congress/nominations.ts` |
+| --- | --- | --- |
+| `/nomination/{congress}` | Every nomination of a Congress, with its latest action | `nominationListPage` |
+| `/nomination/{congress}/{number}-{part}` | One nomination, with its posts | `nominationDetail` |
+| `/nomination/{congress}/{number}-{part}/actions` | Its actions, newest first | `nominationActionsPage` |
+
+The part is left out of the address of a nomination that was not split. The names of the people on a list have an address of their own, which we do not request.
+
+## What the responses do that you might not expect
+
+- **Paging by offset loses nominations.** Nominations that were updated in the same second come in an order that differs from one page to the next. Read by offset, the 119th Congress gave 2,468 entries, as many as its `count`, but five nominations were on two pages and five others on none. Two passes lost the same five. The next section says how we read the list instead. The bill and member lists are still paged by offset.
+- **The number alone can name something else.** When the Senate splits a nomination into parts, the list has the parts, and the address without a part answers with a leftover. `/nomination/119/937` describes one of the people and has no actions. A run only asks for what the list has.
+- **A nomination can be for several posts, or many people.** Congress.gov calls the entries of `nominees` nominees, but each is a post, or a list of people for one. Civilian nominations can be lists too: PN1473 names 139 members of the Foreign Service.
+- **The latest action does not say what became of a nomination.** PN11-22 was confirmed, and its latest action is a later motion to reconsider. So the outcome comes from the codes of all its actions.
+- **The title and the description can differ.** PN937-3 is for "Assistant Secretary of Health and Human Services" in its post and "Assistant Secretary for Preparedness and Response" in its description. We store both.
+- **The organization is where Congress.gov files the post.** District judges of the District of Columbia are under "The Judiciary" and posts in the Army under "Department of Defense". It is missing on 24 military nominations.
+- **`isCivilian` as a parameter does nothing**, and a `limit` above 250 gives 250.
+- **The update time moves without news.** On 2026-12-30 it moved for 265 nominations within a few minutes.
+
+## Reading the list without a gap
+
+The list is in the order of its update times, newest first. Each request asks for the nominations updated up to the time at which the page before it ended, with `toDateTime`, which includes that second. All nominations of that second are therefore in the next answer again, whatever their order. The reading ends with an answer that holds everything it counts. A nomination that changes during the reading moves to the top and is missing further down, so one last request asks for everything updated since the newest time of the first page. The 119th Congress takes 11 or 12 requests.
+
+This works as long as the order is right and fewer nominations share a second than a page holds. The most we saw was 21, and a page holds 250. A run checks both. It also compares the number of different nominations with the `count` of the first answer and fails if there are fewer.
+
+We read the whole list in every run, and not only what changed since the last one. That costs about ten requests more, and lets each run check that nothing is missing and notice a nomination that the list no longer has.
+
+## How a run works
+
+The list gives everything we store about a military nomination. A civilian one also needs its detail and its actions, which are two requests. A list of people needs only the first, because we do not load what became of lists. `needs_detail` is set when a civilian nomination is new or its update time is not the stored one, and stays set until the detail is stored.
+
+A run sends at most 500 requests, so the first load took five runs. After that, a run needs the list and two requests for each civilian nomination that changed. The source runs after `bills` and `votes`. Together with it, runs every 30 minutes can send at most 18,000 requests an hour, and the API's header allows 20,000.
+
+Like `bills`, and unlike `presidential-documents`, a run succeeds when it stops at its budget, at the deadline, or after five temporary failures in a row. The list is then complete, and `needs_detail` says what the next run goes on with: the newest change first, and nominations that failed before at the end. [Limits on a run](architecture.md#limits-on-a-run) has the rules, which this source shares with `bills`.
+
+A detail counts as failed, and is asked for again, if it is about another nomination, is older than the list's entry, has no actions, or has fewer actions than it says. Without an action, a confirmed nomination could look unfinished.
+
+The run fails, and writes nothing, if the list has a gap, is out of order, is empty, has an entry without a readable number, part, or update time, or has no entry we can read. The list of a Congress that has just begun may be empty as long as none of its nominations are stored.
+
+| Field of the summary | What it counts |
+| --- | --- |
+| `listed`, `military` | Nominations in the lists, and the military ones among those we could read |
+| `fetched` | Nominations whose detail was stored |
+| `failed`, `newFailures`, `failedIds`, `stoppedBy` | As for the other sources |
+| `pending` | Listed nominations that still wait for their detail |
+| `rejected` | Entries left out because their citation, kind, or date could not be read. A version stored before stays |
+| `malformedOrganizations`, `malformedDescriptions`, `malformedLatestActions` | Fields of the list that could not be read. The stored value stays |
+| `malformedPositionFields` | The same for the posts, in the details that this run fetched |
+| `split` | Stored nominations that the list no longer has because it has their parts |
+| `unlisted` | Other stored nominations that the list no longer has |
+
+Nothing is deleted. Pages have to leave out a nomination with part 0 if the same number has parts, or the same people would count twice.
+
+## Outcomes
+
+`nominationOutcome` in `src/congress/nomination-outcome.ts` takes the latest action with one of these codes:
+
+| Code | Outcome | Words of the record |
+| --- | --- | --- |
+| `S05310` | `confirmed` | "Confirmed by the Senate by Voice Vote." |
+| `S05315` | `rejected` | "Nomination disapproved by the Senate by Yea-Nay Vote." |
+| `S05330` | `withdrawn` | "Received message of withdrawal of nomination from the President." |
+| `S05335` | `returned` | "Returned to the President under the provisions of Senate Rule XXXI, …" |
+
+The words of an action never decide. A code we do not know gives no outcome.
+
+**The roll call** is the "Record Vote Number" in the words of that action. The record gives no session, and the numbers start again in each, so the session comes from the day of the action: the second begins on January 3 of the year after the Congress starts. The source of votes goes by the year alone, because it only asks which sessions can have begun.
+
+Raise `NOMINATION_RULES_VERSION` with every change that can give another outcome. The next run then reads the outcomes again from the stored actions.
+
