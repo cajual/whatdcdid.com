@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { presidentialDocumentKinds } from "../src/db/schema";
+import { kindDefinitions, kindWords } from "../src/lib/president";
 import { displayStages, stageLabel } from "../src/lib/stages";
 import { castLabels, voteKindLabels } from "../src/lib/votes";
 
@@ -60,6 +62,20 @@ test("it has a section for votes, which defines every kind and every cast", asyn
   }
 });
 
+test("it has a section for the president's documents, which defines every kind", async ({
+  page,
+}) => {
+  await page.goto("/methodology");
+  const documents = page.locator("#president");
+  await expect(documents.getByRole("heading").first()).toHaveText(
+    "The president's documents",
+  );
+  for (const kind of presidentialDocumentKinds) {
+    await expect(documents, kind).toContainText(kindWords[kind].one);
+    await expect(documents, kind).toContainText(kindDefinitions[kind]);
+  }
+});
+
 test("it has a section for topics, which says what is labeled so far", async ({
   page,
 }) => {
@@ -82,6 +98,7 @@ test("it links to its sources", async ({ page }) => {
     "https://api.congress.gov/",
     "https://bioguide.congress.gov/",
     "https://www.senate.gov/",
+    "https://www.federalregister.gov/presidential-documents",
   ]);
 });
 
@@ -99,6 +116,7 @@ test("every link to a part of the page leads to a section", async ({
     "/bills/parties",
     "/votes/parties",
     "/votes/members",
+    "/president",
     "/topics",
   ]) {
     await page.goto(path);
@@ -116,6 +134,7 @@ test("every link to a part of the page leads to a section", async ({
   expect(targets).toContain("#votes");
   expect(targets).toContain("#party-bills");
   expect(targets).toContain("#party-votes");
+  expect(targets).toContain("#president");
   expect(targets).toContain("#topics");
   await page.goto("/methodology");
   for (const hash of targets) {

@@ -132,6 +132,13 @@ test.each(Object.entries(optional))(
   },
 );
 
+test("a document can be signed on the day it is published", () => {
+  expect(parsed({ signing_date: "2026-12-17" })).toMatchObject({
+    signedOn: "2026-12-17",
+    malformedFields: 0,
+  });
+});
+
 test("a president with an empty identifier and name is none", () => {
   expect(parsed({ president: { identifier: "", name: "" } })).toMatchObject({
     presidentId: null,
@@ -144,6 +151,9 @@ test.each([
   ["executive_order_number", "14444-A"],
   ["signing_date", "December 11"],
   ["signing_date", "2026-02-30"],
+  // The day after the order was published, which no document can be signed on.
+  ["signing_date", "2026-12-18"],
+  ["signing_date", "2027-12-11"],
   // The API gives every field it was asked for, so one that is absent is not one without a value.
   ["signing_date", undefined],
   ["president", { identifier: "donald-trump" }],
