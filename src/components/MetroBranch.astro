@@ -1,0 +1,65 @@
+---
+// A short branch that leaves the page's metro line at 45 degrees and ends at a station, whose
+// name leads to another page. It stands in a block with the class `metro` that has the line on
+// its left.
+
+type Props = {
+  label: string;
+  href: string;
+  /** One line on what the page holds. */
+  line?: string;
+};
+
+const { label, href, line } = Astro.props;
+---
+
+<div class="branch">
+  <svg viewBox="0 0 20 18" aria-hidden="true">
+    {/* The inner drawing cuts the edges off where they would cross the line the branch leaves. */}
+    <svg x="5" width="15" height="18" viewBox="5 0 15 18">
+      <path class="metro-ink" d="M3 1L15 13" />
+    </svg>
+    <path class="metro-colour" d="M3 1L15 13" />
+    <circle cx="15" cy="13" r="3.300" />
+  </svg>
+  <a href={href}>{label}</a>
+  {line && <p>{line}</p>}
+</div>
+
+<style>
+  .branch {
+    position: relative;
+    min-height: calc(18 * var(--unit));
+    /* The name's first line is as high as the station. */
+    padding: calc(9 * var(--unit)) 0 0.5rem calc(7 * var(--unit));
+  }
+
+  svg {
+    overflow: hidden;
+  }
+
+  .branch > svg {
+    position: absolute;
+    top: 0;
+    left: calc(var(--line-x) - var(--beside) - 3 * var(--unit));
+    width: calc(20 * var(--unit));
+    height: calc(18 * var(--unit));
+  }
+
+  circle {
+    fill: var(--surface);
+    stroke: var(--ink);
+    stroke-width: 1.4;
+  }
+
+  a {
+    font: 900 1.3rem / 1.6rem var(--head);
+    text-decoration-thickness: 2px;
+  }
+
+  p {
+    margin: 0;
+    color: var(--muted);
+    font-size: var(--text-sm);
+  }
+</style>

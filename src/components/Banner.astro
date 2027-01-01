@@ -1,0 +1,97 @@
+---
+import { formatDate } from "../lib/format";
+import type { Section } from "../lib/sections";
+import LineBadge from "./LineBadge.astro";
+
+// "Important to know": one record with consequences. The slot holds a sentence of explanation.
+
+type Props = {
+  section: Section;
+  /** The record's date, as YYYY-MM-DD. */
+  date?: string;
+  title: string;
+  href: string;
+  /** What the link says, such as "Read about H.J.Res. 210". */
+  link: string;
+};
+
+const { section, date, title, href, link } = Astro.props;
+---
+
+<aside aria-label="Important to know">
+  <p class="about">
+    <b>Important to know</b>{" "}
+    <LineBadge section={section} />{" "}
+    {date && <time datetime={date}>{formatDate(date)}</time>}
+  </p>
+  <p class="title">{title}</p>
+  <div class="foot">
+    <div><slot /></div>
+    <a href={href}>{link}</a>
+  </div>
+</aside>
+
+<style>
+  aside {
+    padding: 1.6rem clamp(1.1rem, 3vw, 2.5rem) 1.8rem;
+    background: var(--slab);
+    color: var(--on-slab);
+    clip-path: polygon(0 0.5rem, 100% 0, calc(100% - 0.6rem) 100%, 0.5rem calc(100% - 0.4rem));
+  }
+
+  .about {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 0.9rem;
+    align-items: center;
+  }
+
+  .about b {
+    padding: 0.25em 0.55em 0.3em;
+    background: var(--congress-line);
+    color: var(--congress-on-line);
+    font: 900 1.05rem / 1.1 var(--head);
+    text-transform: uppercase;
+  }
+
+  .title {
+    max-width: 30em;
+    font: 900 clamp(1.5rem, 1.1rem + 1.6vw, 2.5rem) / 1.02 var(--head);
+    letter-spacing: -0.02em;
+    word-spacing: 0.06em;
+    text-wrap: balance;
+  }
+
+  .foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 2rem;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .foot :global(p) {
+    margin: 0;
+  }
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    font: 800 1.1rem / 1.2 var(--head);
+    text-decoration-color: currentcolor;
+    text-decoration-thickness: 2px;
+  }
+
+  a:focus-visible {
+    outline-color: var(--on-slab);
+  }
+
+  /* Forced colours take the dark block away. */
+  @media (forced-colors: active) {
+    aside {
+      border: 2px solid;
+      clip-path: none;
+    }
+  }
+</style>

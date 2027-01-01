@@ -23,7 +23,7 @@ The site is being rebuilt in the poster design that Ryan chose on 2027-01-01 ([t
 
 **How a page gets its colours.** `sectionOf` in `src/lib/sections.ts` finds the section from the address, and the layout puts it on `body` as `data-section`. The rules in `src/styles/base.css` turn that into `--accent`, its paler `--accent-tint`, `--line`, and `--on-line`. A component uses only those and never names a section. Part of a page can belong to another section: put `data-section` on it, as each column of the home page does.
 
-**Where the line colour is used:** the metro lines, the title's background in the light theme, the start of the rule under a heading, the top edge of a card, and the square behind an icon. **Where the accent is used:** icons without a square, the marks in a chart, and a page's title in the dark theme.
+**Where the line colour is used:** the metro lines, the title's background in the light theme, the start of the rule under a heading, the top edge of a card, the square behind an icon, and `LineBadge`. **Where the accent is used:** icons without a square, the marks in a chart, and a page's title in the dark theme.
 
 **Where neither is used:**
 
@@ -42,6 +42,7 @@ The site is being rebuilt in the poster design that Ryan chose on 2027-01-01 ([t
 
 - `KeyFigures` shows a few numbers, each on a card with an icon. Give a figure an `href` only if the list it leads to has exactly what the number counts.
 - `card edged` is a card with the colour of the section's line along its top.
+- `LineBadge` names a section in a pill of its line's colour, for a record that stands among those of other sections.
 - `ExternalLink` is for links that leave the site. [Page frame](page-frame.md#using-the-frame) says how it works.
 
 ## The metro lines
@@ -54,7 +55,21 @@ Ryan asked for a line like those of the Washington metro, because it "makes ever
 - Courts and Money have one page each, so their line has one station. We kept it, so that every section looks the same and has room for more.
 - On a narrow screen the strip can be swiped. A fade and an arrow say so. A small script opens it at the current station and takes the arrow away at the end. Without the script it opens at its start, and the arrow stays.
 
+**Down a page:** the class `metro` on a block, `Stop`, `MetroLane`, and `MetroBranch`, with their rules in `src/styles/metro.css`. No page uses them yet. They are for the stages that redo the bodies. `metro` draws the line in the left margin, or the right one with `on-right`, and `starts` or `ends` cut it at the first or last stop. `MetroLane` is a free band between two such blocks, where the line changes sides. Nothing else may stand in it, because a line never crosses text or a chart.
+
+- The mockups place these parts with CSS anchor positioning, which was tested only in Chromium. Here they are boxes and drawings of a fixed size, all measured in one unit, the edge of the line. We looked at them in Chromium and Firefox. Playwright's WebKit does not start on Ryan's machine, because a system library is missing, so Safari is still to be checked.
+- The unit is rounded to whole pixels. Without that, the browser rounds the borders of a box and not the strokes of a drawing, and the line has a notch where the two meet.
+- `metro` keeps the margins of its content inside. Otherwise the last paragraph's margin would leave a gap in the line.
+
 Nothing moves but a station under the pointer, and that not for a reader who asks for less motion.
+
+## Blocks for one fact
+
+Each takes its words and numbers as properties and reads no data. No page uses them yet.
+
+- `Sticker`: "Did you know", a figure, and one sentence. Its shape grows with the text, but a paragraph does not belong in it.
+- `NormTrack`: one value on a scale from zero beside the median of its group. Both numbers are text, and it always ends with "The record does not say why.", because a reader will look for a reason and the site has none to give.
+- `Banner`: "Important to know", for one record with consequences, with its section, its date, and a link.
 
 ## Diagrams
 

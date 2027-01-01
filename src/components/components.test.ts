@@ -8,6 +8,7 @@ import { securityHeaders } from "../lib/security-headers";
 import { stageLabel, stageSteps } from "../lib/stages";
 import { findTopic } from "../lib/topics";
 import ActionText from "./ActionText.astro";
+import Banner from "./Banner.astro";
 import BillRows from "./BillRows.astro";
 import BillsListing from "./BillsListing.astro";
 import BillVotes from "./BillVotes.astro";
@@ -17,11 +18,15 @@ import CourtsColumn from "./CourtsColumn.astro";
 import HomeActivity from "./HomeActivity.astro";
 import KeyFigures from "./KeyFigures.astro";
 import LastUpdated from "./LastUpdated.astro";
+import LineBadge from "./LineBadge.astro";
 import LineStrip from "./LineStrip.astro";
 import MemberDetailNote from "./MemberDetailNote.astro";
 import MemberName from "./MemberName.astro";
 import MemberProfile from "./MemberProfile.astro";
 import MembersListing from "./MembersListing.astro";
+import MetroBranch from "./MetroBranch.astro";
+import MetroLane from "./MetroLane.astro";
+import NormTrack from "./NormTrack.astro";
 import NotBuilt from "./NotBuilt.astro";
 import Pagination from "./Pagination.astro";
 import PartyBillsListing from "./PartyBillsListing.astro";
@@ -37,6 +42,8 @@ import SiteNav from "./SiteNav.astro";
 import Sources from "./Sources.astro";
 import StageChart from "./StageChart.astro";
 import StageTracker from "./StageTracker.astro";
+import Sticker from "./Sticker.astro";
+import Stop from "./Stop.astro";
 import TopicCards from "./TopicCards.astro";
 import TopicListing from "./TopicListing.astro";
 import Trackers from "./Trackers.astro";
@@ -222,6 +229,100 @@ test("the layout draws the line of a page's section, and none outside the sectio
   for (const address of ["/", "/methodology", "/search"]) {
     expect(await render(Base, props, address)).not.toMatch(line);
   }
+});
+
+test("a badge names its section in the section's colour", async () => {
+  const html = await render(LineBadge, { section: "courts" });
+  expect(textOf(html)).toBe("Courts");
+  expect(html).toContain('data-section="courts"');
+});
+
+test("a stop is a heading whose drawing is hidden from a screen reader", async () => {
+  const stop = (props: Record<string, unknown>) =>
+    container.renderToString(Stop, {
+      props,
+      slots: { default: "December 21, 2026" },
+    });
+  const html = await stop({});
+  expect(html).toMatch(/<h2\b/);
+  expect(textOf(html)).toBe("December 21, 2026");
+  expect(html).toMatch(/<span class="metro-station"[^>]*aria-hidden="true"/);
+  expect(await stop({ as: "p", interchange: true })).toMatch(
+    /<p\b[^>]*>\s*<span class="metro-station interchange"/,
+  );
+});
+
+test("the line changes sides and branches off at 45 degrees", async () => {
+  const lane = await render(MetroLane, { back: true });
+  expect(lane).toMatch(/class="metro-lane back"[^>]*aria-hidden="true"/);
+  const branch = await render(MetroBranch, { label: "Votes", href: "/votes" });
+  expect(linksIn(branch)).toEqual([
+    { href: "/votes", current: undefined, text: "Votes" },
+  ]);
+  for (const html of [lane, branch]) {
+    // The ends of each straight piece that is neither level nor upright.
+    const [, x1 = 0, y1 = 0, x2 = 0, y2 = 0] = (
+      /(?:M| )([\d.]+) ([\d.]+)L([\d.]+) ([\d.]+)/.exec(html) ?? []
+    ).map(Number);
+    expect(x2 - x1).toBeGreaterThan(0);
+    expect(x2 - x1).toBeCloseTo(y2 - y1);
+  }
+});
+
+test("a sticker says one fact", async () => {
+  const text = "Ending debate in the Senate takes 60 votes.";
+  expect(textOf(await render(Sticker, { figure: "60 votes", text }))).toBe(
+    `Did you know 60 votes ${text}`,
+  );
+});
+
+describe("a value far from the norm", () => {
+  const props = {
+    name: "A. Member",
+    href: "/members/A000001",
+    measure: "Roll-call votes missed",
+    value: 1312,
+    median: 14,
+    group: "members of the House",
+  };
+
+  test("stands beside its median, both as text, with no reason given", async () => {
+    const html = await render(NormTrack, props);
+    expect(textOf(html)).toBe(
+      "A. Member Roll-call votes missed A. Member 1,312 Median for members of the House 14 The record does not say why.",
+    );
+    expect(linksIn(html)[0]?.href).toBe(props.href);
+  });
+
+  test("is drawn on a scale from zero to the end given", async () => {
+    const places = async (changes: Record<string, unknown>) =>
+      [
+        ...(await render(NormTrack, { ...props, ...changes })).matchAll(
+          /\bcx="([\d.]+)%"/g,
+        ),
+      ].map(([, at]) => Number(at));
+    // The median comes first. The scale goes from 4% to 96% of the drawing.
+    expect(await places({ value: 100, median: 50 })).toEqual([50, 96]);
+    expect(await places({ value: 50, median: 0, max: 100 })).toEqual([4, 50]);
+    expect(await places({ value: 0, median: 0 })).toEqual([4, 4]);
+  });
+});
+
+test("the banner names the section and the date of its record and leads to it", async () => {
+  const html = await container.renderToString(Banner, {
+    props: {
+      section: "congress",
+      date: "2026-12-30",
+      title: "H.J.Res. 210 became law.",
+      href: "/bills/119/hjres/210",
+      link: "Read about H.J.Res. 210",
+    },
+    slots: { default: "<p>It is the newest law.</p>" },
+  });
+  expect(textOf(html)).toBe(
+    "Important to know Congress December 30, 2026 H.J.Res. 210 became law. It is the newest law. Read about H.J.Res. 210",
+  );
+  expect(html).toContain('datetime="2026-12-30"');
 });
 
 /** The state and the text of each list item. */

@@ -600,4 +600,4 @@ The courts page says which cases the sentence on a result without a winner cover
 
 ## [2027-01-01] update | The first stage of the poster design
 
-Every page has the new colours, type, header, title, and the metro line of its section. Design system is rewritten for the line colours and their readable accents and has a new section on the metro lines. Page frame has the font, the header with five links, the title on colour, and how filters pass along the line, which replaced the row of related pages. Decisions records the choice, and the pages on the home page and the nominations are brought into line.
+Every page has the new colours, type, header, title, and the metro line of its section. Design system is rewritten for the line colours and their readable accents and has new sections on the metro lines and on the blocks for one fact. Page frame has the font, the header with five links, the title on colour, and how filters pass along the line, which replaced the row of related pages. Decisions records the choice, and the pages on the home page and the nominations are brought into line.
