@@ -50,6 +50,13 @@ const { figures } = Astro.props;
     background: var(--surface);
   }
 
+  /* A phone has two in a row, so the last of an odd number takes the whole of its own. */
+  @media (max-width: 30rem) {
+    .figure:last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+    }
+  }
+
   /* The number stands above its label, and at the top beside a label of more lines. */
   .figure > div {
     display: flex;

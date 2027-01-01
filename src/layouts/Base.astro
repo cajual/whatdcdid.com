@@ -191,7 +191,13 @@ const {
     padding-top: 1rem;
   }
 
+  /* On a short page the room that is left goes under the cards and not above them. */
+  main:has(+ .next) {
+    flex: none;
+  }
+
   .next {
+    flex: 1;
     padding-bottom: var(--space-5);
   }
 
