@@ -238,14 +238,18 @@ export function courtsPage(db: Db, term: number): Promise<CourtsPage> {
       .leftJoin(courtJudgments, readJudgment)
       .where(eq(courtOpinions.term, term))
       .orderBy(desc(courtOpinions.decidedOn), desc(courtOpinions.rNumber));
-    const revisions = await snapshot
-      .select({
-        rNumber: courtOpinionRevisions.rNumber,
-        revisedOn: courtOpinionRevisions.revisedOn,
-      })
-      .from(courtOpinionRevisions)
-      .where(eq(courtOpinionRevisions.term, term))
-      .orderBy(asc(courtOpinionRevisions.revisedOn));
+    // What belongs to a list is read only if the list has a record.
+    const hasOpinions = opinions.length > 0;
+    const revisions = hasOpinions
+      ? await snapshot
+          .select({
+            rNumber: courtOpinionRevisions.rNumber,
+            revisedOn: courtOpinionRevisions.revisedOn,
+          })
+          .from(courtOpinionRevisions)
+          .where(eq(courtOpinionRevisions.term, term))
+          .orderBy(asc(courtOpinionRevisions.revisedOn))
+      : [];
     const argued = await snapshot
       .select({
         docketNumber: courtArguments.docketNumber,
@@ -256,26 +260,31 @@ export function courtsPage(db: Db, term: number): Promise<CourtsPage> {
       .from(courtArguments)
       .where(eq(courtArguments.term, term));
     // All of them, because a docket number as printed can name several cases. A term has under 100.
-    const ofArguments = await snapshot
-      .select({
-        docketNumber: courtOpinions.docketNumber,
-        term: courtOpinions.term,
-        rNumber: courtOpinions.rNumber,
-        decidedOn: courtOpinions.decidedOn,
-      })
-      .from(courtOpinions)
-      .where(gte(courtOpinions.term, term))
-      .orderBy(asc(courtOpinions.term), asc(courtOpinions.rNumber));
+    const ofArguments =
+      argued.length > 0
+        ? await snapshot
+            .select({
+              docketNumber: courtOpinions.docketNumber,
+              term: courtOpinions.term,
+              rNumber: courtOpinions.rNumber,
+              decidedOn: courtOpinions.decidedOn,
+            })
+            .from(courtOpinions)
+            .where(gte(courtOpinions.term, term))
+            .orderBy(asc(courtOpinions.term), asc(courtOpinions.rNumber))
+        : [];
 
-    const ofOpinions = await snapshot
-      .select({
-        docketNumber: courtArguments.docketNumber,
-        arguedOn: courtArguments.arguedOn,
-        transcriptUrl: courtArguments.transcriptUrl,
-      })
-      .from(courtArguments)
-      .where(lte(courtArguments.term, term))
-      .orderBy(asc(courtArguments.arguedOn));
+    const ofOpinions = hasOpinions
+      ? await snapshot
+          .select({
+            docketNumber: courtArguments.docketNumber,
+            arguedOn: courtArguments.arguedOn,
+            transcriptUrl: courtArguments.transcriptUrl,
+          })
+          .from(courtArguments)
+          .where(lte(courtArguments.term, term))
+          .orderBy(asc(courtArguments.arguedOn))
+      : [];
 
     const explained = await explainersFor(
       snapshot,

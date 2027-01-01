@@ -832,7 +832,7 @@ test("the page of nominations shows one state of the database", async () => {
 });
 
 // The judgment and the positions come with their opinion, so they take no read of their own.
-test("the page on the Supreme Court shows one state, in six reads", async () => {
+test("the page on the Supreme Court shows one state, in seven reads", async () => {
   await db.execute("truncate table court_opinions, court_arguments cascade");
   const run = (finishedAt: Date) =>
     db.insert(ingestRuns).values({
@@ -859,6 +859,27 @@ test("the page on the Supreme Court shows one state, in six reads", async () => 
   expect(await courtsPage(db, 2026)).toEqual(expected);
   expect(changes()).toBe(7);
   await db.execute("truncate table court_opinions, court_arguments cascade");
+});
+
+test("the page on the Supreme Court reads only what belongs to a list it shows", async () => {
+  const empty = "truncate table court_opinions, court_arguments cascade";
+  const reads = commitAfterEachRead(async () => {});
+  const readsNow = async () => {
+    const before = reads();
+    await courtsPage(db, 2026);
+    return reads() - before;
+  };
+  await db.execute(empty);
+  // The run, the opinions, and the arguments.
+  expect(await readsNow()).toBe(3);
+  await addArgument(db, 2026, "25-1", "2026-11-01");
+  // And the opinions on the arguments.
+  expect(await readsNow()).toBe(4);
+  await db.execute(empty);
+  await addOpinion(db, 2026, 1, { docketNumber: "25-1" });
+  // And their revisions, arguments, and explainers.
+  expect(await readsNow()).toBe(6);
+  await db.execute(empty);
 });
 
 test("the page on money shows one state of the database", async () => {
