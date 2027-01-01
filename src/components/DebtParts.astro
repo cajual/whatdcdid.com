@@ -108,4 +108,27 @@ const parts = [
     font: 900 clamp(1.8rem, 3cqi, 3.4rem) / 1 var(--sans);
     letter-spacing: -0.045em;
   }
+
+  /* The chapter loses its colour there, and the browser does not change those of the drawing. */
+  @media (forced-colors: active) {
+    rect.public {
+      fill: CanvasText;
+    }
+
+    rect.own {
+      fill: color-mix(in srgb, CanvasText 45%, Canvas);
+    }
+
+    line {
+      stroke: Canvas;
+    }
+
+    i.public {
+      background: CanvasText;
+    }
+
+    i.own {
+      background: color-mix(in srgb, CanvasText 45%, Canvas);
+    }
+  }
 </style>

@@ -101,8 +101,17 @@ const { zero, total, purposes } = purposeBars(Astro.props.lines);
     stroke-width: 1;
   }
 
-  /* The site's ink can be the colour of the background there. */
+  /* The chapter loses its colour there, and the browser does not change those of the drawing. */
   @media (forced-colors: active) {
+    rect {
+      fill: CanvasText;
+    }
+
+    .below {
+      fill: Canvas;
+      stroke: CanvasText;
+    }
+
     line {
       stroke: CanvasText;
     }

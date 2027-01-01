@@ -113,4 +113,20 @@ const rows = [
     font-size: var(--text-lg);
     text-align: right;
   }
+
+  /* The chapter loses its colour there, and the browser does not change those of the drawing. */
+  @media (forced-colors: active) {
+    .in {
+      fill: CanvasText;
+    }
+
+    .out {
+      fill: color-mix(in srgb, CanvasText 45%, Canvas);
+    }
+
+    .gap {
+      fill: Canvas;
+      stroke: CanvasText;
+    }
+  }
 </style>

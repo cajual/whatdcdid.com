@@ -153,6 +153,87 @@ for (const colorScheme of ["light", "dark"] as const) {
   });
 }
 
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`in ${colorScheme} forced colours every drawing has the colours of the page, and what is hollow stays hollow`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ forcedColors: "active", colorScheme });
+    await page.goto("/money");
+    const { ink, paper, strange, drawn } = await page.evaluate(() => {
+      const colourOf = (colour: string) => {
+        const probe = document.createElement("i");
+        probe.style.cssText = `forced-color-adjust: none; color: ${colour}`;
+        document.body.append(probe);
+        const { color } = getComputedStyle(probe);
+        probe.remove();
+        return color;
+      };
+      const ink = colourOf("CanvasText");
+      const paper = colourOf("Canvas");
+      const known = new Set([
+        "none",
+        ink,
+        paper,
+        colourOf("GrayText"),
+        colourOf("LinkText"),
+        colourOf("color-mix(in srgb, CanvasText 45%, Canvas)"),
+      ]);
+      const shapes = [
+        ...document.querySelectorAll(
+          ".money-page :is(rect, circle, line, path, text)",
+        ),
+      ];
+      const swatches = [...document.querySelectorAll(".money-page dt > i")];
+      const nameOf = (element: Element) =>
+        `${element.closest("section, .keep-going, .beside-norm, .sources")?.id} ${element.tagName}.${element.getAttribute("class")}`;
+      return {
+        ink,
+        paper,
+        drawn: shapes.length,
+        strange: [
+          ...new Set([
+            ...shapes.flatMap((shape) => {
+              const { fill, stroke } = getComputedStyle(shape);
+              return [fill, stroke]
+                .filter((colour) => !known.has(colour))
+                .map((colour) => `${nameOf(shape)} ${colour}`);
+            }),
+            ...swatches
+              .filter(
+                (swatch) =>
+                  !known.has(getComputedStyle(swatch).backgroundColor),
+              )
+              .map(nameOf),
+          ]),
+        ],
+      };
+    });
+    expect(ink).not.toBe(paper);
+    expect(drawn).toBeGreaterThan(150);
+    expect(strange).toEqual([]);
+    const purposes = page.locator("#purposes rect");
+    await expect(purposes.and(page.locator(":not(.below)")).first()).toHaveCSS(
+      "fill",
+      ink,
+    );
+    for (const hollow of [
+      page.locator("#purposes rect.below").first(),
+      page.locator("#year li rect.gap"),
+    ]) {
+      await expect(hollow).toHaveCSS("fill", paper);
+      await expect(hollow).toHaveCSS("stroke", ink);
+    }
+    for (const solid of [
+      "#year li rect.in",
+      "#debt rect.public",
+      "#so-far .in .now",
+      "#so-far .out .now",
+    ]) {
+      await expect(page.locator(solid), solid).toHaveCSS("fill", ink);
+    }
+  });
+}
+
 test("the table under the chart has every point of it", async ({ page }) => {
   await page.goto("/money");
   const chart = page.getByRole("img", {

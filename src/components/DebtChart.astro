@@ -171,7 +171,7 @@ const isNamed = (index: number, most: number) =>
 
     circle.on-phone {
       r: 8px;
-      fill: #ffffff;
+      fill: var(--hole, #ffffff);
       stroke: var(--mark-edge);
       stroke-width: 5;
     }
@@ -184,7 +184,7 @@ const isNamed = (index: number, most: number) =>
 
     circle.named {
       r: 8px;
-      fill: #ffffff;
+      fill: var(--hole, #ffffff);
       stroke: var(--mark-edge);
       stroke-width: 5;
     }
@@ -192,13 +192,17 @@ const isNamed = (index: number, most: number) =>
 
   /* The chapter loses its colour there, and the browser does not change those of the drawing. */
   @media (forced-colors: active) {
+    .chart {
+      --hole: Canvas;
+      --mark-edge: CanvasText;
+    }
+
     line {
       stroke: GrayText;
       stroke-opacity: 1;
     }
 
-    text,
-    circle {
+    text {
       fill: CanvasText;
     }
 
@@ -211,10 +215,6 @@ const isNamed = (index: number, most: number) =>
     }
 
     .ridge {
-      stroke: CanvasText;
-    }
-
-    circle:is(.named, .on-phone) {
       stroke: CanvasText;
     }
   }

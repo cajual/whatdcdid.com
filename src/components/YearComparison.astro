@@ -138,7 +138,7 @@ const rows = [
 
   /* The site's ink can be the colour of the background there. */
   @media (forced-colors: active) {
-    .gap {
+    :is(.in, .out, .gap) {
       --measure: CanvasText;
     }
 

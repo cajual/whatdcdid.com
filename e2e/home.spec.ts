@@ -198,6 +198,26 @@ test("the topics are those of the topics page, the one with the most bills first
   await expect(listTotal(page)).toContainText(new RegExp(`^${counts[0]} `));
 });
 
+test("in forced colours both marks on the scale of the norm can be told from the page", async ({
+  page,
+}) => {
+  await page.emulateMedia({ forcedColors: "active", colorScheme: "dark" });
+  await page.goto("/");
+  const { color: ink, backgroundColor: paper } = await page
+    .locator("h1")
+    .first()
+    .evaluate((heading) => {
+      const { color } = getComputedStyle(heading);
+      const { backgroundColor } = getComputedStyle(document.body);
+      return { color, backgroundColor };
+    });
+  const norm = page.locator(".norm:not(:has(.norm))").first();
+  await expect(norm.locator("rect.gap")).toHaveCSS("fill", ink);
+  await expect(norm.locator("circle.value")).toHaveCSS("fill", ink);
+  await expect(norm.locator("circle.median")).toHaveCSS("fill", paper);
+  await expect(norm.locator("circle.median")).toHaveCSS("stroke", ink);
+});
+
 test("the members far from the norm stand beside the median, and the page gives no reason", async ({
   page,
 }) => {
