@@ -1,5 +1,6 @@
 ---
 import CongressSwitch from "../../components/CongressSwitch.astro";
+import RelatedPages from "../../components/RelatedPages.astro";
 import Sources from "../../components/Sources.astro";
 import TopicCards from "../../components/TopicCards.astro";
 import { db } from "../../db/instance";
@@ -7,6 +8,7 @@ import Base from "../../layouts/Base.astro";
 import { congressFromParam } from "../../lib/congress-param";
 import { ordinal } from "../../lib/format";
 import { now } from "../../lib/now";
+import { billPages } from "../../lib/related-pages";
 import { SITE_NAME } from "../../lib/site";
 import { topicsPage } from "../../queries/topics";
 
@@ -28,6 +30,7 @@ const congressName = `${ordinal(congress)} Congress`;
   sources={["Congress.gov"]}
 >
   <h1>Topics in the {congressName}</h1>
+  <RelatedPages name="Ways to see the bills" links={billPages({ congress })} />
   <CongressSwitch current={congress} now={time} />
   <TopicCards congress={congress} now={time} {...counted} />
   <Sources items={[{ label: "Congress.gov", href: "https://www.congress.gov/" }]} />
