@@ -293,6 +293,46 @@ for (const width of [699.33, 1099.33]) {
   });
 }
 
+test("the type of the page and that of its parts hold in any order of the stylesheets", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/money");
+  const sizes = await page.evaluate(() => {
+    const rem = Number.parseFloat(
+      getComputedStyle(document.documentElement).fontSize,
+    );
+    const of = (element: Element | null, property: string) => {
+      if (!element) throw new Error("Not on the page");
+      const size = getComputedStyle(element).getPropertyValue(property);
+      return Math.round((100 * Number.parseFloat(size)) / rem) / 100;
+    };
+    const onward = document.querySelector(".keep-going h3");
+    // The fixtures have too few years for the scale of the norm, so this has the page's rules alone.
+    const norm = document.createElement("div");
+    norm.className = "norm";
+    norm.append(document.createElement("h3"));
+    document.querySelector(".beside-norm")?.append(norm);
+    const part = document.querySelector("#debt .with-facts h3 ~ h3");
+    return {
+      onward: [of(onward, "font-size"), of(onward, "margin-top")],
+      norm: [
+        of(norm.firstElementChild, "font-size"),
+        of(norm.firstElementChild, "margin-top"),
+      ],
+      part: of(part, "margin-top"),
+      sticker: of(document.querySelector(".money-page .sticker"), "width"),
+    };
+  });
+  // For the norm, the size of the whole site, which its own style then changes.
+  expect(sizes).toEqual({
+    onward: [2.2, 0],
+    norm: [1.5, 0],
+    part: 1.6,
+    sticker: 22,
+  });
+});
+
 test("the table under the chart has every point of it", async ({ page }) => {
   await page.goto("/money");
   const chart = page.getByRole("img", {

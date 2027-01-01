@@ -225,13 +225,13 @@
   height: 2rem;
 }
 
-.money-page h3 {
+/* Not in the parts with a style of their own for it, or the order of the stylesheets decides. */
+.money-page h3:not(.keep-going h3, .norm h3) {
   margin: 1.6rem 0 0.5rem;
   font-weight: 900;
   font-size: clamp(1.5rem, 2.4cqi, 2.9rem);
 }
 
-.money-page .norm h3,
 .money-page :is(.columns, .with-facts) > div > h3:first-child {
   margin-top: 0;
 }
@@ -361,7 +361,8 @@
   justify-content: center;
 }
 
-.money-page .sticker {
+/* With `p` it is stronger than the sticker's own rule, in any order of the stylesheets. */
+.money-page p.sticker {
   width: 22rem;
   min-height: 22rem;
 }
