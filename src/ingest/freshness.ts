@@ -248,9 +248,12 @@ export function withDocuments(
   documentsUpdated: Date | null,
 ): { updated: Date | null; sources: string[] } {
   if (!documentsUpdated) return page;
-  const isOlder = page.updated !== null && documentsUpdated < page.updated;
+  // Nothing else was ever loaded, so the documents are all the data on the page.
+  if (!page.updated) {
+    return { updated: documentsUpdated, sources: ["Federal Register"] };
+  }
   return {
-    updated: isOlder ? documentsUpdated : page.updated,
+    updated: documentsUpdated < page.updated ? documentsUpdated : page.updated,
     sources: [...page.sources, "Federal Register"],
   };
 }

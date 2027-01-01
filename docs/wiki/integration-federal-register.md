@@ -34,7 +34,7 @@ The run compares the number of different document numbers in the list, readable 
 
 The run fails, and writes nothing, if the list is empty, has fewer different documents than its own `count`, has more than 20 pages, has an entry without a readable number, holds only corrections, has no document we can read, or is still incomplete at the [deadline](architecture.md#limits-on-a-run). A run that succeeds makes the pages look up to date, so a list with a gap must not succeed. The other sources succeed when they stop at the deadline, because they keep a list of what is waiting and go on from there. This one keeps none and starts at the first page each time, so the last pages might never be loaded.
 
-A failed run leaves the stored documents as they are, and the time of the last update stays that of the last run that succeeded. One consequence is that runs fail for the first days after `TERM_START` is moved, until the new president's first document is published.
+A failed run leaves the stored documents as they are, and the time of the last update stays that of the last run that succeeded.
 
 | Field of the summary | What it counts |
 | --- | --- |
@@ -52,6 +52,14 @@ A failed run leaves the stored documents as they are, and the time of the last u
 A `rejected` above zero means that a count of the stored documents can be too low, and an `unlisted` above zero that it can be too high. The home page and the president's page have a sentence for each count that can change a number, as long as the last successful run has it: [what the page says](president-page.md#when-the-numbers-may-be-off).
 
 The first complete load, on 2026-12-31, stored 692 of 693 listed documents; the other was the reprint.
+
+## When the president changes
+
+`TERM_START` does not move by itself, and three things follow at the next change of president:
+
+- **Until someone moves it**, a run goes on loading both presidents' documents. The pages change to the new president with the first document that president signs and the Federal Register publishes. They then say "since the term began on" with the old date, which is wrong, so the constant has to move on that day. If a vice president takes over during a term, the date stays right, because the term is the same one.
+- **After it is moved**, a run fails as long as the list is empty, which is until the first presidential document is published on or after the new date. That can be one of the president before, and the runs then succeed.
+- **In between**, the pages count only documents signed since the new date. They can say that there are none yet, or show the president before if that president signed something on the last day, until the new president's first document is published.
 
 ## Fixtures
 

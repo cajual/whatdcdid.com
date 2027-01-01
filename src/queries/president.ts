@@ -36,19 +36,29 @@ const inTerm = gte(day, TERM_START);
 
 /**
  * The president who signed last in the current term, with the number of executive orders, or null
- * without a document. The first day of a term can have documents of the president before.
+ * without a document. On the first day of a term both presidents can sign, so of two who signed
+ * last on the same day it is the one whose signing began later. Without any signing date it is
+ * the one published last.
  */
 async function currentPresident(db: Db) {
+  const { kind, presidentId, presidentName, signedOn, publishedOn } =
+    presidentialDocuments;
   const [president] = await db
     .select({
-      id: sql<string>`${presidentialDocuments.presidentId}`,
-      name: sql<string>`max(${presidentialDocuments.presidentName})`,
-      orders: sql<number>`(count(*) filter (where ${eq(presidentialDocuments.kind, "executive-order")}))::int`,
+      id: sql<string>`${presidentId}`,
+      name: sql<string>`max(${presidentName})`,
+      orders: sql<number>`(count(*) filter (where ${and(inTerm, eq(kind, "executive-order"))}))::int`,
     })
     .from(presidentialDocuments)
-    .where(and(inTerm, isNotNull(presidentialDocuments.presidentId)))
-    .groupBy(presidentialDocuments.presidentId)
-    .orderBy(sql`max(${day}) desc`, presidentialDocuments.presidentId)
+    .where(and(isNotNull(presidentId), isNotNull(presidentName)))
+    .groupBy(presidentId)
+    .having(sql`bool_or(${inTerm})`)
+    .orderBy(
+      sql`max(${signedOn}) desc nulls last`,
+      sql`min(${signedOn}) desc nulls last`,
+      sql`max(${publishedOn}) desc`,
+      presidentId,
+    )
     .limit(1);
   return president ?? null;
 }

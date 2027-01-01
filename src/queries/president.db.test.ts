@@ -57,6 +57,49 @@ test("the president is the one who signed last, and only their documents of the 
   expect(await signedOrders(db)).toBe(2);
 });
 
+test("a document without a signing date decides who is president only if none has one", async () => {
+  const before = { presidentId: "a", presidentName: "President A" };
+  // Published after the newest order, and signed on a day that is not known.
+  await addDocument(db, "late", {
+    ...before,
+    signedOn: null,
+    publishedOn: "2026-12-30",
+  });
+  expect((await read()).president).toBe("President A");
+  await addDocument(db, "signed", { signedOn: "2026-05-01" });
+  expect((await read()).president).toBe("President B");
+  await addDocument(db, "unsigned", { signedOn: null });
+  await db.execute("update presidential_documents set signed_on = null");
+  expect((await read()).president).toBe("President A");
+});
+
+test("of two who signed last on one day, the president is the one who started signing later", async () => {
+  // The one whose term ended has the later publication, and comes first by identifier.
+  await addDocument(db, "last week", {
+    presidentId: "a",
+    presidentName: "President A",
+    signedOn: "2025-01-17",
+  });
+  await addDocument(db, "last day", {
+    presidentId: "a",
+    presidentName: "President A",
+    signedOn: "2025-01-20",
+    publishedOn: "2025-03-01",
+  });
+  await addDocument(db, "first", {
+    signedOn: "2025-01-20",
+    publishedOn: "2025-01-28",
+  });
+  expect((await read()).president).toBe("President B");
+  expect(await numbers()).toEqual(["first"]);
+});
+
+test("a president without a name is not shown", async () => {
+  await addDocument(db, "a", { presidentName: null });
+  expect((await read()).president).toBeNull();
+  expect(await signedOrders(db)).toBeNull();
+});
+
 test("the documents are counted by month and kind, by the day published without one signed", async () => {
   await addDocument(db, "a", { signedOn: "2025-01-31" });
   await addDocument(db, "b", { signedOn: "2025-01-20" });
@@ -206,4 +249,27 @@ test("every document that counts is in a month of the chart", async () => {
   const shown = chartMonths(months, new Date("2026-12-31T23:59:59Z"));
   expect(documents.total).toBe(3);
   expect(shown.reduce((sum, { total }) => sum + total, 0)).toBe(3);
+});
+
+test("with only the documents loaded, both pages have their time and name only their source", async () => {
+  const at = new Date("2026-12-01T00:00:00Z");
+  await db.insert(ingestRuns).values({
+    source: "presidential-documents",
+    status: "succeeded",
+    startedAt: at,
+    finishedAt: at,
+  });
+  expect(await read()).toMatchObject({
+    updated: at,
+    sources: ["Federal Register"],
+  });
+  const home = await homePage(db, {
+    congress: 119,
+    now: new Date("2026-12-15T12:00:00Z"),
+    named: false,
+  });
+  expect(home).toMatchObject({
+    lastUpdated: at,
+    sources: ["Federal Register"],
+  });
 });

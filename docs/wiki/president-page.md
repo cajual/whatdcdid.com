@@ -6,7 +6,7 @@
 
 A document counts if its day is on or after `TERM_START` and the current president signed it. Its day is the signing date, or the publication date if there is no signing date.
 
-The current president is the one whose document has the newest day. We do not take the name from a constant, because it would have to change at the same moment as the data. The first day of a term can have documents of both presidents, so the date alone is not enough: with it, the outgoing president's orders of January 20 would count for the new one. The page gives the name, which is an exception to [the wording rules](page-words.md#wording-rules), because the reader has to know whose documents these are.
+The current president is the one with the newest signing date. Publication dates decide only if no document has a signing date, because a document of the president before can be published weeks into a new term. If two presidents signed last on the same day, which can happen on the first day of a term, it is the one whose first signing date in the table is later. We do not take the name from a constant, because it would have to change at the same moment as the data. The first day of a term can have documents of both presidents, so the date alone is not enough: with it, the outgoing president's orders of January 20 would count for the new one. The page gives the name, which is an exception to [the wording rules](page-words.md#wording-rules), because the reader has to know whose documents these are.
 
 The home page's tracker uses the same function, so its number is always the total of the list it links to.
 
@@ -32,7 +32,7 @@ On 2026-12-31 the page showed 689 documents of Donald Trump:
 
 **The bills** are those of the Congress in the address, or the newest that has begun, because the bills data goes by Congress and not by a president's term. The numbers are the totals of the lists that the stage filters give. "Became law" includes laws without a signature and laws over a veto, so the page does not say that the president signed them. "Pocket vetoed" appears only if a bill has that stage, because the term still waits for its explainer.
 
-Until the first run of `presidential-documents` has succeeded, the page says that it has no documents yet, and its footer covers only `bills`.
+Until the first run of `presidential-documents` has succeeded, the page says that it has no documents yet, and its footer covers only `bills`. If it is the other way round and only the documents were ever loaded, the footer has their time and names only the Federal Register. The home page does the same.
 
 ## When the numbers may be off
 
