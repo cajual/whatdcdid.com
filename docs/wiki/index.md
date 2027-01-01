@@ -6,6 +6,7 @@
 - [Roll-call votes](integration-votes.md): the endpoints for House votes and the Senate's XML files, what they do that you might not expect, how a run decides what to fetch, when a vote is rejected, how senators are linked to members, also after they have left, what a fault in the Senate's files does, and the known limits.
 - [Federal Register](integration-federal-register.md): the one request for the president's documents, what the documents do that you might not expect, such as reprints and missing dates, and when a run fails.
 - [Supreme Court](integration-supreme-court.md): the lists of opinions and arguments and the docket pages, how a page is recognised, what a run does when the Court corrects its lists, which entry is stored for a decision, the rules for who won and where each justice stood, when they say nothing, and how to confirm the roster of justices.
+- [Explainers](integration-explainers.md): how a model writes a plain-language explainer for each Supreme Court opinion, how to turn it on, what limits its spending, and what is not known until it has run with a key.
 - [Infrastructure](infrastructure.md): where the repo, domain, DNS, and hosting live and how they connect.
 - [Security headers](security-headers.md): the three headers and where they are set, how the hash of the theme script stays right, why nothing else may be inline, and why Astro's own setting was not used.
 - [Decision: hosting on Railway](decision-hosting.md): why Railway, and what was rejected.
