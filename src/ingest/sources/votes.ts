@@ -54,7 +54,7 @@ import {
 } from "../../senate/schemas";
 import {
   type DetailRecord,
-  endShort,
+  endRun,
   type Failure,
   type Fetched,
   failureReason,
@@ -81,6 +81,8 @@ const maxSenateVotes = 300;
 
 type VoteKey = Pick<HouseVoteListItem, "congress" | "session" | "number">;
 
+type VoteSession = Pick<VoteKey, "congress" | "session">;
+
 type ListedVote = VoteKey & { listStamp: string };
 
 type HouseAnswer = { detail: HouseVoteDetail; members: HouseVoteMembers };
@@ -98,7 +100,11 @@ type Half = {
   stoppedBy: string | null;
 };
 
-type HouseHalf = Half & { shortLists: ShortList[] };
+type HouseHalf = Half & {
+  shortLists: ShortList[];
+  /** The votes of the short lists that failed in an earlier run, as labels. */
+  unreadRetryLast: string[];
+};
 
 type SenateHalf = Half & {
   /** The sessions without a menu of their own, which have not begun. */
@@ -169,12 +175,12 @@ async function fetchSession(
 async function fetchLists(client: CongressClient, now: Date) {
   // Keyed by vote, because a vote can be on two pages when the list changes between them.
   const listed = new Map<string, HouseVoteListItem>();
-  const shortLists: ShortList[] = [];
+  const shortLists: (ShortList & VoteSession)[] = [];
   let listRejected = 0;
   for (const { congress, session } of possibleSessions(now)) {
     const { items, ...list } = await fetchSession(client, congress, session);
     if (list.distinct < list.count) {
-      shortLists.push(list);
+      shortLists.push({ ...list, congress, session });
       continue;
     }
     for (const item of items) {
@@ -197,19 +203,24 @@ const retryLastKeys = {
 } satisfies Record<Chamber, string>;
 
 /**
- * The last run that kept a summary, and the votes it left to be tried after all others, as
- * labels in the order to try them. A failed or skipped run keeps none, so it is passed over.
+ * The last run that kept such a list, and the votes it left to be tried after all others, as
+ * labels in the order to try them. That can be a failed run with a short list. A run that
+ * was rolled back or skipped keeps none, so it is passed over.
  */
 async function findRetryLast(db: SourceContext["db"], chamber: Chamber) {
+  const key = retryLastKeys[chamber];
   const [run] = await db
     .select({ startedAt: ingestRuns.startedAt, summary: ingestRuns.summary })
     .from(ingestRuns)
     .where(
-      and(eq(ingestRuns.source, votes.id), eq(ingestRuns.status, "succeeded")),
+      and(
+        eq(ingestRuns.source, votes.id),
+        sql`${ingestRuns.summary} -> ${key}::text is not null`,
+      ),
     )
     .orderBy(desc(ingestRuns.startedAt), desc(ingestRuns.id))
     .limit(1);
-  const labels = run?.summary[retryLastKeys[chamber]];
+  const labels = run?.summary[key];
   return {
     startedAt: run?.startedAt ?? null,
     labels: Array.isArray(labels) ? labels.map(String) : [],
@@ -308,10 +319,16 @@ async function fetchHouse(ctx: SourceContext): Promise<HouseHalf> {
     fetchHouseVote,
   );
   const { readable, rejected } = readVotes(fetched, readHouseVote);
+  const { labels } = await findRetryLast(ctx.db, "house");
   return {
     listed,
     listRejected,
     shortLists,
+    unreadRetryLast: labels.filter((label) =>
+      shortLists.some(({ congress, session }) =>
+        label.startsWith(`${congress}-${session}-`),
+      ),
+    ),
     outdated,
     readable,
     failures: [...failures, ...rejected],
@@ -695,7 +712,7 @@ async function storeHalf(tx: Tx, half: Half) {
   };
 }
 
-async function storeHouse(tx: Tx, half: Half): Promise<RunSummary> {
+async function storeHouse(tx: Tx, half: HouseHalf): Promise<RunSummary> {
   const { storedCount, unchanged, failures, totalsDifferIds, ...result } =
     await storeHalf(tx, half);
   if (result.isNothingUsable) {
@@ -717,7 +734,7 @@ async function storeHouse(tx: Tx, half: Half): Promise<RunSummary> {
     unchanged,
     failed,
     failedIds,
-    [retryLastKeys.house]: result.retryLast,
+    [retryLastKeys.house]: [...half.unreadRetryLast, ...result.retryLast],
     listRejected: half.listRejected,
     pending: result.pending,
     unmatched: result.unmatched,
@@ -774,7 +791,7 @@ async function stoppedSenateSummary(
     senateUnchanged: null,
     senateFailed: 0,
     senateFailedIds: [],
-    // The next run reads the list of the last run that succeeded, which will be this one.
+    // The next run reads the list of the last run that kept one, which will be this one.
     [retryLastKeys.senate]: labels,
     senateListRejected: 0,
     senatePending: null,
@@ -808,14 +825,11 @@ export const votes: Source = {
       "stoppedSummary" in senate
         ? senate.stoppedSummary
         : await storeSenate(tx, senate);
-    if (house.shortLists.length > 0) {
-      return endShort("votes", house.shortLists);
-    }
-    return {
+    return endRun("votes", house.shortLists, {
       ...houseSummary,
       reclassified,
       requests: budget - client.remaining,
       ...senateSummary,
-    };
+    });
   },
 };

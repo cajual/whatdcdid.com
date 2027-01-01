@@ -4,7 +4,12 @@ import {
   RequestBudgetExhausted,
 } from "../congress/client";
 import { RequestError } from "./fetch";
-import { IncompleteRun, type SourceContext, type Tx } from "./types";
+import {
+  IncompleteRun,
+  type RunSummary,
+  type SourceContext,
+  type Tx,
+} from "./types";
 
 // What `members`, `bills`, and `votes` share: ending a run that has a short list, fetching
 // details of listed records, and skipping a record that fails. The rules are in
@@ -70,13 +75,15 @@ function badValueCode(error: unknown): string | null {
 export type ShortList = { path: string; distinct: number; count: number };
 
 /**
- * The end of a run with short lists, which must not succeed, because that would hide the
+ * What a run returns. One with short lists must not succeed, because that would hide the
  * missing records. `source` is the source's ID, which is also the plural of what it stores.
  */
-export function endShort(
+export function endRun(
   source: string,
   shortLists: ShortList[],
-): IncompleteRun {
+  summary: RunSummary,
+): RunSummary | IncompleteRun {
+  if (shortLists.length === 0) return summary;
   return new IncompleteRun(
     shortLists
       .map(
@@ -84,6 +91,7 @@ export function endShort(
           `${source}: the list ${path} has ${distinct} of its ${count} ${source}`,
       )
       .join("; "),
+    summary,
   );
 }
 

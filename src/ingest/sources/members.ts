@@ -17,7 +17,7 @@ import {
   compareFailedAt,
   compareText,
   type DetailRecord,
-  endShort,
+  endRun,
   fetchDetails,
   type ShortList,
   storeDetails,
@@ -214,15 +214,13 @@ export const members: Source = {
       failures.map(({ record }) => record),
       now,
     );
-    const failureSummary = summarizeFailures("members", failures, storedCount);
-    if (shortLists.length > 0) return endShort("members", shortLists);
 
-    return {
+    return endRun("members", shortLists, {
       listed: listed.length,
       fetched: storedCount,
-      ...failureSummary,
+      ...summarizeFailures("members", failures, storedCount),
       requests: budget - client.remaining,
       stoppedBy,
-    };
+    });
   },
 };

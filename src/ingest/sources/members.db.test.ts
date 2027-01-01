@@ -359,6 +359,7 @@ test("a list with fewer different members than its count fails the run, and none
     source: "members",
     status: "failed",
     error: "members: the list /member/congress/119 has 3 of its 4 members",
+    summary: expect.objectContaining({ listed: 0, fetched: 0 }),
   });
   expect(requests).toEqual([list119, `${list119}?offset=250`, list120]);
   expect(await storedMembers()).toEqual([]);
@@ -373,8 +374,8 @@ test("a short list leaves the other Congress's members and those waiting for a d
     source: "members",
     status: "failed",
     error: "members: the list /member/congress/120 has 3 of its 4 members",
+    summary: expect.objectContaining({ listed: 4, fetched: 5 }),
   });
-  expect(await latestSummary()).toEqual({});
   expect(await completeIds()).toEqual([
     "A000001",
     "A000002",

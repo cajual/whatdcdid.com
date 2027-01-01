@@ -1068,6 +1068,11 @@ test("a list with fewer different votes than its count fails the run, which keep
     source: "votes",
     status: "failed",
     error: "votes: the list /house-vote/119/2 has 3 of its 4 votes",
+    summary: expect.objectContaining({
+      listed: 1,
+      fetched: 1,
+      senateFetched: 1,
+    }),
   });
   expect(requests).toEqual([
     session1,
@@ -1076,7 +1081,6 @@ test("a list with fewer different votes than its count fails the run, which keep
     pathOf(9, 1),
     `${pathOf(9, 1)}/members`,
   ]);
-  expect(await latestSummary()).toEqual({});
   const stored = await storedVotes();
   expect(
     stored.map(({ chamber, session, number }) => [chamber, session, number]),
@@ -1094,6 +1098,60 @@ test.each([3, 2])(
     expect(await storedRolls()).toEqual([1, 2, 3]);
   },
 );
+
+const shortRun = expect.objectContaining({
+  status: "failed",
+  error: "votes: the list /house-vote/119/2 has 3 of its 4 votes",
+});
+
+test("votes that fail in every run do not undo the Senate's while a list stays short", async () => {
+  const api = overlappingPages(4);
+  api[session1] = page(
+    range(11, 30).map((roll) => addVote(api, roll, { session: 1 })),
+  );
+  for (const roll of range(11, 20)) api[pathOf(roll, 1)] = status(404);
+  const failing = range(11, 20).map((roll) => `119-1-${roll}`);
+  const senateFile = { [filePath(2)]: status(404) };
+
+  const first = setUp(api, { site: senateSite([1, 2], senateFile) });
+  expect(await runSource(first.deps, votes)).toEqual(shortRun);
+  expect(await latestSummary()).toMatchObject({
+    fetched: 10,
+    retryLast: failing,
+    senateRetryLast: ["119-2-2"],
+  });
+
+  const second = setUp(api, { site: senateSite([1, 2, 3], senateFile) });
+  expect(await runSource(second.deps, votes)).toEqual(shortRun);
+  expect(await latestSummary()).toMatchObject({
+    fetched: 0,
+    unchanged: 10,
+    retryLast: failing,
+    senateFetched: 1,
+    senateRetryLast: ["119-2-2"],
+  });
+  // The Senate's vote that failed before is tried after the new one.
+  expect(second.senateRequests.slice(-2)).toEqual([filePath(3), filePath(2)]);
+  const senate = (await storedVotes()).filter((v) => v.chamber === "senate");
+  expect(senate.map(({ number }) => number)).toEqual([1, 3]);
+});
+
+test("votes that failed before their list was short are still known to have failed after it", async () => {
+  const failures = range(1, 10).map((roll) => [roll, status(404)]);
+  const api = manyVotes(range(1, 20), Object.fromEntries(failures));
+  const failing = range(1, 10).map((roll) => `119-2-${roll}`);
+  expect(await runSource(setUp(api).deps, votes)).toEqual(succeeded);
+  expect(await latestSummary()).toMatchObject({ retryLast: failing });
+
+  const whole = api[session2];
+  api[session2] = page([addVote({}, 1)], undefined, 20);
+  expect((await runSource(setUp(api).deps, votes)).status).toBe("failed");
+  expect(await latestSummary()).toMatchObject({ retryLast: failing });
+
+  api[session2] = whole;
+  expect(await runSource(setUp(api).deps, votes)).toEqual(succeeded);
+  expect(await latestSummary()).toMatchObject({ failed: 10, unchanged: 10 });
+});
 
 test("a malformed entry counts towards the votes of a list", async () => {
   const withMalformed = (count: number) =>

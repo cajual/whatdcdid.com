@@ -59,16 +59,16 @@ A rejected vote is counted as failed with the reason `invalid`, and nothing of i
 
 ## Failed votes
 
-The table has no column for a failure, so each successful run leaves the list `retryLast` in its summary for the next one. Votes that failed before and were not reached this time stay at the front of the list, and those that failed this time go behind them.
+The table has no column for a failure, so each run that is not rolled back leaves the list `retryLast` in its summary for the next one. That includes a run that ends as failed because of a [short list](integration-congress-api.md#a-list-can-skip-records). Without that, ten votes that always fail would count as new in every run while another session's list stays short, and would undo the Senate's votes each time. Votes that failed before and were not reached this time, or whose own list was short, stay at the front of the list, and those that failed this time go behind them.
 
-As long as runs succeed, this guarantees two things:
+As long as runs are not rolled back, this guarantees two things:
 
 - A run tries every waiting vote that has not failed before it tries one that has.
 - Among the votes that failed, each one gets its turn, because the ones just tried go to the back.
 
 It does not guarantee how many runs that takes. Five temporary errors in a row (a 5xx, for example) stop a run, so if many of the oldest votes get one, each run moves only about five of them out of the way.
 
-A run that fails leaves no list, and the next one starts from the list of the last successful run. A run fails if at least ten votes failed for the first time and none was stored, or if ten listed entries were malformed and none was good. We want that, because the fault then lies in the API or in our code, and a successful run would make old votes look up to date. The cost is that such a run learns nothing about which votes to try last. Votes on the list do not count towards the ten. Otherwise ten votes that always fail would fail every run in which no other vote is stored, and take that run's Senate votes with them. A run can therefore succeed while many old votes keep failing, and `failed` and `failedIds` in its summary are the only sign of it.
+A run that is rolled back leaves no list, and the next one starts from the newest list there is. A run is rolled back if at least ten votes failed for the first time and none was stored, or if ten listed entries were malformed and none was good. We want that, because the fault then lies in the API or in our code, and a successful run would make old votes look up to date. The cost is that such a run learns nothing about which votes to try last. Votes on the list do not count towards the ten. Otherwise ten votes that always fail would fail every run in which no other vote is stored, and take that run's Senate votes with them. A run can therefore succeed while many old votes keep failing, and `failed` and `failedIds` in its summary are the only sign of it.
 
 ## The Senate's files
 
@@ -123,7 +123,7 @@ The stamp of a Senate vote is its menu fields joined: number, date, issue, quest
 
 We rejected failing the run, because the rollback would take the House's votes with it, and splitting the Senate into a source of its own, because the two halves share the table and most of the code. [Known limits](#known-limits) says what this costs.
 
-The other fields mirror the House's with `senate` in front: `senateListed`, `senateFetched`, `senateUnchanged`, `senateFailed`, `senateFailedIds`, `senateRetryLast`, `senateListRejected`, `senatePending`, and `senateUnmatched`. The labels have the same form in both chambers, so 119-2-74 in `senateFailedIds` is the Senate's vote 74. `senateListed`, `senateUnchanged`, and `senatePending` are null when the half stopped before it knew which votes there are. It then passes `senateRetryLast` on unchanged, because the next run reads the list of the last run that succeeded.
+The other fields mirror the House's with `senate` in front: `senateListed`, `senateFetched`, `senateUnchanged`, `senateFailed`, `senateFailedIds`, `senateRetryLast`, `senateListRejected`, `senatePending`, and `senateUnmatched`. The labels have the same form in both chambers, so 119-2-74 in `senateFailedIds` is the Senate's vote 74. `senateListed`, `senateUnchanged`, and `senatePending` are null when the half stopped before it knew which votes there are. It then passes `senateRetryLast` on unchanged, because the next run reads the list of the last run that kept one.
 
 ## Known limits
 

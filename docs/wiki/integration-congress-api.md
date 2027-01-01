@@ -103,12 +103,12 @@ So the three sources read their lists with `getList`, which also gives the `coun
 - `members` stores the members of the other Congress and fetches the details of stored members that were waiting for one.
 - `votes` stores the House votes of the other sessions and the Senate votes.
 
-At the end the run is recorded as failed, with an error that names every short list and no summary. We first let a short list stop the whole run. That was wrong for a list that is short every time, because all the other work would have stopped with it. If something else fails the run as well, such as a request for another list, everything is rolled back as usual and the error names that fault.
+At the end the run is recorded as failed, with an error that names every short list. Its summary counts what the run did apart from the short lists, so `listed` leaves their records out. We first let a short list stop the whole run. That was wrong for a list that is short every time, because all the other work would have stopped with it. If something else fails the run as well, such as a request for another list, everything is rolled back as usual and the error names that fault.
 
 The check has limits:
 
 - It trusts `count`. It cannot find a record that the API leaves out of both the list and the `count`. A record that arrives while the list is read can also make up for one that was skipped.
-- If the API skips the same record every time, every run fails until the order changes, and the time of the last update that the pages show stops moving, although the other work goes on. `bills` then asks for a longer and longer time in the other Congress's list, and each bill on it costs a request in every run. `votes` keeps its list of [failed votes](integration-votes.md#failed-votes) only in the summary of a run that succeeds, so votes that fail meanwhile are not tried last. The list then has to be read in windows of update dates that each fit on one page, which is how the source for nominations is meant to read its list.
+- If the API skips the same record every time, every run fails until the order changes, and the time of the last update that the pages show stops moving, although the other work goes on. `bills` then asks for a longer and longer time in the other Congress's list, and each bill on it costs a request in every run. The list then has to be read in windows of update dates that each fit on one page, which is how the source for nominations is meant to read its list.
 - The actions, cosponsors, and summaries of a bill are read with `getAll` and not checked. Nobody has measured whether they can skip entries. Only a bill with more than 250 of one kind has a second page.
 
 ## Why not the bulk files

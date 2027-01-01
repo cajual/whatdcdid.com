@@ -923,6 +923,7 @@ test("a list with fewer different bills than its count fails the run, and the ne
     source: "bills",
     status: "failed",
     error: "bills: the list /bill/119 has 3 of its 4 bills",
+    summary: expect.objectContaining({ listed: 0, fetched: 0 }),
   });
   expect(short.requests).toEqual([list119, secondPage]);
   expect(await storedBills()).toEqual([]);
@@ -965,8 +966,8 @@ test("a short list leaves the other Congress's bills and the bills waiting for a
     source: "bills",
     status: "failed",
     error: "bills: the list /bill/119 has 3 of its 4 bills",
+    summary: expect.objectContaining({ listed: 1, fetched: 2 }),
   });
-  expect(await latestSummary()).toEqual({});
   // None of the bills on the short list is stored.
   expect(await completeNumbers()).toEqual([8, 9, 50]);
   expect(await storedBills()).toHaveLength(3);

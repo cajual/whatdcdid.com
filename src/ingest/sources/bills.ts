@@ -44,7 +44,7 @@ import {
   compareFailedAt,
   compareText,
   type DetailRecord,
-  endShort,
+  endRun,
   type Fetched,
   fetchDetails,
   type ShortList,
@@ -524,9 +524,8 @@ export const bills: Source = {
       now,
       shortLists.map(({ congress }) => congress),
     );
-    if (shortLists.length > 0) return endShort("bills", shortLists);
 
-    return {
+    return endRun("bills", shortLists, {
       listed: listed.length,
       fetched: storedCount,
       unchanged: unchanged.length,
@@ -534,6 +533,6 @@ export const bills: Source = {
       pending: await tx.$count(billsTable, eq(billsTable.needsDetail, true)),
       requests: budget - client.remaining,
       stoppedBy,
-    };
+    });
   },
 };

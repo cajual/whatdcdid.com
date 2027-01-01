@@ -121,15 +121,19 @@ export async function runSource(
     if (!run) throw new Error("the run record was not created");
     runId = run.id;
 
-    const summary = await runInTransaction(deps, source, now);
-    if (summary === null) {
+    const outcome = await runInTransaction(deps, source, now);
+    if (outcome === null) {
       await finish(run.id, { status: "skipped" });
       return { source: source.id, status: "skipped" };
     }
-    // Thrown after the commit, so what the source wrote stays.
-    if (summary instanceof IncompleteRun) throw new Error(summary.error);
-    await finish(run.id, { status: "succeeded", summary });
-    return { source: source.id, status: "succeeded", summary };
+    if (outcome instanceof IncompleteRun) {
+      const { summary } = outcome;
+      const error = sanitizeError(outcome.error, deps.secrets);
+      await finish(run.id, { status: "failed", error, summary });
+      return { source: source.id, status: "failed", error, summary };
+    }
+    await finish(run.id, { status: "succeeded", summary: outcome });
+    return { source: source.id, status: "succeeded", summary: outcome };
   } catch (cause) {
     const error = sanitizeError(describeError(cause), deps.secrets);
     if (runId !== undefined) {

@@ -6,7 +6,7 @@ This page describes the ingest framework and how a page fails when the database 
 
 ## One transaction per source
 
-A source is one feed, or one part of a feed, that can fail without affecting the others. The command runs the sources one after another, each in its own transaction. If a source throws, everything it wrote in that run is rolled back, and the next source still runs. A source can also return an `IncompleteRun` with an error, when part of what it had to read is missing and the rest is good. Then its writes are committed, but the run is recorded as failed, so `since` and the time of the last update do not move.
+A source is one feed, or one part of a feed, that can fail without affecting the others. The command runs the sources one after another, each in its own transaction. If a source throws, everything it wrote in that run is rolled back, and the next source still runs. A source can also return an `IncompleteRun` with an error and a summary, when part of what it had to read is missing and the rest is good. Then its writes are committed, but the run is recorded as failed, so `since` and the time of the last update do not move. Such a run is the only failed one with a summary, and code that reads a summary to say what the site has must ask for succeeded runs only.
 
 Each run also has a row in `ingest_runs`, which starts as `running` and ends as `succeeded`, `failed`, or `skipped`. That row is written outside the source's transaction, because a rollback would otherwise erase the record of the failure along with the data. The recorded error starts with the underlying reason, has the Congress.gov key, and anything else that looks like an API key, replaced with `REDACTED`, and is cut to 2,000 characters.
 

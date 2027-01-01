@@ -37,10 +37,13 @@ export interface SourceContext {
 /**
  * What a source returns instead of a summary when part of what it had to read is missing and
  * the rest was stored. The writes are committed, and the run is recorded as failed with this
- * error and no summary, so the next run gets the same `since`. To undo the writes, throw.
+ * error and summary, so the next run gets the same `since`. To undo the writes, throw.
  */
 export class IncompleteRun {
-  constructor(readonly error: string) {}
+  constructor(
+    readonly error: string,
+    readonly summary: RunSummary,
+  ) {}
 }
 
 export interface Source {
@@ -54,6 +57,6 @@ export type RunResult = {
   source: string;
   status: "succeeded" | "failed" | "skipped";
   error?: string;
-  /** Present when the run succeeded. */
+  /** Present when the run succeeded, or failed as an `IncompleteRun`. */
   summary?: RunSummary;
 };

@@ -189,21 +189,22 @@ test("a source that returns an IncompleteRun keeps its writes, and its run is fa
     async run({ tx, since }) {
       seen.push(since);
       await insertProbe(tx);
-      return new IncompleteRun("half of the feed is missing");
+      return new IncompleteRun(`no feed, ${apiKey}`, { written: 1 });
     },
   };
   for (const _ of [1, 2]) {
     expect(await runSource(deps, incomplete)).toEqual({
       source: "a",
       status: "failed",
-      error: "half of the feed is missing",
+      error: "no feed, REDACTED",
+      summary: { written: 1 },
     });
   }
   expect(await countRows("probe")).toBe(2);
   expect(await latestRun("a")).toMatchObject({
     status: "failed",
-    error: "half of the feed is missing",
-    summary: {},
+    error: "no feed, REDACTED",
+    summary: { written: 1 },
     finishedAt: expect.any(Date),
   });
   expect(seen).toEqual([null, null]);
@@ -221,6 +222,10 @@ test.each([
   [{ status: "succeeded" as const, summary: {} }, "a succeeded"],
   [{ status: "skipped" as const }, "a skipped"],
   [{ status: "failed" as const, error: "x\n  y" }, "a failed: x y"],
+  [
+    { status: "failed" as const, error: "x", summary: { failed: 3 } },
+    'a failed: x, 3 failed {"failed":3}',
+  ],
 ])("a result is described on one line: %j", (result, line) => {
   expect(describeResult({ source: "a", ...result })).toBe(line);
 });
