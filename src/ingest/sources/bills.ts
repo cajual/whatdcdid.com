@@ -37,6 +37,7 @@ import {
   type BillStage,
   billActions,
   billCosponsors,
+  billCostEstimates,
   billSummaries,
   bills as billsTable,
 } from "../../db/schema";
@@ -86,8 +87,13 @@ type Candidate = BillKey &
     detailVersion: string | null;
   };
 
-/** A bill's detail and lists, or "unchanged" if the stored ones are up to date. */
-type BillAnswer = ChangedBill | "unchanged";
+/** A bill's detail and lists, or only its cost estimates if the stored ones are up to date. */
+type BillAnswer = ChangedBill | UnchangedBill;
+
+type UnchangedBill = {
+  detail: null;
+  costEstimates: BillDetail["costEstimates"];
+};
 
 type ChangedBill = {
   detail: BillDetail;
@@ -215,7 +221,9 @@ async function fetchBill(
   const detail = await client.get(path, billDetail);
   if (labelOf(detail) !== label) return null;
   const version = versionOf(detail);
-  if (version === detailVersion) return "unchanged";
+  if (version === detailVersion) {
+    return { detail: null, costEstimates: detail.costEstimates };
+  }
   // A list the detail counts as empty is not worth a request.
   return {
     detail,
@@ -275,6 +283,36 @@ async function loadIds(tx: Tx): Promise<(candidate: Candidate) => number> {
   };
 }
 
+/**
+ * Replaces the cost estimates of each bill. Nothing in a detail's version shows that an estimate
+ * was added, so this also runs for a bill that is otherwise unchanged.
+ */
+async function storeCostEstimates(
+  tx: Tx,
+  bills: { billId: number; costEstimates: BillDetail["costEstimates"] }[],
+) {
+  for (const chunk of inChunks(bills)) {
+    const ids = chunk.map(({ billId }) => billId);
+    await tx
+      .delete(billCostEstimates)
+      .where(inArray(billCostEstimates.billId, ids));
+    const estimates = chunk.flatMap(({ billId, costEstimates }) =>
+      costEstimates.map((estimate, position) => ({
+        ...estimate,
+        billId,
+        position,
+      })),
+    );
+    for (const rows of inChunks(estimates)) {
+      await tx.insert(billCostEstimates).values(rows);
+    }
+    await tx
+      .update(billsTable)
+      .set({ costEstimatesLoaded: true })
+      .where(inArray(billsTable.id, ids));
+  }
+}
+
 async function storeBill(
   tx: Tx,
   billId: number,
@@ -298,6 +336,9 @@ async function storeBill(
   for (const rows of inChunks(summaries.map(toRow))) {
     await tx.insert(billSummaries).values(rows);
   }
+  await storeCostEstimates(tx, [
+    { billId, costEstimates: detail.costEstimates },
+  ]);
 
   const { type, title, laws } = detail;
   await tx
@@ -486,11 +527,11 @@ export const bills: Source = {
       minRequestsPerBill,
       fetchBill,
     );
-    const unchanged: Candidate[] = [];
+    const unchanged: Fetched<Candidate, UnchangedBill>[] = [];
     const changed: Fetched<Candidate, ChangedBill>[] = [];
-    for (const { record, detail } of fetched) {
-      if (detail === "unchanged") unchanged.push(record);
-      else changed.push({ record, detail });
+    for (const { record, detail: answer } of fetched) {
+      if (answer.detail === null) unchanged.push({ record, detail: answer });
+      else changed.push({ record, detail: answer });
     }
 
     await upsertListed(tx, listed);
@@ -498,7 +539,19 @@ export const bills: Source = {
     await tx
       .update(billsTable)
       .set({ needsDetail: false, detailFailedAt: null })
-      .where(inArray(billsTable.id, unchanged.map(idOf)));
+      .where(
+        inArray(
+          billsTable.id,
+          unchanged.map(({ record }) => idOf(record)),
+        ),
+      );
+    await storeCostEstimates(
+      tx,
+      unchanged.map(({ record, detail }) => ({
+        billId: idOf(record),
+        costEstimates: detail.costEstimates,
+      })),
+    );
     const { storedCount, rejected } = await storeDetails(
       tx,
       changed,

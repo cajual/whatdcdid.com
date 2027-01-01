@@ -200,6 +200,24 @@ export const billDetail = z
         .object({ countIncludingWithdrawnCosponsors: z.int() })
         .nullish(),
       summaries: listCount.nullish(),
+      // The estimates themselves, and not a count and a link like the three lists above.
+      cboCostEstimates: orEmpty(
+        z.array(
+          z
+            .object({
+              title: z.string(),
+              description: z.string().nullish(),
+              pubDate: z.iso.datetime({ offset: true }),
+              url: webAddress(/^www\.cbo\.gov$/),
+            })
+            .transform(({ title, description, pubDate, url }) => ({
+              title,
+              description: description ?? null,
+              publishedAt: new Date(pubDate),
+              url,
+            })),
+        ),
+      ),
     }),
   })
   .transform(
@@ -212,6 +230,7 @@ export const billDetail = z
         actions,
         cosponsors,
         summaries,
+        cboCostEstimates,
         ...bill
       },
     }) => ({
@@ -225,6 +244,7 @@ export const billDetail = z
       /** Includes cosponsors who withdrew, because the cosponsor list does too. */
       cosponsorCount: cosponsors?.countIncludingWithdrawnCosponsors ?? 0,
       summaryCount: summaries?.count ?? 0,
+      costEstimates: cboCostEstimates,
     }),
   );
 

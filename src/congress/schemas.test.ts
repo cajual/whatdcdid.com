@@ -188,7 +188,49 @@ test("a bill detail keeps the fields the bills table stores and the counts", () 
     actionCount: 59,
     cosponsorCount: 0,
     summaryCount: 5,
+    costEstimates: expect.any(Array),
   });
+});
+
+test("a bill's cost estimates keep the API's order, and the time of each is a date", () => {
+  const { costEstimates } = billDetail.parse(fixture("bill.119.hr.1.json"));
+  expect(costEstimates).toHaveLength(9);
+  expect(costEstimates[0]).toEqual({
+    title:
+      "Estimated Budgetary Effects of H.R. 1, the One Big Beautiful Bill Act",
+    description: "As passed by the House of Representatives on May 22, 2025",
+    publishedAt: new Date("2025-06-04T14:00:00Z"),
+    url: "https://www.cbo.gov/publication/61461",
+  });
+});
+
+test.each([
+  ["missing", undefined],
+  ["null", null],
+])("a bill whose cost estimates are %s has none", (_case, estimates) => {
+  const body = fixture("bill.119.hr.1.json");
+  body.bill.cboCostEstimates = estimates;
+  expect(billDetail.parse(body).costEstimates).toEqual([]);
+});
+
+test("a cost estimate without a description has a null one", () => {
+  const body = fixture("bill.119.hjres.1.json");
+  delete body.bill.cboCostEstimates[0].description;
+  expect(billDetail.parse(body).costEstimates).toMatchObject([
+    { description: null, url: "https://www.cbo.gov/publication/62597" },
+  ]);
+});
+
+test.each([
+  ["url", "javascript:alert(1)"],
+  ["url", "http://www.cbo.gov/publication/62597"],
+  ["url", "https://elsewhere.example/publication/62597"],
+  ["pubDate", "July 23, 2026"],
+  ["title", null],
+])("a cost estimate whose %s is %s is rejected", (field, value) => {
+  const body = fixture("bill.119.hjres.1.json");
+  body.bill.cboCostEstimates[0][field] = value;
+  expect(() => billDetail.parse(body)).toThrow();
 });
 
 test("a bill's cosponsor count includes those who withdrew", () => {
@@ -210,6 +252,7 @@ test.each([
     actionCount: 0,
     cosponsorCount: 0,
     summaryCount: 0,
+    costEstimates: [],
   });
 });
 
@@ -370,6 +413,7 @@ test("a bill detail with null where a key may be absent parses like one without 
     actionCount: 0,
     cosponsorCount: 0,
     summaryCount: 0,
+    costEstimates: [],
   });
 });
 

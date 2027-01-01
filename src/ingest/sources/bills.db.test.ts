@@ -7,6 +7,7 @@ import { createDb } from "../../db/client";
 import {
   billActions,
   billCosponsors,
+  billCostEstimates,
   billSummaries,
   bills as billsTable,
   ingestRuns,
@@ -50,6 +51,7 @@ type Detail = {
     actions?: { count: number };
     cosponsors?: { count: number; countIncludingWithdrawnCosponsors: number };
     summaries?: { count: number };
+    cboCostEstimates?: ReturnType<typeof costEstimate>[];
   };
 };
 type List = { bills: unknown[]; pagination: { count: number; next?: string } };
@@ -82,6 +84,16 @@ function cosponsor(bioguideId: string): Cosponsor {
     bioguideId,
     sponsorshipDate: "2025-01-09",
     isOriginalCosponsor: false,
+  };
+}
+
+/** The Budget Office's publication `id`, as a detail lists it. */
+function costEstimate(id: number) {
+  return {
+    title: `Estimate ${id}`,
+    description: "As introduced on January 3, 2025",
+    pubDate: "2025-02-03T17:00:00Z",
+    url: `https://www.cbo.gov/publication/${id}`,
   };
 }
 
@@ -272,6 +284,11 @@ async function rowsOf(number: number) {
       .from(billSummaries)
       .where(eq(billSummaries.billId, id))
       .orderBy(asc(billSummaries.position)),
+    costEstimates: await db
+      .select()
+      .from(billCostEstimates)
+      .where(eq(billCostEstimates.billId, id))
+      .orderBy(asc(billCostEstimates.position)),
   };
 }
 
@@ -284,7 +301,12 @@ const noMilestones = {
   milestonesVersion: null,
 };
 
-const noRows = { actions: [], cosponsors: [], summaries: [] };
+const noRows = {
+  actions: [],
+  cosponsors: [],
+  summaries: [],
+  costEstimates: [],
+};
 
 /** The numbers of the bills whose detail is stored and up to date. */
 async function completeNumbers() {
@@ -380,6 +402,13 @@ test("a first run stores every listed bill in full", async () => {
     actions.actions.map(({ text }) => text),
   );
   expect(law.summaries).toHaveLength(5);
+  expect(law.costEstimates).toHaveLength(9);
+  expect(law.costEstimates[8]).toMatchObject({
+    position: 8,
+    description: "Public Law 119-21 as enacted on July 4, 2025",
+    publishedAt: new Date("2025-07-21T18:29:00Z"),
+    url: "https://www.cbo.gov/publication/61570",
+  });
 
   const second = await storedBill(2);
   expect(second).toEqual({
@@ -403,6 +432,7 @@ test("a first run stores every listed bill in full", async () => {
     detailFailedAt: null,
     ...noMilestones,
     milestonesVersion: MILESTONES_VERSION,
+    costEstimatesLoaded: true,
   });
   expect(await rowsOf(2)).toEqual({
     actions: [
@@ -441,6 +471,7 @@ test("a first run stores every listed bill in full", async () => {
         updateDate: "2025-02-05T15:31:46Z",
       },
     ],
+    costEstimates: [],
   });
 });
 
@@ -489,6 +520,44 @@ test("a bill whose detail is newer is fetched in full, although the list shows t
     "Reported by the Committee.",
     "Introduced in House",
   ]);
+});
+
+const estimateTitles = async (number: number) =>
+  (await rowsOf(number)).costEstimates.map(({ title }) => title);
+
+test("a bill loaded again has the cost estimates of the new detail and no others", async () => {
+  const api = manyBills(2);
+  addBill(api, 1).bill.cboCostEstimates = [costEstimate(1), costEstimate(2)];
+  addBill(api, 2).bill.cboCostEstimates = [costEstimate(3)];
+  await runSource(setUp(api).deps, bills);
+  expect(await estimateTitles(1)).toEqual(["Estimate 1", "Estimate 2"]);
+
+  addBill(api, 1, {
+    updateDate: "2026-12-02T08:00:00Z",
+  }).bill.cboCostEstimates = [costEstimate(4)];
+  api[list119] = page([listed(1, "2026-12-02")]);
+  expect(await runSource(setUp(api).deps, bills)).toEqual(succeeded);
+  expect(await estimateTitles(1)).toEqual(["Estimate 4"]);
+  expect(await estimateTitles(2)).toEqual(["Estimate 3"]);
+});
+
+test("a bill stored before its cost estimates were gets them although nothing else changed", async () => {
+  const api = manyBills(2);
+  addBill(api, 1).bill.cboCostEstimates = [costEstimate(1)];
+  addBill(api, 2).bill.cboCostEstimates = [costEstimate(2)];
+  await runSource(setUp(api).deps, bills);
+  await db.delete(billCostEstimates);
+  await db.update(billsTable).set({ costEstimatesLoaded: false });
+
+  api[list119] = page([listed(1, "2026-12-02")]);
+  const { deps, requests } = setUp(api);
+  expect(await runSource(deps, bills)).toEqual(succeeded);
+  expect(requests).toEqual([list119, pathOf(1)]);
+  expect(await estimateTitles(1)).toEqual(["Estimate 1"]);
+  expect(await storedBill(1)).toMatchObject({ costEstimatesLoaded: true });
+  // A bill that the list does not name is not asked about.
+  expect(await estimateTitles(2)).toEqual([]);
+  expect(await storedBill(2)).toMatchObject({ costEstimatesLoaded: false });
 });
 
 test("a listed bill whose detail is unchanged costs one request and is no longer pending", async () => {

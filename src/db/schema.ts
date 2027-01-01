@@ -178,6 +178,11 @@ export const bills = pgTable(
     failedSenateOn: date("failed_senate_on"),
     // The version of the rules that filled the five dates. Null until they are filled.
     milestonesVersion: integer("milestones_version"),
+    // Whether `bill_cost_estimates` holds what the detail lists. False for a bill whose detail was
+    // stored before that table existed, so that a page does not say it has no estimates.
+    costEstimatesLoaded: boolean("cost_estimates_loaded")
+      .notNull()
+      .default(false),
   },
   (table) => [
     unique().on(table.congress, table.type, table.number),
@@ -253,6 +258,24 @@ export const billSummaries = pgTable(
     actionDesc: text("action_desc").notNull(),
     textHtml: text("text_html").notNull(),
     updateDate: text("update_date").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.billId, table.position] })],
+);
+
+// The cost estimates of the Congressional Budget Office that Congress.gov lists on a bill.
+export const billCostEstimates = pgTable(
+  "bill_cost_estimates",
+  {
+    billId: bigint("bill_id", { mode: "number" })
+      .notNull()
+      .references(() => bills.id, { onDelete: "cascade" }),
+    position: integer().notNull(),
+    // As received, which can include HTML entities. `plainText` reads them.
+    title: text().notNull(),
+    // Most often the version of the bill that the estimate is for, and sometimes a remark.
+    description: text(),
+    publishedAt: timestamp("published_at", { withTimezone: true }).notNull(),
+    url: text().notNull(),
   },
   (table) => [primaryKey({ columns: [table.billId, table.position] })],
 );
