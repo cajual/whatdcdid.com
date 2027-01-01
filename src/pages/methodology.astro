@@ -255,7 +255,7 @@ const stageMeanings: Record<BillStage, string> = {
   </section>
 
   <section id="party-votes">
-    <h2>How the parties voted</h2>
+    <h2>How the parties and members voted</h2>
     <div>
       <p>
         A party-line vote is one in which more than half of the Democrats who voted yes or no voted one way and more than half of the Republicans who voted yes or no voted the other way. If the members of a party split evenly, it is not a party-line vote. The share is a whole percentage of the votes that count. Attendance calls, elections, and votes in which either party cast no yes or no votes do not count, and the page says how many of them there are. The votes of Independents make no difference.
@@ -265,6 +265,9 @@ const stageMeanings: Record<BillStage, string> = {
       </p>
       <p>
         The bars for each party take the yes and no votes its members cast in the votes that count, and show the share on the same side as more than half of that party's yes and no votes in the same vote. If a party split evenly, there is no such side, so none of its votes in that vote are in the share, but they are in the total it is taken from.
+      </p>
+      <p>
+        The table of members has everyone whom the record of at least one roll-call vote of the Congress lists, also those who have left. “Votes” counts the votes whose record lists the member. In an election a member names a person, so an election is in that number and in none of the four after it. “With own party” compares a member's votes with those of their party in the same way as the bars, but it takes all of the member's yes and no votes, also those in a vote that is left out above because the other party cast no yes or no votes. It is blank for a member with fewer than 10 yes and no votes, because a few votes say little, and for an Independent, who has no party to compare with. The mark shows the party in the record of the member's newest vote. Of two votes on one day, the newer is the one that comes first in the <a href="/votes">list of votes</a>. A member who changed party is compared in each vote with the party that its record gives. One who is an Independent in the newest vote has no share, and the votes that a member cast as an Independent before joining a party are not in the share. A share is shown as 100.0% only if every vote was with the party, and as 0.0% only if none was. If the record does not link a senator to a member, their votes are in a row by name and state, and other votes of the same senator can be in a second row.
       </p>
     </div>
   </section>
@@ -372,7 +375,7 @@ const stageMeanings: Record<BillStage, string> = {
         </div>
         <div>
           <dt>A member's votes</dt>{" "}
-          <dd>On a member's page, the roll-call votes of the newest Congress on this site in which the member has a term. “Roll-call votes that list this member” are those whose record lists the member, in either chamber. “Voted” counts the ones in which the member voted yes or no, was recorded as present, or named a person in an election. Attendance calls are included. “{castLabels["not-voting"]}” counts the rest. The site does not turn these numbers into a share or a ranking, because the record does not say why a member missed a vote.</dd>
+          <dd>On a member's page, the roll-call votes of the newest Congress on this site in which the member has a term. “Roll-call votes that list this member” are those whose record lists the member, in either chamber. “Voted” counts the ones in which the member voted yes or no, was recorded as present, or named a person in an election. Attendance calls are included. “{castLabels["not-voting"]}” counts the rest. The record does not say why a member missed a vote, so that page does not turn these numbers into a share.</dd>
         </div>
         <div>
           <dt>Members of a chamber</dt>{" "}

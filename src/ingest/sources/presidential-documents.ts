@@ -1,4 +1,12 @@
-import { and, getTableColumns, gte, notInArray, sql } from "drizzle-orm";
+import {
+  and,
+  getTableColumns,
+  gte,
+  inArray,
+  notInArray,
+  sql,
+} from "drizzle-orm";
+import type { Db } from "../../db/client";
 import { presidentialDocuments as documentsTable } from "../../db/schema";
 import { createFederalRegisterClient } from "../../federal-register/client";
 import {
@@ -74,6 +82,44 @@ const isChanged = sql`(${sql.join(Object.values(content), sql`, `)}) is distinct
   sql`, `,
 )})`;
 
+/**
+ * The documents, with each value that could not be read this time replaced by the one stored
+ * before. Null means "the document has none", so writing it over a value that was read correctly
+ * would make the stored record say less than the Federal Register did.
+ */
+export async function keepStoredValues(
+  db: Db,
+  documents: PresidentialDocument[],
+): Promise<PresidentialDocument[]> {
+  const damaged = documents.filter(
+    ({ malformedColumns }) => malformedColumns.length > 0,
+  );
+  if (damaged.length === 0) return documents;
+  const stored = new Map(
+    (
+      await db
+        .select()
+        .from(documentsTable)
+        .where(
+          inArray(
+            documentNumber,
+            damaged.map((document) => document.documentNumber),
+          ),
+        )
+    ).map((row) => [row.documentNumber, row]),
+  );
+  return documents.map((document) => {
+    const before = stored.get(document.documentNumber);
+    if (!before) return document;
+    return {
+      ...document,
+      ...Object.fromEntries(
+        document.malformedColumns.map((column) => [column, before[column]]),
+      ),
+    };
+  });
+}
+
 /** Writes the documents that are new or have changed, and returns how many those were. */
 export async function storeDocuments(
   tx: Tx,
@@ -89,6 +135,7 @@ export async function storeDocuments(
         ({
           isCorrection: _isCorrection,
           malformedFields: _malformedFields,
+          malformedColumns: _malformedColumns,
           ...document
         }) => ({ ...document, fetchedAt: now }),
       ),
@@ -119,6 +166,12 @@ export const presidentialDocuments: Source = {
     // is in flight.
     const { documents, rejected, requests } = await fetchDocuments(ctx);
     const originals = documents.filter(({ isCorrection }) => !isCorrection);
+    if (originals.length === 0) {
+      // A succeeded run makes the pages look up to date, and this one would store nothing.
+      throw new Error(
+        `presidential-documents: every one of the ${documents.length} listed documents is marked as a correction`,
+      );
+    }
     // Read before the first write, and outside `tx`.
     const unlisted = await ctx.db.$count(
       documentsTable,
@@ -130,7 +183,8 @@ export const presidentialDocuments: Source = {
         ]),
       ),
     );
-    const stored = await storeDocuments(ctx.tx, originals, ctx.now);
+    const kept = await keepStoredValues(ctx.db, originals);
+    const stored = await storeDocuments(ctx.tx, kept, ctx.now);
     return {
       listed: documents.length + rejected.size,
       stored,

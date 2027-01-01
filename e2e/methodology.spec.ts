@@ -114,6 +114,7 @@ test("every link to a part of the page leads to a section", async ({
     "/votes",
     "/bills/parties",
     "/votes/parties",
+    "/votes/members",
     "/president",
     "/topics",
   ]) {

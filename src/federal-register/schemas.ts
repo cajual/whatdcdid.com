@@ -100,9 +100,10 @@ const presidentialDocument = z
     html_url: text.startsWith(pageSite),
     pdf_url: optional(text.startsWith(pdfSite)),
     disposition_notes: optional(text),
-    // Only whether it has a value matters. Without the field a reprint would count as a second
-    // document, so it has to be there.
-    correction_of: z.unknown().refine((value) => value !== undefined),
+    // The address of the document it corrects. Without the field a reprint would count as a
+    // second document, so it has to be there. A value of another shape rejects the document:
+    // read as a correction, it could leave every document of a list out without a word.
+    correction_of: z.union([z.null(), z.string()]),
   })
   .transform((document) => ({
     documentNumber: document.document_number,
@@ -129,6 +130,21 @@ const presidentialDocument = z
       document.pdf_url,
       document.disposition_notes,
     ].filter(({ isMalformed }) => isMalformed).length,
+    /** The columns those fields fill, so that a value stored before can be kept. */
+    malformedColumns: [
+      ...(document.subtype.isMalformed ? (["subtype", "kind"] as const) : []),
+      ...(document.executive_order_number.isMalformed
+        ? (["executiveOrderNumber"] as const)
+        : []),
+      ...(document.signing_date.isMalformed ? (["signedOn"] as const) : []),
+      ...(document.president.isMalformed
+        ? (["presidentId", "presidentName"] as const)
+        : []),
+      ...(document.pdf_url.isMalformed ? (["pdfUrl"] as const) : []),
+      ...(document.disposition_notes.isMalformed
+        ? (["dispositionNotes"] as const)
+        : []),
+    ],
   }));
 
 export type PresidentialDocument = z.infer<typeof presidentialDocument>;

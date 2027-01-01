@@ -23,7 +23,7 @@ The labels of the stages come from `stageLabel`, and TypeScript fails if a stage
 | What each number counts | The figures on every page, including the seven cards, the trackers, and the seats on [the home page](home-page.md). A new figure needs an entry. The entry on the last 30 days says when the cards count two Congresses, which `windowCongresses` decides. |
 | Bills by the sponsor's party | `stagesAt` in `src/lib/party-bills.ts` and the conditions in `src/queries/party-bills.ts`; see [Bills by party](party-bills.md) |
 | Votes | The kinds, outcomes, and casts in `src/lib/votes.ts`, and how [a senator is linked](integration-votes.md). The labels and most sentences come from the code, so they change with it. |
-| How the parties voted | The definitions in [How the parties voted](party-votes.md), `voteTallies` in `src/queries/party-votes.ts` |
+| How the parties and members voted | The definitions in [How the parties and members voted](party-votes.md), `voteTallies` in `src/queries/party-votes.ts` and `toMember` in `src/queries/member-votes.ts` |
 | The president's documents | [What counts](president-page.md#what-counts), and the sentences in `kindWords`, which come from the code |
 | Topics | The vocabulary, `matchTopics`, and what the numbers leave out; see [Topics](topics.md) |
 | What the site does not have | Anything the site gains |
@@ -31,4 +31,4 @@ The labels of the stages come from `stageLabel`, and TypeScript fails if a stage
 
 ## Links to it
 
-The page is in the navigation as "How this works". A bill's "No stage determined" links to `#no-stage`, the cosponsors to `#cosponsors`, the votes pages to `#votes`, the page on the parties to `#party-votes`, the president's page to `#president`, the topics pages to `#topics`, the page of bills by party to `#party-bills`, and the cards on the home page to `#counts`. A browser test fails if one of these links leads to no section.
+The page is in the navigation as "How this works". A bill's "No stage determined" links to `#no-stage`, the cosponsors to `#cosponsors`, the votes pages to `#votes`, the pages on the parties and members to `#party-votes`, the president's page to `#president`, the topics pages to `#topics`, the page of bills by party to `#party-bills`, and the cards on the home page to `#counts`. A browser test fails if one of these links leads to no section.

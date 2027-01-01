@@ -23,7 +23,7 @@
 - [Bills by party](party-bills.md): what the page of bills by the sponsor's party counts, how it decides that a bill reached a step, why committees are not a step, and how long its queries take.
 - [The members pages](members-pages.md): who the party figures count, when a member is marked as no longer serving, what a member's page shows and leaves out, and what its counts of bills and votes cover.
 - [The votes pages](votes-pages.md): what the list of votes and the page of one vote show, when a part is left out, the words for each kind, outcome, and cast, how the bars are drawn, and what the foot says when the Senate's votes may be behind.
-- [How the parties voted](party-votes.md): what counts as a party-line vote and what is left out, what the grid shows, and how long the query takes.
+- [How the parties and members voted](party-votes.md): what counts as a party-line vote and what is left out, what the grid and the table of members show, why Independents have no share, and how long the queries take.
 - [The president's page](president-page.md): whose documents count and from which day, how the list is ordered, why the bills go by Congress, and the source of the sentence on each kind of document.
 - [Topics](topics.md): the labels a reader can look bills up by, which policy area each stands for, what an alias may be used for, and what the pages say about bills without a topic.
 - [Search](search.md): which bills and members a search covers, how a query is read, what counts as a match, and how long the queries take.
