@@ -6,7 +6,8 @@
 # It creates .claude/worktrees/<name> on a new branch <branch> from origin/main, installs
 # the dependencies there, and writes that worktree's .env: a copy of this checkout's, with
 # test databases and browser-test ports of its own. <slot> is a number from 1 to 9 that no
-# other worktree has (the script refuses a taken one); it names the databases (whatdcdid_w<slot>_test and
+# other worktree has (the script refuses a taken one, and a worktree keeps its slot until it
+# is removed); it names the databases (whatdcdid_w<slot>_test and
 # whatdcdid_w<slot>_e2e_test) and sets the ports (4329 + 10 x slot, and the two above it).
 # The tests create those databases when they first run. The development database is shared;
 # start and stop it (`pnpm run db:up`, `pnpm run db:down`) only in the main checkout.
@@ -30,6 +31,15 @@ fi
 
 # Two worktrees with one slot share their test databases, and each then fails tests at random
 # while the other runs. The slot of a worktree is read from the port in its .env.
+# The directory claims the slot until this run ends, so that a second run started at the same
+# time with the same slot stops here: mkdir fails if the directory is there.
+mkdir -p "$root/.claude/worktrees"
+lock="$root/.claude/worktrees/.slot-$slot.lock"
+if ! mkdir "$lock" 2>/dev/null; then
+  echo "Another run is taking slot $slot now ($lock). Nothing was created." >&2
+  exit 1
+fi
+trap 'rmdir "$lock"' EXIT
 taken=$(git -C "$root" worktree list --porcelain | sed -n 's/^worktree //p' | node -e '
 const { readFileSync } = require("node:fs");
 const { parseEnv } = require("node:util");
@@ -45,6 +55,7 @@ for (const path of readFileSync(0, "utf8").split("\n").filter(Boolean)) {
 }' "$slot")
 if [[ -n $taken ]]; then
   echo "Slot $slot is taken by $taken. Nothing was created." >&2
+  echo "A worktree keeps its slot until it is removed: git worktree remove <path>" >&2
   exit 1
 fi
 
@@ -52,7 +63,7 @@ fi
 # stops here leaves nothing behind and can be repeated. It holds the API key: mktemp makes
 # the file readable by its owner only, and moving it into the worktree keeps that.
 env_file=$(mktemp)
-trap 'rm -f "$env_file"' EXIT
+trap 'rm -f "$env_file"; rmdir "$lock"' EXIT
 # Node reads the file as it does for the scripts (quotes, comments, `export`), and the
 # two addresses are rebuilt from what it read, so nothing depends on how a line is written.
 # The old lines for the three variables are left out and new ones are added at the end.
