@@ -52,6 +52,8 @@ import type { Source, Tx } from "../types";
 
 // The most the API gives in one page.
 const pageSize = 250;
+// For reading actions again, so that the pages end elsewhere.
+const otherPageSize = 200;
 // How often the nominations of one second are read by offset before the run fails.
 const maxReadsOfSecond = 5;
 // The detail and the actions. No nomination that we saw has more actions than a page.
@@ -72,6 +74,7 @@ type Candidate = NominationKey &
   DetailRecord &
   Pick<Row, "listUpdateDate" | "latestActionOn" | "latestActionText"> & {
     storedActions: number;
+    hasNewLatestAction: boolean;
   };
 
 /** `actions` is null for a list of people, whose actions are not loaded. */
@@ -242,6 +245,16 @@ async function fetchList(
   return entries;
 }
 
+function hasNewLatestAction(
+  latest: Pick<Stored, "latestActionOn" | "latestActionText">,
+  before: Stored | undefined,
+): boolean {
+  return (
+    before?.latestActionOn !== latest.latestActionOn ||
+    before.latestActionText !== latest.latestActionText
+  );
+}
+
 /** The row to store. A malformed field keeps the value stored before. */
 function toRow(item: NominationListItem, before: Stored | undefined) {
   const { organization, description, latestAction, ...fields } = item;
@@ -272,12 +285,26 @@ function toRow(item: NominationListItem, before: Stored | undefined) {
         before.isMilitary ||
         before.listUpdateDate !== item.listUpdateDate ||
         // Nobody has shown that the update time moves with every action.
-        before.latestActionOn !== latest.latestActionOn ||
-        before.latestActionText !== latest.latestActionText),
+        hasNewLatestAction(latest, before)),
   };
 }
 
 type Row = ReturnType<typeof toRow>;
+
+/**
+ * Keeps the stored latest action in place of a new one without words, until the detail is stored.
+ * Otherwise the next run could not tell that it is new, and would take a stale detail.
+ */
+function holdLatestAction(row: Row, before: Stored | undefined): Row {
+  const isHeld =
+    before &&
+    row.needsDetail &&
+    row.latestActionOn !== null &&
+    row.latestActionText === null;
+  if (!isHeld) return row;
+  const { latestActionOn, latestActionText } = before;
+  return { ...row, latestActionOn, latestActionText };
+}
 
 const listColumns = [
   "citation",
@@ -312,6 +339,38 @@ async function upsertListed(tx: Tx, rows: Row[]) {
   }
 }
 
+/** All actions, and whether a page has one that an earlier page had. */
+async function fetchActions(
+  client: CongressClient,
+  path: string,
+  limit: number,
+) {
+  const actions: NominationAction[] = [];
+  const earlier = new Set<string>();
+  let isRepeated = false;
+  while (true) {
+    const page = await client.get(`${path}/actions`, nominationActionsPage, {
+      limit: String(limit),
+      ...(actions.length > 0 && { offset: String(actions.length) }),
+    });
+    const own = page.actions.map((action) => JSON.stringify(action));
+    isRepeated ||= own.some((action) => earlier.has(action));
+    for (const action of own) earlier.add(action);
+    actions.push(...page.actions);
+    if (page.actions.length < limit || actions.length >= page.count) {
+      return { actions, count: page.count, isRepeated };
+    }
+  }
+}
+
+/** Whether both have each action as often, in whatever order. */
+function hasSameActions(a: NominationAction[], b: NominationAction[]): boolean {
+  const [one, other] = [a, b].map((actions) =>
+    actions.map((action) => JSON.stringify(action)).sort(),
+  );
+  return JSON.stringify(one) === JSON.stringify(other);
+}
+
 /** The detail and the actions, or null if they are about another nomination. */
 async function fetchNomination(
   client: CongressClient,
@@ -321,33 +380,35 @@ async function fetchNomination(
   const detail = await client.get(path, nominationDetail);
   if (labelOf(detail) !== labelOf(candidate)) return null;
   if (detail.isList) return { detail, actions: null };
-  const fetchActions = (offset: number) =>
-    client.get(`${path}/actions`, nominationActionsPage, {
-      limit: String(pageSize),
-      ...(offset > 0 && { offset: String(offset) }),
-    });
-  let page = await fetchActions(0);
-  const actions = [...page.actions];
-  while (page.actions.length === pageSize && actions.length < page.count) {
-    const before = new Set(actions.map((action) => JSON.stringify(action)));
-    page = await fetchActions(actions.length);
-    if (page.actions.some((action) => before.has(JSON.stringify(action)))) {
-      // An offset can give one action twice and lose another, and the number still fits.
+  const { actions, count, isRepeated } = await fetchActions(
+    client,
+    path,
+    pageSize,
+  );
+  if (isRepeated) {
+    // Either the offset gave one action twice and lost another, or two actions are equal. Pages
+    // of another size end elsewhere, so they have the same actions only if nothing is lost.
+    const again = await fetchActions(client, path, otherPageSize);
+    if (!hasSameActions(actions, again.actions)) {
       return { lagging: "an action on two pages" };
     }
-    actions.push(...page.actions);
   }
   // With an action missing, or none at all, a nomination could wrongly look unfinished.
   if (actions.length === 0) return { lagging: "no actions" };
-  if (actions.length !== page.count || actions.length !== detail.actionCount) {
+  if (actions.length !== count || actions.length !== detail.actionCount) {
     return { lagging: "other number of actions" };
   }
   // The detail's update time does not tell: after a bulk update it can stay behind for good.
-  const { latestActionOn, latestActionText, storedActions } = candidate;
+  const {
+    latestActionOn,
+    latestActionText,
+    storedActions,
+    hasNewLatestAction,
+  } = candidate;
   const hasLatest =
     latestActionText === null
-      ? // Any action of that day could be an earlier one, so there must be one more than before.
-        actions.length > storedActions &&
+      ? // Any action of that day could be an earlier one, so news must come with one more.
+        actions.length >= storedActions + (hasNewLatestAction ? 1 : 0) &&
         actions.every(({ actedOn }) => actedOn <= (latestActionOn ?? "")) &&
         actions.some(({ actedOn }) => actedOn === latestActionOn)
       : actions.some(
@@ -373,6 +434,7 @@ async function clearDetails(tx: Tx, nominationIds: number[]) {
 async function storeNomination(
   tx: Tx,
   nominationId: number,
+  { latestActionOn, latestActionText }: Candidate,
   { detail, actions }: Answer,
 ) {
   await clearDetails(tx, [nominationId]);
@@ -397,6 +459,9 @@ async function storeNomination(
   await tx
     .update(nominationsTable)
     .set({
+      // It can have been held back until now.
+      latestActionOn,
+      latestActionText,
       isList: detail.isList,
       ...nominationOutcome(detail.congress, actions ?? []),
       rulesVersion: actions ? NOMINATION_RULES_VERSION : null,
@@ -560,6 +625,7 @@ export const nominations: Source = {
           label,
           failedAt: before?.detailFailedAt ?? null,
           storedActions: (before && actionCounts.get(before.id)) ?? 0,
+          hasNewLatestAction: hasNewLatestAction(row, before),
         };
       })
       // The oldest change first, so that newer ones cannot hold it up, and those that failed or
@@ -591,12 +657,13 @@ export const nominations: Source = {
 
     await upsertListed(
       tx,
-      rows.filter((row) => {
-        const before = stored.get(labelOf(row));
-        return (
+      rows.flatMap((listedRow) => {
+        const before = stored.get(labelOf(listedRow));
+        const row = holdLatestAction(listedRow, before);
+        const isChanged =
           !before ||
-          listColumns.some((column) => before[column] !== row[column])
-        );
+          listColumns.some((column) => before[column] !== row[column]);
+        return isChanged ? row : [];
       }),
     );
     await clearMilitary(tx, rows, stored);
@@ -616,7 +683,7 @@ export const nominations: Source = {
       tx,
       fetched,
       (savepoint, candidate, answer) =>
-        storeNomination(savepoint, idOf(candidate), answer),
+        storeNomination(savepoint, idOf(candidate), candidate, answer),
     );
     failures.push(...rejected);
     // Lagging ones are marked too, so that they cannot hold up the others in the next run.

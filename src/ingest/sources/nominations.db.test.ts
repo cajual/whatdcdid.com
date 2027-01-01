@@ -108,7 +108,8 @@ function setUp(
     clock = () => at,
     onList,
   }: {
-    actions?: Record<string, Action[]>;
+    /** By citation. A function gives those that pages of a size have. */
+    actions?: Record<string, Action[] | ((limit: number) => Action[])>;
     overrides?: Record<string, unknown>;
     pageSize?: number;
     budget?: number;
@@ -158,11 +159,13 @@ function setUp(
       [pathOf(one), `${pathOf(one)}/actions`].includes(url.pathname),
     );
     if (!entry) return undefined;
-    const own = actions[entry.citation] ?? [referred];
+    const limit = Number(url.searchParams.get("limit") ?? 250);
+    const given = actions[entry.citation] ?? [referred];
+    const own = typeof given === "function" ? given(limit) : given;
     if (url.pathname.endsWith("/actions")) {
       const offset = Number(url.searchParams.get("offset") ?? 0);
       return {
-        actions: own.slice(offset, offset + 250),
+        actions: own.slice(offset, offset + limit),
         pagination: { count: own.length },
       };
     }
@@ -866,20 +869,57 @@ test("reads all actions of a nomination that has more than a page", async () => 
   );
 });
 
-test("a detail whose pages of actions have one action twice waits", async () => {
-  const many = Array.from({ length: 251 }, (_, index) => ({
+const manyActions = (last: string) =>
+  Array.from({ length: 251 }, (_, index) => ({
     ...referred,
-    text: index === 249 ? referred.text : `Words ${index}.`,
+    text: { 249: referred.text, 250: last }[index] ?? `Words ${index}.`,
   }));
-  // The second page has an action of the first again, in place of one that is lost.
-  many[250] = { ...referred, text: "Words 7." };
-  const result = await setUp([listed(1)], { actions: { PN1: many } }).run();
+
+test("a detail waits if its pages repeat an action that another reading has once", async () => {
+  const result = await setUp([listed(1)], {
+    actions: {
+      // Pages of 250 give one action of the first again, in place of the last one.
+      PN1: (limit) => manyActions(limit === 250 ? "Words 7." : "Words 250."),
+    },
+  }).run();
   expect(result.summary).toMatchObject({
     fetched: 0,
     failed: 0,
     lagging: 1,
     laggingIds: ["119 PN1: an action on two pages"],
     pending: 1,
+  });
+});
+
+test("stores two equal actions on different pages that another reading has too", async () => {
+  const result = await setUp([listed(1)], {
+    actions: { PN1: manyActions("Words 7.") },
+  }).run();
+  expect(result.summary).toMatchObject({ fetched: 1, lagging: 0, requests: 6 });
+  const texts = (await actionsOf("PN1")).map(({ text }) => text);
+  expect(texts).toHaveLength(251);
+  expect(texts.filter((text) => text === "Words 7.")).toHaveLength(2);
+});
+
+test("without words in the list, a new update time alone leaves nothing waiting", async () => {
+  const latestAction = { actionDate: confirmed.actionDate };
+  const actions = { PN1: [confirmed, referred] };
+  await setUp([listed(1, { latestAction })], { actions }).run();
+  const moved = listed(1, { latestAction, updateDate: later(1) });
+  // One with fewer actions than are stored is still behind.
+  const short = await setUp([moved], { actions: { PN1: [confirmed] } }).run();
+  expect(short.summary).toMatchObject({ fetched: 0, lagging: 1 });
+  const result = await setUp([moved], { actions }).run();
+  expect(result.summary).toMatchObject({
+    fetched: 1,
+    lagging: 0,
+    pending: 0,
+    outcomesRead: 1,
+  });
+  expect(await row("PN1")).toMatchObject({
+    needsDetail: false,
+    outcome: "confirmed",
+    listUpdateDate: later(1),
   });
 });
 
@@ -900,14 +940,22 @@ test("without words in the list, a detail must have news of that day", async () 
     updateDate: later(1),
     latestAction: { actionDate: day },
   });
-  const stale = await setUp([entry], { actions: { PN1: before } }).run();
-  expect(stale.summary).toMatchObject({
-    fetched: 0,
-    failed: 0,
-    lagging: 1,
-    laggingIds: ["119 PN1: without the latest action"],
-  });
-  expect(await row("PN1")).toMatchObject({ needsDetail: true, outcome: null });
+  // Not in a later run either, when the list has nothing new any more.
+  for (let run = 0; run < 2; run++) {
+    const stale = await setUp([entry], { actions: { PN1: before } }).run();
+    expect(stale.summary).toMatchObject({
+      fetched: 0,
+      failed: 0,
+      lagging: 1,
+      laggingIds: ["119 PN1: without the latest action"],
+    });
+    expect(await row("PN1")).toMatchObject({
+      needsDetail: true,
+      outcome: null,
+      listUpdateDate: later(1),
+      latestActionText: cloture.text,
+    });
+  }
 
   const fresh = await setUp([entry], {
     actions: { PN1: [confirmed, ...before] },
@@ -916,6 +964,8 @@ test("without words in the list, a detail must have news of that day", async () 
   expect(await row("PN1")).toMatchObject({
     needsDetail: false,
     outcome: "confirmed",
+    latestActionOn: day,
+    latestActionText: null,
   });
 });
 
