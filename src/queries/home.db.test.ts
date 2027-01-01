@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
 import {
   addBill,
+  addDocument,
   addMember,
   democrat,
   listedOnly,
@@ -36,7 +37,9 @@ async function cardsByKey(congress = 119) {
 }
 
 beforeEach(async () => {
-  await db.execute("truncate table votes, bills, members, ingest_runs cascade");
+  await db.execute(
+    "truncate table votes, bills, members, presidential_documents, ingest_runs cascade",
+  );
 });
 
 afterAll(close);
@@ -838,7 +841,7 @@ test("the members of each chamber are those of the members list", async () => {
   expect(members.loading).toEqual({ notLoaded: 1, updatesWithoutTerm: 0 });
 });
 
-test("the page is as old as the oldest of its three sources", async () => {
+test("the page is as old as the oldest of its sources", async () => {
   const billsAt = new Date("2026-12-02T00:00:00Z");
   const membersAt = new Date("2026-12-01T00:00:00Z");
   const votesAt = new Date("2026-11-30T00:00:00Z");
@@ -855,4 +858,26 @@ test("the page is as old as the oldest of its three sources", async () => {
   expect((await read()).lastUpdated).toEqual(membersAt);
   await db.insert(ingestRuns).values(run("votes", votesAt));
   expect((await read()).lastUpdated).toEqual(votesAt);
+  // So do the president's documents.
+  const documentsAt = new Date("2026-11-29T00:00:00Z");
+  await db
+    .insert(ingestRuns)
+    .values(run("presidential-documents", documentsAt));
+  expect(await read()).toMatchObject({
+    lastUpdated: documentsAt,
+    sources: ["Congress.gov", "Senate.gov", "Federal Register"],
+  });
+  await db
+    .insert(ingestRuns)
+    .values(run("presidential-documents", new Date("2026-12-03T00:00:00Z")));
+  expect((await read()).lastUpdated).toEqual(votesAt);
+});
+
+test("the executive orders are those of the term, whichever Congress is shown", async () => {
+  expect((await read()).orders).toBeNull();
+  await addDocument(db, "a");
+  await addDocument(db, "b", { signedOn: "2025-01-20" });
+  await addDocument(db, "c", { kind: "proclamation" });
+  expect((await read()).orders).toBe(2);
+  expect((await read(120)).orders).toBe(2);
 });

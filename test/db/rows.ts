@@ -7,6 +7,7 @@ import {
   memberParties,
   members,
   memberTerms,
+  presidentialDocuments,
 } from "../../src/db/schema";
 
 // Hand-built rows for the query tests. A test gives only the fields it is about.
@@ -146,4 +147,24 @@ export async function addBill(
     );
   }
   return billId;
+}
+
+/** An executive order of President B, signed on 1 May 2026 unless the fields say otherwise. */
+export async function addDocument(
+  db: Db,
+  documentNumber: string,
+  fields: Partial<typeof presidentialDocuments.$inferInsert> = {},
+): Promise<void> {
+  await db.insert(presidentialDocuments).values({
+    documentNumber,
+    kind: "executive-order",
+    title: `Title of ${documentNumber}`,
+    signedOn: "2026-05-01",
+    publishedOn: "2026-05-06",
+    presidentId: "b",
+    presidentName: "President B",
+    htmlUrl: `https://www.federalregister.gov/documents/${documentNumber}`,
+    fetchedAt: new Date("2026-12-01T00:00:00Z"),
+    ...fields,
+  });
 }
