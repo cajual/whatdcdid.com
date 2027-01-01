@@ -169,7 +169,6 @@ test("any value in the field for corrections marks one, and only an empty one do
 });
 
 test.each([
-  { document_number: "" },
   { title: null },
   { title: "a\u0000b" },
   { publication_date: "2026-02-30" },

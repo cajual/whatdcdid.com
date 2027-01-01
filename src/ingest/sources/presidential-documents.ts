@@ -39,7 +39,7 @@ async function fetchDocuments({ fetch, clock, deadline }: SourceContext) {
     for (const item of page.items) {
       if (item) documents.set(item.documentNumber, item);
     }
-    for (const key of page.rejected) rejected.add(key);
+    for (const number of page.rejected) rejected.add(number);
     for (const number of documents.keys()) rejected.delete(number);
     const listed = documents.size + rejected.size;
     next = page.next;
