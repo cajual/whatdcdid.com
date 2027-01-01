@@ -13,19 +13,22 @@ import {
   sql,
 } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
-import { MILESTONES_VERSION } from "../congress/bill-stage";
+import { MILESTONES_VERSION, presidentDates } from "../congress/bill-stage";
 import { coveredCongresses } from "../congress/congresses";
 import type { Db } from "../db/client";
 import {
   type BillType,
   billActions,
   billCosponsors,
+  billCostEstimates,
   billStages,
   billSummaries,
   bills,
   billTypes,
   type Chamber,
   chambers,
+  votePartyTotals,
+  votes as votesTable,
 } from "../db/schema";
 import {
   lastUpdated,
@@ -73,6 +76,48 @@ export interface BillPage extends BillRow {
   })[];
   /** `textHtml` is as received, so it has to be sanitized before it is shown. */
   summary: { actionDate: string; actionDesc: string; textHtml: string } | null;
+  dates: StepDates;
+  /**
+   * The Congressional Budget Office's, newest first. Null when this site has not looked for them
+   * yet, which is not the same as none. `title` can hold HTML entities.
+   */
+  costEstimates:
+    | {
+        title: string;
+        description: string | null;
+        publishedAt: Date;
+        url: string;
+      }[]
+    | null;
+}
+
+/** When a bill took each step on its way, as YYYY-MM-DD. Null where the record does not say. */
+export interface StepDates {
+  passedHouseOn: string | null;
+  passedSenateOn: string | null;
+  failedHouseOn: string | null;
+  failedSenateOn: string | null;
+  becameLawOn: string | null;
+  sentToPresidentOn: string | null;
+  vetoedOn: string | null;
+}
+
+/** How the members of each party voted, by the letter in the vote's record. */
+export interface VoteParty {
+  party: string;
+  yeas: number;
+  nays: number;
+}
+
+export type BillVote = VoteRow & { parties: VoteParty[] };
+
+/** The bills of a Congress at one stage, and how many of them have the topic of a bill. */
+export interface ScaleCount {
+  stage: DisplayStage;
+  count: number;
+  /** With any topic of this site. */
+  labeled: number;
+  sameTopic: number;
 }
 
 type BillKey = { congress: number; type: BillType; number: number };
@@ -96,22 +141,82 @@ export function billPage(
   | ({
       bill: BillPage;
       /** The roll-call votes that name the bill, oldest first. */
-      votes: VoteRow[];
+      votes: BillVote[];
+      /** Every bill of the same Congress, this one included. */
+      scale: ScaleCount[];
     } & VotesFreshness)
   | null
 > {
   return inSnapshot(db, async (snapshot) => {
     const bill = await getBill(snapshot, key);
     if (!bill) return null;
-    const votes = await billVotes(snapshot, key);
+    const rows = await billVotes(snapshot, key);
+    const parties = rows.length > 0 ? await partiesInVotes(snapshot, key) : [];
+    const votes = rows.map((vote) => ({
+      ...vote,
+      parties: parties
+        .filter(
+          ({ chamber, session, number }) =>
+            chamber === vote.chamber &&
+            session === vote.session &&
+            number === vote.number,
+        )
+        .map(({ party, yeas, nays }) => ({ party, yeas, nays })),
+    }));
+    const scale = await scaleCounts(snapshot, bill);
     const freshness = await votesFreshness(snapshot, {
       chambers,
       found: votes.map(({ chamber }) => chamber),
       bills: true,
       members: true,
     });
-    return { bill, votes, ...freshness };
+    return { bill, votes, scale, ...freshness };
   });
+}
+
+/** The party totals of every vote that names the bill. */
+function partiesInVotes(db: Db, { congress, type, number }: BillKey) {
+  return db
+    .select({
+      chamber: votesTable.chamber,
+      session: votesTable.session,
+      number: votesTable.number,
+      party: votePartyTotals.party,
+      yeas: votePartyTotals.yeas,
+      nays: votePartyTotals.nays,
+    })
+    .from(votePartyTotals)
+    .innerJoin(votesTable, eq(votePartyTotals.voteId, votesTable.id))
+    .where(
+      and(
+        eq(votesTable.billCongress, congress),
+        eq(votesTable.billType, type),
+        eq(votesTable.billNumber, number),
+      ),
+    )
+    .orderBy(asc(votePartyTotals.party));
+}
+
+/** What the page sets a bill against, in one read. */
+function scaleCounts(
+  db: Db,
+  { congress, policyArea }: Pick<BillPage, "congress" | "policyArea">,
+): Promise<ScaleCount[]> {
+  const countIf = (condition: SQL) =>
+    sql<number>`(count(*) filter (where ${condition}))::int`;
+  return db
+    .select({
+      stage: displayStageSql,
+      count: count(),
+      labeled: countIf(inArray(bills.policyArea, policyAreas)),
+      sameTopic: policyArea
+        ? countIf(eq(bills.policyArea, policyArea))
+        : sql<number>`0`,
+    })
+    .from(bills)
+    .where(eq(bills.congress, congress))
+    .groupBy(displayStageSql)
+    .orderBy(displayStageSql);
 }
 
 async function readBill(db: Db, key: BillKey): Promise<BillPage | null> {
@@ -127,12 +232,15 @@ async function readBill(db: Db, key: BillKey): Promise<BillPage | null> {
     );
   if (!bill) return null;
 
-  const [actions, cosponsors, [summary]] = await Promise.all([
+  const [actions, cosponsors, [summary], costEstimates] = await Promise.all([
     db
       .select({
         actionDate: billActions.actionDate,
         actionTime: billActions.actionTime,
         text: billActions.text,
+        type: billActions.type,
+        actionCode: billActions.actionCode,
+        sourceSystemCode: billActions.sourceSystemCode,
         sourceSystemName: billActions.sourceSystemName,
       })
       .from(billActions)
@@ -159,6 +267,19 @@ async function readBill(db: Db, key: BillKey): Promise<BillPage | null> {
       // Not by `updateDate`: CRS revises the summaries of earlier versions.
       .orderBy(desc(billSummaries.actionDate), desc(billSummaries.position))
       .limit(1),
+    db
+      .select({
+        title: billCostEstimates.title,
+        description: billCostEstimates.description,
+        publishedAt: billCostEstimates.publishedAt,
+        url: billCostEstimates.url,
+      })
+      .from(billCostEstimates)
+      .where(eq(billCostEstimates.billId, bill.id))
+      .orderBy(
+        desc(billCostEstimates.publishedAt),
+        asc(billCostEstimates.position),
+      ),
   ]);
 
   const { sponsorBioguideId } = bill;
@@ -198,13 +319,41 @@ async function readBill(db: Db, key: BillKey): Promise<BillPage | null> {
     laws: bill.laws,
     sourceUrl: bill.sourceUrl,
     sponsor: sponsorBioguideId ? person(sponsorBioguideId) : null,
-    actions,
+    actions: actions.map(
+      ({ actionDate, actionTime, text, sourceSystemName }) => ({
+        actionDate,
+        actionTime,
+        text,
+        sourceSystemName,
+      }),
+    ),
     cosponsors: cosponsors.map((cosponsor) => ({
       ...person(cosponsor.bioguideId),
       sponsorshipDate: cosponsor.sponsorshipDate,
       withdrawnDate: cosponsor.withdrawnDate,
     })),
     summary: summary ?? null,
+    dates: stepDates(bill, actions),
+    costEstimates: bill.costEstimatesLoaded ? costEstimates : null,
+  };
+}
+
+function stepDates(
+  bill: typeof bills.$inferSelect,
+  actions: Parameters<typeof presidentDates>[0],
+): StepDates {
+  // Dates that older rules filled are left out until the ingest fills them again.
+  const filled = (day: string | null) =>
+    bill.milestonesVersion === MILESTONES_VERSION ? day : null;
+  const { sentOn, vetoedOn } = presidentDates(actions);
+  return {
+    passedHouseOn: filled(bill.passedHouseOn),
+    passedSenateOn: filled(bill.passedSenateOn),
+    failedHouseOn: filled(bill.failedHouseOn),
+    failedSenateOn: filled(bill.failedSenateOn),
+    becameLawOn: filled(bill.becameLawOn),
+    sentToPresidentOn: sentOn,
+    vetoedOn,
   };
 }
 
