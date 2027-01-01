@@ -2354,6 +2354,60 @@ test("a short list keeps its parts, and its pages stand after all of them", asyn
   expect(places).toEqual(places.toSorted((a, b) => a - b));
 });
 
+test("the line comes out of every opening that it goes into, whatever the page shows", async () => {
+  const items = (count: number) =>
+    Array.from({ length: count }, (_, index) => ({
+      ...order,
+      documentNumber: `2026-${index}`,
+    }));
+  const listOf = (count: number, page = 1) => ({
+    items: items(count),
+    total: count,
+    page,
+    pages: 1,
+  });
+  const oneMonth = [{ month: "2026-12", kind: "executive-order", count: 1 }];
+  const noFacts = { busiestDay: null, emergencyNotices: 0, revokingOrders: 0 };
+  const states: Record<string, Record<string, unknown>> = {
+    "a long list": { documents: listOf(50), facts },
+    "a short list": { documents: listOf(6), facts },
+    "one document": {
+      documents: listOf(1),
+      months: oneMonth,
+      facts: noFacts,
+    },
+    "one document in the first month": {
+      documents: listOf(1),
+      months: [{ month: "2025-01", kind: "notice", count: 1 }],
+      facts: noFacts,
+      now: new Date("2025-01-25T12:00:00Z"),
+    },
+    "one kind": { kind: "notice" },
+    "a kind without documents": { kind: "other", documents: listOf(0) },
+    "a later page": { documents: listOf(3, 2) },
+    "no president": { president: null, months: [], documents: listOf(0) },
+  };
+  for (const [name, changes] of Object.entries(states)) {
+    const html = await renderPresident(changes);
+    const ports = [...html.matchAll(/class="port (out|into)"/g)].map(
+      ([, way]) => way,
+    );
+    // The first is where the line comes out of the title, and the last leaves it above the ground.
+    expect(
+      ports.map((way, index) => way === (index % 2 === 0 ? "out" : "into")),
+      name,
+    ).toEqual(ports.map(() => true));
+    expect(ports.length % 2, name).toBe(1);
+    // A reader who cannot see the page finds no list without rows.
+    expect(html, name).not.toMatch(
+      /<section[^>]*aria-label="More of the list"[^>]*>\s*<div[^>]*>\s*(<span[^>]*><\/span>\s*)*<\/div>/,
+    );
+  }
+  const single = textOf(await renderPresident(states["one document"]));
+  expect(single).toContain("Executive orders 100% 1");
+  expect(single).toContain("A numbered order from the president");
+});
+
 test("the links of the list lead to the chart on its first page and to the rows on a later one", async () => {
   const first = await renderPresident();
   const later = await renderPresident({

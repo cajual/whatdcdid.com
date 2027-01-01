@@ -158,12 +158,13 @@ const isFirstPage = documents.page <= 1;
           </div>
         </div>
 
+        {/* With the facts each stretch is there, also one without rows, because the line goes into the ground at the end of the second and comes out in the third. */}
         {stretches.map(({ rows, facts: beside }, index) => {
           const isLast = index === stretches.length - 1;
+          const isEmpty = rows.length === 0 && beside.length === 0;
           return (
-            (index === 0 || rows.length > 0 || beside.length > 0 || isLast) && (
               <>
-                <section class="stretch" id={index === 0 && !isFirstPage ? "list" : undefined} aria-label={index === 0 ? undefined : "More of the list"}>
+                <section class="stretch" id={index === 0 && !isFirstPage ? "list" : undefined} aria-label={index === 0 || isEmpty ? undefined : "More of the list"}>
                   <div class="metro">
                     {index === 2 && shares.length > 0 && <span class="port out" aria-hidden="true"></span>}
                     {index === 0 && (
@@ -188,7 +189,7 @@ const isFirstPage = documents.page <= 1;
                         )}
                       </>
                     )}
-                    {(rows.length > 0 || beside.length > 0) && (
+                    {!isEmpty && (
                       <div class:list={{ "with-facts": beside.length > 0 }}>
                         {rows.length > 0 && <DocumentStops documents={rows} label={index === 0 ? "Documents" : "Documents, continued"} />}
                         {beside.length > 0 && <div class="facts">{beside.map((fact) => <Sticker {...fact} />)}</div>}
@@ -209,7 +210,6 @@ const isFirstPage = documents.page <= 1;
                 )}
                 {index === 1 && shares.length > 0 && <KindShares shares={shares} hrefOf={(value) => listPath({ kind: value })} />}
               </>
-            )
           );
         })}
       </div>
