@@ -10,6 +10,6 @@ import { SITE_NAME } from "../lib/site";
 const pages = pageLinks(currentCongress(now()));
 ---
 
-<Base title={`Agencies | ${SITE_NAME}`} lastUpdated={undefined} sources={[]} next={[pages.president, pages.votes, pages.bills]}>
+<Base title={`Agencies | ${SITE_NAME}`} lastUpdated={undefined} sources={[]} next={[pages.nominations, pages.president, pages.votes, pages.bills]}>
   <NotBuilt level={1} title="Agencies" holds={notBuilt.agencies} />
 </Base>

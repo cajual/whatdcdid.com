@@ -1,0 +1,189 @@
+---
+import { axisTicks } from "../lib/chart";
+import { formatCount } from "../lib/format";
+import { type ConfirmationTimes, daysText } from "../lib/nominations";
+import ChartTips from "./ChartTips.astro";
+
+// How many confirmations took how long, in groups of 30 days, with the day by which half were
+// done if there are enough. Every position is a share of the drawing, so the text keeps its size on a phone.
+
+type Props = { times: ConfirmationTimes };
+
+const { times } = Astro.props;
+const { groups, median, longest, total } = times;
+const ticks = axisTicks(Math.max(...groups.map(({ count }) => count)));
+const top = ticks.at(-1) ?? 1;
+const slot = 100 / groups.length;
+const yOf = (value: number) => 100 - (100 * value) / top;
+const days = groups.length * 30;
+const medianX = median === null ? null : (100 * (median + 0.5)) / days;
+// So that the labels never touch, on a phone either.
+const step = Math.ceil(groups.length / 5);
+const labels = groups.flatMap(({ from }, index) =>
+  index % step === 0 ? { from, x: slot * index } : [],
+);
+const description = `Confirmations by the days they took. ${median === null ? "" : `Half of ${formatCount(total)} took ${daysText(median)} or less. `}${total === 1 ? "The one confirmation" : "The longest"} took ${daysText(longest)}. The numbers are in the table below.`;
+---
+
+<div class="card">
+  <div class="plot">
+  <svg class="chart" role="img" aria-label={description}>
+    {
+      ticks.map((tick) => (
+        <>
+          <line x1="0" x2="100%" y1={`${yOf(tick)}%`} y2={`${yOf(tick)}%`} />
+          <text class="value" x="0" y={`${yOf(tick)}%`} dx="-0.7em" dy="0.35em">{formatCount(tick)}</text>
+        </>
+      ))
+    }
+    {
+      groups.map(({ count }, index) => count > 0 && (
+        <rect x={`${slot * (index + 0.06)}%`} y={`${yOf(count)}%`} width={`${slot * 0.88}%`} height={`${(100 * count) / top}%`} />
+      ))
+    }
+    {labels.map(({ from, x }) => <text x={`${x}%`} y="100%" dy="1.6em">{from}</text>)}
+    {medianX !== null && <>
+    <line class="halo" x1={`${medianX}%`} x2={`${medianX}%`} y1="-8%" y2="100%" />
+    <line class="half" x1={`${medianX}%`} x2={`${medianX}%`} y1="-8%" y2="100%" />
+    <text class="half-label" x={`${medianX}%`} y="-8%" dx={medianX > 50 ? "-0.5em" : "0.5em"} dy="0.3em" text-anchor={medianX > 50 ? "end" : "start"}>
+      Half by day {formatCount(median ?? 0)}
+    </text>
+    </>}
+  </svg>
+    <ChartTips
+      name="Nominations confirmed, by the days it took"
+      tips={groups.map(({ from, to, count }) => ({
+        title: `${from} to ${to} days`,
+        lines: [`Confirmed: ${formatCount(count)}`],
+      }))}
+    />
+  </div>
+  <p class="axis">Days from the day the Senate received the nomination</p>
+  <details>
+    <summary>Every group in numbers</summary>
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Days</th>
+          <th scope="col">Confirmed</th>
+        </tr>
+      </thead>
+      <tbody>
+        {groups.map(({ from, to, count }) => (
+          <tr>
+            <th scope="row">{from} to {to}</th>
+            <td>{formatCount(count)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </details>
+</div>
+
+<style>
+  .plot {
+    position: relative;
+    height: clamp(11rem, 20vw, 16rem);
+    margin: 2.2rem 0 2rem 2.25rem;
+  }
+
+  .chart {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  rect {
+    fill: var(--accent);
+  }
+
+  line {
+    stroke: var(--rule);
+    stroke-width: 1;
+  }
+
+  text {
+    fill: var(--muted);
+    font: 600 0.8rem var(--head);
+    letter-spacing: 0.03em;
+  }
+
+  .value {
+    text-anchor: end;
+  }
+
+  .half {
+    stroke: var(--ink);
+    stroke-width: 3;
+  }
+
+  /* Keeps the line apart from the bar behind it. */
+  .halo {
+    stroke: var(--surface);
+    stroke-width: 8;
+  }
+
+  .half-label {
+    fill: var(--ink);
+    font-size: 1.05rem;
+    font-weight: 700;
+  }
+
+  .axis {
+    margin-bottom: var(--space-2);
+    color: var(--muted);
+    font-size: var(--text-sm);
+    text-align: center;
+  }
+
+  summary {
+    width: fit-content;
+    color: var(--muted);
+    font-size: var(--text-xs);
+    cursor: pointer;
+  }
+
+  table {
+    margin-top: var(--space-2);
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
+  th,
+  td {
+    padding: 0.2rem 1rem 0.2rem 0;
+    border-top: 1px solid var(--rule);
+    text-align: left;
+  }
+
+  td {
+    text-align: right;
+  }
+
+  tbody th {
+    font-weight: 400;
+  }
+
+  /* Forced colours do not reach the fill and the stroke of a drawing. */
+  @media (forced-colors: active) {
+    line {
+      stroke: GrayText;
+    }
+
+    .half {
+      stroke: Highlight;
+    }
+
+    .halo {
+      stroke: Canvas;
+    }
+
+    text,
+    .half-label,
+    rect {
+      fill: CanvasText;
+    }
+  }
+</style>

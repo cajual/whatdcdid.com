@@ -488,7 +488,7 @@ test("each part that is not built says so, what it will hold, and nothing else",
       has: page.getByRole("heading", { name, exact: true }),
     });
     const holds = await section.getByRole("listitem").allTextContents();
-    await section.getByRole("link").click();
+    await section.getByRole("link", { name: `${name} page` }).click();
     await expect(page).toHaveURL(path);
     await expect(page.getByRole("main").getByRole("listitem")).toHaveText(
       holds,

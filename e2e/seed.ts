@@ -32,6 +32,7 @@ import {
   memberParties,
   members,
   memberTerms,
+  nominations,
   presidentialDocuments,
   treasuryDebt,
   treasuryMonths,
@@ -84,6 +85,7 @@ import {
   windowBills,
 } from "./fixtures";
 import { requireE2eDatabase } from "./guard";
+import { insertNominations, nominationsSummary } from "./nominations-fixtures";
 import { seedVotes } from "./votes-fixtures";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -221,7 +223,7 @@ export async function seedDatabase(
     await requireE2eDatabase(tx);
     // `cascade` also empties the tables that refer to these.
     await tx.execute(
-      sql`truncate ${ingestRuns}, ${bills}, ${members}, ${votes}, ${presidentialDocuments}, ${courtOpinions}, ${courtArguments}, ${treasuryDebt}, ${treasuryMonths}, ${treasuryOutlaysByFunction} restart identity cascade`,
+      sql`truncate ${ingestRuns}, ${bills}, ${members}, ${votes}, ${presidentialDocuments}, ${nominations}, ${courtOpinions}, ${courtArguments}, ${treasuryDebt}, ${treasuryMonths}, ${treasuryOutlaysByFunction} restart identity cascade`,
     );
     // Members first, because bills refer to them.
     for (const member of seedMembers) await insertSeedMember(tx, member);
@@ -233,6 +235,7 @@ export async function seedDatabase(
     await insertListedBills(tx, listedBills);
     for (const vote of [...seedVotes, ...more.votes]) await storeVote(tx, vote);
     await storeDocuments(tx, seedDocuments, dataUpdatedAt);
+    await insertNominations(tx);
     await seedCourts(tx);
     await storeTreasury(tx, treasuryRecords(), dataUpdatedAt);
     await tx.insert(ingestRuns).values(
@@ -243,6 +246,7 @@ export async function seedDatabase(
         "votes",
         "presidential-documents",
         "treasury",
+        "nominations",
       ].map((source) => ({
         source,
         status: "succeeded" as const,
@@ -251,7 +255,9 @@ export async function seedDatabase(
         summary:
           source === "votes"
             ? { stoppedBy: more.stoppedBy, senateStoppedBy: null }
-            : {},
+            : source === "nominations"
+              ? nominationsSummary
+              : {},
       })),
     );
   });

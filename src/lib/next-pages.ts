@@ -3,6 +3,7 @@ import { billsPath } from "./bills-list";
 import { billLabel, billPath, memberPath, placeName } from "./format";
 import type { IconName } from "./icons";
 import { membersPath } from "./members";
+import { nominationsPath } from "./nominations";
 import { partyBillsPath } from "./party-bills";
 import { membersVotesPath, partyVotesPath, votesPath } from "./site";
 import { topicPath, topicsPath } from "./topic-pages";
@@ -69,6 +70,12 @@ export const pageLinks = (congress: number) =>
       href: "/president",
       icon: "president",
       line: "The documents the president signed in this term, by month and kind.",
+    },
+    nominations: {
+      label: "Nominations",
+      href: nominationsPath({ congress }),
+      icon: "agencies",
+      line: "The president's nominations in this Congress, by outcome and by organization.",
     },
     money: {
       label: "Money",
@@ -177,6 +184,26 @@ export function afterVote({
       line: "The measure this vote names.",
     },
     ...links,
+  ];
+}
+
+/** From the nominations: the Senate's votes on them, its members, and who sent them. */
+export function afterNominations(congress: number): PageLink[] {
+  const { votes, memberVotes, president, method } = pageLinks(congress);
+  return [
+    {
+      ...votes,
+      label: "Senate votes on nominations",
+      href: votesPath({ congress, chamber: "senate", kind: "nomination" }),
+    },
+    {
+      ...memberVotes,
+      label: "How each senator voted",
+      href: membersVotesPath({ congress, chamber: "senate" }),
+      line: "Each senator's votes, counted in one table.",
+    },
+    president,
+    method,
   ];
 }
 

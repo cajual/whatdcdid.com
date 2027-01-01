@@ -27,13 +27,14 @@ The labels of the stages come from `stageLabel`, and TypeScript fails if a stage
 | The president's documents | [What counts](president-page.md#what-counts), how the list is ordered, and the definitions in `kindDefinitions`, which come from the code |
 | The Supreme Court | [What each figure counts](courts-page.md#what-each-figure-counts), what is left out, and the headings and labels on the cards |
 | Money | [What each figure counts](money-page.md#what-each-figure-counts), what the checks of a run do when they fail ([Treasury](integration-treasury.md#when-a-run-fails)), and the rule that leaves a record out of the chart |
+| Nominations | [What counts](nominations-page.md#what-counts), what the shares are of, and the names of the outcomes in `stateWords`. Its meanings of the outcomes say what the Senate or the president did, and Ryan has still to approve them |
 | Topics | The vocabulary, `matchTopics`, and what the numbers leave out; see [Topics](topics.md) |
 | What the site does not have | Anything the site gains |
 | How to report an error | It names only GitHub issues, because no contact address exists |
 
 ## Links to it
 
-The page is in the navigation as "How this works". A bill's "No stage determined" links to `#no-stage`, the cosponsors to `#cosponsors`, the votes pages to `#votes`, the pages on the parties and members to `#party-votes`, the president's page to `#president`, the courts page to `#courts`, the money page to `#money`, the topics pages to `#topics`, the page of bills by party to `#party-bills`, and the cards on the home page to `#counts`. A browser test fails if one of these links leads to no section.
+The page is in the navigation as "How this works". A bill's "No stage determined" links to `#no-stage`, the cosponsors to `#cosponsors`, the votes pages to `#votes`, the pages on the parties and members to `#party-votes`, the president's page to `#president`, the nominations page to `#nominations`, the courts page to `#courts`, the money page to `#money`, the topics pages to `#topics`, the page of bills by party to `#party-bills`, and the cards on the home page to `#counts`. A browser test fails if one of these links leads to no section.
 
 ## The links at the top
 

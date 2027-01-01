@@ -1,4 +1,4 @@
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, isNotNull, not } from "drizzle-orm";
 import { nominations } from "./schema";
 
 /**
@@ -8,5 +8,6 @@ import { nominations } from "./schema";
  */
 export const outcomeIsCurrent = and(
   isNotNull(nominations.rulesVersion),
-  eq(nominations.needsDetail, false),
+  // Not a comparison with a parameter, which Postgres would not find again in a GROUP BY.
+  not(nominations.needsDetail),
 );
