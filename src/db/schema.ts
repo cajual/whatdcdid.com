@@ -618,10 +618,14 @@ export const courtJudgments = pgTable(
     // What happened to the judgment of the court below.
     result: text(),
     isRemanded: boolean("is_remanded"),
-    // The party the result favours, as the docket names it, and only when the result is
-    // wholly for one side.
+    // The party a plain result favours: the one that brought the case when the judgment was
+    // reversed, the other when it was affirmed. Null for every other result, a vacated
+    // judgment included, because the court below can still rule either way.
     prevailingParty: text("prevailing_party"),
-    // The number of justices on each side, only when all who took part could be placed.
+    // The justices who voted for the judgment, which is those who joined the opinion of the
+    // Court and those who concurred only in the judgment, so it can be more than joined the
+    // opinion. Against it, those who dissented. Both are null unless every justice who took
+    // part was placed and none joined only in part.
     majorityCount: integer("majority_count"),
     dissentCount: integer("dissent_count"),
     // The version of the rules that read the columns above from the entry.
