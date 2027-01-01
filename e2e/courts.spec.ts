@@ -731,6 +731,17 @@ test("the look does not depend on whether the page's or the components' styles c
         sheet.replaceSync(ofPage.join("\n"));
         document.adoptedStyleSheets = [sheet];
         const last = look();
+        // The same with the rules of votes.css after those of courts.css.
+        sheet.replaceSync(
+          ofPage
+            .toSorted(
+              (a, b) =>
+                Number(a.includes(".votes-page")) -
+                Number(b.includes(".votes-page")),
+            )
+            .join("\n"),
+        );
+        const swapped = look();
         document.adoptedStyleSheets = [];
         for (const sheet of document.styleSheets) {
           for (let at = sheet.cssRules.length - 1; at >= 0; at--) {
@@ -748,13 +759,15 @@ test("the look does not depend on whether the page's or the components' styles c
           moved: ofPage.length,
           differ: [
             ...new Set(
-              last.flatMap((values, at) =>
-                values.flatMap((value, index) =>
-                  value === first[at]?.[index]
-                    ? []
-                    : [
-                        `${names[Math.floor(at / 2)]} ${value}, or ${first[at]?.[index]}`,
-                      ],
+              [first, swapped].flatMap((other) =>
+                last.flatMap((values, at) =>
+                  values.flatMap((value, index) =>
+                    value === other[at]?.[index]
+                      ? []
+                      : [
+                          `${names[Math.floor(at / 2)]} ${value}, or ${other[at]?.[index]}`,
+                        ],
+                  ),
                 ),
               ),
             ),
@@ -800,4 +813,55 @@ test("every month of a term has its place in the chart, and one without a number
       all.map((each) => Math.round(each.getBoundingClientRect().left)),
     );
   expect(new Set(lefts).size).toBe(12);
+});
+
+test("every part of the built page has its own colour and shape in both themes", async ({
+  page,
+}) => {
+  const looks = {
+    light: {
+      how: "rgb(255, 123, 46)",
+      when: "rgb(27, 23, 16)",
+      justices: "rgb(255, 156, 203)",
+      argued: "rgb(143, 220, 196)",
+      "keep-going": "rgb(220, 203, 244)",
+    },
+    dark: {
+      how: "rgb(33, 35, 39)",
+      when: "rgb(12, 13, 14)",
+      justices: "rgb(30, 32, 35)",
+      argued: "rgb(38, 41, 45)",
+      "keep-going": "rgb(38, 41, 45)",
+    },
+  };
+  await page.goto("/courts?term=2025");
+  for (const [theme, colours] of Object.entries(looks)) {
+    if (theme === "dark") {
+      await page.getByRole("button", { name: "Dark theme" }).click();
+    }
+    const found = await page
+      .locator(".courts-page .chapter")
+      .evaluateAll((all) =>
+        all.map((chapter) => {
+          const { backgroundColor, clipPath } = getComputedStyle(
+            chapter,
+            "::before",
+          );
+          return [
+            [...chapter.classList].find(
+              (name) => !["stretch", "chapter"].includes(name),
+            ),
+            backgroundColor,
+            clipPath.startsWith("polygon"),
+          ];
+        }),
+      );
+    expect(found, theme).toEqual(
+      Object.entries(colours).map(([name, colour]) => [
+        name,
+        colour,
+        ["how", "justices", "argued"].includes(name),
+      ]),
+    );
+  }
 });

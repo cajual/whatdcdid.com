@@ -2,7 +2,12 @@
  * The page on the Supreme Court. Its frame is that of the list of votes, in votes.css: stretches
  * as wide as the window, each on a flat colour, with the metro line down one side. This file has
  * the colours and the edges of its own parts. What each part shows is in docs/wiki/courts-page.md.
+ *
+ * It has to come after votes.css, whose rules it replaces. The build puts two files that a page
+ * imports in an order of its own, and keeps that of an `@import`.
  */
+@import "./votes.css";
+
 /* The next part's edge rises over the end of the first one. */
 .courts-page .metro.first {
   padding-block: 2.6rem calc(3cqi + 1.5rem);
