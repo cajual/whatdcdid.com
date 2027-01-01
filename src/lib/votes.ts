@@ -404,9 +404,10 @@ export function votesBehindSentence(half: VotesBehind): string {
 const publisherSites: Record<string, string> = {
   "Congress.gov": "https://www.congress.gov/",
   "Senate.gov": "https://www.senate.gov/",
+  "Federal Register": "https://www.federalregister.gov/presidential-documents",
 };
 
-/** Links to the publishers that `votesFreshness` names. */
+/** Links to the publishers that a page names. */
 export function voteSources(
   names: string[],
 ): { label: string; href: string }[] {

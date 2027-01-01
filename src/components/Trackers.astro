@@ -1,21 +1,33 @@
 ---
+import { TERM_START } from "../federal-register/schemas";
+import type { DocumentGaps } from "../ingest/freshness";
 import { updateWaitingSentence } from "../lib/bills-list";
-import { formatCount, ordinal } from "../lib/format";
+import { formatCount, formatDate, ordinal } from "../lib/format";
 import {
   stillPassed,
   trackers,
   trackersLoading,
   trackersNotBuilt,
 } from "../lib/home";
+import {
+  documentGapSentences,
+  noPresidentSentences,
+  presidentPath,
+} from "../lib/president";
 import { type StageCount, stagesOf } from "../queries/bills";
 
 type Props = {
   congress: number;
   /** Every bill of the Congress by stage. */
   counts: StageCount[];
+  /** The executive orders of the term, or null without a document that names a president. */
+  orders: number | null;
+  /** Without a president, how many documents of the term name none. */
+  unnamed: number;
+  gaps: DocumentGaps;
 };
 
-const { congress, counts } = Astro.props;
+const { congress, counts, orders, unnamed, gaps } = Astro.props;
 // Without a bill there is nothing to count, and a zero would look like a record of none.
 const shown = counts.length > 0 ? trackers(congress, counts) : [];
 const loading = trackersLoading(congress, counts);
@@ -25,6 +37,10 @@ const updates = updateWaitingSentence(
     shown.some((tracker) => stagesOf(tracker.stage).includes(stage)),
   ),
 );
+const doubts =
+  orders === null
+    ? noPresidentSentences(unnamed, gaps.rejected)
+    : documentGapSentences(gaps, "home");
 const kept = stillPassed(congress, counts);
 ---
 
@@ -42,6 +58,20 @@ const kept = stillPassed(congress, counts);
         </li>
       ))
     }
+    <li>
+      {orders === null ? (
+        <div class="president">
+          <span class="label">Executive orders</span>{" "}
+          <small>{doubts.length > 0 ? "No number to show yet." : "This site has none from the current term yet."}</small>
+        </div>
+      ) : (
+        <a class="president" href={`${presidentPath({ kind: "executive-order" })}#list`}>
+          <b>{formatCount(orders)}</b>{" "}
+          <span class="label">Executive orders</span>{" "}
+          <small>Signed since the president's term began on {formatDate(TERM_START)}, and published in the Federal Register</small>
+        </a>
+      )}
+    </li>
     {
       trackersNotBuilt.map(({ kind, label, counts }) => (
         <li>
@@ -73,6 +103,7 @@ const kept = stillPassed(congress, counts);
       </p>
     )
   }
+  {doubts.map((sentence) => <p class="note">{sentence}</p>)}
 </section>
 
 <style>

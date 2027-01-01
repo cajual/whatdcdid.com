@@ -1,7 +1,13 @@
 import { sql } from "drizzle-orm";
 import { PostgresJsPreparedQuery } from "drizzle-orm/postgres-js";
 import { afterAll, afterEach, beforeEach, expect, test, vi } from "vitest";
-import { addBill, addMember, democrat, listedOnly } from "../../test/db/rows";
+import {
+  addBill,
+  addDocument,
+  addMember,
+  democrat,
+  listedOnly,
+} from "../../test/db/rows";
 import { addVote as addVoteOf, cast } from "../../test/db/votes";
 import { createDb } from "../db/client";
 import { ingestRuns } from "../db/schema";
@@ -20,6 +26,7 @@ import { membersVotesPage } from "./member-votes";
 import { memberPage, membersListPage } from "./members";
 import { partyBillsPage } from "./party-bills";
 import { partyVotesPage } from "./party-votes";
+import { presidentPage } from "./president";
 import { searchPage } from "./search";
 import { topicPage, topicsPage } from "./topics";
 import { votePage, votesListPage } from "./votes";
@@ -35,7 +42,7 @@ const after = new Date("2026-12-02T00:00:00Z");
 
 async function finishRuns(finishedAt: Date) {
   await db.insert(ingestRuns).values(
-    ["members", "bills", "votes"].map((source) => ({
+    ["members", "bills", "votes", "presidential-documents"].map((source) => ({
       source,
       status: "succeeded" as const,
       startedAt: finishedAt,
@@ -45,7 +52,9 @@ async function finishRuns(finishedAt: Date) {
 }
 
 beforeEach(async () => {
-  await db.execute("truncate table votes, members, bills, ingest_runs cascade");
+  await db.execute(
+    "truncate table votes, members, bills, presidential_documents, ingest_runs cascade",
+  );
   await addBill(db, "hr", 1);
   await addBill(db, "hr", 2, { needsDetail: true });
   await addBill(db, "hr", 3, listedOnly);
@@ -334,8 +343,9 @@ test("the home page shows one state of the database, whatever commits between it
   const changes = commitAfterEachRead(ingestMilestones);
   const page = await homePage(db, request);
   // The totals, the days of the actions and of the other events, the votes, the stages, the two
-  // lists, four for the members, and the update time.
-  expect(changes()).toBe(12);
+  // lists, four for the members, the update time, and for the executive orders their number and
+  // update time.
+  expect(changes()).toBe(14);
   expect(page).toEqual(expected);
   expect(page.cards.map(({ total }) => total)).toEqual([1, 0, 1, 0, 0, 1, 100]);
   expect(sum(page.counts)).toBe(5);
@@ -348,6 +358,32 @@ test("the home page shows one state of the database, whatever commits between it
   });
   expect(page.members.byChamber.house).toHaveLength(1);
   expect(page.lastUpdated).toEqual(before);
+});
+
+/** A new order is signed, and every stored document gets a new title. */
+async function ingestDocuments() {
+  await ingest();
+  await db.execute(sql`update presidential_documents set title = 'New title'`);
+  const [{ next } = { next: 0 }] = await db.execute<{ next: number }>(
+    sql`select count(*)::int + 1 as next from presidential_documents`,
+  );
+  await addDocument(db, `2026-${next}`);
+}
+
+test("the president's page shows one state of the database", async () => {
+  await addDocument(db, "2026-1");
+  const list = { congress: 119, page: 1 };
+  const expected = await presidentPage(db, list);
+  const changes = commitAfterEachRead(ingestDocuments);
+  const page = await presidentPage(db, list);
+  // The president, the bills by stage, the update time, the documents by month, and the list.
+  expect(changes()).toBe(5);
+  expect(page).toEqual(expected);
+  expect(page).toMatchObject({
+    months: [{ count: 1 }],
+    documents: { total: 1, items: [{ title: "Title of 2026-1" }] },
+    updated: before,
+  });
 });
 
 test("the search page of a named bill shows one state of the database", async () => {
