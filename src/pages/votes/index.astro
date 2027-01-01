@@ -6,7 +6,7 @@ import { db } from "../../db/instance";
 import Base from "../../layouts/Base.astro";
 import { ordinal } from "../../lib/format";
 import { now } from "../../lib/now";
-import { partyVotesPath, SITE_NAME } from "../../lib/site";
+import { membersVotesPath, partyVotesPath, SITE_NAME } from "../../lib/site";
 import { congressOfVotes, parseVotesParams } from "../../lib/vote-params";
 import { voteSources } from "../../lib/votes";
 import { votesListPage } from "../../queries/votes";
@@ -39,7 +39,7 @@ const congressName = `${ordinal(congress)} Congress`;
     A roll-call vote is one for which the record says how each member voted. <a href="/methodology#votes">How votes are recorded</a>
   </p>
   <p>
-    <a href={partyVotesPath(list)}>How the parties voted</a>
+    <a href={partyVotesPath(list)}>How the parties voted</a> · <a href={membersVotesPath(list)}>How each member voted</a>
   </p>
   <CongressSwitch current={congress} now={time} />
   <VotesListing list={list} {...listing} />

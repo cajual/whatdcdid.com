@@ -1,0 +1,268 @@
+---
+import { type Chamber, chambers } from "../db/schema";
+import {
+  chamberNames,
+  formatCount,
+  memberPath,
+  ordinal,
+  placeName,
+} from "../lib/format";
+import {
+  type MemberColumn,
+  type MemberSort,
+  memberColumns,
+  sortMembers,
+  toggledSort,
+} from "../lib/member-votes";
+import { shareText } from "../lib/party-votes";
+import { membersVotesPath } from "../lib/site";
+import { PAGE_SIZE } from "../queries/bill-rows";
+import {
+  type MembersVotesPage,
+  type MemberVoteTally,
+  SHARE_MINIMUM,
+} from "../queries/member-votes";
+import DelegatesNote from "./DelegatesNote.astro";
+import FilterLinks from "./FilterLinks.astro";
+import Pagination from "./Pagination.astro";
+import PartyMark from "./PartyMark.astro";
+
+// One row for each member. The roles are written out because a phone gets each row as a block,
+// and a browser then no longer takes the elements for a table.
+
+type Props = Pick<MembersVotesPage, "members"> & {
+  request: {
+    congress: number;
+    chamber?: Chamber | undefined;
+    sort: MemberSort;
+    page: number;
+  };
+};
+
+const { request, members } = Astro.props;
+const { congress, chamber, sort, page } = request;
+
+const pathWith = (changes: Partial<Props["request"]>) =>
+  membersVotesPath({ congress, chamber, sort, ...changes });
+
+const options = [undefined, ...chambers].map((option) => ({
+  label: option ? chamberNames[option] : "All",
+  href: pathWith({ chamber: option }),
+  current: option === chamber,
+}));
+
+const unlinked = members.filter((member) => member.bioguideId === null).length;
+
+const pages = Math.ceil(members.length / PAGE_SIZE);
+const rows = sortMembers(members, sort).slice(
+  (page - 1) * PAGE_SIZE,
+  page * PAGE_SIZE,
+);
+
+const columns = Object.entries(memberColumns).map(
+  ([key, { label, isNumber }]) => {
+    const column = key as MemberColumn;
+    return {
+      label,
+      isNumber,
+      href: `${pathWith({ sort: toggledSort(column, sort) })}`,
+      order:
+        column === sort.column
+          ? sort.descending
+            ? ("descending" as const)
+            : ("ascending" as const)
+          : undefined,
+    };
+  },
+);
+
+const numbersOf = (member: MemberVoteTally) => [
+  { label: memberColumns.votes.label, value: formatCount(member.votes) },
+  { label: memberColumns.yes.label, value: formatCount(member.yes) },
+  { label: memberColumns.no.label, value: formatCount(member.no) },
+  { label: memberColumns.present.label, value: formatCount(member.present) },
+  {
+    label: memberColumns["not-voting"].label,
+    value: formatCount(member.notVoting),
+  },
+  {
+    label: memberColumns["with-party"].label,
+    value: shareText(member.withParty),
+  },
+];
+---
+
+<div class="card">
+  <FilterLinks name="Chamber" options={options} />
+</div>
+{
+  members.length === 0 ? (
+    <p class="empty">
+      This site has no roll-call votes {chamber && `of the ${chamberNames[chamber]} `}from the {ordinal(congress)} Congress yet.
+    </p>
+  ) : (
+    <section id="list">
+      <h2>{formatCount(members.length)} {members.length === 1 ? "member" : "members"}</h2>
+      <p class="note">
+        “Votes” are the roll-call votes whose record lists the member, including attendance calls and elections. “With own party” is the share of the member's yes and no votes cast the same way as more than half of their party's yes and no votes in that vote. It takes all of these votes, also where the other party cast none. It is blank for fewer than {SHARE_MINIMUM} yes and no votes and for Independents. The record does not say why a member did not vote.{" "}
+        {chamber !== "senate" && (
+          <>
+            <DelegatesNote /> The Speaker, who by custom votes seldom, is listed only in the votes they took part in.{" "}
+          </>
+        )}
+        {unlinked > 0 && (
+          <>
+            {unlinked === 1 ? "1 row is" : `${formatCount(unlinked)} rows are each`} for a senator whom the record does not link to a member. Other votes of the same senator can be in a row of their own.{" "}
+          </>
+        )}
+        <a href="/methodology#party-votes">How this is counted</a>
+      </p>
+      {rows.length === 0 ? (
+        <p>
+          This list has no page {formatCount(page)}. Its last page is page {formatCount(pages)}.{" "}
+          <a href={`${pathWith({})}#list`}>Go to page 1</a>
+        </p>
+      ) : (
+        <>
+          <table role="table" aria-label="How each member voted">
+            <thead role="rowgroup">
+              <tr role="row">
+                {columns.map(({ label, href, isNumber, order }) => (
+                  <th role="columnheader" scope="col" class:list={{ number: isNumber }} aria-sort={order}>
+                    <a href={href}>{label}</a>
+                    {order && <span aria-hidden="true">{order === "ascending" ? "▲" : "▼"}</span>}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              {rows.map((member) => (
+                <tr role="row">
+                  <th role="rowheader" scope="row">
+                    {member.isStored && member.bioguideId ? (
+                      <a href={memberPath(member.bioguideId)}>{member.name}</a>
+                    ) : (
+                      member.name
+                    )}
+                  </th>{" "}
+                  <td role="cell"><PartyMark letter={member.party} /></td>{" "}
+                  <td role="cell" class="state">{placeName(member.state)}</td>{" "}
+                  {numbersOf(member).map(({ label, value }) => (
+                    <>
+                      <td role="cell" class="number" data-label={label}>{value}</td>{" "}
+                    </>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <Pagination page={page} pages={pages} hrefOf={(number) => `${pathWith({ page: number })}#list`} />
+        </>
+      )}
+    </section>
+  )
+}
+
+<style>
+  .empty {
+    margin-top: var(--space-4);
+  }
+
+  .note {
+    color: var(--muted);
+    font: var(--text-sm) / 1.5 var(--sans);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font: var(--text-sm) / 1.4 var(--sans);
+  }
+
+  thead th {
+    font: 600 0.9rem / 1.4 var(--head);
+    text-align: left;
+  }
+
+  tbody th {
+    font: 700 1.05rem / 1.3 var(--head);
+    text-align: left;
+  }
+
+  .number {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  /* A phone has no room for nine columns: the heads are a row of links, and each member a block. */
+  @media (max-width: 47.99rem) {
+    table,
+    thead,
+    tbody {
+      display: block;
+    }
+
+    thead tr {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2) var(--space-3);
+      padding-bottom: var(--space-3);
+    }
+
+    tbody tr {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-1) var(--space-3);
+      padding-block: var(--space-3);
+      border-top: 1px solid var(--rule);
+    }
+
+    tbody th {
+      grid-column: 1 / -1;
+    }
+
+    .state {
+      grid-column: 2 / -1;
+    }
+
+    tbody .number {
+      text-align: left;
+    }
+
+    tbody .number::before {
+      content: attr(data-label);
+      display: block;
+      color: var(--muted);
+      font-size: var(--text-xs);
+    }
+  }
+
+  @media (min-width: 48rem) {
+    th,
+    td {
+      padding: var(--space-2) var(--space-2);
+      border-top: 1px solid var(--rule);
+    }
+
+    :is(th, td):first-child {
+      padding-left: 0;
+    }
+
+    :is(th, td):last-child {
+      padding-right: 0;
+    }
+
+    thead th {
+      border-top: 0;
+      vertical-align: bottom;
+    }
+
+    thead .number {
+      text-align: right;
+    }
+
+    tbody tr:hover {
+      background: var(--surface2);
+    }
+  }
+</style>

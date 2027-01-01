@@ -9,6 +9,9 @@ const filter = (page: Page, name: string, option: string) =>
     .getByRole("navigation", { name, exact: true })
     .getByRole("link", { name: option, exact: true });
 
+const rows = (page: Page) =>
+  page.getByRole("table").locator("tbody").getByRole("row");
+
 for (const width of [1280, 390]) {
   test.describe(`at ${width} pixels`, () => {
     test.use({ viewport: { width, height: 900 } });
@@ -35,6 +38,29 @@ for (const width of [1280, 390]) {
         "Showing only votes from December 1 to 31, 2026.",
       );
     });
+
+    test("the table of members is sorted by its heads", async ({ page }) => {
+      await page.goto("/votes/parties?chamber=senate");
+      await page.getByRole("link", { name: "How each member voted" }).click();
+      await expect(rows(page)).toHaveCount(4);
+      await expect(page.getByRole("contentinfo")).toContainText(
+        "Sources: Congress.gov, Senate.gov",
+      );
+      await page.getByRole("link", { name: "Yes", exact: true }).click();
+      await expect(page).toHaveURL(
+        "/votes/members?congress=119&chamber=senate&sort=-yes",
+      );
+      await expect(
+        page.getByRole("columnheader", { name: "Yes" }),
+      ).toHaveAttribute("aria-sort", "descending");
+      await expect(rows(page).first()).toContainText("Hern, Kevin");
+      await expect(rows(page).last()).toContainText("Test Other");
+      // Neither is a stored member.
+      await expect(rows(page).last().getByRole("link")).toHaveCount(0);
+      expect(await sidewaysScroll(page)).toBe(0);
+      await rows(page).first().getByRole("link").click();
+      await expect(page).toHaveURL("/members/H001082");
+    });
   });
 }
 
@@ -56,7 +82,7 @@ test("bad input shows the pages without it and never fails", async ({
     "sort=x&page=0",
     "sort=%00",
   ]) {
-    for (const path of ["/votes/parties"]) {
+    for (const path of ["/votes/parties", "/votes/members"]) {
       const response = await page.goto(`${path}?${query}`);
       expect(response?.status(), `${path} ${query}`).toBe(200);
       await expect(page.getByRole("heading", { level: 1 })).toContainText(
@@ -64,6 +90,10 @@ test("bad input shows the pages without it and never fails", async ({
       );
     }
   }
+  await page.goto("/votes/members?page=9");
+  await expect(page.getByRole("main")).toContainText(
+    "This list has no page 9. Its last page is page 1.",
+  );
 });
 
 for (const theme of ["light", "dark"] as const) {
