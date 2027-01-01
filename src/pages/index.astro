@@ -2,7 +2,7 @@
 import Home from "../components/home/Home.astro";
 import { db } from "../db/instance";
 import Base from "../layouts/Base.astro";
-import { congressFromParam } from "../lib/congress-param";
+import { namedCongress } from "../lib/congress-param";
 import { now } from "../lib/now";
 import { SITE_NAME } from "../lib/site";
 import { homePage } from "../queries/home";
@@ -10,9 +10,8 @@ import "../styles/home.css";
 
 const time = now();
 const { searchParams } = Astro.url;
-const congress = congressFromParam(searchParams.get("congress"), time);
-const named = searchParams.has("congress");
-const page = await homePage(db, { congress, now: time, named });
+const congress = namedCongress(searchParams.get("congress"), time);
+const page = await homePage(db, { congress, now: time });
 ---
 
 <Base
@@ -22,5 +21,5 @@ const page = await homePage(db, { congress, now: time, named });
   behind={page.behind}
   credit="Photographs: Carol M. Highsmith Archive, Library of Congress"
 >
-  <Home page={page} congress={congress} now={time} slot="wide" />
+  <Home page={page} now={time} slot="wide" />
 </Base>

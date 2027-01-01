@@ -85,11 +85,17 @@ export function opinionsMonthFact({
 }
 
 /** The facts of the moving strip, each with the page that has it. */
-export function stripFacts(
-  congress: number,
-  { counts, held, orders, months, courts, money }: HomePage,
-): { text: string; href: string }[] {
-  const of = `in the ${ordinal(congress)} Congress`;
+export function stripFacts({
+  congresses,
+  counts,
+  held,
+  orders,
+  months,
+  courts,
+  money,
+}: HomePage): { text: string; href: string }[] {
+  const ofLaws = `in the ${ordinal(congresses.laws)} Congress`;
+  const ofVotes = `in the ${ordinal(congresses.votes)} Congress`;
   const facts: { text: string; href: string }[] = [];
   const add = (count: number, one: string, many: string, href: string) => {
     if (count > 0) {
@@ -99,19 +105,21 @@ export function stripFacts(
       });
     }
   };
-  const law = trackers(congress, counts).find(({ kind }) => kind === "law");
-  if (law) add(law.count, `new law ${of}`, `new laws ${of}`, law.href);
+  const law = trackers(congresses.laws, counts).find(
+    ({ kind }) => kind === "law",
+  );
+  if (law) add(law.count, `new law ${ofLaws}`, `new laws ${ofLaws}`, law.href);
   add(
     held.reduce((sum, { count }) => sum + count, 0),
-    `roll-call vote ${of}`,
-    `roll-call votes ${of}`,
-    votesPath({ congress }),
+    `roll-call vote ${ofVotes}`,
+    `roll-call votes ${ofVotes}`,
+    votesPath({ congress: congresses.votes }),
   );
   add(
     counts.reduce((sum, { count }) => sum + count, 0),
-    `bill or resolution ${of}`,
-    `bills and resolutions ${of}`,
-    billsPath({ congress }),
+    `bill or resolution ${ofLaws}`,
+    `bills and resolutions ${ofLaws}`,
+    billsPath({ congress: congresses.laws }),
   );
   if (orders !== null) {
     add(

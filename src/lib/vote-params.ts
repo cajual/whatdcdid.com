@@ -3,7 +3,6 @@ import { congressStarted } from "../congress/congresses";
 import { type Chamber, chambers, voteKinds, voteOutcomes } from "../db/schema";
 import { isDate, isMemberId } from "../queries/bounds";
 import { congressNumber, parseBillParams, wholeNumber } from "./bill-params";
-import { congressFromParam } from "./congress-param";
 import { pageParam } from "./page-param";
 
 const voteParams = z.object({
@@ -50,15 +49,15 @@ function parseBill(value: string | null, now: Date) {
 }
 
 /**
- * The Congress whose votes a list shows. That of a bill decides, whatever `congress` says,
- * because no other Congress votes on it.
+ * The Congress that the address of a list of votes names. That of a bill decides, whatever
+ * `congress` says, because no other Congress votes on it.
  */
-export function congressOfVotes(params: URLSearchParams, now: Date): number {
+export function congressOfVotes(
+  params: URLSearchParams,
+  now: Date,
+): string | null {
   const bill = parseBill(params.get("bill"), now);
-  return congressFromParam(
-    bill ? String(bill.congress) : params.get("congress"),
-    now,
-  );
+  return bill ? String(bill.congress) : params.get("congress");
 }
 
 export function parseVotesParams(params: URLSearchParams, now: Date) {

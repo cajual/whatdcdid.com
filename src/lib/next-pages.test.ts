@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { allOf } from "./congress-param";
 import {
   afterBill,
   afterCourts,
@@ -7,6 +8,7 @@ import {
   afterNominations,
   afterVote,
   pageLinks,
+  pageLinksWithoutCongress,
 } from "./next-pages";
 import { topics } from "./topics";
 
@@ -37,7 +39,7 @@ test("a bill without votes, a sponsor, or a topic still leads on", () => {
 });
 
 test("the Supreme Court leads to other parts of the site", () => {
-  expect(namesAndAddresses(afterCourts(119))).toEqual([
+  expect(namesAndAddresses(afterCourts(allOf(119)))).toEqual([
     ["Votes on nominations", "/votes?congress=119&kind=nomination"],
     ["President", "/president"],
     ["How this works", "/methodology"],
@@ -86,7 +88,7 @@ test("a member leads to their votes and to the others from their state", () => {
 });
 
 test("the nominations lead to the Senate's votes, the senators, and the president", () => {
-  expect(namesAndAddresses(afterNominations(118))).toEqual([
+  expect(namesAndAddresses(afterNominations(allOf(118)))).toEqual([
     [
       "Senate votes on nominations",
       "/votes?congress=118&chamber=senate&kind=nomination",
@@ -105,10 +107,30 @@ test("the card of the page on money has its address", () => {
 });
 
 test("the page on money leads to the bills on the budget and to who decides", () => {
-  expect(namesAndAddresses(afterMoney(119))).toEqual([
+  expect(namesAndAddresses(afterMoney(allOf(119)))).toEqual([
     ["Budget and the economy", "/topics/budget-and-the-economy?congress=119"],
     ["Roll-call votes", "/votes?congress=119"],
     ["President", "/president"],
     ["How this works", "/methodology"],
   ]);
+});
+
+test("each page is linked in the Congress that is shown for its kind of record", () => {
+  const links = pageLinks({ ...allOf(120), topics: 119, votes: 119 });
+  expect(
+    [links.bills, links.topics, links.memberVotes, links.members].map(
+      ({ href }) => href,
+    ),
+  ).toEqual([
+    "/bills?congress=120",
+    "/topics?congress=119",
+    "/votes/members?congress=119",
+    "/members?congress=120",
+  ]);
+});
+
+test("without a Congress, the addresses leave the choice to the page", () => {
+  for (const { href } of Object.values(pageLinksWithoutCongress())) {
+    expect(href).toMatch(/^\/[a-z/]+$/);
+  }
 });

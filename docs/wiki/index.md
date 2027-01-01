@@ -35,4 +35,4 @@
 - [The nominations page](nominations-page.md): what each outcome and share counts, what the drawings show, which notes say that a number may be off, and what the page must not say.
 - [Topics](topics.md): the labels a reader can look bills up by, which policy area each stands for, what an alias may be used for, and what the pages say about bills without a topic.
 - [Search](search.md): which bills and members a search covers, how a query is read, what counts as a match, and how long the queries take.
-- [Queries for pages](queries.md): which Congress a member is described as of, how the stage rule and the events by day are kept the same in SQL, how lists are ordered, what the counts leave out, why each call reads from one snapshot, what a query does with a value no row can have, and what the indexes are for.
+- [Queries for pages](queries.md): which Congress a page shows, which Congress a member is described as of, how the stage rule and the events by day are kept the same in SQL, how lists are ordered, what the counts leave out, why each call reads from one snapshot, what a query does with a value no row can have, and what the indexes are for.

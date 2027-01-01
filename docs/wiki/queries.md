@@ -25,6 +25,26 @@ A member without a term in a Congress is left out of its list, because nothing e
 
 `serving` in `listMembers` is true when Congress.gov lists the person as a member now and the seat shown is from their last term in the Congress asked for. It is null for a current member whose last term is unknown and when nothing stored says whether the person is a member now, and a page must not mark that member as "No longer serving". It says nothing about a Congress that has ended, so a page must check `congressEnded` before using it.
 
+## Which Congress a page shows
+
+A page shows the Congress named in `?congress=`. Without one it shows the newest Congress that has begun and of which the site holds a record of the kind the page is about. On January 3, 2027 the 120th Congress begins without a record here, and a rule that went by the calendar would have emptied most pages for days or weeks. Without any record at all it is the newest that has begun.
+
+`shownCongresses` in `shown-congresses.ts` decides it for six kinds, because each arrives on its own schedule:
+
+| Kind | A Congress has it once the site holds | Used by |
+| --- | --- | --- |
+| `bills` | a bill | the bills list, bills by party, search |
+| `topics` | a bill with one of the site's topics | the pages of topics, and the home page's |
+| `laws` | a bill that became law | the president's page, and the home page's laws and bills by stage |
+| `votes` | a vote | the pages about votes, and the home page's |
+| `members` | a term | the members list, and the home page's seats |
+| `nominations` | a civilian nomination, which is what both pages list | the nominations page, and the home page's count |
+
+- It is one query, and none before a second covered Congress has begun or when the address names one. `homePage` calls it inside its snapshot. Every other page calls it before its one call. The two can see different states, which does no harm, because a later state only has more records.
+- A page that shows an earlier Congress for this reason says so once, under the switch. `earlierCongressSentence` and `earlierCongressesSentence` in `src/lib/congress-param.ts` have the words. A Congress that the reader chose has no such sentence, and an empty one keeps `emptyListSentence`.
+- `pageLinks` takes the result, so a link leads to the Congress shown for its own kind. A page that reads no data, such as the 404 page, links without a Congress, and the page it leads to chooses. The pages of one bill, vote, or member keep that record's Congress in their links, and can lead to a list that is still empty.
+- Labels that say "as of" a Congress on a member still go by the calendar.
+
 ## One snapshot for each call
 
 A function that reads more than once does so in one read-only transaction at the isolation level `repeatable read`, through `inSnapshot`. Every read then sees the database as it was at the first one. Without this, an ingest that commits between two reads could give a page the old row of a bill with its new actions. Each page makes one call, because two calls could see different states. `homePage`, `billsListPage`, `partyBillsPage`, `billPage`, `membersListPage`, `memberPage`, `searchPage`, `votesListPage`, `votePage`, `partyVotesPage`, `presidentPage`, `topicsPage`, `topicPage`, and `moneyPage` therefore gather everything their page shows, including the time of the last update in the footer. The functions they call use `inSnapshot` too, which joins a snapshot that is already open.

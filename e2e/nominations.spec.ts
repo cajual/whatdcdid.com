@@ -197,8 +197,9 @@ test("one that left the list while it waited says so, without an outcome", async
   );
 });
 
-for (const [from, name] of [
-  ["/agencies", "Keep exploring"],
+for (const [from, name, to = "/nominations?congress=119"] of [
+  // The page on agencies reads no data, so the page it leads to chooses the Congress.
+  ["/agencies", "Keep exploring", "/nominations"],
   ["/president", "Keep exploring"],
   ["/", undefined],
   ["/votes?kind=nomination", "Keep exploring"],
@@ -208,7 +209,7 @@ for (const [from, name] of [
     await page.goto(from);
     const where = name ? page.getByRole("navigation", { name }) : page;
     await where.getByRole("link", { name: "Nominations", exact: true }).click();
-    await expect(page).toHaveURL("/nominations?congress=119");
+    await expect(page).toHaveURL(to);
   });
 }
 

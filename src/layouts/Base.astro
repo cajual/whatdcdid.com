@@ -8,7 +8,7 @@ import SiteNav from "../components/SiteNav.astro";
 import ThemeToggle from "../components/ThemeToggle.astro";
 import Trail from "../components/Trail.astro";
 import type { VotesBehind } from "../ingest/freshness";
-import { congressInQuery } from "../lib/congress-param";
+import { allOf, type Congresses, congressInQuery } from "../lib/congress-param";
 import type { PageLink } from "../lib/next-pages";
 import { lineStops, sectionOf } from "../lib/sections";
 import { themeBootScript } from "../lib/theme";
@@ -31,6 +31,8 @@ type Props = {
     above?: { label: string; href: string }[];
     current: string;
   };
+  /** On a page with a Congress in its trail, the one shown for each kind, for the links there. */
+  congresses?: Congresses;
   /** Addresses of other pages of the section that keep this page's filters, for its line. */
   views?: { href: string }[];
   /** Two to four pages to go to from here. */
@@ -50,6 +52,7 @@ const {
   sources,
   behind,
   trail,
+  congresses,
   views,
   next,
   searchQuery,
@@ -57,6 +60,11 @@ const {
   noindex,
 } = Astro.props;
 const { pathname, searchParams } = Astro.url;
+const ofPage = trail?.congress ?? congressInQuery(searchParams);
+// A page that starts its section names no Congress, so that each page it leads to chooses its own.
+const kept =
+  (trail?.congress === undefined ? undefined : congresses) ??
+  (ofPage === undefined ? undefined : allOf(ofPage));
 // The address of a missing page can start like that of a section, but the page is in none.
 const section = Astro.routePattern === "/404" ? undefined : sectionOf(pathname);
 ---
@@ -88,13 +96,13 @@ const section = Astro.routePattern === "/404" ? undefined : sectionOf(pathname);
           section={section}
           stops={lineStops(section, {
             pathname,
-            congress: trail?.congress ?? congressInQuery(searchParams),
+            congresses: kept,
             views,
           })}
         />
       )
     }
-    {trail && <div class="wrap"><Trail {...trail} /></div>}
+    {trail && <div class="wrap"><Trail {...trail} {...(trail.congress !== undefined && kept && { congress: kept.bills })} /></div>}
     <main id="main" tabindex="-1">
       {
         Astro.slots.has("head") && (

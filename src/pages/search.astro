@@ -4,19 +4,20 @@ import SearchResults from "../components/SearchResults.astro";
 import Sources from "../components/Sources.astro";
 import { db } from "../db/instance";
 import Base from "../layouts/Base.astro";
-import { congressFromParam } from "../lib/congress-param";
 import { pageLinks } from "../lib/next-pages";
 import { now } from "../lib/now";
 import { normalizeQuery, searchableSentence } from "../lib/search";
 import { SITE_NAME } from "../lib/site";
 import { searchPage } from "../queries/search";
+import { shownCongresses } from "../queries/shown-congresses";
 
 // What a search covers and how it matches is in docs/wiki/search.md.
 
 const time = now();
 const { searchParams } = Astro.url;
-const congress = congressFromParam(searchParams.get("congress"), time);
-const pages = pageLinks(congress);
+const shown = await shownCongresses(db, searchParams.get("congress"), time);
+const congress = shown.bills;
+const pages = pageLinks(shown);
 const query = normalizeQuery(searchParams.get("q") ?? "");
 
 const results = query
@@ -25,6 +26,7 @@ const results = query
 ---
 
 <Base
+  congresses={shown}
   title={`${query ? `Search results for “${query}”` : "Search"} | ${SITE_NAME}`}
   lastUpdated={results?.lastUpdated}
   sources={["Congress.gov"]}
@@ -34,7 +36,7 @@ const results = query
   next={[pages.topics, pages.bills, pages.members, pages.votes]}
 >
   <h1 slot="head">{query ? `Search results for “${query}”` : "Search"}</h1>
-  <CongressSwitch current={congress} now={time} />
+  <CongressSwitch current={congress} now={time} kind="bills" shown={shown} search />
   {
     results ? (
       <>

@@ -36,7 +36,9 @@ The earlier page had eight cards here, chosen with `?show=`. The redesign has on
 
 ## The start and end of a Congress
 
-The chart counts by date, across a change of Congress. If it counted one Congress only, the page would show almost nothing for the first weeks of a new one. Everything else is of one Congress, the newest that has begun, so after January 3, 2027 most of the page says that it has no records yet until the first are loaded.
+The chart counts by date, across a change of Congress. If it counted one Congress only, the page would show almost nothing for the first weeks of a new one. Every other part is of one Congress, the newest of which the site holds [records of its kind](queries.md#which-congress-a-page-shows). After January 3, 2027 the laws, votes, topics, outliers, seats, and nominations therefore stay with the 119th, and each moves over when the first of its own arrive. One sentence under the switch names the kinds that are still from before, and each part names its Congress.
+
+The chart's "counts two Congresses" rule is older, and goes by the calendar. An earlier version of this page rejected keeping the old Congress for another 30 days, because the home page would then have disagreed with every other page. The rule here goes by records and holds on every page, so that objection does not apply.
 
 `windowCongresses(now)` gives the covered Congresses that have begun and had not ended at 00:00 UTC on the first of the 30 days. A Congress ends at noon in Washington, 17:00 UTC, so its last day still counts. The 119th is counted with the 120th from then until the end of February 1, 2027. While two are counted, a sentence names both, there is a link for each with its number of bills, and the switch marks neither. A Congress in the address is counted alone, with a note on when it began or ended.
 
@@ -50,7 +52,7 @@ While bills are loading, a count of zero can be a number that is missing. New la
 
 ## Far from the norm
 
-`furthestFromNorm` in `src/lib/norms.ts` takes the tallies that [the page on how each member voted](party-votes.md) has, from the same query. It compares only members listed in every vote of their chamber. It names the member furthest from the median in either direction. Of several equally far it takes the first by name and says how many more there are. A measure on which nobody differs is left out. The page gives no reason, and says that the record has none.
+`furthestFromNorm` in `src/lib/norms.ts` takes the tallies that [the page on how each member voted](party-votes.md) has, from the same query. It compares only members listed in every vote of their chamber. It names the member furthest from the median in either direction. Of several equally far it takes the first by name and says how many more there are. A measure on which nobody differs is left out. The first votes of a Congress can leave nobody far from the median. The members are then from the Congress before, and the chapter says so, unless the reader chose the Congress. The page gives no reason, and says that the record has none.
 
 ## Facts
 

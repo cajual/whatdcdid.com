@@ -1,12 +1,22 @@
 ---
 import { startedCongresses } from "../congress/congresses";
-import { congressQuery } from "../lib/congress-param";
+import {
+  type Congresses,
+  congressQuery,
+  earlierCongressSentence,
+  type RecordKind,
+} from "../lib/congress-param";
 import { ordinal } from "../lib/format";
 
 type Props = {
   /** The Congress that the page shows, or undefined for a page that counts several. */
   current: number | undefined;
   now: Date;
+  /** What the page shows and how its Congress was chosen, to say so when it is an earlier one. */
+  kind?: RecordKind;
+  shown?: Congresses | undefined;
+  /** Whether the page is that of a search. */
+  search?: boolean;
   /** The address of the page for a Congress, if more stays than the filters. */
   hrefOf?: (congress: number) => string;
 };
@@ -14,9 +24,14 @@ type Props = {
 const {
   current,
   now,
+  kind,
+  shown,
+  search,
   hrefOf = (congress) => congressQuery(Astro.url.searchParams, congress),
 } = Astro.props;
 const congresses = startedCongresses(now);
+const earlier =
+  kind && shown && earlierCongressSentence(kind, shown, now, search);
 ---
 
 {
@@ -38,6 +53,7 @@ const congresses = startedCongresses(now);
     </nav>
   )
 }
+{earlier && <p class="earlier">{earlier}</p>}
 
 <style>
   ul {

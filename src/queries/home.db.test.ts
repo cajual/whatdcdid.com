@@ -25,7 +25,7 @@ const { db, close } = createDb(process.env.TEST_DATABASE_URL ?? "");
 
 // The window is then November 16 to December 15.
 const now = new Date("2026-12-15T12:00:00Z");
-const read = (congress = 119) => homePage(db, { congress, now, named: true });
+const read = (congress = 119) => homePage(db, { congress, now });
 
 /** A loaded bill whose milestone dates are filled. */
 const dated = { milestonesVersion: 1 };
@@ -312,8 +312,8 @@ async function listTotal(href: string): Promise<number> {
 describe("when the 120th Congress has begun", () => {
   // The window is then December 12 to January 10.
   const january = new Date("2027-01-10T12:00:00Z");
-  const readAt = (at: Date, named = false, congress = 120) =>
-    homePage(db, { congress, now: at, named });
+  const readAt = (at: Date, congress?: number) =>
+    homePage(db, { congress, now: at });
 
   async function addBoth() {
     for (const congress of [119, 120]) {
@@ -345,25 +345,27 @@ describe("when the 120th Congress has begun", () => {
 
   test("a page whose address names a Congress counts that one alone", async () => {
     await addBoth();
-    const newer = await readAt(january, true);
+    const newer = await readAt(january, 120);
     expect(newer.counted).toEqual([120]);
     expect(newer.activity.total).toBe(1);
-    const older = await readAt(january, true, 119);
+    const older = await readAt(january, 119);
     expect(older.counted).toEqual([119]);
     expect(older.activity.total).toBe(2);
   });
 
   test("December's bills stay in the chart from the first second of the 120th, before it has a bill", async () => {
     await addBill(db, "s", 1, { actionDays: ["2026-12-20"] });
-    const last = await readAt(new Date("2027-01-03T16:59:59Z"), false, 119);
+    const last = await readAt(new Date("2027-01-03T16:59:59Z"));
     expect(last.counted).toEqual([119]);
     expect(last.activity).toMatchObject({ total: 1, hasBills: true });
     const first = await readAt(new Date("2027-01-03T17:00:00Z"));
     expect(first.counted).toEqual([119, 120]);
     expect(first.activity).toMatchObject({ total: 1, hasBills: true });
-    expect(first.counts).toEqual([]);
+    // The 120th has no bill yet, so the rest of the page stays with the 119th.
+    expect(first.congresses.laws).toBe(119);
+    expect(first.counts).toEqual(last.counts);
     // Named, the 120th still has nothing to count.
-    const named = await readAt(new Date("2027-01-03T17:00:00Z"), true);
+    const named = await readAt(new Date("2027-01-03T17:00:00Z"), 120);
     expect(named.activity.hasBills).toBe(false);
   });
 
@@ -377,7 +379,7 @@ describe("when the 120th Congress has begun", () => {
       notLoaded: 3,
       awaitingUpdate: 2,
     });
-    expect((await readAt(january, true)).activity).toMatchObject({
+    expect((await readAt(january, 120)).activity).toMatchObject({
       notLoaded: 1,
       awaitingUpdate: 1,
     });

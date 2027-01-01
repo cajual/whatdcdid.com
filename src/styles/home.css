@@ -940,6 +940,13 @@
   z-index: 2;
 }
 
+/* Beside the sun on a wide page, where the tag line stands at the right. */
+.switch .earlier {
+  max-width: max(46cqi, 20rem);
+  margin: 0 0 1rem;
+  font-weight: 600;
+}
+
 .opening h1 {
   position: relative;
   z-index: 1;

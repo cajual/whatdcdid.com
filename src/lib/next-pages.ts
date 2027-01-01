@@ -1,5 +1,6 @@
 import type { BillType, Chamber } from "../db/schema";
 import { billsPath } from "./bills-list";
+import { allOf, type Congresses } from "./congress-param";
 import { billLabel, billPath, memberPath, placeName } from "./format";
 import type { IconName } from "./icons";
 import { membersPath } from "./members";
@@ -20,48 +21,52 @@ export interface PageLink {
   line: string;
 }
 
-/** The pages that cover a whole Congress. */
-export const pageLinks = (congress: number) =>
-  ({
+/**
+ * The pages that cover a whole Congress. Each is of the Congress that is shown for its kind of
+ * record. A single number stands for all, on the page of one record.
+ */
+export const pageLinks = (shown: number | Congresses) => {
+  const congresses = typeof shown === "number" ? allOf(shown) : shown;
+  return {
     bills: {
       label: "All bills",
-      href: billsPath({ congress }),
+      href: billsPath({ congress: congresses.bills }),
       icon: "bill",
       line: "Bills and resolutions, listed by their latest action.",
     },
     topics: {
       label: "Bills by topic",
-      href: topicsPath(congress),
+      href: topicsPath(congresses.topics),
       icon: "topic",
       line: "Bills sorted by subject, from animals to water projects.",
     },
     partyBills: {
       label: "Bills by party",
-      href: partyBillsPath({ congress }),
+      href: partyBillsPath({ congress: congresses.bills }),
       icon: "parties",
       line: "How many bills each party's members sponsored, and how far those got.",
     },
     votes: {
       label: "Roll-call votes",
-      href: votesPath({ congress }),
+      href: votesPath({ congress: congresses.votes }),
       icon: "vote",
       line: "Each vote and its result, the newest first.",
     },
     partyVotes: {
       label: "How the parties voted",
-      href: partyVotesPath({ congress }),
+      href: partyVotesPath({ congress: congresses.votes }),
       icon: "parties",
       line: "How many votes were party-line votes.",
     },
     memberVotes: {
       label: "How each member voted",
-      href: membersVotesPath({ congress }),
+      href: membersVotesPath({ congress: congresses.votes }),
       icon: "people",
       line: "Each member's votes, counted in one table.",
     },
     members: {
       label: "Members of Congress",
-      href: membersPath({ congress }),
+      href: membersPath({ congress: congresses.members }),
       icon: "people",
       line: "The members of the House and the Senate in this Congress.",
     },
@@ -73,7 +78,7 @@ export const pageLinks = (congress: number) =>
     },
     nominations: {
       label: "Nominations",
-      href: nominationsPath({ congress }),
+      href: nominationsPath({ congress: congresses.nominations }),
       icon: "agencies",
       line: "The president's nominations in this Congress, by outcome and by organization.",
     },
@@ -89,7 +94,20 @@ export const pageLinks = (congress: number) =>
       icon: "method",
       line: "Where the facts come from, and what each number counts.",
     },
-  }) satisfies Record<string, PageLink>;
+  } satisfies Record<string, PageLink>;
+};
+
+/** The same for a page that reads no data. Without a Congress, each page chooses its own. */
+export const pageLinksWithoutCongress = () => {
+  const plain = (link: PageLink) => ({
+    ...link,
+    href: link.href.replace(/\?.*/, ""),
+  });
+  const links = pageLinks(0);
+  return Object.fromEntries(
+    Object.entries(links).map(([key, link]) => [key, plain(link)]),
+  ) as typeof links;
+};
 
 type Bill = { congress: number; type: BillType; number: number };
 
@@ -137,13 +155,13 @@ export function afterBill({
 }
 
 /** From the Supreme Court: the votes on the president's nominees, the president, and the method. */
-export function afterCourts(congress: number): PageLink[] {
-  const { votes, president, method } = pageLinks(congress);
+export function afterCourts(shown: Congresses): PageLink[] {
+  const { votes, president, method } = pageLinks(shown);
   return [
     {
       ...votes,
       label: "Votes on nominations",
-      href: votesPath({ congress, kind: "nomination" }),
+      href: votesPath({ congress: shown.votes, kind: "nomination" }),
       line: "Senate votes on the people the president chose.",
     },
     president,
@@ -188,8 +206,9 @@ export function afterVote({
 }
 
 /** From the nominations: the Senate's votes on them, its members, and who sent them. */
-export function afterNominations(congress: number): PageLink[] {
-  const { votes, memberVotes, president, method } = pageLinks(congress);
+export function afterNominations(shown: Congresses): PageLink[] {
+  const { votes, memberVotes, president, method } = pageLinks(shown);
+  const congress = shown.votes;
   return [
     {
       ...votes,
@@ -243,15 +262,15 @@ export function afterMember({
 }
 
 /** From the page on money: the bills on the budget, and who votes and signs. */
-export function afterMoney(congress: number): PageLink[] {
-  const { votes, president, method } = pageLinks(congress);
+export function afterMoney(shown: Congresses): PageLink[] {
+  const { votes, president, method } = pageLinks(shown);
   const budget = findTopic("budget-and-the-economy");
   return [
     ...(budget
       ? [
           {
             label: budget.label,
-            href: topicPath(budget, { congress }),
+            href: topicPath(budget, { congress: shown.topics }),
             icon: "topic" as const,
             line: "The bills with this topic.",
           },

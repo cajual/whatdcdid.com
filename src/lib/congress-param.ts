@@ -7,12 +7,79 @@ import {
 } from "../congress/congresses";
 import { ordinal } from "./format";
 
-/** The Congress named by `?congress=` if the site has it, otherwise the current one. */
-export function congressFromParam(value: string | null, now: Date): number {
-  return (
-    startedCongresses(now).find((congress) => String(congress) === value) ??
-    currentCongress(now)
+/** The Congress named by `?congress=`, if the site has it and it has begun. */
+export function namedCongress(
+  value: string | null,
+  now: Date,
+): number | undefined {
+  return startedCongresses(now).find((congress) => String(congress) === value);
+}
+
+/** The kinds of record that start anew with each Congress. Each arrives by its own schedule. */
+export type RecordKind =
+  "bills" | "topics" | "laws" | "votes" | "members" | "nominations";
+
+/** The Congress that is shown for each kind. `shownCongresses` decides it. */
+export type Congresses = Record<RecordKind, number> & {
+  /** Whether the reader, or the record that the page is about, decided it. */
+  named: boolean;
+};
+
+/** One Congress for every kind, as when the reader named it or the page is about one record. */
+export const allOf = (congress: number): Congresses => ({
+  bills: congress,
+  topics: congress,
+  laws: congress,
+  votes: congress,
+  members: congress,
+  nominations: congress,
+  named: true,
+});
+
+const kindWords: Record<RecordKind, string> = {
+  bills: "bills",
+  topics: "bills with a topic",
+  laws: "laws",
+  votes: "votes",
+  members: "members",
+  nominations: "civilian nominations",
+};
+
+const began = (congress: number) =>
+  `The ${ordinal(congress)} Congress began on January 3, ${congressStartYear(congress)}.`;
+
+/** Whether the page shows a kind from an earlier Congress because the newest has none yet. */
+const isEarlier = (kind: RecordKind, shown: Congresses, now: Date) =>
+  !shown.named && shown[kind] < currentCongress(now);
+
+/** For a page about one kind of record that shows an earlier Congress's, or null. */
+export function earlierCongressSentence(
+  kind: RecordKind,
+  shown: Congresses,
+  now: Date,
+  isSearch = false,
+): string | null {
+  if (!isEarlier(kind, shown, now)) return null;
+  const end = isSearch ? "this page searches those of" : "these are from";
+  return `${began(currentCongress(now))} This site has no ${kindWords[kind]} from it yet, so ${end} the ${ordinal(shown[kind])} Congress.`;
+}
+
+/** The same for the home page, which shows every kind and says it once. */
+export function earlierCongressesSentence(
+  shown: Congresses,
+  now: Date,
+): string | null {
+  // Without bills there are no laws and no topics either.
+  const kinds: RecordKind[] = isEarlier("bills", shown, now)
+    ? ["bills", "votes", "members", "nominations"]
+    : ["laws", "topics", "votes", "members", "nominations"];
+  const earlier = kinds.filter((kind) => isEarlier(kind, shown, now));
+  const [first] = earlier;
+  if (!first) return null;
+  const what = new Intl.ListFormat("en-US", { type: "disjunction" }).format(
+    earlier.map((kind) => kindWords[kind]),
   );
+  return `${began(currentCongress(now))} This site has no ${what} from it yet, so those on this page are from the ${ordinal(shown[first])} Congress.`;
 }
 
 /** The Congress that an address names, if the site covers it. */

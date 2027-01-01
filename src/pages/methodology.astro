@@ -2,11 +2,7 @@
 import ExternalLink from "../components/ExternalLink.astro";
 import Icon from "../components/Icon.astro";
 import Sources from "../components/Sources.astro";
-import {
-  congressStartYear,
-  coveredCongresses,
-  currentCongress,
-} from "../congress/congresses";
+import { congressStartYear, coveredCongresses } from "../congress/congresses";
 import {
   type BillStage,
   billStages,
@@ -17,9 +13,8 @@ import { TERM_START } from "../federal-register/schemas";
 import Base from "../layouts/Base.astro";
 import { formatDate, ordinal } from "../lib/format";
 import type { IconName } from "../lib/icons";
-import { pageLinks } from "../lib/next-pages";
+import { pageLinksWithoutCongress } from "../lib/next-pages";
 import { stateWords } from "../lib/nominations";
-import { now } from "../lib/now";
 import { kindDefinitions, kindWords } from "../lib/president";
 import { SITE_NAME } from "../lib/site";
 import { stageLabel } from "../lib/stages";
@@ -106,7 +101,7 @@ const parts: { id: string; label: string; icon: IconName }[] = [
   { id: "errors", label: "How to report an error", icon: "no" },
 ];
 
-const pages = pageLinks(currentCongress(now()));
+const pages = pageLinksWithoutCongress();
 ---
 
 <Base

@@ -8,6 +8,7 @@ import {
   type SQL,
   sql,
 } from "drizzle-orm";
+import { coveredCongresses } from "../congress/congresses";
 import type { Db } from "../db/client";
 import { billActions, bills, chambers } from "../db/schema";
 import {
@@ -19,6 +20,7 @@ import {
   withDocuments,
   withSource,
 } from "../ingest/freshness";
+import { allOf, type Congresses } from "../lib/congress-param";
 import {
   dayAfter,
   homeWindow,
@@ -51,6 +53,7 @@ import { membersListPage } from "./members";
 import { type MoneySummary, moneySummary } from "./money";
 import { nominationsSummary } from "./nominations";
 import { type MonthCount, signedOrders } from "./president";
+import { shownCongresses } from "./shown-congresses";
 import { inSnapshot } from "./snapshot";
 import { countTopics, type TopicCount } from "./topics";
 import { newestVotes, type VoteRow, votesHeld } from "./votes";
@@ -143,11 +146,16 @@ async function readActivity(
   };
 }
 
-/** How each chamber's votes went for its members, and who is furthest from the median. */
+/**
+ * How each chamber's votes went for its members, and who is furthest from the median. The first
+ * votes of a Congress can leave nobody far from it, and then the Congress before is asked too,
+ * unless the reader chose the Congress.
+ */
 async function readVotes(
   db: Db,
   congress: number,
-): Promise<{ held: Awaited<ReturnType<typeof votesHeld>>; norms: Norm[] }> {
+  named: boolean,
+): Promise<Pick<HomePage, "held" | "norms" | "normsCongress">> {
   const held = await votesHeld(db, congress);
   const norms = await Promise.all(
     chambers.map(async (chamber) => {
@@ -163,7 +171,11 @@ async function readVotes(
           );
     }),
   );
-  return { held, norms: norms.flat() };
+  const found = { held, norms: norms.flat(), normsCongress: congress };
+  const before = coveredCongresses.find((other) => other === congress - 1);
+  if (found.norms.length > 0 || named || before === undefined) return found;
+  const earlier = await readVotes(db, before, true);
+  return earlier.norms.length > 0 ? { ...earlier, held } : found;
 }
 
 /** `date` is the day of the event that put the bill at its stage, or null when none is recorded. */
@@ -199,11 +211,13 @@ async function newestAt(
 }
 
 export interface HomePage {
+  /** The Congress that each kind of record is from. */
+  congresses: Congresses;
   window: DayWindow;
   /** The Congresses whose bills `activity` counts, oldest first. */
   counted: number[];
   activity: Activity;
-  /** Every bill of the Congress by stage. */
+  /** Every bill by stage, of the Congress that the laws are from. */
   counts: StageCount[];
   /** The newest two, by the day they became law. */
   laws: HomeBill[];
@@ -212,6 +226,8 @@ export interface HomePage {
   held: Awaited<ReturnType<typeof votesHeld>>;
   /** The member furthest from the median of their chamber, on each measure that has one. */
   norms: Norm[];
+  /** The Congress whose votes they are from: that of the votes, or the one before. */
+  normsCongress: number;
   topics: { counts: TopicCount[]; labels: LabelCounts };
   /** The executive orders of the president's term, or null without a document that names a president. */
   orders: number | null;
@@ -236,23 +252,27 @@ export interface HomePage {
 const NEWEST_VOTES = 6;
 
 /**
- * What the home page shows, in one snapshot, so that its numbers agree with each other. `named`
- * says that the reader chose the Congress. The 30 days then count it alone, and otherwise every
+ * What the home page shows, in one snapshot, so that its numbers agree with each other. `congress`
+ * is the one that the reader chose, if any. The 30 days then count it alone, and otherwise every
  * Congress that they touch. The documents, the Court, and the money are of no Congress, and
- * everything else is of `congress`.
+ * everything else is of the Congress that `congresses` gives for its kind.
  */
 export function homePage(
   db: Db,
-  { congress, now, named }: { congress: number; now: Date; named: boolean },
+  { congress, now }: { congress?: number | undefined; now: Date },
 ): Promise<HomePage> {
-  const counted = named ? [congress] : windowCongresses(now);
+  const counted = congress === undefined ? windowCongresses(now) : [congress];
   return inSnapshot(db, async (snapshot) => {
+    const congresses =
+      congress === undefined
+        ? await shownCongresses(snapshot, null, now)
+        : allOf(congress);
     const [
       activity,
       counts,
       laws,
       votes,
-      { held, norms },
+      { held, norms, normsCongress },
       topics,
       members,
       { updated, sources, behind },
@@ -263,22 +283,22 @@ export function homePage(
       { updated: moneyUpdated, ...money },
     ] = await Promise.all([
       readActivity(snapshot, counted, now),
-      stageCounts(snapshot, { congress }),
+      stageCounts(snapshot, { congress: congresses.laws }),
       newestAt(
         snapshot,
-        congress,
+        congresses.laws,
         "became-law",
         sql`${current(bills.becameLawOn)}`,
         2,
       ),
-      newestVotes(snapshot, congress, NEWEST_VOTES),
-      readVotes(snapshot, congress),
-      countTopics(snapshot, congress),
-      membersListPage(snapshot, { congress }, now),
+      newestVotes(snapshot, congresses.votes, NEWEST_VOTES),
+      readVotes(snapshot, congresses.votes, congresses.named),
+      countTopics(snapshot, congresses.topics),
+      membersListPage(snapshot, { congress: congresses.members }, now),
       votesFreshness(snapshot, { chambers, bills: true, members: true }),
       signedOrders(snapshot),
       documentsFreshness(snapshot, ["bills", "members", "votes"]),
-      nominationsSummary(snapshot, congress),
+      nominationsSummary(snapshot, congresses.nominations),
       courtsSummary(snapshot, currentTerm(now)),
       moneySummary(snapshot),
     ]);
@@ -310,6 +330,7 @@ export function homePage(
       freshness.updated !== null &&
       nominations.updated < freshness.updated;
     return {
+      congresses,
       window: homeWindow(now),
       counted,
       activity,
@@ -318,6 +339,7 @@ export function homePage(
       votes,
       held,
       norms,
+      normsCongress,
       topics,
       orders,
       months,

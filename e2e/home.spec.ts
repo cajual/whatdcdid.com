@@ -355,6 +355,35 @@ test("a week into a new Congress the chart counts both, with a list for each, th
       await expect(listTotal(page)).toContainText(total);
     }
 
+    // What the 120th has is shown, and the rest stays with the 119th, which the top says once.
+    await page.goto(address);
+    await expect(page.locator(".earlier")).toHaveText([
+      "The 120th Congress began on January 3, 2027. This site has no laws, bills with a topic, members, or civilian nominations from it yet, so those on this page are from the 119th Congress.",
+    ]);
+    await expect(congress).toContainText("in the 119th Congress");
+    for (const [path, shown, sentence] of [
+      ["/bills", "120th", null],
+      ["/votes", "120th", null],
+      ["/members", "119th", "members"],
+      ["/nominations", "119th", "civilian nominations"],
+      ["/topics", "119th", "bills with a topic"],
+      ["/president", "119th", "laws"],
+    ] as const) {
+      await page.goto(`${address}${path}`);
+      await expect(marked, path).toHaveText([`${shown} Congress`]);
+      await expect(page.locator(".earlier"), path).toHaveText(
+        sentence
+          ? [
+              `The 120th Congress began on January 3, 2027. This site has no ${sentence} from it yet, so these are from the 119th Congress.`,
+            ]
+          : [],
+      );
+    }
+    // A Congress that the reader chose is shown, even without records.
+    await page.goto(`${address}/nominations?congress=120`);
+    await expect(marked).toHaveText(["120th Congress"]);
+    await expect(page.locator(".earlier")).toHaveCount(0);
+
     // Choosing the new Congress counts it alone.
     await page.goto(address);
     await page

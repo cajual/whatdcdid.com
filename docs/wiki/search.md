@@ -4,7 +4,7 @@ A reader can search for a bill by its number or its title, and for a member by n
 
 ## What a search covers
 
-**Bills** are those of one Congress. It is the one in the page's `?congress=`, which the form passes on, or else the newest that has started. A bill's own page has its Congress in the path and not in the query, so a search from there covers the newest one. The results page names the Congress, and the switch on it repeats the search in another.
+**Bills** are those of one Congress. It is the one in the page's `?congress=`, which the form passes on, or else the newest [of which the site holds a bill](queries.md#which-congress-a-page-shows). A bill's own page has its Congress in the path and not in the query, so a search from there covers the newest one. The results page names the Congress, and the switch on it repeats the search in another.
 
 **Members** are those of every Congress the site covers that has started. A member is described as of the newest of these in which they have a stored term, and a seat from an earlier Congress is marked "As of the 119th Congress", as on the member's page. Someone without a stored term is not found, because no members list can show them either. The page therefore says that it searches the members it has loaded.
 

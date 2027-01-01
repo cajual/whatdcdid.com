@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { allOf } from "./congress-param";
 import type { RelatedPage } from "./related-pages";
 import { billPages, votePages } from "./related-pages";
 
@@ -6,7 +7,7 @@ const shown = (links: RelatedPage[]) =>
   links.map(({ label, href }) => ({ label, href }));
 
 test("the pages about bills keep the Congress, and the type where the page has that filter", () => {
-  expect(shown(billPages({ congress: 119, type: "hr" }))).toEqual([
+  expect(shown(billPages({ congress: 119, type: "hr" }, allOf(119)))).toEqual([
     { label: "List of bills", href: "/bills?congress=119&type=hr" },
     { label: "Bills by topic", href: "/topics?congress=119" },
     { label: "Bills by party", href: "/bills/parties?congress=119&type=hr" },

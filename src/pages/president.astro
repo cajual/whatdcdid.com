@@ -5,7 +5,6 @@ import { db } from "../db/instance";
 import { TERM_START } from "../federal-register/schemas";
 import Base from "../layouts/Base.astro";
 import { billsPath } from "../lib/bills-list";
-import { congressFromParam } from "../lib/congress-param";
 import { formatDate } from "../lib/format";
 import { pageLinks } from "../lib/next-pages";
 import { now } from "../lib/now";
@@ -14,19 +13,21 @@ import { SITE_NAME } from "../lib/site";
 import { voteSources } from "../lib/votes";
 import { stagesOf } from "../queries/bills";
 import { presidentPage } from "../queries/president";
+import { shownCongresses } from "../queries/shown-congresses";
 
 // What counts, and where the sentences on the kinds come from, is in docs/wiki/president-page.md.
 
 const time = now();
 const { searchParams } = Astro.url;
-const congress = congressFromParam(searchParams.get("congress"), time);
+const shown = await shownCongresses(db, searchParams.get("congress"), time);
+const congress = shown.laws;
 const { kind, page } = parsePresidentParams(searchParams);
 const { updated, sources, ...listing } = await presidentPage(db, {
   kind,
   page,
   congress,
 });
-const pages = pageLinks(congress);
+const pages = pageLinks(shown);
 const hasLaws = listing.billCounts.some(
   ({ stage, count }) => count > 0 && stagesOf("became-law").includes(stage),
 );
@@ -49,7 +50,8 @@ const hasLaws = listing.billCounts.some(
   <PresidentListing
     kind={kind}
     congress={congress}
-    named={searchParams.has("congress")}
+    named={shown.named && searchParams.has("congress")}
+    shown={shown}
     now={time}
     {...listing}
   />

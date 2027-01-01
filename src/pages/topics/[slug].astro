@@ -5,13 +5,13 @@ import TopicListing from "../../components/TopicListing.astro";
 import { db } from "../../db/instance";
 import Base from "../../layouts/Base.astro";
 import { parseBillsParams } from "../../lib/bills-list";
-import { congressFromParam } from "../../lib/congress-param";
 import { ordinal } from "../../lib/format";
 import { pageLinks } from "../../lib/next-pages";
 import { now } from "../../lib/now";
 import { SITE_NAME } from "../../lib/site";
 import { topicsPath } from "../../lib/topic-pages";
 import { findTopic } from "../../lib/topics";
+import { shownCongresses } from "../../queries/shown-congresses";
 import { topicPage } from "../../queries/topics";
 
 // What a topic is, and what the numbers leave out, is in docs/wiki/topics.md.
@@ -21,7 +21,8 @@ if (!topic) return new Response(null, { status: 404 });
 
 const time = now();
 const { searchParams } = Astro.url;
-const congress = congressFromParam(searchParams.get("congress"), time);
+const shown = await shownCongresses(db, searchParams.get("congress"), time);
+const congress = shown.topics;
 const { stage, page } = parseBillsParams(searchParams);
 const list = { congress, stage };
 
@@ -32,11 +33,12 @@ const { updated, ...listing } = await topicPage(db, {
   page,
 });
 
-const pages = pageLinks(congress);
+const pages = pageLinks(shown);
 const congressName = `${ordinal(congress)} Congress`;
 ---
 
 <Base
+  congresses={shown}
   title={`${topic.label}, ${congressName} | ${SITE_NAME}`}
   lastUpdated={updated}
   sources={["Congress.gov"]}
@@ -48,7 +50,7 @@ const congressName = `${ordinal(congress)} Congress`;
     Bills and resolutions in the {congressName}.{" "}
     <a href={topicsPath(congress)}>All topics</a>
   </p>
-  <CongressSwitch current={congress} now={time} />
+  <CongressSwitch current={congress} now={time} kind="topics" shown={shown} />
   <TopicListing topic={topic} list={list} now={time} {...listing} />
   <Sources items={[{ label: "Congress.gov", href: "https://www.congress.gov/" }]} />
 </Base>

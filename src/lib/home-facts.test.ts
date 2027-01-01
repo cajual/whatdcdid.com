@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import type { HomePage } from "../queries/home";
+import { allOf } from "./congress-param";
 import {
   nominationVotesFact,
   opinionsMonthFact,
@@ -76,6 +77,8 @@ test("the month with the most opinions of the last complete term", () => {
 });
 
 const empty = {
+  congresses: allOf(119),
+  normsCongress: 119,
   counts: [],
   held: [],
   orders: null,
@@ -92,8 +95,8 @@ const empty = {
 } as unknown as HomePage;
 
 test("the strip leaves out what the site does not have, so it never has a zero", () => {
-  expect(stripFacts(119, empty)).toEqual([]);
-  const facts = stripFacts(119, {
+  expect(stripFacts(empty)).toEqual([]);
+  const facts = stripFacts({
     ...empty,
     held: [{ chamber: "house", kind: "passage", count: 1 }],
     money: {

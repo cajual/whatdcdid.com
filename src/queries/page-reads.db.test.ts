@@ -347,7 +347,7 @@ test("the home page shows one state of the database, whatever commits between it
   // Without a vote of one chamber, or without a document, the page reads one less for each.
   await addVote(1, "yea", "senate");
   await addDocument(db, "2026-1");
-  const request = { congress: 119, now: before, named: false };
+  const request = { now: before };
   const expected = await homePage(db, request);
   const changes = commitAfterEachRead(ingestMilestones);
   const page = await homePage(db, request);
@@ -367,6 +367,18 @@ test("the home page shows one state of the database, whatever commits between it
   expect(page.votes).toHaveLength(2);
   expect(page.members.byChamber.house).toHaveLength(1);
   expect(page.lastUpdated).toEqual(before);
+});
+
+test("once a second Congress has begun, the home page takes one more read to choose between them, in the same state", async () => {
+  await addMembers();
+  await addVote(1, "yea");
+  await addVote(1, "yea", "senate");
+  await addDocument(db, "2026-1");
+  const request = { now: new Date("2027-01-10T12:00:00Z") };
+  const expected = await homePage(db, request);
+  const changes = commitAfterEachRead(ingestMilestones);
+  expect(await homePage(db, request)).toEqual(expected);
+  expect(changes()).toBe(22);
 });
 
 /** A new order is signed, and every stored document gets a new title. */

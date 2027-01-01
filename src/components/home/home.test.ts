@@ -1,5 +1,6 @@
 import { experimental_AstroContainer as AstroContainer } from "astro/container";
 import { describe, expect, test } from "vitest";
+import { allOf } from "../../lib/congress-param";
 import { topics } from "../../lib/topics";
 import type { HomePage } from "../../queries/home";
 import type { VoteRow } from "../../queries/votes";
@@ -28,6 +29,8 @@ const days = Array.from({ length: 30 }, (_, index) => ({
 
 /** What the page gets from a database without a record. */
 const empty: HomePage = {
+  congresses: allOf(119),
+  normsCongress: 119,
   window: { from: "2026-11-16", to: "2026-12-15" },
   counted: [119],
   activity: {
@@ -67,9 +70,9 @@ const empty: HomePage = {
   behind: [],
 };
 
-async function render(changes: Partial<HomePage> = {}, congress = 119) {
+async function render(changes: Partial<HomePage> = {}, at = now) {
   return container.renderToString(Home, {
-    props: { page: { ...empty, ...changes }, congress, now },
+    props: { page: { ...empty, ...changes }, now: at },
   });
 }
 
@@ -461,4 +464,32 @@ test("the facts of the strip are links once, and the copy that fills the gap is 
   expect(read.match(/<a /g)).toHaveLength(3);
   expect(copy).not.toContain("<a ");
   expect(textOf(copy)).toContain("272 new laws in the 119th Congress");
+});
+
+test("once the next Congress has begun, each part names the Congress its records are from, and the top says why", async () => {
+  const at = new Date("2027-01-10T12:00:00Z");
+  const html = await render(
+    {
+      congresses: {
+        ...allOf(120),
+        laws: 119,
+        votes: 119,
+        nominations: 119,
+        named: false,
+      },
+      counted: [119, 120],
+      counts: [stage("law", 272)],
+      held: [{ chamber: "house", kind: "passage", count: 5 }],
+    },
+    at,
+  );
+  const text = textOf(html);
+  expect(text).toContain(
+    "The 120th Congress began on January 3, 2027. This site has no laws, votes, or civilian nominations from it yet, so those on this page are from the 119th Congress.",
+  );
+  expect(chapter(html, "congress")).toContain("in the 119th Congress");
+  expect(html).toContain('href="/votes?congress=119"');
+  expect(html).toContain('href="/members?congress=120"');
+  const named = await render({ congresses: allOf(119), counted: [119] }, at);
+  expect(textOf(named)).not.toContain("so those on this page");
 });

@@ -11,13 +11,19 @@ import { votePages } from "../../lib/related-pages";
 import { SITE_NAME } from "../../lib/site";
 import { congressOfVotes, parseVotesParams } from "../../lib/vote-params";
 import { voteSources } from "../../lib/votes";
+import { shownCongresses } from "../../queries/shown-congresses";
 import { votesListPage } from "../../queries/votes";
 
 // How the filters and the counts work is in docs/wiki/votes-pages.md.
 
 const time = now();
 const { searchParams } = Astro.url;
-const congress = congressOfVotes(searchParams, time);
+const shown = await shownCongresses(
+  db,
+  congressOfVotes(searchParams, time),
+  time,
+);
+const congress = shown.votes;
 const { page, ...filters } = parseVotesParams(searchParams, time);
 const list = { congress, ...filters };
 
@@ -27,11 +33,12 @@ const { updated, sources, behind, ...listing } = await votesListPage(
   time,
 );
 
-const pages = pageLinks(congress);
+const pages = pageLinks(shown);
 const congressName = `${ordinal(congress)} Congress`;
 ---
 
 <Base
+  congresses={shown}
   title={`Roll-call votes, ${congressName} | ${SITE_NAME}`}
   lastUpdated={updated}
   sources={sources}
@@ -44,7 +51,7 @@ const congressName = `${ordinal(congress)} Congress`;
   <p slot="head">
     A roll-call vote is one for which the record says how each member voted. <a href="/methodology#votes">How votes are recorded</a>
   </p>
-  <CongressSwitch current={congress} now={time} />
+  <CongressSwitch current={congress} now={time} kind="votes" shown={shown} />
   <VotesListing list={list} {...listing} />
   {sources.length > 0 && <Sources items={voteSources(sources)} />}
 </Base>

@@ -605,3 +605,7 @@ Every page has the new colours, type, header, title, and the metro line of its s
 ## [2027-01-01] update | The home page in the poster design
 
 The home page is rebuilt as chapters with four metro lines. The home page is rewritten: the eight cards with `?show=`, the trackers, and the three columns are gone, and the newest votes, the topics, the members far from the norm, the orders by month, the justices' splits, and the debt by year are new. Design system has a section on the trunk of the home page. The days that an event counts moved to the bills list, whose filter still uses them. Queries has the new number of reads, 21, and the time.
+
+## [2027-01-01] update | A page shows the newest Congress with records
+
+On January 3, 2027 most pages would have said that the site has no records. Each kind of record now moves to the new Congress when its first record arrives, on every page, and a sentence says so until then. [Queries](queries.md#which-congress-a-page-shows) has the rule, and [the home page](home-page.md#the-start-and-end-of-a-congress) how its parts use it.
