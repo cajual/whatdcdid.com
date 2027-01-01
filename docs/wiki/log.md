@@ -638,6 +638,10 @@ Migration `0017_reload_cost_estimates` marks every bill loaded before cost estim
 
 `/money` is rebuilt as stops on the line of Money, with the debt and the fiscal years as charts as wide as the page. The money page says what each callout compares, when it is left out, and how a surplus and a deficit are told apart. Page frame and design system have "Keep going" as a piece that two pages share, and the methodology page explains the median and the change of the debt for each day.
 
+## [2027-01-01] fix | Widths between two layouts
+
+At a width such as 699.33 pixels the home page had none of its lines, and at 767.9 pixels the list of votes showed both the phone's control for the kinds and the open list of links. Conventions has the rule for queries on a width.
+
 ## [2027-01-01] update | The president's page in the poster design
 
 `/president` is rebuilt as a stretch of the president's line. [The president's page](president-page.md#the-parts) says how the filter changes the chart, where `#list` leads, and when the parts about the whole term are shown. Queries has the new number of reads, 6 on the first page and 5 on others. The methodology page says what the new figures count.

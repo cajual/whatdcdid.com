@@ -293,7 +293,7 @@ const hasHeat = overview?.tallies.some(
     margin-top: 1rem;
   }
 
-  @media (max-width: 47.99rem) {
+  @media (width < 48rem) {
     .kinds > .name,
     details:not([open]) + ul {
       display: none;
@@ -304,7 +304,7 @@ const hasHeat = overview?.tallies.some(
     }
   }
 
-  @media (min-width: 48rem) {
+  @media (width >= 48rem) {
     .filters {
       grid-template-columns: auto 1fr;
     }
@@ -318,7 +318,7 @@ const hasHeat = overview?.tallies.some(
     }
   }
 
-  @media (min-width: 75rem) {
+  @media (width >= 75rem) {
     .with-facts {
       display: grid;
       grid-template-columns: minmax(0, 1fr) 18rem;

@@ -55,6 +55,10 @@ Four settings in `biome.json` need a reason, which JSON has no room for:
 - `docs/superpowers` is excluded with `!!`, because the mockups there are kept as Ryan approved them and break the lint rules for pages.
 - `.claude/worktrees` and `.superpowers`, which hold agents' local working files, are excluded with `!!`, which keeps Biome from scanning them at all. Each git worktree under `.claude/worktrees` has its own `biome.json`, and Biome stops with an error when it finds a second root configuration inside the project.
 
+## Widths in CSS
+
+Two layouts that meet at a width use one number in range syntax, `(width < 700px)` and `(width >= 700px)`, and a layout between two others is `(700px <= width < 1100px)`. A window can be 699.33 pixels wide, as at a zoom of 150%, and with `max-width: 699px` beside `min-width: 700px` it had neither layout: the home page lost its lines. `src/styles/breakpoints.test.ts` fails on such a pair and says what it cannot see, and `e2e/layout-gaps.spec.ts` opens pages at such widths.
+
 ## Worktrees for work in parallel
 
 Ryan asked on 2026-12-31 to build the remaining sections in parallel, in git worktrees. `scripts/worktree.sh <name> <branch> <slot>` makes one in `.claude/worktrees/<name>`, which git ignores, on a new branch from `origin/main`. It installs the dependencies and writes the worktree's `.env` from the main checkout's, with two changes that let its tests run while others run theirs:
