@@ -41,7 +41,8 @@ const inTerm = gte(day, TERM_START);
  * It is the one who signed last, if everything another president signed in the term came no later
  * than their first day, and they signed two documents or more. One document can carry the wrong
  * president or the wrong date, and would otherwise replace the whole page. In any other case it is
- * the one with the most documents, and `otherPresident` counts the rest.
+ * the one with the most documents, and `otherPresident` counts the rest. After a change of
+ * president it counts only those without a signing date, because the change does not explain them.
  *
  * On the first day of a term both presidents can sign, so of two who are equal it is the one who
  * signed nothing before the term. Only then does the day of publication decide.
@@ -105,14 +106,17 @@ async function currentPresident(db: Db): Promise<{
       : named.reduce((most, one) =>
           one.documents > most.documents ? one : most,
         );
+  const isExplained = isLater && president === last;
   return {
     president,
     unnamed: 0,
-    otherPresident:
-      isLater && president === last
-        ? 0
-        : named.reduce((sum, { documents }) => sum + documents, 0) -
-          president.documents,
+    otherPresident: named
+      .filter(({ id }) => id !== president.id)
+      .reduce(
+        (sum, { documents, signed }) =>
+          sum + documents - (isExplained ? signed : 0),
+        0,
+      ),
   };
 }
 

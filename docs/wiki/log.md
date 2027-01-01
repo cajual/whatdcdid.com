@@ -513,3 +513,7 @@ The president's page says that only signing dates in the term decide who is pres
 ## [2026-12-31] fix | One document cannot change the president
 
 The president's page says when the newest signing date decides who is president and when the number of documents does, why two documents are needed, and which mistakes are still not caught. Federal Register says when the pages change to a new president.
+
+## [2026-12-31] fix | Undated documents that name another president
+
+The president's page says that such a document always gets the sentence on other presidents, also after a real change of president, and why.

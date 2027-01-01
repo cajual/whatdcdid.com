@@ -139,6 +139,29 @@ test.each([
   },
 );
 
+test("a document without a signing date that names another president is counted as one that does", async () => {
+  for (const month of ["01", "02", "04", "05"]) {
+    await addDocument(db, `b${month}`, { signedOn: `2026-${month}-01` });
+  }
+  const undated = {
+    ...presidentA,
+    kind: "memorandum" as const,
+    signedOn: null,
+    publishedOn: "2026-06-01",
+  };
+  await addDocument(db, "undated", undated);
+  const expected = {
+    president: "President B",
+    documents: { total: 4 },
+    gaps: { otherPresident: 1 },
+  };
+  expect(await read()).toMatchObject(expected);
+  expect((await signedOrders(db)).otherPresident).toBe(1);
+  // A change of president explains the dated document, and not when the other was signed.
+  await addDocument(db, "dated", { ...presidentA, signedOn: "2025-12-31" });
+  expect(await read()).toMatchObject(expected);
+});
+
 test("a new president takes over with the second document signed after the last of the one before", async () => {
   for (const day of ["01", "02", "03"]) {
     await addDocument(db, `a${day}`, {
