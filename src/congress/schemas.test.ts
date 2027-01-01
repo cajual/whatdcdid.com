@@ -15,7 +15,7 @@ function fixture(name: string) {
   return JSON.parse(readFileSync(file, "utf8"));
 }
 
-test("a member list page keeps the list's fields and the next page", () => {
+test("a member list page keeps the list's fields, the count, and the next page", () => {
   expect(
     memberListPage.parse(fixture("member-list.current.limit2.json")),
   ).toEqual({
@@ -31,6 +31,7 @@ test("a member list page keeps the list's fields and the next page", () => {
         listUpdateDate: "2026-12-29T08:40:24Z",
       },
     ],
+    count: 537,
     next: "https://api.congress.gov/v3/member?currentMember=true&offset=2&limit=2&format=json",
   });
 });
@@ -39,9 +40,34 @@ test.each([
   ["members", memberListPage, "member-list.congress120.limit1.json"],
   ["bills", billListPage, "bill-list.120.limit1.json"],
   ["actions", billActionsPage, "bill.119.hr.16.reserved.actions.json"],
-])("an empty page of %s has no items and no next", (_name, schema, file) => {
-  expect(schema.parse(fixture(file))).toStrictEqual({ items: [] });
+])(
+  "an empty page of %s has no items, a count of 0, and no next",
+  (_name, schema, file) => {
+    expect(schema.parse(fixture(file))).toStrictEqual({
+      items: [],
+      count: 0,
+    });
+  },
+);
+
+test("a page passes on its count, and leaves out one that is missing or not a whole number from 0", () => {
+  const list = fixture("bill-list.119.limit3.json");
+  expect(billListPage.parse(list).count).toBe(3808);
+  for (const count of [null, undefined, -1, 1.5, "3808"]) {
+    list.pagination.count = count;
+    expect(billListPage.parse(list)).not.toHaveProperty("count");
+  }
 });
+
+test.each(["312", -1])(
+  "a page of actions with the count %j still parses",
+  (count) => {
+    const body = fixture("bill.119.hr.1.actions.json");
+    const { items } = billActionsPage.parse(body);
+    body.pagination.count = count;
+    expect(billActionsPage.parse(body)).toStrictEqual({ items });
+  },
+);
 
 test.each(["A000001?x", "A000001/x", "..", ""])(
   "the Bioguide ID %j is rejected in the list and in the detail",

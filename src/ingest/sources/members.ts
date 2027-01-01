@@ -17,7 +17,10 @@ import {
   compareFailedAt,
   compareText,
   type DetailRecord,
+  endRun,
   fetchDetails,
+  isShort,
+  type ShortList,
   storeDetails,
   summarizeFailures,
 } from "../details";
@@ -84,51 +87,60 @@ async function storeDetail(
     .where(eq(membersTable.bioguideId, bioguideId));
 }
 
-/** The members of every covered Congress that has started, each once. */
+/**
+ * The members of every covered Congress that has started, each once. A short list adds none,
+ * so that no run takes it for the whole.
+ */
 async function fetchLists(
   client: CongressClient,
   now: Date,
-): Promise<MemberListItem[]> {
+): Promise<{ listed: MemberListItem[]; shortLists: ShortList[] }> {
   // Keyed by ID, because one insert cannot write the same row twice and a member can be
   // in both Congresses. The later answer wins.
   const listed = new Map<string, MemberListItem>();
+  const shortLists: ShortList[] = [];
   for (const congress of coveredCongresses) {
     if (!congressStarted(congress, now)) continue;
-    const items = await client.getAll(
-      `/member/congress/${congress}`,
-      memberListPage,
-    );
+    const path = `/member/congress/${congress}`;
+    const { items, count } = await client.getList(path, memberListPage);
+    const distinct = new Set(items.map(({ bioguideId }) => bioguideId)).size;
+    if (isShort({ distinct, count })) {
+      shortLists.push({ path, distinct, count });
+      continue;
+    }
     for (const item of items) listed.set(item.bioguideId, item);
   }
-  return [...listed.values()];
+  return { listed: [...listed.values()], shortLists };
 }
 
-type OutdatedMember = MemberListItem & DetailRecord;
+type OutdatedMember = Pick<MemberListItem, "bioguideId" | "listUpdateDate"> &
+  DetailRecord;
 
 /**
  * The listed members whose stored detail is missing or out of date, in the order to fetch
  * them: the newest change first, then the members that failed before, oldest failure first.
- * So a member that always fails can hold up only others like it.
+ * So a member that always fails can hold up only others like it. With `isListShort`, stored
+ * members that are not listed are among them, because a short list may have had them.
  */
 async function findOutdated(
   db: SourceContext["db"],
   listed: MemberListItem[],
+  isListShort: boolean,
 ): Promise<OutdatedMember[]> {
   const stored = await db
     .select({
       bioguideId: membersTable.bioguideId,
+      listUpdateDate: membersTable.listUpdateDate,
       syncedDate: membersTable.detailSyncedUpdateDate,
       failedAt: membersTable.detailFailedAt,
     })
-    .from(membersTable)
-    .where(
-      inArray(
-        membersTable.bioguideId,
-        listed.map(({ bioguideId }) => bioguideId),
-      ),
-    );
+    .from(membersTable);
   const storedById = new Map(stored.map((row) => [row.bioguideId, row]));
-  return listed
+  const listedIds = new Set(listed.map(({ bioguideId }) => bioguideId));
+  const unlisted = isListShort
+    ? stored.filter(({ bioguideId }) => !listedIds.has(bioguideId))
+    : [];
+  return [...listed, ...unlisted]
     .filter(
       ({ bioguideId, listUpdateDate }) =>
         memberDetailState({
@@ -137,10 +149,11 @@ async function findOutdated(
             storedById.get(bioguideId)?.syncedDate ?? null,
         }) !== "current",
     )
-    .map((member) => ({
-      ...member,
-      label: member.bioguideId,
-      failedAt: storedById.get(member.bioguideId)?.failedAt ?? null,
+    .map(({ bioguideId, listUpdateDate }) => ({
+      bioguideId,
+      listUpdateDate,
+      label: bioguideId,
+      failedAt: storedById.get(bioguideId)?.failedAt ?? null,
     }))
     .sort(
       (a, b) =>
@@ -180,8 +193,8 @@ export const members: Source = {
 
     // Fetch everything before the first use of `tx`, so no table is locked while a request
     // is in flight.
-    const listed = await fetchLists(client, now);
-    const outdated = await findOutdated(db, listed);
+    const { listed, shortLists } = await fetchLists(client, now);
+    const outdated = await findOutdated(db, listed, shortLists.length > 0);
     const { fetched, failures, stoppedBy } = await fetchDetails(
       ctx,
       outdated,
@@ -203,12 +216,12 @@ export const members: Source = {
       now,
     );
 
-    return {
+    return endRun("members", shortLists, {
       listed: listed.length,
       fetched: storedCount,
       ...summarizeFailures("members", failures, storedCount),
       requests: budget - client.remaining,
       stoppedBy,
-    };
+    });
   },
 };

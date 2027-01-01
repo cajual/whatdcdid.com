@@ -47,10 +47,14 @@ test("a later failed or skipped run does not move the time", async () => {
 });
 
 describe("the freshness of votes", () => {
-  const votesRun = (finishedAt: string, summary = {}) =>
+  const votesRun = (
+    finishedAt: string,
+    summary = {},
+    status: RunStatus = "succeeded",
+  ) =>
     db.insert(ingestRuns).values({
       source: "votes",
-      status: "succeeded",
+      status,
       startedAt: new Date(finishedAt),
       finishedAt: new Date(finishedAt),
       summary,
@@ -84,6 +88,18 @@ describe("the freshness of votes", () => {
       updated: new Date("2027-01-04T09:00:00Z"),
       sources: ["Congress.gov", "Senate.gov"],
       behind: [],
+    });
+  });
+
+  test("a failed run is passed over, although its summary shows no stop", async () => {
+    const stopped = { ...complete, stoppedBy: "budget" };
+    await votesRun("2027-01-04T09:00:00Z", complete);
+    await votesRun("2027-01-04T10:00:00Z", stopped);
+    await votesRun("2027-01-04T11:00:00Z", complete, "failed");
+    const since = new Date("2027-01-04T09:00:00Z");
+    expect(await votesFreshness(db, both)).toMatchObject({
+      updated: since,
+      behind: [{ chamber: "house", since }],
     });
   });
 

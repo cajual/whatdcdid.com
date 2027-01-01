@@ -2,7 +2,13 @@ import { and, desc, eq, lt, sql } from "drizzle-orm";
 import type { CongressClient } from "../congress/client";
 import type { Db } from "../db/client";
 import { ingestRuns } from "../db/schema";
-import type { RunResult, RunSummary, Source, SourceContext } from "./types";
+import {
+  IncompleteRun,
+  type RunResult,
+  type RunSummary,
+  type Source,
+  type SourceContext,
+} from "./types";
 
 export type RunDeps = {
   db: Db;
@@ -115,13 +121,19 @@ export async function runSource(
     if (!run) throw new Error("the run record was not created");
     runId = run.id;
 
-    const summary = await runInTransaction(deps, source, now);
-    if (summary === null) {
+    const outcome = await runInTransaction(deps, source, now);
+    if (outcome === null) {
       await finish(run.id, { status: "skipped" });
       return { source: source.id, status: "skipped" };
     }
-    await finish(run.id, { status: "succeeded", summary });
-    return { source: source.id, status: "succeeded", summary };
+    if (outcome instanceof IncompleteRun) {
+      const { summary } = outcome;
+      const error = sanitizeError(outcome.error, deps.secrets);
+      await finish(run.id, { status: "failed", error, summary });
+      return { source: source.id, status: "failed", error, summary };
+    }
+    await finish(run.id, { status: "succeeded", summary: outcome });
+    return { source: source.id, status: "succeeded", summary: outcome };
   } catch (cause) {
     const error = sanitizeError(describeError(cause), deps.secrets);
     if (runId !== undefined) {
@@ -137,7 +149,7 @@ export async function runSource(
   }
 }
 
-/** Returns the source's summary, or null if another run of the source holds the lock. */
+/** Returns what the source returned, or null if another run of the source holds the lock. */
 function runInTransaction(
   {
     db,
@@ -150,7 +162,7 @@ function runInTransaction(
   }: RunDeps,
   source: Source,
   now: Date,
-): Promise<RunSummary | null> {
+): Promise<RunSummary | IncompleteRun | null> {
   return db.transaction(async (tx) => {
     const [lock] = await tx.execute<{ acquired: boolean }>(
       sql`select pg_try_advisory_xact_lock(hashtext(${source.id})) as acquired`,
