@@ -38,12 +38,20 @@ test("a bill without votes, a sponsor, or a topic still leads on", () => {
   ).toEqual(["All bills", "Bills by topic", "Roll-call votes"]);
 });
 
-test("the Supreme Court leads to other parts of the site", () => {
-  expect(namesAndAddresses(afterCourts(allOf(119)))).toEqual([
-    ["Votes on nominations", "/votes?congress=119&kind=nomination"],
-    ["President", "/president"],
-    ["How this works", "/methodology"],
+test("the Supreme Court leads to its other term, to nominations, and to the next section", () => {
+  expect(namesAndAddresses(afterCourts(allOf(119), 2026, 2026))).toEqual([
+    ["October Term 2025", "/courts?term=2025"],
+    [
+      "Nominations to the courts",
+      "/nominations?congress=119&organization=The+Judiciary",
+    ],
+    ["Money", "/money"],
   ]);
+  expect(afterCourts(allOf(119), 2025, 2026)[0]).toMatchObject({
+    label: "October Term 2026",
+    href: "/courts",
+    line: "The Supreme Court's opinions and arguments of the current term.",
+  });
 });
 
 test("a vote leads to its bill, to its day, and to the members of its chamber", () => {

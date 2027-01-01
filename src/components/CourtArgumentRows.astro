@@ -5,22 +5,30 @@ import type { ArgumentRow } from "../queries/courts";
 import ExternalLink from "./ExternalLink.astro";
 import Icon from "./Icon.astro";
 
-// A case with one opinion on this site is a card that leads to it.
+// Argued cases: as stops of the page's metro line, or as cards beside each other. A case with one
+// opinion on this site is a card that leads to it. The stops stand in a block with the class
+// `metro`.
 
-type Props = { arguments: ArgumentRow[] };
+type Props = {
+  arguments: ArgumentRow[];
+  /** What the list is called for a reader who cannot see the heading. */
+  label: string;
+  stops?: boolean;
+};
 
-const { arguments: argued } = Astro.props;
+const { arguments: argued, label, stops = false } = Astro.props;
 ---
 
-<ul role="list" aria-label="Arguments">
+<ul role="list" aria-label={label} class={stops ? "stops" : "cards"}>
   {
     argued.map(({ docketNumber, arguedOn, caseName, transcriptUrl, opinions }) => (
-      <li class:list={["card", { listed: opinions.length > 0, "linked lifts": opinions.length === 1 }]}>
+      <li class:list={{ "linked lifts": opinions.length === 1 }}>
+        {stops && <span class="metro-station" aria-hidden="true"></span>}
         <div class="when">
           <time datetime={arguedOn}>{formatDate(arguedOn)}</time>{" "}
           <span>No. {docketNumber}</span>
         </div>{" "}
-        <h3>{caseName}</h3>{" "}
+        <h4>{caseName}</h4>{" "}
         <div class="links">
           {opinions.map(({ term, rNumber, decidedOn }) => (
             <a class:list={["opinion", { cover: opinions.length === 1 }]} href={courtsPartPath(term, opinionId(term, rNumber))}>Opinion listed, {formatDate(decidedOn)} <Icon name="arrow" /></a>
@@ -36,51 +44,82 @@ const { arguments: argued } = Astro.props;
 <style>
   ul {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
-    gap: var(--space-3);
+    gap: 0.8rem;
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
+  .cards {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  }
+
   li {
+    position: relative;
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
-    border-left: 4px dashed var(--dot);
-    font: var(--text-sm) / 1.5 var(--sans);
   }
 
-  .listed {
-    border-left: 4px solid var(--accent);
+  .cards li {
+    padding: 0.8rem 1rem;
+    border: 3px solid var(--fg);
   }
 
-  .when,
+  .stops li {
+    padding-block: 0.3rem 0.7rem;
+  }
+
+  .stops .metro-station {
+    position: absolute;
+    top: 0.2rem;
+    left: calc(var(--line-x) - var(--beside));
+    translate: -50% 0;
+  }
+
+  .when {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1rem;
+    font: 650 0.95rem / 1.4 var(--head);
+  }
+
   .links {
     display: flex;
     flex-wrap: wrap;
     gap: 0 1.25rem;
-  }
-
-  .when,
-  .links > span {
-    color: var(--muted);
-  }
-
-  .links {
+    align-items: center;
     margin-top: auto;
+    font-size: 0.95rem;
   }
 
   .opinion {
     display: inline-flex;
     gap: 0.4rem;
     align-items: center;
+    font-weight: 700;
   }
 
-  h3 {
+  h4 {
     margin: 0;
-    font-size: 1.2rem;
-    line-height: 1.25;
+    font: 800 1.25rem / 1.2 var(--head);
     text-wrap: pretty;
+  }
+
+  /* A target for a finger. */
+  @media (pointer: coarse), (max-width: 47.99rem) {
+    .links > :global(a) {
+      display: inline-block;
+      padding-block: 0.7rem;
+    }
+  }
+
+  /* One line for each stop. */
+  @media (min-width: 62rem) {
+    .stops li {
+      display: grid;
+      grid-template-columns: 16rem minmax(0, 1fr) auto;
+      gap: 0 2rem;
+      align-items: baseline;
+    }
   }
 </style>

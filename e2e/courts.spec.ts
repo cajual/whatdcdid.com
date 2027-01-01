@@ -1,12 +1,16 @@
 import { expect, type Page, test } from "@playwright/test";
+import { e2eNow } from "./fixtures";
+import { databaseWithoutRecords } from "./guard";
+import { sidewaysScroll } from "./pages";
+import { withServer } from "./servers";
 
 // The seed has the recorded lists: 3 opinions and 21 arguments of the term of 2026, and 73
 // opinions, a decree, and 58 arguments of the term of 2025.
 
 const opinions = (page: Page) =>
-  page.getByRole("list", { name: /^Opinions of / }).getByRole("listitem");
+  page.getByRole("list", { name: /^Opinions of / }).locator("> li");
 const argued = (page: Page) =>
-  page.getByRole("list", { name: "Arguments" }).getByRole("listitem");
+  page.getByRole("list", { name: /^Arguments with / }).getByRole("listitem");
 
 for (const width of [1280, 390]) {
   test.describe(`at ${width} pixels`, () => {
@@ -22,7 +26,9 @@ for (const width of [1280, 390]) {
         "October Term 2026 is the Court's year that began on October 5, 2026.",
       );
       await expect(
-        page.getByRole("navigation").getByRole("link", { name: "Courts" }),
+        page
+          .getByRole("navigation", { name: "Main" })
+          .getByRole("link", { name: "Courts" }),
       ).toHaveAttribute("aria-current", "page");
       await expect(opinions(page)).toHaveCount(3);
       await expect(opinions(page).first()).toContainText(
@@ -51,24 +57,25 @@ test("the figures of both terms are the lengths of their lists, and their parts 
     ["/courts?term=2025", 73, 58],
   ] as const) {
     await page.goto(path);
-    for (const [href, rows, count] of [
-      ["#opinions", opinions(page), total],
-      ["#arguments", argued(page), heard],
-    ] as const) {
-      const card = page.locator(".card", {
-        has: page.locator(`a[href="${href}"]`),
-      });
-      await expect(card.locator("b")).toHaveText(String(count));
-      await expect(rows).toHaveCount(count);
-      const parts = await card.locator("strong").allTextContents();
-      expect(parts.reduce((sum, part) => sum + Number(part), 0)).toBe(count);
-    }
-    const without = argued(page).filter({
-      hasText: "No opinion listed under this docket number",
-    });
+    await expect(page.locator(".figure b")).toHaveText(String(total));
+    await expect(opinions(page)).toHaveCount(total);
+    await expect(argued(page)).toHaveCount(heard);
+    const [signed, unsigned] = await page
+      .locator(".figure strong")
+      .allTextContents();
+    expect(Number(signed) + Number(unsigned)).toBe(total);
+    const [all, decided, waiting] = await page
+      .locator("#arguments .stat b")
+      .allTextContents();
+    expect(Number(all)).toBe(heard);
+    expect(Number(decided) + Number(waiting)).toBe(heard);
     await expect(
-      page.locator('.card:has(a[href="#arguments"]) strong').last(),
-    ).toHaveText(String(await without.count()));
+      argued(page).filter({
+        hasText: "No opinion listed under this docket number",
+      }),
+    ).toHaveCount(Number(waiting));
+    await page.locator(".figure a").click();
+    await expect(page.locator("#opinions")).toBeInViewport();
   }
 });
 
@@ -116,7 +123,7 @@ test("the bar of a month leads to its opinions, and the bars add up", async ({
   await expect(page).toHaveURL("/courts?term=2025#opinions-2025-2026-06");
   const month = page.locator("#opinions-2025-2026-06");
   await expect(month).toBeInViewport();
-  await expect(month.getByRole("listitem")).toHaveCount(count);
+  await expect(month.locator("ul > li.opinion")).toHaveCount(count);
 });
 
 test("a month shows its numbers to the pointer and the keys", async ({
@@ -162,9 +169,7 @@ test("the results and the splits of a term each add up to the number they name",
   page,
 }) => {
   await page.goto("/courts?term=2025");
-  const results = page.locator("section", {
-    has: page.getByRole("heading", { name: "How the cases came out" }),
-  });
+  const results = page.getByRole("region", { name: "How the cases came out" });
   // Of the 73, 8 are on applications, and the seed has two without a result.
   await expect(results).toContainText(
     "These are the 63 opinions whose result this site has read, of 73 listed. 8 opinions on applications have no such result. The result of 2 more is not known to this site.",
@@ -176,20 +181,14 @@ test("the results and the splits of a term each add up to the number they name",
     "1",
     "4",
   ]);
-  const splits = page.locator("section", {
-    has: page.getByRole("heading", { name: "How the justices split" }),
-  });
+  const splits = page.getByRole("region", { name: "How the justices split" });
   await expect(splits).toContainText(
     "These are the 43 opinions with a count of the votes on this site, of 73 listed.",
   );
-  await expect(splits.getByRole("listitem")).toHaveText([
-    /^\s*9 to 0\s+21\s*$/,
-    /^\s*8 to 0\s+1\s*$/,
-    /^\s*8 to 1\s+6\s*$/,
-    /^\s*7 to 2\s+2\s*$/,
-    /^\s*6 to 3\s+10\s*$/,
-    /^\s*5 to 4\s+3\s*$/,
-  ]);
+  await expect(splits.getByRole("img")).toHaveAccessibleName(
+    "Opinions by how the justices split: 21 at 9 to 0, 1 at 8 to 0, 6 at 8 to 1, 2 at 7 to 2, 10 at 6 to 3, 3 at 5 to 4.",
+  );
+  await expect(splits.locator(".stat b")).toHaveText(["22", "13"]);
   // The cards say the same.
   await expect(opinions(page).locator(".votes")).toHaveCount(43);
   await expect(
@@ -234,3 +233,290 @@ for (const width of [1280, 390]) {
     expect(overflow).toBe(0);
   });
 }
+
+test("the callouts of a whole term count its opinions, and the current term has too few", async ({
+  page,
+}) => {
+  await page.goto("/courts?term=2025");
+  await expect(page.locator(".sticker")).toHaveText([
+    /9 to 0\s+was the most common split, in 21 of the 43 opinions/,
+    /28\s+of the 73 opinions in October Term 2025 came in June 2026\./,
+  ]);
+  await expect(page.getByLabel("Important to know")).toContainText(
+    "Reversed: 29 of the 63 results this site has read",
+  );
+  const norm = page.getByRole("region", { name: "In the majority" });
+  await expect(norm).toContainText("The record does not say why.");
+  await expect(
+    norm
+      .getByRole("list", { name: /^In the majority, furthest/ })
+      .getByRole("listitem"),
+  ).toHaveCount(9);
+  await page.goto("/courts");
+  await expect(page.locator(".sticker")).toHaveCount(0);
+  await expect(page.getByLabel("Important to know")).toHaveCount(0);
+  await expect(
+    page.getByRole("region", { name: "In the majority" }),
+  ).toHaveCount(0);
+});
+
+test("a stored explainer is on its opinion's card with its label, and on no other", async ({
+  page,
+}) => {
+  await page.goto("/courts");
+  const label =
+    "Plain-language summary written by an AI model from the Court's opinion. It can be wrong: the opinion is the record.";
+  await expect(page.getByText(label)).toHaveCount(1);
+  const card = page.locator("#opinion-2026-3");
+  await expect(card.getByText(label)).toBeVisible();
+  const rest = card.getByRole("heading", { name: "What happened" });
+  await expect(rest).toBeHidden();
+  await card.getByText("Read the whole summary").click();
+  await expect(rest).toBeVisible();
+  await page.goto("/courts?term=2025");
+  await expect(page.getByText(label)).toHaveCount(0);
+});
+
+test("a result is a word and a shape of its own on the line", async ({
+  page,
+}) => {
+  await page.goto("/courts?term=2025");
+  const drawings = new Set<string>();
+  for (const [rNumber, word] of [
+    [5, "Reversed"],
+    [8, "Affirmed"],
+    [4, "Vacated"],
+    [35, "Dismissed"],
+    [18, "Mixed result"],
+  ] as const) {
+    const card = page.locator(`#opinion-2025-${rNumber}`);
+    await expect(card.locator(".outcome").first()).toHaveText(word);
+    await expect(card.locator(".at svg")).toBeVisible();
+    drawings.add(await card.locator(".at svg").innerHTML());
+  }
+  expect(drawings.size).toBe(5);
+});
+
+test("the next stops are the other term, nominations, and money", async ({
+  page,
+}) => {
+  await page.goto("/courts?term=2025");
+  const next = page.getByRole("navigation", { name: "Keep going" });
+  await expect(next.getByRole("link")).toHaveText([
+    "October Term 2026",
+    "Nominations to the courts",
+    "Money",
+  ]);
+  await next.getByRole("link", { name: "October Term 2026" }).click();
+  await expect(page).toHaveURL("/courts");
+});
+
+for (const width of [320, 390, 820, 1280, 2560]) {
+  test(`at ${width} pixels the page fits, and its line touches no text or chart`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    for (const path of ["/courts", "/courts?term=2025"]) {
+      await page.goto(path);
+      expect(await sidewaysScroll(page), path).toBe(0);
+      const { lines, touched } = await page.evaluate(() => {
+        const isShown = (element: Element) =>
+          element.getClientRects().length > 0 &&
+          getComputedStyle(element).visibility !== "hidden";
+        const root = document.querySelector(".courts-page") ?? document.body;
+        const boxes: {
+          left: number;
+          right: number;
+          top: number;
+          bottom: number;
+        }[] = [];
+        // The straight parts are drawn in CSS, before the content of their block.
+        for (const element of root.querySelectorAll(
+          ".metro, .keep-going li, .onward",
+        )) {
+          for (const pseudo of ["::before", "::after"]) {
+            const style = getComputedStyle(element, pseudo);
+            if (style.content === "none" || style.position !== "absolute")
+              continue;
+            const parent = (
+              element.matches(".onward") ? element.closest("li") : element
+            )?.getBoundingClientRect();
+            if (!parent) continue;
+            const left = parent.left + Number.parseFloat(style.left);
+            const top = parent.top + Number.parseFloat(style.top);
+            boxes.push({
+              left,
+              top,
+              right: left + Number.parseFloat(style.width),
+              bottom: top + Number.parseFloat(style.height),
+            });
+          }
+        }
+        for (const level of root.querySelectorAll(".metro-lane > span")) {
+          boxes.push(level.getBoundingClientRect());
+        }
+        const straight = boxes.length;
+        for (const path of root.querySelectorAll<SVGGeometryElement>(
+          "path.metro-colour",
+        )) {
+          const matrix = path.getScreenCTM();
+          if (!isShown(path) || !matrix) continue;
+          const length = path.getTotalLength();
+          const count = Math.ceil((length * matrix.a) / 6);
+          for (let index = 0; index <= count; index++) {
+            const at = path.getPointAtLength((length * index) / count);
+            const { x, y } = new DOMPoint(at.x, at.y).matrixTransform(matrix);
+            boxes.push({ left: x, right: x, top: y, bottom: y });
+          }
+        }
+        const things: { box: DOMRect; what: string }[] = [];
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const parent = node.parentElement;
+          if (!node.textContent?.trim() || !parent || !isShown(parent))
+            continue;
+          if (
+            parent.closest(
+              "details:not([open]) > :not(summary), .for-screen-readers, .month > .text",
+            )
+          )
+            continue;
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          for (const box of range.getClientRects()) {
+            things.push({ box, what: node.textContent.trim().slice(0, 40) });
+          }
+        }
+        for (const chart of root.querySelectorAll(
+          ".splits, .band, a.month svg, .justices li svg, .justices ol svg, .opinion dd svg",
+        )) {
+          // The line goes into the ground at the edge, one pixel over it so that no gap shows.
+          const { x, y, width, height } = chart.getBoundingClientRect();
+          things.push({
+            box: new DOMRect(x, y + 1.5, width, height - 3),
+            what: "a chart",
+          });
+        }
+        return {
+          lines: [straight, boxes.length - straight],
+          touched: things
+            .filter(({ box }) =>
+              boxes.some(
+                (line) =>
+                  line.right > box.left &&
+                  line.left < box.right &&
+                  line.bottom > box.top &&
+                  line.top < box.bottom,
+              ),
+            )
+            .map(({ what }) => what),
+        };
+      });
+      expect(lines[0], path).toBeGreaterThan(8);
+      expect(lines[1], path).toBeGreaterThan(50);
+      expect(touched, path).toEqual([]);
+    }
+  });
+}
+
+test("the line, the charts, and the cards are complete without scripts", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto("/courts?term=2025");
+  const lanes = page.locator(".metro-lane");
+  await expect(lanes).toHaveCount(2);
+  for (const lane of await lanes.all()) await expect(lane).toBeVisible();
+  // Into the ground before each of the three charts and out after it, and out of the title.
+  await expect(page.locator(".port.into")).toHaveCount(3);
+  await expect(page.locator(".port.out")).toHaveCount(4);
+  await expect(page.locator(".splits svg:visible")).toHaveCount(1);
+  await expect(page.locator(".opinion .at svg:visible")).toHaveCount(73);
+  await context.close();
+});
+
+test("with less motion asked for, nothing on the page moves", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/courts?term=2025");
+  await page.getByRole("link", { name: /^June 2026: / }).hover();
+  expect(
+    await page.evaluate(
+      () =>
+        document
+          .getAnimations()
+          .filter(({ playState }) => playState === "running").length,
+    ),
+  ).toBe(0);
+});
+
+test("on a phone every link and control is at least 44 pixels high", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  for (const path of ["/courts", "/courts?term=2025"]) {
+    await page.goto(path);
+    const small = await page
+      .locator(".courts-page, .figure")
+      .locator("a, button, summary")
+      .evaluateAll((all) =>
+        all
+          .filter((element) => {
+            if (element.getClientRects().length === 0) return false;
+            // The cover of a card makes the whole card the target.
+            const target = element.matches(".cover")
+              ? element.closest(".linked")
+              : element;
+            return (target?.getBoundingClientRect().height ?? 0) < 43.5;
+          })
+          .map((element) => element.outerHTML.slice(0, 120)),
+      );
+    expect(small, path).toEqual([]);
+  }
+});
+
+test("the headings are in order", async ({ page }) => {
+  for (const path of ["/courts", "/courts?term=2025"]) {
+    await page.goto(path);
+    const levels = await page
+      .getByRole("main")
+      .locator("h1, h2, h3, h4, h5, h6")
+      .evaluateAll((all) => all.map(({ tagName }) => Number(tagName[1])));
+    expect(levels[0]).toBe(1);
+    expect(levels.filter((level) => level === 1)).toHaveLength(1);
+    for (const [index, level] of levels.entries()) {
+      expect(level - (levels[index - 1] ?? 1)).toBeLessThanOrEqual(1);
+    }
+  }
+});
+
+test("without a record the page says so, and has no number", async ({
+  page,
+}) => {
+  await withServer(
+    page,
+    7,
+    {
+      DATABASE_URL: databaseWithoutRecords(process.env.E2E_DATABASE_URL ?? ""),
+      E2E_NOW: e2eNow,
+    },
+    async (address) => {
+      for (const width of [320, 1280]) {
+        await page.setViewportSize({ width, height: 900 });
+        const response = await page.goto(`${address}/courts`);
+        expect(response?.status()).toBe(200);
+        await expect(page.locator(".courts-page")).toContainText(
+          "This site has not loaded the Court's lists for October Term 2026 yet.",
+        );
+        await expect(
+          page.locator(
+            ".figure, .stat, .sticker, .splits, .band, .port.into, #opinions",
+          ),
+        ).toHaveCount(0);
+        expect(await sidewaysScroll(page)).toBe(0);
+      }
+    },
+  );
+});

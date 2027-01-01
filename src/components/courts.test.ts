@@ -1,8 +1,10 @@
 import { experimental_AstroContainer as AstroContainer } from "astro/container";
 import { expect, test } from "vitest";
+import { explanation } from "../../test/explainers";
 import BenchKey from "./BenchKey.astro";
 import CourtsListing from "./CourtsListing.astro";
-import JusticeBench from "./JusticeBench.astro";
+import CourtsHead from "./courts/CourtsHead.astro";
+import JusticeRow from "./courts/JusticeRow.astro";
 
 const container = await AstroContainer.create();
 
@@ -28,6 +30,7 @@ const opinion = {
   revisedOn: ["2026-12-10"],
   judgment: null,
   positions: [],
+  explainer: null,
   arguments: [
     {
       arguedOn: "2026-10-14",
@@ -66,21 +69,24 @@ const argument = {
 };
 const waiting = { ...argument, docketNumber: "25-1", opinions: [] };
 
+/** The title of the page and everything under it. */
 async function render(changes: Record<string, unknown> = {}) {
-  const html = await container.renderToString(CourtsListing, {
-    props: {
-      term: 2026,
-      current: 2026,
-      opinions: [opinion, unsigned, { ...unsigned, rNumber: 1 }],
-      arguments: [argument, waiting, { ...waiting, docketNumber: "25-2" }],
-      counts,
-      unreadOpinions: 0,
-      missing: [],
-      readAt: new Date("2026-12-15T11:30:00Z"),
-      now: new Date("2026-12-15T12:00:00Z"),
-      ...changes,
-    },
-  });
+  const props = {
+    term: 2026,
+    unheld: null,
+    current: 2026,
+    opinions: [opinion, unsigned, { ...unsigned, rNumber: 1 }],
+    arguments: [argument, waiting, { ...waiting, docketNumber: "25-2" }],
+    counts,
+    unreadOpinions: 0,
+    missing: [],
+    readAt: new Date("2026-12-15T11:30:00Z"),
+    now: new Date("2026-12-15T12:00:00Z"),
+    ...changes,
+  };
+  const html =
+    (await container.renderToString(CourtsHead, { props })) +
+    (await container.renderToString(CourtsListing, { props }));
   const text = html
     .replace(/<style[\s\S]*?<\/style>|<[^>]+>/g, " ")
     .replace(/&#39;/g, "'")
@@ -92,7 +98,7 @@ async function render(changes: Record<string, unknown> = {}) {
 test("an opinion has its parts in order, and no word about a result it does not have", async () => {
   const { html, text } = await render();
   expect(text).toContain(
-    "Salazar v. Paramount Global December 9, 2026 This site has no reading of the Court's docket entry for this opinion yet, so it shows no result and no votes. Summary on the Court's website A “consumer” &amp; more. Opinion by Justice Gorsuch Barrett: position not shown Gorsuch: wrote the opinion Sotomayor: position not shown Thomas: position not shown Roberts: position not shown Alito: position not shown Kagan: position not shown Kavanaugh: position not shown Jackson: position not shown Opinion (PDF) (opens in a new tab) Argument of October 14, 2026 (PDF) (opens in a new tab) No. 25-459 Revised December 10, 2026",
+    "December 9, 2026 No. 25-459 Salazar v. Paramount Global This site has no reading of the Court's docket entry for this opinion yet, so it shows no result and no votes. Opinion by Justice Gorsuch Summary on the Court's website A “consumer” &amp; more. Opinion (PDF) (opens in a new tab) Argument of October 14, 2026 (PDF) (opens in a new tab) Revised December 10, 2026",
   );
   expect(text).not.toMatch(/affirmed|reversed|winner|ruled for|unknown/i);
   expect(html).toMatch(
@@ -106,7 +112,7 @@ test("an opinion has its parts in order, and no word about a result it does not 
 test("a ruling on an application is labelled, and no summary is made up", async () => {
   const { html, text } = await render({ opinions: [unsigned] });
   expect(text).toContain(
-    "Ruling on an application Mullin v. Friends December 9, 2026 This site has no reading of the Court's docket entry for this opinion yet, so it shows no result and no votes. Unsigned opinion (per curiam)",
+    "Ruling on an application December 9, 2026 No. 26A560 Mullin v. Friends This site has no reading of the Court's docket entry for this opinion yet, so it shows no result and no votes. Unsigned opinion (per curiam)",
   );
   expect(html).not.toContain("<blockquote");
   expect((await render({ opinions: [opinion] })).text).not.toContain(
@@ -117,7 +123,7 @@ test("a ruling on an application is labelled, and no summary is made up", async 
 test("the figures are those of the lists they link to, and their parts add up", async () => {
   const { html, text } = await render();
   expect(text).toContain(
-    "3 Opinions listed by the Court 1 signed by a justice 2 unsigned (per curiam)",
+    "3 Opinions listed by the Court 1 signed by a justice, 2 unsigned (per curiam)",
   );
   expect(html).toContain('href="/courts?term=2026#opinions-2026-2026-12"');
   expect(text).toContain("December 2026: 3 opinions, 1 signed and 2 unsigned");
@@ -132,7 +138,8 @@ test("the figures are those of the lists they link to, and their parts add up", 
     "1 with an opinion listed under the docket number 2 with no opinion listed under the docket number",
   );
   expect(html).toContain('href="#opinions"');
-  expect(html).toContain('href="#arguments"');
+  expect(html).toContain('id="opinions"');
+  expect(html).toContain('id="arguments"');
 });
 
 test("one opinion and one argument are in the singular", async () => {
@@ -222,14 +229,14 @@ test("arguments that could not be read are not a list without arguments", async 
   });
   expect(none.text).toContain("0 Arguments with a transcript posted");
   expect(none.text).toContain(
-    "Argued cases The Court's list had no argument for October Term 2026 when this site last read it.",
+    "The Court's list had no argument for October Term 2026 when this site last read it.",
   );
   const unread = await render({
     arguments: [],
     counts: { ...counts, argumentsListed: 1, argumentsRejected: 1 },
   });
   expect(unread.text).toContain(
-    "Argued cases This site could not read any argument in the Court's list for October Term 2026.",
+    "This site could not read any argument in the Court's list for October Term 2026.",
   );
   expect(unread.text).not.toMatch(/0 Arguments|list had no argument/);
 });
@@ -240,7 +247,7 @@ test("what the last run left out stands beside the figure it concerns", async ()
     unreadOpinions: 1,
   });
   expect(text).toMatch(
-    /3 Opinions listed by the Court .*The Court's list also has 1 decree, which is not counted here\. 3 Arguments/,
+    /3 Opinions listed by the Court 1 signed by a justice, 2 unsigned \(per curiam\) The Court's list also has 1 decree, which is not counted here\./,
   );
   expect(text).toMatch(
     /with no opinion listed under the docket number 2 arguments in the Court's list could not be read/,
@@ -320,36 +327,12 @@ test("a term that was read after its end is complete", async () => {
   );
 });
 
-test("the drawing says that it shows no votes, and an unsigned opinion has none", async () => {
-  const note =
-    "The drawing marks who wrote the opinion. It does not show how the justices voted. Wrote the opinion Position not shown";
-  const signed = await render({ opinions: [opinion] });
-  expect(signed.text).toContain(note);
-  expect(signed.html).toContain('aria-label="The nine seats');
-  const none = await render({ opinions: [unsigned] });
-  expect(none.text).not.toContain("The drawing");
-  expect(none.html).not.toContain("The nine seats");
+test("without a position the page has no seats and no key", async () => {
+  const { html, text } = await render({ opinions: [opinion] });
+  expect(text).not.toContain("where each justice stood");
+  expect(html).not.toContain('aria-label="Key to the seats"');
+  expect(text).not.toMatch(/In the majority|Dissented/);
 });
-
-const sides = {
-  AB: "majority",
-  NG: "concurred-in-judgment",
-  SS: "in-part",
-  T: "dissented",
-  R: "did-not-take-part",
-};
-
-/** Each seat's words, and what is drawn for it. */
-async function seatsOf(props: Record<string, unknown>) {
-  const html = await container.renderToString(JusticeBench, {
-    props: { term: 2026, ...props },
-  });
-  return [
-    ...html.matchAll(
-      /<g transform[^>]*>\s*<title[^>]*>([^<]*)<\/title>([\s\S]*?<\/g>)/g,
-    ),
-  ].map(([, title, drawing]) => ({ title, drawing }));
-}
 
 const positions = [
   { justiceCode: "NG", position: "majority" },
@@ -363,20 +346,21 @@ const judged = { ...opinion, judgment, positions };
 /** The words of the only card on the page. */
 async function cardOf(opinion: object) {
   const { html, text } = await render({ opinions: [opinion], arguments: [] });
-  const [, card = ""] = text.split(/December 2026 1 opinion /);
-  return { html, card: card.split(" Argued cases ")[0] ?? "", text };
+  const [, card = ""] = text.split(/ December 2026 1 opinion /);
+  return {
+    html,
+    card: card.split(/ Argued cases | Who signed the opinions /)[0] ?? "",
+    text,
+  };
 }
 
 test("a card has the result, who won, the votes, and where each justice stood", async () => {
   const { html, card } = await cardOf(judged);
   expect(card).toContain(
-    "December 9, 2026 Result Reversed, and sent back to the court below Who won at the Supreme Court Salazar The Court ruled for the petitioner, the side that asked it to review the case. Summary on the Court's website",
-  );
-  expect(card).toContain(
-    "7 to 1 7 justices voted for the judgment and 1 against it. Barrett",
+    "Reversed December 9, 2026 No. 25-459 Salazar v. Paramount Global Who won at the Supreme Court Salazar The Court ruled for the petitioner, the side that asked it to review the case. Reversed, and sent back to the court below. The Court overturned the judgment of the court below. 7 to 1 7 justices voted for the judgment and 1 against it. Opinion by Justice Gorsuch In the majority",
   );
   expect(card).toMatch(
-    /In the majority Roberts, Gorsuch \(wrote the opinion\) Concurred in the judgment Thomas Dissented Jackson Did not take part Alito/,
+    /In the majority Roberts Gorsuch wrote the opinion Concurred in the judgment Thomas Dissented Jackson Did not take part Alito Summary on/,
   );
   expect(html).toContain(`href="${judgment.docketUrl}"`);
   expect(card).not.toMatch(/could not|another case/);
@@ -404,7 +388,7 @@ test("a card says what it does not know", async () => {
   expect(unplaced.card).toContain(
     "This site could not read from the docket where every justice stood.",
   );
-  expect(unplaced.card).toContain("Gorsuch: wrote the opinion");
+  expect(unplaced.card).toContain("Opinion by Justice Gorsuch");
   const application = await cardOf({
     ...unsigned,
     decidedOn: "2026-12-09",
@@ -433,18 +417,17 @@ test("a card says what it does not know", async () => {
   expect(vacated.card).toContain("This is from the docket of No. 25-459.");
 });
 
-test("the sentence above the cards and the key follow what the drawings show", async () => {
+test("the sentence above the cards and the key follow what the cards show", async () => {
   const { text } = await cardOf(judged);
   expect(text).toContain(
-    "The drawing shows where each justice stood if this site could read that from the Court's docket",
+    "Each opinion shows where each justice stood if this site could read that from the Court's docket",
   );
-  expect(text).not.toContain("It does not show how the justices voted");
   expect(text).toContain("Dissented : Disagreed with the outcome.");
   expect(text).not.toContain("Agreed in part : Agreed");
 });
 
 test("the term's results and votes each say of how many they are", async () => {
-  const { text } = await render({
+  const { html, text } = await render({
     opinions: [
       judged,
       {
@@ -474,14 +457,17 @@ test("the term's results and votes each say of how many they are", async () => {
     "These are the 2 opinions whose result this site has read, of 4 listed.",
   );
   expect(text).toMatch(
-    /Affirmed 0 The Court left .* Reversed 1 The Court .* Vacated 1 /,
+    /Affirmed 0 The Court left .* Reversed 1 The Court .* Vacated 1 The Court/,
   );
   expect(text).toContain("1 opinion on an application has no such result.");
   expect(text).toContain("The result of 1 more is not known to this site.");
   expect(text).toContain(
     "This is the 1 opinion with a count of the votes on this site, of 4 listed.",
   );
-  expect(text).toContain("7 to 1 1 The other opinions can differ");
+  expect(text).toContain("The other opinions can differ");
+  expect(html).toContain(
+    'aria-label="Opinions by how the justices split: 1 at 7 to 1."',
+  );
   expect(text).toContain(
     "which has to act on it in line with the Supreme Court's decision. That can mean ending the case. Opinions here that sent a case back: 2.",
   );
@@ -493,66 +479,98 @@ test("the term's results and votes each say of how many they are", async () => {
   expect((await render()).text).not.toMatch(/whose result|count of the votes/);
 });
 
-test("the seats mark the author, and no position that is not known", async () => {
-  const author = await seatsOf({ authorCode: "NG" });
-  expect(author.map(({ title }) => title)).toEqual(
-    [
-      "Barrett",
-      "Gorsuch",
-      "Sotomayor",
-      "Thomas",
-      "Roberts",
-      "Alito",
-      "Kagan",
-      "Kavanaugh",
-      "Jackson",
-    ].map((name) =>
-      name === "Gorsuch"
-        ? "Gorsuch: wrote the opinion"
-        : `${name}: position not shown`,
-    ),
-  );
-});
-
-test("each position, and none, draws a seat of its own, whatever the colours", async () => {
-  const seats = await seatsOf({ authorCode: "PC", sides });
-  expect(seats.slice(0, 6).map(({ title }) => title)).toEqual([
-    "Barrett: in the majority",
-    "Gorsuch: concurred in the judgment",
-    "Sotomayor: agreed in part",
-    "Thomas: dissented",
-    "Roberts: did not take part",
-    "Alito: position not shown",
-  ]);
+test("each position draws a seat of its own, whatever the colours, and the author has a pointer", async () => {
+  const html = await container.renderToString(JusticeRow, {
+    props: {
+      authorCode: "R",
+      positions: [
+        { justiceCode: "KJ", position: "did-not-take-part" },
+        { justiceCode: "T", position: "dissented" },
+        { justiceCode: "SS", position: "in-part" },
+        { justiceCode: "NG", position: "concurred-in-judgment" },
+        { justiceCode: "AB", position: "majority" },
+        { justiceCode: "R", position: "majority" },
+      ],
+    },
+  });
   // The shapes are in the markup and not in the stylesheet.
-  const drawings = seats.slice(0, 6).map(({ drawing }) => drawing);
-  expect(new Set(drawings).size).toBe(6);
-  expect(new Set(seats.slice(5).map(({ drawing }) => drawing)).size).toBe(1);
+  const seats = [
+    ...html.matchAll(
+      /<dd[^>]*>\s*<svg[^>]*>([\s\S]*?)<\/svg>\s*<span[^>]*>(\w+)/g,
+    ),
+  ].map(([, drawing, name]) => ({ drawing, name }));
+  expect(seats.map(({ name }) => name)).toEqual([
+    "Roberts",
+    "Barrett",
+    "Gorsuch",
+    "Sotomayor",
+    "Thomas",
+    "Jackson",
+  ]);
+  expect(new Set(seats.map(({ drawing }) => drawing)).size).toBe(6);
+  expect(html.match(/wrote the opinion/g)).toHaveLength(1);
 });
 
-test("the key has only the marks in use", async () => {
-  const keyOf = async (drawings: object[]) =>
-    [
-      ...(
-        await container.renderToString(BenchKey, { props: { drawings } })
-      ).matchAll(/<b[^>]*>([^<]+)<\/b>/g),
-    ].map(([, words]) => words);
-  expect(await keyOf([{ term: 2026, authorCode: "NG" }])).toEqual([
-    "Wrote the opinion",
-    "Position not shown",
-  ]);
+test("the key has the positions it is given", async () => {
+  const html = await container.renderToString(BenchKey, {
+    props: { positions: ["majority", "dissented"] },
+  });
   expect(
-    await keyOf([
-      { term: 2026, authorCode: "PC", sides: { T: "dissented" } },
-      { term: 2026, authorCode: "AB", sides },
-    ]),
-  ).toEqual([
-    "Wrote the opinion",
-    "In the majority",
-    "Concurred in the judgment",
-    "Agreed in part",
-    "Dissented",
-    "Did not take part",
-    "Position not shown",
-  ]);
+    [...html.matchAll(/<b[^>]*>([^<]+)<\/b>/g)].map(([, words]) => words),
+  ).toEqual(["In the majority", "Dissented"]);
+});
+
+test("an explainer stands on the card of its opinion with its label, and nothing on a card without one", async () => {
+  const label =
+    "Plain-language summary written by an AI model from the Court's opinion. It can be wrong: the opinion is the record.";
+  const explainer = {
+    body: explanation,
+    model: "claude-opus-5-6",
+    generatedAt: new Date("2026-12-31T12:00:00Z"),
+  };
+  const { html, text } = await render({
+    opinions: [{ ...opinion, explainer }, unsigned],
+  });
+  expect(text.split(label)).toHaveLength(2);
+  expect(text.indexOf(label)).toBeLessThan(
+    text.indexOf(explanation.inOneSentence),
+  );
+  // On the first card, and before the second.
+  expect(text.indexOf(label)).toBeLessThan(text.indexOf("Mullin v. Friends"));
+  expect(html).not.toMatch(/<h[1-3][^>]*>What this means/);
+  expect((await render()).text).not.toMatch(/AI model|What this means/);
+});
+
+/** A term with enough opinions for a share. */
+const term = Array.from({ length: 12 }, (_, index) => ({
+  ...judged,
+  rNumber: index + 1,
+  decidedOn: "2026-12-09",
+  positions: [
+    { justiceCode: "R", position: "majority" },
+    { justiceCode: "NG", position: "majority" },
+    { justiceCode: "KJ", position: index < 6 ? "dissented" : "majority" },
+  ],
+}));
+
+test("the callouts count the term, and a short one has none of them", async () => {
+  const { text } = await render({ opinions: term });
+  expect(text).toContain("Reversed: 12 of the 12 results this site has read");
+  expect(text).toContain(
+    "Did you know 7 to 1 was the most common split, in 12 of the 12 opinions with a count of the votes.",
+  );
+  expect(text).toContain(
+    "Did you know 12 of the 12 opinions in October Term 2026 came in December 2026.",
+  );
+  expect(text).toContain(
+    "Justice Jackson was the furthest from the median: in the majority in 6 of 12 opinions.",
+  );
+  expect(text).toContain("The record does not say why.");
+  expect(text).toContain(
+    "These are the 12 opinions for which this site has read where every justice stood, of 12 listed.",
+  );
+  const short = await render({ opinions: term.slice(0, 9) });
+  expect(short.text).not.toMatch(
+    /Did you know|Far from the norm|Important to know/,
+  );
 });

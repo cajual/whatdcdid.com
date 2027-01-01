@@ -60,14 +60,15 @@ const columns = months.map((month) => {
 </ol>
 
 <style>
+  /* As wide as the page, and with room above the bars for a number and for the words of a month. */
   ol {
     position: relative;
     display: grid;
     grid-auto-columns: minmax(0, 1fr);
     grid-auto-flow: column;
-    gap: clamp(0.2rem, 0.6vw, 0.8rem);
+    gap: 2px;
     margin: 0;
-    padding: 1.6rem 0 0;
+    padding: clamp(4rem, 7vw, 9rem) 0 0;
     list-style: none;
   }
 
@@ -90,8 +91,8 @@ const columns = months.map((month) => {
 
   :is(:hover, :focus-visible) > .text {
     position: absolute;
-    top: 0;
-    right: 0;
+    top: 0.5rem;
+    right: var(--pad);
     z-index: 1;
     padding: 0.4rem 0.7rem;
     border: 1px solid var(--rule);
@@ -106,24 +107,24 @@ const columns = months.map((month) => {
 
   .late > .text {
     right: auto;
-    left: 0;
+    left: var(--pad);
   }
 
   svg {
     display: block;
     width: 100%;
-    height: clamp(8rem, 14vw, 13rem);
-    border-bottom: 2px solid var(--ink);
+    height: clamp(11rem, 23vw, 36rem);
+    border-bottom: 4px solid var(--ink);
     overflow: visible;
   }
 
   .empty svg {
-    border-bottom: 2px dashed var(--rule);
+    border-bottom: 4px dashed var(--ink);
   }
 
   rect {
     stroke: var(--accent);
-    stroke-width: 1.5;
+    stroke-width: 3;
   }
 
   .signed {
@@ -137,15 +138,17 @@ const columns = months.map((month) => {
 
   text {
     fill: var(--ink);
-    font: 700 1rem var(--head);
+    font: 900 clamp(1.2rem, 3.4vw, 5rem) var(--sans);
+    letter-spacing: -0.05em;
     text-anchor: middle;
   }
 
   .name {
     display: block;
-    padding-top: 0.3rem;
-    color: var(--muted);
-    font: 600 0.8rem / 1.3 var(--head);
+    min-height: 2.75rem;
+    padding-top: 0.5rem;
+    font: 700 clamp(0.8rem, 1.5vw, 2rem) / 1.2 var(--head);
+    font-stretch: 72%;
   }
 
   a .name {

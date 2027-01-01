@@ -10,6 +10,7 @@ import {
 } from "../db/schema";
 import { latestFinish } from "../ingest/freshness";
 import { knownCount, type Position } from "../lib/courts";
+import { opinionKey } from "../lib/explainers";
 import { shareDocket } from "../supreme-court/dockets";
 import type { Result, Side } from "../supreme-court/judgment";
 import { JUDGMENT_RULES_VERSION } from "../supreme-court/judgment";
@@ -19,6 +20,7 @@ import {
   type TermCounts,
   termCounts,
 } from "../supreme-court/summary";
+import { type Explainer, explainersFor } from "./explainers";
 import { inSnapshot } from "./snapshot";
 
 // The rules are in docs/wiki/courts-page.md.
@@ -47,6 +49,8 @@ export interface OpinionRow {
   } | null;
   /** Of every justice on the Court that day, or none. */
   positions: { justiceCode: string; position: Position }[];
+  /** What a model wrote about it, or null. */
+  explainer: Explainer | null;
 }
 
 export interface ArgumentRow {
@@ -273,6 +277,12 @@ export function courtsPage(db: Db, term: number): Promise<CourtsPage> {
       .where(lte(courtArguments.term, term))
       .orderBy(asc(courtArguments.arguedOn));
 
+    const explained = await explainersFor(
+      snapshot,
+      "court-opinion",
+      opinions.map(({ rNumber }) => opinionKey({ term, rNumber })),
+    );
+
     const counts = termCounts(run?.summary ?? null, term);
     const next = termCounts(run?.summary ?? null, term + 1);
     return {
@@ -290,6 +300,8 @@ export function courtsPage(db: Db, term: number): Promise<CourtsPage> {
               arguedOn <= opinion.decidedOn,
           )
           .map(({ docketNumber: _, ...argument }) => argument),
+        explainer:
+          explained.get(opinionKey({ term, rNumber: opinion.rNumber })) ?? null,
       })),
       arguments: argued
         .toSorted(

@@ -1,0 +1,123 @@
+---
+import type { majorityNorm } from "../../lib/courts-overview";
+import { formatCount } from "../../lib/format";
+import { shareText } from "../../lib/party-votes";
+
+// How often each justice was in the majority, against the median of them all. The bar starts at
+// zero and the line through all the bars is the median.
+
+type Props = { norm: NonNullable<ReturnType<typeof majorityNorm>> };
+
+const { median, shares } = Astro.props.norm;
+const medianAt = `${100 * median}%`;
+---
+
+<p class="median"><i aria-hidden="true"></i>Median of the justices <b>{shareText({ part: median, whole: 1 })}</b></p>
+<ul role="list" aria-label="In the majority, furthest from the median first">
+  {
+    shares.map(({ name, part, whole }) => (
+      <li>
+        <strong>{name}</strong>{" "}
+        <svg aria-hidden="true">
+          <rect class="track" width="100%" height="100%" />
+          <rect width={`${(100 * part) / whole}%`} height="100%" />
+          <line class="halo" x1={medianAt} x2={medianAt} y1="-20%" y2="120%" />
+          <line x1={medianAt} x2={medianAt} y1="-20%" y2="120%" />
+        </svg>
+        <span><b>{shareText({ part, whole })}</b> {formatCount(part)} of {formatCount(whole)}</span>
+      </li>
+    ))
+  }
+</ul>
+
+<style>
+  .median {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.6rem;
+    align-items: center;
+    margin: 1.4rem 0 1rem;
+    font-weight: 700;
+  }
+
+  .median b {
+    font: 900 1.9rem / 1 var(--sans);
+    letter-spacing: -0.04em;
+  }
+
+  /* The line that the median has in the chart. */
+  i {
+    width: 0.9rem;
+    height: 1.7rem;
+    border: 0.25rem solid var(--mark-edge);
+    background: var(--mark);
+  }
+
+  ul {
+    display: grid;
+    gap: 0.9rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.3rem 1.2rem;
+    align-items: center;
+  }
+
+  strong {
+    font: 900 1.3rem / 1.1 var(--head);
+  }
+
+  li b {
+    margin-right: 0.3rem;
+    font: 900 1.4rem / 1 var(--sans);
+    letter-spacing: -0.04em;
+  }
+
+  svg {
+    order: 1;
+    grid-column: 1 / -1;
+    display: block;
+    width: 100%;
+    height: 1.3rem;
+    overflow: visible;
+    fill: var(--fg);
+    forced-color-adjust: none;
+  }
+
+  .track {
+    fill: none;
+    stroke: var(--fg);
+    stroke-width: 2;
+  }
+
+  line {
+    stroke: var(--mark);
+    stroke-width: 6;
+  }
+
+  .halo {
+    stroke: var(--mark-edge);
+    stroke-width: 12;
+  }
+
+  @media (min-width: 48rem) {
+    li {
+      grid-template-columns: 8rem minmax(0, 1fr) 10.5rem;
+    }
+
+    strong {
+      font-size: 1.5rem;
+    }
+
+    svg {
+      order: 0;
+      grid-column: auto;
+      height: 1.9rem;
+    }
+  }
+</style>

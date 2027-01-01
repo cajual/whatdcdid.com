@@ -857,7 +857,7 @@ test("the page on the Supreme Court shows one state, in six reads", async () => 
     next += 1;
   });
   expect(await courtsPage(db, 2026)).toEqual(expected);
-  expect(changes()).toBe(6);
+  expect(changes()).toBe(7);
   await db.execute("truncate table court_opinions, court_arguments cascade");
 });
 

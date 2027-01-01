@@ -31,7 +31,7 @@ const most = Math.max(1, ...justices.map(({ count }) => count));
 <style>
   ol {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--space-3) var(--space-2);
     margin: 0;
     padding: 0;
@@ -41,8 +41,8 @@ const most = Math.max(1, ...justices.map(({ count }) => count));
 
   .bar {
     display: block;
-    width: 1.6rem;
-    height: 3.5rem;
+    width: 60%;
+    height: 5rem;
     margin-inline: auto;
     border-bottom: 2px solid var(--ink);
     fill: var(--accent);
@@ -74,6 +74,18 @@ const most = Math.max(1, ...justices.map(({ count }) => count));
 
   .none b {
     color: var(--muted);
+  }
+
+  @media (min-width: 48rem) {
+    ol {
+      grid-template-columns: none;
+      grid-auto-columns: minmax(0, 1fr);
+      grid-auto-flow: column;
+    }
+
+    .bar {
+      height: 8rem;
+    }
   }
 
   /* Forced colours do not reach the fill and the stroke of a drawing. */

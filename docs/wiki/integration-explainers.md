@@ -2,13 +2,13 @@
 
 The source `explainers` has a model explain each opinion of the Supreme Court in plain language, through the Claude API, and stores the result in the table [`explainers`](data-model.md#explainers). Ryan decided this on 2026-12-31: a reader should learn what an opinion means for them, and which rule it sets, without waiting for someone to write it by hand.
 
-**No real request has been sent yet**, because no key was available when this was built on 2026-12-31. The tests use the real SDK with made-up answers. Before the texts are shown, run the source with a key for a few opinions and read each text against its opinion. Look first at the question under [Most of the files are encrypted](#most-of-the-files-are-encrypted).
+**No real request has been sent yet**, because no key was available when this was built on 2026-12-31. The tests use the real SDK with made-up answers. [The courts page](courts-page.md#the-card-of-an-opinion) shows every text that is stored, since 2027-01-01, so a text is public as soon as a run has stored it. Run the source with a key for a few opinions on a local database first, and read each text against its opinion. Look first at the question under [Most of the files are encrypted](#most-of-the-files-are-encrypted).
 
 ## An exception, and its limits
 
 All other text that the site writes about a record comes from [fixed templates](page-words.md), which can say only what a field of the record says. An opinion has no such fields for what it means, so this text is the one exception. These limits go with it:
 
-- `src/components/Explainer.astro` always shows the label that an AI model wrote the text and that it can be wrong, with the model, the time, and a link to the opinion. Show the text only through this component.
+- `src/components/Explainer.astro` always shows the label that an AI model wrote the text and that it can be wrong, with the model, the time, and a link to the opinion. The label and the first sentence are always open, and the rest opens with "Read the whole summary". Show the text only through this component.
 - The instructions in `src/explainers/prompt.ts` allow only what the supplied documents say. They forbid judgement, politics, predictions, and saying who won. The docket's own line says what happened to the judgment.
 - Nobody reads a text before it is published.
 

@@ -1,0 +1,77 @@
+---
+import { lineup } from "../../lib/court-results";
+import { positionWords } from "../../lib/courts";
+import type { OpinionRow } from "../../queries/courts";
+import { justices } from "../../supreme-court/justices";
+import JusticeSeat from "../JusticeSeat.astro";
+
+// Where each justice stood on one opinion: a seat for each with the name under it, in groups by
+// position. Put a `BenchKey` for the same positions on the page.
+
+type Props = Pick<OpinionRow, "positions" | "authorCode">;
+
+const { positions, authorCode } = Astro.props;
+---
+
+<dl>
+  {
+    lineup(positions).map(({ position, codes }) => (
+      <div>
+        <dt>{positionWords[position]}</dt>{" "}
+        {codes.map((code) => (
+          <dd>
+            <svg viewBox="0 -9 24 33" aria-hidden="true"><JusticeSeat mark={position} isAuthor={code === authorCode} /></svg>
+            <span>{justices.get(code)?.name ?? code}{code === authorCode && <small> wrote the opinion</small>}</span>
+          </dd>
+        ))}{" "}
+      </div>
+    ))
+  }
+</dl>
+
+<style>
+  dl {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.9rem 0.8rem;
+    margin: 0.9rem 0 0;
+  }
+
+  div {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: start;
+    /* Room for the longest word of a heading over a single seat. */
+    min-width: 4.9rem;
+  }
+
+  dt {
+    /* A line of its own that does not make the group wider than its seats. */
+    width: 0;
+    min-width: 100%;
+    margin-bottom: 0.3rem;
+    padding-top: 0.3rem;
+    border-top: 3px solid var(--ink);
+    font: 800 0.95rem / 1.2 var(--head);
+  }
+
+  dd {
+    width: 3.5rem;
+    margin: 0;
+    font: 650 0.85rem / 1.15 var(--head);
+    font-stretch: 70%;
+    text-align: center;
+  }
+
+  svg {
+    display: block;
+    width: 1.9rem;
+    margin: 0 auto 0.25rem;
+    overflow: visible;
+  }
+
+  small {
+    display: block;
+    font-size: 0.75rem;
+  }
+</style>

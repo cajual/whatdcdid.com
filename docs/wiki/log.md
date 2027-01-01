@@ -617,3 +617,7 @@ The home page explains a few words and votes in fixed sentences that Ryan approv
 ## [2027-01-01] update | The list of votes in the poster design
 
 `/votes` is rebuilt as a stretch of the line of Congress. The votes pages say how the band, the phone's control for the kinds, and the stops work, and when the callouts, the stickers, and the months of party-line votes are shown. Queries has the new number of reads, 6, and the time. Conventions counts the servers that the browser tests start.
+
+## [2027-01-01] update | The courts page in the poster design
+
+`/courts` is rebuilt as a stretch of the line of the courts, with an opinion at each stop. The courts page says in which order its parts come, when each callout is shown, and how the justices stand in groups by position, which replaced the drawing of the bench. It now shows the explainers that are stored, so Explainers says that a text is public once it is stored. Queries has the new number of reads, 7, and Conventions the sixth server of the browser tests.

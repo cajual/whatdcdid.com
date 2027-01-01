@@ -1,19 +1,30 @@
 ---
 import {
+  resultCounts,
+  splitCounts,
+  splitsLeaveOut,
+  splitsSentence,
+} from "../lib/court-results";
+import {
   argumentGapSentences,
   courtsPath,
-  hasDrawing,
   isSigned,
   knownCount,
   lastReadSentence,
   monthId,
-  monthOf,
   noneSentence,
   notLoadedSentence,
-  opinionGapSentences,
-  sidesOf,
+  positionsIn,
   termMonths,
 } from "../lib/courts";
+import {
+  agreementCounts,
+  busiestMonthFact,
+  commonSplitFact,
+  ENOUGH,
+  majorityNorm,
+  opinionStretches,
+} from "../lib/courts-overview";
 import { formatCount } from "../lib/format";
 import { formatMonth } from "../lib/president";
 import type { CourtsPage } from "../queries/courts";
@@ -23,13 +34,17 @@ import CourtArgumentRows from "./CourtArgumentRows.astro";
 import CourtMonths from "./CourtMonths.astro";
 import CourtOpinionCard from "./CourtOpinionCard.astro";
 import CourtResults from "./CourtResults.astro";
+import MajorityNorm from "./courts/MajorityNorm.astro";
 import ExternalLink from "./ExternalLink.astro";
-import FilterLinks from "./FilterLinks.astro";
-import Icon from "./Icon.astro";
+import SplitDots from "./home/SplitDots.astro";
+import MetroLane from "./MetroLane.astro";
 import SignedByJustice from "./SignedByJustice.astro";
+import Sticker from "./Sticker.astro";
+import Stop from "./Stop.astro";
 
-// Everything on the page on the Supreme Court under its introduction. The page only runs the
-// query.
+// Everything on the page on the Supreme Court between its title and "Keep going". The page only
+// runs the query. The metro line runs through all of it, and its look is in src/styles/votes.css
+// and src/styles/courts.css.
 
 type Props = CourtsPage & {
   term: number;
@@ -51,10 +66,9 @@ const {
 } = Astro.props;
 
 const signed = opinions.filter(({ authorCode }) => isSigned(authorCode)).length;
-const withOpinion = argued.filter(({ opinions }) => opinions.length > 0).length;
+const waiting = argued.filter((argument) => argument.opinions.length === 0);
+const decided = argued.filter((argument) => argument.opinions.length > 0);
 const isLoaded = counts !== null || opinions.length > 0 || argued.length > 0;
-const hasOpinions =
-  knownCount(opinions.length, counts?.opinionsListed) !== null;
 const hasArguments =
   knownCount(argued.length, counts?.argumentsListed) !== null;
 // A run that did not read the term says nothing about its months.
@@ -66,285 +80,363 @@ const lastRead = lastReadSentence(
   readAt,
   now,
 );
-const drawings = opinions
-  .map(({ authorCode, positions }) => ({
-    term,
-    authorCode,
-    sides: sidesOf(positions),
-  }))
-  .filter(hasDrawing);
-const byMonth = Map.groupBy(opinions, ({ decidedOn }) => monthOf(decidedOn));
+const splits = splitCounts(opinions);
+const { noneAgainst, narrow } = agreementCounts(splits);
+const splitFact = commonSplitFact(splits);
+const monthFact = busiestMonthFact(term, opinions);
+const norm = majorityNorm(opinions);
+const positions = positionsIn(opinions);
+const stretches = opinionStretches(opinions).filter(
+  (stretch) => stretch.length > 0,
+);
+const hasResults = resultCounts(opinions).read > 0;
 ---
 
-<FilterLinks
-  name="October Term"
-  options={[current, current - 1].map((each) => ({
-    label: String(each),
-    href: courtsPath(each, current),
-    current: each === term,
-  }))}
-/>
-
-{
-  isLoaded ? (
-    <>
-      <div class="figures">
-        {hasOpinions && <div class="card edged">
-          <a class="figure" href="#opinions">
-            <Icon name="courts" tile />
-            <b>{formatCount(opinions.length)}</b>{" "}
-            <span class="label">{opinions.length === 1 ? "Opinion" : "Opinions"} listed by the Court</span>
-          </a>{" "}
-          <ul class="key" role="list">
-            <li><svg class="signed" aria-hidden="true"><rect width="100%" height="100%" /></svg><strong>{formatCount(signed)}</strong> signed by a justice</li>{" "}
-            <li><svg aria-hidden="true"><rect width="100%" height="100%" /></svg><strong>{formatCount(opinions.length - signed)}</strong> unsigned (per curiam)</li>
-          </ul>{" "}
-          {opinions.length > 0 && <CourtMonths months={months} term={term} />}{" "}
-          {lastRead && <p class="note">{lastRead}</p>}{" "}
-          {opinionGapSentences(counts).map((sentence) => <p class="note">{sentence}</p>)}
-        </div>}{" "}
-        {hasArguments && <div class="card edged">
-          <a class="figure" href="#arguments">
-            <Icon name="speech" tile />
-            <b>{formatCount(argued.length)}</b>{" "}
-            <span class="label">{argued.length === 1 ? "Argument" : "Arguments"} with a transcript posted</span>
-          </a>{" "}
-          {argued.length > 0 && (
-            <svg class="progress" aria-hidden="true">
-              <rect class="track" width="100%" height="100%" />
-              <rect class="done" width={`${(100 * withOpinion) / argued.length}%`} height="100%" />
-            </svg>
-          )}{" "}
-          <ul class="key" role="list">
-            <li><svg class="signed" aria-hidden="true"><rect width="100%" height="100%" /></svg><strong>{formatCount(withOpinion)}</strong> with an opinion listed under the docket number</li>{" "}
-            <li><svg aria-hidden="true"><rect width="100%" height="100%" /></svg><strong>{formatCount(argued.length - withOpinion)}</strong> with no opinion listed under the docket number</li>
-          </ul>{" "}
-          {argumentGapSentences(counts, unreadOpinions).map((sentence) => <p class="note">{sentence}</p>)}{" "}
-          <p class="note">
-            A case without an opinion here is not always undecided: its opinion can be listed under the number of another case, or the case can end without one.
-          </p>
-        </div>}{" "}
-        <CourtResults opinions={opinions} />{" "}
-        {signed > 0 && (
-          <section class="card edged wide">
-            <h2>Who signed the opinions</h2>
-            <SignedByJustice opinions={opinions} term={term} />
-          </section>
-        )}
-      </div>
+<div class="stretch">
+  <div class="metro first">
+    <span class="port out" aria-hidden="true"></span>
+    <nav aria-label="October Term">
+      <span class="name" aria-hidden="true">October Term</span>
+      <ul role="list">
+        {[current, current - 1].map((each) => (
+          <li><a class="button" href={courtsPath(each, current)} aria-current={each === term ? "true" : undefined}>{each}</a></li>
+        ))}
+      </ul>
+    </nav>
+    {isLoaded ? (
       <p class="note">
         These lists leave out the Court's orders, so this page does not show everything the Court did. The Court publishes them as <ExternalLink href={ordersUrl(term)} showSite>Orders of the Court</ExternalLink>. <a href="/methodology#courts">How opinions and arguments are counted</a>
       </p>
-      <section id="opinions">
-        <h2>Opinions</h2>
-        {opinions.length === 0 ? (
-          <p>{noneSentence("opinion", term, counts)}</p>
-        ) : (
-          <>
-            <p class="note">
-              The newest comes first. A summary is not the opinion itself, and the Court can still revise an opinion after posting it. One opinion can decide several cases, and the list gives one docket number for each opinion. A docket number is the number the Court gives a case.
-            </p>
-            {drawings.length > 0 && (
-              <>
-                {opinions.some(({ positions }) => positions.length > 0) ? (
-                  <p class="note">
-                    The drawing shows where each justice stood if this site could read that from the Court's docket, which is the public record of a case. Otherwise it marks only who wrote the opinion. A count such as “6 to 3” is of the votes for the judgment and against it. The judgment is the outcome, so a justice counted for it may not have joined the Court's opinion.
-                  </p>
-                ) : (
-                  <p class="note">The drawing marks who wrote the opinion. It does not show how the justices voted.</p>
-                )}
-                <BenchKey drawings={drawings} />
-              </>
-            )}
-            <div class="months">
-            {[...byMonth].map(([month, decided]) => (
-              <div class:list={["month", { two: decided.length === 2, many: decided.length > 2 }]} id={monthId(term, month)}>
-                <h3>{formatMonth(month)} <span>{formatCount(decided.length)} {decided.length === 1 ? "opinion" : "opinions"}</span></h3>
-                <ul class="cards" role="list" aria-label={`Opinions of ${formatMonth(month)}`}>
-                  {decided.map((opinion) => <CourtOpinionCard opinion={opinion} term={term} />)}
-                </ul>
+    ) : (
+      <p class="say">{notLoadedSentence(term, missing)}</p>
+    )}
+  </div>
+</div>
+
+{
+  isLoaded && (
+    <>
+      {splits.read > 0 && (
+        <section class="chapter how" aria-labelledby="splits">
+          <div class="stretch">
+            <div class="metro">
+              <h2 id="splits">How the justices split</h2>
+              <div class:list={["beside-fact", { alone: !splitFact }]}>
+                <div>
+                  <p class="say">{splitsSentence(splits.read, opinions.length)}</p>
+                  <p>The first number is the votes for the judgment, and the second is those against it. Each column of dots is one opinion, and each dot is a justice. {splits.read < opinions.length && splitsLeaveOut}</p>
+                  {splits.read >= ENOUGH && <div class="stats">
+                    <p class="stat"><b>{formatCount(noneAgainst)}</b>{" "}with no vote against the judgment</p>{" "}
+                    <p class="stat"><b>{formatCount(narrow)}</b>{" "}at 6 to 3 or 5 to 4</p>
+                  </div>}
+                </div>{" "}
+                {splitFact && <Sticker {...splitFact} />}
               </div>
-            ))}
+              <span class="port into" aria-hidden="true"></span>
             </div>
-          </>
-        )}
+          </div>
+          <SplitDots rows={splits.rows} />
+          <div class="stretch"><div class="metro"><span class="port out" aria-hidden="true"></span></div></div>
+        </section>
+      )}
+      {opinions.length > 0 && (
+        <section class="chapter when" aria-labelledby="by-month">
+          <div class="stretch">
+            <div class="metro">
+              <h2 id="by-month">Opinions by month</h2>
+              <div class:list={["beside-fact", { alone: !monthFact }]}>
+                <div>
+                  <p class="say">Each bar counts the opinions decided in a month, and leads to them.</p>
+                  <ul class="key" role="list" aria-label="Key to the bars">
+                    <li><svg class="signed" aria-hidden="true"><rect width="100%" height="100%" /></svg>{formatCount(signed)} signed by a justice</li>{" "}
+                    <li><svg aria-hidden="true"><rect width="100%" height="100%" /></svg>{formatCount(opinions.length - signed)} unsigned (per curiam)</li>
+                  </ul>
+                  {lastRead && <p class="note">{lastRead}</p>}
+                </div>{" "}
+                {monthFact && <Sticker {...monthFact} />}
+              </div>
+              <span class="port into" aria-hidden="true"></span>
+            </div>
+          </div>
+          <CourtMonths months={months} term={term} />
+          <div class="stretch"><div class="metro"><span class="port out" aria-hidden="true"></span></div></div>
+        </section>
+      )}
+      {hasResults && <CourtResults opinions={opinions} />}
+
+      <section class="stretch" id="opinions" aria-labelledby="opinions-title">
+        <div class="metro">
+          <h2 id="opinions-title">Opinions</h2>
+          {opinions.length === 0 ? (
+            <p class="say">{noneSentence("opinion", term, counts)}</p>
+          ) : (
+            <>
+              <p class="note">
+                The newest comes first. A summary is not the opinion itself, and the Court can still revise an opinion after posting it. One opinion can decide several cases, and the list gives one docket number for each opinion. A docket number is the number the Court gives a case.
+              </p>
+              {positions.length > 0 && (
+                <>
+                  <p class="note">
+                    Each opinion shows where each justice stood if this site could read that from the Court's docket, which is the public record of a case. A count such as “6 to 3” is of the votes for the judgment and against it. The judgment is the outcome, so a justice counted for it may not have joined the Court's opinion.
+                  </p>
+                  <BenchKey positions={positions} />
+                </>
+              )}
+            </>
+          )}
+        </div>
       </section>
-      <section id="arguments">
-        <h2>Argued cases</h2>
-        {argued.length === 0 ? (
-          <p>{noneSentence("argument", term, counts)}</p>
-        ) : (
-          <>
-            <p class="note">The newest comes first.</p>
-            <CourtArgumentRows arguments={argued} />
-          </>
-        )}
+      {stretches.map((stretch, index) => (
+        <>
+          <section class="stretch" aria-label={index === 0 ? "The newest opinions" : "Earlier opinions"}>
+            <div class="metro">
+              {stretch.map(([month, ofMonth]) => (
+                <div class="month" id={monthId(term, month)}>
+                  <Stop as="h3">{formatMonth(month)} <span>{formatCount(ofMonth.length)} {ofMonth.length === 1 ? "opinion" : "opinions"}</span></Stop>
+                  <ul role="list" aria-label={`Opinions of ${formatMonth(month)}`}>
+                    {ofMonth.map((opinion) => <CourtOpinionCard opinion={opinion} term={term} />)}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          </section>
+          {index === 0 && (norm || signed > 0) && (
+            <>
+              <div class="stretch"><MetroLane /></div>
+              <section class="stretch chapter justices" aria-labelledby="justices">
+                <div class="metro on-right">
+                  {norm && (
+                    <>
+                      <p class="slab">Far from the norm</p>
+                      <h2 id="justices">In the majority</h2>
+                      <div class="about">
+                        <div>
+                          {norm.furthest && <p class="say">{norm.furthest.fullName} was the furthest from the median: in the majority in {formatCount(norm.furthest.part)} of {formatCount(norm.furthest.whole)} opinions.</p>}
+                          <p>The median is the middle justice when all of them are put in order. The record does not say why.</p>
+                        </div>
+                        <p>These are the {formatCount(norm.read)} opinions for which this site has read where every justice stood, of {formatCount(opinions.length)} listed. {norm.read < opinions.length && splitsLeaveOut} “In the majority” means that the justice joined the whole of the Court's opinion, or wrote it. One who agreed only with the outcome, or only in part, is not counted. Opinions in which a justice took no part are left out for that justice.</p>
+                      </div>
+                      <MajorityNorm norm={norm} />
+                    </>
+                  )}
+                  {signed > 0 && (
+                    <div class:list={{ signers: norm }}>
+                      {norm ? <h3>Who signed the opinions</h3> : <h2 id="justices">Who signed the opinions</h2>}
+                      <SignedByJustice opinions={opinions} term={term} />
+                    </div>
+                  )}
+                </div>
+              </section>
+              <div class="stretch"><MetroLane back /></div>
+            </>
+          )}
+        </>
+      ))}
+
+      <section class="chapter argued" id="arguments" aria-labelledby="arguments-title">
+        <div class="stretch">
+          <div class="metro">
+            <h2 id="arguments-title">Argued cases</h2>
+            {hasArguments && (
+              <div class="stats">
+                <p class="stat total"><b>{formatCount(argued.length)}</b>{" "}{argued.length === 1 ? "Argument" : "Arguments"} with a transcript posted</p>{" "}
+                <p class="stat"><b>{formatCount(decided.length)}</b>{" "}with an opinion listed under the docket number</p>{" "}
+                <p class="stat"><b>{formatCount(waiting.length)}</b>{" "}with no opinion listed under the docket number</p>
+              </div>
+            )}
+            {argumentGapSentences(counts, unreadOpinions).map((sentence) => <p class="note">{sentence}</p>)}{" "}
+            {argued.length === 0 ? (
+              <p class="say none">{noneSentence("argument", term, counts)}</p>
+            ) : (
+              <p class="note">
+                A case without an opinion here is not always undecided: its opinion can be listed under the number of another case, or the case can end without one. The newest argument comes first.
+              </p>
+            )}
+            {waiting.length > 0 && (
+              <div class="heard">
+                <Stop as="h3">Heard, with no opinion listed</Stop>
+                <CourtArgumentRows arguments={waiting} label="Arguments with no opinion listed" stops />
+              </div>
+            )}
+            {decided.length > 0 && (
+              <div class="heard">
+                <Stop as="h3">Heard, with an opinion listed</Stop>
+                <CourtArgumentRows arguments={decided} label="Arguments with an opinion listed" />
+              </div>
+            )}
+          </div>
+        </div>
       </section>
     </>
-  ) : (
-    <p class="empty">{notLoadedSentence(term, missing)}</p>
   )
 }
 
 <style>
-  .figures {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-3) 2rem;
-    margin-top: var(--space-4);
-  }
-
-  @media (min-width: 62rem) {
-    .figures {
-      grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
-    }
-
-    .wide {
-      grid-column: 1 / -1;
-    }
-  }
-
-  .figures section {
-    margin-top: 0;
-  }
-
-  .figure {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 0.75rem;
-    align-items: center;
-    text-decoration: none;
-  }
-
-  .figure b {
-    font: 700 3.6rem / 1 var(--head);
-  }
-
-  .label {
-    font: 700 1.2rem / 1.3 var(--head);
-    text-decoration-line: underline;
-    text-decoration-color: var(--accent);
-    text-underline-offset: 0.2em;
-  }
-
-  a:hover .label {
-    text-decoration-thickness: 2px;
-  }
-
   ul {
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
-  .key {
+  nav ul {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.2rem 1.4rem;
-    margin-top: var(--space-2);
-    font: var(--text-sm) / 1.5 var(--sans);
+    gap: 0.45rem;
   }
 
-  .key li {
-    position: relative;
-    padding-left: 1.4rem;
+  nav .button {
+    padding-inline: 1.1rem;
+    border-width: 3px;
+    font-size: 1.05rem;
   }
 
-  .key svg {
-    position: absolute;
-    top: 0.25rem;
-    left: 0;
-    width: 0.9rem;
-    height: 0.9rem;
-    overflow: visible;
-  }
-
-  .key rect,
-  .track {
-    fill: var(--surface);
-    stroke: var(--accent);
-    stroke-width: 1.5;
-  }
-
-  .key .signed rect,
-  .done {
-    fill: var(--accent);
-  }
-
-  .progress {
+  .name {
     display: block;
-    width: 100%;
-    height: 1.8rem;
-    margin-block: var(--space-3);
-    overflow: visible;
+    margin-bottom: 0.4rem;
+    font: 800 1.1rem / 1.4 var(--head);
+  }
+
+  p {
+    margin: 0;
   }
 
   .note {
-    margin-top: var(--space-3);
-    color: var(--muted);
-    font: var(--text-sm) / 1.5 var(--sans);
+    margin-top: 1rem;
   }
 
-  h2 + .note {
-    margin-top: 0;
+  .first .say {
+    margin-top: 1.5rem;
   }
 
-  /* Months with an opinion or two share a row. */
-  .months {
+  h2 + .say,
+  .none {
+    margin-top: 1.2rem;
+  }
+
+  .beside-fact {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem 3rem;
+    justify-items: start;
+    margin-top: 1.2rem;
+  }
+
+  .beside-fact .say + p {
+    margin-top: 0.7rem;
+  }
+
+  .stats {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-4) var(--space-3);
-    margin-top: var(--space-4);
+    gap: 1.4rem 3.5rem;
+    margin-top: 1.6rem;
+  }
+
+  .stats .stat {
+    max-width: 15rem;
+  }
+
+  .key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.6rem;
+    margin-top: 1rem;
+    font-weight: 700;
+  }
+
+  .key li {
+    display: flex;
+    gap: 0.6rem;
+    align-items: center;
+  }
+
+  .key svg {
+    width: 1.2rem;
+    height: 1.2rem;
+    overflow: visible;
+    forced-color-adjust: none;
+  }
+
+  .key rect {
+    fill: var(--surface);
+    stroke: var(--accent);
+    stroke-width: 3;
+  }
+
+  .key .signed rect {
+    fill: var(--accent);
   }
 
   .month {
-    flex: 1 1 min(100%, 24rem);
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    scroll-margin-top: var(--space-3);
+    scroll-margin-top: 1rem;
   }
 
-  .two {
-    flex: 2 1 min(100%, 49rem);
+  .month + .month {
+    margin-top: 2rem;
   }
 
-  .many {
-    flex-basis: 100%;
+  .month :global(.stop) {
+    font-size: 1.7rem;
+    line-height: 1.8rem;
   }
 
-  .month h3 {
-    margin-bottom: var(--space-3);
-  }
-
-  .month h3 span {
+  .month :global(.stop) span:not([aria-hidden]) {
     margin-left: 0.5rem;
-    color: var(--muted);
-    font-size: 1rem;
+    font-weight: 600;
+    font-size: 1.2rem;
+    letter-spacing: 0;
+    white-space: nowrap;
   }
 
-  .cards {
+  .about {
     display: grid;
-    flex: 1;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
-    gap: var(--space-3);
+    gap: 0.8rem 4rem;
+    margin-top: 1rem;
   }
 
-  .empty {
-    margin-top: var(--space-4);
+  .about .say {
+    margin-bottom: 0.6rem;
   }
 
-  /* Forced colours do not reach the fill and the stroke of a drawing. */
-  @media (forced-colors: active) {
-    .key rect,
-    .track {
-      fill: Canvas;
-      stroke: CanvasText;
+  .signers {
+    margin-top: 2.6rem;
+  }
+
+  .signers h3 {
+    margin-bottom: 1.2rem;
+    font-weight: 900;
+    font-size: 2rem;
+  }
+
+  h2 + :global(ol) {
+    margin-top: 1.6rem;
+  }
+
+  .heard {
+    margin-top: 2.4rem;
+  }
+
+  @media (max-width: 47.99rem) {
+    /* So that each can be chosen with a finger. */
+    .first .note :global(a) {
+      display: inline-block;
+      padding-block: 0.7rem;
+    }
+  }
+
+  @media (min-width: 48rem) {
+    .month :global(.stop) {
+      font-size: 2.1rem;
+    }
+  }
+
+  @media (min-width: 62rem) {
+    .beside-fact:not(.alone) {
+      grid-template-columns: minmax(0, 1fr) auto;
     }
 
-    .key .signed rect,
-    .done {
-      fill: CanvasText;
+    .about {
+      grid-template-columns: 1fr 1fr;
     }
   }
 </style>

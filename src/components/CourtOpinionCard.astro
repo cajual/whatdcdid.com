@@ -1,32 +1,27 @@
 ---
 import {
-  lineup,
   lineupGap,
   otherCasesSentence,
   prevailing,
   resultGap,
   resultLine,
+  resultWords,
   splitSentence,
 } from "../lib/court-results";
-import {
-  authorLine,
-  hasDrawing,
-  opinionId,
-  positionWords,
-  revisedLine,
-  sidesOf,
-} from "../lib/courts";
+import { authorLine, opinionId, revisedLine } from "../lib/courts";
 import { formatDate } from "../lib/format";
 import type { OpinionRow } from "../queries/courts";
 import { isApplication } from "../supreme-court/docket";
 import { judgmentVotes } from "../supreme-court/judgment";
-import { justices } from "../supreme-court/justices";
+import JusticeRow from "./courts/JusticeRow.astro";
+import OutcomeMark from "./courts/OutcomeMark.astro";
+import Explainer from "./Explainer.astro";
 import ExternalLink from "./ExternalLink.astro";
-import JusticeBench from "./JusticeBench.astro";
 
-// One opinion. The parts always come in this order: the case, the result, the summary,
-// how the justices voted, and where to go next. Where the docket's entry does not give a part, one
-// fixed sentence says so.
+// One opinion, as a stop of the page's metro line. The parts always come in this order: the case,
+// who won, what the result means, how the justices voted, what the Court's website and a model say
+// about it, and where to go next. Where the docket's entry does not give a part, one fixed
+// sentence says so. It stands in a block with the class `metro`.
 
 type Props = { opinion: OpinionRow; term: number };
 
@@ -42,37 +37,49 @@ const {
   arguments: argued,
   judgment,
   positions,
+  explainer,
 } = Astro.props.opinion;
 const { term, opinion } = Astro.props;
-const drawing = { term, authorCode, sides: sidesOf(positions) };
+const result = judgment?.result ?? null;
 const winner = prevailing(opinion);
+const isSettled = Boolean(result && judgment?.prevailingParty);
 const otherCases = otherCasesSentence(opinion);
 const votes = judgment && judgmentVotes(judgment);
 const gap = lineupGap(opinion);
 ---
 
-<li class="card edged" id={opinionId(term, rNumber)}>
-  <div class="case">
-    {isApplication(docketNumber) && <span class="chip">Ruling on an application</span>}{" "}
+<li class="opinion" id={opinionId(term, rNumber)}>
+  <span class="at"><OutcomeMark result={result} /></span>
+  <div class="what">
+    <div class="meta">
+      {result && <span class:list={["outcome", result]}>{resultWords[result].word}</span>}{" "}
+      {isApplication(docketNumber) && <span class="outcome">Ruling on an application</span>}{" "}
+      <time datetime={decidedOn}>{formatDate(decidedOn)}</time>{" "}
+      <span>No. {docketNumber}</span>
+    </div>{" "}
     <h4>{caseName}</h4>{" "}
-    <time datetime={decidedOn}>{formatDate(decidedOn)}</time>
-  </div>{" "}
-  <div class="result">
-    {judgment?.result ? (
+    {winner && isSettled && (
       <>
-        <h5>Result</h5>{" "}
-        <p class="answer">{resultLine(judgment.result, judgment.isRemanded)}</p>
-      </>
-    ) : (
-      <p>{resultGap(opinion)}</p>
-    )}{" "}
-    {winner && (
-      <>
-        {winner.name && <><h5>Who won at the Supreme Court</h5>{" "}<p class="answer">{winner.name}</p></>}{" "}
+        {winner.name && <><h5>Who won at the Supreme Court</h5>{" "}<p class="winner">{winner.name}</p></>}{" "}
         <p>{winner.sentence}</p>
       </>
     )}{" "}
+    {judgment && result ? (
+      <p><strong>{resultLine(result, judgment.isRemanded)}.</strong> {resultWords[result].meaning}</p>
+    ) : (
+      <p>{resultGap(opinion)}</p>
+    )}{" "}
+    {winner && !isSettled && <p>{winner.sentence}</p>}{" "}
     {otherCases && <p>{otherCases}</p>}
+  </div>{" "}
+  <div class="justices">
+    {votes && judgment && (
+      <p class="votes"><b>{votes.forJudgment} to {votes.against}</b>{" "}<span>{splitSentence(judgment)}</span></p>
+    )}{" "}
+    <p class="author">{authorLine(authorCode)}</p>{" "}
+    {positions.length > 0 && <JusticeRow positions={positions} authorCode={authorCode} />}{" "}
+    {positions.length > 0 && !votes && <p class="gap">This site gives no count, because at least one justice agreed with only part of the Court's opinion or of the outcome.</p>}
+    {gap && <p class="gap">{gap}</p>}
   </div>{" "}
   {courtSummary && (
     <figure>
@@ -80,151 +87,198 @@ const gap = lineupGap(opinion);
       <blockquote>{courtSummary}</blockquote>
     </figure>
   )}{" "}
-  <div class="author">
-    <p>{authorLine(authorCode)}</p>{" "}
-    {votes && judgment && (
-      <p class="votes"><b>{votes.forJudgment} to {votes.against}</b>{" "}<span>{splitSentence(judgment)}</span></p>
-    )}{" "}
-    {hasDrawing(drawing) && <JusticeBench {...drawing} />}{" "}
-    {positions.length > 0 && (
-      <dl>
-        {lineup(positions).map(({ position, codes }) => (
-          <div>
-            <dt>{positionWords[position]}</dt>{" "}
-            <dd>{codes.map((code) => `${justices.get(code)?.name ?? code}${code === authorCode ? " (wrote the opinion)" : ""}`).join(", ")}</dd>
-          </div>
-        ))}
-      </dl>
-    )}{" "}
-    {positions.length > 0 && !votes && <p class="gap">This site gives no count, because at least one justice agreed with only part of the Court's opinion or of the outcome.</p>}
-    {gap && <p class="gap">{gap}</p>}
-  </div>{" "}
+  {explainer && <div class="explainer"><Explainer explainer={explainer} caseName={caseName} opinionUrl={pdfUrl} /></div>}{" "}
   <div class="links">
     <ExternalLink href={pdfUrl} label={`Opinion (PDF), ${caseName}`}>Opinion (PDF)</ExternalLink>{" "}
     {judgment && <ExternalLink href={judgment.docketUrl} label={`Docket, ${caseName}`}>Docket</ExternalLink>}{" "}
     {argued.map(({ arguedOn, transcriptUrl }) => (
       <ExternalLink href={transcriptUrl} label={`Argument of ${formatDate(arguedOn)} (PDF), ${caseName}`}>Argument of {formatDate(arguedOn)} (PDF)</ExternalLink>
     ))}{" "}
-    <span>No. {docketNumber}</span>{" "}
     {revisedOn.length > 0 && <span>{revisedLine(revisedOn)}</span>}
   </div>
 </li>
 
 <style>
-  li {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-    font: var(--text-sm) / 1.5 var(--sans);
-    scroll-margin-top: var(--space-3);
+  .opinion {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.8rem 3rem;
+    padding-block: 1.1rem 1.1rem;
+    scroll-margin-top: 1rem;
+  }
+
+  .opinion + .opinion {
+    border-top: 3px solid var(--ink);
   }
 
   /* The opinion that a link led to. */
-  li:target {
-    outline: 3px solid var(--accent);
-    outline-offset: 2px;
+  .opinion:target {
+    background: var(--highlight);
+    box-shadow: 0 0 0 0.6rem var(--highlight);
   }
 
-  .chip {
-    display: inline-block;
-    margin-bottom: var(--space-2);
-  }
-
-  h4 {
+  p,
+  figure,
+  blockquote {
     margin: 0;
-    font: 700 1.35rem / 1.2 var(--head);
-    text-wrap: pretty;
   }
 
-  time,
-  .links span {
-    color: var(--muted);
+  /* On the middle of the line, which is to the left of the block's content. */
+  .at {
+    position: absolute;
+    z-index: 2;
+    top: 0.9rem;
+    left: calc(var(--line-x) - var(--beside));
+    width: 2.3rem;
+    translate: -50% 0;
   }
 
-  figure {
-    margin: 0;
-    padding: var(--space-2) var(--space-3);
-    border-left: 4px solid var(--accent);
-    background: var(--bg);
+  .at :global(svg) {
+    display: block;
+    width: 100%;
   }
 
-  h5 {
-    margin: 0 0 var(--space-1);
-    font: 700 0.85rem / 1.5 var(--head);
-    letter-spacing: 0.02em;
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 0.8rem;
+    align-items: center;
+    font: 650 0.95rem / 1.2 var(--head);
+  }
+
+  .outcome {
+    padding: 0.25em 0.5em;
+    border: 3px solid var(--ink);
+    background: var(--surface);
+    font-weight: 900;
     text-transform: uppercase;
   }
 
-  blockquote {
-    margin: 0;
-    font-size: var(--text-base);
+  .outcome.affirmed {
+    background: var(--ink);
+    color: var(--surface);
   }
 
-  .result p {
-    margin: 0 0 var(--space-1);
-  }
-
-  .result .answer {
-    margin-bottom: var(--space-2);
-    font: 700 1.25rem / 1.25 var(--head);
+  h4 {
+    margin: 0.6rem 0 0;
+    font: 800 1.45rem / 1.1 var(--head);
+    letter-spacing: -0.01em;
+    word-spacing: 0.06em;
     text-wrap: pretty;
   }
 
-  /* At the foot of the card, so that the seats and the links of a row of cards line up. */
-  .author {
-    margin-top: auto;
+  h5 {
+    margin: 0;
+    font: 800 0.95rem / 1.3 var(--head);
   }
 
-  .author p {
-    margin: 0 0 var(--space-3);
-    font-weight: 700;
+  .what h5 {
+    margin-top: 1rem;
   }
 
-  .author .votes {
+  .winner {
+    margin-bottom: 0.4rem;
+    font: 900 clamp(1.9rem, 7.4cqi, 2.3rem) / 0.98 var(--sans);
+    font-stretch: 84%;
+    letter-spacing: -0.04em;
+    word-spacing: 0.06em;
+    text-wrap: balance;
+  }
+
+  .what > p + p,
+  h4 + p {
+    margin-top: 0.6rem;
+  }
+
+  .votes {
     display: flex;
-    gap: var(--space-2);
+    flex-wrap: wrap;
+    gap: 0.2rem 1rem;
     align-items: center;
-    font-weight: 400;
+    margin-bottom: 0.5rem;
   }
 
   .votes b {
     flex: none;
-    color: var(--accent);
-    font: 700 2rem / 1 var(--head);
+    font: 900 2.9rem / 0.9 var(--sans);
+    letter-spacing: -0.05em;
   }
 
-  .author .gap {
-    margin: var(--space-2) 0 0;
-    color: var(--muted);
-    font-weight: 400;
+  .votes span {
+    flex: 1 1 12rem;
+    line-height: 1.3;
   }
 
-  dl {
-    display: grid;
-    gap: var(--space-1);
-    margin: var(--space-3) 0 0;
-  }
-
-  dl div {
-    display: grid;
-    grid-template-columns: 7.5rem minmax(0, 1fr);
-    gap: 0 var(--space-2);
-  }
-
-  dt {
+  .author {
     font-weight: 700;
   }
 
-  dd {
-    margin: 0;
+  .gap {
+    margin-top: 0.7rem;
+    color: var(--muted);
+    font-size: 0.95rem;
+  }
+
+  blockquote {
+    margin-top: 0.2rem;
+    font-size: 0.95rem;
+    line-height: 1.4;
   }
 
   .links {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-1) 1.25rem;
-    margin-bottom: 0;
-    padding-top: var(--space-2);
-    border-top: 1px solid var(--rule);
+    gap: 0 1.4rem;
+    align-items: center;
+    font-weight: 600;
+  }
+
+  .links span {
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  /* A target for a finger. */
+  @media (pointer: coarse), (max-width: 47.99rem) {
+    .links > :global(a) {
+      display: inline-block;
+      padding-block: 0.65rem;
+    }
+  }
+
+  @media (min-width: 62rem) {
+    .opinion {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+      grid-template-rows: auto 1fr;
+      padding-block: 1.3rem;
+    }
+
+    /* The summary stands under the justices, beside the result. */
+    .what {
+      grid-row: 1 / 3;
+    }
+
+    .justices,
+    figure {
+      grid-column: 2;
+    }
+
+    .at {
+      width: 2.7rem;
+    }
+
+    h4 {
+      font-size: 1.7rem;
+    }
+
+    .winner {
+      font-size: 2.9rem;
+    }
+
+    .explainer,
+    .links {
+      grid-column: 1 / -1;
+    }
   }
 </style>

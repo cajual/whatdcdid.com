@@ -1,0 +1,159 @@
+---
+import {
+  isSigned,
+  knownCount,
+  opinionGapSentences,
+  termSentence,
+} from "../../lib/courts";
+import { formatCount } from "../../lib/format";
+import type { CourtsPage } from "../../queries/courts";
+import Photo from "../home/Photo.astro";
+
+// The title of the page on the colour of the section, with the number of opinions of the term.
+
+type Props = Pick<CourtsPage, "opinions" | "counts"> & {
+  term: number;
+  current: number;
+  /** That the address asks for a term the site does not hold. */
+  unheld: string | null;
+};
+
+const { term, current, unheld, opinions, counts } = Astro.props;
+const count = knownCount(opinions.length, counts?.opinionsListed);
+const signed = opinions.filter(({ authorCode }) => isSigned(authorCode)).length;
+---
+
+<h1>Supreme Court <span class="slab">October Term {term}</span></h1>
+{unheld && <p><strong>{unheld}</strong></p>}
+<p class="what">
+  The opinions of the Supreme Court and the cases argued before it, from the Court's own website. {termSentence(term, current)} An opinion is the Court's written decision.
+</p>
+<div class:list={["count", { bare: count === null }]}>
+  <div class="building"><Photo name="pediment" sizes="(min-width: 700px) 42vw, 60vw" eager /></div>
+  {
+    count !== null && (
+      <div class="figure">
+        <a href="#opinions"><b>{formatCount(count)}</b>{" "}<span>{count === 1 ? "Opinion" : "Opinions"} listed by the Court</span></a>{" "}
+        {count > 0 && (
+          <p><strong>{formatCount(signed)}</strong> signed by a justice, <strong>{formatCount(count - signed)}</strong> unsigned (per curiam)</p>
+        )}{" "}
+        {opinionGapSentences(counts).map((sentence) => <p class="gap">{sentence}</p>)}
+      </div>
+    )
+  }
+</div>
+
+<style>
+  .what {
+    max-width: 38rem;
+  }
+
+  .count {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    margin-top: 1.5rem;
+  }
+
+  /* It stands on the lower edge of the title's colour, which is this far below. */
+  .building {
+    --below: clamp(1.75rem, 1rem + 2vw, 3.5rem);
+    --cut: polygon(0% 19.31%, 50.8% 0.265%, 100% 20.91%, 100% 100%, 0% 100%);
+    position: relative;
+    order: 1;
+    align-self: end;
+    width: 74%;
+    margin-bottom: calc(-1 * var(--below));
+  }
+
+  /* A flat shadow of the same shape. */
+  .building::before {
+    position: absolute;
+    inset: 0;
+    background: #4a1a50;
+    clip-path: var(--cut);
+    content: "";
+    translate: -2.6% 0;
+  }
+
+  .building :global(img) {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: auto;
+    clip-path: var(--cut);
+  }
+
+  :global([data-theme="dark"]) .building :global(img) {
+    filter: brightness(0.82);
+  }
+
+  .figure a {
+    display: block;
+    width: fit-content;
+    text-decoration: none;
+  }
+
+  .figure b {
+    display: block;
+    font: 900 min(46vw, 24rem) / 0.8 var(--sans);
+    letter-spacing: -0.055em;
+  }
+
+  .figure span {
+    display: block;
+    margin-top: 1rem;
+    font: 800 1.5rem / 1.1 var(--head);
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+  }
+
+  .figure a:hover span {
+    text-decoration-thickness: 4px;
+  }
+
+  .figure p {
+    margin: 0.5rem 0 0;
+  }
+
+  .figure .gap {
+    font-size: 0.95rem;
+  }
+
+  @media (min-width: 43.75rem) {
+    .count {
+      min-height: 30vw;
+    }
+
+    .building {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: 44%;
+    }
+
+    .figure {
+      max-width: 52%;
+    }
+
+    .figure b {
+      font-size: min(28vw, 30rem);
+    }
+  }
+
+  /* The building climbs beside the title. */
+  @media (min-width: 62rem) {
+    .count {
+      min-height: 22vw;
+    }
+
+    .building {
+      width: 46%;
+    }
+
+    .figure b {
+      font-size: min(22vw, 30rem);
+    }
+  }
+</style>

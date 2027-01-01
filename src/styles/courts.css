@@ -1,0 +1,146 @@
+/*
+ * The page on the Supreme Court. Its frame is that of the list of votes, in votes.css: stretches
+ * as wide as the window, each on a flat colour, with the metro line down one side. This file has
+ * the colours and the edges of its own parts. What each part shows is in docs/wiki/courts-page.md.
+ */
+/* The next part's edge rises over the end of the first one. */
+.courts-page .metro.first {
+  padding-block: 2.6rem calc(3cqi + 1.5rem);
+}
+
+.courts-page .splits svg {
+  display: none;
+}
+
+@container (max-width: 699px) {
+  .courts-page .splits svg.phone {
+    display: block;
+  }
+}
+
+@container (min-width: 700px) and (max-width: 1099px) {
+  .courts-page .splits svg.tablet {
+    display: block;
+  }
+}
+
+@container (min-width: 1100px) {
+  .courts-page .splits svg.desktop {
+    display: block;
+  }
+}
+
+.courts-page .chapter.how {
+  --back: #ff7b2e;
+  --second: #fff6e4;
+  --up: 3cqi;
+  --shape: polygon(0 3cqi, 50% 0, 100% 3cqi, 100% 100%, 0 100%);
+}
+
+.courts-page .chapter.when {
+  --back: #1b1710;
+  --fg: #f8f4ea;
+  /* The chart takes its colours from these. */
+  --ink: #f8f4ea;
+  --surface: #1b1710;
+  --accent: #ff7b2e;
+  --muted: #f8f4ea;
+  --rule: #f8f4ea;
+}
+
+.courts-page .chapter.justices {
+  --back: #ff9ccb;
+  --up: 3cqi;
+  --shape: polygon(0 3cqi, 100% 0, 100% calc(100% - 2cqi), 0 100%);
+}
+
+.courts-page .chapter.argued {
+  --back: #8fdcc4;
+  --up: 3cqi;
+  --shape: polygon(
+    0 3cqi,
+    16% 3cqi,
+    16% 2.4cqi,
+    32% 2.4cqi,
+    32% 1.8cqi,
+    48% 1.8cqi,
+    48% 1.2cqi,
+    64% 1.2cqi,
+    64% 0.6cqi,
+    80% 0.6cqi,
+    80% 0,
+    100% 0,
+    100% 100%,
+    0 100%
+  );
+}
+
+.courts-page .chapter.justices .metro {
+  padding-block: 2rem calc(2cqi + 1.5rem);
+}
+
+/* The line keeps its edge on a dark ground, which has the colour of that edge. */
+.courts-page .when .metro::before {
+  border-color: #f8f4ea;
+}
+
+.courts-page .when .port {
+  border-color: #f8f4ea;
+}
+
+/* The drawing of who signed the opinions, in the colours of its part. */
+.courts-page .chapter.justices {
+  --accent: var(--fg);
+  --muted: var(--fg);
+  --surface2: var(--mark);
+}
+
+[data-theme="dark"] .courts-page .chapter.how {
+  --back: #212327;
+  --fg: #ff8418;
+  --second: #212327;
+}
+
+[data-theme="dark"] .courts-page .chapter.when {
+  --back: #0c0d0e;
+  --surface: #0c0d0e;
+  --fg: #f3f1ea;
+  --accent: #ff8418;
+}
+
+[data-theme="dark"] .courts-page .chapter.justices {
+  --back: #1e2023;
+  --fg: #ff9ccb;
+}
+
+[data-theme="dark"] .courts-page .chapter.argued {
+  --back: #26292d;
+  --fg: #8fdcc4;
+}
+
+.courts-page .when h2 {
+  color: #ff7b2e;
+}
+
+.courts-page .note {
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+
+/* Above the line, which is above the colours. */
+.courts-page .metro-station {
+  z-index: 2;
+}
+
+/* A number of its own beside the words that say what it counts. */
+.courts-page .stat {
+  margin: 0;
+  font: 700 1.15rem / 1.2 var(--head);
+}
+
+.courts-page .stat b {
+  display: block;
+  margin-bottom: 0.15em;
+  font: 900 clamp(3.4rem, 8cqi, 10rem) / 0.8 var(--sans);
+  letter-spacing: -0.055em;
+}

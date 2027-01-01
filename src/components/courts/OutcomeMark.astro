@@ -1,0 +1,49 @@
+---
+import type { Result } from "../../supreme-court/judgment";
+
+// The shape of a result, which always stands with its word. Each has a shape of its own, in ink
+// and white, so that no colour judges it: affirmed is a filled circle with two bars, reversed a
+// diamond with an arrow that turns back, vacated a broken circle, dismissed a square with a bar,
+// and mixed a circle of two halves. An opinion without a result is a small plain circle.
+
+type Props = { result: Result | null };
+
+const { result } = Astro.props;
+---
+
+<svg class:list={["mark", result]} viewBox="0 0 48 48" aria-hidden="true">
+  {result === null && <circle class="ground" cx="24" cy="24" r="15" />}
+  {result === "affirmed" && <><circle class="full" cx="24" cy="24" r="21" /><path class="on-full" d="M14 19h20M14 30h20" /></>}
+  {result === "reversed" && <><path class="ground" d="M24 2L46 24 24 46 2 24z" /><path d="M31 32V25a7 6 0 0 0-14 0V31M11.500 26L17 32l5.500-6" /></>}
+  {result === "vacated" && <><circle class="bare" cx="24" cy="24" r="22" /><circle stroke-dasharray="13 9" cx="24" cy="24" r="20" /></>}
+  {result === "dismissed" && <><path class="ground" d="M5 5H43V43H5z" /><path d="M14 24h20" /></>}
+  {result === "mixed" && <><circle class="ground" cx="24" cy="24" r="21" /><path class="full" d="M24 3a21 21 0 0 0 0 42z" /></>}
+</svg>
+
+<style>
+  .mark {
+    overflow: visible;
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 6;
+    /* Keeps the filled parts filled when a forced-colours mode replaces the colours. */
+    forced-color-adjust: none;
+  }
+
+  .ground,
+  .bare {
+    fill: var(--surface);
+  }
+
+  .bare {
+    stroke: none;
+  }
+
+  .full {
+    fill: var(--ink);
+  }
+
+  .on-full {
+    stroke: var(--surface);
+  }
+</style>

@@ -1,7 +1,8 @@
 import { afterAll, beforeEach, expect, test } from "vitest";
 import { addArgument, addJudgment, addOpinion } from "../../test/db/courts";
+import { explanation } from "../../test/explainers";
 import { createDb } from "../db/client";
-import { ingestRuns } from "../db/schema";
+import { explainers, ingestRuns } from "../db/schema";
 import { JUDGMENT_RULES_VERSION } from "../supreme-court/judgment";
 import { summarizeTerm } from "../supreme-court/summary";
 import { courtsPage, courtsSummary } from "./courts";
@@ -38,7 +39,7 @@ async function addRun(
 
 beforeEach(async () => {
   await db.execute(
-    "truncate table court_opinions, court_opinion_revisions, court_arguments, ingest_runs cascade",
+    "truncate table court_opinions, court_opinion_revisions, court_arguments, explainers, ingest_runs cascade",
   );
 });
 
@@ -393,4 +394,29 @@ test("an opinion has its own judgment and positions, or none", async () => {
     ]),
   );
   expect(byNumber.slice(1).map(({ positions }) => positions)).toEqual([[], []]);
+});
+
+test("an opinion has the explainer of its own term and number, or none", async () => {
+  await addOpinion(db, 2026, 1);
+  await addOpinion(db, 2026, 2);
+  await addOpinion(db, 2025, 2);
+  const generatedAt = new Date("2026-12-31T12:00:00Z");
+  await db.insert(explainers).values({
+    subjectKind: "court-opinion",
+    subjectKey: "2026-1",
+    body: explanation,
+    model: "claude-opus-5-6",
+    promptVersion: 1,
+    sourceHash: "a.b",
+    generatedAt,
+  });
+  const explained = async (term: number) =>
+    (await courtsPage(db, term)).opinions
+      .toSorted((a, b) => a.rNumber - b.rNumber)
+      .map(({ explainer }) => explainer);
+  expect(await explained(2026)).toEqual([
+    { body: explanation, model: "claude-opus-5-6", generatedAt },
+    null,
+  ]);
+  expect(await explained(2025)).toEqual([null]);
 });

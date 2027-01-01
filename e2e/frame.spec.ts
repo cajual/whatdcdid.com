@@ -513,8 +513,10 @@ test("every page below a section leads back to it, and every page leads on", asy
     // The home page ends with its own cards, under "New here?".
     if (/^\/($|\?)/.test(path)) continue;
     await page.goto(path);
-    // The list of votes ends with the next stops of its line.
-    const name = /^\/votes($|\?)/.test(path) ? "Keep going" : "Keep exploring";
+    // The list of votes and the courts page end with the next stops of their line.
+    const name = /^\/(votes|courts)($|\?)/.test(path)
+      ? "Keep going"
+      : "Keep exploring";
     const next = page.getByRole("navigation", { name, exact: true });
     const links = await next
       .getByRole("link")
@@ -522,9 +524,12 @@ test("every page below a section leads back to it, and every page leads on", asy
     expect(links.length, path).toBeGreaterThanOrEqual(2);
     expect(links.length, path).toBeLessThanOrEqual(4);
     expect(new Set(links).size, path).toBe(links.length);
-    const pathnameOf = (address: string) =>
-      new URL(address, "http://site.test").pathname;
-    expect(links.map(pathnameOf), path).not.toContain(pathnameOf(path));
+    // The other term of the Court is another page at the same path.
+    const pageOf = (address: string) => {
+      const { pathname, search } = new URL(address, "http://site.test");
+      return pathname === "/courts" ? pathname + search : pathname;
+    };
+    expect(links.map(pageOf), path).not.toContain(pageOf(path));
   }
   for (const [path, trail] of [
     ["/bills/119/hr/1", ["Congress", "Bills", "H.R. 1"]],
