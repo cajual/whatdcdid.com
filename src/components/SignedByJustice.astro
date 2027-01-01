@@ -1,0 +1,96 @@
+---
+import { signedByJustice } from "../lib/courts";
+import { formatCount } from "../lib/format";
+
+// How many opinions each justice signed, over their seat.
+
+type Props = { opinions: { authorCode: string }[]; term: number };
+
+const justices = signedByJustice(Astro.props.opinions, Astro.props.term);
+const most = Math.max(1, ...justices.map(({ count }) => count));
+---
+
+<ol role="list" aria-label="Signed opinions by justice">
+  {
+    justices.map(({ name, count }) => (
+      <li class:list={{ none: count === 0 }}>
+        <svg class="bar" aria-hidden="true">
+          {count > 0 && <rect y={`${100 - (100 * count) / most}%`} width="100%" height={`${(100 * count) / most}%`} />}
+        </svg>
+        <svg class="seat" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="6" r="4.6" />
+          <path d="M3 23c0-7 3.5-10.5 9-10.5s9 3.5 9 10.5z" />
+        </svg>
+        <span class="name">{name}</span>{" "}
+        <b>{formatCount(count)}</b>
+      </li>
+    ))
+  }
+</ol>
+
+<style>
+  ol {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr));
+    gap: var(--space-3) var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    text-align: center;
+  }
+
+  .bar {
+    display: block;
+    width: 1.6rem;
+    height: 3.5rem;
+    margin-inline: auto;
+    border-bottom: 2px solid var(--ink);
+    fill: var(--accent);
+  }
+
+  .seat {
+    display: block;
+    width: 2.4rem;
+    margin: 0.4rem auto 0.2rem;
+    fill: var(--accent);
+    stroke: var(--ink);
+    stroke-width: 1;
+    overflow: visible;
+  }
+
+  .none .seat {
+    fill: var(--surface2);
+    stroke: var(--muted);
+  }
+
+  .name {
+    display: block;
+    font: 600 var(--text-sm) / 1.3 var(--head);
+  }
+
+  b {
+    font: 700 var(--text-lg) / 1.2 var(--head);
+  }
+
+  .none b {
+    color: var(--muted);
+  }
+
+  /* Forced colours do not reach the fill and the stroke of a drawing. */
+  @media (forced-colors: active) {
+    .bar,
+    .seat {
+      fill: CanvasText;
+      stroke: CanvasText;
+    }
+
+    .bar {
+      border-color: CanvasText;
+    }
+
+    .none .seat {
+      fill: Canvas;
+      stroke: CanvasText;
+    }
+  }
+</style>

@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
+import { addOpinion } from "../../test/db/courts";
 import {
   addBill,
   addDocument,
@@ -40,7 +41,7 @@ async function cardsByKey(congress = 119) {
 
 beforeEach(async () => {
   await db.execute(
-    "truncate table votes, bills, members, presidential_documents, ingest_runs cascade",
+    "truncate table votes, bills, members, presidential_documents, court_opinions, court_arguments, ingest_runs cascade",
   );
 });
 
@@ -873,6 +874,34 @@ test("the page is as old as the oldest of its sources", async () => {
     .insert(ingestRuns)
     .values(run("presidential-documents", new Date("2026-12-03T00:00:00Z")));
   expect((await read()).lastUpdated).toEqual(votesAt);
+});
+
+test("the Supreme Court is that of its current term, whichever Congress is shown", async () => {
+  await addOpinion(db, 2026, 1);
+  await addOpinion(db, 2025, 1);
+  expect((await read()).courts).toMatchObject({ term: 2026, opinions: 1 });
+  expect((await read(120)).courts.opinions).toBe(1);
+  // It counts for the age of the page once it has been loaded.
+  const courtsAt = new Date("2026-11-20T00:00:00Z");
+  const run = (source: string, finishedAt: Date) => ({
+    source,
+    status: "succeeded" as const,
+    startedAt: finishedAt,
+    finishedAt,
+  });
+  await db.insert(ingestRuns).values(run("supreme-court", courtsAt));
+  expect(await read()).toMatchObject({
+    lastUpdated: courtsAt,
+    sources: ["Supreme Court"],
+  });
+  const later = new Date("2026-12-01T00:00:00Z");
+  await db
+    .insert(ingestRuns)
+    .values(["bills", "members", "votes"].map((id) => run(id, later)));
+  expect(await read()).toMatchObject({
+    lastUpdated: courtsAt,
+    sources: ["Congress.gov", "Senate.gov", "Supreme Court"],
+  });
 });
 
 test("the executive orders are those of the term, whichever Congress is shown", async () => {

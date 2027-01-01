@@ -26,6 +26,10 @@ export const missingOpinionsUrl = `${site}/opinions/USReports.aspx`;
 export const argumentsUrl = (term: number): string =>
   `${site}/oral_arguments/argument_transcript/${term}`;
 
+/** The Court's orders of the term. The site links to them and does not load them. */
+export const ordersUrl = (term: number): string =>
+  `${site}/orders/ordersofthecourt/${String(term % 100).padStart(2, "0")}`;
+
 export interface Revision {
   revisedOn: string;
   diffUrl: string;

@@ -7,6 +7,7 @@ const siteNames: Record<string, string> = {
   "www.senate.gov": "Senate.gov",
   "www.federalregister.gov": "FederalRegister.gov",
   "www.govinfo.gov": "GovInfo.gov",
+  "www.supremecourt.gov": "SupremeCourt.gov",
   "fiscaldata.treasury.gov": "FiscalData.Treasury.gov",
   "github.com": "GitHub.com",
 };

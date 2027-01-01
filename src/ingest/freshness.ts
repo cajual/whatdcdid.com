@@ -78,7 +78,7 @@ const halfFields = {
 } as const;
 
 /** The summary of the last successful run. */
-function latestSummary(db: Db, source: string) {
+export function latestSummary(db: Db, source: string) {
   const latest = db
     .select({ summary: ingestRuns.summary })
     .from(ingestRuns)
@@ -88,6 +88,15 @@ function latestSummary(db: Db, source: string) {
   return sql<Record<string, unknown> | null>`${latest}`.mapWith(
     ingestRuns.summary,
   );
+}
+
+/** When the last successful run finished. */
+export function latestFinish(db: Db, source: string) {
+  const latest = db
+    .select({ finishedAt: max(ingestRuns.finishedAt) })
+    .from(ingestRuns)
+    .where(succeeded(source));
+  return sql<Date | null>`${latest}`.mapWith(ingestRuns.finishedAt);
 }
 
 /**
@@ -248,23 +257,29 @@ export async function documentsFreshness(
   };
 }
 
-/** The age and the sources of a page that also shows another source, by default the president's documents, once loaded. */
-export function withDocuments(
+/** The age and the sources of a page that also shows the data of this publisher, once loaded. */
+export function withSource(
   page: { updated: Date | null; sources: string[] },
-  documents: { updated: Date | null; hasOthers: boolean },
-  name = "Federal Register",
+  publisher: string,
+  source: { updated: Date | null; hasOthers: boolean },
 ): { updated: Date | null; sources: string[] } {
-  if (!documents.updated) return page;
-  // Nothing else was ever loaded, so the documents are all the data on the page.
-  if (!documents.hasOthers) {
-    return { updated: documents.updated, sources: [name] };
+  if (!source.updated) return page;
+  // Nothing else was ever loaded, so this is all the data on the page.
+  if (!source.hasOthers) {
+    return { updated: source.updated, sources: [publisher] };
   }
   return {
     // Without one of the other sources the page has no time, because some of its data is missing.
     updated:
-      page.updated && documents.updated < page.updated
-        ? documents.updated
+      page.updated && source.updated < page.updated
+        ? source.updated
         : page.updated,
-    sources: [...page.sources, name],
+    sources: [...page.sources, publisher],
   };
 }
+
+/** The same with the president's documents. */
+export const withDocuments = (
+  page: { updated: Date | null; sources: string[] },
+  documents: { updated: Date | null; hasOthers: boolean },
+) => withSource(page, "Federal Register", documents);

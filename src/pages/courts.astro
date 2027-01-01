@@ -1,15 +1,38 @@
 ---
-import NotBuilt from "../components/NotBuilt.astro";
+import CourtsListing from "../components/CourtsListing.astro";
+import Sources from "../components/Sources.astro";
 import { currentCongress } from "../congress/congresses";
+import { db } from "../db/instance";
 import Base from "../layouts/Base.astro";
-import { pageLinks } from "../lib/next-pages";
-import { notBuilt } from "../lib/not-built";
+import { parseTerm, termSentence, unheldSentence } from "../lib/courts";
+import { afterCourts } from "../lib/next-pages";
 import { now } from "../lib/now";
 import { SITE_NAME } from "../lib/site";
+import { courtsPage } from "../queries/courts";
+import { argumentsUrl, opinionsUrl } from "../supreme-court/pages";
+import { currentTerm } from "../supreme-court/terms";
 
-const pages = pageLinks(currentCongress(now()));
+// What counts, and what the page must not say, is in docs/wiki/courts-page.md.
+
+const time = now();
+const current = currentTerm(time);
+const asked = Astro.url.searchParams.get("term");
+const term = parseTerm(asked, time);
+const unheld = unheldSentence(asked, time);
+const listing = await courtsPage(db, term);
 ---
 
-<Base title={`Courts | ${SITE_NAME}`} lastUpdated={undefined} sources={[]} next={[pages.president, pages.votes, pages.bills]}>
-  <NotBuilt level={1} title="Courts" holds={notBuilt.courts} />
+<Base title={`Courts | ${SITE_NAME}`} lastUpdated={listing.updated} sources={["Supreme Court"]} {...(term === current ? {} : { trail: { current: `October Term ${term}` } })} next={afterCourts(currentCongress(time))}>
+  <h1>Supreme Court</h1>
+  {unheld && <p><strong>{unheld}</strong></p>}
+  <p>
+    The opinions of the Supreme Court and the cases argued before it, from the lists on the Court's own website. {termSentence(term, current)}
+  </p>
+  <CourtsListing term={term} current={current} now={time} {...listing} />
+  <Sources
+    items={[
+      { label: `Supreme Court: Opinions of the Court, ${term}`, href: opinionsUrl(term) },
+      { label: `Supreme Court: Argument Transcripts, ${term}`, href: argumentsUrl(term) },
+    ]}
+  />
 </Base>

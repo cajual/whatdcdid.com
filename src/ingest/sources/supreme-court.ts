@@ -11,6 +11,7 @@ import {
   type SupremeCourtClient,
   SupremeCourtError,
 } from "../../supreme-court/client";
+import { docketsOf } from "../../supreme-court/dockets";
 import {
   type Argument,
   argumentsUrl,
@@ -21,7 +22,11 @@ import {
   readArguments,
   readOpinions,
 } from "../../supreme-court/pages";
-import { summarizeTerm } from "../../supreme-court/summary";
+import {
+  type CourtList,
+  nameList,
+  summarizeTerm,
+} from "../../supreme-court/summary";
 import { currentTerm, dayInWashington } from "../../supreme-court/terms";
 import { IncompleteRun, type Source, type Tx } from "../types";
 import {
@@ -30,8 +35,6 @@ import {
   storeJudgments,
 } from "./supreme-court-judgments";
 
-type List = "opinions" | "arguments";
-
 interface TermLists {
   term: number;
   opinions: ReturnType<typeof readOpinions>;
@@ -39,7 +42,7 @@ interface TermLists {
 }
 
 /** Names the list in the error of a page that cannot be used. */
-function read<T>(what: List, term: number, parse: () => T): T {
+function read<T>(what: CourtList, term: number, parse: () => T): T {
   try {
     return parse();
   } catch (cause) {
@@ -110,7 +113,7 @@ async function fetchTerms(client: SupremeCourtClient, now: Date) {
   const current = currentTerm(now);
   const today = dayInWashington(now);
   const terms: TermLists[] = [];
-  const missing: List[] = [];
+  const missing: CourtList[] = [];
   for (const term of [current - 1, current]) {
     const opinions = await fetchOpinions(client, term, today);
     const argued = await fetchArguments(client, term, today);
@@ -216,10 +219,6 @@ function findMovedRevisions(
       });
   });
 }
-
-/** The docket numbers in one as printed, which can name several cases. The first one leads. */
-const docketsOf = (printed: string): string[] =>
-  printed.split(/[\s,;&]+|\band\b/).filter(Boolean);
 
 /** Whether two arguments can be one of which the Court corrected the day or the docket number. */
 function isCorrection(a: ArgumentKey, b: ArgumentKey): boolean {
@@ -620,7 +619,7 @@ export const supremeCourt: Source = {
       revisionsStored: stored.revisions,
       argumentsStored: stored.arguments,
       requests: client.requests,
-      listsMissing: missing.map((what) => `${what} of ${current}`),
+      listsMissing: missing.map((what) => nameList(what, current)),
       ...summary,
       ...dockets.summary,
       ...judgments,

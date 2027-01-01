@@ -29,6 +29,7 @@ export const icons = {
   topic:
     "M3 3h8.500L21 12.500 12.500 21 3 11.500zM7.500 6.500a1 1 0 1 0 0 2a1 1 0 1 0 0-2z",
   parties: "M4 20V9h5v11zM15 20V4h5v16zM2 20h20",
+  speech: "M4 4h16v12h-9l-4 4v-4H4zM8 8h8M8 12h5",
   calendar: "M4 5.500h16V21H4zM4 10h16M8 3v5M16 3v5",
   method:
     "M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v14",

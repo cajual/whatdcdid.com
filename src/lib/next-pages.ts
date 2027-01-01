@@ -129,6 +129,21 @@ export function afterBill({
   return [...links, bills, ...(links.length === 0 ? [topics, allVotes] : [])];
 }
 
+/** From the Supreme Court: the votes on the president's nominees, the president, and the method. */
+export function afterCourts(congress: number): PageLink[] {
+  const { votes, president, method } = pageLinks(congress);
+  return [
+    {
+      ...votes,
+      label: "Votes on nominations",
+      href: votesPath({ congress, kind: "nomination" }),
+      line: "Senate votes on the people the president chose.",
+    },
+    president,
+    method,
+  ];
+}
+
 /** From a vote: the bill, the votes of that day, and the ways to see every vote. */
 export function afterVote({
   congress,

@@ -13,6 +13,7 @@ import BillsListing from "./BillsListing.astro";
 import BillVotes from "./BillVotes.astro";
 import CongressColumn from "./CongressColumn.astro";
 import CongressSwitch from "./CongressSwitch.astro";
+import CourtsColumn from "./CourtsColumn.astro";
 import HomeActivity from "./HomeActivity.astro";
 import KeyFigures from "./KeyFigures.astro";
 import LastUpdated from "./LastUpdated.astro";
@@ -1406,19 +1407,21 @@ test("a Congress without bills has a heading and one sentence, with no cards or 
 test("the trackers of a Congress without bills count none, and neither do orders before they are loaded", async () => {
   const html = await render(Trackers, {
     congress: 120,
+    courts: noCourts,
     counts: [],
     orders: null,
     unnamed: 0,
     gaps: noGaps,
   });
   expect(textOf(html)).toBe(
-    "Trackers Executive orders This site has none from the current term yet. Supreme Court rulings Not built yet. Cases decided this term. Top jobs unfilled Not built yet. Posts vacant or held by an acting official.",
+    "Trackers Executive orders This site has none from the current term yet. Supreme Court opinions No number to show for the current term yet. Top jobs unfilled Not built yet. Posts vacant or held by an acting official.",
   );
   expect(html).not.toMatch(/<a\b/);
 });
 
 test("the trackers say which bills they leave out and which may be behind", async () => {
   const html = await render(Trackers, {
+    courts: noCourts,
     orders: null,
     unnamed: 0,
     gaps: noGaps,
@@ -1482,6 +1485,7 @@ describe("the trackers once the Congress has ended", () => {
     ],
   ])("when %s", async (_, waiting, links, sentence) => {
     const html = await render(Trackers, {
+      courts: noCourts,
       orders: null,
       unnamed: 0,
       gaps: noGaps,
@@ -2338,9 +2342,98 @@ test.each([
   );
 });
 
+const noCourts = {
+  term: 2026,
+  opinions: null,
+  arguments: null,
+  newest: [],
+  counts: null,
+  missing: [],
+  updated: null,
+};
+const courts = {
+  ...noCourts,
+  opinions: 2,
+  arguments: 21,
+  newest: [
+    { rNumber: 2, decidedOn: "2026-12-09", caseName: "Salazar v. Paramount" },
+    { rNumber: 1, decidedOn: "2026-10-14", caseName: "FCC v. Brown" },
+  ],
+};
+const unread = { opinionsRejected: 1, argumentsRejected: 2 };
+
+test("the tracker of the Supreme Court's opinions says what it counts, or gives no number", async () => {
+  const tracker = (changes: object) =>
+    render(Trackers, {
+      congress: 119,
+      counts: [],
+      orders: null,
+      unnamed: 0,
+      gaps: noGaps,
+      courts: { ...courts, ...changes },
+    });
+  expect(linksIn(await tracker({}))).toEqual([
+    {
+      href: "/courts#opinions",
+      current: undefined,
+      text: "2 Supreme Court opinions Opinions listed by the Court this term, which began on October 5, 2026",
+    },
+  ]);
+  expect(textOf(await tracker({ counts: unread }))).toContain(
+    "list could not be read, so the number of opinions may be up to 1 too low.",
+  );
+  const none = await tracker(noCourts);
+  expect(linksIn(none)).toEqual([]);
+  expect(textOf(none)).toContain(
+    "Supreme Court opinions No number to show for the current term yet.",
+  );
+});
+
+test("the Courts column has the term's figures and its newest opinions", async () => {
+  const html = await render(CourtsColumn, { courts });
+  expect(linksIn(html).map(({ href, text }) => [href, text])).toEqual([
+    ["/courts#opinions", "Opinions listed by the Court this term"],
+    ["/courts#arguments", "Arguments this term with a transcript posted"],
+    ["/courts?term=2026#opinion-2026-2", "Salazar v. Paramount"],
+    ["/courts?term=2026#opinion-2026-1", "FCC v. Brown"],
+    ["/courts", "Courts page"],
+  ]);
+  const text = textOf(html);
+  expect(text).toContain("FCC v. Brown October 14, 2026");
+  expect(text).not.toMatch(/vote|won|not built|could not be read/i);
+});
+
+test("the Courts column says what could not be read, also when that is everything", async () => {
+  for (const changes of [{}, { ...noCourts }]) {
+    const text = textOf(
+      await render(CourtsColumn, {
+        courts: { ...courts, ...changes, counts: unread },
+      }),
+    );
+    expect(text).toContain("so the number of opinions may be up to 1 too low.");
+    expect(text).toContain(
+      "so the number of arguments may be up to 2 too low.",
+    );
+  }
+});
+
+test("without the term, the Courts column says why and has no zero", async () => {
+  const text = textOf(await render(CourtsColumn, { courts: noCourts }));
+  expect(text).toContain("lists for October Term 2026 yet.");
+  expect(text).not.toMatch(/\b0\b|Newest/);
+  expect(
+    textOf(
+      await render(CourtsColumn, {
+        courts: { ...noCourts, missing: ["opinions"] },
+      }),
+    ),
+  ).toContain("The Court had not posted its list of opinions");
+});
+
 test("the tracker of executive orders does not depend on the Congress", async () => {
   const html = await render(Trackers, {
     congress: 120,
+    courts: noCourts,
     counts: [],
     orders: 1298,
     unnamed: 0,
@@ -2360,6 +2453,7 @@ test("the tracker and the president's page say when their numbers may be off", a
   const tracker = (changes: object) =>
     render(Trackers, {
       congress: 119,
+      courts: noCourts,
       counts: [],
       orders: 5,
       unnamed: 0,
@@ -2388,6 +2482,7 @@ test("the tracker and the president's page say when their numbers may be off", a
 test("the home page says what an unknown kind means for the number of executive orders", async () => {
   const html = await render(Trackers, {
     congress: 119,
+    courts: noCourts,
     counts: [],
     orders: 5,
     unnamed: 0,
@@ -2408,6 +2503,7 @@ test("without a president, both pages say why there is no number", async () => {
     textOf(
       await render(Trackers, {
         congress: 119,
+        courts: noCourts,
         counts: [],
         orders: null,
         unnamed: 0,

@@ -1,7 +1,7 @@
 ---
-import BranchHeading from "../components/BranchHeading.astro";
 import CongressColumn from "../components/CongressColumn.astro";
 import CongressSwitch from "../components/CongressSwitch.astro";
+import CourtsColumn from "../components/CourtsColumn.astro";
 import HomeActivity from "../components/HomeActivity.astro";
 import Icon from "../components/Icon.astro";
 import MoneyPart from "../components/MoneyPart.astro";
@@ -35,6 +35,7 @@ const {
   orders,
   unnamed,
   gaps,
+  courts,
   money,
   laws,
   halfway,
@@ -73,21 +74,13 @@ const newHere = [
       <h2>Top headlines</h2>
       <NotBuilt holds={notBuilt.headlines} />
     </section>
-    <Trackers congress={congress} counts={counts} orders={orders} unnamed={unnamed} gaps={gaps} />
+    <Trackers congress={congress} counts={counts} orders={orders} unnamed={unnamed} gaps={gaps} courts={courts} />
   </div>
 
   <div class="row branches">
     <CongressColumn congress={congress} now={time} hasBills={counts.length > 0} laws={laws} halfway={halfway} />
     <PresidentColumn orders={orders} hasBills={counts.length > 0} />
-    <section data-section="courts">
-      <BranchHeading
-        kind="courts"
-        name="Courts"
-        does="decide what they mean"
-      />
-      <NotBuilt holds={notBuilt.courts} />
-      <MoreLink label="Courts page" href="/courts" />
-    </section>
+    <CourtsColumn courts={courts} />
   </div>
 
   <div class="row below">

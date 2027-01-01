@@ -1,0 +1,129 @@
+---
+import {
+  authorLine,
+  hasDrawing,
+  isOnApplication,
+  opinionId,
+  revisedLine,
+} from "../lib/courts";
+import { formatDate } from "../lib/format";
+import type { OpinionRow } from "../queries/courts";
+import ExternalLink from "./ExternalLink.astro";
+import JusticeBench from "./JusticeBench.astro";
+
+// One opinion. The parts always come in this order: the case, the result, the summary,
+// who wrote it, and where to go next. The site does not know the result yet, so that part is left
+// out and the card says nothing about it.
+
+type Props = { opinion: OpinionRow; term: number };
+
+const {
+  rNumber,
+  decidedOn,
+  docketNumber,
+  caseName,
+  authorCode,
+  courtSummary,
+  pdfUrl,
+  revisedOn,
+  arguments: argued,
+} = Astro.props.opinion;
+const { term } = Astro.props;
+const drawing = { term, authorCode };
+---
+
+<li class="card edged" id={opinionId(term, rNumber)}>
+  <div class="case">
+    {isOnApplication(docketNumber) && <span class="chip">Ruling on an application</span>}{" "}
+    <h4>{caseName}</h4>{" "}
+    <time datetime={decidedOn}>{formatDate(decidedOn)}</time>
+  </div>{" "}
+  {courtSummary && (
+    <figure>
+      <h5>Summary on the Court's website</h5>{" "}
+      <blockquote>{courtSummary}</blockquote>
+    </figure>
+  )}{" "}
+  <div class="author">
+    <p>{authorLine(authorCode)}</p>{" "}
+    {hasDrawing(drawing) && <JusticeBench {...drawing} />}
+  </div>{" "}
+  <div class="links">
+    <ExternalLink href={pdfUrl} label={`Opinion (PDF), ${caseName}`}>Opinion (PDF)</ExternalLink>{" "}
+    {argued.map(({ arguedOn, transcriptUrl }) => (
+      <ExternalLink href={transcriptUrl} label={`Argument of ${formatDate(arguedOn)} (PDF), ${caseName}`}>Argument of {formatDate(arguedOn)} (PDF)</ExternalLink>
+    ))}{" "}
+    <span>No. {docketNumber}</span>{" "}
+    {revisedOn.length > 0 && <span>{revisedLine(revisedOn)}</span>}
+  </div>
+</li>
+
+<style>
+  li {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    font: var(--text-sm) / 1.5 var(--sans);
+    scroll-margin-top: var(--space-3);
+  }
+
+  /* The opinion that a link led to. */
+  li:target {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .chip {
+    display: inline-block;
+    margin-bottom: var(--space-2);
+  }
+
+  h4 {
+    margin: 0;
+    font: 700 1.35rem / 1.2 var(--head);
+    text-wrap: pretty;
+  }
+
+  time,
+  .links span {
+    color: var(--muted);
+  }
+
+  figure {
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    border-left: 4px solid var(--accent);
+    background: var(--bg);
+  }
+
+  h5 {
+    margin: 0 0 var(--space-1);
+    font: 700 0.85rem / 1.5 var(--head);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  blockquote {
+    margin: 0;
+    font-size: var(--text-base);
+  }
+
+  /* At the foot of the card, so that the seats and the links of a row of cards line up. */
+  .author {
+    margin-top: auto;
+  }
+
+  .author p {
+    margin: 0 0 var(--space-3);
+    font-weight: 700;
+  }
+
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) 1.25rem;
+    margin-bottom: 0;
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--rule);
+  }
+</style>

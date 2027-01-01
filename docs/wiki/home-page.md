@@ -1,15 +1,15 @@
 # The home page
 
-`src/pages/index.astro` is the front page for the three branches of government. Congress is drawn from stored data. The Money part has two figures from the US Treasury. The President column has the number of executive orders that the tracker also shows, and a fixed text on what the president's page holds. Every other section is in its place and says that it is not built yet. The layout follows [mockup G](../superpowers/specs/2026-12-31-home-mockup-g.html), third version, which Ryan approved on 2026-12-31.
+`src/pages/index.astro` is the front page for the three branches of government. Congress is drawn from stored data. The Money part has two figures from the US Treasury. The President column has the number of executive orders that the tracker also shows, and a fixed text on what the president's page holds. The Courts column has the Supreme Court's current term. Every other section is in its place and says that it is not built yet. The layout follows [mockup G](../superpowers/specs/2026-12-31-home-mockup-g.html), third version, which Ryan approved on 2026-12-31.
 
-The page makes one call, `homePage(db, { congress, now, named })` in `src/queries/home.ts`, which reads everything in one snapshot. `src/lib/home.ts` has the fixed words and the addresses. The footer's time covers `bills`, `members`, and `votes`, because the page shows all three. Until a run of `votes` has succeeded, it covers the other two and names only Congress.gov, so that a site with bills and members does not say that no data is loaded. That takes one more query. It comes from `votesFreshness`, so the footer names Senate.gov too and says when the House's or the Senate's half of the last run stopped. The president's documents are treated in the same way: once their source has succeeded, the footer names the Federal Register, and its time is the older of the two. The US Treasury is treated in the same way, for the part on money.
+The page makes one call, `homePage(db, { congress, now, named })` in `src/queries/home.ts`, which reads everything in one snapshot. `src/lib/home.ts` has the fixed words and the addresses. The footer's time covers `bills`, `members`, and `votes`, because the page shows all three. Until a run of `votes` has succeeded, it covers the other two and names only Congress.gov, so that a site with bills and members does not say that no data is loaded. That takes one more query. It comes from `votesFreshness`, so the footer names Senate.gov too and says when the House's or the Senate's half of the last run stopped. The president's documents are treated in the same way: once their source has succeeded, the footer names the Federal Register, and its time is the older of the two. So are the Supreme Court's lists, which take one query for everything the page shows of them. The US Treasury is treated in the same way, for the part on money.
 
 | Part | Component | Data |
 | --- | --- | --- |
 | The last 30 days, with the page's heading | `HomeActivity`, `ActivityCards`, `TrendLine`, `DayChart` | Real for seven of the eight cards |
 | Top headlines | `NotBuilt` | None |
-| Trackers | `Trackers` | Real for three of the five |
-| Congress, President, Courts | `CongressColumn`, `PresidentColumn`, `BranchHeading`, `NotBuilt` | Real for Congress, and a fixed text for the president |
+| Trackers | `Trackers` | Real for four of the five |
+| Congress, President, Courts | `CongressColumn`, `PresidentColumn`, `CourtsColumn`, `BranchHeading` | Real for Congress and the courts, and one number with a fixed text for the president |
 | Money | `MoneyPart`, `KeyFigures` | Real |
 | Agencies | `NotBuilt` | None |
 | Who is in Congress | `SeatCharts`, `SeatChart` | Real |
@@ -80,13 +80,19 @@ The rule has a known limit. An action can be dated after its Congress ended, suc
 
 "Executive orders" counts the orders that the current president has signed since the term began, whichever Congress the page shows. It is the total of [the list](president-page.md#what-counts) it links to. Without a document from the current term it says so and gives no number. If documents are stored but none names a president, a note under the trackers says that instead. It does not say "not loaded", because right after a change of president the documents can be loaded and none be from the new term. A note under the trackers says when [the number may be off](president-page.md#when-the-numbers-may-be-off).
 
-The other two trackers have a name and one line on what they will count.
+"Supreme Court opinions" counts the opinions in the Court's list for its current term, whichever Congress the page shows. It is the first figure of [the courts page](courts-page.md#what-each-figure-counts), where it links to. It does not say "rulings" or "cases decided", because one opinion can decide several cases and the Court also rules by orders, which the site does not have. Without the term it gives no number, and a note says how many opinions could not be read.
+
+The last tracker has a name and one line on what it will count.
 
 ## The Congress column
 
 It shows the three newest laws and the two newest bills that one chamber passed, by the day of that event. A law without a recorded date comes last and shows none, and so does one whose date an older version of the rules filled, as for the cards. Those without a date are in order of their latest action, newest first. Titles stop after three lines, because some run to a paragraph.
 
 Under the list are links to the bills by topic and by party, and to how the parties and each member voted, in the Congress of the column. They show also when the column has no bill. They stand here and not under the chart because they cover the whole Congress and not the last 30 days.
+
+## The Courts column
+
+It has two figures from the Supreme Court's current term, the opinions listed and the arguments with a transcript, and the three newest opinions. Each figure leads to the list it counts on [the courts page](courts-page.md), and each opinion to its card. A figure is left out if the site has none and the Court's list is not known to have none. Before the first successful run of a term, the column says why it is empty, with the same sentence as the courts page. It says nothing about who won or how the justices voted, and does not say that it will.
 
 ## Money
 
@@ -104,4 +110,4 @@ The centre comes first in the markup, so that the page starts with its `h1` and 
 
 ## Parts that are not built
 
-What each will hold is in `src/lib/not-built.ts`, which `/courts` and `/agencies` read too. The president has [a page](president-page.md) already, so that column does not use `NotBuilt`. `PresidentColumn` says what the page lists and counts, or will once there is something to show, and that the president's travel and meetings with foreign leaders are not on the site yet. Change the text when the page gains one of those. There are no tiles for named agencies, although the mockup has them, because a status beside a real agency's name could be read as fact.
+What each will hold is in `src/lib/not-built.ts`, which `/agencies` reads too. The president has [a page](president-page.md) already, so that column does not use `NotBuilt`. `PresidentColumn` says what the page lists and counts, or will once there is something to show, and that the president's travel and meetings with foreign leaders are not on the site yet. Change the text when the page gains one of those. There are no tiles for named agencies, although the mockup has them, because a status beside a real agency's name could be read as fact.

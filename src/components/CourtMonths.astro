@@ -1,0 +1,189 @@
+---
+import { courtsPartPath, monthId, type TermMonth } from "../lib/courts";
+import { formatCount, formatDate, formatShortDate } from "../lib/format";
+import { formatMonth } from "../lib/president";
+
+// The opinions of each month of a term as one bar, which leads to the month's opinions. That is
+// why it has no ChartTips, which would lie over the links. A month
+// that has not begun, or that the site has not read yet, has no number, because a zero would say
+// that it had no opinion. The month of an old last read has its number only to that day.
+
+type Props = { months: TermMonth[]; term: number };
+
+const { months, term } = Astro.props;
+// At least five, so that a single opinion does not fill the chart.
+const most = Math.max(
+  5,
+  ...months.map(({ signed, unsigned }) => signed + unsigned),
+);
+const columns = months.map((month) => {
+  const total = month.signed + month.unsigned;
+  const name = formatMonth(month.month);
+  const { readTo } = month;
+  const until = readTo ? ` to ${formatDate(readTo).split(",")[0]}` : "";
+  return {
+    ...month,
+    total,
+    short: readTo ? `to ${formatShortDate(readTo)}` : name.slice(0, 3),
+    description: {
+      ahead: `${name}: still to come`,
+      unread: `${name}: not read yet`,
+      read: `${name}: ${formatCount(total)} ${total === 1 ? "opinion" : "opinions"}${until}${total > 0 ? `, ${month.signed} signed and ${month.unsigned} unsigned` : ""}`,
+    }[month.state],
+    href:
+      total > 0 ? courtsPartPath(term, monthId(term, month.month)) : undefined,
+    top: 100 - (100 * total) / most,
+    signedTop: 100 - (100 * month.signed) / most,
+  };
+});
+---
+
+<ol role="list" aria-label="Opinions by month">
+  {
+    columns.map(({ href, description, state, total, short, top, signedTop, signed, unsigned }, index) => {
+      const Column = href ? "a" : "div";
+      return (
+        <li>
+          <Column class:list={["month", { empty: state !== "read", late: index >= columns.length / 2 }]} href={href}>
+            <span class="text">{description}</span>
+            <svg aria-hidden="true">
+              {signed > 0 && <rect class="signed" y={`${signedTop}%`} width="100%" height={`${100 - signedTop}%`} />}
+              {unsigned > 0 && <rect class="unsigned" y={`${top}%`} width="100%" height={`${signedTop - top}%`} />}
+              {state === "read" && <text x="50%" y={`${top}%`} dy="-0.4em">{total}</text>}
+            </svg>
+            <span class="name" aria-hidden="true">{short}</span>
+          </Column>
+        </li>
+      );
+    })
+  }
+</ol>
+
+<style>
+  ol {
+    position: relative;
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: clamp(0.2rem, 0.6vw, 0.8rem);
+    margin: 0;
+    padding: 1.6rem 0 0;
+    list-style: none;
+  }
+
+  .month {
+    display: block;
+    text-align: center;
+    text-decoration: none;
+  }
+
+  /* A screen reader always gets the month in words. Others see them at the top of the chart, on
+     the side away from the bar, while the pointer or the focus is on the month. */
+  .text:not(:is(a, div):is(:hover, :focus-visible) > *) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  :is(:hover, :focus-visible) > .text {
+    position: absolute;
+    top: 0;
+    right: 0;
+    z-index: 1;
+    padding: 0.4rem 0.7rem;
+    border: 1px solid var(--rule);
+    border-left: 4px solid var(--accent);
+    border-radius: 6px;
+    background: var(--surface);
+    box-shadow: var(--shadow);
+    font: var(--text-xs) / 1.45 var(--sans);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  .late > .text {
+    right: auto;
+    left: 0;
+  }
+
+  svg {
+    display: block;
+    width: 100%;
+    height: clamp(8rem, 14vw, 13rem);
+    border-bottom: 2px solid var(--ink);
+    overflow: visible;
+  }
+
+  .empty svg {
+    border-bottom: 2px dashed var(--rule);
+  }
+
+  rect {
+    stroke: var(--accent);
+    stroke-width: 1.5;
+  }
+
+  .signed {
+    fill: var(--accent);
+  }
+
+  /* Hollow, so that no one has to tell two colours apart. */
+  .unsigned {
+    fill: var(--surface);
+  }
+
+  text {
+    fill: var(--ink);
+    font: 700 1rem var(--head);
+    text-anchor: middle;
+  }
+
+  .name {
+    display: block;
+    padding-top: 0.3rem;
+    color: var(--muted);
+    font: 600 0.8rem / 1.3 var(--head);
+  }
+
+  a .name {
+    color: var(--ink);
+    text-decoration: underline;
+    text-decoration-color: var(--accent);
+    text-underline-offset: 0.2em;
+  }
+
+  a:hover rect {
+    stroke: var(--ink);
+  }
+
+  a:hover .signed {
+    fill: var(--ink);
+  }
+
+  a:hover .name {
+    text-decoration-thickness: 2px;
+  }
+
+  /* Forced colours do not reach the fill and the stroke of a drawing. */
+  @media (forced-colors: active) {
+    .month svg {
+      border-color: CanvasText;
+    }
+
+    rect {
+      stroke: CanvasText;
+    }
+
+    .signed,
+    text {
+      fill: CanvasText;
+    }
+
+    .unsigned {
+      fill: Canvas;
+    }
+  }
+</style>
