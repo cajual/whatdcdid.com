@@ -185,7 +185,8 @@ export async function votesFreshness(
 }
 
 /**
- * What the last successful run of `presidential-documents` could not settle:
+ * What leaves the numbers of documents in doubt. All but `otherPresident`, which the query on the
+ * documents counts, are what the last successful run of `presidential-documents` could not settle:
  * docs/wiki/integration-federal-register.md says what each field counts.
  */
 export interface DocumentGaps {
@@ -195,6 +196,8 @@ export interface DocumentGaps {
   unlisted: number;
   unknownSubtypes: number;
   withoutPresident: number;
+  /** Documents of the term that name another president where that looks like a mistake. */
+  otherPresident: number;
 }
 
 /**
@@ -209,7 +212,7 @@ export async function documentsFreshness(
   updated: Date | null;
   othersUpdated: Date | null;
   hasOthers: boolean;
-  gaps: DocumentGaps;
+  gaps: Omit<DocumentGaps, "otherPresident">;
 }> {
   const id = "presidential-documents";
   const latest = await db

@@ -58,9 +58,9 @@ The first complete load, on 2026-12-31, stored 692 of 693 listed documents; the 
 
 `TERM_START` does not move by itself, and three things follow at the next change of president:
 
-- **Until someone moves it**, a run goes on loading both presidents' documents. The pages change to the new president with the first document that president signs and the Federal Register publishes. They then say "since the term began on" with the old date, which is wrong, so the constant has to move on that day. If a vice president takes over during a term, the date stays right, because the term is the same one.
+- **Until someone moves it**, a run goes on loading both presidents' documents. The pages change to the new president with the second document that president signs and the Federal Register publishes, by [the rule on the current president](president-page.md#what-counts). They then say "since the term began on" with the old date, which is wrong, so the constant has to move on that day. If a vice president takes over during a term, the date stays right, because the term is the same one.
 - **After it is moved**, a run fails as long as the list is empty, which is until the first presidential document is published on or after the new date. That can be one of the president before, and the runs then succeed.
-- **In between**, the pages count only documents signed since the new date. They can say that there are none yet, or show the president before if that president signed something on the last day, until the new president's first document is published.
+- **In between**, the pages count only documents signed since the new date. They can say that there are none yet, or show the president before if that president signed something on the last day, until the new president's documents take over by the same rule. They take over at once if the president before has no more documents in the term than the new one.
 
 ## Fixtures
 

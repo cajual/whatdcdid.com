@@ -377,7 +377,7 @@ export function homePage(
       halfway,
       members,
       { updated, sources, behind },
-      { orders, unnamed },
+      { orders, unnamed, otherPresident },
       { updated: documentsUpdated, hasOthers, gaps },
     ] = await Promise.all([
       readBillCards(snapshot, counted, now),
@@ -425,7 +425,7 @@ export function homePage(
       counts,
       orders,
       unnamed,
-      gaps,
+      gaps: { ...gaps, otherPresident },
       laws,
       halfway,
       members: { byChamber: members.byChamber, loading: members.loading },

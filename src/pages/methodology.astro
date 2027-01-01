@@ -276,7 +276,7 @@ const stageMeanings: Record<BillStage, string> = {
     <h2>The president's documents</h2>
     <div>
       <p>
-        The site counts the documents of the current president that were signed since the term began on {formatDate(TERM_START)} and that the Federal Register has published. The current president is the one who signed the newest document. A document goes by the day it was signed.
+        The site counts the documents of the current president that were signed since the term began on {formatDate(TERM_START)} and that the Federal Register has published. The current president is the one who signed the newest document, if that president has signed at least two and nobody else signed one after the first of them. Otherwise it is the one with the most documents, because a single document can have a mistake in its record. A document goes by the day it was signed.
       </p>
       <p>
         Some documents have no signing date on this site, because the Federal Register gives none, or gives one that cannot be read or is later than the day of publication. Such a document goes by the day it was published, and the list says so. The site cannot detect other wrong dates. If the Federal Register gives a signing date that is too early, the document counts in the wrong month, or not at all if the date is before the term.
@@ -288,13 +288,14 @@ const stageMeanings: Record<BillStage, string> = {
         The kind of each document is the one the Federal Register gives it. One that has no kind, or one this site does not know, is listed under “{kindWords.other.many}”, and one that names no president is left out. When the Federal Register publishes a document again to correct it, the site counts the document once and shows the first version, whose notes can name the later one. Titles are those of the documents themselves. The notes are the Federal Register's. The site adds no summary of what a document does.
       </p>
       <p>
-        The president's page and the home page say how far their numbers may be off if the last successful check found one of these:
+        The president's page and the home page say how far their numbers may be off if one of these was found:
       </p>
       <ul>
         <li>a document that could not be read</li>
         <li>a document whose kind, signing date, or president could not be read</li>
         <li>a document without a kind, or with one this site does not know</li>
         <li>a document that names no president</li>
+        <li>a document from the term that names another president, unless the record shows a change of president</li>
         <li>a document on this site that is no longer in the Federal Register's list, or is now listed there as a correction</li>
       </ul>
       <p>

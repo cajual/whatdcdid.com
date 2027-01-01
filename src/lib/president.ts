@@ -133,7 +133,7 @@ const gapWords = {
   },
 };
 
-/** What the last run left in doubt about the numbers on the page. */
+/** What is in doubt about the numbers on the page. */
 export function documentGapSentences(
   {
     rejected,
@@ -141,6 +141,7 @@ export function documentGapSentences(
     unlisted,
     unknownSubtypes,
     withoutPresident,
+    otherPresident,
   }: DocumentGaps,
   page: keyof typeof gapWords,
 ): string[] {
@@ -170,6 +171,11 @@ export function documentGapSentences(
       withoutPresident,
       (n, isOne) =>
         `${n} ${isOne ? "document names no president and is" : "documents name no president and are"} not counted, so ${numbers} may be up to ${n} too low.`,
+    ),
+    sentence(
+      otherPresident,
+      (n, isOne) =>
+        `${n} ${isOne ? "document from the current term names another president and is" : "documents from the current term name another president and are"} not counted, so ${numbers} may be up to ${n} too low.`,
     ),
   ].flat();
 }

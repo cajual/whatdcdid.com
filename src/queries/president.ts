@@ -35,14 +35,21 @@ const day = sql<string>`coalesce(${presidentialDocuments.signedOn}, ${presidenti
 const inTerm = gte(day, TERM_START);
 
 /**
- * The president who signed last in the current term, with the number of executive orders, or null
- * without a document that names one, with the number of documents that do not. On the first day of
- * a term both presidents can sign, so of two who signed last on the same day it is the one who
+ * The current president, with the number of executive orders, or null without a document of the
+ * term that names one, with the number of documents that do not.
+ *
+ * It is the one who signed last, if everything another president signed in the term came no later
+ * than their first day, and they signed two documents or more. One document can carry the wrong
+ * president or the wrong date, and would otherwise replace the whole page. In any other case it is
+ * the one with the most documents, and `otherPresident` counts the rest.
+ *
+ * On the first day of a term both presidents can sign, so of two who are equal it is the one who
  * signed nothing before the term. Only then does the day of publication decide.
  */
 async function currentPresident(db: Db): Promise<{
   president: { id: string; name: string; orders: number } | null;
   unnamed: number;
+  otherPresident: number;
 }> {
   const { kind, presidentId, presidentName, signedOn, publishedOn } =
     presidentialDocuments;
@@ -50,12 +57,19 @@ async function currentPresident(db: Db): Promise<{
   const id = sql<
     string | null
   >`case when ${presidentName} is not null then ${presidentId} end`;
-  const [last] = await db
+  const groups = await db
     .select({
       id,
       name: sql<string | null>`max(${presidentName})`,
       documents: sql<number>`(count(*) filter (where ${inTerm}))::int`,
       orders: sql<number>`(count(*) filter (where ${and(inTerm, eq(kind, "executive-order"))}))::int`,
+      signed: sql<number>`(count(${signedOn}) filter (where ${inTerm}))::int`,
+      firstSigned: sql<
+        string | null
+      >`(min(${signedOn}) filter (where ${inTerm}))::text`,
+      lastSigned: sql<
+        string | null
+      >`(max(${signedOn}) filter (where ${inTerm}))::text`,
     })
     .from(presidentialDocuments)
     .groupBy(id)
@@ -66,25 +80,53 @@ async function currentPresident(db: Db): Promise<{
       sql`coalesce(bool_or(${signedOn} < ${TERM_START}), false)`,
       sql`max(${publishedOn}) filter (where ${inTerm}) desc`,
       id,
-    )
-    .limit(1);
-  return last?.id && last.name
-    ? {
-        president: { id: last.id, name: last.name, orders: last.orders },
-        unnamed: 0,
-      }
-    : { president: null, unnamed: last?.documents ?? 0 };
+    );
+  const named = groups.flatMap(({ id, name, ...group }) =>
+    id && name ? [{ id, name, ...group }] : [],
+  );
+  const [last] = named;
+  if (!last) {
+    return {
+      president: null,
+      unnamed: groups[0]?.documents ?? 0,
+      otherPresident: 0,
+    };
+  }
+  const { firstSigned } = last;
+  const isLater =
+    firstSigned === null ||
+    named.every(
+      ({ id, lastSigned }) =>
+        id === last.id || lastSigned === null || lastSigned <= firstSigned,
+    );
+  const president =
+    isLater && (firstSigned === null || last.signed > 1)
+      ? last
+      : named.reduce((most, one) =>
+          one.documents > most.documents ? one : most,
+        );
+  return {
+    president,
+    unnamed: 0,
+    otherPresident:
+      isLater && president === last
+        ? 0
+        : named.reduce((sum, { documents }) => sum + documents, 0) -
+          president.documents,
+  };
 }
 
 /**
  * The executive orders the current president signed in this term, or null without a document from
- * it that names a president, with the number of documents that do not.
+ * it that names a president, with the other counts of `currentPresident`.
  */
-export async function signedOrders(
-  db: Db,
-): Promise<{ orders: number | null; unnamed: number }> {
-  const { president, unnamed } = await currentPresident(db);
-  return { orders: president?.orders ?? null, unnamed };
+export async function signedOrders(db: Db): Promise<{
+  orders: number | null;
+  unnamed: number;
+  otherPresident: number;
+}> {
+  const { president, ...others } = await currentPresident(db);
+  return { orders: president?.orders ?? null, ...others };
 }
 
 /** What the president's page shows, in one snapshot. */
@@ -116,7 +158,8 @@ export function presidentPage(
 }> {
   return inSnapshot(db, async (snapshot) => {
     const page = clampPage(requestedPage);
-    const { president, unnamed } = await currentPresident(snapshot);
+    const { president, unnamed, otherPresident } =
+      await currentPresident(snapshot);
     const billCounts = await stageCounts(snapshot, { congress });
     const {
       updated: documentsUpdated,
@@ -130,7 +173,7 @@ export function presidentPage(
         { updated: othersUpdated, sources: ["Congress.gov"] },
         { updated: documentsUpdated, hasOthers },
       ),
-      gaps,
+      gaps: { ...gaps, otherPresident },
     };
     if (!president) {
       return {

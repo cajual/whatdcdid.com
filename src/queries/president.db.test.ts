@@ -104,8 +104,60 @@ test("of two who signed last on one day, the president is the one who signed not
     signedOn: "2025-01-20",
     publishedOn: "2025-01-28",
   });
-  expect((await read()).president).toBe("President B");
+  expect(await read()).toMatchObject({
+    president: "President B",
+    gaps: { otherPresident: 0 },
+  });
   expect(await numbers()).toEqual(["first"]);
+});
+
+const presidentA = { presidentId: "a", presidentName: "President A" };
+
+test.each([
+  ["the newest of all", "2026-12-30"],
+  ["between those of the president", "2026-03-15"],
+])(
+  "one document that names another president, %s, does not change the page",
+  async (_, signedOn) => {
+    for (const month of ["01", "02", "04", "05"]) {
+      await addDocument(db, `b${month}`, { signedOn: `2026-${month}-01` });
+    }
+    const before = await read();
+    expect(before.gaps.otherPresident).toBe(0);
+    await addDocument(db, "stray", { ...presidentA, signedOn });
+    expect(await read()).toEqual({
+      ...before,
+      gaps: { ...before.gaps, otherPresident: 1 },
+    });
+    const home = await homePage(db, {
+      congress: 119,
+      now: new Date("2026-12-31T12:00:00Z"),
+      named: false,
+    });
+    expect(home.orders).toBe(4);
+    expect(home.gaps.otherPresident).toBe(1);
+  },
+);
+
+test("a new president takes over with the second document signed after the last of the one before", async () => {
+  for (const day of ["01", "02", "03"]) {
+    await addDocument(db, `a${day}`, {
+      ...presidentA,
+      signedOn: `2026-05-${day}`,
+    });
+  }
+  // On the last day of the president before. One alone could be a mistake in the record.
+  await addDocument(db, "b1", { signedOn: "2026-05-03" });
+  expect(await read()).toMatchObject({
+    president: "President A",
+    gaps: { otherPresident: 1 },
+  });
+  await addDocument(db, "b2", { signedOn: "2026-05-04" });
+  expect(await read()).toMatchObject({
+    president: "President B",
+    documents: { total: 2 },
+    gaps: { otherPresident: 0 },
+  });
 });
 
 test("documents from before the term give no number of orders", async () => {
@@ -120,10 +172,18 @@ test("documents of the term without a president are counted, and only if nobody 
   await addDocument(db, "c", { ...nobody, signedOn: "2025-01-19" });
   await addDocument(db, "d", { signedOn: "2025-01-19" });
   expect(await read()).toMatchObject({ president: null, unnamed: 2 });
-  expect(await signedOrders(db)).toEqual({ orders: null, unnamed: 2 });
+  expect(await signedOrders(db)).toEqual({
+    orders: null,
+    unnamed: 2,
+    otherPresident: 0,
+  });
   await addDocument(db, "e");
   expect(await read()).toMatchObject({ president: "President B", unnamed: 0 });
-  expect(await signedOrders(db)).toEqual({ orders: 1, unnamed: 0 });
+  expect(await signedOrders(db)).toEqual({
+    orders: 1,
+    unnamed: 0,
+    otherPresident: 0,
+  });
 });
 
 test("a president without a name is not shown", async () => {
@@ -241,6 +301,7 @@ test("the gaps are those of the last run that succeeded, also for the home page"
     unlisted: 0,
     unknownSubtypes: 0,
     withoutPresident: 0,
+    otherPresident: 0,
   };
   expect((await read()).gaps).toEqual(none);
   // A run from before the fields existed says nothing.
@@ -260,7 +321,7 @@ test("the gaps are those of the last run that succeeded, also for the home page"
     malformedSigningDates: 2,
     malformedPresidents: 3,
   };
-  const gaps = { ...same, malformed: 6 };
+  const gaps = { ...none, ...same, malformed: 6 };
   await db
     .insert(ingestRuns)
     .values([run(2, "succeeded", summary), run(3, "failed", {})]);

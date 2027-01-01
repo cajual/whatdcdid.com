@@ -509,3 +509,7 @@ Data model has a section on eight tables that migration 0012 adds before their s
 ## [2026-12-31] fix | Who is president, and what the pages say without one
 
 The president's page says that only signing dates in the term decide who is president and which case is left, that a date which is too early cannot be detected, and what both pages say when no stored document names a president. Federal Register says that a publication date in the future rejects the document. The source table no longer says that CRS report 98-611 explains what a determination is for.
+
+## [2026-12-31] fix | One document cannot change the president
+
+The president's page says when the newest signing date decides who is president and when the number of documents does, why two documents are needed, and which mistakes are still not caught. Federal Register says when the pages change to a new president.

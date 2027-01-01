@@ -183,6 +183,7 @@ test("each way in which the numbers can be off has one text, and only if it happ
     unlisted: 0,
     unknownSubtypes: 0,
     withoutPresident: 0,
+    otherPresident: 0,
   };
   const all = (count: number) => ({
     rejected: count,
@@ -190,6 +191,7 @@ test("each way in which the numbers can be off has one text, and only if it happ
     unlisted: count,
     unknownSubtypes: count,
     withoutPresident: count,
+    otherPresident: count,
   });
   expect(documentGapSentences(none, "president")).toEqual([]);
   expect(documentGapSentences(all(1), "president")).toEqual([
@@ -198,6 +200,7 @@ test("each way in which the numbers can be off has one text, and only if it happ
     "The Federal Register no longer lists 1 document stored here, or lists it as a correction of another, so the numbers of documents may be up to 1 too high.",
     "1 document has no kind, or one this site does not know, so it is under “Other documents” if it counts here. If it belongs to another kind, the number of that kind may be 1 too low.",
     "1 document names no president and is not counted, so the numbers of documents may be up to 1 too low.",
+    "1 document from the current term names another president and is not counted, so the numbers of documents may be up to 1 too low.",
   ]);
   expect(documentGapSentences(all(1200), "president")).toEqual([
     "1,200 documents in the Federal Register's list could not be read, so the numbers of documents may be up to 1,200 too low.",
@@ -205,6 +208,7 @@ test("each way in which the numbers can be off has one text, and only if it happ
     "The Federal Register no longer lists 1,200 documents stored here, or lists them as corrections of others, so the numbers of documents may be up to 1,200 too high.",
     "1,200 documents have no kind, or one this site does not know, so those that count here are under “Other documents”. If some belong to other kinds, the numbers of those kinds may be too low, by up to 1,200 in all.",
     "1,200 documents name no president and are not counted, so the numbers of documents may be up to 1,200 too low.",
+    "1,200 documents from the current term name another president and are not counted, so the numbers of documents may be up to 1,200 too low.",
   ]);
   // The home page has only the number of executive orders, and no "Other documents".
   const unknown = (count: number) =>

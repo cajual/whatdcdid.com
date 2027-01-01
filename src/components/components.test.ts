@@ -84,6 +84,7 @@ const noGaps = {
   unlisted: 0,
   unknownSubtypes: 0,
   withoutPresident: 0,
+  otherPresident: 0,
 };
 
 test("the switch links to each started Congress, marks the one shown, and keeps the filter", async () => {
@@ -2210,6 +2211,15 @@ test("the tracker and the president's page say when their numbers may be off", a
   expect(textOf(await renderPresident({ gaps }))).toContain(
     "could not be read, so the numbers of documents may be up to 2 too low.",
   );
+  const other = { ...noGaps, otherPresident: 1 };
+  for (const html of [
+    await tracker({ gaps: other }),
+    await renderPresident({ gaps: other }),
+  ]) {
+    expect(textOf(html)).toContain(
+      "1 document from the current term names another president and is not counted, so the number",
+    );
+  }
   expect(textOf(await tracker({ gaps: noGaps }))).not.toContain("may be");
   expect(textOf(await renderPresident())).not.toContain("may be");
 });
