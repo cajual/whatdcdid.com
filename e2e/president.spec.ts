@@ -266,10 +266,14 @@ for (const width of [320, 390, 820, 1280, 2560]) {
     ] as const) {
       await page.goto(path);
       expect(await sidewaysScroll(page), path).toBe(0);
-      const { lines, touched } = await lineAndWhatItTouches(
+      const { lines, pathsWithoutPoints, touched } = await lineAndWhatItTouches(
         page,
-        ".chart, .band, .month-norm li svg",
+        {
+          root: ".president-page",
+          charts: ".chart, .band, .month-norm li svg, .sticker",
+        },
       );
+      expect(pathsWithoutPoints, path).toBe(0);
       expect(lines[0]).toBeGreaterThan(6);
       expect(lines[1], path).toBeGreaterThan(drawn);
       expect(touched, path).toEqual([]);
