@@ -1,0 +1,48 @@
+---
+import {
+  type Bench,
+  benchDescription,
+  markWords,
+  seatMarks,
+} from "../lib/courts";
+import { justices } from "../supreme-court/justices";
+import JusticeSeat from "./JusticeSeat.astro";
+
+// The nine seats of the Court in a term, with the author of an opinion marked. Once the site knows
+// how the justices voted, `sides` draws each one's position. Put a `BenchKey` for the same
+// drawings on the page.
+
+type Props = Bench;
+
+const drawing = Astro.props;
+// A dissent sits lower than the rest, and a justice who agreed in part between the two.
+const lowered: Record<string, number> = { "in-part": 3.5, dissented: 7 };
+const seats = seatMarks(drawing).map(({ code, isAuthor, mark }, index) => ({
+  mark,
+  isAuthor,
+  x: 6 + index * 26,
+  // The bench is an arc, highest in the middle.
+  y: 9 + 0.55 * (index - 4) ** 2 + (lowered[mark] ?? 0),
+  title: `${justices.get(code)?.name ?? code}: ${markWords[mark].toLowerCase()}`,
+}));
+---
+
+<svg viewBox="0 0 244 52" role="img" aria-label={benchDescription(drawing)}>
+  {
+    seats.map(({ mark, isAuthor, x, y, title }) => (
+      <g transform={`translate(${x} ${y})`}>
+        <title>{title}</title>
+        <JusticeSeat mark={mark} isAuthor={isAuthor} />
+      </g>
+    ))
+  }
+</svg>
+
+<style>
+  svg {
+    display: block;
+    width: 100%;
+    max-width: 17rem;
+    overflow: visible;
+  }
+</style>

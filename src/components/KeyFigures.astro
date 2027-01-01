@@ -12,12 +12,14 @@ type Props = {
     /** The list that the number counts, if the site has one. */
     href?: string | undefined;
   }[];
+  /** For values of more than one word, such as "$40.90 trillion", which need wider cards. */
+  wide?: boolean;
 };
 
-const { figures } = Astro.props;
+const { figures, wide = false } = Astro.props;
 ---
 
-<dl class="numbers">
+<dl class:list={["numbers", { wide }]}>
   {
     figures.map(({ label, value, icon, href }) => (
       <div class:list={["figure", { "linked lifts": href }]}>
@@ -37,6 +39,10 @@ const { figures } = Astro.props;
     grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr));
     gap: 0.75rem;
     margin: 0 0 var(--space-3);
+  }
+
+  .wide {
+    grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr));
   }
 
   /* The number stands above its label, and the icon to the left of both. */

@@ -8,6 +8,13 @@ export function termStart(term: number): string {
   return `${term}-10-${String(day).padStart(2, "0")}`;
 }
 
+/** The last day of a term, which is the day before the next begins. */
+export function termEnd(term: number): string {
+  const next = new Date(termStart(term + 1));
+  next.setUTCDate(next.getUTCDate() - 1);
+  return next.toISOString().slice(0, 10);
+}
+
 /** Whether a day, as 2026-12-09, is in the term. */
 export function isInTerm(day: string, term: number): boolean {
   return day >= termStart(term) && day < termStart(term + 1);

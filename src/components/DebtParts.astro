@@ -1,0 +1,104 @@
+---
+import { formatMoney, percent } from "../lib/money";
+
+// Who the debt is owed to: one bar for all of it, split into the two parts Treasury gives.
+
+type Props = { heldByPublic: bigint; intragovernmental: bigint };
+
+const { heldByPublic, intragovernmental } = Astro.props;
+const split = percent(heldByPublic, heldByPublic + intragovernmental);
+const parts = [
+  {
+    kind: "public",
+    label: "Held by the public",
+    detail:
+      "Owed to people, companies, state and local governments, foreign governments, and the Federal Reserve Banks",
+    amount: heldByPublic,
+  },
+  {
+    kind: "own",
+    label: "Held by the government itself",
+    detail: "Owed to the government's own accounts, such as its trust funds",
+    amount: intragovernmental,
+  },
+];
+---
+
+<svg aria-hidden="true">
+  <rect class="public" width={`${split}%`} height="100%" />
+  <rect class="own" x={`${split}%`} width={`${100 - split}%`} height="100%" />
+  <line x1={`${split}%`} x2={`${split}%`} y1="0" y2="100%" />
+</svg>
+<dl>
+  {
+    parts.map(({ kind, label, detail, amount }) => (
+      <div>
+        <dt><i class={kind} aria-hidden="true" />{label}</dt>
+        <dd class="amount">{formatMoney(amount)}</dd>
+        <dd>{detail}</dd>
+      </div>
+    ))
+  }
+</dl>
+
+<style>
+  svg {
+    display: block;
+    width: 100%;
+    height: 2.5rem;
+    margin-bottom: var(--space-3);
+    forced-color-adjust: none;
+  }
+
+  rect.public {
+    fill: var(--accent);
+  }
+
+  rect.own {
+    fill: color-mix(in srgb, var(--accent) 40%, var(--surface));
+  }
+
+  line {
+    stroke: var(--surface);
+    stroke-width: 3;
+  }
+
+  dl {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0 0 var(--space-3);
+  }
+
+  dt {
+    font: 700 0.95rem / 1.4 var(--head);
+  }
+
+  i {
+    display: inline-block;
+    width: 0.8rem;
+    height: 0.8rem;
+    margin-right: 0.4rem;
+    border-radius: 2px;
+    vertical-align: -0.05rem;
+    forced-color-adjust: none;
+  }
+
+  i.public {
+    background: var(--accent);
+  }
+
+  i.own {
+    background: color-mix(in srgb, var(--accent) 40%, var(--surface));
+  }
+
+  dd {
+    margin: 0;
+    color: var(--muted);
+    font-size: var(--text-sm);
+  }
+
+  .amount {
+    color: var(--ink);
+    font: 700 1.6rem / 1.2 var(--head);
+  }
+</style>

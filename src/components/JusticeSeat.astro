@@ -1,0 +1,71 @@
+---
+import type { Mark } from "../lib/courts";
+
+// One seat of the bench, in a box of 24 by 24 with room for a pointer above it. What it says is a
+// shape and not only a colour: the more of a figure is filled, the more the justice agreed. A seat
+// without a known position is a dot, because a hollow figure is a dissent.
+
+type Props = { mark: Mark; isAuthor?: boolean };
+
+const { mark, isAuthor = mark === "author" } = Astro.props;
+const head = "M12 1.4a4.6 4.6 0 0 1 0 9.2a4.6 4.6 0 0 1 0-9.2z";
+const robe = "M3 23c0-7 3.5-10.5 9-10.5s9 3.5 9 10.5z";
+/** The part of the figure that is filled. */
+const filled = {
+  author: head + robe,
+  majority: head + robe,
+  "concurred-in-judgment": head,
+  "in-part": "M12 1.4a4.6 4.6 0 0 0 0 9.2zM3 23c0-7 3.5-10.5 9-10.5V23z",
+  dissented: undefined,
+  "did-not-take-part": undefined,
+  unknown: undefined,
+}[mark];
+---
+
+<g class:list={["seat", { author: isAuthor }]}>
+  {isAuthor && <path class="full" d="M7.5 -8h9l-4.5 6z" />}
+  {mark === "unknown" ? (
+    <circle class="full" cx="12" cy="15" r="2.6" />
+  ) : (
+    <path class="outline" d={head + robe} stroke-dasharray={mark === "did-not-take-part" ? "2 2" : undefined} />
+  )}
+  {filled && <path class="filled" d={filled} />}
+</g>
+
+<style>
+  .seat {
+    fill: var(--muted);
+    stroke: var(--muted);
+    stroke-width: 1.2;
+  }
+
+  .author {
+    fill: var(--accent);
+    stroke: var(--ink);
+  }
+
+  .outline {
+    fill: var(--surface);
+  }
+
+  .full {
+    stroke: none;
+  }
+
+  .author .full {
+    fill: var(--ink);
+  }
+
+  /* Forced colours do not reach the fill and the stroke of a drawing. */
+  @media (forced-colors: active) {
+    .seat,
+    .author .full {
+      fill: CanvasText;
+      stroke: CanvasText;
+    }
+
+    .outline {
+      fill: Canvas;
+    }
+  }
+</style>

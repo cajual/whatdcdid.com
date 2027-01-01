@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
+import { addOpinion } from "../../test/db/courts";
 import {
   addBill,
   addDocument,
@@ -7,9 +8,11 @@ import {
   listedOnly,
   reserved,
 } from "../../test/db/rows";
+import { treasuryRecords } from "../../test/treasury";
 import type { StoredVote } from "../congress/votes";
 import { createDb } from "../db/client";
 import { ingestRuns } from "../db/schema";
+import { storeTreasury } from "../ingest/sources/treasury";
 import { storeVote } from "../ingest/sources/votes";
 import { parseBillsParams } from "../lib/bills-list";
 import { cardListPath, homeWindow, trackers } from "../lib/home";
@@ -38,7 +41,7 @@ async function cardsByKey(congress = 119) {
 
 beforeEach(async () => {
   await db.execute(
-    "truncate table votes, bills, members, presidential_documents, ingest_runs cascade",
+    "truncate table votes, bills, members, presidential_documents, court_opinions, court_arguments, ingest_runs cascade",
   );
 });
 
@@ -873,6 +876,34 @@ test("the page is as old as the oldest of its sources", async () => {
   expect((await read()).lastUpdated).toEqual(votesAt);
 });
 
+test("the Supreme Court is that of its current term, whichever Congress is shown", async () => {
+  await addOpinion(db, 2026, 1);
+  await addOpinion(db, 2025, 1);
+  expect((await read()).courts).toMatchObject({ term: 2026, opinions: 1 });
+  expect((await read(120)).courts.opinions).toBe(1);
+  // It counts for the age of the page once it has been loaded.
+  const courtsAt = new Date("2026-11-20T00:00:00Z");
+  const run = (source: string, finishedAt: Date) => ({
+    source,
+    status: "succeeded" as const,
+    startedAt: finishedAt,
+    finishedAt,
+  });
+  await db.insert(ingestRuns).values(run("supreme-court", courtsAt));
+  expect(await read()).toMatchObject({
+    lastUpdated: courtsAt,
+    sources: ["Supreme Court"],
+  });
+  const later = new Date("2026-12-01T00:00:00Z");
+  await db
+    .insert(ingestRuns)
+    .values(["bills", "members", "votes"].map((id) => run(id, later)));
+  expect(await read()).toMatchObject({
+    lastUpdated: courtsAt,
+    sources: ["Congress.gov", "Senate.gov", "Supreme Court"],
+  });
+});
+
 test("the executive orders are those of the term, whichever Congress is shown", async () => {
   expect((await read()).orders).toBeNull();
   await addDocument(db, "a");
@@ -880,4 +911,73 @@ test("the executive orders are those of the term, whichever Congress is shown", 
   await addDocument(db, "c", { kind: "proclamation" });
   expect((await read()).orders).toBe(2);
   expect((await read(120)).orders).toBe(2);
+});
+
+describe("the government's money", () => {
+  beforeEach(async () => {
+    await db.execute(
+      "truncate table treasury_debt, treasury_months, treasury_outlays_by_function",
+    );
+  });
+  const load = (records = treasuryRecords()) =>
+    db.transaction((tx) => storeTreasury(tx, records, now));
+  const finish = (source: string, at: Date) =>
+    db.insert(ingestRuns).values({
+      source,
+      status: "succeeded",
+      startedAt: at,
+      finishedAt: at,
+    });
+
+  test("it is the newest debt and the deficit of the last full fiscal year", async () => {
+    expect((await read()).money).toEqual({ debt: null, year: null });
+    await load();
+    expect((await read()).money).toEqual({
+      debt: { recordDate: "2026-12-14", total: "40813138718473.76" },
+      year: { fiscalYear: 2026, deficit: "1988325772072.35" },
+    });
+  });
+
+  test("a year with a month missing is not one, and each half stands alone", async () => {
+    await load();
+    await db.execute(
+      "delete from treasury_months where month_end = '2026-03-31'",
+    );
+    expect((await read()).money.year).toMatchObject({ fiscalYear: 2025 });
+    await db.execute("delete from treasury_months");
+    expect((await read()).money).toMatchObject({
+      debt: { recordDate: "2026-12-14" },
+      year: null,
+    });
+    await load();
+    await db.execute("delete from treasury_debt");
+    expect((await read()).money).toMatchObject({
+      debt: null,
+      year: { fiscalYear: 2026 },
+    });
+  });
+
+  test("the page names Treasury and counts its age once it has figures", async () => {
+    const older = new Date("2026-12-15T09:00:00Z");
+    await finish("bills", now);
+    await finish("members", now);
+    await load();
+    await finish("treasury", older);
+    expect(await read()).toMatchObject({
+      lastUpdated: older,
+      sources: ["Congress.gov", "US Treasury"],
+    });
+  });
+
+  test("a page with nothing but Treasury's figures is as old as they are", async () => {
+    await load();
+    await finish("treasury", now);
+    expect(await read()).toMatchObject({
+      lastUpdated: now,
+      sources: ["US Treasury"],
+    });
+    // With only some of the other sources the page still has no time.
+    await finish("bills", now);
+    expect((await read()).lastUpdated).toBeNull();
+  });
 });

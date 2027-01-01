@@ -330,7 +330,7 @@ test("at 1280 pixels the links are on one row beside the name", async ({
   const tops = await links.evaluateAll((all) =>
     all.map((link) => link.getBoundingClientRect().top),
   );
-  expect(tops).toHaveLength(9);
+  expect(tops).toHaveLength(10);
   expect(new Set(tops).size).toBe(1);
   const name = await page.locator("header .name").boundingBox();
   expect(tops[0]).toBeLessThan((name?.y ?? 0) + (name?.height ?? 0));

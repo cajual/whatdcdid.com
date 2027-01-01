@@ -7,7 +7,7 @@ import { nominationsPath } from "./nominations";
 import { partyBillsPath } from "./party-bills";
 import { membersVotesPath, partyVotesPath, votesPath } from "./site";
 import { topicPath, topicsPath } from "./topic-pages";
-import type { Topic } from "./topics";
+import { findTopic, type Topic } from "./topics";
 
 // Where a reader can go from a page. Every page ends with two to four of these, and the home page
 // has its own. The lines say what the page holds and no more, so they need no approval.
@@ -77,6 +77,12 @@ export const pageLinks = (congress: number) =>
       icon: "agencies",
       line: "The president's nominations in this Congress, by outcome and by organization.",
     },
+    money: {
+      label: "Money",
+      href: "/money",
+      icon: "money",
+      line: "The national debt, and what the government took in and paid out.",
+    },
     method: {
       label: "How this works",
       href: "/methodology",
@@ -128,6 +134,21 @@ export function afterBill({
   }
   const { bills, topics, votes: allVotes } = pageLinks(congress);
   return [...links, bills, ...(links.length === 0 ? [topics, allVotes] : [])];
+}
+
+/** From the Supreme Court: the votes on the president's nominees, the president, and the method. */
+export function afterCourts(congress: number): PageLink[] {
+  const { votes, president, method } = pageLinks(congress);
+  return [
+    {
+      ...votes,
+      label: "Votes on nominations",
+      href: votesPath({ congress, kind: "nomination" }),
+      line: "Senate votes on the people the president chose.",
+    },
+    president,
+    method,
+  ];
 }
 
 /** From a vote: the bill, the votes of that day, and the ways to see every vote. */
@@ -219,4 +240,25 @@ export function afterMember({
     });
   }
   return [...links, memberVotes, members, ...(votes > 0 ? [] : [allVotes])];
+}
+
+/** From the page on money: the bills on the budget, and who votes and signs. */
+export function afterMoney(congress: number): PageLink[] {
+  const { votes, president, method } = pageLinks(congress);
+  const budget = findTopic("budget-and-the-economy");
+  return [
+    ...(budget
+      ? [
+          {
+            label: budget.label,
+            href: topicPath(budget, { congress }),
+            icon: "topic" as const,
+            line: "The bills with this topic.",
+          },
+        ]
+      : []),
+    votes,
+    president,
+    method,
+  ];
 }

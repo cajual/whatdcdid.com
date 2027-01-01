@@ -413,11 +413,6 @@ export const trackersNotBuilt: {
   counts: string;
 }[] = [
   {
-    kind: "courts",
-    label: "Supreme Court rulings",
-    counts: "Cases decided this term",
-  },
-  {
     kind: "agencies",
     label: "Top jobs unfilled",
     counts: "Posts vacant or held by an acting official",

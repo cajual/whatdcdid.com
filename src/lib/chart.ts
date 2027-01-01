@@ -1,11 +1,11 @@
 // The numbers behind the line charts. Each line is drawn in a box of 100 by 100 that the
 // component stretches, so that no size has to be known here.
 
-/** Round values from zero to at least `largest`, with at most four steps. */
-export function axisTicks(largest: number): number[] {
+/** Round values from zero to at least `largest`, with at most `mostSteps` steps. */
+export function axisTicks(largest: number, mostSteps = 4): number[] {
   let step = 1;
   // 1, 2, 5, 10, 20, 50, and so on.
-  while (largest > 4 * step) {
+  while (largest > mostSteps * step) {
     step *= String(step).startsWith("2") ? 2.5 : 2;
   }
   const steps = Math.max(1, Math.ceil(largest / step));

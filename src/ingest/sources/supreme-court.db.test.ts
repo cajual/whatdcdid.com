@@ -1,13 +1,16 @@
 import { readFileSync } from "node:fs";
-import { asc, desc } from "drizzle-orm";
+import { asc, desc, eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, expect, test } from "vitest";
 import { createCongressClient } from "../../congress/client";
 import { createDb } from "../../db/client";
 import {
   courtArguments,
+  courtJudgments,
+  courtJusticePositions,
   courtOpinionRevisions,
   courtOpinions,
 } from "../../db/schema";
+import { JUDGMENT_RULES_VERSION } from "../../supreme-court/judgment";
 import { lastUpdated } from "../freshness";
 import { runSource } from "../run";
 import { supremeCourt } from "./supreme-court";
@@ -62,14 +65,20 @@ function respond(answer: string | URL | null | undefined): Response {
     : new Response("", { status: 503 });
 }
 
+const dockets = "https://www.supremecourt.gov/docket/docketfiles/html/public/";
+const isDocket = (address: string | number) =>
+  String(address).startsWith(dockets);
+
 /**
  * Runs the source once, with `changes` to the recorded pages. Null is a server error, and a URL
- * is a redirect to it. `clock` is given how many requests were sent.
+ * is a redirect to it. `clock` is given how many requests were sent. `docket` gives the answer
+ * for a docket page; without it that is the recorded entry.
  */
 async function run(
   changes: Partial<Record<keyof typeof pages, string | URL | null>> = {},
   at = now,
   clock: (requests: number) => Date = () => at,
+  docket: (name: string) => Response = (name) => docketPage(name),
 ) {
   const answers = new Map(
     Object.entries({ ...pages, ...changes }).map(([key, answer]) => [
@@ -84,8 +93,11 @@ async function run(
       clock: () =>
         clock(events.filter((event) => typeof event === "string").length),
       fetch: async (input) => {
-        events.push(String(input));
-        return respond(answers.get(String(input)));
+        const address = String(input);
+        events.push(address);
+        return isDocket(address)
+          ? docket(address.slice(dockets.length, -".html".length))
+          : respond(answers.get(address));
       },
       delay: async (ms) => {
         events.push(ms);
@@ -138,12 +150,17 @@ beforeEach(async () => {
 
 afterAll(close);
 
-test("a run stores both terms with four requests, each more than a second after the last", async () => {
-  const { status, error, summary, events } = await run();
+test("a run stores both terms with four requests and asks for 20 docket pages, each more than a second after the last", async () => {
+  const { status, error, summary, events } = await run(
+    {},
+    now,
+    undefined,
+    () => new Response("", { status: 404 }),
+  );
   expect(error).toBeUndefined();
   expect(status).toBe("succeeded");
-  // The term before comes first.
-  expect(events).toEqual([
+  // The term before comes first, and then the docket pages.
+  expect(events.slice(0, 7)).toEqual([
     addresses.opinions2025,
     1100,
     addresses.arguments2025,
@@ -152,12 +169,42 @@ test("a run stores both terms with four requests, each more than a second after 
     1100,
     addresses.arguments2026,
   ]);
+  const ofDockets = events.slice(7);
+  expect(ofDockets).toHaveLength(40);
+  ofDockets.forEach((event, index) => {
+    if (index % 2 === 0) expect(event).toBe(1100);
+    else expect(isDocket(event)).toBe(true);
+  });
   expect(summary).toEqual({
     opinionsStored: 76,
     revisionsStored: 1,
     argumentsStored: 79,
-    requests: 4,
+    requests: 24,
     listsMissing: [],
+    docketRequests: 20,
+    judgmentsListed: 76,
+    judgmentsStored: 0,
+    judgmentsReadAgain: 0,
+    judgmentsRemoved: 0,
+    judgmentsMissing: 0,
+    judgmentsNotFound: 20,
+    judgmentsSeveralEntries: 0,
+    rosterNotChecked: 0,
+    signedRefused: 0,
+    signedRefusals: [],
+    judgmentsFailed: 0,
+    judgmentsPending: 56,
+    judgmentsWaiting: 0,
+    docketFailedRuns: 0,
+    docketKnownPage: "none stored",
+    judgmentsStoppedBy: "budget",
+    judgmentsUnresolved: expect.any(Array),
+    judgmentsUnresolvedDropped: 0,
+    judgmentsOnApplications: 0,
+    positionsPlaced: 0,
+    positionsRefused: 0,
+    resultUnread: 0,
+    partyUnread: 0,
     opinionsListed2026: 3,
     opinionsRejected2026: 0,
     decrees2026: 0,
@@ -632,7 +679,7 @@ test("from the first Monday of October a run asks for the new term, and loads th
   const { status, error, summary, events } = await run({}, newTerm);
   expect(error).toBeUndefined();
   expect(status).toBe("succeeded");
-  expect(events.filter((event) => event !== 1100)).toEqual([
+  expect(events.filter((event) => event !== 1100 && !isDocket(event))).toEqual([
     addresses.opinions2026,
     addresses.arguments2026,
     addresses.opinions2027,
@@ -909,4 +956,870 @@ test("the only opinion of a new term can be one that cannot be read", async () =
     opinionsListed2026: 1,
     opinionsRejected2026: 1,
   });
+});
+
+// The docket pages.
+
+interface RecordedEntry {
+  docketNumber: string;
+  decidedOn: string;
+  filer: string | null;
+  entry: string;
+}
+const recordedEntries: RecordedEntry[] = JSON.parse(
+  readFileSync(
+    new URL(
+      "../../../test/fixtures/supreme-court/docket-entries.json",
+      import.meta.url,
+    ),
+    "utf8",
+  ),
+);
+const entryOf = (name: string) =>
+  recordedEntries.find(
+    ({ docketNumber }) => docketNumber.toLowerCase() === name,
+  );
+
+/** The recorded docket page of 25-459 as that of another case, with its recorded entry. */
+function docketPage(name: string, entry = entryOf(name)): Response {
+  if (!entry) return new Response("", { status: 404 });
+  const [year, month, day] = entry.decidedOn.split("-");
+  const monthName = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(
+    " ",
+  )[Number(month) - 1];
+  const filer =
+    entry.filer === "appellant"
+      ? "Appellant"
+      : entry.filer
+        ? "Petitioner"
+        : "Applicant";
+  return new Response(
+    [
+      ["Docket for 25-459", `Docket for ${name.toUpperCase()}`],
+      ["Salazar, Petitioner", `Salazar, ${filer}`],
+      [">Dec 09 2026<", `>${monthName} ${day} ${year}<`],
+      [/<td>Judgment REVERSED[\s\S]*?<br \/>/, `<td>${entry.entry} <br />`],
+    ].reduce<string>(
+      (page, [from, to]) => page.replace(from ?? "", () => String(to)),
+      recorded("docket.25-459"),
+    ),
+  );
+}
+
+const runWith = (
+  docket: (name: string) => Response,
+  at = now,
+  changes: Parameters<typeof run>[0] = {},
+  clock?: Parameters<typeof run>[2],
+) => run(changes, at, clock, docket);
+
+const askedFor = (events: (string | number)[]) =>
+  events
+    .filter(isDocket)
+    .map((address) => String(address).slice(dockets.length, -".html".length));
+
+const judgments = () =>
+  db
+    .select()
+    .from(courtJudgments)
+    .orderBy(desc(courtJudgments.term), desc(courtJudgments.rNumber));
+const positions = () =>
+  db
+    .select()
+    .from(courtJusticePositions)
+    .orderBy(
+      desc(courtJusticePositions.term),
+      desc(courtJusticePositions.rNumber),
+      asc(courtJusticePositions.justiceCode),
+    );
+
+/** Of the 57 signed opinions, those whose entry places every justice. */
+const placedCount = 49;
+
+/** Runs until every entry is stored. */
+async function loadAll() {
+  for (let times = 0; times < 4; times += 1) await runWith(docketPage);
+}
+
+test("four runs load every entry, newest first, and a fifth asks for none", async () => {
+  const first = await runWith(docketPage);
+  expect(first.error).toBeUndefined();
+  expect(askedFor(first.events).slice(0, 4)).toEqual([
+    "25-459",
+    "26a560",
+    "26a476",
+    "26a388",
+  ]);
+  expect(first.summary).toMatchObject({
+    docketRequests: 20,
+    judgmentsStored: 20,
+    judgmentsPending: 56,
+    judgmentsStoppedBy: "budget",
+    judgmentsUnresolved: [],
+  });
+  await runWith(docketPage);
+  await runWith(docketPage);
+  const fourth = await runWith(docketPage);
+  const state = {
+    judgmentsListed: 76,
+    judgmentsMissing: 0,
+    judgmentsNotFound: 0,
+    judgmentsFailed: 0,
+    judgmentsPending: 0,
+    judgmentsStoppedBy: null,
+    judgmentsOnApplications: 10,
+    positionsPlaced: placedCount,
+    positionsRefused: 76 - placedCount,
+    resultUnread: 0,
+    partyUnread: 0,
+    judgmentsSeveralEntries: 0,
+    rosterNotChecked: 0,
+    signedRefused: 8,
+    signedRefusals: [
+      "2025-65: partial-join",
+      "2025-64: partial-join",
+      "2025-63: application",
+      "2025-60: unrecognised-sentence",
+      "2025-54: placed-twice",
+      "2025-12: unrecognised-clause",
+      "2025-7: unrecognised-sentence",
+      "2025-4: partial-join",
+    ],
+  };
+  expect(fourth.summary).toMatchObject({
+    ...state,
+    docketRequests: 16,
+    judgmentsStored: 16,
+  });
+  const before = await judgments();
+  expect(before).toHaveLength(76);
+  const fifth = await runWith(docketPage, later);
+  // The counts of readings are of what is stored, so a run without work still has them.
+  expect(fifth.summary).toMatchObject({
+    ...state,
+    requests: 4,
+    docketRequests: 0,
+    judgmentsStored: 0,
+  });
+  expect(await judgments()).toEqual(before);
+});
+
+test("an entry is stored word for word with what was read from it, and nothing else of the page", async () => {
+  await loadAll();
+  const [salazar, application] = await judgments();
+  expect(salazar).toEqual({
+    term: 2026,
+    rNumber: 3,
+    entryOn: "2026-12-09",
+    entryText:
+      "Judgment REVERSED and case REMANDED. Gorsuch, J., delivered the opinion for a unanimous Court. Barrett, J., filed a concurring opinion.",
+    docketUrl: `${dockets}25-459.html`,
+    result: "reversed",
+    isRemanded: true,
+    prevailingParty: "petitioner",
+    majorityCount: 9,
+    dissentCount: 0,
+    rulesVersion: JUDGMENT_RULES_VERSION,
+    fetchedAt: now,
+  });
+  expect(application).toMatchObject({
+    docketUrl: `${dockets}26a560.html`,
+    result: null,
+    isRemanded: null,
+    prevailingParty: null,
+    majorityCount: null,
+    dissentCount: null,
+  });
+  const rows = await positions();
+  // Nine for each of the opinions whose justices were all placed.
+  expect(rows).toHaveLength(placedCount * 9);
+  expect(rows.filter(({ isAuthor }) => isAuthor)).toHaveLength(placedCount);
+  expect(rows[0]).toEqual({
+    term: 2026,
+    rNumber: 3,
+    justiceCode: "A",
+    position: "majority",
+    isAuthor: false,
+  });
+});
+
+test("a page that gives no entry is counted by its reason, named, and tried last in the next run", async () => {
+  const faulty = (name: string) => {
+    if (name === "25-459") return new Response("", { status: 404 });
+    if (name === "26a560") return new Response("<html>another page</html>");
+    if (name === "26a476") return new Response("", { status: 403 });
+    const entry = entryOf(name);
+    return name === "26a388" && entry
+      ? docketPage(name, { ...entry, entry: "Application referred." })
+      : docketPage(name);
+  };
+  const { status, summary } = await runWith(faulty);
+  expect(status).toBe("succeeded");
+  const unresolved = [
+    "2026-2: unreadable page; 1; 2026-12-31T12:00:00.000Z",
+    "2025-73: no entry; 1; 2026-12-31T12:00:00.000Z",
+    "2026-3: 404; 1; 2026-12-31T12:00:00.000Z",
+    "2026-1: 403; 0; 2026-12-31T12:00:00.000Z",
+  ];
+  expect(summary).toMatchObject({
+    judgmentsStored: 16,
+    judgmentsNotFound: 1,
+    judgmentsMissing: 1,
+    judgmentsFailed: 2,
+    judgmentsPending: 56,
+    judgmentsUnresolved: unresolved,
+  });
+  const second = await runWith(docketPage, later);
+  expect(askedFor(second.events)).not.toContain("25-459");
+  // They wait, and are still named.
+  expect(second.summary).toMatchObject({
+    judgmentsPending: 40,
+    judgmentsUnresolved: unresolved,
+  });
+  await runWith(docketPage, later);
+  const last = await runWith(docketPage, later);
+  expect(askedFor(last.events).slice(-4)).toEqual([
+    "26a560",
+    "26a388",
+    "25-459",
+    "26a476",
+  ]);
+  expect(last.summary).toMatchObject({
+    judgmentsPending: 0,
+    judgmentsUnresolved: [],
+  });
+});
+
+test("five temporary failures in a row stop the docket pages, and the run stores the rest", async () => {
+  let sent = 0;
+  const { status, summary, events } = await runWith((name) => {
+    sent += 1;
+    return sent <= 3 ? docketPage(name) : new Response("", { status: 503 });
+  });
+  expect(status).toBe("succeeded");
+  expect(askedFor(events)).toHaveLength(8);
+  expect(summary).toMatchObject({
+    opinionsStored: 76,
+    judgmentsStored: 3,
+    judgmentsFailed: 5,
+    judgmentsPending: 68,
+    judgmentsStoppedBy: "failures",
+  });
+  expect(await judgments()).toHaveLength(3);
+});
+
+test("the docket pages stop at the deadline", async () => {
+  const { status, summary } = await runWith(docketPage, now, {}, (requests) =>
+    minutesAfter(now, requests >= 6 ? minutesLeft : 0),
+  );
+  expect(status).toBe("succeeded");
+  expect(summary).toMatchObject({
+    docketRequests: 2,
+    judgmentsStored: 2,
+    judgmentsPending: 74,
+    judgmentsStoppedBy: "deadline",
+  });
+});
+
+/** Loads every entry but those of `names`, whose pages answer with `status` or `page`. */
+async function loadAllBut(names: string[], page: number | string) {
+  const answer = (name: string) => {
+    if (!names.includes(name)) return docketPage(name);
+    return typeof page === "number"
+      ? new Response("", { status: page })
+      : new Response(page);
+  };
+  for (let times = 0; times < 4; times += 1) await runWith(answer);
+  return answer;
+}
+const hoursAfter = (time: Date, hours: number) =>
+  minutesAfter(time, hours * 60);
+
+test("a page that never gives an entry is asked for less and less often", async () => {
+  // Its first failure is in the first of four runs, and its second in the last of them.
+  const answer = await loadAllBut(["25-459"], 404);
+  // A request for it is followed by one for the page of a stored entry.
+  const asked = async (at: Date) => {
+    const { summary, events } = await runWith(answer, at);
+    return [askedFor(events).length, summary?.judgmentsWaiting];
+  };
+  expect(await asked(hoursAfter(now, 2.5))).toEqual([0, 1]);
+  expect(await asked(hoursAfter(now, 3))).toEqual([2, 0]);
+  expect(await asked(hoursAfter(now, 26.5))).toEqual([0, 1]);
+  expect(await asked(hoursAfter(now, 27))).toEqual([2, 0]);
+  expect(await asked(hoursAfter(now, 27 + 167.5))).toEqual([0, 1]);
+  const week = await runWith(answer, hoursAfter(now, 27 + 168));
+  expect(askedFor(week.events)).toEqual(["25-459", "26a560"]);
+  expect(week.status).toBe("succeeded");
+  expect(week.summary).toMatchObject({
+    judgmentsNotFound: 1,
+    judgmentsUnresolved: ["2026-3: 404; 5; 2027-01-15T15:00:00.000Z"],
+  });
+  const found = await runWith(docketPage, hoursAfter(now, 27 + 336));
+  expect(found.summary).toMatchObject({
+    judgmentsStored: 1,
+    judgmentsUnresolved: [],
+  });
+});
+
+test("a correction of the opinion ends its wait", async () => {
+  const answer = await loadAllBut(["25-459"], 404);
+  const changes = {
+    opinions2026: change(pages.opinions2026, "25-459_new", "25-459_b"),
+  };
+  const corrected = await runWith(answer, later, changes);
+  expect(askedFor(corrected.events)).toEqual(["25-459", "26a560"]);
+  expect(corrected.summary).toMatchObject({
+    judgmentsUnresolved: ["2026-3: 404; 1; 2026-12-31T12:30:00.000Z"],
+  });
+});
+
+test("a correction ends the wait also if the run has no time to ask", async () => {
+  const answer = await loadAllBut(["25-459"], 404);
+  const changes = {
+    opinions2026: change(pages.opinions2026, "25-459_new", "25-459_b"),
+  };
+  const stopped = await runWith(answer, later, changes, (requests) =>
+    minutesAfter(later, requests >= 4 ? minutesLeft : 0),
+  );
+  expect(stopped.summary).toMatchObject({
+    judgmentsPending: 1,
+    judgmentsUnresolved: [],
+  });
+  const next = await runWith(answer, minutesAfter(later, 30), changes);
+  expect(askedFor(next.events)).toEqual(["25-459", "26a560"]);
+});
+
+test("a page that always answers with 500 is asked for twice more at once, and then waits", async () => {
+  // Its first two failures are in the four runs.
+  const answer = await loadAllBut(["25-459"], 500);
+  const results = [];
+  for (const hours of [0.5, 3, 3.5, 27, 27.5, 195, 195.5]) {
+    const { status, events, summary } = await runWith(
+      answer,
+      hoursAfter(now, hours),
+    );
+    expect(status).toBe("succeeded");
+    results.push([askedFor(events).length, summary?.judgmentsUnresolved]);
+  }
+  const line = (count: number, hours: number) => [
+    `2026-3: 500; ${count}; ${hoursAfter(now, hours).toISOString()}`,
+  ];
+  // The second request is for the page of a stored entry.
+  expect(results).toEqual([
+    [2, line(3, 3.5)],
+    [0, line(3, 3.5)],
+    [2, line(4, 27.5)],
+    [0, line(4, 27.5)],
+    [2, line(5, 195.5)],
+    [0, line(5, 195.5)],
+    [2, line(6, 363.5)],
+  ]);
+});
+
+test.each([401, 403, 429])(
+  "three refusals in a row with %i stop the docket pages",
+  async (refusal) => {
+    let sent = 0;
+    const answer = (name: string) => {
+      sent += 1;
+      // The third of these is an answer, so the count starts again after it.
+      return sent === 3
+        ? docketPage(name)
+        : new Response("", { status: refusal });
+    };
+    const { status, summary } = await runWith(answer);
+    expect(status).toBe("succeeded");
+    expect(summary).toMatchObject({
+      opinionsStored: 76,
+      docketRequests: 6,
+      judgmentsStored: 1,
+      judgmentsFailed: 5,
+      judgmentsPending: 70,
+      judgmentsStoppedBy: "refusals",
+    });
+  },
+);
+
+const otherPage = "<html>another page</html>";
+const withStatus = (status: number) => () => new Response("", { status });
+const withoutEntry = (name: string) => {
+  const entry = entryOf(name);
+  return entry
+    ? docketPage(name, { ...entry, entry: "Application referred." })
+    : docketPage(name);
+};
+/** The two newest opinions, and the newest after them. */
+const due = ["25-459", "26a560"];
+const knownPage = "26a476";
+/** Loads every entry but those of `due`, which have no failure that counts. */
+const loadAllButDue = () => loadAllBut(due, 403);
+
+test("refusals count for no opinion, and fail the third run with its writes kept, until a page can be read", async () => {
+  await loadAllButDue();
+  const at = (runs: number) => minutesAfter(now, 30 * runs);
+  const line = (label: string, time: Date) =>
+    `${label}: 403; 0; ${time.toISOString()}`;
+  for (const runs of [1, 2]) {
+    const result = await runWith(withStatus(403), at(runs));
+    expect(result.status).toBe("succeeded");
+    expect(askedFor(result.events)).toEqual([...due, knownPage]);
+    expect(result.summary).toMatchObject({
+      docketRequests: 3,
+      docketFailedRuns: runs,
+      docketKnownPage: "403",
+      judgmentsUnresolved: [line("2026-3", at(runs)), line("2026-2", at(runs))],
+    });
+  }
+  const third = await runWith(withStatus(403), at(3), newLink);
+  expect(third.status).toBe("failed");
+  expect(third.error).toBe(
+    "supreme-court: no docket page could be read in 3 runs, nor one that could be read before",
+  );
+  expect(third.summary).toMatchObject({
+    opinionsStored: 1,
+    docketFailedRuns: 3,
+  });
+  expect((await stored()).opinions[2]?.pdfUrl).toContain("610us1r01_b");
+  expect(await lastUpdated(db, ["supreme-court"])).toEqual(at(2));
+
+  const mended = await runWith(docketPage, at(4), newLink);
+  expect(mended.status).toBe("succeeded");
+  expect(mended.summary).toMatchObject({
+    docketFailedRuns: 0,
+    docketKnownPage: null,
+  });
+});
+
+test.each([
+  ["401", withStatus(401)],
+  ["429", withStatus(429)],
+  ["503", withStatus(503)],
+  ["404", withStatus(404)],
+  ["a redirect", withStatus(302)],
+  ["a page that is no docket page", () => new Response(otherPage)],
+])("if every page answers with %s, the third run fails", async (_, answer) => {
+  await loadAllButDue();
+  const statuses = [];
+  for (const hours of [0.5, 1, 4]) {
+    const { status } = await runWith(answer, hoursAfter(now, hours));
+    statuses.push(status);
+  }
+  expect(statuses).toEqual(["succeeded", "succeeded", "failed"]);
+});
+
+test.each([
+  ["404", withStatus(404), "read"],
+  ["403", withStatus(403), "read"],
+  ["a page that is no docket page", () => new Response(otherPage), "read"],
+  // Such a page is itself the proof that the site works.
+  ["a docket page without the entry", withoutEntry, null],
+])(
+  "three pages that always answer with %s never fail a run while the site works",
+  async (_, faulty, known) => {
+    const names = [...due, knownPage];
+    await loadAllBut(names, 503);
+    const before = await judgments();
+    const answer = (name: string) =>
+      names.includes(name) ? faulty(name) : docketPage(name);
+    for (const hours of [3, 27, 195, 363, 531]) {
+      const { status, events, summary } = await runWith(
+        answer,
+        hoursAfter(now, hours),
+      );
+      expect(status).toBe("succeeded");
+      expect(askedFor(events)).toEqual(known ? [...names, "26a388"] : names);
+      expect(summary).toMatchObject({
+        docketFailedRuns: 0,
+        docketKnownPage: known,
+        judgmentsStored: 0,
+      });
+    }
+    // The page of the stored entry is only looked at.
+    expect(await judgments()).toEqual(before);
+  },
+);
+
+test("the page of a stored entry counts as read if its entry is gone", async () => {
+  await loadAllButDue();
+  const { summary } = await runWith(
+    (name) => (name === knownPage ? withoutEntry(name) : withStatus(404)()),
+    later,
+  );
+  expect(summary).toMatchObject({
+    docketKnownPage: "read",
+    docketFailedRuns: 0,
+  });
+});
+
+test("without a stored entry no run is judged", async () => {
+  for (const hours of [0, 1, 2, 3]) {
+    const { status, summary } = await runWith(
+      withStatus(403),
+      hoursAfter(now, hours),
+    );
+    expect(status).toBe("succeeded");
+    expect(summary).toMatchObject({
+      docketRequests: 3,
+      docketFailedRuns: 0,
+      docketKnownPage: "none stored",
+    });
+  }
+});
+
+test("the page to compare with is not that of an opinion that is due itself", async () => {
+  await loadAll();
+  const changes = {
+    opinions2026: change(pages.opinions2026, "25-459_new", "25-459_b"),
+  };
+  const { events, summary } = await runWith(
+    (name) => (name === "25-459" ? withStatus(404)() : docketPage(name)),
+    later,
+    changes,
+  );
+  expect(askedFor(events)).toEqual(["25-459", "26a560"]);
+  expect(summary).toMatchObject({ docketKnownPage: "read" });
+});
+
+test("the page to compare with is one of the 20 requests", async () => {
+  // One entry is stored, and no other page answers.
+  await runWith((name) =>
+    name === "25-459" ? docketPage(name) : withStatus(404)(),
+  );
+  const { events, summary } = await runWith(withStatus(404), later);
+  expect(askedFor(events)).toHaveLength(20);
+  expect(askedFor(events).at(-1)).toBe("25-459");
+  expect(summary).toMatchObject({
+    docketRequests: 20,
+    docketKnownPage: "404",
+    judgmentsStoppedBy: "budget",
+  });
+});
+
+test("a run without time for the page to compare with is not judged", async () => {
+  await loadAllButDue();
+  await runWith(withStatus(403), later);
+  const { summary } = await runWith(
+    withStatus(403),
+    minutesAfter(later, 30),
+    {},
+    (requests) => minutesAfter(later, 30 + (requests >= 5 ? minutesLeft : 0)),
+  );
+  expect(summary).toMatchObject({
+    docketRequests: 1,
+    docketKnownPage: "deadline",
+    docketFailedRuns: 1,
+  });
+});
+
+test("runs stay failed while the pages wait, and no page then waits for more than a day", async () => {
+  await loadAllButDue();
+  const answer = () => new Response(otherPage);
+  for (const [hours, status, asked] of [
+    [0.5, "succeeded", 3],
+    [1, "succeeded", 3],
+    [3.5, "succeeded", 0],
+    [4, "failed", 3],
+    [5, "failed", 0],
+    [28, "failed", 3],
+    [51.5, "failed", 0],
+    [52, "failed", 3],
+  ] as const) {
+    const result = await runWith(answer, hoursAfter(now, hours));
+    expect([hours, result.status, askedFor(result.events).length]).toEqual([
+      hours,
+      status,
+      asked,
+    ]);
+  }
+  const mended = await runWith(docketPage, hoursAfter(now, 76));
+  expect(mended.status).toBe("succeeded");
+  expect(mended.summary).toMatchObject({ judgmentsStored: 2 });
+});
+
+test("runs stop failing once no opinion is without its entry", async () => {
+  await loadAll();
+  // A corrected opinion is due until its page is read again.
+  for (const hours of [1, 1.5]) {
+    await runWith(withStatus(403), hoursAfter(now, hours), newLink);
+  }
+  const failed = await runWith(withStatus(403), hoursAfter(now, 2), newLink);
+  expect(failed.status).toBe("failed");
+  await db.update(courtJudgments).set({ fetchedAt: hoursAfter(now, 2) });
+
+  const { status, events, summary } = await runWith(
+    withStatus(403),
+    hoursAfter(now, 2.5),
+    newLink,
+  );
+  expect(status).toBe("succeeded");
+  expect(askedFor(events)).toEqual([]);
+  expect(summary).toMatchObject({ docketFailedRuns: 0, docketKnownPage: null });
+});
+
+test("a wait from before the runs failed is shortened to a day", async () => {
+  const healthy = (name: string) => {
+    if (name === "25-459") return withStatus(404)();
+    return name === "26a560" ? withStatus(403)() : docketPage(name);
+  };
+  for (const hours of [0, 0, 0, 0, 3, 27]) {
+    await runWith(healthy, hoursAfter(now, hours));
+  }
+  const waitOf = (summary: Awaited<ReturnType<typeof run>>["summary"]) =>
+    [summary?.judgmentsUnresolved]
+      .flat()
+      .find((line) => /^2026-3:/.test(String(line)));
+  const second = [];
+  for (const hours of [28, 28.5, 29]) {
+    const { summary } = await runWith(withStatus(403), hoursAfter(now, hours));
+    second.push(waitOf(summary));
+  }
+  const line = (hours: number) =>
+    `2026-3: 404; 4; ${hoursAfter(now, hours).toISOString()}`;
+  expect(second).toEqual([line(195), line(195), line(53)]);
+});
+
+const newLink = {
+  opinions2026: change(pages.opinions2026, "610us1r01_gebh", "610us1r01_b"),
+};
+
+test("an opinion that changed is read again, also by a later run if the first could not", async () => {
+  await loadAll();
+  const edited = (name: string) => {
+    const entry = entryOf(name);
+    return docketPage(
+      name,
+      entry && { ...entry, entry: `${entry.entry} New.` },
+    );
+  };
+  const unavailable = () => new Response("", { status: 503 });
+  const before = await judgments();
+  const failed = await runWith(unavailable, later, newLink);
+  // The second one is for the page of the newest stored entry.
+  expect(askedFor(failed.events)).toEqual(["26a476", "25-459"]);
+  expect(failed.summary).toMatchObject({ judgmentsFailed: 1 });
+  // The stored entry stays meanwhile.
+  expect(await judgments()).toEqual(before);
+
+  const latest = minutesAfter(later, 30);
+  const second = await runWith(edited, latest, newLink);
+  expect(askedFor(second.events)).toEqual(["26a476"]);
+  expect(second.summary).toMatchObject({
+    opinionsStored: 0,
+    judgmentsStored: 1,
+  });
+  const [changed] = (await judgments()).filter(
+    ({ term, rNumber }) => term === 2026 && rNumber === 1,
+  );
+  expect(changed?.entryText).toMatch(/ New\.$/);
+  expect(changed?.fetchedAt).toEqual(latest);
+  const third = await runWith(edited, minutesAfter(latest, 30), newLink);
+  expect(askedFor(third.events)).toEqual([]);
+});
+
+test("a new entry that the rules cannot read takes the earlier positions away", async () => {
+  await loadAll();
+  const changes = {
+    opinions2026: change(pages.opinions2026, "25-459_new", "25-459_b"),
+  };
+  const { summary } = await runWith(
+    () =>
+      docketPage("25-459", {
+        docketNumber: "25-459",
+        decidedOn: "2026-12-09",
+        filer: "petitioner",
+        entry:
+          "Judgment REVERSED. Gorsuch, J., delivered the opinion of the Court, in a new way.",
+      }),
+    later,
+    changes,
+  );
+  expect(summary).toMatchObject({
+    judgmentsStored: 1,
+    positionsPlaced: placedCount - 1,
+  });
+  expect((await judgments())[0]).toMatchObject({
+    result: "reversed",
+    isRemanded: false,
+    majorityCount: null,
+    dissentCount: null,
+  });
+  expect((await positions())[0]?.rNumber).not.toBe(3);
+});
+
+test("the entry of a case that is no longer the opinion's is removed at once", async () => {
+  await loadAll();
+  const { summary } = await runWith(
+    () => new Response("", { status: 404 }),
+    later,
+    {
+      opinions2026: change(pages.opinions2026, ">25-459</td>", ">25-460</td>"),
+    },
+  );
+  expect(summary).toMatchObject({
+    judgmentsRemoved: 1,
+    judgmentsNotFound: 1,
+    judgmentsUnresolved: ["2026-3: 404; 1; 2026-12-31T12:30:00.000Z"],
+  });
+  expect(await judgments()).toHaveLength(75);
+  expect(await positions()).toHaveLength((placedCount - 1) * 9);
+});
+
+test.each([0, 99])(
+  "an entry that rules of version %i read is read again without a request",
+  async (rulesVersion) => {
+    await loadAll();
+    const before = {
+      judgments: await judgments(),
+      positions: await positions(),
+    };
+    // Callais is an appeal, which only the earlier reading says.
+    await db
+      .update(courtJudgments)
+      .set({ rulesVersion, majorityCount: 1, dissentCount: 1 });
+    await db
+      .update(courtJusticePositions)
+      .set({ position: "dissented", isAuthor: false });
+    const { summary, events } = await runWith(docketPage, later);
+    expect(askedFor(events)).toEqual([]);
+    expect(summary).toMatchObject({
+      judgmentsReadAgain: 76,
+      judgmentsStored: 0,
+      partyUnread: 0,
+    });
+    expect(await judgments()).toEqual(before.judgments);
+    expect(await positions()).toEqual(before.positions);
+    expect(
+      before.judgments.filter(
+        ({ prevailingParty }) => prevailingParty === "appellee",
+      ),
+    ).toHaveLength(1);
+  },
+);
+
+test("a corrected author takes the earlier positions away, also when the page cannot be read", async () => {
+  await loadAll();
+  const { summary } = await runWith(
+    () => new Response("", { status: 503 }),
+    later,
+    { opinions2026: change(pages.opinions2026, ">NG</td>", ">AB</td>") },
+  );
+  expect(summary).toMatchObject({
+    judgmentsFailed: 1,
+    judgmentsStored: 0,
+    judgmentsReadAgain: 1,
+    positionsPlaced: placedCount - 1,
+    signedRefused: 9,
+  });
+  expect(summary?.signedRefusals).toContain("2026-3: author-mismatch");
+  // The entry itself is still the case's.
+  expect((await judgments())[0]).toMatchObject({
+    result: "reversed",
+    prevailingParty: "petitioner",
+    majorityCount: null,
+    fetchedAt: now,
+  });
+  expect(await positions()).toHaveLength((placedCount - 1) * 9);
+});
+
+// A cut through the middle of such a character leaves half of it, which Postgres does not store
+// in the summary. The two lengths put the cut on either side.
+test.each(["", "a"])(
+  "a refused sentence with characters of two units, after %j, leaves only a code in the summary",
+  async (before) => {
+    const entry = entryOf("25-459");
+    const { status, error, summary } = await runWith((name) =>
+      docketPage(
+        name,
+        name === "25-459" && entry
+          ? {
+              ...entry,
+              entry: `${entry.entry} Thomas, J., filed ${before}${"\u{1D54F}".repeat(200)}.`,
+            }
+          : entryOf(name),
+      ),
+    );
+    expect(error).toBeUndefined();
+    expect(status).toBe("succeeded");
+    expect(summary?.signedRefusals).toContain("2026-3: unrecognised-sentence");
+    expect(await judgments()).toHaveLength(20);
+  },
+);
+
+test("a day with two judgments stores nothing and is counted", async () => {
+  const { summary } = await runWith((name) =>
+    name === "25-459"
+      ? new Response(
+          change(
+            recorded("docket.25-459"),
+            /<div class="card">\s*<table[^>]*>\s*<tr>\s*<td[^>]*>Dec 09/,
+            '<div class="card"><table class="ProceedingItem"><tr><td class="ProceedingDate">Dec 09 2026</td><td>Judgment in No. 25-460 AFFIRMED.</td></tr></table></div><div class="card"><table class="ProceedingItem"><tr><td class="ProceedingDate">Dec 09',
+          ),
+        )
+      : docketPage(name),
+  );
+  expect(summary).toMatchObject({
+    judgmentsStored: 19,
+    judgmentsMissing: 0,
+    judgmentsSeveralEntries: 1,
+    judgmentsUnresolved: [
+      "2026-3: several entries; 1; 2026-12-31T12:00:00.000Z",
+    ],
+  });
+});
+
+test("a unanimous decision after the roster was checked is counted, and no justice is placed", async () => {
+  const { summary } = await runWith(
+    (name) => {
+      const entry = entryOf(name);
+      return docketPage(
+        name,
+        name === "25-459" && entry
+          ? { ...entry, decidedOn: "2026-12-10" }
+          : entry,
+      );
+    },
+    now,
+    {
+      opinions2026: change(
+        pages.opinions2026,
+        ">12/09/26</td>",
+        ">12/10/26</td>",
+      ),
+    },
+  );
+  expect(summary).toMatchObject({ judgmentsStored: 20, rosterNotChecked: 1 });
+  expect((await positions()).some(({ term }) => term === 2026)).toBe(false);
+});
+
+test("without an earlier reading of who won, newer rules leave it out and count it", async () => {
+  await loadAll();
+  await db
+    .update(courtJudgments)
+    .set({ rulesVersion: 0, result: null, prevailingParty: null })
+    .where(eq(courtJudgments.docketUrl, `${dockets}25-459.html`));
+  const { summary } = await runWith(docketPage, later);
+  expect(summary).toMatchObject({ judgmentsReadAgain: 1, partyUnread: 1 });
+  expect((await judgments())[0]).toMatchObject({
+    result: "reversed",
+    prevailingParty: null,
+  });
+});
+
+test("the entry and the positions go with an opinion that is deleted", async () => {
+  await loadAll();
+  await db
+    .delete(courtOpinions)
+    .where(sql`${courtOpinions.term} = 2026 and ${courtOpinions.rNumber} = 3`);
+  expect(await judgments()).toHaveLength(75);
+  expect(await positions()).toHaveLength((placedCount - 1) * 9);
+});
+
+test("a run that fails on a list asks for no docket page", async () => {
+  const { status, events } = await runWith(docketPage, now, {
+    arguments2026: null,
+  });
+  expect(status).toBe("failed");
+  expect(askedFor(events)).toEqual([]);
+  expect(await judgments()).toEqual([]);
 });

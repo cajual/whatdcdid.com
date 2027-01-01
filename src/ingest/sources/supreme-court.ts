@@ -11,6 +11,7 @@ import {
   type SupremeCourtClient,
   SupremeCourtError,
 } from "../../supreme-court/client";
+import { docketsOf } from "../../supreme-court/dockets";
 import {
   type Argument,
   argumentsUrl,
@@ -21,11 +22,18 @@ import {
   readArguments,
   readOpinions,
 } from "../../supreme-court/pages";
-import { summarizeTerm } from "../../supreme-court/summary";
+import {
+  type CourtList,
+  nameList,
+  summarizeTerm,
+} from "../../supreme-court/summary";
 import { currentTerm, dayInWashington } from "../../supreme-court/terms";
-import type { Source, Tx } from "../types";
-
-type List = "opinions" | "arguments";
+import { IncompleteRun, type Source, type Tx } from "../types";
+import {
+  fetchEntries,
+  type JudgedOpinion,
+  storeJudgments,
+} from "./supreme-court-judgments";
 
 interface TermLists {
   term: number;
@@ -34,7 +42,7 @@ interface TermLists {
 }
 
 /** Names the list in the error of a page that cannot be used. */
-function read<T>(what: List, term: number, parse: () => T): T {
+function read<T>(what: CourtList, term: number, parse: () => T): T {
   try {
     return parse();
   } catch (cause) {
@@ -105,7 +113,7 @@ async function fetchTerms(client: SupremeCourtClient, now: Date) {
   const current = currentTerm(now);
   const today = dayInWashington(now);
   const terms: TermLists[] = [];
-  const missing: List[] = [];
+  const missing: CourtList[] = [];
   for (const term of [current - 1, current]) {
     const opinions = await fetchOpinions(client, term, today);
     const argued = await fetchArguments(client, term, today);
@@ -131,16 +139,7 @@ async function fetchTerms(client: SupremeCourtClient, now: Date) {
   return { terms, missing };
 }
 
-type StoredOpinion = Pick<
-  typeof courtOpinions.$inferSelect,
-  | "term"
-  | "rNumber"
-  | "docketNumber"
-  | "caseName"
-  | "decidedOn"
-  | "citation"
-  | "courtSummary"
->;
+type StoredOpinion = typeof courtOpinions.$inferSelect;
 type StoredRevision = Pick<
   typeof courtOpinionRevisions.$inferSelect,
   "term" | "rNumber" | "revisedOn" | "diffUrl"
@@ -221,10 +220,6 @@ function findMovedRevisions(
   });
 }
 
-/** The docket numbers in one as printed, which can name several cases. The first one leads. */
-const docketsOf = (printed: string): string[] =>
-  printed.split(/[\s,;&]+|\band\b/).filter(Boolean);
-
 /** Whether two arguments can be one of which the Court corrected the day or the docket number. */
 function isCorrection(a: ArgumentKey, b: ArgumentKey): boolean {
   if (a.docketNumber === b.docketNumber) return true;
@@ -302,6 +297,41 @@ function keepStoredValues(
       opinion.malformedColumns.map((column) => [column, stored[column]]),
     ),
   };
+}
+
+/**
+ * The opinions of a term as they will stand once `listed` is written: those, and the stored ones
+ * that could not be read this time.
+ */
+function opinionsAfter(
+  term: number,
+  listed: Opinion[],
+  stored: Map<number, StoredOpinion>,
+): JudgedOpinion[] {
+  const numbers = new Set(listed.map(({ rNumber }) => rNumber));
+  return [
+    ...listed.map((opinion) => {
+      const before = stored.get(opinion.rNumber);
+      const isSame =
+        before &&
+        before.decidedOn === opinion.decidedOn &&
+        before.docketNumber === opinion.docketNumber &&
+        before.caseName === opinion.caseName &&
+        before.authorCode === opinion.authorCode &&
+        before.citation === opinion.citation &&
+        before.courtSummary === opinion.courtSummary &&
+        before.pdfUrl === opinion.pdfUrl;
+      return {
+        ...opinion,
+        term,
+        isChanged: !isSame,
+        updatedAt: before?.updatedAt ?? null,
+      };
+    }),
+    ...[...stored.values()]
+      .filter(({ rNumber }) => !numbers.has(rNumber))
+      .map((opinion) => ({ ...opinion, isChanged: false })),
+  ];
 }
 
 /** What an upsert sets, and that it does so only if one of `compared` differs. */
@@ -415,7 +445,8 @@ export async function storeArguments(
 
 /**
  * The opinions and the argued cases of the current October Term and the one before, from the
- * Supreme Court's own lists. A revision stays once the Court has removed the links.
+ * Supreme Court's own lists, and the entry on each decision from the docket of its case. A
+ * revision stays once the Court has removed the links.
  */
 export const supremeCourt: Source = {
   id: "supreme-court",
@@ -435,15 +466,7 @@ export const supremeCourt: Source = {
 
     const numbers = [current - 1, current];
     const storedOpinions = await ctx.db
-      .select({
-        term: courtOpinions.term,
-        rNumber: courtOpinions.rNumber,
-        docketNumber: courtOpinions.docketNumber,
-        caseName: courtOpinions.caseName,
-        decidedOn: courtOpinions.decidedOn,
-        citation: courtOpinions.citation,
-        courtSummary: courtOpinions.courtSummary,
-      })
+      .select()
       .from(courtOpinions)
       .where(inArray(courtOpinions.term, numbers))
       .orderBy(
@@ -485,8 +508,21 @@ export const supremeCourt: Source = {
     const checked = terms.map((lists) => {
       const { term, opinions } = lists;
       checkNumbers(term, opinions.items, ofTerm(storedOpinions, term));
+      const before = new Map(
+        ofTerm(storedOpinions, term).map((opinion) => [
+          opinion.rNumber,
+          opinion,
+        ]),
+      );
+      const readable = opinions.items.flatMap(({ opinion }) => opinion ?? []);
+      const kept = readable.map((opinion) =>
+        keepStoredValues(opinion, before.get(opinion.rNumber)),
+      );
       return {
         ...lists,
+        readable,
+        kept,
+        judged: opinionsAfter(term, kept, before),
         movedRevisions: findMovedRevisions(
           term,
           opinions.items,
@@ -500,12 +536,17 @@ export const supremeCourt: Source = {
       };
     });
 
+    const judged = checked.flatMap((lists) => lists.judged);
+    const dockets = await fetchEntries(ctx, client, judged);
+
     const stored = { opinions: 0, revisions: 0, arguments: 0 };
     let summary = {};
     for (const {
       term,
       opinions,
       arguments: argued,
+      readable,
+      kept,
       movedRevisions,
       compared,
     } of checked) {
@@ -536,21 +577,7 @@ export const supremeCourt: Source = {
       stored.revisions += movedRevisions.length;
       stored.arguments += compared.moved.length;
 
-      const before = new Map(
-        ofTerm(storedOpinions, term).map((opinion) => [
-          opinion.rNumber,
-          opinion,
-        ]),
-      );
-      const readable = opinions.items.flatMap(({ opinion }) => opinion ?? []);
-      const written = await storeOpinions(
-        ctx.tx,
-        term,
-        readable.map((opinion) =>
-          keepStoredValues(opinion, before.get(opinion.rNumber)),
-        ),
-        ctx.now,
-      );
+      const written = await storeOpinions(ctx.tx, term, kept, ctx.now);
       stored.opinions += written.opinions;
       stored.revisions += written.revisions;
       stored.arguments += await storeArguments(
@@ -580,13 +607,25 @@ export const supremeCourt: Source = {
         }),
       };
     }
-    return {
+    const judgments = await storeJudgments(
+      ctx.tx,
+      terms.map(({ term }) => term),
+      judged,
+      dockets.entries,
+      ctx.now,
+    );
+    const result = {
       opinionsStored: stored.opinions,
       revisionsStored: stored.revisions,
       argumentsStored: stored.arguments,
       requests: client.requests,
-      listsMissing: missing.map((what) => `${what} of ${current}`),
+      listsMissing: missing.map((what) => nameList(what, current)),
       ...summary,
+      ...dockets.summary,
+      ...judgments,
     };
+    // What the lists gave is kept. Pages show when a run last succeeded, so they say that the
+    // data is getting old.
+    return dockets.error ? new IncompleteRun(dockets.error, result) : result;
   },
 };

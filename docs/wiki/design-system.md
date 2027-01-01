@@ -10,7 +10,7 @@ Ryan asked on 2026-12-31 for colour, arrows, and drawings that break up the blac
 | `--president` | The president's page | `#6d28d9` violet | `#d98af0` orchid |
 | `--courts` | Courts | `#7d5a00` gold | `#e6c04c` |
 | `--agencies` | Agencies | `#64432b` brown | `#a58c50` |
-| `--money` | Money, which has no page yet | `#4d6b10` olive | `#b3cf5d` |
+| `--money` | The [page on money](money-page.md) | `#4d6b10` olive | `#b3cf5d` |
 
 Each has a contrast of at least 4.5 to 1 on the page and on a card in its theme, which `src/styles/tokens.test.ts` checks. Each is also at least 40 from the blue and the red of the parties in its theme, measured as the CIE76 distance in CIELAB, which the same test checks, and so is the brand's gold. That is why the president's violet turns to orchid in the dark theme, where a pale violet is near the pale blue of the Democrats. Agencies is brown because an orange is near the Republicans' red, and an amber far enough from that red is almost the gold of Courts.
 
@@ -25,7 +25,7 @@ Each has a contrast of at least 4.5 to 1 on the page and on a card in its theme,
 - It is never the only sign of something. A chosen card also has `aria-current`, and the two chambers' lines are whole and dashed.
 - Running text stays in `--ink` or `--muted`.
 
-**Other colours.** `--highlight`, a pale gold, stands behind the thing that is chosen or pointed at. `--line2`, a plum, is the Senate's line in a chart, next to the House's in the accent. Green (`--law`) and amber (`--half`) mean "became law" and "passed one chamber", and the trackers on the home page use them in place of the accent.
+**Other colours.** `--highlight`, a pale gold, stands behind the thing that is chosen or pointed at. `--line2`, a plum, is the second series of a chart, next to the first in the accent: the Senate's line beside the House's, and the money the government paid out beside what it took in. It follows the rule on distance from the parties' colours too. In the dark theme it was 38 from the blue of the Democrats until it became a large fill, and it is now 42 from both. Green (`--law`) and amber (`--half`) mean "became law" and "passed one chamber", and the trackers on the home page use them in place of the accent.
 
 ## Icons
 
@@ -52,7 +52,7 @@ These classes are in `src/styles/base.css`.
 - `segments` is the track for the choices of a filter that are links, with the one in force filled. A filter that is a form is followed by `ActiveFilters`, which names each filter in force and takes it off.
 - Every change takes 0.15 seconds, and none for a reader who asks for less motion. Colours change at once, because a fade would show when the theme changes. Add a new one to the same rule.
 
-`ChartTips` shows the numbers of a chart at the point under the pointer. CSS does that, so it works without scripts. A script makes the chart one slider for the keyboard, because 30 stops for the Tab key would be a trap. The last input used, the pointer or the keys, decides which point shows, and Escape hides it. The name you pass says what the chart shows, such as "Documents signed, by month". The numbers must be ones that the table under the chart has too. Put it beside the drawing, in a box of the same size with `position: relative`.
+`ChartTips` shows the numbers of a chart at the point under the pointer. CSS does that, so it works without scripts, except for a chart whose points are not evenly spaced. A script makes the chart one slider for the keyboard, because 30 stops for the Tab key would be a trap. The last input used, the pointer or the keys, decides which point shows, and Escape hides it. The name you pass says what the chart shows, such as "Documents signed, by month". The numbers must be ones that the table under the chart has too. Put it beside the drawing, in a box of the same size with `position: relative`. If the points are not evenly spaced, pass their `places`, as the chart of the debt does: its last point is the newest record and not the end of a year. The script then moves the slots, because the [`Content-Security-Policy`](security-headers.md) allows no style in the markup. Until it has, the chart shows no tips, because evenly spaced slots would name the point beside the one under the pointer. Each slot has at least half the width it would have with even spaces, so that the pointer can reach two points that are close together.
 
 A number that is a total leads to the list it counts only if that list has exactly as many entries. The counts on `/bills/parties` of bills introduced do not, because the list also has reserved numbers. This site has no list of the bills a member cosponsored, or of the votes a member missed.
 

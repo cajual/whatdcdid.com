@@ -18,6 +18,7 @@ import {
   type VotesFreshness,
   votesFreshness,
   withDocuments,
+  withSource,
 } from "../ingest/freshness";
 import type { Values } from "../lib/chart";
 import {
@@ -28,6 +29,7 @@ import {
   WINDOW_DAYS,
   windowCongresses,
 } from "../lib/home";
+import { currentTerm } from "../supreme-court/terms";
 import {
   type BillRow,
   billRowColumns,
@@ -49,7 +51,9 @@ import {
   stagesOf,
 } from "./bills";
 import { isStorable } from "./bounds";
+import { type CourtsSummary, courtsSummary } from "./courts";
 import { membersListPage } from "./members";
+import { type MoneySummary, moneySummary } from "./money";
 import { signedOrders } from "./president";
 import { inSnapshot } from "./snapshot";
 import { type VoteDay, voteDays } from "./votes";
@@ -355,6 +359,9 @@ export function homePage(
   /** Without a president, how many documents of the term name none. */
   unnamed: number;
   gaps: DocumentGaps;
+  /** The Supreme Court in its current term, whichever Congress is shown. */
+  courts: CourtsSummary;
+  money: MoneySummary;
   laws: HomeBill[];
   /** Passed by one chamber and waiting on the other. */
   halfway: HomeBill[];
@@ -379,6 +386,8 @@ export function homePage(
       { updated, sources, behind },
       { orders, unnamed, otherPresident },
       { updated: documentsUpdated, hasOthers, gaps },
+      courts,
+      { updated: moneyUpdated, ...money },
     ] = await Promise.all([
       readBillCards(snapshot, counted, now),
       readVoteCards(snapshot, counted, now),
@@ -401,20 +410,31 @@ export function homePage(
       votesFreshness(snapshot, { chambers, bills: true, members: true }),
       signedOrders(snapshot),
       documentsFreshness(snapshot, ["bills", "members", "votes"]),
+      courtsSummary(snapshot, currentTerm(now)),
+      moneySummary(snapshot),
     ]);
     // Until votes are first loaded, the page is as old as the rest of it.
     const withoutVotes =
       updated === null
         ? await lastUpdated(snapshot, ["bills", "members"])
         : null;
-    // The same goes for the president's documents.
-    const freshness = withDocuments(
+    // The same goes for the president's documents, the figures on money, and the Court's lists.
+    const withPresident = withDocuments(
       {
         updated: updated ?? withoutVotes,
         sources: withoutVotes ? ["Congress.gov"] : sources,
       },
       { updated: documentsUpdated, hasOthers },
     );
+    const withMoney = withSource(withPresident, "US Treasury", {
+      updated: moneyUpdated,
+      hasOthers: hasOthers || documentsUpdated !== null,
+    });
+    const freshness = withSource(withMoney, "Supreme Court", {
+      updated: courts.updated,
+      hasOthers:
+        hasOthers || documentsUpdated !== null || moneyUpdated !== null,
+    });
     return {
       window: homeWindow(now).window,
       counted,
@@ -426,6 +446,8 @@ export function homePage(
       orders,
       unnamed,
       gaps: { ...gaps, otherPresident },
+      courts,
+      money,
       laws,
       halfway,
       members: { byChamber: members.byChamber, loading: members.loading },

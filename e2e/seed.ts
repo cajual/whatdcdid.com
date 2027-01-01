@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { sql } from "drizzle-orm";
 import {
   billMilestones,
@@ -25,17 +26,30 @@ import {
   billCosponsors,
   billSummaries,
   bills,
+  courtArguments,
+  courtOpinions,
   ingestRuns,
   memberParties,
   members,
   memberTerms,
   nominations,
   presidentialDocuments,
+  treasuryDebt,
+  treasuryMonths,
+  treasuryOutlaysByFunction,
   votes,
 } from "../src/db/schema";
 import { documentsPage } from "../src/federal-register/schemas";
 import { storeDocuments } from "../src/ingest/sources/presidential-documents";
+import {
+  storeArguments,
+  storeOpinions,
+} from "../src/ingest/sources/supreme-court";
+import { storeTreasury } from "../src/ingest/sources/treasury";
 import { storeVote } from "../src/ingest/sources/votes";
+import { readArguments, readOpinions } from "../src/supreme-court/pages";
+import { summarizeTerm } from "../src/supreme-court/summary";
+import { treasuryRecords } from "../test/treasury";
 import {
   dataUpdatedAt,
   e2eNow,
@@ -168,6 +182,28 @@ const seedDocuments = documentsPage
   .items.filter((item) => item !== null)
   .filter(({ isCorrection }) => !isCorrection);
 
+/** The recorded lists of the Supreme Court for both terms, read on the day of `e2eNow`. */
+const courtTerms = [2026, 2025].map((term) => {
+  const today = e2eNow.slice(0, 10);
+  const argued = readArguments(recordedText("arguments", term), term, today);
+  if (!argued) throw new Error(`the recorded arguments of ${term} are no list`);
+  return {
+    term,
+    opinions: readOpinions(recordedText("opinions", term), term, today),
+    argued,
+  };
+});
+
+function recordedText(list: string, term: number): string {
+  return readFileSync(
+    new URL(
+      `../test/fixtures/supreme-court/${list}.${term}.html`,
+      import.meta.url,
+    ),
+    "utf8",
+  );
+}
+
 /** Kevin Hern, who moved from the House to the Senate in 2026. */
 const hern = memberDetail.parse(recorded("member.H001082.json"));
 
@@ -187,7 +223,7 @@ export async function seedDatabase(
     await requireE2eDatabase(tx);
     // `cascade` also empties the tables that refer to these.
     await tx.execute(
-      sql`truncate ${ingestRuns}, ${bills}, ${members}, ${votes}, ${presidentialDocuments}, ${nominations} restart identity cascade`,
+      sql`truncate ${ingestRuns}, ${bills}, ${members}, ${votes}, ${presidentialDocuments}, ${nominations}, ${courtOpinions}, ${courtArguments}, ${treasuryDebt}, ${treasuryMonths}, ${treasuryOutlaysByFunction} restart identity cascade`,
     );
     // Members first, because bills refer to them.
     for (const member of seedMembers) await insertSeedMember(tx, member);
@@ -200,6 +236,8 @@ export async function seedDatabase(
     for (const vote of [...seedVotes, ...more.votes]) await storeVote(tx, vote);
     await storeDocuments(tx, seedDocuments, dataUpdatedAt);
     await insertNominations(tx);
+    await seedCourts(tx);
+    await storeTreasury(tx, treasuryRecords(), dataUpdatedAt);
     await tx.insert(ingestRuns).values(
       [
         "heartbeat",
@@ -207,6 +245,7 @@ export async function seedDatabase(
         "bills",
         "votes",
         "presidential-documents",
+        "treasury",
         "nominations",
       ].map((source) => ({
         source,
@@ -221,6 +260,35 @@ export async function seedDatabase(
               : {},
       })),
     );
+  });
+}
+
+async function seedCourts(tx: Tx) {
+  let summary = {};
+  for (const { term, opinions, argued } of courtTerms) {
+    const readable = opinions.items.flatMap(({ opinion }) => opinion ?? []);
+    await storeOpinions(tx, term, readable, dataUpdatedAt);
+    await storeArguments(tx, term, argued.items, dataUpdatedAt);
+    summary = {
+      ...summary,
+      ...summarizeTerm(term, {
+        opinionsListed: opinions.items.length,
+        opinionsRejected: opinions.items.length - readable.length,
+        decrees: opinions.decrees,
+        summariesMalformed: 0,
+        citationsMalformed: 0,
+        revisionsMalformed: 0,
+        argumentsListed: argued.items.length + argued.rejected.length,
+        argumentsRejected: argued.rejected.length,
+      }),
+    };
+  }
+  await tx.insert(ingestRuns).values({
+    source: "supreme-court",
+    status: "succeeded",
+    startedAt: dataUpdatedAt,
+    finishedAt: dataUpdatedAt,
+    summary,
   });
 }
 

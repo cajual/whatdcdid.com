@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { currentTerm, isInTerm, termStart } from "./terms";
+import { currentTerm, isInTerm, termEnd, termStart } from "./terms";
 
 test.each([
   [2025, "2025-10-06"],
@@ -27,6 +27,9 @@ test.each([
 });
 
 test("a term ends the day before the next begins", () => {
+  expect(termEnd(2025)).toBe("2026-10-04");
+  // The next term begins on October 1.
+  expect(termEnd(2028)).toBe("2029-09-30");
   expect(isInTerm("2026-10-04", 2026)).toBe(false);
   expect(isInTerm("2026-10-05", 2026)).toBe(true);
   expect(isInTerm("2027-10-03", 2026)).toBe(true);
