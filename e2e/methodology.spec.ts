@@ -8,7 +8,7 @@ import { castLabels, voteKindLabels } from "../src/lib/votes";
 test("the navigation leads to the methodology page", async ({ page }) => {
   await page.goto("/");
   await page
-    .getByRole("navigation")
+    .getByRole("navigation", { name: "Main" })
     .getByRole("link", { name: "How this works" })
     .click();
   await expect(page).toHaveURL("/methodology");

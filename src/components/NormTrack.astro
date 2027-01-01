@@ -6,7 +6,9 @@ type Props = {
   /** Who or what the value belongs to. */
   name: string;
   /** That one's page on this site. */
-  href?: string;
+  href?: string | undefined;
+  /** Who they are, such as their party and state. */
+  about?: string;
   /** What is measured, such as "Roll-call votes missed". */
   measure: string;
   value: number;
@@ -17,17 +19,21 @@ type Props = {
   max?: number;
   /** How a number is written. */
   show?: (value: number) => string;
+  /** Whether it ends with what the record does not say. A group of them says it once. */
+  why?: boolean;
 };
 
 const {
   name,
   href,
+  about,
   measure,
   value,
   median,
   group,
   max = Math.max(value, median),
   show = (each) => each.toLocaleString("en-US"),
+  why = true,
 } = Astro.props;
 // From 4% to 96%, so that neither mark is cut off at an end.
 const at = (each: number) => 4 + (max > 0 ? Math.min(each / max, 1) : 0) * 92;
@@ -36,6 +42,7 @@ const [valueAt, medianAt] = [at(value), at(median)];
 
 <div class="norm">
   <h3>{href ? <a href={href}>{name}</a> : name}</h3>
+  {about && <p>{about}</p>}
   <p class="measure">{measure}</p>
   <svg aria-hidden="true">
     <rect class="scale" x="4%" y="19" width="92%" height="2" />
@@ -47,7 +54,7 @@ const [valueAt, medianAt] = [at(value), at(median)];
     <div class="value"><dt>{name}</dt>{" "}<dd>{show(value)}</dd></div>{" "}
     <div class="median"><dt>Median for {group}</dt>{" "}<dd>{show(median)}</dd></div>
   </dl>
-  <p class="why">The record does not say why.</p>
+  {why && <p class="why">The record does not say why.</p>}
 </div>
 
 <style>

@@ -14,7 +14,7 @@ Two mistakes are not caught. Two documents that wrongly name the same president,
 
 Publication dates decide only if no document has a signing date, because a document of the president before can be published weeks into a new term. Only signing dates in the term count, so one document without a date does not bring in the older ones of the president before. If two presidents signed last on the same day, which can happen on the first day of a term, it is the one without a signing date before the term. One case is left: if the president before signed something on the first day and every document of the new president lacks a signing date, the page shows the president before at least until the first dated document of the new one. We do not take the name from a constant, because it would have to change at the same moment as the data. The first day of a term can have documents of both presidents, so the date alone is not enough: with it, the outgoing president's orders of January 20 would count for the new one. The page gives the name, which is an exception to [the wording rules](page-words.md#wording-rules), because the reader has to know whose documents these are.
 
-The home page's tracker uses the same function, so its number is always the total of the list it links to.
+The home page uses the same function, so its number is always the total of the list it links to.
 
 A signing date later than the publication date is treated as malformed, and so is a publication date more than a day after the run. A signing date that is wrong in the other direction cannot be detected: nothing in the record contradicts it, and we set no limit on the days between signing and publication, because a real document can take weeks. Such a document counts in the wrong month, or not at all if the date is before the term. The methodology page says so.
 
@@ -44,7 +44,7 @@ Until the first run of `presidential-documents` has succeeded, the page says tha
 
 ## When the numbers may be off
 
-A run of the loader succeeds even if it could not read every document. `documentsFreshness` reads the [counts of the run](integration-federal-register.md#how-a-run-works) from the last successful one, in the same query as the time of the last update. For each of these that is above zero there is one fixed sentence under the kinds and one under the home page's trackers, from `documentGapSentences`:
+A run of the loader succeeds even if it could not read every document. `documentsFreshness` reads the [counts of the run](integration-federal-register.md#how-a-run-works) from the last successful one, in the same query as the time of the last update. For each of these that is above zero there is one fixed sentence under the kinds and one in the home page's chapter on the president, from `documentGapSentences`:
 
 - documents that could not be read (`rejected`)
 - kinds, signing dates, and presidents that could not be read (the three `malformed` counts together)

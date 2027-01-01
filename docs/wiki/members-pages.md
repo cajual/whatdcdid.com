@@ -6,7 +6,7 @@
 
 **Who the party figures count.** In a Congress that has not ended, a chamber's figure counts the members whose `serving` is true. For one that has ended, `serving` says nothing about it, so the figure counts everyone who served in the chamber, and its caption says that this can be more than the number of seats. The figures ignore the filters, because they describe the chamber, and while a filter is in force the page says so. A line under them says what a bar is a share of.
 
-[The home page](home-page.md#the-seats) draws the same figures as dots. Both pages call `chamberFigures`.
+[The home page](home-page.md) draws the same figures as dots. Both pages call `chamberFigures`.
 
 **Members who may be missing.** A member has no terms until the detail is loaded, so nothing says which Congress or chamber someone who was only listed is in. The page gives their number beside the figures and the list, calls both "loaded so far", and drops the captions that speak of a whole chamber. It does the same for members with an update waiting and no stored term in the Congress. When a Congress starts, that is every returning member whose new term is not loaded yet, and one run fetches at most 500 details.
 

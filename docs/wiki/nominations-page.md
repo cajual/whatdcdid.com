@@ -68,4 +68,4 @@ The time in the footer is that of the last successful run. Every successful run 
 
 ## Links to the page
 
-It has no link in the header, because it belongs to Agencies. It is a station on the lines of Agencies, Congress, and the president. `/agencies`, `/president`, and `/votes` with the filter on nominations have a card for it at the foot, and the home page a link under Agencies. [The methodology page](methodology-page.md) explains it under `#nominations`.
+It has no link in the header, because it belongs to Agencies. It is a station on the lines of Agencies, Congress, and the president. `/agencies`, `/president`, and `/votes` with the filter on nominations have a card for it at the foot, and the home page has their number, how many were confirmed, and a link in its chapter on the president. [The methodology page](methodology-page.md) explains it under `#nominations`.

@@ -193,6 +193,26 @@ async function freshness(
 const isBehind = (state: NominationState) =>
   state === "waiting" || state === "unlisted";
 
+/** The civilian nominations of a Congress in each state that has any, as on their own page. */
+export async function nominationsSummary(
+  db: Db,
+  congress: number,
+): Promise<{
+  stateCounts: NominationsPage["stateCounts"];
+  /** When the last successful run finished. */
+  updated: Date | null;
+}> {
+  const { updated, gaps } = await freshness(db, congress);
+  const stateCounts = isStorable(congress)
+    ? await db
+        .select({ state: stateSql(gaps.unlistedIds), count: count() })
+        .from(nominations)
+        .where(and(current(db, congress), eq(nominations.isMilitary, false)))
+        .groupBy(sql`1`)
+    : [];
+  return { stateCounts, updated };
+}
+
 /** What the page of nominations shows, in one snapshot. */
 export function nominationsPage(
   db: Db,

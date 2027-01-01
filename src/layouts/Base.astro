@@ -37,6 +37,8 @@ type Props = {
   next?: PageLink[];
   /** What the search field holds, on the page of its results. */
   searchQuery?: string;
+  /** Who made the pictures on the page, for the footer. */
+  credit?: string;
   /** Asks search engines to leave the page out. */
   noindex?: boolean;
 };
@@ -51,6 +53,7 @@ const {
   views,
   next,
   searchQuery,
+  credit,
   noindex,
 } = Astro.props;
 const { pathname, searchParams } = Astro.url;
@@ -102,9 +105,15 @@ const section = Astro.routePattern === "/404" ? undefined : sectionOf(pathname);
           </div>
         )
       }
-      <div class="wrap">
-        <slot />
-      </div>
+      {
+        Astro.slots.has("wide") ? (
+          <slot name="wide" />
+        ) : (
+          <div class="wrap">
+            <slot />
+          </div>
+        )
+      }
     </main>
     {
       next && (
@@ -119,6 +128,7 @@ const section = Astro.routePattern === "/404" ? undefined : sectionOf(pathname);
         <footer>
           <div class="wrap">
             <LastUpdated at={lastUpdated} sources={sources} behind={behind} />
+            {credit && <p class="credit">{credit}</p>}
           </div>
         </footer>
       )
@@ -308,5 +318,11 @@ const section = Astro.routePattern === "/404" ? undefined : sectionOf(pathname);
 
   footer .wrap {
     padding-block: 1.25rem;
+  }
+
+  .credit {
+    margin: 0;
+    color: var(--muted);
+    font-size: var(--text-xs);
   }
 </style>

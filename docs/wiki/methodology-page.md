@@ -20,7 +20,7 @@ The labels of the stages come from `stageLabel`, and TypeScript fails if a stage
 | How the site words things | The order of every list; see [Queries for pages](queries.md#order) |
 | What the stage tracker shows | `stageSteps`; see [Words and figures on pages](page-words.md#the-stage-tracker) |
 | A member's party, office, and seat | [Queries for pages](queries.md#a-member-as-of-a-congress) |
-| What each number counts | The figures on every page, including the seven cards, the trackers, and the seats on [the home page](home-page.md). A new figure needs an entry. The entry on the last 30 days says when the cards count two Congresses, which `windowCongresses` decides. |
+| What each number counts | The figures on every page, including the chart, the large numbers, and the seats on [the home page](home-page.md). A new figure needs an entry. The entry on the last 30 days says when the chart counts two Congresses, which `windowCongresses` decides. |
 | Bills by the sponsor's party | `stagesAt` in `src/lib/party-bills.ts` and the conditions in `src/queries/party-bills.ts`; see [Bills by party](party-bills.md) |
 | Votes | The kinds, outcomes, and casts in `src/lib/votes.ts`, and how [a senator is linked](integration-votes.md). The labels and most sentences come from the code, so they change with it. |
 | How the parties and members voted | The definitions in [How the parties and members voted](party-votes.md), `voteTallies` in `src/queries/party-votes.ts` and `toMember` in `src/queries/member-votes.ts` |
@@ -34,7 +34,7 @@ The labels of the stages come from `stageLabel`, and TypeScript fails if a stage
 
 ## Links to it
 
-The page is in the navigation as "How this works". A bill's "No stage determined" links to `#no-stage`, the cosponsors to `#cosponsors`, the votes pages to `#votes`, the pages on the parties and members to `#party-votes`, the president's page to `#president`, the nominations page to `#nominations`, the courts page to `#courts`, the money page to `#money`, the topics pages to `#topics`, the page of bills by party to `#party-bills`, and the cards on the home page to `#counts`. A browser test fails if one of these links leads to no section.
+The page is in the navigation as "How this works". A bill's "No stage determined" links to `#no-stage`, the cosponsors to `#cosponsors`, the votes pages to `#votes`, the pages on the parties and members to `#party-votes`, the president's page to `#president`, the nominations page to `#nominations`, the courts page to `#courts`, the money page to `#money`, the topics pages to `#topics`, the page of bills by party to `#party-bills`, and the chart on the home page to `#counts`. A browser test fails if one of these links leads to no section.
 
 ## The links at the top
 

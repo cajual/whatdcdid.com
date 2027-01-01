@@ -3,7 +3,6 @@ import { type Chamber, chambers, type VoteKind, voteKinds } from "../db/schema";
 import type { DayWindow } from "../queries/bills";
 import type { VoteTally } from "../queries/party-votes";
 import { chamberNames, formatCount } from "./format";
-import { shareOf } from "./home";
 import { voteKindLabels } from "./votes";
 
 // The figures and words of the page on how the parties voted. The definitions
@@ -35,6 +34,21 @@ export function sumOf(tallies: VoteSum[]): VoteSum {
     sum.partyLine += partyLine;
   }
   return sum;
+}
+
+/**
+ * The whole percentage of the possible votes that were cast, with a half rounded up, or null
+ * when there were none. In whole numbers, so that a half is exact.
+ */
+export function shareOf({
+  cast,
+  possible,
+}: {
+  cast: number;
+  possible: number;
+}): number | null {
+  if (possible === 0) return null;
+  return Math.floor((200 * cast + possible) / (2 * possible));
 }
 
 const shareOfSum = ({ counted, partyLine }: VoteSum) =>

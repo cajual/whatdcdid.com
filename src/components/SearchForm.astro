@@ -5,18 +5,20 @@ import { MAX_QUERY } from "../lib/search";
 type Props = {
   /** The query to start with, on the page of its results. */
   query?: string | undefined;
+  /** What the field and the form are called, for a second form on a page. */
+  second?: { id: string; label: string };
 };
 
-const { query } = Astro.props;
+const { query, second } = Astro.props;
 // The Congress the reader chose for this page, if any, so that the search stays in it.
 const congress = congressInQuery(Astro.url.searchParams);
 ---
 
-<form role="search" action="/search" method="get">
+<form role="search" aria-label={second?.label} action="/search" method="get">
   {congress && <input type="hidden" name="congress" value={congress} />}
-  <label for="search-query">Search bills, members, and topics</label>
+  <label for={second?.id ?? "search-query"}>Search bills, members, and topics</label>
   <input
-    id="search-query"
+    id={second?.id ?? "search-query"}
     type="search"
     name="q"
     value={query}

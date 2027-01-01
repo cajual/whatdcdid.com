@@ -1,0 +1,1683 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: the rules stand in the order of the page, so a later part can have a simpler selector than an earlier one. */
+/*
+ * The home page: chapters as wide as the page, each in flat colours, with the four metro lines
+ * running down them. Every size that follows the page is in cqi, a share of .home and not of the
+ * window, so that a scrollbar changes nothing. What each chapter shows is in
+ * docs/wiki/home-page.md, and the geometry of the lines in src/lib/trunk.ts.
+ */
+.home {
+  container-type: inline-size;
+  overflow-x: clip;
+  /* The same numbers as `trunkSizes`. The rail is the room the lines need beside the text. */
+  --rail: 10cqi;
+  --reach: 15.5cqi;
+  --station: 2.33cqi;
+  --ports-at: 0.65cqi;
+  --ports: 7.35cqi;
+  --overlap: 6.28cqi;
+  --pad: 5cqi;
+  /* The lines keep their edge in ink and a thin casing in either theme. */
+  --line-ink: #1b1710;
+  --casing: #f8f4ea;
+}
+
+[data-theme="dark"] .home {
+  --casing: #5c6068;
+}
+
+/* ---------- the lines ---------- */
+.home :is(.lane, .rail, .branches) svg {
+  display: none;
+  fill: none;
+}
+
+.home .splits svg {
+  display: none;
+}
+
+@container (max-width: 699px) {
+  .home :is(.lane, .rail, .branches, .splits) svg.phone {
+    display: block;
+  }
+}
+
+@container (min-width: 700px) and (max-width: 1099px) {
+  .home :is(.lane, .rail, .branches, .splits) svg.tablet {
+    display: block;
+  }
+}
+
+@container (min-width: 1100px) {
+  .home :is(.lane, .rail, .branches, .splits) svg.desktop {
+    display: block;
+  }
+}
+
+.lane,
+.rail,
+.branches svg,
+.port {
+  pointer-events: none;
+}
+
+/*
+ * At its two ends a lane has lines only at the side, so the stretches beside it may reach into it.
+ * Their own lines stop where the lane's begin.
+ */
+.lane {
+  position: relative;
+  z-index: 1;
+  margin-block: calc(-1 * var(--overlap));
+}
+
+.lane[data-lane="start"],
+.strip + .chapter > .lane,
+.chapter:has(> .hill) + .chapter > .lane {
+  margin-top: 0;
+}
+
+.lane[data-lane="end"] {
+  margin-bottom: 0;
+}
+
+.lane + .leg > .rail {
+  top: calc(var(--overlap) - 1px);
+}
+
+.leg:has(+ .lane) > .rail,
+.chapter:has(+ .chapter > .lane:first-child) > .leg:last-child > .rail {
+  bottom: calc(var(--overlap) - 1px);
+}
+
+.lane svg {
+  width: 100%;
+  overflow: visible;
+}
+
+.rail {
+  position: absolute;
+  z-index: 1;
+  /* One pixel over each end, so that no gap shows where two stretches meet. */
+  inset: -1px 0;
+}
+
+.rail svg {
+  width: 100%;
+  height: 100%;
+}
+
+.home :is(.lane, .branches) path {
+  stroke-linejoin: round;
+}
+
+.home path.casing {
+  stroke: var(--casing);
+}
+
+.home path.edge {
+  stroke: var(--line-ink);
+}
+
+.home rect.casing {
+  fill: var(--casing);
+}
+
+.home rect.edge {
+  fill: var(--line-ink);
+}
+
+.home .line.congress {
+  --of: var(--congress-line);
+}
+
+.home .line.president {
+  --of: var(--president-line);
+}
+
+.home .line.courts {
+  --of: var(--courts-line);
+}
+
+.home .line.money {
+  --of: var(--money-line);
+}
+
+.home path.line {
+  stroke: var(--of);
+}
+
+.home rect.line {
+  fill: var(--of);
+}
+
+.home .station {
+  fill: #f8f4ea;
+  stroke: var(--line-ink);
+}
+
+/* Where a chart is as wide as the page, the lines go through a tunnel, with an opening at each end. */
+.port {
+  position: absolute;
+  z-index: 1;
+  left: var(--ports-at);
+  width: var(--ports);
+  height: 0.9rem;
+  border: 2px solid var(--casing);
+  background: var(--line-ink);
+}
+
+:is(.right, [data-lane="to-left"]) > .port {
+  right: var(--ports-at);
+  left: auto;
+}
+
+.port.into {
+  bottom: 0;
+  border-bottom: 0;
+  border-radius: 99em 99em 0 0;
+}
+
+.port.out {
+  top: 0;
+  border-top: 0;
+  border-radius: 0 0 99em 99em;
+}
+
+/* ---------- chapters ---------- */
+/* The next chapter's colour starts above its content, behind the end of this one. */
+.chapter {
+  /* Keeps the margins of a lane, which are negative, inside. */
+  display: flow-root;
+  --fg: var(--ink);
+  --back: var(--bg);
+  --second: var(--surface);
+  --up: 5cqi;
+  position: relative;
+  margin: 0;
+  color: var(--fg);
+}
+
+.chapter::before {
+  position: absolute;
+  z-index: 0;
+  inset: calc(-1 * var(--up)) 0 -2px;
+  background: var(--back);
+  clip-path: var(--shape, none);
+  content: "";
+}
+
+.chapter > *,
+.leg > * {
+  position: relative;
+  z-index: 2;
+}
+
+.chapter > .leg {
+  z-index: auto;
+}
+
+.chapter > .lane,
+.leg > .rail,
+.leg > .port {
+  z-index: 1;
+}
+
+.leg > .rail,
+.leg > .port,
+.lane > .port {
+  position: absolute;
+}
+
+.leg {
+  display: flow-root;
+  padding: max(1.4rem, 2.2cqi) var(--pad) 2rem var(--rail);
+}
+
+/* Room for the shape that the next chapter starts with. */
+.chapter > .leg:last-child {
+  padding-bottom: 6.5cqi;
+}
+
+.leg.right {
+  padding-right: var(--rail);
+  padding-left: var(--pad);
+}
+
+.leg.into {
+  padding-bottom: 1.8rem;
+}
+
+.leg.out {
+  padding-top: 1.8rem;
+}
+
+.home :is(.chapter, .opening) :focus-visible,
+.home .chapter .cover:focus-visible::after {
+  outline-color: var(--fg);
+}
+
+.home .chapter :is(.vote, .card, .norms, .tips) :focus-visible {
+  outline-color: var(--ink);
+}
+
+.home .chapter .card {
+  color: var(--ink);
+}
+
+.home .chapter > .leg a {
+  text-decoration-color: currentcolor;
+}
+
+.record {
+  --back: #8fdcc4;
+  --up: 9cqi;
+}
+
+.record::before {
+  border-radius: 100% 0 0 0 / 11cqi 0 0 0;
+}
+
+.headlines {
+  --back: #1b1710;
+  --fg: #f8f4ea;
+  --up: 2.5cqi;
+  --shape: polygon(0 2.5cqi, 100% 0, 100% 100%, 0 100%);
+}
+
+.congress.chapter {
+  --back: #f7b917;
+  --shape: polygon(0 0, 100% 5cqi, 100% 100%, 0 100%);
+}
+
+.topics {
+  --back: #f6efcf;
+  --up: 4cqi;
+  --shape: polygon(
+    0 4cqi,
+    12.5% 0,
+    25% 4cqi,
+    37.5% 0,
+    50% 4cqi,
+    62.5% 0,
+    75% 4cqi,
+    87.5% 0,
+    100% 4cqi,
+    100% 100%,
+    0 100%
+  );
+}
+
+.chapter.norm {
+  --back: #ffb694;
+  --shape: polygon(0 0, 46% 4.6cqi, 54% 1cqi, 100% 5cqi, 100% 100%, 0 100%);
+}
+
+.president.chapter {
+  --back: #4a1a50;
+  --fg: #ffb694;
+  --second: #f7b917;
+  --up: 6cqi;
+  --shape: polygon(0 6cqi, 100% 0, 100% 100%, 0 100%);
+}
+
+.courts.chapter {
+  --back: #ff7b2e;
+  --second: #fff6e4;
+  --up: 6cqi;
+  --shape: polygon(
+    0 6cqi,
+    16% 6cqi,
+    16% 5cqi,
+    32% 5cqi,
+    32% 4cqi,
+    48% 4cqi,
+    48% 3cqi,
+    64% 3cqi,
+    64% 2cqi,
+    80% 2cqi,
+    80% 1cqi,
+    92% 1cqi,
+    92% 0,
+    100% 0,
+    100% 100%,
+    0 100%
+  );
+}
+
+.money.chapter {
+  --back: #0e4b35;
+  --fg: #f6efcf;
+  --second: #ff7b2e;
+  --up: 2cqi;
+}
+
+.who {
+  --back: var(--bg);
+  --up: 0cqi;
+}
+
+.doors {
+  --back: #dccbf4;
+  --up: 2.5cqi;
+  --scallop: 5cqi;
+  padding-bottom: 4rem;
+}
+
+.doors::before {
+  mask:
+    radial-gradient(calc(var(--scallop) * 0.51) at 50% 50%, #000 98%, #0000) 50%
+    0 / var(--scallop) var(--scallop) repeat-x,
+    linear-gradient(#000 0 0) 0 calc(var(--scallop) / 2) no-repeat;
+}
+
+/* In the dark theme the colours and the page change places: grey behind, and the section's colour in the type. */
+[data-theme="dark"] .chapter {
+  --back: #1e2023;
+  --second: var(--muted);
+}
+
+[data-theme="dark"] .record {
+  --back: #1b1d20;
+  --fg: #8fdcc4;
+}
+
+[data-theme="dark"] .headlines {
+  --back: #0c0d0e;
+  --fg: var(--ink);
+}
+
+[data-theme="dark"] .congress.chapter {
+  --fg: #f7b917;
+  --second: #f3f1ea;
+}
+
+[data-theme="dark"] .topics {
+  --back: #141517;
+  --fg: var(--ink);
+}
+
+[data-theme="dark"] .chapter.norm {
+  --back: #26292d;
+  --fg: #ffb694;
+}
+
+[data-theme="dark"] .president.chapter {
+  --back: #141517;
+  --fg: #d98af0;
+  --second: #f7b917;
+}
+
+[data-theme="dark"] .courts.chapter {
+  --back: #212327;
+  --fg: #ff8418;
+  --second: #212327;
+}
+
+[data-theme="dark"] .money.chapter {
+  --back: #141517;
+  --fg: #3fb08a;
+  --second: #f6efcf;
+}
+
+[data-theme="dark"] .who {
+  --back: #1b1d20;
+}
+
+[data-theme="dark"] .doors {
+  --back: #26292d;
+  --fg: #dccbf4;
+}
+
+/* Small text is easier to read in the page's own colour. */
+[data-theme="dark"] .chapter :is(small, .note, .caption p, .change p, .under) {
+  color: var(--ink);
+}
+
+/* ---------- type ---------- */
+.home .chapter h2 {
+  margin: 0;
+  padding: 0;
+  background: none;
+  font: 900 13cqi / 0.84 var(--head);
+  letter-spacing: -0.04em;
+  word-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.home p {
+  margin-bottom: 0;
+}
+
+.home aside p {
+  margin-bottom: 0.9rem;
+}
+
+/* A name that is a link is a target for a finger too. */
+.home h3 a:not(.cover) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+/* The narrow cut of the font has narrow spaces too. */
+.home :is(h3, .say, .stat, .slab, .go) {
+  word-spacing: 0.07em;
+}
+
+.slab {
+  width: fit-content;
+  padding: 0.28em 0.45em 0.32em;
+  background: var(--fg);
+  color: var(--back);
+  font: 800 clamp(1.3rem, 2.5cqi, 3rem) / 1 var(--head);
+  rotate: -2.5deg;
+  transform-origin: 0 50%;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.1rem 3cqi;
+  align-items: end;
+}
+
+.num {
+  display: block;
+  width: fit-content;
+  font: 900 30cqi / 0.76 var(--sans);
+  letter-spacing: -0.055em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.num:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 0.05em;
+}
+
+.say {
+  max-width: 34rem;
+  font: 700 1.35rem / 1.22 var(--head);
+  text-wrap: pretty;
+}
+
+.say small {
+  display: block;
+  margin-top: 0.5em;
+  font: 500 1rem / 1.4 var(--sans);
+}
+
+.stat {
+  font: 700 1.15rem / 1.2 var(--head);
+}
+
+.stat a {
+  text-underline-offset: 0.15em;
+}
+
+/* As a box of its own, the number is left out of the line under the link. */
+.stat b {
+  display: inline-block;
+  min-width: 100%;
+  margin-bottom: 0.15em;
+  font: 900 clamp(2.8rem, 5cqi, 6.5rem) / 0.85 var(--sans);
+  letter-spacing: -0.045em;
+  white-space: nowrap;
+}
+
+.stat small {
+  display: block;
+  margin-top: 0.3em;
+  font: 500 1rem / 1.35 var(--sans);
+}
+
+.two {
+  display: grid;
+  gap: 1.6rem 3cqi;
+  margin-top: 1.6rem;
+}
+
+.home .note,
+.of {
+  max-width: 60rem;
+  margin-top: 0.8rem;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.caption {
+  margin-top: 1.4rem;
+}
+
+.caption h3 {
+  margin-bottom: 0.3rem;
+  font-size: 1.3rem;
+}
+
+.caption p {
+  max-width: 60rem;
+  font-size: 1rem;
+}
+
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.4rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-weight: 700;
+}
+
+.key li {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.key li::before {
+  width: 1.1rem;
+  height: 1.1rem;
+  background: var(--fg);
+  content: "";
+  forced-color-adjust: none;
+}
+
+.key .other::before {
+  background: var(--second);
+}
+
+.go {
+  display: inline-flex;
+  align-items: center;
+  min-height: 3.2rem;
+  padding: 0.5em 1.2em 0.55em;
+  background: var(--fg);
+  color: var(--back);
+  font: 800 1.15rem / 1.1 var(--head);
+  text-decoration: none;
+  rotate: -1.5deg;
+}
+
+.go::after {
+  margin-left: 0.6em;
+  content: "→" / "";
+}
+
+.go:hover {
+  rotate: 1deg;
+}
+
+.end {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 3cqi;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 1.4rem;
+}
+
+.home .end .note {
+  flex: 1 1 16rem;
+  margin: 0;
+}
+
+.after {
+  display: grid;
+  gap: 1.6rem 4cqi;
+  align-items: center;
+  margin-top: 1.4rem;
+}
+
+.after .go {
+  justify-self: start;
+}
+
+.change h3 {
+  margin-bottom: 0.4rem;
+  font: 900 1.7rem / 0.95 var(--head);
+  text-transform: uppercase;
+}
+
+.change p {
+  max-width: 30rem;
+}
+
+.change p + p {
+  margin-top: 0.6rem;
+}
+
+.under details {
+  font-size: 0.95rem;
+}
+
+.home summary {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  min-height: 2.75rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.home table {
+  width: 100%;
+  max-width: 44rem;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.home :is(th, td) {
+  padding: 0.2rem 0.5rem;
+  border-top: 1px solid currentcolor;
+  text-align: right;
+}
+
+.home th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+.lists {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.8rem;
+}
+
+.home .button {
+  color: var(--ink);
+}
+
+/* Stickers are for a page with room for them. */
+.fact {
+  display: none;
+}
+
+/* ---------- pictures ---------- */
+.home img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* A building cut out of its picture, with a flat shadow of the same shape behind it. */
+.cut {
+  position: relative;
+}
+
+.cut::before {
+  position: absolute;
+  inset: 0;
+  background: var(--ghost, #ff7b2e);
+  clip-path: var(--cut);
+  content: "";
+  translate: -2.2% 1.6%;
+}
+
+.cut img {
+  position: relative;
+  clip-path: var(--cut);
+}
+
+.cut-dome {
+  --cut: polygon(
+    33.6% 29.7%,
+    33.6% 25.6%,
+    33.4% 24.6%,
+    33% 23.6%,
+    32.7% 22.3%,
+    32.9% 21.2%,
+    33.8% 20.2%,
+    34.3% 20%,
+    34.7% 18.9%,
+    35.3% 17.9%,
+    35.6% 16.9%,
+    35.6% 15.4%,
+    35.5% 14.8%,
+    35.8% 13.5%,
+    36.3% 12.7%,
+    36.5% 11.4%,
+    36.2% 10.5%,
+    36.2% 9.7%,
+    36% 8.7%,
+    36% 6.9%,
+    36.2% 6.1%,
+    36.6% 5.7%,
+    36.7% 5%,
+    35.9% 5.7%,
+    36.1% 4.8%,
+    36.8% 3.7%,
+    37.4% 4%,
+    37.2% 4.6%,
+    37.4% 5.2%,
+    37.3% 6%,
+    37.7% 6.8%,
+    38% 8.2%,
+    38.1% 9.8%,
+    38.6% 10.1%,
+    38.2% 11.5%,
+    37.8% 12.9%,
+    38.2% 13.9%,
+    38.5% 14.9%,
+    38.3% 16.9%,
+    38.5% 17.9%,
+    39.1% 18.5%,
+    39.5% 19.4%,
+    39.7% 20.3%,
+    40.6% 20.8%,
+    41.2% 21.8%,
+    41.3% 23.1%,
+    40.7% 24.3%,
+    40.6% 25.6%,
+    40.6% 29.7%,
+    41% 31.8%,
+    41.2% 33.7%,
+    43% 34.6%,
+    43.3% 36.8%,
+    46.5% 38.8%,
+    49.5% 42.6%,
+    51.5% 47%,
+    52.8% 51.5%,
+    53.5% 55.9%,
+    55.5% 59.1%,
+    57.5% 62.3%,
+    57.7% 64.8%,
+    56.9% 66.7%,
+    57.2% 71.4%,
+    59.5% 74%,
+    60.8% 76.2%,
+    61.4% 79.4%,
+    60.6% 81.3%,
+    60.6% 93.4%,
+    61.2% 94.7%,
+    61.2% 96.2%,
+    65% 99.1%,
+    73.5% 97.6%,
+    76.5% 97.6%,
+    78% 100%,
+    0% 100%,
+    0% 89.8%,
+    7.5% 87.4%,
+    14.1% 88.6%,
+    14.1% 81.3%,
+    13.2% 79.8%,
+    13.3% 76.9%,
+    15% 74%,
+    17.7% 71.5%,
+    17.6% 66.1%,
+    16.7% 64.5%,
+    16.8% 62%,
+    18.4% 58.4%,
+    20.3% 55.5%,
+    21.2% 54%,
+    22.8% 48.3%,
+    25% 43.2%,
+    27.5% 39.1%,
+    30.8% 36.6%,
+    31.4% 34.1%,
+    32.8% 33.3%,
+    33% 31.8%
+  );
+}
+
+.cut-treasury {
+  --cut: polygon(
+    0% 43.5%,
+    19% 43.3%,
+    19% 41.4%,
+    15.5% 38.9%,
+    19% 36.8%,
+    19% 34.1%,
+    25% 34.1%,
+    47% 26.3%,
+    47.2% 23.6%,
+    48.7% 23.6%,
+    48.7% 1.5%,
+    49.5% 1.5%,
+    49.5% 3.5%,
+    51.5% 8.2%,
+    52.4% 11.9%,
+    49.5% 10%,
+    49.5% 23.6%,
+    51.5% 23.6%,
+    51.5% 26.6%,
+    73% 34.5%,
+    79.5% 34.3%,
+    79.5% 37%,
+    83% 38.9%,
+    80.5% 41.4%,
+    80.3% 43.9%,
+    100% 43.9%,
+    100% 93.5%,
+    0% 93.5%
+  );
+}
+
+.cut-pediment {
+  --cut: polygon(0% 19.31%, 50.8% 0.265%, 100% 20.91%, 100% 100%, 0% 100%);
+}
+
+.round {
+  position: relative;
+  justify-self: end;
+  width: 58cqi;
+  margin-right: -14cqi;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  overflow: hidden;
+}
+
+.slices {
+  clip-path: polygon(
+    8% 7%,
+    27% 7%,
+    22% 45%,
+    24% 0,
+    50% 0,
+    45% 45%,
+    48% 6%,
+    73% 6%,
+    68% 45%,
+    71% 1%,
+    100% 1%,
+    92% 94%,
+    66% 94%,
+    70% 60%,
+    64% 100%,
+    42% 100%,
+    46% 60%,
+    41% 95%,
+    17% 95%,
+    21% 60%,
+    16% 100%,
+    0 100%
+  );
+}
+
+.coin {
+  position: relative;
+  justify-self: end;
+  width: 58cqi;
+  margin-right: -14cqi;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #f7b917;
+  overflow: hidden;
+}
+
+.coin .cut {
+  position: absolute;
+  bottom: -2%;
+  left: -16%;
+  width: 134%;
+}
+
+[data-theme="dark"]
+  .home
+  :is(.round, .coin, .slices, .cut img, .door img, .arch) {
+  filter: brightness(0.82);
+}
+
+.cut-pediment {
+  --ghost: #4a1a50;
+}
+
+.arch {
+  display: none;
+}
+
+/* ---------- opening ---------- */
+.opening {
+  position: relative;
+  padding: 0.6rem var(--pad) 12cqi;
+}
+
+.switch {
+  position: relative;
+  z-index: 2;
+}
+
+.opening h1 {
+  position: relative;
+  z-index: 1;
+  margin: 1cqi 0 0 -1cqi;
+  font: 900 39cqi / 0.8 var(--sans);
+  letter-spacing: -0.05em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+.opening h1 span {
+  display: block;
+  width: fit-content;
+}
+
+.what {
+  font-stretch: 64%;
+  letter-spacing: -0.03em;
+}
+
+.dc {
+  margin-top: 0.03em;
+  font-size: 0.93em;
+  font-stretch: 125%;
+}
+
+.did {
+  margin: 0.13em 0 0 0.06em;
+  padding: 0.13em 0.1em 0.11em 0.07em;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 0.72em;
+  font-stretch: 88%;
+  rotate: -5deg;
+}
+
+.sun {
+  position: absolute;
+  top: 78cqi;
+  right: -34cqi;
+  width: 96cqi;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #f7b917;
+}
+
+[data-theme="dark"] .sun {
+  background: #2c2f34;
+}
+
+.opening .cut {
+  position: absolute;
+  top: 66cqi;
+  right: -66cqi;
+  width: 150cqi;
+}
+
+.tag {
+  position: relative;
+  z-index: 1;
+  max-width: 7em;
+  margin-top: 2.2rem;
+  font: 800 1.55rem / 1.05 var(--head);
+  letter-spacing: -0.02em;
+}
+
+.newest {
+  position: relative;
+  z-index: 2;
+  margin: 1.4rem 0 0 -1rem;
+}
+
+.newest .sticker {
+  width: 15rem;
+  min-height: 15rem;
+  padding: 2.6rem;
+}
+
+.home .sticker b {
+  font-size: 2.2rem;
+}
+
+/* ---------- from the record ---------- */
+.record aside {
+  margin-top: 1.6rem;
+}
+
+.cards {
+  display: grid;
+  gap: 1.1rem;
+  margin: 1.6rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* ---------- topics ---------- */
+.tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin: 1.2rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tiles a {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
+  height: 100%;
+  min-height: 3.9rem;
+  padding: 0.4rem 0.6rem;
+  font: 700 1rem / 1.08 var(--head);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.tiles a:hover {
+  outline: 3px solid var(--fg);
+}
+
+.tiles b {
+  white-space: nowrap;
+  font: 900 1.35rem / 1 var(--head);
+  letter-spacing: -0.03em;
+}
+
+.tiles .all a {
+  background: var(--fg);
+  color: var(--back);
+  font-size: 1.15rem;
+}
+
+.heat-1 {
+  background: #fffaf0;
+  color: #1b1710;
+}
+
+.heat-2 {
+  background: #fde59a;
+  color: #1b1710;
+}
+
+.heat-3 {
+  background: #f7b917;
+  color: #1b1710;
+}
+
+.heat-4 {
+  background: #8a4300;
+  color: #fff6e4;
+}
+
+.heat-5 {
+  background: #331700;
+  color: #fff6e4;
+}
+
+/* On a dark page more is lighter, so that the largest still stand out. */
+[data-theme="dark"] .heat-1 {
+  background: #26292d;
+  color: #f3f1ea;
+}
+
+[data-theme="dark"] .heat-2 {
+  background: #4a3a12;
+  color: #f3f1ea;
+}
+
+[data-theme="dark"] .heat-3 {
+  background: #7a5800;
+  color: #fff6e4;
+}
+
+[data-theme="dark"] .heat-4 {
+  background: #f7b917;
+  color: #1b1710;
+}
+
+[data-theme="dark"] .heat-5 {
+  background: #fde59a;
+  color: #1b1710;
+}
+
+/* ---------- far from the norm ---------- */
+.norms {
+  display: grid;
+  gap: 0.8rem;
+  margin: 1.4rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.norms li {
+  padding: 1.1rem 1.2rem;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.norms h3 {
+  font-size: 1.35rem;
+}
+
+.home .of {
+  margin-top: 0;
+}
+
+/* ---------- doors ---------- */
+.find {
+  width: 100%;
+  max-width: 34rem;
+}
+
+.find p {
+  margin-bottom: 0.5rem;
+  font: 900 1.5rem / 1 var(--head);
+}
+
+.find form {
+  color: var(--ink);
+}
+
+.five {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem 0.9rem;
+  margin: 1.6rem 0 0;
+  padding: 0 var(--pad);
+  list-style: none;
+}
+
+.who .head {
+  margin-bottom: 1.2rem;
+}
+
+.door {
+  position: relative;
+  aspect-ratio: 3 / 3.9;
+  padding: 0.9rem;
+  overflow: hidden;
+  background: var(--door);
+  color: var(--name);
+  rotate: -1.5deg;
+}
+
+.door:nth-child(even) {
+  rotate: 1.5deg;
+}
+
+.door:hover {
+  z-index: 3;
+  rotate: 0deg;
+}
+
+.door h3 {
+  margin: 0;
+  font: 900 7cqi / 0.86 var(--head);
+  font-stretch: 70%;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+}
+
+.door a {
+  text-decoration: none;
+}
+
+.door p {
+  position: relative;
+  z-index: 1;
+  margin-top: 0.4rem;
+  font-weight: 600;
+  font-size: 0.95rem;
+  line-height: 1.2;
+}
+
+.door .cover::after {
+  z-index: 2;
+}
+
+.home .door img {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 52%;
+  object-fit: cover;
+  clip-path: polygon(0 12%, 100% 0, 100% 100%, 0 100%);
+}
+
+.door.congress {
+  --door: #f7b917;
+  --name: #1b1710;
+}
+
+.door.president {
+  --door: #4a1a50;
+  --name: #ffb694;
+}
+
+.door.courts {
+  --door: #ff7b2e;
+  --name: #1b1710;
+}
+
+.door.money {
+  --door: #0e4b35;
+  --name: #f6efcf;
+}
+
+.door.method {
+  --door: #8fdcc4;
+  --name: #1b1710;
+  grid-column: 1 / -1;
+  aspect-ratio: 3 / 1.7;
+}
+
+[data-theme="dark"] .door {
+  --door: var(--surface);
+}
+
+[data-theme="dark"] .door.congress {
+  --name: #f7b917;
+}
+
+[data-theme="dark"] .door.president {
+  --name: #d98af0;
+}
+
+[data-theme="dark"] .door.courts {
+  --name: #ff8418;
+}
+
+[data-theme="dark"] .door.money {
+  --name: #3fb08a;
+}
+
+[data-theme="dark"] .door.method {
+  --name: #8fdcc4;
+}
+
+/* ---------- a phone ---------- */
+@container (max-width: 699px) {
+  /* The rest is behind the link under each list. */
+  .cards > :nth-child(n + 4),
+  .tiles > :nth-child(n + 11):not(.all) {
+    display: none;
+  }
+
+  .tiles .all {
+    grid-column: 1 / -1;
+  }
+
+  .split .figures {
+    margin-top: 1.4rem;
+  }
+
+  .headlines .card {
+    margin-top: 1.2rem;
+  }
+
+  .five .door p {
+    font-size: 0.9rem;
+  }
+
+  .five .door:not(.method) {
+    aspect-ratio: 3 / 4.3;
+  }
+
+  .courts .cut {
+    margin-top: 1.2rem;
+  }
+
+  .slices {
+    margin-top: 1.2rem;
+  }
+
+  /* Beside the lines, which are at the right here. */
+  .num.words {
+    padding-block: 0.3rem;
+    font-size: 12.4cqi;
+  }
+}
+
+/* ---------- the narrowest phones ---------- */
+@container (max-width: 359px) {
+  /* The longest word of a topic has no room in half the width. */
+  .chapter .tiles {
+    grid-template-columns: 1fr;
+  }
+
+  .opening .tag {
+    font-size: 1.25rem;
+  }
+
+  .five .door:not(.method) {
+    aspect-ratio: 3 / 5.4;
+  }
+}
+
+/* ---------- a tablet and wider ---------- */
+@container (min-width: 700px) {
+  .record .cards {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .chapter .tiles {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .chapter .norms {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .chapter .five {
+    grid-template-columns: repeat(5, 1fr);
+    gap: 1.2cqi;
+  }
+
+  .five .door,
+  .five .door.method {
+    grid-column: auto;
+    aspect-ratio: 3 / 4.5;
+  }
+
+  .five .door h3 {
+    font-size: 3.4cqi;
+  }
+
+  .figures .two {
+    grid-template-columns: 1.25fr 1fr;
+  }
+
+  .headlines .card {
+    margin-top: 1.2rem;
+  }
+
+  .opening .tag {
+    max-width: 8.6em;
+    font-size: 2rem;
+  }
+
+  .leg .head .find {
+    flex: 1 1 20rem;
+    width: auto;
+  }
+
+  .leg .split {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: 2cqi;
+  }
+
+  .split .head {
+    z-index: 1;
+    grid-row: 1;
+    grid-column: 1 / 9;
+  }
+
+  /* The number stands beside the picture, and what it counts goes under both. */
+  .split .figures:has(.num) {
+    display: contents;
+  }
+
+  .split .figures {
+    grid-row: 2;
+    grid-column: 1 / 7;
+    margin-top: 2rem;
+  }
+
+  .split .num {
+    z-index: 1;
+    grid-row: 2;
+    grid-column: 1 / 13;
+    margin-top: 3cqi;
+  }
+
+  .split .two {
+    z-index: 1;
+    grid-row: 3;
+    grid-column: 1 / 10;
+  }
+
+  .split .note {
+    grid-column: 1 / 10;
+  }
+
+  .split > :is(.round, .coin, .slices, .cut) {
+    grid-row: 1 / 3;
+    grid-column: 8 / 13;
+    align-self: end;
+  }
+
+  .split > :is(.slices, .cut) {
+    grid-column: 7 / 13;
+  }
+
+  /* A round picture is taller than the number, so the text goes beside it too. */
+  .split > :is(.round, .coin) {
+    grid-row: 1 / 6;
+    align-self: start;
+    width: 42cqi;
+    margin-right: -11cqi;
+  }
+
+  .split:has(> :is(.round, .coin)) :is(.two, .note) {
+    grid-column: 1 / 8;
+  }
+
+  .chapter .num {
+    font-size: 21cqi;
+  }
+
+  .chapter .num.words {
+    font-size: 8.6cqi;
+  }
+
+  .home .chapter h2 {
+    font-size: 9.6cqi;
+  }
+}
+
+/* ---------- a wide page ---------- */
+@container (min-width: 1100px) {
+  .home .chapter h2 {
+    font-size: 7.6cqi;
+  }
+
+  .home :is(.congress, .president, .courts, .money).chapter h2 {
+    font-size: 9.6cqi;
+  }
+
+  .home :is(.headlines, .topics, .norm, .who, .doors) h2 {
+    font-size: 6cqi;
+  }
+
+  .record .cards {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1.4cqi;
+  }
+
+  .chapter .tiles {
+    grid-template-columns: repeat(8, 1fr);
+  }
+
+  .tiles li a {
+    flex-direction: column;
+    gap: 0.2rem;
+    align-items: start;
+    min-height: 6.4cqi;
+  }
+
+  .chapter .norms {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1.2cqi;
+  }
+
+  .leg .fact {
+    display: block;
+  }
+
+  .split .fact {
+    z-index: 2;
+    grid-row: 3 / 6;
+    grid-column: 10 / 13;
+    justify-self: end;
+    margin-top: -3cqi;
+  }
+
+  .fact .sticker {
+    width: 16rem;
+    min-height: 16rem;
+    padding: 2.9rem;
+    font-size: 0.95rem;
+  }
+
+  .leg .after {
+    grid-auto-flow: column;
+    grid-auto-columns: auto;
+    justify-content: space-between;
+  }
+
+  .headlines .leg .card {
+    margin-top: 0;
+  }
+
+  .headlines .leg {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 4cqi;
+    align-items: start;
+  }
+
+  .who .arch {
+    display: block;
+    width: 10cqi;
+    aspect-ratio: 1 / 1.16;
+    border-radius: 50% 50% 0 0 / 43% 43% 0 0;
+    overflow: hidden;
+    rotate: 4deg;
+  }
+
+  .norm .head {
+    flex-wrap: nowrap;
+  }
+
+  .norm h2 {
+    flex: none;
+  }
+
+  .doors .five {
+    margin-top: 2.5cqi;
+  }
+
+  /* The opening is one picture: the name on the left and the dome beside it. */
+  .opening h1 {
+    font-size: 20.5cqi;
+  }
+
+  .opening .what {
+    font-stretch: 100%;
+    letter-spacing: -0.05em;
+  }
+
+  .opening .did {
+    margin-top: 0.14em;
+    font-size: 0.86em;
+    font-stretch: 112%;
+  }
+
+  .opening .sun {
+    top: 4cqi;
+    right: 2cqi;
+    width: 50cqi;
+  }
+
+  .opening .cut {
+    top: 2cqi;
+    right: -23cqi;
+    width: 78cqi;
+  }
+
+  .opening .tag {
+    position: absolute;
+    top: 2.4cqi;
+    left: 77.5cqi;
+    margin: 0;
+    font-size: 2.2cqi;
+  }
+
+  .opening .newest {
+    position: absolute;
+    top: 30cqi;
+    right: 2cqi;
+    margin: 0;
+  }
+
+  .opening .newest .sticker {
+    width: 19cqi;
+    min-height: 19cqi;
+    padding: 3cqi;
+    font-size: 1.15cqi;
+    rotate: 9deg;
+  }
+
+  .opening .newest .lead {
+    font-size: 1em;
+  }
+
+  .opening .newest b {
+    font-size: 2.3cqi;
+  }
+}
+
+@container (min-width: 700px) and (max-width: 1099px) {
+  .opening h1 {
+    font-size: 30cqi;
+  }
+
+  .opening .sun {
+    top: 34cqi;
+    right: -12cqi;
+    width: 66cqi;
+  }
+
+  .opening .cut {
+    top: 24cqi;
+    right: -34cqi;
+    width: 96cqi;
+  }
+
+  .opening .newest {
+    position: absolute;
+    right: 4cqi;
+    bottom: 12cqi;
+  }
+
+  /* An amount has no room beside another one and the picture. */
+  .money .figures .two {
+    grid-template-columns: 1fr;
+  }
+
+  .chapter .five {
+    grid-template-columns: repeat(6, 1fr);
+  }
+
+  .five .door,
+  .five .door.method {
+    grid-column: span 2;
+    aspect-ratio: 1;
+  }
+
+  .five .door:nth-child(n + 4),
+  .five .door.method {
+    grid-column: span 3;
+    aspect-ratio: 3 / 2;
+  }
+}
+
+/* On the chapters, because a container cannot ask for its own width. */
+@container (min-width: 700px) {
+  .home > * {
+    --rail: 7.7cqi;
+    --reach: 12cqi;
+    --station: 1.75cqi;
+    --ports-at: 0.6cqi;
+    --ports: 5.55cqi;
+    --overlap: 4.76cqi;
+  }
+}
+
+@container (min-width: 1100px) {
+  .home > * {
+    --rail: 6.4cqi;
+    --reach: 9.6cqi;
+    --station: 1.46cqi;
+    --ports: 4.65cqi;
+    --overlap: 4cqi;
+    --pad: 4cqi;
+  }
+}

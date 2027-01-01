@@ -1,0 +1,639 @@
+---
+import { TERM_START } from "../../federal-register/schemas";
+import { updateWaitingSentence } from "../../lib/bills-list";
+import { emptyListSentence } from "../../lib/congress-param";
+import {
+  resultCounts,
+  resultWords,
+  splitCounts,
+  splitsLeaveOut,
+  splitsSentence,
+} from "../../lib/court-results";
+import {
+  courtsPath,
+  notLoadedSentence,
+  opinionGapSentences,
+  termSentence,
+  unreadOpinionSentences,
+} from "../../lib/courts";
+import {
+  billLabel,
+  billPath,
+  chamberNames,
+  formatCount,
+  formatDate,
+  formatDateRange,
+  memberPath,
+  ordinal,
+  placeName,
+} from "../../lib/format";
+import {
+  activityLists,
+  activitySentences,
+  activityWords,
+  congressEdgeSentence,
+  heatOf,
+  spanSentence,
+  stillPassed,
+  trackers,
+  trackersLoading,
+  windowLabel,
+} from "../../lib/home";
+import {
+  nominationVotesFact,
+  opinionsMonthFact,
+  ordersMonthFact,
+  stripFacts,
+  topicLawsFact,
+} from "../../lib/home-facts";
+import { chamberFigures, membersPath } from "../../lib/members";
+import { balanceLabel, debtChart, formatMoney } from "../../lib/money";
+import { pageLinks } from "../../lib/next-pages";
+import { civilianHeading, stateWords } from "../../lib/nominations";
+import { notBuilt } from "../../lib/not-built";
+import { partyOfLetter } from "../../lib/parties";
+import { shareText } from "../../lib/party-votes";
+import {
+  chartMonths,
+  countOf,
+  documentGapSentences,
+  documentsHeading,
+  formatMonth,
+  kindDefinitions,
+  noPresidentSentences,
+  presidentPath,
+} from "../../lib/president";
+import { votesPath } from "../../lib/site";
+import { topicPath, unlabeledSentence } from "../../lib/topic-pages";
+import { titlesNote, votesBehindSentence } from "../../lib/votes";
+import { stagesOf } from "../../queries/bills";
+import type { HomePage } from "../../queries/home";
+import type { Result } from "../../supreme-court/judgment";
+import { termStart } from "../../supreme-court/terms";
+import { toCents } from "../../treasury/cents";
+import Banner from "../Banner.astro";
+import CongressSwitch from "../CongressSwitch.astro";
+import LineBadge from "../LineBadge.astro";
+import NormTrack from "../NormTrack.astro";
+import NotBuilt from "../NotBuilt.astro";
+import SearchForm from "../SearchForm.astro";
+import SeatCharts from "../SeatCharts.astro";
+import Sticker from "../Sticker.astro";
+import Branches from "./Branches.astro";
+import Chapter from "./Chapter.astro";
+import DayBars from "./DayBars.astro";
+import DebtHill from "./DebtHill.astro";
+import FactStrip from "./FactStrip.astro";
+import Leg from "./Leg.astro";
+import Photo from "./Photo.astro";
+import Skyline from "./Skyline.astro";
+import SplitDots from "./SplitDots.astro";
+import TrunkLane from "./TrunkLane.astro";
+import VoteCard from "./VoteCard.astro";
+
+// What each chapter shows, and the way of the four lines down the page, is in
+// docs/wiki/home-page.md.
+
+type Props = {
+  page: HomePage;
+  /** The Congress that everything but the 30 days is about. */
+  congress: number;
+  now: Date;
+};
+
+const { page, congress, now: time } = Astro.props;
+const { activity, counts, held, norms, topics, votes, orders, courts, money } =
+  page;
+const pages = pageLinks(congress);
+const congressName = `${ordinal(congress)} Congress`;
+
+// From the record.
+const [law, lawBefore] = page.laws;
+// Two can become law on one day, and then neither is the newest.
+const lawLead =
+  lawBefore && lawBefore.date === law?.date
+    ? "One of the newest laws"
+    : "Newest law";
+const lawLabel = law && billLabel(law.type, law.number);
+const lawPath = law && billPath(law.congress, law.type, law.number);
+
+// Congress.
+const [newLaws, waiting] = trackers(congress, counts);
+const loading = trackersLoading(congress, counts);
+// While bills are loading, a zero can be a number that this site does not have yet.
+const isKnown = (count: number) => count > 0 || loading === null;
+const updates = updateWaitingSentence(
+  undefined,
+  counts.filter(({ stage }) =>
+    [newLaws, waiting].some(
+      (tracker) => tracker && stagesOf(tracker.stage).includes(stage),
+    ),
+  ),
+);
+const kept = stillPassed(congress, counts);
+const edge =
+  spanSentence(page.counted) ??
+  congressEdgeSentence(congress, time, page.window);
+const votesHeld = held.reduce((sum, { count }) => sum + count, 0);
+// The same totals as the seats below, which leave out those who have left.
+const seated = chamberFigures(
+  congress,
+  time,
+  page.members.byChamber,
+  page.members.loading,
+).figures.filter(({ total }) => total > 0);
+
+// Topics, the largest first. A phone shows the first of them.
+const byCount = topics.counts
+  .filter(({ count }) => count > 0)
+  .toSorted(
+    (a, b) =>
+      b.count - a.count || a.topic.label.localeCompare(b.topic.label, "en-US"),
+  );
+const largestTopic = byCount[0]?.count ?? 0;
+// The lines come to the president from the left, so they cross in both of these chapters or in none.
+const crosses = largestTopic > 0 && norms.length > 0;
+
+const normMeasures = {
+  missed: "votes missed",
+  "with-party": "votes with own party",
+} as const;
+const normShow = {
+  missed: formatCount,
+  "with-party": (share: number) => shareText({ part: share, whole: 1 }),
+};
+
+// President.
+const months = chartMonths(page.months, time);
+const documents = countOf(page.months);
+const documentDoubts =
+  orders === null
+    ? noPresidentSentences(page.unnamed, page.gaps.rejected)
+    : documentGapSentences(page.gaps, "home");
+const nominations = page.nominations.stateCounts.reduce(
+  (sum, { count }) => sum + count,
+  0,
+);
+const confirmed =
+  page.nominations.stateCounts.find(({ state }) => state === "confirmed")
+    ?.count ?? 0;
+
+// Courts.
+const { last } = courts;
+const results = resultCounts(last.opinions);
+const splits = splitCounts(last.opinions);
+const resultOf = (result: Result) =>
+  results.rows.find((row) => row.result === result)?.count ?? 0;
+
+// Money.
+const deficit = toCents(money.year?.deficit ?? "0");
+const deficitFigure = formatMoney(deficit < 0n ? -deficit : deficit);
+const debtFigure = money.debt && formatMoney(toCents(money.debt.total));
+const debtPoints = debtChart(money.byYear).points;
+
+const facts = stripFacts(congress, page);
+const topicFact = topicLawsFact(congress, topics.counts);
+const nominationFact = nominationVotesFact(congress, held);
+const ordersFact = ordersMonthFact(page.months);
+const opinionsFact = opinionsMonthFact(last);
+
+const doors = [
+  {
+    ...pages.bills,
+    label: "Congress",
+    line: "Makes the laws",
+    photo: "dome-door",
+    kind: "congress",
+  },
+  {
+    ...pages.president,
+    line: "Carries them out",
+    photo: "white-house-door",
+    kind: "president",
+  },
+  {
+    label: "Courts",
+    href: "/courts",
+    line: "Decide what they mean",
+    photo: "pediment",
+    kind: "courts",
+  },
+  { ...pages.money, photo: "treasury", kind: "money" },
+  { ...pages.method, photo: "mall-door", kind: "method" },
+] as const;
+---
+
+<div class="home">
+  <div class="opening">
+    <div class="switch">
+      <CongressSwitch current={page.counted.length > 1 ? undefined : congress} now={time} />
+    </div>
+    <div class="sun" aria-hidden="true"></div>
+    <div class="cut cut-dome"><Photo name="dome" sizes="(min-width: 700px) 78vw, 150vw" eager /></div>
+    <h1><span class="what">What</span> <span class="dc">DC</span> <span class="did">Did</span></h1>
+    <p class="tag">What the federal government did, from its own records.</p>
+    {law?.date && (
+      <div class="newest"><Sticker lead={lawLead} figure={lawLabel ?? ""} text={`became law on ${formatDate(law.date)}.`} /></div>
+    )}
+  </div>
+
+  <Chapter name="record">
+    <TrunkLane kind="start" />
+    <Leg side="right">
+      <div class="head">
+        <h2 id="record-title">From the record</h2>
+        <p class="slab">The newest votes and laws</p>
+      </div>
+      {law?.date && lawLabel && lawPath && (
+        <Banner section="congress" date={law.date} title={`${lawLabel} became law.`} href={lawPath} link={`Read about ${lawLabel}`}>
+          <p>{law.title}</p>
+        </Banner>
+      )}
+      {votes.length > 0 ? (
+        <>
+          <ul class="cards" role="list" aria-label="Newest roll-call votes">
+            {votes.map((vote) => <VoteCard vote={vote} />)}
+          </ul>
+          <div class="end">
+            <p class="note">{titlesNote(votes)} {page.behind.map((half) => votesBehindSentence("since" in half ? { ...half, since: null } : half)).join(" ")}</p>
+            <a class="go" href={votesPath({ congress })}>All roll-call votes</a>
+          </div>
+        </>
+      ) : (
+        <p class="say">{activity.hasBills || counts.length > 0 ? `This site has no roll-call votes from the ${congressName} yet.` : emptyListSentence(congress, time)}</p>
+      )}
+    </Leg>
+  </Chapter>
+
+  <Chapter name="headlines">
+    <TrunkLane kind="to-left" />
+    <Leg side="left">
+      <h2 id="headlines-title">Top headlines</h2>
+      <NotBuilt holds={notBuilt.headlines} />
+    </Leg>
+  </Chapter>
+
+  <Chapter name="congress" section="congress">
+    <Leg side="left" into={activity.total > 0}>
+      <div class="split">
+        <div class="head">
+          <h2 id="congress-title">Congress</h2>
+          <p class="slab">Makes the laws</p>
+        </div>
+        <div class="round"><Photo name="rotunda" sizes="(min-width: 700px) 42vw, 60vw" /></div>
+        {counts.length > 0 && newLaws && waiting ? (
+          <div class="figures">
+            {isKnown(newLaws.count) && <a class="num" href={newLaws.href}>{formatCount(newLaws.count)}</a>}
+            <div class="two">
+              <p class="say">{newLaws.label} <small>{isKnown(newLaws.count) ? `${newLaws.detail}, in the ${congressName}` : "No number to show yet."}</small></p>
+              <p class="stat"><a href={waiting.href}>{isKnown(waiting.count) && <b>{formatCount(waiting.count)}</b>} {waiting.label}</a> <small>{isKnown(waiting.count) ? waiting.detail : "No number to show yet."}</small></p>
+            </div>
+            <p class="note">
+              {loading && <>These numbers leave out <a href={loading.href}>{loading.text}</a>. </>}
+              {updates}{" "}
+              {kept.length > 0 && (
+                <>Bills with an update waiting keep their stage until the update is loaded, so {kept.map(({ text, href }, index) => <>{index > 0 && " and "}<a href={href}>{text}</a></>)}.</>
+              )}
+            </p>
+          </div>
+        ) : (
+          <p class="figures say">{emptyListSentence(congress, time, "bills")}</p>
+        )}
+      </div>
+      {activity.hasBills && (
+        <div class="caption" id="activity">
+          <h3>{activityWords.label}, by day</h3>
+          <p>{windowLabel(page.counted, time)}, {formatDateRange(page.window.from, page.window.to)}. {edge}</p>
+          {activity.total > 0 ? (
+            <ul class="key" role="list" aria-label="Bars">
+              <li class="first">{activityWords.house}, up</li>
+              <li class="other">{activityWords.senate}, down</li>
+            </ul>
+          ) : (
+            <p>{activityWords.empty}</p>
+          )}
+        </div>
+      )}
+    </Leg>
+    {activity.total > 0 && <DayBars days={activity.days} window={page.window} />}
+    <Leg side="left" out={activity.total > 0}>
+      {activity.hasBills && (
+        <div class="under">
+          {activity.total > 0 && <details>
+            <summary>Every day in numbers</summary>
+            <table>
+              <thead>
+                <tr><th scope="col">Day</th><th scope="col">{activityWords.house}</th><th scope="col">{activityWords.senate}</th></tr>
+              </thead>
+              <tbody>
+                {activity.days.map((day) => (
+                  <tr>
+                    <th scope="row">{formatDate(day.date)}</th>
+                    <td>{formatCount(day.house)}</td>
+                    <td>{formatCount(day.senate)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </details>}
+          <p class="note">
+            {activityWords.rule} {activitySentences(activity).join(" ")} <a href="/methodology#counts">How this is counted</a>
+          </p>
+          <p class="lists">{activityLists(activity.byCongress, page.window).map(({ text, href }) => <a class="button" href={href}>{text}</a>)}</p>
+        </div>
+      )}
+      <div class="after">
+        <Branches
+          line="congress"
+          side="left"
+          label="More on Congress"
+          links={[
+            { label: "Votes", href: pages.votes.href, line: votesHeld > 0 ? `${formatCount(votesHeld)} roll-call votes` : undefined },
+            { label: "Bills by party", href: pages.partyBills.href, line: pages.partyBills.line },
+            { label: "Party votes", href: pages.partyVotes.href, line: pages.partyVotes.line },
+            { label: "Members", href: pages.members.href, line: seated.map(({ name, count }) => `${name}: ${count}`).join(", ") || undefined },
+          ]}
+        />
+        <a class="go" href={pages.bills.href}>All bills</a>
+        {topicFact && <div class="fact"><Sticker {...topicFact} /></div>}
+      </div>
+    </Leg>
+  </Chapter>
+
+  {largestTopic > 0 && (
+    <Chapter name="topics" section="congress">
+      {crosses && <TrunkLane kind="to-right" />}
+      <Leg side={crosses ? "right" : "left"}>
+        <h2 id="topics-title">Bills by topic</h2>
+        <p class="note">Bills and resolutions in the {congressName}. The topic with the most comes first. {unlabeledSentence(congress, topics.labels)}</p>
+        <ul class="tiles" role="list" aria-label="Topics">
+          {byCount.map(({ topic, count }) => (
+            <li class={`heat-${heatOf(count, largestTopic)}`}>
+              <a href={topicPath(topic, { congress })}><span>{topic.label}</span>{" "}<b>{formatCount(count)}</b></a>
+            </li>
+          ))}
+          <li class="all"><a href={pages.topics.href}>All {topics.counts.length} topics</a></li>
+        </ul>
+      </Leg>
+    </Chapter>
+  )}
+
+  {norms.length > 0 && (
+    <Chapter name="norm" section="congress">
+      {crosses && <TrunkLane kind="to-left" />}
+      <Leg side="left">
+        <div class="head">
+          <h2 id="norm-title">Far from the norm</h2>
+          <p class="say">The member furthest from the median in each chamber, of those listed in every vote of their chamber in the {congressName}.</p>
+        </div>
+        <ul class="norms" role="list" aria-label="Members furthest from the median">
+          {norms.map(({ chamber, measure, member, others, value, median }) => (
+            <li>
+              <NormTrack
+                name={member.name}
+                href={member.bioguideId && member.isStored ? memberPath(member.bioguideId) : undefined}
+                about={`${partyOfLetter(member.party)}, ${placeName(member.state)}`}
+                measure={`${chamberNames[chamber]}: ${normMeasures[measure]}`}
+                value={value}
+                median={median}
+                max={measure === "missed" ? member.votes : 1}
+                group={chamber === "house" ? "the House" : "the Senate"}
+                show={normShow[measure]}
+                why={false}
+              />
+              {measure === "missed" && <p class="of">Of {formatCount(member.votes)} votes.</p>}
+              {others > 0 && <p class="of">{formatCount(others)} {others === 1 ? "other is" : "others are"} as far from the median.</p>}
+            </li>
+          ))}
+        </ul>
+        <div class="end">
+          <p class="say">The record does not say why a member missed a vote, or why they voted as they did.</p>
+          <a class="go" href={pages.memberVotes.href}>How each member voted</a>
+        </div>
+      </Leg>
+    </Chapter>
+  )}
+
+  <Chapter name="president" section="president">
+    <TrunkLane kind="to-right" stop="president" />
+    <Leg side="right" into={orders !== null}>
+      <div class="split">
+        <div class="head">
+          <h2 id="president-title">President</h2>
+          <p class="slab">Carries them out</p>
+        </div>
+        <div class="slices" aria-hidden="true"><Photo name="white-house" sizes="(min-width: 700px) 50vw, 100vw" /></div>
+        {orders === null ? (
+          <p class="figures say">{documentDoubts.length > 0 ? "No number to show yet." : "This site has none of the president's documents from the current term yet."}</p>
+        ) : (
+          <div class="figures">
+            <a class="num" href={`${presidentPath({ kind: "executive-order" })}#list`}>{formatCount(orders)}</a>
+            <div class="two">
+              <p class="say">Executive orders <small>Signed since the president's term began on {formatDate(TERM_START)}, and published in the Federal Register</small> <small>{kindDefinitions["executive-order"]}</small></p>
+              <p class="stat"><a href="/president"><b>{formatCount(documents)}</b> Documents</a> <small>Of every kind, in the same time</small></p>
+            </div>
+          </div>
+        )}
+        {ordersFact && <div class="fact"><Sticker {...ordersFact} /></div>}
+      </div>
+      {documentDoubts.map((sentence) => <p class="note">{sentence}</p>)}
+      {orders !== null && <div class="caption"><h3>Executive orders by month</h3><p>Each floor of a tower is one order. A document without a signing date is in the month it was published.</p></div>}
+    </Leg>
+    {orders !== null && <Skyline months={months} />}
+    <Leg side="right" out={orders !== null}>
+      {orders !== null && (
+        <div class="under">
+          <details>
+            <summary>Every month in numbers</summary>
+            <table>
+              <thead><tr><th scope="col">Month</th><th scope="col">Executive orders</th><th scope="col">All documents</th></tr></thead>
+              <tbody>
+                {months.map(({ month, counts: [inMonth], total }) => (
+                  <tr><th scope="row">{formatMonth(month)}</th><td>{formatCount(inMonth)}</td><td>{formatCount(total)}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
+        </div>
+      )}
+      <div class="after">
+        {nominations > 0 && (
+          <div class="change">
+            <h3>Nominations</h3>
+            <p>{civilianHeading(nominations)} sent to the Senate in the {congressName}. {stateWords.confirmed.many}: {formatCount(confirmed)}.</p>
+            <p><LineBadge section="president" /> <LineBadge section="congress" /></p>
+          </div>
+        )}
+        {nominationFact && <div class="fact"><Sticker {...nominationFact} /></div>}
+        <Branches
+          line="president"
+          side="right"
+          label="More on the president"
+          links={[
+            { label: "Executive orders", href: `${presidentPath({ kind: "executive-order" })}#list`, line: orders === null ? undefined : `${formatCount(orders)} in this term` },
+            { label: "Documents", href: "/president", line: orders === null ? undefined : `${documentsHeading(documents)} of every kind` },
+            { label: "Nominations", href: pages.nominations.href, line: "By outcome and by organization" },
+            { label: "Agencies", href: "/agencies" },
+          ]}
+        />
+      </div>
+    </Leg>
+  </Chapter>
+
+  <Chapter name="courts" section="courts">
+    <TrunkLane kind="to-left" stop="courts" />
+    <Leg side="left" into={splits.read > 0}>
+      <div class="split">
+        <div class="head">
+          <h2 id="courts-title">Courts</h2>
+          <p class="slab">Decide what they mean</p>
+        </div>
+        <div class="cut cut-pediment"><Photo name="pediment" sizes="(min-width: 700px) 42vw, 90vw" /></div>
+        <div class="figures">
+          {last.opinions.length > 0 ? (
+            <>
+              <a class="num" href={courtsPath(last.term, courts.term)}>{formatCount(last.opinions.length)}</a>
+              <div class="two">
+                <p class="say">Supreme Court opinions in the last complete term <small>{termSentence(last.term, courts.term)}</small></p>
+                {courts.opinions !== null && (
+                  <p class="stat"><a href="/courts#opinions"><b>{formatCount(courts.opinions)}</b> Opinions this term</a> <small>Listed by the Court since the term began on {formatDate(termStart(courts.term))}</small></p>
+                )}
+              </div>
+            </>
+          ) : (
+            <>
+              <p class="say">{notLoadedSentence(last.term, [])}</p>
+              {courts.opinions === null ? <p>{notLoadedSentence(courts.term, courts.missing)}</p> : (
+                <p class="stat"><a href="/courts#opinions"><b>{formatCount(courts.opinions)}</b> Opinions this term</a> <small>Listed by the Court since the term began on {formatDate(termStart(courts.term))}</small></p>
+              )}
+            </>
+          )}
+          {[...opinionGapSentences(last.counts), ...unreadOpinionSentences(courts.counts)].map((sentence) => <p class="note">{sentence}</p>)}
+        </div>
+        {opinionsFact && <div class="fact"><Sticker {...opinionsFact} /></div>}
+      </div>
+      {splits.read > 0 && (
+        <div class="caption">
+          <h3>How the justices split</h3>
+          <p>{splitsSentence(splits.read, last.opinions.length)} The first number is the votes for the judgment, and the second is those against it. {splits.read < last.opinions.length && splitsLeaveOut}</p>
+        </div>
+      )}
+    </Leg>
+    {splits.read > 0 && <SplitDots rows={splits.rows} />}
+    <Leg side="left" out={splits.read > 0}>
+      <div class="after">
+        <Branches
+          line="courts"
+          side="left"
+          label="More on the courts"
+          links={[
+            { label: "Last complete term", href: courtsPath(last.term, courts.term), line: last.opinions.length > 0 ? `${formatCount(last.opinions.length)} opinions` : undefined },
+            { label: "Current term", href: "/courts", line: `Began on ${formatDate(termStart(courts.term))}` },
+          ]}
+        />
+        {resultOf("reversed") > 0 && (
+          <Banner
+            section="courts"
+            title={`${resultWords.reversed.word}: ${formatCount(resultOf("reversed"))} of the ${formatCount(results.read)} results this site has read`}
+            href={courtsPath(last.term, courts.term)}
+            link={`October Term ${last.term}`}
+          >
+            <p>
+              {resultWords.reversed.meaning}{" "}
+              {resultWords.affirmed.word}, {formatCount(resultOf("affirmed"))} of {formatCount(results.read)}: {resultWords.affirmed.meaning}{" "}
+              {results.unread > 0 && `The result of ${formatCount(results.unread)} more is not known to this site.`}
+            </p>
+          </Banner>
+        )}
+      </div>
+    </Leg>
+  </Chapter>
+
+  <FactStrip facts={facts} />
+
+  <Chapter name="money" section="money">
+    <TrunkLane kind="to-right" stop="money" />
+    <Leg side="right" into={debtPoints.length > 1}>
+      <div class="split">
+        <div class="head">
+          <h2 id="money-title">Money</h2>
+        </div>
+        <div class="coin"><div class="cut cut-treasury"><Photo name="treasury" sizes="(min-width: 700px) 54vw, 80vw" /></div></div>
+        {money.debt || money.year ? (
+          <div class="figures">
+            {money.debt && debtFigure && <a class="num words" href="/money#debt">{debtFigure}</a>}
+            <div class="two">
+              {money.debt && <p class="say">National debt on {formatDate(money.debt.recordDate)} <small>The national debt is what the federal government has borrowed and not yet paid back, including from its own accounts.</small></p>}
+              {money.year && <p class="stat"><a href="/money#year"><b>{deficitFigure}</b> {balanceLabel([deficit])} in fiscal year {money.year.fiscalYear}</a></p>}
+            </div>
+          </div>
+        ) : (
+          <p class="figures say">This site has loaded no figures from the US Treasury yet.</p>
+        )}
+      </div>
+      <div class="after">
+        {debtPoints.length > 1 && (
+          <div class="caption">
+            <h3>The debt over time</h3>
+            <p>Each point is the last day on record of a calendar year, and the last is the newest record. Amounts are in the dollars of their time and are not adjusted for inflation, which makes earlier amounts look smaller.</p>
+            <details>
+              <summary>Every point in numbers</summary>
+              <table>
+                <thead><tr><th scope="col">Date</th><th scope="col">Debt</th></tr></thead>
+                <tbody>
+                  {debtPoints.toReversed().map(({ recordDate, amount }) => (
+                    <tr><th scope="row">{formatDate(recordDate)}</th><td>{formatMoney(amount)}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </details>
+          </div>
+        )}
+        <Branches
+          line="money"
+          side="right"
+          label="More on money"
+          links={[
+            { label: "Debt", href: "/money#debt", line: debtFigure ?? undefined },
+            { label: money.year ? balanceLabel([deficit]) : "Money page", href: "/money#year", line: money.year ? `${deficitFigure} in fiscal year ${money.year.fiscalYear}` : undefined },
+          ]}
+        />
+      </div>
+    </Leg>
+    <DebtHill records={money.byYear} />
+  </Chapter>
+
+  <Chapter name="who" section="congress">
+    <TrunkLane kind="to-left" out={debtPoints.length > 1} />
+    <Leg side="left">
+      <div class="head">
+        <h2 id="who-title">Who is in Congress</h2>
+        <div class="arch"><Photo name="blossoms" sizes="14vw" /></div>
+      </div>
+      <SeatCharts congress={congress} now={time} {...page.members} />
+      <div class="end"><a class="go" href={membersPath({ congress })}>All members</a></div>
+    </Leg>
+  </Chapter>
+
+  <Chapter name="doors">
+    <Leg side="left">
+      <div class="head">
+        <h2 id="doors-title">Where to go next</h2>
+        <div class="find">
+          <p aria-hidden="true">Search the records</p>
+          <SearchForm second={{ id: "search-more", label: "Search the records" }} />
+        </div>
+      </div>
+    </Leg>
+    <TrunkLane kind="end" />
+    <ul class="five" role="list" aria-label="Parts of the site">
+      {doors.map(({ label, href, line, photo, kind }) => (
+        <li class={`door ${kind} linked`}>
+          <h3><a class="cover" href={href}>{label}</a></h3>
+          <p>{line}</p>
+          <Photo name={photo} sizes="(min-width: 700px) 20vw, 50vw" />
+        </li>
+      ))}
+    </ul>
+  </Chapter>
+</div>

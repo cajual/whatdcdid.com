@@ -438,7 +438,7 @@ const pages = pageLinks(currentCongress(now()));
         An opinion with an A in its docket number, or in the first of several, such as 26A560, is labeled a ruling on an application. The text under “Summary on the Court's website” is quoted from there. The Court's website does not say who wrote it. The Court's orders, and the opinions it lists separately as relating to orders, are not on this site.
       </p>
       <p>
-        If an opinion or an argument in the lists could not be read, the page leaves it out and says how many there were. The chart puts each opinion in the month in which it was decided. A month that has not begun, or that began after the lists were last read, has no number. The home page shows the numbers of opinions and arguments for the current term, whichever Congress you are looking at.
+        If an opinion or an argument in the lists could not be read, the page leaves it out and says how many there were. The chart puts each opinion in the month in which it was decided. A month that has not begun, or that began after the lists were last read, has no number. The home page shows the opinions of the last complete term and the number in the current one, whichever Congress you are looking at.
       </p>
     </div>
   </section>
@@ -485,39 +485,35 @@ const pages = pageLinks(currentCongress(now()));
       <dl>
         <div>
           <dt>The last 30 days on the home page</dt>{" "}
-          <dd>The 30 days that end today, counted in UTC, so that a new day starts in the evening in Washington. The line under each number gives the same number for the 30 days before. The numbers count the bills and votes of every Congress that existed on any of these 60 days, so for the first 60 days of a new Congress they count two, and the page says so. If you choose a Congress on the page, they count those of that one only. The chart has one line for the House and one for the Senate.</dd>
+          <dd>The 30 days that end today, counted in UTC, so that a new day starts in the evening in Washington. The chart counts the bills of every Congress that existed on any of these days, so for the first 30 days of a new Congress it counts two, and the page says so. If you choose a Congress on the page, it counts the bills of that one only. The bars for bills that started in the House go up, and those for bills that started in the Senate go down.</dd>
         </div>
         <div>
           <dt>Bills with an action</dt>{" "}
-          <dd>Bills with at least one recorded action on one of the 30 days. A bill counts once in the number, however many actions it had, and in the chart once on each day it had one, so the days can add up to more than the number. Its line is that of the chamber where it started. The actions are part of a bill's details, so a bill whose details are not loaded is not included.</dd>
+          <dd>Bills with at least one recorded action on one of the days. A bill counts once in the total of its list, however many actions it had, and in the chart on the home page once on each day it had one, so the days can add up to more than the total. Its bar is that of the chamber where it started. The actions are part of a bill's details, so a bill whose details are not loaded is not included.</dd>
         </div>
         <div>
           <dt>Introduced</dt>{" "}
-          <dd>Bills introduced on one of the 30 days, in the line of the chamber where they started. A reserved number counts only once it is used.</dd>
+          <dd>In a list of bills limited to a range of days, those introduced on one of them. A reserved number counts only once it is used.</dd>
         </div>
         <div>
           <dt>Passed a chamber</dt>{" "}
-          <dd>Bills that the House or the Senate passed on one of the 30 days, and resolutions that one of them agreed to. The line is that of the chamber that voted. If both passed the bill in that time, it is in both lines and counts once in the number. A passage that the chamber took back does not count. A bill that a chamber passed twice is counted on the later date only.</dd>
+          <dd>In a list of bills limited to a range of days, those that the House or the Senate passed on one of them, and resolutions that one of them agreed to. If both passed the bill in that time, it counts once. A passage that the chamber took back does not count. A bill that a chamber passed twice is counted on the later date only.</dd>
         </div>
         <div>
           <dt>Became law</dt>{" "}
-          <dd>In the last 30 days, the bills whose recorded actions say that they became law on one of those days, in the line of the chamber where they started. For a law passed over a veto, that is the day on which the second chamber voted to override it.</dd>
+          <dd>In a list of bills limited to a range of days, those whose recorded actions say that they became law on one of them. For a law passed over a veto, that is the day on which the second chamber voted to override it.</dd>
         </div>
         <div>
           <dt>Failed a vote</dt>{" "}
-          <dd>Bills that failed a vote on passage in the House or the Senate on one of the 30 days, in the line of the chamber that voted. A bill that failed in both counts once in the number. A failed vote no longer counts once the chamber has passed the bill or agreed to reconsider the vote, and a bill that failed twice in a chamber is counted on the later date only.</dd>
+          <dd>In a list of bills limited to a range of days, those that failed a vote on passage in the House or the Senate on one of them. A bill that failed in both counts once. A failed vote no longer counts once the chamber has passed the bill or agreed to reconsider the vote, and a bill that failed twice in a chamber is counted on the later date only.</dd>
         </div>
         <div>
-          <dt>Roll-call votes</dt>{" "}
-          <dd>The roll-call votes of the House and the Senate on the 30 days, each on the day in Washington on which the record says it was held. Every kind counts, including attendance calls and elections.</dd>
-        </div>
-        <div>
-          <dt>Members voting</dt>{" "}
-          <dd>Of all the times a member is listed in the record of a roll-call vote on the 30 days, the share in which the member voted yes or no or was recorded as present, as a whole percentage. All these votes are added up first, so a day with many votes weighs more than a day with one, and the House weighs more than the Senate because it has more members. Attendance calls and elections are left out. The chart gives the share for each chamber and day. A day on which a chamber held no other vote has no point, and the line has a gap there. The record does not say why a member did not vote.</dd>
+          <dt>Far from the norm on the home page</dt>{" "}
+          <dd>For each chamber, the member whose number of missed votes is furthest from the median, and the one whose share of votes with their own party is. Only members listed in every roll-call vote of their chamber in the Congress are compared, because someone who came late or left early had fewer votes to miss. The two measures are those of the page on how each member voted. If several members are equally far from the median, the page shows the first by name and says how many more there are. The record does not say why a member missed a vote, or why they voted as they did.</dd>
         </div>
         <div>
           <dt>New laws</dt>{" "}
-          <dd>Every bill of the Congress that became law, whether the president signed it, it became law without a signature, or Congress passed it over a veto. A law without a recorded date is included here and not in the last 30 days. The chart on the bills list shows laws passed over a veto as a stage of their own.</dd>
+          <dd>Every bill of the Congress that became law, whether the president signed it, it became law without a signature, or Congress passed it over a veto. A law without a recorded date is included here and not in a list limited to a range of days. The chart on the bills list shows laws passed over a veto as a stage of their own.</dd>
         </div>
         <div>
           <dt>Halfway there</dt>{" "}
@@ -595,7 +591,7 @@ const pages = pageLinks(currentCongress(now()));
         The site's own sentences about what happened to a bill come from a fixed set. Which one appears depends on the bill's type and stage, and not on its sponsor or on any party. For a vote it depends on the kind of vote and its outcome. The sentences for the House and the Senate have the same wording. No list of bills or members is ordered by party, though the list of bills can be limited to one party's sponsors.
       </p>
       <p>
-        Bills are listed by the date of their latest action, newest first. Those with the same date are in order of type and number, and those without an action come last. The Congress column on the home page is different: it lists laws by the day they became law and bills that one chamber passed by the day of the passage, each newest first, and one without a recorded day comes last. On a member's page, which covers every Congress on this site, the newer Congress comes before type and number. A bill's history is also newest first, and entries from the same day keep the order of Congress.gov. Cosponsors are in the order in which Congress.gov lists them. Members are listed by last name and then first name, and the terms and parties in a member's record by year, oldest first. The chart and the filter for stages follow the path of a bill, and the entries for bills without a stage come last. The bars and the dots for parties are in alphabetical order, with members whose party is not known last. Votes are listed by day, newest first. On one day those of the House come first, and in each chamber the higher number comes first. The numbers start again with each yearly session, and on a day with votes from two sessions those of the newer session come first. A bill's page lists its votes the other way round, oldest first, and on one day again those of the House come first. The names in a vote are in groups by what each member cast, and by last name in each group. For the Senate that is the order of its own record. Representatives are sorted by the site, and one who is not among the members on this site comes last in the group. The president's documents are listed by the day they were signed, or published if this site has no signing date, newest first. On one day the executive orders with a number come first, highest number first, and then the other documents by the Federal Register's document number, in descending order. The Supreme Court's opinions are listed by the day they were decided, newest first, and on one day the one with the higher number in the Court's list comes first. Its arguments are also listed by day, newest first, and on one day by docket number. Nominations are listed by the day the Senate received them, newest first. On one day the higher number comes first, and the parts of one number are in order.
+        Bills are listed by the date of their latest action, newest first. Those with the same date are in order of type and number, and those without an action come last. The newest law on the home page is the one with the latest day on which a bill became law. On a member's page, which covers every Congress on this site, the newer Congress comes before type and number. A bill's history is also newest first, and entries from the same day keep the order of Congress.gov. Cosponsors are in the order in which Congress.gov lists them. Members are listed by last name and then first name, and the terms and parties in a member's record by year, oldest first. The chart and the filter for stages follow the path of a bill, and the entries for bills without a stage come last. The bars and the dots for parties are in alphabetical order, with members whose party is not known last. Votes are listed by day, newest first. On one day those of the House come first, and in each chamber the higher number comes first. The numbers start again with each yearly session, and on a day with votes from two sessions those of the newer session come first. A bill's page lists its votes the other way round, oldest first, and on one day again those of the House come first. The names in a vote are in groups by what each member cast, and by last name in each group. For the Senate that is the order of its own record. Representatives are sorted by the site, and one who is not among the members on this site comes last in the group. The president's documents are listed by the day they were signed, or published if this site has no signing date, newest first. On one day the executive orders with a number come first, highest number first, and then the other documents by the Federal Register's document number, in descending order. The Supreme Court's opinions are listed by the day they were decided, newest first, and on one day the one with the higher number in the Court's list comes first. Its arguments are also listed by day, newest first, and on one day by docket number. Nominations are listed by the day the Senate received them, newest first. On one day the higher number comes first, and the parts of one number are in order.
       </p>
     </div>
   </section>

@@ -1,0 +1,30 @@
+---
+import { type PhotoName, photos } from "../../lib/photos";
+
+// A tinted picture of a building. It is decoration, so it has no text. The files are ready in the
+// repository, so that no server has to resize a picture when a page is asked for.
+
+type Props = {
+  name: PhotoName;
+  /** How wide it is drawn, as the `sizes` of an image. */
+  sizes: string;
+  /** At the top of the page, where it must not wait for the reader to scroll. */
+  eager?: boolean;
+};
+
+const { name, sizes, eager = false } = Astro.props;
+const files = photos[name];
+const largest = files.at(-1);
+if (!largest) throw new Error(`no file of ${name}`);
+---
+
+<img
+  src={largest.src}
+  srcset={files.length > 1 ? files.map(({ src, width }) => `${src} ${width}w`).join(", ") : undefined}
+  sizes={files.length > 1 ? sizes : undefined}
+  width={largest.width}
+  height={largest.height}
+  loading={eager ? "eager" : "lazy"}
+  decoding="async"
+  alt=""
+/>

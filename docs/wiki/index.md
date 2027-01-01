@@ -20,7 +20,7 @@
 - [Page frame and design tokens](page-frame.md): why the first view is light, where the font comes from and why it has two names, how type and width grow with the window, what the header holds, where a page puts its title, what a new page passes to the layout, and how the pages that are not built yet and the 404 page work.
 - [Design system](design-system.md): the three colours of each section and where each may be used, the icons, how the metro lines are drawn and how a page gets its station, and the pieces that pages share.
 - [Words and figures on pages](page-words.md): the functions that produce the site's own text, the wording rules for stages, what the stage tracker marks, and what a member's seat says.
-- [The home page](home-page.md): what each part of the front page shows, what the cards of the last 30 days count, for bills and for votes, how the chart is drawn, what changes when a Congress starts or ends, and which parts are not built yet.
+- [The home page](home-page.md): what each chapter of the front page shows and when it is left out, what the chart of 30 days counts, what changes when a Congress starts or ends, and how the photographs were made.
 - [The methodology page](methodology-page.md): what it may say, what has to change together with it, and which pages link to it.
 - [The bill page](bill-page.md): what each section shows, where it comes from and when it is left out, which roll-call votes it lists, why the party split has one bar for each party, and how the outside HTML of a summary is made safe.
 - [The bills list](bills-list.md): how the stage chart is scaled and what it leaves out, how a row marks a stage that may be behind, what the filters and the dates accept, and what the page says when a list is empty.

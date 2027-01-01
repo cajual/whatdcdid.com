@@ -1,0 +1,81 @@
+---
+import type { Section } from "../../lib/sections";
+import {
+  dropsOf,
+  type LaneKind,
+  laneOf,
+  lineX,
+  terminals,
+  trunkLines,
+  trunkSizes,
+} from "../../lib/trunk";
+
+// A free band of the home page in which the four lines cross from one side to the other. It is
+// drawn once for each width class, and the stylesheet shows one. Nothing else may stand in it.
+
+type Props = {
+  kind: LaneKind;
+  /** Whether the lines come out of the ground at the start, after a chart as wide as the page. */
+  out?: boolean;
+  /** The line that has a stop here, for the chapter that starts. */
+  stop?: Extract<Section, (typeof trunkLines)[number]>;
+};
+
+const { kind, stop, out = false } = Astro.props;
+const drawings = trunkSizes.map((size) => {
+  const lane = laneOf(size, kind);
+  const index = stop ? trunkLines.indexOf(stop) : -1;
+  const x = kind === "start" ? terminals.start : terminals.end;
+  // Where the line is level, and on the side that it goes to, where the chapter's title is.
+  const stopX =
+    kind === "to-left"
+      ? lineX(size, 3, "left") + 14 * size.pitch
+      : 100 - lineX(size, 3, "left") - 14 * size.pitch;
+  const [top = 0, bottom = 0] = [
+    Math.min(...lane.levels),
+    Math.max(...lane.levels),
+  ];
+  return {
+    ...size,
+    ...lane,
+    // On a narrower page the doors stand in two or three columns, and the lines end above them.
+    drops: kind === "end" && size.name === "desktop" ? dropsOf(size) : [],
+    stopAt: index < 0 ? null : { x: stopX, y: lane.levels[index] },
+    terminal:
+      kind === "start" || kind === "end"
+        ? {
+            x: x - size.edge * 0.75,
+            y: top - size.edge * 0.9,
+            width: size.edge * 1.5,
+            height: bottom - top + size.edge * 1.8,
+          }
+        : null,
+  };
+});
+---
+
+<div class="lane" aria-hidden="true" data-lane={kind}>
+  {out && <span class="port out"></span>}
+  {
+    drawings.map(({ name, height, paths, colour, edge, stopAt, terminal, drops }) => (
+      <svg class={name} viewBox={`0 0 100 ${height}`}>
+        {[...paths, ...drops.map(({ path }) => path)].map((d) => <path class="casing" d={d} stroke-width={edge + 0.3} />)}
+        {paths.map((d, index) => (
+          <>
+            <path class="edge" d={d} stroke-width={edge} />
+            <path class={`line ${trunkLines[index]}`} d={d} stroke-width={colour} />
+          </>
+        ))}
+        {drops.map(({ line, path, station }) => (
+          <>
+            <path class="edge" d={path} stroke-width={edge} />
+            <path class={`line ${line}`} d={path} stroke-width={colour} />
+            <circle class="station" cx={station.x} cy={station.y} r={edge * 0.5} stroke-width={edge * 0.25} />
+          </>
+        ))}
+        {stopAt && <circle class="station" cx={stopAt.x} cy={stopAt.y} r={edge * 0.72} stroke-width={edge * 0.3} />}
+        {terminal && <rect class="station" {...terminal} rx={edge * 0.75} stroke-width={edge * 0.3} />}
+      </svg>
+    ))
+  }
+</div>

@@ -7,7 +7,6 @@ import {
   gte,
   inArray,
   lte,
-  notInArray,
   type SQL,
   sql,
 } from "drizzle-orm";
@@ -212,40 +211,34 @@ const castColumns = {
 const between = ({ from, to }: DayWindow) =>
   and(gte(votes.votedOn, from), lte(votes.votedOn, to));
 
-/** The votes that a chamber of one Congress held on one day. */
-export interface VoteDay {
-  congress: number;
-  day: string;
-  chamber: Chamber;
-  votes: number;
-  /** How often a member voted yes, no, or present, without attendance calls and elections. */
-  cast: number;
-  /** How often one could have in the same votes: every position in their records. */
-  possible: number;
+/** The newest votes of a Congress, in the order of the list. */
+export async function newestVotes(
+  db: Db,
+  congress: number,
+  limit: number,
+): Promise<VoteRow[]> {
+  if (!isStorable(congress)) return [];
+  const rows = await db
+    .select(voteRowColumns)
+    .from(votes)
+    .leftJoin(bills, namedBill)
+    .where(eq(votes.congress, congress))
+    .orderBy(...newestVote)
+    .limit(limit);
+  return rows.map(toVoteRow);
 }
 
-/** The votes on each of these days. A day without votes has no row. */
-export async function voteDays(
+/** How many votes of each kind each chamber held in a Congress. */
+export async function votesHeld(
   db: Db,
-  congresses: number[],
-  window: DayWindow,
-): Promise<VoteDay[]> {
-  // The totals of a vote are counted from its positions, of which there are hundreds for each.
-  const sumOf = (positions: SQL) =>
-    sql<number>`coalesce(sum(${positions}) filter (where ${notInArray(votes.kind, ["quorum", "election"])}), 0)::int`;
-  const cast = sql`${votes.yeas} + ${votes.nays} + ${votes.present}`;
+  congress: number,
+): Promise<{ chamber: Chamber; kind: VoteKind; count: number }[]> {
+  if (!isStorable(congress)) return [];
   return db
-    .select({
-      congress: votes.congress,
-      day: votes.votedOn,
-      chamber: votes.chamber,
-      votes: count(),
-      cast: sumOf(cast),
-      possible: sumOf(sql`${cast} + ${votes.notVoting}`),
-    })
+    .select({ chamber: votes.chamber, kind: votes.kind, count: count() })
     .from(votes)
-    .where(and(inArray(votes.congress, congresses), between(window)))
-    .groupBy(votes.congress, votes.votedOn, votes.chamber);
+    .where(eq(votes.congress, congress))
+    .groupBy(votes.chamber, votes.kind);
 }
 
 /** One page of the votes that match, newest first. */

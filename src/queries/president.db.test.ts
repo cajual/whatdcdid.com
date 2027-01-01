@@ -197,6 +197,7 @@ test("documents of the term without a president are counted, and only if nobody 
   expect(await read()).toMatchObject({ president: null, unnamed: 2 });
   expect(await signedOrders(db)).toEqual({
     orders: null,
+    months: [],
     unnamed: 2,
     otherPresident: 0,
   });
@@ -204,6 +205,7 @@ test("documents of the term without a president are counted, and only if nobody 
   expect(await read()).toMatchObject({ president: "President B", unnamed: 0 });
   expect(await signedOrders(db)).toEqual({
     orders: 1,
+    months: [{ month: "2026-05", kind: "executive-order", count: 1 }],
     unnamed: 0,
     otherPresident: 0,
   });

@@ -52,6 +52,13 @@ export function databaseInThe120th(url: string): string {
   return address.href;
 }
 
+/** The address of the browser tests' third database, which has the tables and no record. */
+export function databaseWithoutRecords(url: string): string {
+  const address = new URL(url);
+  address.pathname = `/empty_${address.pathname.slice(1)}`;
+  return address.href;
+}
+
 /**
  * Refuses two addresses that lead to one database, as when a query parameter overrides the path.
  * The second seed would replace the first. Databases that do not exist yet have no name to compare.

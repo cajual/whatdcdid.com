@@ -9,6 +9,7 @@ import {
 } from "../supreme-court/judgment";
 import { justices } from "../supreme-court/justices";
 import { isSigned, type Position, positionWords } from "./courts";
+import { formatCount } from "./format";
 
 // The fixed words for what the Court's docket says about an opinion. Each one claims only what
 // the stored record does: docs/wiki/courts-page.md has the reasons.
@@ -198,8 +199,16 @@ export function lineupGap({
     : "This site could not read from the docket where every justice stood.";
 }
 
+type Counted = {
+  docketNumber: string;
+  judgment: Pick<
+    NonNullable<OpinionRow["judgment"]>,
+    "result" | "isRemanded" | "majorityCount" | "dissentCount"
+  > | null;
+};
+
 /** How many opinions of a term had each result, and how many have none. */
-export function resultCounts(opinions: Judged[]) {
+export function resultCounts(opinions: Counted[]) {
   const read = opinions.filter(({ judgment }) => judgment?.result);
   const applications = opinions.filter(
     ({ judgment, docketNumber }) =>
@@ -218,7 +227,7 @@ export function resultCounts(opinions: Judged[]) {
 }
 
 /** How many opinions of a term had each split, the most agreement first. */
-export function splitCounts(opinions: Judged[]) {
+export function splitCounts(opinions: Counted[]) {
   const splits = opinions.flatMap(
     ({ judgment }) => (judgment && judgmentVotes(judgment)) ?? [],
   );
@@ -235,3 +244,14 @@ export function splitCounts(opinions: Judged[]) {
       ),
   };
 }
+
+/** Which opinions the splits are counted from, of those the Court listed. */
+export function splitsSentence(read: number, listed: number): string {
+  return read === 1
+    ? `This is the 1 opinion with a count of the votes on this site, of ${formatCount(listed)} listed.`
+    : `These are the ${formatCount(read)} opinions with a count of the votes on this site, of ${formatCount(listed)} listed.`;
+}
+
+/** Said where a term has opinions that the splits leave out. */
+export const splitsLeaveOut =
+  "The other opinions can differ from these, so this does not describe the whole term.";

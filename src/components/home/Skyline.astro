@@ -1,0 +1,98 @@
+---
+import { formatCount } from "../../lib/format";
+import { ordersDescription } from "../../lib/home";
+import { type ChartMonth, formatMonth } from "../../lib/president";
+import ChartTips from "../ChartTips.astro";
+
+// The executive orders of each month of the term as a tower, with one floor for each order.
+
+type Props = { months: ChartMonth[] };
+
+const { months } = Astro.props;
+const towers = months.map(({ month, counts: [orders] }) => ({ month, orders }));
+const most = Math.max(1, ...towers.map(({ orders }) => orders));
+const slot = 100 / towers.length;
+const yOf = (orders: number) => 100 - (100 * orders) / most;
+const initial = new Intl.DateTimeFormat("en-US", {
+  month: "narrow",
+  timeZone: "UTC",
+});
+---
+
+<div class="skyline">
+  <svg class="chart" role="img" aria-label={ordersDescription(towers)}>
+    {towers.map(({ orders }, index) => (
+      <rect class:list={["tower", { most: orders === most }]} x={`${slot * (index + 0.05)}%`} width={`${slot * 0.9}%`} y={`${yOf(orders)}%`} height={`${100 - yOf(orders)}%`} />
+    ))}
+    {Array.from({ length: most }, (_, floor) => <line class="floor" x1="0" x2="100%" y1={`${yOf(floor)}%`} y2={`${yOf(floor)}%`} />)}
+    <line class="ground" x1="0" x2="100%" y1="100%" y2="100%" />
+    {towers.map(({ month, orders }, index) => (
+      <>
+        <text class:list={["count", { most: orders === most }]} x={`${slot * (index + 0.5)}%`} y={`${yOf(orders)}%`} dy="-0.35em" text-anchor="middle">{formatCount(orders)}</text>
+        <text class="month" x={`${slot * (index + 0.5)}%`} y="100%" dy="1.35em" text-anchor="middle">{initial.format(new Date(`${month}-01`))}</text>
+        {(index === 0 || month.endsWith("-01")) && (
+          <text class="year" x={`${index > towers.length - 3 ? 100 : slot * index}%`} y="100%" dx={index > towers.length - 3 ? "-0.25em" : "0.25em"} dy="2.9rem" text-anchor={index > towers.length - 3 ? "end" : "start"}>{month.slice(0, 4)}</text>
+        )}
+      </>
+    ))}
+  </svg>
+  <ChartTips
+    name="Executive orders signed, by month"
+    tips={towers.map(({ month, orders }) => ({ title: formatMonth(month), lines: [`Executive orders: ${formatCount(orders)}`] }))}
+  />
+</div>
+
+<style>
+  .skyline {
+    position: relative;
+    height: clamp(13rem, 22cqi, 30rem);
+    margin-block: 2rem 3.8rem;
+  }
+
+  .chart {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    forced-color-adjust: none;
+  }
+
+  .tower {
+    fill: var(--fg);
+  }
+
+  .tower.most {
+    fill: var(--second);
+  }
+
+  .floor {
+    stroke: var(--back);
+    stroke-width: max(1px, 0.13cqi);
+  }
+
+  .ground {
+    stroke: var(--fg);
+    stroke-width: 4;
+  }
+
+  text {
+    fill: var(--fg);
+    font: 800 clamp(0.7rem, 1.1cqi, 1.3rem) var(--head);
+  }
+
+  .year {
+    font-size: 1.1rem;
+    font-weight: 900;
+  }
+
+  /* A month is narrower than a number on a phone, where the tips and the table have them all. */
+  @container (max-width: 699px) {
+    .count:not(.most) {
+      display: none;
+    }
+
+    .month {
+      font-size: 0.62rem;
+    }
+  }
+</style>

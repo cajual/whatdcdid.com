@@ -601,3 +601,7 @@ The courts page says which cases the sentence on a result without a winner cover
 ## [2027-01-01] update | The first stage of the poster design
 
 Every page has the new colours, type, header, title, and the metro line of its section. Design system is rewritten for the line colours and their readable accents and has new sections on the metro lines and on the blocks for one fact. Page frame has the font, the header with five links, the title on colour, and how filters pass along the line, which replaced the row of related pages. Decisions records the choice, and the pages on the home page and the nominations are brought into line.
+
+## [2027-01-01] update | The home page in the poster design
+
+The home page is rebuilt as chapters with four metro lines. The home page is rewritten: the eight cards with `?show=`, the trackers, and the three columns are gone, and the newest votes, the topics, the members far from the norm, the orders by month, the justices' splits, and the debt by year are new. Design system has a section on the trunk of the home page. The days that an event counts moved to the bills list, whose filter still uses them. Queries has the new number of reads, 21, and the time.

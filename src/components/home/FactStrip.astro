@@ -1,0 +1,119 @@
+---
+// One line of facts that moves across the page. It stops under the pointer and while a link in it
+// has the focus, and for a reader who asks for less motion it stands still and wraps.
+
+type Props = { facts: { text: string; href: string }[] };
+
+const { facts } = Astro.props;
+---
+
+{facts.length > 1 && (
+  <div class="strip" role="group" aria-label="Facts from the record">
+    <ul role="list">
+      {facts.map(({ text, href }) => <li><a href={href}>{text}</a></li>)}
+    </ul>
+    {/* The same again, so that the line has no gap. It holds no links, and nobody hears it twice. */}
+    <ul aria-hidden="true">
+      {facts.map(({ text }) => <li><span>{text}</span></li>)}
+    </ul>
+  </div>
+)}
+
+<style>
+  .strip {
+    position: relative;
+    z-index: 3;
+    display: flex;
+    width: 104cqi;
+    margin: -1cqi -2cqi;
+    overflow: hidden;
+    background: var(--slab);
+    color: var(--congress-line);
+    rotate: -1.5deg;
+  }
+
+  ul {
+    display: flex;
+    flex: none;
+    align-items: center;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    align-items: center;
+    white-space: nowrap;
+  }
+
+  li::after {
+    width: 0.8rem;
+    height: 0.8rem;
+    margin-inline: 1.3rem;
+    border-radius: 50%;
+    background: var(--pink);
+    content: "";
+  }
+
+  a,
+  span {
+    display: flex;
+    align-items: center;
+    min-height: 3.4rem;
+    font: 800 clamp(1.3rem, 2.1cqi, 2.6rem) / 1.1 var(--head);
+    text-decoration: none;
+  }
+
+  a:hover {
+    text-decoration: underline;
+  }
+
+  a:focus-visible {
+    outline-color: var(--on-slab);
+    outline-offset: -5px;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    ul {
+      animation: slide 70s linear infinite;
+    }
+
+    .strip:hover ul,
+    .strip:focus-within ul {
+      animation-play-state: paused;
+    }
+  }
+
+  @keyframes slide {
+    to {
+      translate: -100%;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .strip {
+      padding: 0.8rem 5cqi;
+    }
+
+    ul {
+      flex: 1;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+
+    ul[aria-hidden] {
+      display: none;
+    }
+
+    li {
+      max-width: 100%;
+      white-space: normal;
+    }
+
+    a {
+      min-height: 2.75rem;
+      font-size: 1.1rem;
+    }
+  }
+</style>

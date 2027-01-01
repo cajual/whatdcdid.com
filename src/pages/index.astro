@@ -1,204 +1,26 @@
 ---
-import CongressColumn from "../components/CongressColumn.astro";
-import CongressSwitch from "../components/CongressSwitch.astro";
-import CourtsColumn from "../components/CourtsColumn.astro";
-import HomeActivity from "../components/HomeActivity.astro";
-import Icon from "../components/Icon.astro";
-import MoneyPart from "../components/MoneyPart.astro";
-import MoreLink from "../components/MoreLink.astro";
-import NotBuilt from "../components/NotBuilt.astro";
-import PageCards from "../components/PageCards.astro";
-import PresidentColumn from "../components/PresidentColumn.astro";
-import SeatCharts from "../components/SeatCharts.astro";
-import Trackers from "../components/Trackers.astro";
+import Home from "../components/home/Home.astro";
 import { db } from "../db/instance";
 import Base from "../layouts/Base.astro";
 import { congressFromParam } from "../lib/congress-param";
-import { parseShow } from "../lib/home";
-import { membersPath } from "../lib/members";
-import { pageLinks } from "../lib/next-pages";
-import { notBuilt } from "../lib/not-built";
 import { now } from "../lib/now";
 import { SITE_NAME } from "../lib/site";
 import { homePage } from "../queries/home";
-
-// What each part shows, and why the order in the markup is not the one on a wide screen, is in
-// docs/wiki/home-page.md.
+import "../styles/home.css";
 
 const time = now();
 const { searchParams } = Astro.url;
 const congress = congressFromParam(searchParams.get("congress"), time);
-const show = parseShow(searchParams.get("show") ?? undefined);
 const named = searchParams.has("congress");
-const {
-  counts,
-  orders,
-  unnamed,
-  gaps,
-  courts,
-  money,
-  laws,
-  halfway,
-  members,
-  lastUpdated,
-  sources,
-  ...activity
-} = await homePage(db, { congress, now: time, named });
-
-const pages = pageLinks(congress);
-// Without a Congress in the addresses, as in the header.
-const newHere = [
-  pages.method,
-  { ...pages.bills, label: "Bills", href: "/bills" },
-  { ...pages.members, label: "Members", href: "/members" },
-  {
-    label: "Search",
-    href: "/search",
-    icon: "search" as const,
-    line: "Find a bill, a member, or a topic by name or number.",
-  },
-];
+const page = await homePage(db, { congress, now: time, named });
 ---
 
-<Base title={SITE_NAME} lastUpdated={lastUpdated} sources={sources} behind={activity.behind}>
-  <CongressSwitch current={activity.counted.length > 1 ? undefined : congress} now={time} />
-  <div class="lede">
-    <HomeActivity
-      congress={congress}
-      now={time}
-      show={show}
-      named={named}
-      {...activity}
-    />
-    <section class="headlines">
-      <h2>Top headlines</h2>
-      <NotBuilt holds={notBuilt.headlines} />
-    </section>
-    <Trackers congress={congress} counts={counts} orders={orders} unnamed={unnamed} gaps={gaps} courts={courts} />
-  </div>
-
-  <div class="row branches">
-    <CongressColumn congress={congress} now={time} hasBills={counts.length > 0} laws={laws} halfway={halfway} />
-    <PresidentColumn orders={orders} hasBills={counts.length > 0} />
-    <CourtsColumn courts={courts} />
-  </div>
-
-  <div class="row below">
-    <div>
-      <section data-section="money">
-        <div class="head">
-          <h2><Icon name="money" tile /> Money</h2>
-        </div>
-        <MoneyPart {...money} />
-        <MoreLink label="Money page" href="/money" />
-      </section>
-      <section data-section="agencies">
-        <div class="head">
-          <h2><Icon name="agencies" tile /> Agencies</h2>
-        </div>
-        <NotBuilt holds={notBuilt.agencies} />
-        <MoreLink label="Nominations" href={pages.nominations.href} />
-        <MoreLink label="Agencies page" href="/agencies" />
-      </section>
-      <section>
-        <div class="head">
-          <h2><Icon name="method" tile /> New here?</h2>
-        </div>
-        <PageCards links={newHere} />
-      </section>
-    </div>
-    <section data-section="congress">
-      <div class="head">
-        <h2><Icon name="people" tile /> Who is in Congress</h2>
-      </div>
-      <SeatCharts congress={congress} now={time} {...members} />
-      <MoreLink label="All members" href={membersPath({ congress })} />
-    </section>
-  </div>
+<Base
+  title={SITE_NAME}
+  lastUpdated={page.lastUpdated}
+  sources={page.sources}
+  behind={page.behind}
+  credit="Photographs: Carol M. Highsmith Archive, Library of Congress"
+>
+  <Home page={page} congress={congress} now={time} slot="wide" />
 </Base>
-
-<style>
-  .lede,
-  .row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 2.5rem 2rem;
-  }
-
-  .row {
-    margin-top: var(--space-5);
-    padding-top: 1.5rem;
-    border-top: 1px solid var(--rule);
-  }
-
-  .row section,
-  .headlines {
-    margin-top: 0;
-  }
-
-  .below section + section {
-    margin-top: var(--space-5);
-  }
-
-  .head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem 1rem;
-    margin-bottom: 1.25rem;
-  }
-
-  .head h2 {
-    display: flex;
-    gap: 0.6rem;
-    align-items: center;
-    margin: 0;
-    padding: 0;
-    background: none;
-    font-size: clamp(1.6rem, 1.2rem + 1vw, 2.2rem);
-    letter-spacing: normal;
-    line-height: 1.1;
-  }
-
-  @media (min-width: 48rem) {
-    .branches {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-
-    /* The links at the ends of the columns stand on one line. */
-    .branches > :global(section) {
-      display: flex;
-      flex-direction: column;
-    }
-
-    .branches > :global(section > :last-child) {
-      margin-top: auto;
-    }
-
-    .branches > :global(section > :nth-last-child(2)) {
-      margin-bottom: var(--space-3);
-    }
-  }
-
-  @media (min-width: 62rem) {
-    .lede {
-      grid-template-columns: 17rem minmax(0, 1fr) 17rem;
-    }
-
-    /* The centre comes first in the markup, for its heading and for a phone. */
-    .headlines {
-      grid-row: 1;
-      grid-column: 1;
-    }
-
-    .lede > :global(#activity) {
-      grid-row: 1;
-      grid-column: 2;
-    }
-
-    .below {
-      grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
-    }
-  }
-</style>

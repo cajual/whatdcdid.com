@@ -1,0 +1,81 @@
+---
+import type { splitCounts } from "../../lib/court-results";
+import { formatCount } from "../../lib/format";
+import { splitDots, splitsDescription } from "../../lib/home";
+
+// How the justices split: a column of dots for each opinion and a dot for each justice, with those
+// against the judgment under the line. It is drawn for three widths, and the stylesheet shows one.
+
+type Props = { rows: ReturnType<typeof splitCounts>["rows"] };
+
+const { rows } = Astro.props;
+const drawings = [
+  { name: "phone", ...splitDots(rows, 22) },
+  { name: "tablet", ...splitDots(rows, 36) },
+  { name: "desktop", ...splitDots(rows, Number.POSITIVE_INFINITY) },
+];
+---
+
+<div class="splits" role="img" aria-label={splitsDescription(rows)}>
+  {drawings.map(({ name, width, height, lines }) => (
+    <svg class={name} viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
+      {lines.map(({ ground, groups }) => (
+        <>
+          <line x1="0.3" x2={width - 0.3} y1={ground} y2={ground} />
+          {groups.map(({ x, span, row }) => (
+            <>
+              <text class="split" x={x + span / 2} y={ground - row.forJudgment - 1.3}>{row.forJudgment} to {row.against}</text>
+              <text x={x + span / 2} y={ground - row.forJudgment - 0.4}>{formatCount(row.count)}</text>
+              {Array.from({ length: row.count }, (_, column) => {
+                const cx = x + (span - row.count) / 2 + column + 0.5;
+                return (
+                  <>
+                    {Array.from({ length: row.forJudgment }, (_, at) => <circle cx={cx} cy={ground - at - 0.7} r="0.41" />)}
+                    {Array.from({ length: row.against }, (_, at) => <circle class="against" cx={cx} cy={ground + at + 0.7} r="0.37" />)}
+                  </>
+                );
+              })}
+            </>
+          ))}
+        </>
+      ))}
+    </svg>
+  ))}
+</div>
+
+<style>
+  .splits {
+    padding: 1rem 1.2cqi;
+  }
+
+  svg {
+    width: 100%;
+    forced-color-adjust: none;
+  }
+
+  circle {
+    fill: var(--fg);
+  }
+
+  .against {
+    fill: var(--second);
+    stroke: var(--fg);
+    stroke-width: 0.1;
+  }
+
+  line {
+    stroke: var(--fg);
+    stroke-width: 0.1;
+  }
+
+  text {
+    fill: var(--fg);
+    font: 600 0.8px var(--head);
+    text-anchor: middle;
+  }
+
+  .split {
+    font-weight: 900;
+    font-size: 1.15px;
+  }
+</style>

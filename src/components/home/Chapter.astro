@@ -1,0 +1,18 @@
+---
+import type { Section } from "../../lib/sections";
+
+// One chapter of the home page: a band as wide as the page in two flat colours. Its look comes from
+// the class with its name in src/styles/home.css.
+
+type Props = {
+  name: string;
+  /** The section of the site it belongs to, for the colours of what stands in it. */
+  section?: Section;
+};
+
+const { name, section } = Astro.props;
+---
+
+<section class={`chapter ${name}`} id={name} data-section={section} aria-labelledby={`${name}-title`}>
+  <slot />
+</section>

@@ -1,5 +1,11 @@
 ---
-import { resultCounts, resultWords, splitCounts } from "../lib/court-results";
+import {
+  resultCounts,
+  resultWords,
+  splitCounts,
+  splitsLeaveOut,
+  splitsSentence,
+} from "../lib/court-results";
 import { formatCount } from "../lib/format";
 import type { OpinionRow } from "../queries/courts";
 
@@ -46,9 +52,7 @@ const share = (count: number, of: number) => `${(100 * count) / of}%`;
   <section class="card edged">
     <h2>How the justices split</h2>
     <p class="note">
-      {splits.read === 1
-        ? `This is the 1 opinion with a count of the votes on this site, of ${listed} listed.`
-        : `These are the ${formatCount(splits.read)} opinions with a count of the votes on this site, of ${listed} listed.`}{" "}
+      {splitsSentence(splits.read, opinions.length)}{" "}
       The first number is the votes for the judgment, and the second is those against it.
     </p>
     <ul class="splits" role="list" aria-label="Opinions by split">
@@ -67,7 +71,7 @@ const share = (count: number, of: number) => `${(100 * count) / of}%`;
     </ul>
     {splits.read < opinions.length && (
       <p class="note">
-        The other opinions can differ from these, so this does not describe the whole term.
+        {splitsLeaveOut}
       </p>
     )}
   </section>

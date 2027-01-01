@@ -57,22 +57,32 @@ async function debtOf(db: Db): Promise<MoneyPage["debt"]> {
     )
     .orderBy(desc(treasuryDebt.recordDate))
     .limit(1);
+  return {
+    newest,
+    yearBefore: yearBefore ?? null,
+    byYear: await lastOfYears(db),
+  };
+}
+
+/** The last record of each calendar year, oldest first. */
+function lastOfYears(db: Db) {
   const year = sql`extract(year from ${treasuryDebt.recordDate})`;
-  const byYear = await db
+  return db
     .selectDistinctOn([year], point)
     .from(treasuryDebt)
     .orderBy(year, desc(treasuryDebt.recordDate));
-  return { newest, yearBefore: yearBefore ?? null, byYear };
 }
 
-/** The two figures on money that the home page has. */
+/** What the home page has on money. */
 export interface MoneySummary {
   debt: DebtPoint | null;
+  /** As on the page on money. Empty before any record is loaded. */
+  byYear: DebtPoint[];
   /** The newest fiscal year of which all twelve months are stored. */
   year: { fiscalYear: number; deficit: string } | null;
 }
 
-/** They and the last successful run of `treasury`, in one query for the home page. */
+/** It and the last successful run of `treasury`, in one query for the home page. */
 export async function moneySummary(
   db: Db,
 ): Promise<MoneySummary & { updated: Date | null }> {
@@ -104,16 +114,22 @@ export async function moneySummary(
     .orderBy(desc(treasuryMonths.fiscalYear))
     .limit(1)
     .as("year");
+  const ofYears = lastOfYears(db).as("of_years");
   const [row] = await db
     .select({
       updated: run.finishedAt,
+      // As text, because an amount has more digits than a number in JSON keeps.
+      byYear: sql<DebtPoint[]>`(
+        select coalesce(json_agg(json_build_object('recordDate', ${ofYears.recordDate}, 'total', ${ofYears.total}::text) order by ${ofYears.recordDate}), '[]')
+        from ${ofYears}
+      )`,
       debt: { recordDate: debt.recordDate, total: debt.total },
       year: { fiscalYear: year.fiscalYear, deficit: year.deficit },
     })
     .from(run)
     .leftJoin(debt, sql`true`)
     .leftJoin(year, sql`true`);
-  return row ?? { updated: null, debt: null, year: null };
+  return row ?? { updated: null, debt: null, byYear: [], year: null };
 }
 
 /** What the page on money shows, in one snapshot. */
