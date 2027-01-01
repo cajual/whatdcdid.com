@@ -1,20 +1,25 @@
 /*
- * Archivo Narrow, under the licence in src/assets/fonts/OFL.txt. Base.astro preloads both files.
- * The relative addresses let the build name each file by its contents, so that it is served
- * with a long cache time like the stylesheets.
+ * Archivo, a variable font in weight and width, under the licence in src/assets/fonts/OFL.txt.
+ * Base.astro preloads the file. The relative address lets the build name it by its contents, so
+ * that it is served with a long cache time like the stylesheets.
+ *
+ * It has two names. A browser brings the width that a style asks for into the range given here,
+ * so "Archivo Heading" is never wider than 84%.
  */
 @font-face {
-  font-family: "Archivo Narrow";
-  font-weight: 600;
+  font-family: "Archivo";
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
   font-display: swap;
-  src: url("../assets/fonts/ArchivoNarrow-SemiBold.woff2") format("woff2");
+  src: url("../assets/fonts/Archivo-wdth-wght.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "Archivo Narrow";
-  font-weight: 700;
+  font-family: "Archivo Heading";
+  font-weight: 100 900;
+  font-stretch: 62% 84%;
   font-display: swap;
-  src: url("../assets/fonts/ArchivoNarrow-Bold.woff2") format("woff2");
+  src: url("../assets/fonts/Archivo-wdth-wght.woff2") format("woff2");
 }
 
 *,
@@ -36,33 +41,46 @@ html {
 }
 
 /*
- * The colour of the section that a page, a column, or a card belongs to. Outside every section it
- * is the brand's. Components use only --accent and --accent-tint and never name a section.
+ * The colours of the section that a page, a column, or a card belongs to. Outside every section
+ * they are the brand's and lilac. Components use only these and never name a section: --accent
+ * for text, icons, and charts, and --line for a fill, with --on-line for the text on it.
  */
 body,
 [data-section] {
   --accent: var(--brand);
+  --line: var(--plain-line);
+  --on-line: var(--plain-on-line);
   --accent-tint: color-mix(in srgb, var(--accent) 13%, var(--surface));
 }
 
 [data-section="congress"] {
   --accent: var(--congress);
+  --line: var(--congress-line);
+  --on-line: var(--congress-on-line);
 }
 
 [data-section="president"] {
   --accent: var(--president);
+  --line: var(--president-line);
+  --on-line: var(--president-on-line);
 }
 
 [data-section="courts"] {
   --accent: var(--courts);
+  --line: var(--courts-line);
+  --on-line: var(--courts-on-line);
 }
 
 [data-section="agencies"] {
   --accent: var(--agencies);
+  --line: var(--agencies-line);
+  --on-line: var(--agencies-on-line);
 }
 
 [data-section="money"] {
   --accent: var(--money);
+  --line: var(--money-line);
+  --on-line: var(--money-on-line);
 }
 
 body {
@@ -83,7 +101,8 @@ ol {
 }
 
 h1 {
-  font: 700 var(--text-2xl) / 1.02 var(--head);
+  font: 800 var(--text-2xl) / 1 var(--head);
+  letter-spacing: -0.02em;
 }
 
 /*
@@ -94,19 +113,27 @@ h2 {
   margin-bottom: 0.9rem;
   padding-bottom: var(--space-2);
   background:
-    linear-gradient(var(--accent), var(--accent)) 0 100% / 3.5rem 3px no-repeat,
+    linear-gradient(var(--line), var(--line)) 0 100% / 3.5rem 6px no-repeat,
     linear-gradient(var(--rule), var(--rule)) 0 100% / 100% 1px no-repeat;
-  font: 700 0.95rem / 1.5 var(--head);
-  letter-spacing: 0.1em;
+  font: 800 1.1rem / 1.4 var(--head);
+  letter-spacing: 0.02em;
   text-transform: uppercase;
 }
 
 h3 {
-  font: 700 1.45rem / 1.1 var(--head);
+  font: 800 1.5rem / 1.1 var(--head);
+  letter-spacing: -0.01em;
 }
 
 main section {
   margin-top: var(--space-5);
+}
+
+/* The text under a page's title. A class on a paragraph there wins over this. */
+:where(.poster) p {
+  max-width: 52em;
+  font-weight: 500;
+  font-size: 1.15rem;
 }
 
 a {
@@ -206,8 +233,7 @@ a:hover {
   position: absolute;
   inset: 0 -0.6rem;
   z-index: -1;
-  border-left: 4px solid var(--accent);
-  border-radius: 6px;
+  border-left: 6px solid var(--line);
   background: var(--highlight);
   content: "";
   opacity: 0;
@@ -220,7 +246,7 @@ a:hover {
 
 /* A card with a figure or a link has an edge in the colour of its section. */
 .card.edged {
-  border-top: 4px solid var(--accent);
+  border-top: 6px solid var(--line);
 }
 
 /* Forced colours leave no gradient, and the rule under a heading is one. */
@@ -233,10 +259,9 @@ a:hover {
 /* A short fact about the thing the page shows, such as a bill's stage. */
 .chip {
   padding: 0.15rem 0.6rem;
-  border-radius: 4px;
   background: var(--surface2);
-  font: 700 0.85rem / 1.6 var(--head);
-  letter-spacing: 0.06em;
+  font: 800 0.9rem / 1.6 var(--head);
+  letter-spacing: 0.01em;
   text-transform: uppercase;
 }
 
@@ -268,14 +293,12 @@ button,
   justify-content: center;
   min-height: 2.75rem;
   padding: 0.6rem 0.9rem;
-  border: 1px solid var(--rule);
-  border-radius: 6px;
+  border: 2px solid var(--ink);
+  border-radius: 99em;
   background: var(--surface);
   color: inherit;
-  font: 700 0.85rem / 1.5 var(--head);
-  letter-spacing: 0.08em;
+  font: 700 0.95rem / 1.4 var(--head);
   text-decoration: none;
-  text-transform: uppercase;
   cursor: pointer;
 }
 
@@ -286,12 +309,12 @@ button[hidden] {
 
 button:hover,
 .button:hover {
-  border-color: var(--ink);
+  background: var(--highlight);
 }
 
 button[type="submit"],
+button[type="submit"]:hover,
 .button[aria-current] {
-  border-color: var(--ink);
   background: var(--ink);
   color: var(--bg);
 }
@@ -305,7 +328,7 @@ button[type="submit"],
   margin: 0;
   padding: 3px;
   border: 1px solid var(--rule);
-  border-radius: 9px;
+  border-radius: 1.5rem;
   background: var(--surface2);
   list-style: none;
 }
@@ -323,9 +346,8 @@ button[type="submit"],
 }
 
 .segments .button[aria-current] {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--surface);
+  background: var(--ink);
+  color: var(--bg);
 }
 
 /* Forced colours remove the filled background, so the current one needs a cue that stays. */
@@ -341,17 +363,15 @@ label {
   display: grid;
   gap: var(--space-1);
   min-width: 0;
-  font: 600 0.85rem / 1.5 var(--head);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font: 700 0.95rem / 1.4 var(--head);
 }
 
 select {
   width: 100%;
   min-height: 2.75rem;
   padding: var(--space-2);
-  border: 1px solid var(--muted);
-  border-radius: 6px;
+  border: 2px solid var(--ink);
+  border-radius: 0;
   background: var(--field);
   color: inherit;
   font: var(--text-sm) / 1.5 var(--sans);

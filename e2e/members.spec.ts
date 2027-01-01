@@ -70,8 +70,8 @@ test("the list shows members by last name, with title, party, and seat", async (
     /^\s*Test Member\s+Representative, Wyoming\s*$/,
   );
   await expect(
-    page.getByRole("navigation", { name: "Main" }).getByRole("link", {
-      name: "Members",
+    page.getByRole("navigation", { name: "Congress line" }).getByRole("link", {
+      name: "You are here Members",
     }),
   ).toHaveAttribute("aria-current", "page");
 });
@@ -305,8 +305,8 @@ test("a member's page shows the seat, the terms, the counts, and the bills", asy
     }),
   ).toHaveAttribute("href", "https://bioguide.congress.gov/search/bio/A000375");
   await expect(
-    page.getByRole("navigation", { name: "Main" }).getByRole("link", {
-      name: "Members",
+    page.getByRole("navigation", { name: "Congress line" }).getByRole("link", {
+      name: "You are here Members",
     }),
   ).toHaveAttribute("aria-current", "true");
 });

@@ -597,3 +597,7 @@ Supreme Court says that an entry which gives several cases the same result has t
 ## [2027-01-01] fix | Two sentences on a card that did not hold in every case
 
 The courts page says which cases the sentence on a result without a winner covers, and that a card has no reading until the next run has read the stored entries again, which it does first. Supreme Court says why that step has a transaction of its own.
+
+## [2027-01-01] update | The first stage of the poster design
+
+Every page has the new colours, type, header, title, and the metro line of its section. Design system is rewritten for the line colours and their readable accents and has a new section on the metro lines. Page frame has the font, the header with five links, the title on colour, and how filters pass along the line, which replaced the row of related pages. Decisions records the choice, and the pages on the home page and the nominations are brought into line.

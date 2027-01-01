@@ -4,42 +4,68 @@
  */
 :root {
   color-scheme: light;
-  --bg: #f5f4ef;
+  --bg: #f8f4ea;
   --surface: #ffffff;
-  --surface2: #eceae3;
-  --rule: #dcdad1;
-  --ink: #17181a;
-  --muted: #5b5a55;
+  --surface2: #eee7d6;
+  --rule: #ddd4bf;
+  --ink: #1b1710;
+  --muted: #5c5545;
 
   /* Green for what became law, amber for what passed one chamber. */
   --law: #15803d;
   --half: #b45309;
   /* A mark that stands for nothing, such as a day without an action. */
-  --dot: #cfccc2;
+  --dot: #cfc6b0;
   /* The second series of a chart, a line or a bar, next to the first in the section's colour. Of no party. */
   --line2: #8f4484;
 
-  --bar: #ffffff;
-  --bar-ink: #17181a;
-  --brand: #a26b1b;
-  --field: #f5f4ef;
+  --brand: #7a5800;
+  --field: #ffffff;
 
   /* Never the only cue: a mark in one of these also carries a letter or a label. */
   --dem: #1f5fae;
   --rep: #b8322a;
   --ind: #666666;
 
-  /* One for each section of the site. Each is far from the colours of the parties. */
-  --congress: #0f766e;
-  --president: #6d28d9;
-  --courts: #7d5a00;
-  --agencies: #64432b;
-  --money: #4d6b10;
-  /* Behind the thing that is chosen or pointed at. */
-  --highlight: #f8eed5;
+  /*
+   * Three for each section of the site. The first can be read as text and is what charts and
+   * icons use. The second is the colour of the section's metro line, which is a fill and always
+   * has an edge in the ink. The third is the text that stands on that fill.
+   */
+  --congress: #7a5800;
+  --congress-line: #f7b917;
+  --congress-on-line: #1b1710;
+  --president: #8f3d96;
+  --president-line: #8d3f9e;
+  --president-on-line: #ffffff;
+  --courts: #6a4a20;
+  --courts-line: #ff7b2e;
+  --courts-on-line: #1b1710;
+  --agencies: #16676b;
+  --agencies-line: #5cc6d0;
+  --agencies-on-line: #1b1710;
+  --money: #10704d;
+  --money-line: #16805a;
+  --money-on-line: #ffffff;
+  /* The same for a page outside every section, which has no line. Its text colour is the brand's. */
+  --plain-line: #dccbf4;
+  --plain-on-line: #1b1710;
 
-  --head: "Archivo Narrow", "Arial Narrow", system-ui, sans-serif;
-  --sans: system-ui, sans-serif;
+  /* The station the reader is at, and a sticker. */
+  --pink: #ff9ccb;
+  --on-pink: #1b1710;
+  /* A dark block in either theme, such as the banner. */
+  --slab: #1b1710;
+  --on-slab: #f8f4ea;
+  /* Behind the thing that is chosen or pointed at. */
+  --highlight: #fbe8b0;
+
+  /*
+   * One font file under two names, set up in base.css. The first stops at 84% width, so that a
+   * `font` shorthand, which always asks for 100%, gives a narrow heading.
+   */
+  --head: "Archivo Heading", "Arial Narrow", Arial, sans-serif;
+  --sans: "Archivo", Arial, sans-serif;
 
   --text-xs: 0.8rem;
   --text-sm: 0.9rem;
@@ -47,6 +73,8 @@
   --text-lg: 1.2rem;
   --text-xl: 1.9rem;
   --text-2xl: clamp(2.1rem, 1.2rem + 2vw, 3.2rem);
+  /* The title of a page. */
+  --text-poster: clamp(2.5rem, 1rem + 5.4vw, 6rem);
 
   --space-1: 0.25rem;
   --space-2: 0.5rem;
@@ -55,7 +83,11 @@
   --space-5: 2.5rem;
   --space-6: 4rem;
 
-  --radius: 10px;
+  --radius: 0;
+
+  /* A metro line: how wide its colour is, and the edge in ink on each side. */
+  --line-width: 0.8rem;
+  --line-edge: 0.2rem;
   /* Under a card that the pointer lifts, and under the numbers of a chart. */
   --shadow: 0 4px 14px rgb(0 0 0 / 0.14);
 
@@ -76,17 +108,31 @@
   --half: #fbbf24;
   --dot: #474b52;
   --line2: #eea8dd;
-  --bar: #1e2023;
-  --bar-ink: #f3f1ea;
-  --brand: #f2b632;
-  --field: #141517;
+  --brand: #f7b917;
+  --field: #1e2023;
   --dem: #6ea8f7;
   --rep: #f2857b;
   --ind: #a3a3a3;
-  --congress: #4fd1c0;
+  --congress: #f7b917;
+  --congress-line: #f7b917;
+  --congress-on-line: #1b1710;
   --president: #d98af0;
-  --courts: #e6c04c;
-  --agencies: #a58c50;
-  --money: #b3cf5d;
+  --president-line: #8d3f9e;
+  --president-on-line: #ffffff;
+  --courts: #ff8418;
+  --courts-line: #ff7b2e;
+  --courts-on-line: #1b1710;
+  --agencies: #5cc6d0;
+  --agencies-line: #5cc6d0;
+  --agencies-on-line: #1b1710;
+  --money: #3fb08a;
+  --money-line: #16805a;
+  --money-on-line: #ffffff;
+  --plain-line: #e4cdf0;
+  --plain-on-line: #1b1710;
+  --pink: #ff9ccb;
+  --on-pink: #1b1710;
+  --slab: #2c2f34;
+  --on-slab: #f3f1ea;
   --highlight: #36301f;
 }

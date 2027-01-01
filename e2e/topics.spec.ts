@@ -16,7 +16,7 @@ test("the bills list leads to every topic, by label, with its numbers", async ({
   page,
 }) => {
   await page.goto("/bills");
-  await page.getByRole("link", { name: "Bills by topic" }).click();
+  await page.getByRole("link", { name: "Topics", exact: true }).click();
   await expect(page).toHaveURL("/topics?congress=119");
   await expect(page).toHaveTitle("Topics, 119th Congress | What DC Did");
   await expect(cards(page)).toHaveCount(32);

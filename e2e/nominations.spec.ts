@@ -198,19 +198,21 @@ test("one that left the list while it waited says so, without an outcome", async
 });
 
 for (const [from, name] of [
-  ["/agencies", "Nominations"],
-  ["/president", "Nominations"],
-  ["/", "Nominations"],
-  ["/votes?kind=nomination", "Nominations"],
+  ["/agencies", "Keep exploring"],
+  ["/president", "Keep exploring"],
+  ["/", undefined],
+  ["/votes?kind=nomination", "Keep exploring"],
+  ["/members?congress=119", "Congress line"],
 ] as const) {
   test(`${from} leads to the nominations`, async ({ page }) => {
     await page.goto(from);
-    await page.getByRole("link", { name, exact: true }).click();
+    const where = name ? page.getByRole("navigation", { name }) : page;
+    await where.getByRole("link", { name: "Nominations", exact: true }).click();
     await expect(page).toHaveURL("/nominations?congress=119");
   });
 }
 
-test("the page stands under Agencies, and other votes do not lead to it", async ({
+test("the page stands under Agencies, and the cards of other votes do not lead to it", async ({
   page,
 }) => {
   await page.goto("/nominations");
@@ -220,8 +222,10 @@ test("the page stands under Agencies, and other votes do not lead to it", async 
     "Nominations",
   ]);
   await page.goto("/votes");
+  const cards = page.getByRole("navigation", { name: "Keep exploring" });
+  await expect(cards.getByRole("link").first()).toBeVisible();
   await expect(
-    page.getByRole("link", { name: "Nominations", exact: true }),
+    cards.getByRole("link", { name: "Nominations", exact: true }),
   ).toHaveCount(0);
 });
 

@@ -1,7 +1,6 @@
 ---
 import BillsListing from "../../components/BillsListing.astro";
 import CongressSwitch from "../../components/CongressSwitch.astro";
-import RelatedPages from "../../components/RelatedPages.astro";
 import Sources from "../../components/Sources.astro";
 import { db } from "../../db/instance";
 import Base from "../../layouts/Base.astro";
@@ -32,10 +31,10 @@ const congressName = `${ordinal(congress)} Congress`;
   title={`Bills and resolutions, ${congressName} | ${SITE_NAME}`}
   lastUpdated={updated}
   sources={["Congress.gov"]}
+  views={billPages(list)}
   next={[pages.votes, pages.members, pages.president, pages.method]}
 >
-  <h1>Bills and resolutions in the {congressName}</h1>
-  <RelatedPages name="Ways to see the bills" links={billPages(list)} />
+  <h1 slot="head">Bills and resolutions <span class="slab">in the {congressName}</span></h1>
   <CongressSwitch current={congress} now={time} />
   <BillsListing list={list} now={time} {...listing} />
   <Sources items={[{ label: "Congress.gov", href: "https://www.congress.gov/" }]} />

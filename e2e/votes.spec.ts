@@ -323,14 +323,14 @@ test("at 1280 pixels the links are on one row beside the name", async ({
   const links = page
     .getByRole("navigation", { name: "Main" })
     .getByRole("link");
-  await expect(links.filter({ hasText: "Votes" })).toHaveAttribute(
+  await expect(links.filter({ hasText: "Congress" })).toHaveAttribute(
     "aria-current",
-    "page",
+    "true",
   );
   const tops = await links.evaluateAll((all) =>
     all.map((link) => link.getBoundingClientRect().top),
   );
-  expect(tops).toHaveLength(10);
+  expect(tops).toHaveLength(5);
   expect(new Set(tops).size).toBe(1);
   const name = await page.locator("header .name").boundingBox();
   expect(tops[0]).toBeLessThan((name?.y ?? 0) + (name?.height ?? 0));

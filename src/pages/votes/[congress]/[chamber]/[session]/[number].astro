@@ -87,11 +87,11 @@ const figures = groups.map(({ key, label, total }) => ({
   trail={{ congress: vote.congress, above: [{ label: "Votes", href: votesPath({ congress: vote.congress }) }], current: shortName }}
   next={afterVote({ ...vote, bill: bill?.title == null ? null : bill })}
 >
-  <p class="label">
+  <p class="label" slot="head">
     {chamberNames[vote.chamber]} · <time datetime={vote.votedOn}>{formatDate(vote.votedOn)}</time> · <span>{shortName}</span>
   </p>
-  <h1>{headline}</h1>
-  {outcome && <p class="outcome">{outcome}</p>}
+  <h1 slot="head">{headline}</h1>
+  {outcome && <p class="outcome" slot="head">{outcome}</p>}
   <div class="about">
     {
       subject && (
@@ -157,16 +157,12 @@ const figures = groups.map(({ key, label, total }) => ({
     margin-bottom: var(--space-2);
     color: var(--muted);
     font: 600 0.95rem / 1.5 var(--head);
-    letter-spacing: 0.06em;
+    letter-spacing: 0.02em;
     text-transform: uppercase;
   }
 
   .label > * {
     white-space: nowrap;
-  }
-
-  h1 {
-    margin-bottom: var(--space-2);
   }
 
   .outcome {

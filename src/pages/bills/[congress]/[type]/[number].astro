@@ -84,15 +84,15 @@ const partyCounts = [...parties].map(([party, { length }]) => ({
   trail={{ congress, above: [{ label: "Bills", href: billsPath({ congress }) }], current: label }}
   next={afterBill({ bill, sponsor: bill.sponsor, topic, votes: votes.length })}
 >
-  <h1>{label}</h1>
-  <p class="status">
+  <h1 slot="head">{label}</h1>
+  <p class="status" slot="head">
     <span>{congressName}</span>{" "}
     {displayStage === "none" ? <a class="stage chip" href="/methodology#no-stage">{stage}</a> : <span class="stage chip">{stage}</span>}{" "}
     {asOf && <span>{asOf}</span>}{" "}
     {topic && <span>Topic: <a href={topicPath(topic, { congress })}>{topic.label}</a></span>}
   </p>
   {bill.pending && <PendingNote loaded={loaded} votes={hasVotes} />}
-  <p class="title">
+  <p class="title" slot="head">
     <span class="note">Title on Congress.gov:</span>{" "}
     <cite>{bill.title}</cite>
   </p>
@@ -272,10 +272,6 @@ const partyCounts = [...parties].map(([party, { length }]) => ({
 </Base>
 
 <style>
-  h1 {
-    margin-bottom: var(--space-2);
-  }
-
   .status {
     display: flex;
     flex-wrap: wrap;

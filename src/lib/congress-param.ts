@@ -1,6 +1,7 @@
 import {
   congressEnded,
   congressStartYear,
+  coveredCongresses,
   currentCongress,
   startedCongresses,
 } from "../congress/congresses";
@@ -12,6 +13,12 @@ export function congressFromParam(value: string | null, now: Date): number {
     startedCongresses(now).find((congress) => String(congress) === value) ??
     currentCongress(now)
   );
+}
+
+/** The Congress that an address names, if the site covers it. */
+export function congressInQuery(params: URLSearchParams): number | undefined {
+  const value = params.get("congress");
+  return coveredCongresses.find((congress) => String(congress) === value);
 }
 
 /**

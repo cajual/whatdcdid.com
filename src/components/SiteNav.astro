@@ -21,20 +21,15 @@ const isMissing = Astro.routePattern === "/404";
 </nav>
 
 <style>
-  nav {
-    margin-right: auto;
-  }
-
   ul {
     display: flex;
     flex-wrap: wrap;
-    gap: 0 0.75rem;
+    justify-content: space-between;
+    gap: 0 clamp(0.4rem, 1.8vw, 2rem);
     margin: 0;
     padding: 0;
     list-style: none;
-    font: 600 0.95rem / 1.5 var(--head);
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
+    font: 700 1.05rem / 1.25 var(--head);
   }
 
   /*
@@ -42,18 +37,25 @@ const isMissing = Astro.routePattern === "/404";
    * others would be drawn in a forced-colours mode, and every link would look current.
    */
   a {
-    display: block;
-    padding-block: 0.4rem calc(0.2rem + 3px);
+    display: flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding-block: 0.3rem;
     text-decoration: none;
+    white-space: nowrap;
   }
 
   a:hover,
   a[aria-current] {
-    padding-bottom: 0.2rem;
-    border-bottom: 3px solid var(--rule);
+    padding-bottom: calc(0.3rem - 4px);
+    border-bottom: 4px solid var(--ink);
   }
 
-  a[aria-current] {
-    border-bottom-color: var(--accent);
+  /* The five links stay on one row on a phone, where their letters are narrower. */
+  @media (max-width: 29.99rem) {
+    ul {
+      font-stretch: 72%;
+      letter-spacing: -0.01em;
+    }
   }
 </style>

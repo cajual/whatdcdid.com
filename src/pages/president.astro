@@ -38,10 +38,10 @@ const hasLaws = listing.billCounts.some(
   pages.money,
   pages.method,
 ]}>
-  <h1>President</h1>
+  <h1 slot="head">President</h1>
   {
     listing.president && (
-      <p>
+      <p slot="head">
         This page lists the documents that President {listing.president} has signed since the term began on {formatDate(TERM_START)} and that the Federal Register, the government's daily journal of official documents, has published. It also counts the bills of one Congress that became law or were vetoed.
       </p>
     )

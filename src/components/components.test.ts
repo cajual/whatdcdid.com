@@ -3,7 +3,7 @@ import { experimental_AstroContainer as AstroContainer } from "astro/container";
 import { describe, expect, test } from "vitest";
 import Base from "../layouts/Base.astro";
 import { icons } from "../lib/icons";
-import { billPages } from "../lib/related-pages";
+import { lineStops } from "../lib/sections";
 import { securityHeaders } from "../lib/security-headers";
 import { stageLabel, stageSteps } from "../lib/stages";
 import { findTopic } from "../lib/topics";
@@ -17,6 +17,7 @@ import CourtsColumn from "./CourtsColumn.astro";
 import HomeActivity from "./HomeActivity.astro";
 import KeyFigures from "./KeyFigures.astro";
 import LastUpdated from "./LastUpdated.astro";
+import LineStrip from "./LineStrip.astro";
 import MemberDetailNote from "./MemberDetailNote.astro";
 import MemberName from "./MemberName.astro";
 import MemberProfile from "./MemberProfile.astro";
@@ -28,7 +29,6 @@ import PartySplit from "./PartySplit.astro";
 import PendingNote from "./PendingNote.astro";
 import PresidentColumn from "./PresidentColumn.astro";
 import PresidentListing from "./PresidentListing.astro";
-import RelatedPages from "./RelatedPages.astro";
 import ResultBar from "./ResultBar.astro";
 import SearchForm from "./SearchForm.astro";
 import SearchResults from "./SearchResults.astro";
@@ -176,33 +176,51 @@ test.each([
   );
 });
 
-test("the navigation marks the home link on the home page only", async () => {
-  expect(linksIn(await render(SiteNav))[0]).toEqual({
-    href: "/",
-    current: "page",
-    text: "Home",
-  });
-  const elsewhere = await render(SiteNav, {}, "/bills");
-  expect(linksIn(elsewhere)[0]?.current).toBeUndefined();
+test("the navigation marks the section a page is in", async () => {
+  const marked = async (address: string) =>
+    linksIn(await render(SiteNav, {}, address))
+      .filter(({ current }) => current)
+      .map(({ text, current }) => [text, current]);
+  expect(await marked("/")).toEqual([]);
+  expect(await marked("/bills")).toEqual([["Congress", "page"]]);
+  expect(await marked("/votes/parties")).toEqual([["Congress", "true"]]);
 });
 
-test("the row of related pages links to the others and has the one shown as text", async () => {
-  const links = billPages({ congress: 119, type: "hr" });
-  for (const address of ["/bills/parties?type=hr", "/bills/parties/"]) {
-    const html = await render(
-      RelatedPages,
-      { name: "Ways to see the bills", links },
-      address,
-    );
-    expect(html).toContain('aria-label="Ways to see the bills"');
-    expect(stepsIn(html).map(({ text }) => text)).toEqual(
-      links.map(({ label, line }) => `${label} ${line.replace("'", "&#39;")}`),
-    );
-    expect(linksIn(html).map(({ text }) => text)).toEqual([
-      "List of bills",
-      "Bills by topic",
-    ]);
-    expect(html).toMatch(/<span aria-current="page"[^>]*>Bills by party</);
+test("a section's line links to every page and marks the one shown", async () => {
+  const pathname = "/bills/parties";
+  const html = await render(LineStrip, {
+    section: "congress",
+    stops: lineStops("congress", { pathname }),
+  });
+  expect(html).toContain('aria-label="Congress line"');
+  const links = linksIn(html);
+  expect(links).toHaveLength(8);
+  expect(links.filter(({ current }) => current)).toEqual([
+    { href: pathname, current: "page", text: "You are here Bills by party" },
+  ]);
+  expect(html.match(/You are here/g)).toHaveLength(1);
+  // One place where the line meets that of the agencies, which then goes on in its own colour.
+  expect(html.match(/class="change"/g)).toHaveLength(1);
+  expect(html).toMatch(/class="onward" data-section="agencies"/);
+});
+
+test("a line with one page has one station and meets no other", async () => {
+  const html = await render(LineStrip, {
+    section: "money",
+    stops: lineStops("money", { pathname: "/money" }),
+  });
+  expect(linksIn(html)).toHaveLength(1);
+  expect(html).not.toMatch(/class="(change|beyond|onward)/);
+});
+
+test("the layout draws the line of a page's section, and none outside the sections", async () => {
+  const props = { title: "A title", lastUpdated: undefined, sources: [] };
+  const line = / line"/;
+  expect(await render(Base, props, "/votes/members")).toContain(
+    'aria-label="Congress line"',
+  );
+  for (const address of ["/", "/methodology", "/search"]) {
+    expect(await render(Base, props, address)).not.toMatch(line);
   }
 });
 
@@ -1659,16 +1677,12 @@ test("after the Congress the seats count everyone who served, and say so", async
 });
 
 test("a part that is not built says so and lists what it will show", async () => {
-  const props = { title: "Courts", holds: ["Cases", "Decisions"] };
-  const panel = await render(NotBuilt, props);
+  const panel = await render(NotBuilt, { holds: ["Cases", "Decisions"] });
   expect(textOf(panel)).toBe(
-    "Courts This part of the site is not built yet. It will show: Cases Decisions",
+    "This part of the site is not built yet. It will show: Cases Decisions",
   );
-  // A section of a page, unless it is the whole page.
-  expect(panel).toMatch(/<h2\b/);
-  expect(await render(NotBuilt, { ...props, level: 1 })).toMatch(/<h1\b/);
-  // Under a heading of the page's own it has none.
-  expect(await render(NotBuilt, { holds: ["Cases"] })).not.toMatch(/<h\d/);
+  // The heading above it is the page's own.
+  expect(panel).not.toMatch(/<h\d/);
 });
 
 test("the layout has nothing that asks for the system's theme", async () => {

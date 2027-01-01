@@ -11,5 +11,6 @@ const pages = pageLinks(currentCongress(now()));
 ---
 
 <Base title={`Agencies | ${SITE_NAME}`} lastUpdated={undefined} sources={[]} next={[pages.nominations, pages.president, pages.votes, pages.bills]}>
-  <NotBuilt level={1} title="Agencies" holds={notBuilt.agencies} />
+  <h1 slot="head">Agencies</h1>
+  <NotBuilt holds={notBuilt.agencies} />
 </Base>

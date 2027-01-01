@@ -33,7 +33,7 @@ const results = query
   trail={{ current: "Search" }}
   next={[pages.topics, pages.bills, pages.members, pages.votes]}
 >
-  <h1>{query ? `Search results for “${query}”` : "Search"}</h1>
+  <h1 slot="head">{query ? `Search results for “${query}”` : "Search"}</h1>
   <CongressSwitch current={congress} now={time} />
   {
     results ? (

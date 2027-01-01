@@ -21,7 +21,7 @@ const datasets = "https://fiscaldata.treasury.gov/datasets";
   sources={["US Treasury"]}
   next={afterMoney(congressFromParam(null, now()))}
 >
-  <h1>The federal government's money</h1>
+  <h1 slot="head">The federal government's money</h1>
   <MoneyFigures {...page} />
   <p>
     <a href="/methodology#money">How the figures on money are worked out</a>
