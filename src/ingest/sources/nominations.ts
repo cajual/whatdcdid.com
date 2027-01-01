@@ -1,4 +1,14 @@
-import { and, asc, eq, gte, inArray, isNotNull, ne, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  ne,
+  sql,
+} from "drizzle-orm";
 import { CongressApiError, type CongressClient } from "../../congress/client";
 import { congressStarted, coveredCongresses } from "../../congress/congresses";
 import {
@@ -60,7 +70,9 @@ type Stored = typeof nominationsTable.$inferSelect;
 
 type Candidate = NominationKey &
   DetailRecord &
-  Pick<Row, "listUpdateDate" | "latestActionOn" | "latestActionText">;
+  Pick<Row, "listUpdateDate" | "latestActionOn" | "latestActionText"> & {
+    storedActions: number;
+  };
 
 /** `actions` is null for a list of people, whose actions are not loaded. */
 type Answer = { detail: NominationDetail; actions: NominationAction[] | null };
@@ -70,6 +82,7 @@ type Lagging = {
   lagging:
     | "no actions"
     | "other number of actions"
+    | "an action on two pages"
     | "without the latest action";
 };
 
@@ -314,9 +327,14 @@ async function fetchNomination(
       ...(offset > 0 && { offset: String(offset) }),
     });
   let page = await fetchActions(0);
-  const actions = page.actions;
+  const actions = [...page.actions];
   while (page.actions.length === pageSize && actions.length < page.count) {
+    const before = new Set(actions.map((action) => JSON.stringify(action)));
     page = await fetchActions(actions.length);
+    if (page.actions.some((action) => before.has(JSON.stringify(action)))) {
+      // An offset can give one action twice and lose another, and the number still fits.
+      return { lagging: "an action on two pages" };
+    }
     actions.push(...page.actions);
   }
   // With an action missing, or none at all, a nomination could wrongly look unfinished.
@@ -325,12 +343,17 @@ async function fetchNomination(
     return { lagging: "other number of actions" };
   }
   // The detail's update time does not tell: after a bulk update it can stay behind for good.
-  const { latestActionOn, latestActionText } = candidate;
-  const hasLatest = actions.some(
-    ({ actedOn, text }) =>
-      actedOn === latestActionOn &&
-      (latestActionText === null || text === latestActionText),
-  );
+  const { latestActionOn, latestActionText, storedActions } = candidate;
+  const hasLatest =
+    latestActionText === null
+      ? // Any action of that day could be an earlier one, so there must be one more than before.
+        actions.length > storedActions &&
+        actions.every(({ actedOn }) => actedOn <= (latestActionOn ?? "")) &&
+        actions.some(({ actedOn }) => actedOn === latestActionOn)
+      : actions.some(
+          ({ actedOn, text }) =>
+            actedOn === latestActionOn && text === latestActionText,
+        );
   if (latestActionOn !== null && !hasLatest) {
     return { lagging: "without the latest action" };
   }
@@ -496,6 +519,14 @@ export const nominations: Source = {
           .where(inArray(nominationsTable.congress, congresses))
       ).map((row) => [labelOf(row), row]),
     );
+    const actionCounts = new Map(
+      (
+        await db
+          .select({ id: nominationActions.nominationId, actions: count() })
+          .from(nominationActions)
+          .groupBy(nominationActions.nominationId)
+      ).map(({ id, actions }) => [id, actions]),
+    );
     const listed = new Map<string, Entry>();
     for (const congress of congresses) {
       const entries = await fetchList(client, congress);
@@ -523,8 +554,13 @@ export const nominations: Source = {
       .filter(({ needsDetail }) => needsDetail)
       .map((row): Candidate => {
         const label = labelOf(row);
-        const failedAt = stored.get(label)?.detailFailedAt ?? null;
-        return { ...row, label, failedAt };
+        const before = stored.get(label);
+        return {
+          ...row,
+          label,
+          failedAt: before?.detailFailedAt ?? null,
+          storedActions: (before && actionCounts.get(before.id)) ?? 0,
+        };
       })
       // The oldest change first, so that newer ones cannot hold it up, and those that failed or
       // lagged before after all others.

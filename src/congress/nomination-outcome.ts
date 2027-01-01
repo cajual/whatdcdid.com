@@ -6,7 +6,7 @@ import type { NominationAction } from "./nominations";
 // docs/wiki/integration-nominations.md.
 
 /** Raise it with every change that can give a stored nomination another outcome. */
-export const NOMINATION_RULES_VERSION = 2;
+export const NOMINATION_RULES_VERSION = 3;
 
 const outcomes = new Map<string | null, NominationOutcome>([
   ["S05310", "confirmed"],
@@ -57,10 +57,13 @@ export const noOutcome = {
 
 /**
  * The session of the Senate on a day. The record names a roll call without its session, and the
- * numbers start again in each. The second begins on January 3 of the year after the first.
+ * numbers start again in each. The second begins on January 3 of the year after the first. That
+ * day gives null, because the first can go on until noon.
  */
-function sessionOn(congress: number, day: string): number {
-  return day < `${congressStartYear(congress) + 1}-01-03` ? 1 : 2;
+function sessionOn(congress: number, day: string): number | null {
+  const change = `${congressStartYear(congress) + 1}-01-03`;
+  if (day === change) return null;
+  return day < change ? 1 : 2;
 }
 
 type Action = Pick<NominationAction, "actionCode" | "actedOn">;
@@ -123,11 +126,12 @@ export function nominationOutcome(
   const outcome = outcomes.get(last?.actionCode ?? null);
   if (!last || !outcome) return noOutcome;
   const number = rollCallIn(last.text);
+  const session = number === null ? null : sessionOn(congress, last.actedOn);
   return {
     outcome,
     outcomeOn: last.actedOn,
-    outcomeVoteSession:
-      number === null ? null : sessionOn(congress, last.actedOn),
-    outcomeVoteNumber: number,
+    outcomeVoteSession: session,
+    // A number without its session could be that of another vote.
+    outcomeVoteNumber: session === null ? null : number,
   };
 }

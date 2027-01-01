@@ -866,6 +866,72 @@ test("reads all actions of a nomination that has more than a page", async () => 
   );
 });
 
+test("a detail whose pages of actions have one action twice waits", async () => {
+  const many = Array.from({ length: 251 }, (_, index) => ({
+    ...referred,
+    text: index === 249 ? referred.text : `Words ${index}.`,
+  }));
+  // The second page has an action of the first again, in place of one that is lost.
+  many[250] = { ...referred, text: "Words 7." };
+  const result = await setUp([listed(1)], { actions: { PN1: many } }).run();
+  expect(result.summary).toMatchObject({
+    fetched: 0,
+    failed: 0,
+    lagging: 1,
+    laggingIds: ["119 PN1: an action on two pages"],
+    pending: 1,
+  });
+});
+
+test("without words in the list, a detail must have news of that day", async () => {
+  const day = confirmed.actionDate;
+  const cloture = {
+    ...referred,
+    actionCode: "S05240",
+    actionDate: day,
+    text: "Cloture invoked.",
+  };
+  const before = [cloture, referred];
+  await setUp([listed(1, { latestAction: cloture })], {
+    actions: { PN1: before },
+  }).run();
+  // Confirmed on the day of the cloture vote, and the detail does not have it yet.
+  const entry = listed(1, {
+    updateDate: later(1),
+    latestAction: { actionDate: day },
+  });
+  const stale = await setUp([entry], { actions: { PN1: before } }).run();
+  expect(stale.summary).toMatchObject({
+    fetched: 0,
+    failed: 0,
+    lagging: 1,
+    laggingIds: ["119 PN1: without the latest action"],
+  });
+  expect(await row("PN1")).toMatchObject({ needsDetail: true, outcome: null });
+
+  const fresh = await setUp([entry], {
+    actions: { PN1: [confirmed, ...before] },
+  }).run();
+  expect(fresh.summary).toMatchObject({ fetched: 1, lagging: 0 });
+  expect(await row("PN1")).toMatchObject({
+    needsDetail: false,
+    outcome: "confirmed",
+  });
+});
+
+test("without words in the list, the newest action must be of that day", async () => {
+  const latestAction = { actionDate: referred.actionDate };
+  const entries = [listed(1, { latestAction }), listed(2, { latestAction })];
+  const result = await setUp(entries, {
+    actions: { PN1: [confirmed, referred] },
+  }).run();
+  // PN2 has none stored yet, so that its actions are news.
+  expect(result.summary).toMatchObject({
+    fetched: 1,
+    laggingIds: ["119 PN1: without the latest action"],
+  });
+});
+
 test("a bulk update that the details have not caught up with keeps the list", async () => {
   const before = Array.from({ length: 265 }, (_, index) =>
     listed(index + 1, { updateDate: "2026-12-01T10:00:00Z" }),

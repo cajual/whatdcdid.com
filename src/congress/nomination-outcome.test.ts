@@ -86,7 +86,9 @@ test("gives a roll call the session of its day", () => {
   };
   expect(vote("2025-01-20")).toEqual([1, 9]);
   expect(vote("2026-01-02")).toEqual([1, 9]);
-  expect(vote("2026-01-03")).toEqual([2, 9]);
+  // Both sessions can have met on that day.
+  expect(vote("2026-01-03")).toEqual([null, null]);
+  expect(vote("2026-01-04")).toEqual([2, 9]);
   expect(vote("2027-01-02")).toEqual([2, 9]);
 });
 
