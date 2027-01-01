@@ -19,16 +19,39 @@ import {
   readJudgment,
 } from "../../supreme-court/judgment";
 import { PER_CURIAM } from "../../supreme-court/justices";
-import { type DetailRecord, type Failure, fetchRecords } from "../details";
+import {
+  type DetailRecord,
+  type Failure,
+  failureReason,
+  fetchRecords,
+} from "../details";
+import { RequestError } from "../fetch";
 import type { RunSummary, SourceContext, Tx } from "../types";
+import {
+  afterFailure,
+  day,
+  type Failed,
+  formatFailed,
+  keepFailed,
+  parseFailed,
+} from "./supreme-court-waits";
 
-// The part of `supreme-court` that reads the Court's docket pages. It never fails a run because
-// of a page: what it could not read is counted and named in the summary.
+// The part of `supreme-court` that reads the Court's docket pages. One page never fails a run:
+// what could not be read is counted and named in the summary. A run fails, with its writes kept,
+// only once no page could be read in several runs, nor one that could be read before.
 
 /** The most docket pages one run asks for. */
 const docketBudget = 20;
-/** The summary's field with the opinions to try last in the next run. */
+/** The answers that say that the site does not want our requests. */
+const refusalStatuses = new Set([401, 403, 429]);
+/** This many of them in a row end the requests of the run. */
+const maxRefusedRequests = 3;
+/** This many runs in a row without a docket page that could be read fail the run. */
+const maxFailedRuns = 3;
+/** The summary's field with the opinions that failed, for the next run. */
 const unresolvedKey = "judgmentsUnresolved";
+/** The summary's field with the number of those runs so far. */
+const failedRunsKey = "docketFailedRuns";
 /** How many refused opinions the summary names. */
 const maxRefusals = 20;
 
@@ -64,8 +87,15 @@ interface Entry {
 const labelOf = ({ term, rNumber }: { term: number; rNumber: number }) =>
   `${term}-${rNumber}`;
 
-/** What the last run that kept such a list left unresolved, as "2026-3: no entry". */
-async function findUnresolved(db: SourceContext["db"]): Promise<string[]> {
+const newestFirst = (a: JudgedOpinion, b: JudgedOpinion) =>
+  b.decidedOn.localeCompare(a.decidedOn) ||
+  b.term - a.term ||
+  b.rNumber - a.rNumber;
+
+/** What the last run that kept such a list left for this one. */
+async function findEarlier(
+  db: SourceContext["db"],
+): Promise<{ failed: Failed[]; failedRuns: number }> {
   const [run] = await db
     .select({ summary: ingestRuns.summary })
     .from(ingestRuns)
@@ -78,7 +108,12 @@ async function findUnresolved(db: SourceContext["db"]): Promise<string[]> {
     .orderBy(desc(ingestRuns.startedAt), desc(ingestRuns.id))
     .limit(1);
   const lines = run?.summary[unresolvedKey];
-  return Array.isArray(lines) ? lines.map(String) : [];
+  return {
+    failed: Array.isArray(lines)
+      ? lines.flatMap((line) => parseFailed(String(line)) ?? [])
+      : [],
+    failedRuns: Number(run?.summary[failedRunsKey] ?? 0),
+  };
 }
 
 /**
@@ -89,7 +124,7 @@ async function findUnresolved(db: SourceContext["db"]): Promise<string[]> {
 async function findTargets(
   db: SourceContext["db"],
   opinions: JudgedOpinion[],
-  unresolved: string[],
+  earlier: Map<string, Failed>,
 ): Promise<Target[]> {
   const stored = await db
     .select({
@@ -102,7 +137,7 @@ async function findTargets(
     .from(courtJudgments);
   const judgments = new Map(stored.map((row) => [labelOf(row), row]));
   const places = new Map(
-    unresolved.map((line, place) => [line.split(":")[0] ?? "", place]),
+    [...earlier.keys()].map((label, place) => [label, place]),
   );
   const placeOf = ({ label }: Target) => places.get(label) ?? -1;
   return opinions
@@ -119,13 +154,7 @@ async function findTargets(
       );
     })
     .map((opinion) => ({ ...opinion, label: labelOf(opinion), failedAt: null }))
-    .sort(
-      (a, b) =>
-        placeOf(a) - placeOf(b) ||
-        b.decidedOn.localeCompare(a.decidedOn) ||
-        b.term - a.term ||
-        b.rNumber - a.rNumber,
-    );
+    .sort((a, b) => placeOf(a) - placeOf(b) || newestFirst(a, b));
 }
 
 function readPage(page: string, opinion: JudgedOpinion): Read {
@@ -140,14 +169,34 @@ function readPage(page: string, opinion: JudgedOpinion): Read {
   }
 }
 
-/** Reads the docket pages that are due, and counts every one that gave no entry. */
+/** Whether the page is one that we know as the docket page of the case, with an entry or not. */
+const isDocketPage = (read: Read) =>
+  read.kind === "entry" || read.reason !== "unreadable page";
+
+/**
+ * Reads the docket pages that are due, and counts every one that gave no entry. `error` is set if
+ * no docket page could be read for so long that the run has to fail.
+ */
 export async function fetchEntries(
-  { db, clock, deadline }: SourceContext,
+  { db, clock, deadline, now }: SourceContext,
   client: SupremeCourtClient,
   opinions: JudgedOpinion[],
-): Promise<{ entries: Entry[]; summary: RunSummary }> {
-  const unresolved = await findUnresolved(db);
-  const targets = await findTargets(db, opinions, unresolved);
+): Promise<{ entries: Entry[]; summary: RunSummary; error: string | null }> {
+  const { failed: listed, failedRuns } = await findEarlier(db);
+  // What failed before the Court corrected the opinion says nothing about it now.
+  const changed = new Set(
+    opinions.filter(({ isChanged }) => isChanged).map(labelOf),
+  );
+  const earlier = new Map(
+    listed
+      .filter(({ label }) => !changed.has(label))
+      .map((failed) => [failed.label, failed]),
+  );
+  const unstored = await findTargets(db, opinions, earlier);
+  const targets = unstored.filter(({ label }) => {
+    const failed = earlier.get(label);
+    return !failed || failed.notBefore <= now;
+  });
   const addresses = new Map(
     targets.flatMap((target) => {
       const url = docketUrl(target.docketNumber);
@@ -156,11 +205,45 @@ export async function fetchEntries(
   );
   const asked = targets.filter(({ label }) => addresses.has(label));
   const before = client.requests;
+  let refusedInARow = 0;
+  const isRefusing = () => refusedInARow >= maxRefusedRequests;
+  // Failures that are not the page's own fault, or may not be.
+  const refused = new Set<string>();
+  const temporary = new Set<string>();
+  // Whether any page was one that we know as the docket page of its case, with an entry or not.
+  let siteWorks = false;
+  // If none is, one that could be read before shows whether the site or the pages are at fault.
+  const due = new Set(unstored.map(({ label }) => label));
+  const [known] = opinions
+    .filter((opinion) => !due.has(labelOf(opinion)))
+    .sort(newestFirst);
+
+  async function readTarget(target: Target): Promise<Read> {
+    try {
+      const page = await client.get(addresses.get(target.label) ?? "");
+      refusedInARow = 0;
+      const read = readPage(page, target);
+      if (isDocketPage(read)) siteWorks = true;
+      return read;
+    } catch (error) {
+      if (error instanceof RequestError) {
+        const isRefusal = refusalStatuses.has(error.status ?? 0);
+        refusedInARow = isRefusal ? refusedInARow + 1 : 0;
+        if (isRefusal) refused.add(target.label);
+        else if (error.isTransient) temporary.add(target.label);
+      }
+      throw error;
+    }
+  }
+
   const { fetched, failures, stoppedBy } = await fetchRecords<Target, Read>(
     {
       budget: {
         get remaining() {
-          return docketBudget - (client.requests - before);
+          const reserved = known && !siteWorks ? 1 : 0;
+          return isRefusing()
+            ? 0
+            : docketBudget - reserved - (client.requests - before);
         },
       },
       clock,
@@ -170,8 +253,7 @@ export async function fetchEntries(
     },
     asked,
     1,
-    async (target) =>
-      readPage(await client.get(addresses.get(target.label) ?? ""), target),
+    readTarget,
   );
 
   const entries = fetched.flatMap(({ record, detail }) =>
@@ -201,23 +283,72 @@ export async function fetchEntries(
   const tried = new Set(
     [...fetched, ...failed].map(({ record }) => record.label),
   );
-  const waiting = new Set(
-    targets.map(({ label }) => label).filter((label) => !tried.has(label)),
-  );
+  const untried = unstored.filter(({ label }) => !tried.has(label));
+
+  /** Asks for the page of the newest stored entry. Nothing of it is stored. */
+  async function readKnownPage(): Promise<string> {
+    if (!known) return "none stored";
+    if (clock() >= deadline) return "deadline";
+    try {
+      const read = readPage(
+        await client.get(docketUrl(known.docketNumber) ?? ""),
+        known,
+      );
+      return isDocketPage(read) ? "read" : "unreadable page";
+    } catch (error) {
+      if (error instanceof RequestError) return failureReason(error);
+      throw error;
+    }
+  }
+  const knownPage =
+    client.requests > before && !siteWorks ? await readKnownPage() : null;
+  if (knownPage === "read") siteWorks = true;
+  // A run that did not ask for any page, or had none to compare with, leaves the count as it is.
+  const isJudged =
+    knownPage !== null &&
+    knownPage !== "none stored" &&
+    knownPage !== "deadline";
+  // If no opinion is without its entry, nothing is missing, and no request could end the count.
+  const failedRunsNow =
+    siteWorks || unstored.length === 0 ? 0 : failedRuns + (isJudged ? 1 : 0);
+  const isFailing = failedRunsNow >= maxFailedRuns;
+  const inADay = new Date(now.getTime() + day);
+  const unresolved = [
+    ...untried.flatMap(({ label }) => earlier.get(label) ?? []),
+    ...failed.map(({ record: { label }, reason }) => {
+      const last = earlier.get(label);
+      // A refusal is about us and not about the opinion.
+      return refused.has(label)
+        ? { label, reason, count: last?.count ?? 0, notBefore: now }
+        : afterFailure(label, reason, last, now, {
+            isTemporary: temporary.has(label),
+          });
+    }),
+  ].map((waiting) => ({
+    ...waiting,
+    // Only a page that can be read ends the failing of runs, so ask for one within a day.
+    notBefore:
+      isFailing && waiting.notBefore > inADay ? inADay : waiting.notBefore,
+  }));
+  const kept = keepFailed(unresolved);
   return {
     entries,
+    error: isFailing
+      ? `supreme-court: no docket page could be read in ${failedRunsNow} runs, nor one that could be read before`
+      : null,
     summary: {
       docketRequests: client.requests - before,
+      docketKnownPage: knownPage,
+      [failedRunsKey]: failedRunsNow,
       judgmentsMissing: missing,
       judgmentsSeveralEntries: several,
       judgmentsNotFound: notFound,
       judgmentsFailed: failed.length - missing - several - notFound,
-      judgmentsPending: waiting.size,
-      judgmentsStoppedBy: stoppedBy,
-      [unresolvedKey]: [
-        ...unresolved.filter((line) => waiting.has(line.split(":")[0] ?? "")),
-        ...failed.map(({ record, reason }) => `${record.label}: ${reason}`),
-      ],
+      judgmentsPending: targets.length - tried.size,
+      judgmentsWaiting: unstored.length - targets.length,
+      judgmentsStoppedBy: isRefusing() ? "refusals" : stoppedBy,
+      [unresolvedKey]: kept.map(formatFailed),
+      judgmentsUnresolvedDropped: unresolved.length - kept.length,
     },
   };
 }
