@@ -2218,6 +2218,29 @@ test("a document without a signing date, a PDF, or notes says so or leaves them 
   expect(text).not.toMatch(/notes: |In its notes/);
 });
 
+test("the parts of a bar differ by fill and outline, and the legend shows the same", async () => {
+  const html = await renderPresident({
+    months: [
+      { month: "2025-01", kind: "executive-order", count: 3 },
+      { month: "2025-01", kind: "proclamation", count: 2 },
+      { month: "2025-01", kind: "notice", count: 1 },
+    ],
+  });
+  expect(html).toContain('aria-label="Parts of each bar, from the bottom up"');
+  // Each part once in the chart and once in the legend.
+  for (const part of ["orders", "proclamations", "others"]) {
+    const rects =
+      html.match(new RegExp(`<rect[^>]*class="part ${part}"[^>]*>`, "g")) ?? [];
+    expect(rects, part).toHaveLength(2);
+    for (const rect of rects) {
+      expect(rect.includes('fill="url(#hatch)"'), part).toBe(
+        part === "proclamations",
+      );
+    }
+  }
+  expect(html.match(/<pattern[^>]*id="hatch"/g)).toHaveLength(1);
+});
+
 test("long notes are folded", async () => {
   const long = { ...order, dispositionNotes: "See: EO 1; ".repeat(40) };
   const html = await renderPresident({

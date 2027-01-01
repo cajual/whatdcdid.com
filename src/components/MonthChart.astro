@@ -42,6 +42,9 @@ const bars = months.flatMap(({ counts: parts }, index) =>
         };
   }),
 );
+// The stylesheet gives the other two their fill. A reference to a pattern has to be in the markup.
+const fillOf = (key: string) =>
+  key === "proclamations" ? "url(#hatch)" : undefined;
 const kinds = presidentialDocumentKinds.filter(
   (kind) => countOf(counts, kind) > 0,
 );
@@ -49,6 +52,12 @@ const kinds = presidentialDocumentKinds.filter(
 
 <div class="card">
   <svg class="chart" role="img" aria-label={chartDescription(months)}>
+    <defs>
+      <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <rect class="paper" width="6" height="6" />
+        <rect class="stripe" width="2.5" height="6" />
+      </pattern>
+    </defs>
     {
       ticks.map((tick) => (
         <>
@@ -57,17 +66,17 @@ const kinds = presidentialDocumentKinds.filter(
         </>
       ))
     }
-    {bars.map(({ key, ...box }) => <rect class={key} width={`${slot * 0.76}%`} {...box} />)}
+    {bars.map(({ key, ...box }) => <rect class={`part ${key}`} fill={fillOf(key)} width={`${slot * 0.76}%`} {...box} />)}
     {
       monthLabels(months.map(({ month }) => month)).map(({ index, text }) => (
         <text class="month" x={`${slot * (index + 0.12)}%`} y="100%" dy="1.8em">{text}</text>
       ))
     }
   </svg>
-  <ul role="list" aria-label="Parts of each bar">
+  <ul role="list" aria-label="Parts of each bar, from the bottom up">
     {
       chartParts.map(({ key, label }) => (
-        <li><svg aria-hidden="true"><rect class={key} width="100%" height="100%" /></svg>{label}</li>
+        <li><svg aria-hidden="true"><rect class={`part ${key}`} fill={fillOf(key)} width="100%" height="100%" /></svg>{label}</li>
       ))
     }
   </ul>
@@ -107,8 +116,6 @@ const kinds = presidentialDocumentKinds.filter(
     height: clamp(11rem, 22vw, 17rem);
     margin: 0.75rem 0 2.5rem 2.25rem;
     overflow: visible;
-    /* Keeps the parts apart when a forced-colours mode replaces the colours. */
-    forced-color-adjust: none;
   }
 
   line {
@@ -126,16 +133,20 @@ const kinds = presidentialDocumentKinds.filter(
     text-anchor: end;
   }
 
-  .orders {
+  /* The parts are solid, hatched, and empty, so that no one has to tell two greys apart. */
+  .part {
+    stroke: var(--ink);
+    stroke-width: 1;
+  }
+
+  .orders,
+  .stripe {
     fill: var(--ink);
   }
 
-  .proclamations {
-    fill: var(--line2);
-  }
-
-  .others {
-    fill: var(--dot);
+  .others,
+  .paper {
+    fill: var(--surface);
   }
 
   ul {
@@ -158,7 +169,7 @@ const kinds = presidentialDocumentKinds.filter(
   li svg {
     width: 0.9rem;
     height: 0.9rem;
-    forced-color-adjust: none;
+    overflow: visible;
   }
 
   summary {
@@ -202,5 +213,27 @@ const kinds = presidentialDocumentKinds.filter(
 
   tbody th {
     font-weight: 400;
+  }
+
+  /* Forced colours do not reach the fill and the stroke of a drawing. */
+  @media (forced-colors: active) {
+    line {
+      stroke: GrayText;
+    }
+
+    text,
+    .orders,
+    .stripe {
+      fill: CanvasText;
+    }
+
+    .others,
+    .paper {
+      fill: Canvas;
+    }
+
+    .part {
+      stroke: CanvasText;
+    }
   }
 </style>
