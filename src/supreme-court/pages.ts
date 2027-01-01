@@ -54,18 +54,28 @@ export interface Argument {
   transcriptUrl: string;
 }
 
-/** The part of the page from the list on. */
-function findList(html: string, title: string, term: number): string {
+/** The page without what a reader does not see. Throws if it has another title or was cut off. */
+export function openPage(
+  html: string,
+  title: string,
+  isTitle = (found: string) => found === title,
+): string {
   const page = withoutHidden(html);
   const found = page
     .split(/<title>/i)[1]
     ?.split(/<\/title>/i)[0]
     ?.trim();
-  if (found !== title) {
+  if (found === undefined || !isTitle(found)) {
     throw new Error(`its title is not "${title}"`);
   }
   if (!/<\/html>$/i.test(page.trimEnd().slice(-7)))
     throw new Error("it does not end");
+  return page;
+}
+
+/** The part of the page from the list on. */
+function findList(html: string, title: string, term: number): string {
+  const page = openPage(html, title);
   const label = `Term Year: ${term}`;
   const [, list, ...more] = page.split(label);
   if (list === undefined || more.length > 0 || /^\d/.test(list)) {

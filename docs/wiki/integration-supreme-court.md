@@ -1,6 +1,6 @@
 # Supreme Court
 
-The source `supreme-court` loads the Court's opinions and its argued cases from two lists on supremecourt.gov, for the current October Term and the one before. The site has no API that we may use and needs no key. The tables are described in the [data model](data-model.md#court_opinions-court_opinion_revisions-court_arguments).
+The source `supreme-court` loads the Court's opinions and its argued cases from two lists on supremecourt.gov, for the current October Term and the one before. For each opinion it also reads the entry on the decision from the [docket page](#docket-pages) of the case, which says who won and how the justices split. The site has no API that we may use and needs no key. The tables are described in the [data model](data-model.md#court_opinions-court_opinion_revisions-court_arguments).
 
 Everything here was checked against the live site on 2026-12-31, unless it says otherwise.
 
@@ -10,8 +10,9 @@ Everything here was checked against the live site on 2026-12-31, unless it says 
 | --- | --- | --- |
 | Opinions of the Court | `https://www.supremecourt.gov/opinions/slipopinion/26` | Two digits |
 | Argument transcripts | `https://www.supremecourt.gov/oral_arguments/argument_transcript/2026` | Four digits |
+| Docket of a case | `https://www.supremecourt.gov/docket/docketfiles/html/public/25-459.html` | None |
 
-A run sends four requests, two for each term, the term before first. `robots.txt` asks for one second between requests and closes `/rss/`, `/images/`, and `/cdn/`. The client waits 1.1 seconds and refuses every address that is not one of these two lists. The docket data in JSON is said to be under `/RSS/`, which is the closed path in capitals, so we leave it alone.
+A run sends four requests for the lists, two for each term, the term before first, and then at most 20 for docket pages. `robots.txt` asks for one second between requests and closes `/rss/`, `/images/`, and `/cdn/`. The client waits 1.1 seconds and refuses every address that is not one of these lists or a docket page. The docket data in JSON is said to be under `/RSS/`, which is the closed path in capitals, so we leave it alone.
 
 The term comes from the date in Washington: it begins on the first Monday of October (`src/supreme-court/terms.ts`). The Court's own pages are not a guide to its dates. In October 2025 the list said that the term began on October 5, which was a Sunday, and on 2026-12-31 the list for 2025 had the introduction of 2026.
 
@@ -46,9 +47,9 @@ A list that does not exist is a redirect for opinions (302 to `/opinions/USRepor
 
 ## How a run works
 
-A run reads all four pages before it writes. It fails, and stores nothing, if one of them cannot be fetched or recognised, if a list is missing other than at the start of a term, if the list of the term before has no opinions, or if no record of a list can be read. A list with a single opinion or argument is the exception to the last rule, because early in a term the one that cannot be read can be the only one. It also fails if what it reads does not fit what is stored: a list that goes up to a lower number than one stored, an opinion with another docket number than before, or a stored argument that is gone. The next section says which of these are taken as a correction. The number is half of an opinion's key, so a number that changed its meaning would put one case's words on another.
+A run reads all four lists before it writes. It fails, and stores nothing, if one of them cannot be fetched or recognised, if a list is missing other than at the start of a term, if the list of the term before has no opinions, or if no record of a list can be read. A list with a single opinion or argument is the exception to the last rule, because early in a term the one that cannot be read can be the only one. It also fails if what it reads does not fit what is stored: a list that goes up to a lower number than one stored, an opinion with another docket number than before, or a stored argument that is gone. The next section says which of these are taken as a correction. The number is half of an opinion's key, so a number that changed its meaning would put one case's words on another.
 
-The source runs before `bills` and `votes`, which can work until the [deadline](architecture.md#limits-on-a-run). It compares the time once, before its first request. If the deadline has passed, it sends nothing and fails, because pages take the last succeeded run as the time when the lists were last read. That is acceptable because only `heartbeat` and `members` run before it, and `members` would have to use all 20 minutes. A backlog of bills or votes cannot cause it. Once the source has begun, it finishes its four requests.
+The source runs before `bills` and `votes`, which can work until the [deadline](architecture.md#limits-on-a-run). It compares the time once, before its first request. If the deadline has passed, it sends nothing and fails, because pages take the last succeeded run as the time when the lists were last read. That is acceptable because only `heartbeat` and `members` run before it, and `members` would have to use all 20 minutes. A backlog of bills or votes cannot cause it. Once the source has begun, it finishes its four requests for the lists. The docket pages come after them and stop at the deadline.
 
 ### When the Court corrects its lists
 
@@ -80,11 +81,12 @@ where term = 2026 and docket_number = '25-170' and argued_on = '2026-10-05';
 delete from court_opinion_revisions
 where term = 2026 and r_number = 3 and revised_on = '2026-12-11';
 
--- An opinion that the Court has withdrawn. This deletes its revisions too.
+-- An opinion that the Court has withdrawn. This deletes its revisions, its docket entry and
+-- the justices' positions too.
 delete from court_opinions where term = 2026 and r_number = 3;
 ```
 
-If the Court gives the later opinions new numbers after it withdraws one, delete every opinion of the term from that number on (`r_number >= 3`). The next run stores them again, but revisions whose links the Court has removed are lost, so note those down first. If it leaves a gap in the numbers instead, no change to the rows helps: the check that the numbers have no gap has to be changed in `src/supreme-court/pages.ts`.
+If the Court gives the later opinions new numbers after it withdraws one, delete every opinion of the term from that number on (`r_number >= 3`). The next run stores them again and the docket entries follow, 20 in a run, but revisions whose links the Court has removed are lost, so note those down first. If it leaves a gap in the numbers instead, no change to the rows helps: the check that the numbers have no gap has to be changed in `src/supreme-court/pages.ts`.
 
 ### The start of a term
 
@@ -101,7 +103,7 @@ References to characters are read as a browser reads them: the numbers 128 to 15
 | Field of the summary | What it counts |
 | --- | --- |
 | `opinionsStored`, `revisionsStored`, `argumentsStored` | Rows written because they were new or had changed, corrected ones included, in both terms |
-| `requests` | Requests sent |
+| `requests` | Requests sent, docket pages included |
 | `listsMissing` | The lists of a new term that were not there, such as `opinions of 2027` |
 | `opinionsListed2026`, `argumentsListed2026` | Entries of the term's list, readable or not |
 | `opinionsRejected2026`, `argumentsRejected2026` | Entries left out, or waiting as described above. They may be stored from an earlier run |
@@ -112,9 +114,120 @@ The fields with a year are there for each term that was loaded. `src/supreme-cou
 
 The first load, on 2026-12-31, stored 76 opinions, one revision, and 79 arguments. A second run wrote nothing.
 
+## Docket pages
+
+Ryan asked on 2026-12-31 that each opinion show who won, the split, and who voted which way. The lists have none of this. The docket page of the case has it in the entry of the day of the decision:
+
+> Judgment REVERSED and case REMANDED. Gorsuch, J., delivered the opinion for a unanimous Court. Barrett, J., filed a concurring opinion.
+
+The PDF of the opinion has the same sentence, but the text taken out of the edited PDFs loses letters. Oyez and the Supreme Court Database have complete votes, but their licences forbid commercial use and neither is an official record.
+
+`src/supreme-court/docket.ts` reads the page, `src/supreme-court/judgment.ts` reads the entry, and `src/ingest/sources/supreme-court-judgments.ts` decides what to fetch and stores it.
+
+### What is stored
+
+Only the one entry is stored, in the Court's words, with each run of white space as one space and without the links to documents after it. The page also has the names, addresses, and telephone numbers of the lawyers. We never store those, and the fixtures do not have them.
+
+An opinion that decides several cases has the docket number of the first one in the list, so **everything we read is about the first case as printed**. If its entry names another case with another result, the result is `mixed`. If the other case is only marked "VIDED", its result is not known from this entry. On 2026-12-31 we looked at the four such cases (24-38, 24-110, 24-860, and 25-1084), and each had the same result as the first. A page should therefore say that a party won in the case with that docket number.
+
+The address has the number in lower case for an application, such as `26a560`. An original case such as "141, Orig." is at `22o141`. No opinion has needed that one yet.
+
+### When a page is read
+
+A run reads the docket page of an opinion when:
+
+- there is no entry stored for it
+- its row in `court_opinions` changed, in this run or after the entry was fetched
+- its day or docket number is no longer the one that the stored entry belongs to. The entry and the positions are then deleted at once, because they may be another case's
+
+A run sends at most 20 of these requests, for the newest opinions first. Those that gave no entry in an earlier run come last, so that they cannot hold up the others.
+
+**A change that the Court makes only to the docket entry is not noticed.** In practice the row of an opinion changes when its link or citation does, as when the edited version replaces the first one, and that leads to another read. To read an entry again by hand, delete its row from `court_judgments`.
+
+When a second read fails or finds no entry, the stored entry stays, and the next run tries again.
+
+A change of the rules needs no request. Raise `JUDGMENT_RULES_VERSION`, and the next run reads every stored entry again, those of earlier terms too. There is one limit: whether the docket calls the parties petitioner or appellant is on the page and not in the entry. It is known only from an earlier `prevailing_party`. If that is null, it stays null and is counted in `partyUnread`, until the row is deleted and read anew.
+
+### What can go wrong with a page
+
+None of these fails the run. Each one is counted, and `judgmentsUnresolved` names the opinion with the reason.
+
+- The page is missing (404).
+- The page arrives, but the day has no entry with an opinion or a judgment, or has more than one.
+- The page cannot be used: another error status, a page over 1 MB, a title of another case, a page that was cut off, an entry of a form that we do not know, or a docket number that gives no address.
+
+Five temporary failures with no success between them stop the docket pages for this run. The rules for the four lists are unchanged.
+
+If the Court changes the layout of its docket pages, runs go on succeeding. Only `judgmentsFailed` and `judgmentsUnresolved` say so, and nothing alerts on them.
+
+### The result
+
+The whole judgment has to be in wording that the rules know, from the start of the entry to the sentence on the opinion, and no word about a result may come after it. Anything else gives null.
+
+| Column | Value |
+| --- | --- |
+| `result` | `affirmed`, `reversed`, or `vacated` if that holds for the whole case; `dismissed` for a writ "DISMISSED as improvidently granted"; `mixed` if the entry says "in part", or gives judgments in more than one case |
+| `is_remanded` | Whether the entry says "case REMANDED". With a `mixed` result it can hold for only one of the cases |
+| `prevailing_party` | `petitioner` for reversed and vacated, `respondent` for affirmed. In an appeal, such as *Louisiana v. Callais* (24-109), `appellant` and `appellee`, as the docket calls them |
+
+`prevailing_party` is null for a mixed result, a dismissal, an application, and a case in which the docket calls the first side something else, as in original cases. It is also null if the case goes back "with instructions to dismiss for lack of jurisdiction", because the side that asked for the review can then lose its case. In *Learning Resources v. Trump* (24-1287) the petitioners had brought the suit that was to be dismissed.
+
+"Vacated" for the petitioner means that the judgment against them is gone. It does not mean that they won the dispute, which the court below decides again.
+
+An application, whose docket number has an `A`, asks for an order such as a stay. There is no judgment, so it never has a result, and the site must not say that anyone won.
+
+### Where the justices stood
+
+`court_justice_positions` has rows for an opinion only if the entry places every justice who was on the Court that day. `justices.ts` has the day on which each one took the oath.
+
+| `position` | In the entry |
+| --- | --- |
+| `majority` | Wrote the opinion of the Court or joined it in full, or the opinion is "for a unanimous Court" |
+| `concurred-in-judgment` | Wrote or joined an opinion "concurring in the judgment" |
+| `in-part` | Joined the opinion of the Court only in part, or wrote or joined an opinion that concurs only in part: "concurring in part and dissenting in part", "concurring in part and concurring in the judgment", "concurring in the judgment in part and dissenting in part", or "concurring in the judgment and dissenting in part" |
+| `dissented` | Wrote a dissenting opinion or joined one in full |
+| `did-not-take-part` | "took no part in the decision of the case" |
+
+`majority_count` is the number of `majority` and `concurred-in-judgment` together, so it counts votes for the judgment and not for the opinion. `dissent_count` is the number of `dissented`. Both are null if nobody was placed, and also if any justice is `in-part`, because the split is then not a simple one. Justices who took no part are in neither count, so the two can add up to eight.
+
+There are no rows when:
+
+- the opinion is unsigned. Its entry names only those who wrote or disagreed, and silence is not a vote
+- the case is an application. *Trump v. Cook* (25A312) is the only signed one so far. Its entry names all nine justices, but an earlier, looser parser put five of them on the wrong side
+- the judgment was not recognised
+- a name is not that of a justice, or the author is not the one in the list of opinions
+- a justice is not placed. This includes one who only joined part of a dissent, as in *Watson v. Republican National Committee* (24-1260): the entry does not say what they thought of the rest
+- a justice is placed twice, such as one who joined the opinion of the Court in full and also part of an opinion that concurs only in part
+- the opinion of the Court is given "with respect to" or "except as to" some parts
+- any other sentence or clause is not one that the rules know. "In which all other Members joined" is one, because no entry of these two terms has it
+
+**When a justice leaves the Court**, add their last day to `justices.ts` and use it in `sittingOn`. Until then a unanimous opinion would count them too. If a new justice is added and the one before is not ended, there are ten, and every opinion is refused.
+
+### Counts
+
+| Field of the summary | What it counts |
+| --- | --- |
+| `docketRequests` | Requests for docket pages |
+| `judgmentsListed` | Stored opinions of the two terms. Each should have an entry |
+| `judgmentsStored` | Entries written in this run, those read a second time included |
+| `judgmentsReadAgain` | Stored entries that newer rules read again |
+| `judgmentsRemoved` | Entries deleted because the opinion's day or docket number changed |
+| `judgmentsMissing`, `judgmentsNotFound`, `judgmentsFailed` | Pages without an entry, pages that do not exist, and pages that could not be used, in this run |
+| `judgmentsPending` | Opinions whose page is due and was not asked for in this run |
+| `judgmentsStoppedBy` | Why it was not: `budget`, `deadline`, or `failures` |
+| `judgmentsUnresolved` | Each opinion that gave no entry when last tried, with the reason |
+| `positionsPlaced`, `positionsRefused` | Opinions with an entry, with and without rows for the justices |
+| `judgmentsOnApplications` | Entries on applications, which have no result |
+| `resultUnread` | Other entries whose result could not be read |
+| `partyUnread` | Entries that are affirmed, reversed, or vacated without a `prevailing_party` |
+
+The last four rows count everything stored for the two terms, not only what this run wrote. So a run that had nothing to do still says what is not known.
+
+The first load on 2026-12-31 took four runs. All 76 opinions got an entry. The 66 that are not on applications all have a result, and 49 of the 57 signed opinions have all nine justices placed, 44 of them with counts. The rules were written with these 76 entries at hand, so this says nothing about how many of the next ones they will read.
+
 ## Not loaded
 
-Opinions relating to orders, in-chambers opinions, orders, and upcoming arguments are not loaded. The first two are lists of their own with numbers of their own, so they must not go into `court_opinions`. How the justices voted is a separate decision.
+Opinions relating to orders, in-chambers opinions, orders, and upcoming arguments are not loaded. The first two are lists of their own with numbers of their own, so they must not go into `court_opinions`.
 
 ## Fixtures
 

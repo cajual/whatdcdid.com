@@ -1,0 +1,344 @@
+import { type Filer, isApplication } from "./docket";
+import { justices, PER_CURIAM, sittingOn } from "./justices";
+
+// What the site reads from the docket's entry on a decision. Every sentence has to be one these
+// rules know, word for word: an entry with any other wording gives null, never a guess. The
+// rules are listed in docs/wiki/integration-supreme-court.md.
+
+/** Raise it when a rule changes, so that the next run reads the stored entries again. */
+export const JUDGMENT_RULES_VERSION = 1;
+
+export type Result =
+  "affirmed" | "reversed" | "vacated" | "dismissed" | "mixed";
+export type Side = "petitioner" | "respondent" | "appellant" | "appellee";
+export type Position =
+  | "majority"
+  | "concurred-in-judgment"
+  | "in-part"
+  | "dissented"
+  | "did-not-take-part";
+
+export interface JusticePosition {
+  justiceCode: string;
+  position: Position;
+  isAuthor: boolean;
+}
+
+export interface Judgment {
+  result: Result | null;
+  isRemanded: boolean | null;
+  prevailingParty: Side | null;
+  /** Every justice on the Court that day, or null if one of them could not be placed. */
+  positions: JusticePosition[] | null;
+  /** Why `positions` is null. */
+  refusal: string | null;
+  majorityCount: number | null;
+  dissentCount: number | null;
+}
+
+export interface JudgedCase {
+  docketNumber: string;
+  decidedOn: string;
+  authorCode: string;
+  filer: Filer | null;
+}
+
+/** An entry, or a part of one, that the rules do not know. */
+class Refusal extends Error {}
+
+// What can follow "REMANDED". The opinion can be written with a capital.
+const further =
+  " for further proceedings (?:not inconsistent|consistent) with the opinion of the Court";
+const orders = " with instructions to dismiss for lack of jurisdiction";
+const verb = "(?:affirmed|reversed|vacated)";
+// "Judgment REVERSED", "Adjudged to be AFFIRMED", "Judgment in No. 25-250 is AFFIRMED", or
+// "No. 25-567, adjudged to be affirmed", and what was done to it, whole or in parts.
+const clause = new RegExp(
+  `(?:(?:the )?judgment(?: in No\\. \\d\\d-\\d+)?(?: is)?|(?:No\\. \\d\\d-\\d+, )?adjudged to be) (${verb}(?: in part(?:(?:, and|,| and) ${verb} in part)*)?)(,? and case remanded(?:${further}|(${orders}))?)?(?:\\. |; |\\.$)`,
+  "iy",
+);
+const dismissal = /^Writ of certiorari DISMISSED as improvidently granted\. /;
+/** What has to follow the judgment, so that no part of it is left out. */
+const opinionStart =
+  /^(?:[A-Z][a-z]+, (?:C\. )?J\., (?:delivered|announced) the |Opinion per curiam\.|Justice [A-Z][a-z]+ )/;
+/** A word about a judgment after the last one that was read, which could change what it means. */
+const moreResults = /\b(?:affirm|revers|vacat|dismiss|remand)/i;
+
+interface Disposition {
+  result: Result;
+  isRemanded: boolean;
+  /** Whether one result holds for the whole case and nothing else was ordered. */
+  isPlain: boolean;
+  /** The entry from the opinion on. */
+  rest: string;
+}
+
+function readDisposition(entry: string): Disposition | null {
+  const dismissed = dismissal.exec(entry)?.[0];
+  let at = dismissed?.length ?? 0;
+  const clauses: RegExpExecArray[] = [];
+  if (!dismissed) {
+    const granted = "Petition GRANTED. ";
+    if (entry.startsWith(granted)) at = granted.length;
+    while (true) {
+      clause.lastIndex = at;
+      const found = clause.exec(entry);
+      if (!found) break;
+      clauses.push(found);
+      at = clause.lastIndex;
+    }
+  }
+  const rest = entry.slice(at);
+  if (!opinionStart.test(rest) || moreResults.test(rest)) return null;
+  if (dismissed) {
+    return { result: "dismissed", isRemanded: false, isPlain: false, rest };
+  }
+  const [first, ...others] = clauses;
+  if (!first) return null;
+  const done = (first[1] ?? "").toLowerCase();
+  // Two cases with the same result are also "mixed" here, because none has been seen.
+  const isWhole = others.length === 0 && !done.includes("in part");
+  return {
+    result: isWhole ? (done as Result) : "mixed",
+    isRemanded: clauses.some((found) => found[2] !== undefined),
+    isPlain: isWhole && first[3] === undefined,
+    rest,
+  };
+}
+
+const opponents = { petitioner: "respondent", appellant: "appellee" } as const;
+
+function findPrevailing(
+  { result, isPlain }: Disposition,
+  filer: Filer | null,
+): Side | null {
+  if (!isPlain || !filer) return null;
+  return result === "affirmed" ? opponents[filer] : filer;
+}
+
+const codes = new Map([...justices].map(([code, { name }]) => [name, code]));
+
+/** The codes of justices written as "Roberts, CJ, and Thomas, Alito, and Barrett, JJ". */
+function readNames(text: string): string[] {
+  const found: string[] = [];
+  // Those whose title comes after them.
+  let untitled: string[] = [];
+  for (const word of text.split(/,? /)) {
+    const code = codes.get(word);
+    if (code) untitled.push(code);
+    else if (word === "J" || word === "JJ" || word === "CJ") {
+      const isChief = word === "CJ";
+      if (
+        (word === "JJ" ? untitled.length < 2 : untitled.length !== 1) ||
+        untitled.some(
+          (code) => (justices.get(code)?.title === "Chief Justice") !== isChief,
+        )
+      ) {
+        throw new Refusal(`names "${text}"`);
+      }
+      found.push(...untitled);
+      untitled = [];
+    } else if (word !== "and") throw new Refusal(`names "${text}"`);
+  }
+  if (
+    found.length === 0 ||
+    untitled.length > 0 ||
+    new Set(found).size !== found.length
+  ) {
+    throw new Refusal(`names "${text}"`);
+  }
+  return found;
+}
+
+const partWord =
+  /^(?:the|introduction|and|Parts?|n|nn|\d+|[IVX]+(?:[–-][A-Z\d]+)*)$/;
+
+/** Who joined an opinion, from "Kagan and Jackson, JJ, joined as to Part I". */
+function readJoined(text: string): { codes: string[]; isWhole: boolean } {
+  const [names = "", extent, ...more] = text.split(", joined");
+  if (extent === undefined || more.length > 0) {
+    throw new Refusal(`clause "${text}"`);
+  }
+  if (extent !== "") {
+    const [lead = ""] =
+      /^ (?:as to all but|except as to|except for|as to) /.exec(extent) ?? [];
+    const parts = extent.slice(lead.length).split(/,? /);
+    if (!lead || !parts.every((word) => partWord.test(word))) {
+      throw new Refusal(`clause "${text}"`);
+    }
+  }
+  return { codes: readNames(names), isWhole: extent === "" };
+}
+
+/** Where a separate opinion puts its author and who joined it. */
+const separate = new Map<string, Position>([
+  ["concurring opinion", "majority"],
+  ["opinion concurring in the judgment", "concurred-in-judgment"],
+  ["opinion concurring in part and concurring in the judgment", "in-part"],
+  ["opinion concurring in part and dissenting in part", "in-part"],
+  [
+    "opinion concurring in the judgment in part and dissenting in part",
+    "in-part",
+  ],
+  ["opinion concurring in the judgment and dissenting in part", "in-part"],
+  ["dissenting opinion", "dissented"],
+]);
+
+/** The sentences, with the full stops of titles and numbers left out. */
+function splitSentences(text: string): string[] {
+  if (!text.endsWith(".")) throw new Refusal("the entry does not end");
+  return text
+    .slice(0, -1)
+    .replace(/\bC\. J\./g, "CJ")
+    .replace(/\b(JJ?|Nos?|nn?)\./g, "$1")
+    .split(". ");
+}
+
+function readPositions(
+  text: string,
+  { decidedOn, authorCode }: JudgedCase,
+): JusticePosition[] {
+  // Its entry names only justices who wrote or disagreed, and silence is not a vote.
+  if (authorCode === PER_CURIAM) throw new Refusal("unsigned");
+  const sitting = sittingOn(decidedOn);
+  if (sitting.length > 9) throw new Refusal("more than nine justices");
+  const placed = new Map<string, Position>();
+  const place = (codes: string[], position: Position) => {
+    for (const code of codes) {
+      if ((placed.get(code) ?? position) !== position) {
+        throw new Refusal(`${justices.get(code)?.name} placed twice`);
+      }
+      placed.set(code, position);
+    }
+  };
+  // What says nothing new about a justice, but has to fit where the rest of the entry puts them.
+  const fitting: { codes: string[]; position: Position }[] = [];
+  let author: string | undefined;
+  let isUnanimous = false;
+
+  for (const sentence of splitSentences(text)) {
+    if (
+      sentence === "VIDED" ||
+      /^\(Opinion also for No \d\d-\d+\)$/.test(sentence)
+    ) {
+      continue;
+    }
+    const [head = "", ...clauses] = sentence.split(/,? (?:and )?in which /);
+    const joined = clauses.map(readJoined);
+    const [, names = "", what = ""] =
+      /^([^()]{1,200}?),? ((?:delivered|filed|took) .*)$/.exec(head) ?? [];
+    if (!what) throw new Refusal(`sentence "${sentence}"`);
+    const subjects = readNames(names);
+
+    if (what.startsWith("delivered ")) {
+      const [by, ...others] = subjects;
+      if (author || !by || others.length > 0) {
+        throw new Refusal("more than one author");
+      }
+      author = by;
+      place([by], "majority");
+      if (
+        what === "delivered the opinion for a unanimous Court" &&
+        !joined[0]
+      ) {
+        isUnanimous = true;
+      } else if (what !== "delivered the opinion of the Court") {
+        throw new Refusal(`sentence "${sentence}"`);
+      }
+      for (const { codes, isWhole } of joined) {
+        place(codes, isWhole ? "majority" : "in-part");
+      }
+    } else if (
+      /^took no part in the (?:consideration or )?decision of (?:the|this|these) cases?$/.test(
+        what,
+      ) &&
+      joined.length === 0
+    ) {
+      place(subjects, "did-not-take-part");
+    } else {
+      const kind = what
+        .replace(/^filed (?:an? )?/, "")
+        .replace(/\bopinions\b/, "opinion");
+      const position = separate.get(kind);
+      // Of two opinions in one sentence it is not certain which one was joined.
+      if (!position || (joined.length > 0 && subjects.length > 1)) {
+        throw new Refusal(`sentence "${sentence}"`);
+      }
+      const isConcurrence = position === "majority";
+      const claims = [{ codes: subjects, isWhole: true }, ...joined];
+      for (const { codes, isWhole } of claims) {
+        if (isWhole && !isConcurrence) place(codes, position);
+        else fitting.push({ codes, position });
+      }
+    }
+  }
+
+  if (!author) throw new Refusal("no author");
+  if (author !== authorCode) throw new Refusal("another author than the list");
+  if (isUnanimous) {
+    place(
+      sitting.filter((code) => placed.get(code) !== "did-not-take-part"),
+      "majority",
+    );
+  }
+  const names = (codes: string[]) =>
+    codes.map((code) => justices.get(code)?.name).join(", ");
+  const unplaced = sitting.filter((code) => !placed.has(code));
+  if (unplaced.length > 0) throw new Refusal(`no place for ${names(unplaced)}`);
+  if (placed.size > sitting.length) throw new Refusal("a justice not sitting");
+  for (const { codes, position } of fitting) {
+    const others = codes.filter((code) => {
+      const own = placed.get(code);
+      return own !== position && own !== "in-part";
+    });
+    if (others.length > 0) throw new Refusal(`${names(others)} placed twice`);
+  }
+  return [...placed].map(([justiceCode, position]) => ({
+    justiceCode,
+    position,
+    isAuthor: justiceCode === author,
+  }));
+}
+
+/** The number of justices on each side, or null if one agreed only in part. */
+function countSides(positions: JusticePosition[] | null) {
+  const count = (...of: Position[]) =>
+    positions?.filter(({ position }) => of.includes(position)).length ?? 0;
+  return positions && count("in-part") === 0
+    ? {
+        majorityCount: count("majority", "concurred-in-judgment"),
+        dissentCount: count("dissented"),
+      }
+    : { majorityCount: null, dissentCount: null };
+}
+
+/** What the entry says about the judgment and about where each justice stood. */
+export function readJudgment(entry: string, judged: JudgedCase): Judgment {
+  // An application asks for an order and not for a judgment, so no result fits one.
+  const disposition = isApplication(judged.docketNumber)
+    ? null
+    : readDisposition(entry);
+  let positions: JusticePosition[] | null = null;
+  let refusal: string | null = null;
+  try {
+    if (!disposition) {
+      throw new Refusal(
+        isApplication(judged.docketNumber)
+          ? "an application"
+          : "the judgment cannot be read",
+      );
+    }
+    positions = readPositions(disposition.rest, judged);
+  } catch (error) {
+    if (!(error instanceof Refusal)) throw error;
+    refusal = error.message;
+  }
+  return {
+    result: disposition?.result ?? null,
+    isRemanded: disposition?.isRemanded ?? null,
+    prevailingParty: disposition && findPrevailing(disposition, judged.filer),
+    positions,
+    refusal,
+    ...countSides(positions),
+  };
+}
