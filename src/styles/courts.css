@@ -12,19 +12,20 @@
   display: none;
 }
 
-@container (max-width: 699px) {
+/* Ranges that leave no width out: a window can be 699.33 pixels wide when the page is zoomed. */
+@container (width < 700px) {
   .courts-page .splits svg.phone {
     display: block;
   }
 }
 
-@container (min-width: 700px) and (max-width: 1099px) {
+@container (700px <= width < 1100px) {
   .courts-page .splits svg.tablet {
     display: block;
   }
 }
 
-@container (min-width: 1100px) {
+@container (width >= 1100px) {
   .courts-page .splits svg.desktop {
     display: block;
   }

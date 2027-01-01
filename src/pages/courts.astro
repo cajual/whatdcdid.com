@@ -72,7 +72,7 @@ const shown = await shownCongresses(db, null, time);
   }
 
   /* A target for a finger. */
-  @media (pointer: coarse), (max-width: 47.99rem) {
+  @media (pointer: coarse), (width < 48rem) {
     .sources :global(a) {
       display: inline-block;
       padding-block: 0.75rem;

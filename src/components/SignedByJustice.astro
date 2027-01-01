@@ -76,7 +76,7 @@ const most = Math.max(1, ...justices.map(({ count }) => count));
     color: var(--muted);
   }
 
-  @media (min-width: 48rem) {
+  @media (width >= 48rem) {
     ol {
       grid-template-columns: none;
       grid-auto-columns: minmax(0, 1fr);

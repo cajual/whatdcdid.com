@@ -113,7 +113,7 @@ const lengthOf = (count: number) => Math.round((40_000 * count) / results.read);
     display: block;
   }
 
-  @media (max-width: 43.74rem) {
+  @media (width < 43.75rem) {
     .size {
       width: 1px;
     }
@@ -229,13 +229,13 @@ const lengthOf = (count: number) => Math.round((40_000 * count) / results.read);
     margin: 1.2rem 0 0;
   }
 
-  @media (min-width: 75rem) {
+  @media (width >= 75rem) {
     dl {
       grid-template-columns: repeat(5, minmax(0, 1fr));
     }
   }
 
-  @media (min-width: 43.75rem) {
+  @media (width >= 43.75rem) {
     .band {
       flex-direction: row;
       height: clamp(9rem, 15vw, 24rem);

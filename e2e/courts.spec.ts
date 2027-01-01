@@ -672,3 +672,25 @@ test("the longest explainer that can be stored stays inside its card", async ({
     expect(outside, String(width)).toBe(0);
   }
 });
+
+test("at a width between two whole pixels one drawing of the splits is shown", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.goto("/courts?term=2025");
+  const drawings = page.locator(".courts-page .splits svg");
+  for (const [width, name] of [
+    [699.33, "phone"],
+    [700, "tablet"],
+    [1099.33, "tablet"],
+    [1100, "desktop"],
+  ] as const) {
+    await page.locator(".courts-page").evaluate((element, width) => {
+      (element as HTMLElement).style.width = `${width}px`;
+    }, width);
+    await expect(
+      drawings.and(page.locator(":visible")),
+      String(width),
+    ).toHaveClass([new RegExp(name)]);
+  }
+});

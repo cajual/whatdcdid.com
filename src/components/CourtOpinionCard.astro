@@ -244,14 +244,14 @@ const gap = lineupGap(opinion);
   }
 
   /* A target for a finger. */
-  @media (pointer: coarse), (max-width: 47.99rem) {
+  @media (pointer: coarse), (width < 48rem) {
     .links > :global(a) {
       display: inline-block;
       padding-block: 0.65rem;
     }
   }
 
-  @media (min-width: 62rem) {
+  @media (width >= 62rem) {
     .opinion {
       grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
       grid-template-rows: auto 1fr;

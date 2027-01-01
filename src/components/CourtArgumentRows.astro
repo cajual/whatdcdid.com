@@ -106,7 +106,7 @@ const { arguments: argued, label, stops = false } = Astro.props;
   }
 
   /* A target for a finger. */
-  @media (pointer: coarse), (max-width: 47.99rem) {
+  @media (pointer: coarse), (width < 48rem) {
     .links > :global(a) {
       display: inline-block;
       padding-block: 0.7rem;
@@ -114,7 +114,7 @@ const { arguments: argued, label, stops = false } = Astro.props;
   }
 
   /* One line for each stop. */
-  @media (min-width: 62rem) {
+  @media (width >= 62rem) {
     .stops li {
       display: grid;
       grid-template-columns: 16rem minmax(0, 1fr) auto;

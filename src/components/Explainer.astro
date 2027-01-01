@@ -124,7 +124,7 @@ const { body, model, generatedAt } = explainer;
     margin-top: var(--space-2);
   }
 
-  @media (pointer: coarse), (max-width: 47.99rem) {
+  @media (pointer: coarse), (width < 48rem) {
     /* So that it can be chosen with a finger. */
     .label :global(a) {
       display: inline-block;
