@@ -87,7 +87,7 @@ Each takes its words and numbers as properties and reads no data. The home page 
 
 ## Diagrams
 
-A diagram may show only numbers and steps that the page has as text, and adds no explanation. The stage tracker, [the stage chart](bills-list.md#the-stage-chart), [the result bar](votes-pages.md), and the branches from the president to "Became law" and "Vetoed" are the ones so far. Arrows between parts of a list are drawn in CSS, so the list stays a plain list for a screen reader. Give every step of a path an arrow only if the step really follows from the one before. Draw a step without bills too, because an arrow over a missing step says that one led straight to the next. Nothing leads on from a step where a bill was stopped, and a line is dotted unless the bill reached the steps at both its ends.
+A diagram may show only numbers and steps that the page has as text, and adds no explanation. The steps on [a bill's page](bill-page.md), [the stage chart](bills-list.md#the-stage-chart), [the result bar](votes-pages.md), and the branches from the president to "Became law" and "Vetoed" are the ones so far. Arrows between parts of a list are drawn in CSS, so the list stays a plain list for a screen reader. Give every step of a path an arrow only if the step really follows from the one before. Draw a step without bills too, because an arrow over a missing step says that one led straight to the next. Nothing leads on from a step where a bill was stopped, and a line is dotted unless the bill reached the steps at both its ends.
 
 ## What answers the pointer and the keys
 

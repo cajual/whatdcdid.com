@@ -1,0 +1,59 @@
+---
+import {
+  amountSentence,
+  estimateDay,
+  noEstimateSentence,
+} from "../../lib/bill-page";
+import { plainText } from "../../lib/plain-text";
+import type { BillPage } from "../../queries/bills";
+import ExternalLink from "../ExternalLink.astro";
+
+// The Congressional Budget Office's estimates for a bill, without their amounts, which are not in
+// the record of Congress.gov.
+
+type Props = {
+  bill: string;
+  estimates: BillPage["costEstimates"];
+  asOf?: string | undefined;
+};
+
+const { bill, estimates, asOf } = Astro.props;
+const [newest, ...others] = (estimates ?? []).map((estimate) => ({
+  title: plainText(estimate.title),
+  description: estimate.description && plainText(estimate.description),
+  day: estimateDay(estimate.publishedAt),
+  time: estimate.publishedAt.toISOString(),
+  url: estimate.url,
+}));
+---
+
+{
+  newest ? (
+    <>
+      <p class="say">
+        Estimates by the Congressional Budget Office, as Congress.gov lists them{asOf && ` ${asOf}`}. {amountSentence}
+      </p>
+      <div class="estimate newest">
+        <p class="when">Newest estimate, <time datetime={newest.time}>{newest.day}</time></p>
+        <h3><ExternalLink href={newest.url} showSite>{newest.title}</ExternalLink></h3>
+        {newest.description && <p>{newest.description}</p>}
+      </div>
+      {others.length > 0 && (
+        <details open={others.length <= 3}>
+          <summary>Other estimates: {others.length}</summary>
+          <ul class="estimates" role="list">
+            {others.map(({ title, description, day, time, url }) => (
+              <li class="estimate">
+                <p class="when"><time datetime={time}>{day}</time></p>
+                <p><ExternalLink href={url} showSite>{title}</ExternalLink></p>
+                {description && <p>{description}</p>}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </>
+  ) : (
+    <p class="say">{noEstimateSentence(bill, { isRead: estimates !== null, asOf })}</p>
+  )
+}

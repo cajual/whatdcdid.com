@@ -1,0 +1,24 @@
+---
+import type { dotField } from "../../lib/bill-page";
+
+// The bills of one topic as dots, in the groups that the key beside it names and counts. It is
+// drawn with plain boxes, so that it wraps to the width it gets.
+
+type Props = {
+  field: ReturnType<typeof dotField>;
+  /** As wide as the page, where the line goes through a tunnel. */
+  wide?: boolean;
+};
+
+const { field, wide = false } = Astro.props;
+---
+
+<div class:list={["dots", { tunnel: wide }]} aria-hidden="true">
+  {
+    field.groups.flatMap(({ kind, dots }) =>
+      Array.from({ length: dots }, (_, index) => (
+        <i class:list={[kind, { ring: kind === "here" && index === 0 }]} />
+      )),
+    )
+  }
+</div>

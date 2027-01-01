@@ -93,7 +93,7 @@ test("a bill's page links to its topic, and says nothing without one", async ({
   );
   await page
     .getByRole("main")
-    .getByRole("link", { name: "Budget and the economy" })
+    .getByRole("link", { name: "Topic: Budget and the economy" })
     .click();
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page)).toContainText("H.R. 1");

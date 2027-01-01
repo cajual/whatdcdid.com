@@ -440,10 +440,10 @@ test("a week into a new Congress the chart counts both, with a list for each, th
     await page.goto(`${address}/bills/120/hr/90108`);
     await expect(
       page.locator("section", {
-        has: page.getByRole("heading", { name: "Roll-call votes" }),
+        has: page.getByRole("heading", { name: "How they voted" }),
       }),
     ).toHaveText(
-      /^\s*Roll-call votes\s*This site has no roll-call votes on H\.R\. 90108\.\s*House votes may be behind\.\s*$/,
+      /^\s*How they voted\s*This site has no roll-call votes on H\.R\. 90108\.\s*House votes may be behind\.\s*$/,
     );
     await expect(page.getByRole("contentinfo")).toContainText(
       "House votes may be behind.",

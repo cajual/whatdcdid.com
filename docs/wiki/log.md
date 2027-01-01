@@ -617,3 +617,7 @@ The home page explains a few words and votes in fixed sentences that Ryan approv
 ## [2027-01-01] update | Cost estimates of bills
 
 The `bills` source stores the Congressional Budget Office's estimates that Congress.gov lists on a bill, in the new table `bill_cost_estimates`. [Data model](data-model.md#bill_cost_estimates) says why a bill also records whether the list was read.
+
+## [2027-01-01] update | The bill page in the poster design
+
+The page of one bill is rebuilt as chapters along one metro line, with the bill's steps as stations. The bill page is rewritten for the new chapters, how the line is drawn, the cost estimates, and the counts under "For scale". Queries has the new number of reads, and Words and figures on pages says how the steps are drawn now. The methodology page has an entry on cost estimates.

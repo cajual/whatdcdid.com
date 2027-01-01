@@ -6,26 +6,40 @@
 
 `parseBillParams` in `src/lib/bill-params.ts` accepts one spelling of each address: a covered Congress, a type in lower case, and a number from 1 to 99,999 without leading zeros. Anything else gets a 404 before the database is read. A well-formed address of a bill we do not have gets a 404 too.
 
-## Sections
+## Chapters
 
-| Section | What it shows | Left out when |
+The page is a row of chapters, each a band as wide as the page in its own colour. `src/styles/bill.css` has their look, and `src/components/bill/` their parts.
+
+| Chapter | What it shows | Left out when |
 | --- | --- | --- |
-| Heading | The label, the Congress, the stage's label, a link to the bill's [topic](topics.md), and the title | Never; the topic, when the bill has no policy area |
-| Pending note | That an update is waiting, and what on the page may be behind it | `needsDetail` is false |
-| Stage tracker | The steps from `stageSteps` | The stage gives no steps |
-| What happened | The sentence from `whatHappened`, then the latest action as recorded | There is neither, as for a reserved number |
+| Head | The label, a link to the bill's [topic](topics.md), the Congress, the stage's label, the title, and the sentence from `whatHappened` | Never; the topic, when the bill has no policy area; the sentence, when the stage has none |
+| Pending note, in the head | That an update is waiting, and what on the page may be behind it | `needsDetail` is false |
+| Where this bill is | The steps from `stageSteps` as a metro line, then the latest action as recorded. Without steps the heading is "What happened". | There is neither, as for a reserved number |
 | What it does | The newest summary by the Congressional Research Service (CRS) | There is no summary, or it has no text once it is sanitized. If the page cannot show it faithfully, the section says so. |
-| Sponsor | The name, title, party, and seat that are known | Congress.gov gives no sponsor, or the detail is not loaded |
-| Cosponsors | The count, the party split, and the names | The detail is not loaded, because we then do not know whether there are any |
-| Roll-call votes | The stored votes that name the bill, oldest first and at most ten, whatever their kind | No stored vote names it, and the last run stopped for neither chamber |
+| How they voted | The stored votes that name the bill, at most ten, whatever their kind | No stored vote names it, and the last run stopped for neither chamber |
+| What it would cost | The cost estimates that Congress.gov lists, newest first | The detail is not loaded |
+| Who is behind it | The sponsor, then the count, the party split, and the names of the cosponsors | The detail is not loaded, because we then do not know whether there are any |
+| For scale | How many bills are at this stage, became law, and have the same topic | The bill has no stage, or its stage is `died` or not loaded; each fact, when the counts do not support it |
 | History | Every stored action, newest first | There are no actions |
-| Sources | The bill on Congress.gov | Never |
+| Keep exploring | The links from `afterBill`, and the bill on Congress.gov | Never |
+
+**The steps** are the ones of [the stage tracker](page-words.md#the-stage-tracker), from the same function. `journeySteps` in `src/lib/bill-page.ts` adds the day and the words to a step the stage shows as reached, and only if the day is stored. The day a bill went to the president and the day of a veto have no column, so `presidentDates` reads them from the stored actions with the rules of `deriveStage`. "Committee" has no day, because a bill can be referred to several committees on several days.
+
+The mockup draws a dashed "Committee" on a bill that passed without one. The page has no such station: a later stage does not say whether the bill went to a committee, so the step is left out, as it always was.
+
+**The line** runs down one side of each chapter and crosses to the other side in an empty band at the start of the next. It is drawn with CSS boxes for the straight parts and SVG for the bends, so it needs no script and no anchor positioning. Where a chart is as wide as the page, the line enters a tunnel before it and leaves it after. Below 1,100 pixels the steps stand on the page's own line. The line then goes on below the last step, empty after a step that was not reached. Browser tests check at six widths that it touches no text or chart, and that it has no gap between chapters.
+
+**The large title.** `titleWidths` estimates how wide a label is in parts of its type size, and the stylesheet has a rule for each half step. A `style` attribute would be simpler, but [the Content-Security-Policy](security-headers.md) forbids it. The letters are taller than their line, so what stands above the title needs a `z-index`. Without it, the title took the clicks of the topic link.
+
+**Cost estimates** come from [Congress.gov](integration-congress-api.md), which gives a title, a description, a date, and an address, and no amount. The office's own pages refuse automated readers, so the page says that the amount is in the estimate itself. The description says which version of the bill the estimate is for. The page says "lists no cost estimate" only if `cost_estimates_loaded` is true. Otherwise it says that it has not yet loaded the list.
+
+**For scale** uses one read that counts the bills of the Congress by stage. "Most" is said only of more than half of all bills, those that wait to be loaded included. The dots stand for the bills with the same topic: one for each up to 400, and above that one for each ten, with a part of ten rounded up so that no group disappears. Fewer than 40 dots do not fill a row, so they stand beside the line and need no tunnel.
 
 **A bill with an update waiting.** The bill list replaces a bill's title and latest action at once, while the stage, the actions, and everything else wait for the full load. In between, a page could say "H.R. 5 is in committee." above a latest action that records its passage. If the bill was loaded in full before, the page therefore says which parts are from the last full load, and repeats "as of the last full load" with the stage, the tracker, the sentence, the summary, the cosponsors, and the history. We kept the stage instead of leaving it out, because a bill whose stage is undetermined has no sentence, and the page has to say so somewhere. The note says that the latest action "may be newer", not that it is, because Congress.gov also marks bills as updated when nothing in them changed. It gives no date, because no column holds the time of the last full load: `detail_version` starts with Congress.gov's own update time, and `list_update_date` moves with the list.
 
 The votes on the page are not from the last full load, because the `votes` source loads them on its own. The note says so when the page has the section on them.
 
-**Roll-call votes** come before the history because they tell how each member voted, and the history does not. The rows are those of [the list of votes](votes-pages.md#the-list) without the bill's number and title, which every row would repeat. A House vote on an amendment shows the amendment's number instead, since the question is the same for all of them. The sentence about voice votes "in the history below" is left out while the page has no history. A bill with more than ten votes shows ten, because H.R. 1 has 47 and its history would start far down the page. `billVotesShown` takes the votes to pass the bill and to override a veto first, and fills up with the newest others. A line says so, and a link leads to all of them on `/votes`. On 2026-12-31 this applied to 17 bills, and each had a vote to pass it. The foot names Senate.gov if any vote on the bill was in the Senate, also one that is not shown.
+**Roll-call votes** come before the history because they tell how each member voted, and the history does not. The last vote to pass the bill is the large one, and the others follow, oldest first. Each has the same [result bar](votes-pages.md) as its own page, drawn from `resultScale`, with the parties along the bar. The parties are left out when their totals do not add up to the result. A House vote on an amendment shows the amendment's number instead, since the question is the same for all of them. The sentence about voice votes "in the history below" is left out while the page has no history. A bill with more than ten votes shows ten, because H.R. 1 has 47 and its history would start far down the page. `billVotesShown` takes the votes to pass the bill and to override a veto first, and fills up with the newest others. A line says so, and a link leads to all of them on `/votes`. On 2026-12-31 this applied to 17 bills, and each had a vote to pass it. The foot names Senate.gov if any vote on the bill was in the Senate, also one that is not shown.
 
 When the last run stopped before it had all votes of a chamber, the foot says so on every bill's page, whichever votes are stored, because one that is missing could be on this bill. A bill without a stored vote then gets the section too, with a line that the site has none and a sentence for each such chamber. If the run did not stop and only some votes could not be loaded, a bill without votes says nothing, and one with votes of that chamber says how many in the foot. [Architecture](architecture.md#how-last-updated-is-computed) has the rule.
 
@@ -37,9 +51,11 @@ When the last run stopped before it had all votes of a chamber, the foot says so
 
 **A long summary** is folded. The final summary of H.R. 1 is over 170,000 characters of HTML, which would put the sponsor and the history far out of reach. When the text of a summary is longer than 1,500 characters, `splitSummary` leaves the first blocks in view, up to the one that brings the text to 600 characters, and puts the rest in a `details` element. A block is a paragraph or a whole list, and is never cut, so a summary that is one long block is shown in full. The split comes after the sanitizing, which closes every tag, so both parts are complete HTML.
 
+**The names of more than 12 cosponsors, and a history of more than 10 entries,** are in a closed `details` element, which opens without scripts. Shorter ones are open.
+
 **Names of members**, of the sponsor and of every cosponsor, link to [their pages](members-pages.md).
 
-**Members whose details are not current.** A sponsor or cosponsor can have an update waiting, or be known only from the member list. `billPage` gives the state of each, by the rule the [members pages](members-pages.md) use. A sentence under Sponsor or Cosponsors says how many of the members named there this applies to. A member who withdrew is named but not counted, so the party split can have different numbers. Only then does it get a sentence of its own.
+**Members whose details are not current.** A sponsor or cosponsor can have an update waiting, or be known only from the member list. `billPage` gives the state of each, by the rule the [members pages](members-pages.md) use. A sentence under "Sponsor" or "Cosponsors" says how many of the members named there this applies to. A member who withdrew is named but not counted, so the party split can have different numbers. Only then does it get a sentence of its own.
 
 **Links to definitions.** "No stage determined" in the heading and a line under the cosponsors link to the [methodology page](methodology-page.md).
 
