@@ -1,5 +1,11 @@
 import { expect, test } from "vitest";
-import { afterBill, afterMember, afterVote } from "./next-pages";
+import {
+  afterBill,
+  afterMember,
+  afterMoney,
+  afterVote,
+  pageLinks,
+} from "./next-pages";
 import { topics } from "./topics";
 
 const bill = { congress: 119, type: "hr", number: 1 } as const;
@@ -66,5 +72,21 @@ test("a member leads to their votes and to the others from their state", () => {
     "How each member voted",
     "Members of Congress",
     "Roll-call votes",
+  ]);
+});
+
+test("the card of the page on money has its address", () => {
+  expect(pageLinks(119).money).toMatchObject({
+    label: "Money",
+    href: "/money",
+  });
+});
+
+test("the page on money leads to the bills on the budget and to who decides", () => {
+  expect(namesAndAddresses(afterMoney(119))).toEqual([
+    ["Budget and the economy", "/topics/budget-and-the-economy?congress=119"],
+    ["Roll-call votes", "/votes?congress=119"],
+    ["President", "/president"],
+    ["How this works", "/methodology"],
   ]);
 });

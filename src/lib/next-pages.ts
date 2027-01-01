@@ -6,7 +6,7 @@ import { membersPath } from "./members";
 import { partyBillsPath } from "./party-bills";
 import { membersVotesPath, partyVotesPath, votesPath } from "./site";
 import { topicPath, topicsPath } from "./topic-pages";
-import type { Topic } from "./topics";
+import { findTopic, type Topic } from "./topics";
 
 // Where a reader can go from a page. Every page ends with two to four of these, and the home page
 // has its own. The lines say what the page holds and no more, so they need no approval.
@@ -69,6 +69,12 @@ export const pageLinks = (congress: number) =>
       href: "/president",
       icon: "president",
       line: "The documents the president signed in this term, by month and kind.",
+    },
+    money: {
+      label: "Money",
+      href: "/money",
+      icon: "money",
+      line: "The national debt, and what the government took in and paid out.",
     },
     method: {
       label: "How this works",
@@ -192,4 +198,25 @@ export function afterMember({
     });
   }
   return [...links, memberVotes, members, ...(votes > 0 ? [] : [allVotes])];
+}
+
+/** From the page on money: the bills on the budget, and who votes and signs. */
+export function afterMoney(congress: number): PageLink[] {
+  const { votes, president, method } = pageLinks(congress);
+  const budget = findTopic("budget-and-the-economy");
+  return [
+    ...(budget
+      ? [
+          {
+            label: budget.label,
+            href: topicPath(budget, { congress }),
+            icon: "topic" as const,
+            line: "The bills with this topic.",
+          },
+        ]
+      : []),
+    votes,
+    president,
+    method,
+  ];
 }

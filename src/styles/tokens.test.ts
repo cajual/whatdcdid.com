@@ -100,16 +100,19 @@ function distance(first: string, second: string): number {
 test.each([
   ["light", root],
   ["dark", dark],
-])("no section's colour is near a party's in the %s theme", (_, tokens) => {
-  const of = (name: string) => tokens.get(name) ?? "";
-  // A page outside every section has the brand's colour as its accent.
-  const accents = [...Object.keys(sections), "brand"];
-  for (const accent of accents) {
-    for (const party of ["--dem", "--rep"]) {
-      expect(
-        distance(of(`--${accent}`), of(party)),
-        `${accent} and ${party}`,
-      ).toBeGreaterThanOrEqual(40);
+])(
+  "no section's colour, and no second colour of a chart, is near a party's in the %s theme",
+  (_, tokens) => {
+    const of = (name: string) => tokens.get(name) ?? "";
+    // A page outside every section has the brand's colour as its accent.
+    const accents = [...Object.keys(sections), "brand", "line2"];
+    for (const accent of accents) {
+      for (const party of ["--dem", "--rep"]) {
+        expect(
+          distance(of(`--${accent}`), of(party)),
+          `${accent} and ${party}`,
+        ).toBeGreaterThanOrEqual(40);
+      }
     }
-  }
-});
+  },
+);

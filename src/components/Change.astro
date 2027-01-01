@@ -1,0 +1,18 @@
+---
+import { changeWords } from "../lib/money";
+
+// How an amount compares with one before it: an arrow, and the words that say the same.
+
+type Props = { amount: bigint; before: bigint };
+
+const { amount, before } = Astro.props;
+---
+
+{amount !== before && <span aria-hidden="true">{amount > before ? "▲" : "▼"}</span>}{" "}<b>{changeWords(amount, before)}</b>
+
+<style>
+  span {
+    color: var(--muted);
+    font-size: 0.8em;
+  }
+</style>

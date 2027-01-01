@@ -89,6 +89,7 @@ const parts: { id: string; label: string; icon: IconName }[] = [
     icon: "parties",
   },
   { id: "president", label: "The president's documents", icon: "president" },
+  { id: "money", label: "Money", icon: "money" },
   {
     id: "members",
     label: "A member's party, office, and seat",
@@ -113,7 +114,7 @@ const pages = pageLinks(currentCongress(now()));
   trail={{ current: "How this works" }} next={[pages.bills, pages.votes, pages.members, pages.president]}>
   <h1>Methodology</h1>
   <p>
-    {SITE_NAME} copies the public record of bills, members, and votes from Congress.gov and from the Senate, and the president's documents from the Federal Register. From that record it works out a few things of its own, such as the stage a bill has reached and the numbers on each page. This page says where everything comes from and how it is worked out. On this page, “bill” means a bill or a resolution of any type.
+    {SITE_NAME} copies the public record of bills, members, and votes from Congress.gov and from the Senate, the president's documents from the Federal Register, and the figures on the government's money from the US Treasury. From that record it works out a few things of its own, such as the stage a bill has reached and the numbers on each page. This page says where everything comes from and how it is worked out. On this page, “bill” means a bill or a resolution of any type.
   </p>
 
   <nav class="card" aria-label="On this page">
@@ -137,6 +138,9 @@ const pages = pageLinks(currentCongress(now()));
         The president's documents come from the Federal Register, the daily journal in which the government publishes official documents. Its site offers its data to other sites.
       </p>
       <p>
+        The figures on the government's money come from Fiscal Data, the site on which the US Treasury publishes its records.
+      </p>
+      <p>
         Each bill's page links to the bill on Congress.gov. Each member's page links to the member's entry in the Biographical Directory of the United States Congress. The site only links to the directory and takes no data from it.
       </p>
     </div>
@@ -146,10 +150,10 @@ const pages = pageLinks(currentCongress(now()));
     <h2>How often it is updated</h2>
     <div>
       <p>
-        The site is set to ask Congress.gov, the Senate, and the Federal Register for changes every 30 minutes. A check can fail, for example because Congress.gov does not answer, and one is skipped if the check before it is still running. The pages then keep showing what was loaded before.
+        The site is set to ask Congress.gov, the Senate, the Federal Register, and the US Treasury for changes every 30 minutes. A check can fail, for example because Congress.gov does not answer, and one is skipped if the check before it is still running. The pages then keep showing what was loaded before.
       </p>
       <p>
-        The foot of a page that shows bills, members, votes, or the president's documents says when that data was last updated, which is when the last successful check finished. A check also counts as successful if it stopped before it had loaded every detail, so some bills can still be waiting after it. The check of the president's documents is different: one that stops early counts as failed, and nothing from it is stored. Bills, members, votes, and the president's documents are checked separately, so a page that uses more than one shows the oldest of the times.
+        The foot of a page that shows bills, members, votes, the president's documents, or the figures on money says when that data was last updated, which is when the last successful check finished. A check also counts as successful if it stopped before it had loaded every detail, so some bills can still be waiting after it. The checks of the president's documents and of the figures on money are different: one that stops early counts as failed, and nothing from it is stored. All of these are checked separately, so a page that uses more than one shows the oldest of the times.
       </p>
       <p>
         A check loads the House's votes and the Senate's votes separately, and either part can end without every vote. There are two cases. If the last successful check stopped early for a chamber, because of a fault or a limit on how long a check runs or how much it loads, many of its votes may be missing. Every page that shows that chamber's votes, or would show them if there were any, then says when they were last loaded without a stop, or that they may be behind. That earlier check may have left a few votes out too. If the check did not stop, but could not load a few of the chamber's votes or read a few entries in its list of votes, only pages that show votes of that chamber say so, with the number. The time at the foot of a page is moved back only in the first case, and only on pages that show votes of that chamber.
@@ -370,6 +374,27 @@ const pages = pageLinks(currentCongress(now()));
     </div>
   </section>
 
+  <section id="money">
+    <h2>Money</h2>
+    <div>
+      <p>
+        The figures on money come from two records of the US Treasury. The national debt is from Debt to the Penny, which has one record for each business day. It is the figure Treasury calls total public debt outstanding. The money page compares the newest record with the last one on or before the same day a year earlier. Its chart has the last record of each calendar year since 1993, and the newest record. While the newest record is at most 60 days past the last one of the year before, the chart leaves that one out, because the two points would stand on top of each other.
+      </p>
+      <p>
+        Receipts, outlays, and the deficit are from the Monthly Treasury Statement. The site adds up the months of a fiscal year, which runs from October 1 to September 30 and is named after the year it ends in. A year is shown as complete only when all twelve months are loaded. Treasury changes the figures of past months in later statements, and the site uses the newest statement it has loaded that has the month.
+      </p>
+      <p>
+        What the money was paid out for is from the September statement, which closes the fiscal year. The purposes and their names are as that statement lists them, and the site puts them in order of their amounts. Because months can change after that statement, the total of the purposes can differ from the outlays of the same year, and the page says by how much.
+      </p>
+      <p>
+        Each time it loads these records, the site checks that Treasury's months and purposes add up to Treasury's own totals. If a check of the full history fails, the site can still load the newest records, and the time of the last update moves, while corrections to older records wait. If the newest records fail the checks too, the site keeps the figures it had. A change Treasury makes to an older record can therefore take a day or longer to reach the site.
+      </p>
+      <p>
+        Large amounts are rounded to two digits after the point. The money page also has the exact amount of each record and each sum. No amount is adjusted for inflation. The records do not say why an amount changed, so the site does not either.
+      </p>
+    </div>
+  </section>
+
   <section id="members">
     <h2>A member's party, office, and seat</h2>
     <div>
@@ -432,6 +457,10 @@ const pages = pageLinks(currentCongress(now()));
         <div>
           <dt>Unfinished when it ended</dt>{" "}
           <dd>Bills that are at “{stageLabel("died")}”. At the first successful check after a Congress ends, bills at “{stageLabel("passed-house")}” and “{stageLabel("passed-senate")}” move to this stage. From then on, the home page shows this number in place of “Halfway there”. A bill with a change waiting does not move before the change is loaded.</dd>
+        </div>
+        <div>
+          <dt>Money on the home page</dt>{" "}
+          <dd>The national debt on the day of the newest record, and the deficit or the surplus of the newest fiscal year of which all twelve months are loaded. <a href="#money">Money</a> says where they come from.</dd>
         </div>
         <div>
           <dt>Bills at each stage</dt>{" "}
@@ -509,7 +538,7 @@ const pages = pageLinks(currentCongress(now()));
         The site has no names for votes that were not taken by roll call, because the record has none. It has no votes taken in committees. The site also has no pages for committees or amendments, and it does not have the text of bills.
       </p>
       <p>
-        Its bills and resolutions start with the {firstCongress}, and so do the terms on a member's page. A member's party history can start earlier, because it is shown as Congress.gov gives it. The site has two kinds of record of what the president does: the documents that the current president has signed in this term and the Federal Register has published, and the president's actions on bills. It does not include what the courts or federal agencies do.
+        Its bills and resolutions start with the {firstCongress}, and so do the terms on a member's page. A member's party history can start earlier, because it is shown as Congress.gov gives it. The site has two kinds of record of what the president does: the documents that the current president has signed in this term and the Federal Register has published, and the president's actions on bills. It does not include what the courts or federal agencies do. The figures on money are for the whole government, so the site does not have what a single agency spent.
       </p>
     </div>
   </section>
@@ -536,6 +565,7 @@ const pages = pageLinks(currentCongress(now()));
         label: "Federal Register",
         href: "https://www.federalregister.gov/presidential-documents",
       },
+      { label: "Fiscal Data, US Treasury", href: "https://fiscaldata.treasury.gov/" },
     ]}
   />
 </Base>

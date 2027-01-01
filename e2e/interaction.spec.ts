@@ -71,6 +71,7 @@ for (const [path, name] of [
   ["/", "Bills with an action, by day"],
   ["/votes/parties", "Share of party-line votes, by month"],
   ["/president", "Documents signed, by month"],
+  ["/money", "National debt, by date"],
 ] as const) {
   test(`the chart on ${path} shows its numbers to the pointer and the keys`, async ({
     page,

@@ -14,6 +14,7 @@ export const navLinks = [
   { label: "President", href: "/president" },
   { label: "Courts", href: "/courts" },
   { label: "Agencies", href: "/agencies" },
+  { label: "Money", href: "/money" },
   { label: "How this works", href: "/methodology" },
 ];
 

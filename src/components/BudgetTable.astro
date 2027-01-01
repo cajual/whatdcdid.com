@@ -1,0 +1,91 @@
+---
+import { balanceLabel, formatMoney, type Totals } from "../lib/money";
+import ExactAmount from "./ExactAmount.astro";
+
+// Receipts, outlays, and the deficit of one or two periods, each rounded and to the cent.
+
+type Props = { columns: { label: string; totals: Totals }[] };
+
+const { columns } = Astro.props;
+const deficits = columns.map(({ totals }) => totals.deficit);
+const balance = balanceLabel(deficits);
+const isMixed = balance === "Deficit or surplus";
+
+const rows = [
+  { label: "Receipts", amounts: columns.map(({ totals }) => totals.receipts) },
+  { label: "Outlays", amounts: columns.map(({ totals }) => totals.outlays) },
+  {
+    label: balance,
+    // The label says which it is, so a surplus needs no sign.
+    amounts: deficits.map((deficit) => (deficit < 0n ? -deficit : deficit)),
+  },
+];
+---
+
+<table>
+  <thead>
+    <tr>
+      <td></td>
+      {columns.map(({ label }) => <th scope="col">{label}</th>)}
+    </tr>
+  </thead>
+  <tbody>
+    {
+      rows.map(({ label, amounts }) => (
+        <tr>
+          <th scope="row">{label}</th>
+          {amounts.map((amount, index) => (
+            <td>
+              <b>{formatMoney(amount)}</b>{" "}
+              {isMixed && label === balance && <span>{(deficits[index] ?? 0n) < 0n ? "Surplus" : "Deficit"}</span>}{" "}
+              <small><ExactAmount cents={amount} /></small>
+            </td>
+          ))}
+        </tr>
+      ))
+    }
+  </tbody>
+</table>
+
+<style>
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
+  th,
+  td {
+    padding: var(--space-2) 0 var(--space-2) var(--space-2);
+    text-align: right;
+    vertical-align: top;
+  }
+
+  tbody :is(th, td) {
+    border-top: 1px solid var(--rule);
+  }
+
+  th:first-child {
+    padding-left: 0;
+    text-align: left;
+  }
+
+  th {
+    font: 700 0.95rem / 1.4 var(--head);
+  }
+
+  b {
+    display: block;
+    font: 700 1.2rem / 1.2 var(--head);
+  }
+
+  small {
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+
+  span {
+    display: block;
+  }
+</style>

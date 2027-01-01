@@ -76,6 +76,18 @@ test("it has a section for the president's documents, which defines every kind",
   }
 });
 
+test("it has a section for money, which says what a correction does", async ({
+  page,
+}) => {
+  await page.goto("/methodology");
+  const money = page.locator("#money");
+  await expect(money.getByRole("heading")).toHaveText("Money");
+  await expect(money).toContainText("total public debt outstanding");
+  await expect(money).toContainText(
+    "can therefore take a day or longer to reach the site",
+  );
+});
+
 test("it has a section for topics, which says what is labeled so far", async ({
   page,
 }) => {
@@ -99,6 +111,7 @@ test("it links to its sources", async ({ page }) => {
     "https://bioguide.congress.gov/",
     "https://www.senate.gov/",
     "https://www.federalregister.gov/presidential-documents",
+    "https://fiscaldata.treasury.gov/",
   ]);
 });
 
@@ -118,11 +131,17 @@ test("every link to a part of the page leads to a section", async ({
     "/votes/members",
     "/president",
     "/topics",
+    "/money",
   ]) {
     await page.goto(path);
     const hrefs = await page
       .getByRole("main")
-      .locator('a[href^="/methodology#"], a[href^="#"]')
+      .locator(
+        // A "#" alone is a part of the page it is on.
+        path === "/methodology"
+          ? 'a[href^="/methodology#"], a[href^="#"]'
+          : 'a[href^="/methodology#"]',
+      )
       .evaluateAll((all) =>
         all.map((link) => (link as HTMLAnchorElement).hash),
       );
@@ -136,6 +155,7 @@ test("every link to a part of the page leads to a section", async ({
   expect(targets).toContain("#party-votes");
   expect(targets).toContain("#president");
   expect(targets).toContain("#topics");
+  expect(targets).toContain("#money");
   await page.goto("/methodology");
   for (const hash of targets) {
     await expect(page.locator(`section${hash}`), hash).toHaveCount(1);

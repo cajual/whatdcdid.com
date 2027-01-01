@@ -1,0 +1,11 @@
+---
+import { formatExactMoney } from "../lib/money";
+
+// An amount to the cent, which on the narrowest phones may break, but only after a comma.
+
+type Props = { cents: bigint };
+
+const groups = formatExactMoney(Astro.props.cents).split(",");
+---
+
+{groups.map((digits, index) => <>{index > 0 && <>,<wbr /></>}{digits}</>)}

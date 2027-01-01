@@ -13,6 +13,18 @@ test.each([
   expect(axisTicks(largest)).toEqual(ticks);
 });
 
+test.each([
+  [4, [0, 1, 2, 3, 4]],
+  [41, [0, 10, 20, 30, 40, 50]],
+  [50, [0, 10, 20, 30, 40, 50]],
+  [51, [0, 20, 40, 60]],
+])(
+  "with up to five steps an axis up to %i has the values %j",
+  (largest, ticks) => {
+    expect(axisTicks(largest, 5)).toEqual(ticks);
+  },
+);
+
 test("a line has a point for every value, with zero at the bottom", () => {
   expect(linePath([0, 5, 10], 10)).toBe("M0 100L50 50L100 0");
   expect(linePath([0, 0, 0], 1)).toBe("M0 100L50 100L100 100");

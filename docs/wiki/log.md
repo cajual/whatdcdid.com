@@ -569,3 +569,7 @@ Supreme Court says how long an opinion waits after each failed request for its d
 ## [2027-01-01] add | Explainers
 
 Explainers is new: the source that has a model explain each Supreme Court opinion. It needs `EXPLAINERS=on` and a key, stores each paid answer as it arrives, fails the run for a fault of the account instead of marking opinions, and takes nothing for its API client from the environment. Architecture names it as the second source that writes outside the run's transaction, and infrastructure names its two variables.
+
+## [2026-12-31] update | The money page is part of the site
+
+The money page has a link in the navigation, a part of the home page, cards on the president's page and the budget topic, and a section on the methodology page. Its wiki page says where the definitions come from, when the chart leaves a record out, and why no fiscal year is called "so far". Page frame has the new spacing of the links, and design system the new dark value of `--line2`. The index now lists the money page and Treasury.
