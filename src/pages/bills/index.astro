@@ -1,6 +1,7 @@
 ---
 import BillsListing from "../../components/BillsListing.astro";
 import CongressSwitch from "../../components/CongressSwitch.astro";
+import RelatedPages from "../../components/RelatedPages.astro";
 import Sources from "../../components/Sources.astro";
 import { db } from "../../db/instance";
 import Base from "../../layouts/Base.astro";
@@ -8,7 +9,7 @@ import { parseBillsParams } from "../../lib/bills-list";
 import { congressFromParam } from "../../lib/congress-param";
 import { ordinal } from "../../lib/format";
 import { now } from "../../lib/now";
-import { partyBillsPath } from "../../lib/party-bills";
+import { billPages } from "../../lib/related-pages";
 import { SITE_NAME } from "../../lib/site";
 import { billsListPage } from "../../queries/bills";
 
@@ -31,8 +32,7 @@ const congressName = `${ordinal(congress)} Congress`;
   sources={["Congress.gov"]}
 >
   <h1>Bills and resolutions in the {congressName}</h1>
-  <p><a href={`/topics?congress=${congress}`}>Browse bills by topic</a></p>
-  <p><a href={partyBillsPath({ congress, type: filters.type })}>See these by the sponsor's party</a></p>
+  <RelatedPages name="Ways to see the bills" links={billPages(list)} />
   <CongressSwitch current={congress} now={time} />
   <BillsListing list={list} now={time} {...listing} />
   <Sources items={[{ label: "Congress.gov", href: "https://www.congress.gov/" }]} />

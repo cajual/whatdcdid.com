@@ -15,7 +15,7 @@ const congress = coveredCongresses.find((each) => String(each) === chosen);
 
 <form role="search" action="/search" method="get">
   {congress && <input type="hidden" name="congress" value={congress} />}
-  <label for="search-query">Search bills and members</label>
+  <label for="search-query">Search bills, members, and topics</label>
   <input
     id="search-query"
     type="search"
@@ -34,7 +34,7 @@ const congress = coveredCongresses.find((each) => String(each) === chosen);
     min-width: 0;
   }
 
-  /* For a screen reader only. The placeholder says the same to everyone else. */
+  /* For a screen reader only. The placeholder says most of it to everyone else, and has no room for topics. */
   label {
     position: absolute;
     width: 1px;

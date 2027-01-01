@@ -498,6 +498,10 @@ The president's page says what the notes on unreadable and unlisted documents me
 
 The president's page says how the current president is chosen, which doubts about the numbers get a sentence, how the parts of the chart differ, and that the definitions of the kinds wait for Ryan's approval. Federal Register says what happens when the president changes, and corrects the claim that runs fail until the new president's first document. The home page's President column now says what the president's page has. Words and figures and the methodology page name the exception for the definitions.
 
+## [2026-12-31] update | Links to the topic and party pages
+
+"Topics" is in the header, and the home page's Congress column links to the bills by topic and by party and to how the parties and each member voted. Page frame describes the line of links that the pages about bills and the pages about votes now share, and why the gaps in the header are smaller and its lower breakpoint moved from 1120px to 1200px. The wiki pages on the home page, the bills list, topics, and the party votes say where the links are, and the search page's text now names topics. The 404 page marks no navigation link, and the Congress column without a bill says that the site has no bills, not that it has no records.
+
 ## [2026-12-31] add | Tables for money, courts, and nominations
 
 Data model has a section on eight tables that migration 0012 adds before their sources exist, so that three sources can be built side by side: what each holds, and why the courts tables have no votes and there is no table of agencies.

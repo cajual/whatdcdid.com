@@ -2,7 +2,7 @@
 
 `src/pages/bills/index.astro` shows the bills and resolutions of one Congress at `/bills`, 50 to a page. The page makes one call, to `billsListPage`, and `BillsListing` draws everything under the heading. They are apart so that a test can show the list of a Congress without bills, which the browser tests' clock cannot reach. `BillRows` draws the rows and the page links, which a [member's page](members-pages.md) uses too, and [the search page](search.md) uses it for the rows. `src/lib/bills-list.ts` reads the address and writes the page's sentences. The order of the list and the counts come from [Queries for pages](queries.md).
 
-A link under the heading leads to [the topics](topics.md) of the same Congress, whose pages use the chart and the rows too.
+A [line of links](page-frame.md#using-the-frame) under the heading leads to [the topics](topics.md) of the same Congress, whose pages use the chart and the rows too, and to [the bills by party](party-bills.md), which keeps the type filter.
 
 ## The stage chart
 

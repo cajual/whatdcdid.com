@@ -29,11 +29,18 @@ export function congressQuery(
   return `?${changed}`;
 }
 
-/** What a list says when it has nothing at all from its Congress. */
-export function emptyListSentence(congress: number, now: Date): string {
+/**
+ * What a list says when it has nothing at all from its Congress. Where the site may have other
+ * records of that Congress, `what` names the ones that are missing.
+ */
+export function emptyListSentence(
+  congress: number,
+  now: Date,
+  what: "records" | "bills" = "records",
+): string {
   const name = `${ordinal(congress)} Congress`;
   if (congressEnded(congress, now)) {
-    return `This site has no records from the ${name}, which ended on January 3, ${congressStartYear(congress + 1)}.`;
+    return `This site has no ${what} from the ${name}, which ended on January 3, ${congressStartYear(congress + 1)}.`;
   }
-  return `The ${name} began on January 3, ${congressStartYear(congress)}, and this site has no records from it yet.`;
+  return `The ${name} began on January 3, ${congressStartYear(congress)}, and this site has no ${what} from it yet.`;
 }

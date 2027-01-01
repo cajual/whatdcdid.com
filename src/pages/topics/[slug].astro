@@ -9,6 +9,7 @@ import { congressFromParam } from "../../lib/congress-param";
 import { ordinal } from "../../lib/format";
 import { now } from "../../lib/now";
 import { SITE_NAME } from "../../lib/site";
+import { topicsPath } from "../../lib/topic-pages";
 import { findTopic } from "../../lib/topics";
 import { topicPage } from "../../queries/topics";
 
@@ -41,7 +42,7 @@ const congressName = `${ordinal(congress)} Congress`;
   <h1>{topic.label}</h1>
   <p>
     Bills and resolutions in the {congressName}.{" "}
-    <a href={`/topics?congress=${congress}`}>All topics</a>
+    <a href={topicsPath(congress)}>All topics</a>
   </p>
   <CongressSwitch current={congress} now={time} />
   <TopicListing topic={topic} list={list} now={time} {...listing} />

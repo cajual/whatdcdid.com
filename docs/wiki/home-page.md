@@ -85,6 +85,8 @@ The other two trackers have a name and one line on what they will count.
 
 It shows the three newest laws and the two newest bills that one chamber passed, by the day of that event. A law without a recorded date comes last and shows none, and so does one whose date an older version of the rules filled, as for the cards. Those without a date are in order of their latest action, newest first. Titles stop after three lines, because some run to a paragraph.
 
+Under the list are links to the bills by topic and by party, and to how the parties and each member voted, in the Congress of the column. They show also when the column has no bill. They stand here and not under the chart because they cover the whole Congress and not the last 30 days.
+
 ## The seats
 
 There is one dot for each member that [the members list](members-pages.md#the-list) counts. Both pages get their figures and notes from `chamberFigures`, so the notes on members who are not loaded are the same. The parties run from left to right by name, and members whose party is not known come last, as rings, because an independent is a grey dot. A dot's place is not a member's real seat.
