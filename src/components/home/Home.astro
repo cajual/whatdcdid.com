@@ -395,7 +395,7 @@ const doors = [
       <Leg side="left">
         <div class="head">
           <h2 id="norm-title">Far from the norm</h2>
-          <p class="say">The member furthest from the median in each chamber, of those listed in every vote of their chamber in the {ordinal(page.normsCongress)} Congress. {page.normsCongress < congresses.votes && `The votes of the ${nameOf("votes")} leave nobody far from the median yet.`} The median is the middle member when all of them are put in order.</p>
+          <p class="say">The member furthest from the median in each chamber, of those listed in every vote of their chamber in the {ordinal(page.normsCongress)} Congress. {page.normsCongress < congresses.votes && `The votes of the ${nameOf("votes")} leave nobody far from the median yet.`} The median is the middle member when all of them are put in order, or halfway between the two in the middle.</p>
         </div>
         <ul class="norms" role="list" aria-label="Members furthest from the median">
           {norms.map(({ chamber, measure, member, others, value, median }) => (

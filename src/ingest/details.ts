@@ -21,7 +21,8 @@ import {
 const defaultConcurrency = 8;
 // This many temporary failures with no success between them means that the API is down.
 const maxFailuresInARow = 5;
-const maxFailedIds = 10;
+/** How many records a summary names. */
+export const maxFailedIds = 10;
 // From this many new failures on, a run with more of them than good details fails. The
 // fault then lies in the API or our schema, and a succeeded run would hide it. A record that
 // failed before is not counted, or ten broken records would fail every run.

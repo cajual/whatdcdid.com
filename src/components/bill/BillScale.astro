@@ -1,0 +1,90 @@
+---
+import { dotField, dotSentence, type scaleFacts } from "../../lib/bill-page";
+import { loadingSentence } from "../../lib/bills-list";
+import { formatCount } from "../../lib/format";
+import type { DisplayStage } from "../../lib/stages";
+import { topicCountSentence, unlabeledSentence } from "../../lib/topic-pages";
+import type { Topic } from "../../lib/topics";
+import type { ScaleCount } from "../../queries/bills";
+import BillChapter from "./BillChapter.astro";
+import DotField from "./DotField.astro";
+import TopicFact from "./TopicFact.astro";
+
+// The chapter that sets a bill against the others of its Congress. A chart as wide as the page
+// covers the line, which goes through a tunnel there.
+
+type Props = {
+  name: string;
+  side: "left" | "right";
+  crosses: boolean;
+  bill: {
+    label: string;
+    congress: number;
+    stage: DisplayStage;
+  };
+  facts: NonNullable<ReturnType<typeof scaleFacts>>;
+  topic: Topic | undefined;
+  counts: ScaleCount[];
+};
+
+const { name, side, crosses, bill, facts, topic, counts } = Astro.props;
+const { label, congress, stage } = bill;
+const { atStage, laws } = facts;
+const field = dotField(stage, counts);
+const loading = loadingSentence({ congress }, counts);
+const sumOf = (key: "count" | "labeled") =>
+  counts.reduce((total, row) => total + row[key], 0);
+const unlabeled = unlabeledSentence(congress, {
+  total: sumOf("count"),
+  labeled: sumOf("labeled"),
+  waiting: counts.find((row) => row.stage === "not-loaded")?.count ?? 0,
+});
+const sentence =
+  topic && field.total > 0
+    ? topicCountSentence(topic, { congress }, field.total)
+    : null;
+const fillsRow = field.groups.reduce((sum, { dots }) => sum + dots, 0) >= 40;
+---
+
+<BillChapter name={name} side={side} crosses={crosses} title="For scale">
+  {atStage && (
+    <div class="fact">
+      <p><b>{atStage.figure}</b> <span>{atStage.text}</span></p>
+    </div>
+  )}
+  {laws && (
+    <div class="fact">
+      <p><b>{laws.figure}</b> <span>{laws.text}</span></p>
+    </div>
+  )}
+  {loading && <p class="note">{loading.loaded} {loading.waiting}.</p>}
+  {laws && <span class="port into" aria-hidden="true" />}
+  {!laws && sentence && <TopicFact sentence={sentence} field={field} fillsRow={fillsRow} />}
+  <Fragment slot="after">
+    {laws && (
+      <svg class="tunnel laws-bar" aria-hidden="true">
+        <rect class="all" width="100%" height="100%" />
+        <rect class="of" width={`${laws.share}%`} height="100%" />
+      </svg>
+    )}
+    {laws && (
+      <div class="leg out">
+        <span class="port out" aria-hidden="true" />
+        {sentence && <TopicFact sentence={sentence} field={field} fillsRow={fillsRow} />}
+      </div>
+    )}
+    {sentence && fillsRow && <DotField field={field} wide />}
+    {sentence && (
+      <div class:list={["leg", { out: fillsRow }]}>
+        {fillsRow && <span class="port out" aria-hidden="true" />}
+        <p class="note">{dotSentence(field.each, label)}</p>
+        <ul class="key" role="list">
+          {field.groups.map(({ kind, label: group, count }) => (
+            <li><i class={kind} aria-hidden="true" />{group}: {formatCount(count)}</li>
+          ))}
+        </ul>
+        {unlabeled && <p class="note">{unlabeled}</p>}
+      </div>
+    )}
+  </Fragment>
+</BillChapter>

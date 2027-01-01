@@ -10,7 +10,7 @@ type Props = { lines: OutlayRow[] };
 const { zero, total, purposes } = purposeBars(Astro.props.lines);
 ---
 
-<div class="card">
+<div>
   <ul role="list">
     {
       purposes.map(({ name, amount, x, width }) => (
@@ -66,21 +66,21 @@ const { zero, total, purposes } = purposeBars(Astro.props.lines);
     grid-template-columns: minmax(0, 1fr) auto;
     gap: var(--space-1) var(--space-3);
     align-items: center;
-    font-size: var(--text-sm);
-    line-height: 1.4;
+    font: 700 1.05rem / 1.3 var(--head);
   }
 
   .value {
-    font: 700 1.1rem / 1 var(--head);
+    font: 900 1.25rem / 1 var(--head);
     font-variant-numeric: tabular-nums;
     text-align: right;
+    white-space: nowrap;
   }
 
   svg {
     grid-column: 1 / -1;
     display: block;
     width: 100%;
-    height: 0.9rem;
+    height: 1.5rem;
     overflow: visible;
     /* Keeps the bar when a forced-colours mode replaces the colours. */
     forced-color-adjust: none;
@@ -101,8 +101,17 @@ const { zero, total, purposes } = purposeBars(Astro.props.lines);
     stroke-width: 1;
   }
 
-  /* The site's ink can be the colour of the background there. */
+  /* The chapter loses its colour there, and the browser does not change those of the drawing. */
   @media (forced-colors: active) {
+    rect {
+      fill: CanvasText;
+    }
+
+    .below {
+      fill: Canvas;
+      stroke: CanvasText;
+    }
+
     line {
       stroke: CanvasText;
     }
@@ -115,7 +124,7 @@ const { zero, total, purposes } = purposeBars(Astro.props.lines);
     }
 
     li {
-      grid-template-columns: 19rem minmax(0, 1fr) 8rem;
+      grid-template-columns: 19rem minmax(0, 1fr) 10rem;
     }
 
     svg {
@@ -126,13 +135,6 @@ const { zero, total, purposes } = purposeBars(Astro.props.lines);
     .value {
       grid-column: 3;
     }
-  }
-
-  summary {
-    width: fit-content;
-    color: var(--muted);
-    font-size: var(--text-xs);
-    cursor: pointer;
   }
 
   table {

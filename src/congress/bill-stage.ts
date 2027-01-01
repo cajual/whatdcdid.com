@@ -471,6 +471,25 @@ export function deriveStage(input: StageInput): BillStage | null {
 }
 
 /**
+ * The days on which the bill was last sent to the president and last vetoed, read by the same rules
+ * as the stage. They are not stored, and a page shows one only at a step that the stage reached.
+ */
+export function presidentDates(actions: StageInput["actions"]): {
+  sentOn: string | null;
+  vetoedOn: string | null;
+} {
+  const dayOf = (...stages: BillStage[]) =>
+    actions.find((action) => {
+      const event = readEvent({ ...action, text: action.text ?? "" });
+      return event?.kind === "president" && stages.includes(event.stage);
+    })?.actionDate ?? null;
+  return {
+    sentOn: dayOf("to-president"),
+    vetoedOn: dayOf("vetoed", "pocket-vetoed"),
+  };
+}
+
+/**
  * Raise this when anything that can change a date changes: `billMilestones`, `deriveStage`,
  * `readActions`, `readEvent`, or a pattern they use. The next ingest then fills every stored
  * bill again. Without that, the bills already stored keep their old dates.

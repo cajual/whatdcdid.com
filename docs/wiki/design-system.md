@@ -43,6 +43,7 @@ The site is being rebuilt in the poster design that Ryan chose on 2027-01-01 ([t
 - `KeyFigures` shows a few numbers, each on a card with an icon. Give a figure an `href` only if the list it leads to has exactly what the number counts.
 - `card edged` is a card with the colour of the section's line along its top.
 - `LineBadge` names a section in a pill of its line's colour, for a record that stands among those of other sections.
+- `votes/KeepGoing` ends a page whose body has a metro line, with the next stops. `meets` names the section whose line it meets at the last one. `change` on an earlier stop draws a short piece of another line that stops there too. The page's stylesheet has to give `stretch`, `chapter`, and `metro` their places, as `votes.css` and `money.css` do.
 - `ExternalLink` is for links that leave the site. [Page frame](page-frame.md#using-the-frame) says how it works.
 
 ## The metro lines
@@ -55,7 +56,7 @@ Ryan asked for a line like those of the Washington metro, because it "makes ever
 - Courts and Money have one page each, so their line has one station. We kept it, so that every section looks the same and has room for more.
 - On a narrow screen the strip can be swiped. A fade and an arrow say so. A small script opens it at the current station and takes the arrow away at the end. Without the script it opens at its start, and the arrow stays.
 
-**Down a page:** the class `metro` on a block, `Stop`, `MetroLane`, and `MetroBranch`, with their rules in `src/styles/metro.css`. The list of votes and the president's page use `metro` and `MetroLane`. Both end with `KeepGoing`, the next stations of the line. Its `meets` names the section whose line the last station is on, and `change` on an earlier station draws a short piece of another line that stops there. The home page has [its own](#the-trunk-of-the-home-page). `metro` draws the line in the left margin, or the right one with `on-right`, and `starts` or `ends` cut it at the first or last stop. `MetroLane` is a free band between two such blocks, where the line changes sides. Nothing else may stand in it, because a line never crosses text or a chart.
+**Down a page:** the class `metro` on a block, `Stop`, `MetroLane`, and `MetroBranch`, with their rules in `src/styles/metro.css`. The list of votes, the page on money, and the president's page use `metro` and `MetroLane`. The home page has [its own](#the-trunk-of-the-home-page). `metro` draws the line in the left margin, or the right one with `on-right`, and `starts` or `ends` cut it at the first or last stop. `MetroLane` is a free band between two such blocks, where the line changes sides. Nothing else may stand in it, because a line never crosses text or a chart.
 
 - The mockups place these parts with CSS anchor positioning, which was tested only in Chromium. Here they are boxes and drawings of a fixed size, all measured in one unit, the edge of the line. We looked at them in Chromium and Firefox. Playwright's WebKit does not start on Ryan's machine, because a system library is missing, so Safari is still to be checked.
 - The unit is rounded to whole pixels. Without that, the browser rounds the borders of a box and not the strokes of a drawing, and the line has a notch where the two meet.
@@ -87,7 +88,7 @@ Each takes its words and numbers as properties and reads no data. The home page 
 
 ## Diagrams
 
-A diagram may show only numbers and steps that the page has as text, and adds no explanation. The stage tracker, [the stage chart](bills-list.md#the-stage-chart), [the result bar](votes-pages.md), and the branches from the president to "Became law" and "Vetoed" are the ones so far. Arrows between parts of a list are drawn in CSS, so the list stays a plain list for a screen reader. Give every step of a path an arrow only if the step really follows from the one before. Draw a step without bills too, because an arrow over a missing step says that one led straight to the next. Nothing leads on from a step where a bill was stopped, and a line is dotted unless the bill reached the steps at both its ends.
+A diagram may show only numbers and steps that the page has as text, and adds no explanation. The steps on [a bill's page](bill-page.md), [the stage chart](bills-list.md#the-stage-chart), [the result bar](votes-pages.md), and the branches from the president to "Became law" and "Vetoed" are the ones so far. Arrows between parts of a list are drawn in CSS, so the list stays a plain list for a screen reader. Give every step of a path an arrow only if the step really follows from the one before. Draw a step without bills too, because an arrow over a missing step says that one led straight to the next. Nothing leads on from a step where a bill was stopped, and a line is dotted unless the bill reached the steps at both its ends.
 
 ## What answers the pointer and the keys
 
@@ -106,4 +107,4 @@ A number that is a total leads to the list it counts only if that list has exact
 
 ## Forced colours
 
-A forced-colours mode such as Windows High Contrast replaces colours and removes shadows and tints. Headings get a plain border there, and icons are drawn in the text's colour. The metro lines keep their edges, and the strip is still readable by its stations and names. Check a new piece with Playwright's `forcedColors: "active"`.
+A forced-colours mode such as Windows High Contrast replaces colours and removes shadows and tints. Headings get a plain border there, and icons are drawn in the text's colour. The metro lines keep their edges and lose their colour, in their boxes and in their drawings, and the strip is still readable by its stations and names. A drawing with `forced-color-adjust: none` keeps its own colours while the chapter behind it loses its, so its text, lines, and marks need `CanvasText` and `Canvas` in a `forced-colors` rule. Check a new piece with Playwright's `forcedColors: "active"`.

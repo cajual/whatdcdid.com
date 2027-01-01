@@ -325,6 +325,8 @@ export const hres214Detail: BillDetail = {
   actionCount: 4,
   cosponsorCount: 0,
   summaryCount: 0,
+  costEstimates: [],
+  costEstimatesDropped: 0,
 };
 
 /**
@@ -349,6 +351,8 @@ export const hres9001Detail: BillDetail = {
   actionCount: 1,
   cosponsorCount: 0,
   summaryCount: 1,
+  costEstimates: [],
+  costEstimatesDropped: 0,
 };
 
 export const hres9001Actions: BillActionItem[] = [
@@ -386,6 +390,8 @@ export const hres9002Detail: BillDetail = {
   actionCount: 1,
   cosponsorCount: 1,
   summaryCount: 1,
+  costEstimates: [],
+  costEstimatesDropped: 0,
 };
 
 export const hres9002Actions: BillActionItem[] = [
@@ -455,6 +461,8 @@ export const hres9003Detail: BillDetail = {
   actionCount: 1,
   cosponsorCount: 1,
   summaryCount: 1,
+  costEstimates: [],
+  costEstimatesDropped: 0,
 };
 
 export const hres9003Actions: BillActionItem[] = [
@@ -516,6 +524,8 @@ export const hres9004Detail: BillDetail = {
   actionCount: 0,
   cosponsorCount: 0,
   summaryCount: 0,
+  costEstimates: [],
+  costEstimatesDropped: 0,
 };
 
 export const hres9004ListedAction = {
@@ -558,6 +568,8 @@ export const hres9005Detail: BillDetail = {
   actionCount: 1,
   cosponsorCount: 2,
   summaryCount: 1,
+  costEstimates: [],
+  costEstimatesDropped: 0,
 };
 
 /** One cosponsor was only listed, so nothing but the name is known. The other has an update waiting. */
@@ -622,6 +634,9 @@ export const hconres9006Detail: BillDetail = {
   actionCount: 1,
   cosponsorCount: 0,
   summaryCount: 0,
+  costEstimates: [],
+  // One in a form that the site cannot read.
+  costEstimatesDropped: 1,
 };
 
 export const hconres9006Actions: BillActionItem[] = [
@@ -672,6 +687,8 @@ export const madeUpBills: { detail: BillDetail; actions: BillActionItem[] }[] =
         actionCount: 1,
         cosponsorCount: 0,
         summaryCount: 0,
+        costEstimates: [],
+        costEstimatesDropped: 0,
       },
       actions: [
         {
@@ -747,6 +764,8 @@ function windowBill(
       actionCount: actions.length,
       cosponsorCount: 0,
       summaryCount: 0,
+      costEstimates: [],
+      costEstimatesDropped: 0,
     },
     // The API gives the newest first.
     actions: actions.toReversed(),

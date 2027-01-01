@@ -4,8 +4,9 @@ import { type DebtPoint, debtChart, formatMoney } from "../lib/money";
 import ChartTips from "./ChartTips.astro";
 import ExactAmount from "./ExactAmount.astro";
 
-// The debt at the end of each year, each record at its own date, drawn as the other line charts
-// are. Nothing else may be drawn over it: the records do not say why the debt changed.
+// The debt at the end of each year, each record at its own date, as a hill as wide as the page. The
+// page's line goes into the ground above it. Nothing else may be drawn over it: the records do not
+// say why the debt changed.
 
 type Props = {
   /** The last record of each calendar year, oldest first, and so the newest record last. */
@@ -15,94 +16,100 @@ type Props = {
 const { ticks, points, path, years, leftOut } = debtChart(Astro.props.records);
 const top = ticks.at(-1) ?? 1;
 const [first, last] = [points[0], points.at(-1)];
+// The newest point has its amount beside it, and so has every so many before it: about seven of
+// them where there is room, and three on a phone.
+const fromEnd = (index: number) => points.length - 1 - index;
+const isNamed = (index: number, most: number) =>
+  fromEnd(index) % Math.ceil(points.length / most) === 0;
 ---
 
 {
   first && last && (
-    <div class="card box">
-      <h3>The debt over time</h3>
+    <div class="chapter deep">
+      <div class="stretch">
+        <div class="metro">
+          <h3>The debt over time</h3>
+          <div class="columns">
+            <p>
+              Each point is the last day on record of a calendar year, and stands above that year on the axis. The last point is the newest record, of {formatDate(last.recordDate)}.{" "}
+              {leftOut && `The record of ${formatDate(leftOut)} has no point while the newest one is at most 60 days later. `}
+              “tn” is short for trillion. Amounts are in the dollars of their time and are not adjusted for inflation, which makes earlier amounts look smaller.
+            </p>
+            <details>
+              <summary>Every point in numbers</summary>
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Date</th>
+                    <th scope="col">Debt</th>
+                    <th scope="col">Exact amount</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {points.toReversed().map(({ recordDate, amount }) => (
+                    <tr>
+                      <th scope="row">{formatDate(recordDate)}</th>
+                      <td>{formatMoney(amount)}</td>
+                      <td><ExactAmount cents={amount} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </details>
+          </div>
+          <span class="port into" aria-hidden="true"></span>
+        </div>
+      </div>
       <div class="chart">
-      <svg role="img" aria-label={`Line chart of the national debt on the last day on record of each year, from ${formatMoney(first.amount)} on ${formatDate(first.recordDate)} to ${formatMoney(last.amount)} on ${formatDate(last.recordDate)}. The table after this chart has every number.`}>
-        {
-          ticks.map((tick) => {
+        <svg role="img" aria-label={`Line chart of the national debt on the last day on record of each year, from ${formatMoney(first.amount)} on ${formatDate(first.recordDate)} to ${formatMoney(last.amount)} on ${formatDate(last.recordDate)}. The table before this chart has every number.`}>
+          {ticks.map((tick) => {
             const y = `${100 - (100 * tick) / top}%`;
             return (
               <>
                 <line x1="0" x2="100%" y1={y} y2={y} />
-                <text class="value" x="0" y={y} dx="-0.7em" dy="0.35em">{tick === 0 ? "$0" : `$${tick} tn`}</text>
+                <text class="value" x="0" y={y} dx="-0.6em" dy="0.35em">{tick === 0 ? "$0" : `$${tick} tn`}</text>
               </>
             );
-          })
-        }
-        {years.map(({ year, x }) => <text class="year" x={`${x}%`} y="100%" dy="1.8em">{year}</text>)}
-        <svg class="line" viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%">
-          {points.length > 1 && <path class="area" d={`${path}L100 100L0 100Z`} />}
-          <path d={path} />
-        </svg>
-        {points.map(({ x, y }) => <circle cx={`${x}%`} cy={`${y}%`} r="3" />)}
-      </svg>
-      <ChartTips
-        name="National debt, by date"
-        edges
-        places={points.map(({ x }) => x)}
-        tips={points.map(({ recordDate, amount }) => ({ title: formatDate(recordDate), lines: [formatMoney(amount)] }))}
-      />
-      </div>
-      <p>
-        Each point is the last day on record of a calendar year, and stands above that year on the axis. The last point is the newest record, of {formatDate(last.recordDate)}.{" "}
-        {leftOut && `The record of ${formatDate(leftOut)} has no point while the newest one is at most 60 days later. `}
-        “tn” is short for trillion. Amounts are in the dollars of their time and are not adjusted for inflation, which makes earlier amounts look smaller.
-      </p>
-      <details>
-        <summary>Every point in numbers</summary>
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Date</th>
-              <th scope="col">Debt</th>
-              <th scope="col">Exact amount</th>
-            </tr>
-          </thead>
-          <tbody>
-            {points.toReversed().map(({ recordDate, amount }) => (
-              <tr>
-                <th scope="row">{formatDate(recordDate)}</th>
-                <td>{formatMoney(amount)}</td>
-                <td><ExactAmount cents={amount} /></td>
-              </tr>
+          })}
+          {years.map(({ year, x }) => <text class="year" x={`${x}%`} y="100%" dy="1.6em">{year}</text>)}
+          <svg class="line" viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%">
+            {points.length > 1 && <path class="area" d={`${path}L100 100L0 100Z`} />}
+            <path class="ridge" d={path} />
+          </svg>
+          {points.map(({ x, y }, index) => <circle class:list={{ named: isNamed(index, 7), "on-phone": isNamed(index, 3) }} cx={`${x}%`} cy={`${y}%`} r="4" />)}
+          {points.map(({ x, y, amount, recordDate }, index) =>
+            (isNamed(index, 7) || isNamed(index, 3)) && (
+              // The line rises to the right, so a label near its end stands to the left of its point.
+              <g class:list={["label", { named: isNamed(index, 7), "on-phone": isNamed(index, 3) }]} text-anchor={x < 8 ? "start" : x > 75 ? "end" : "middle"}>
+                <text class="amount" x={`${x}%`} y={`${y}%`} dy="-2rem">{formatMoney(amount)}</text>
+                <text class="of" x={`${x}%`} y={`${y}%`} dy="-1rem">{recordDate.slice(0, 4)}</text>
+              </g>
             ))}
-          </tbody>
-        </table>
-      </details>
+        </svg>
+        <ChartTips
+          name="National debt, by date"
+          edges
+          places={points.map(({ x }) => x)}
+          tips={points.map(({ recordDate, amount }) => ({ title: formatDate(recordDate), lines: [formatMoney(amount)] }))}
+        />
+      </div>
     </div>
   )
 }
 
 <style>
-  h3 {
-    margin: 0;
-  }
-
-  /* The chart takes the height that the card beside it leaves. */
-  .box {
-    display: flex;
-    flex-direction: column;
-  }
-
-  /* The amounts stand in the margin on the left and the years in the one below. */
+  /* The amounts of the axis stand in the margin on the left and the years in the one below. */
   .chart {
-    position: relative;
-    width: calc(100% - 4.75rem);
-    flex: 1 0 17rem;
-    min-height: 17rem;
-    margin: 1.5rem 1rem 2.5rem 3.75rem;
+    height: clamp(16rem, 32cqi, 44rem);
+    margin: 4rem 1.2rem 0 3.6rem;
   }
 
   .chart > svg {
-    position: absolute;
+    display: block;
     width: 100%;
     height: 100%;
     overflow: visible;
+    forced-color-adjust: none;
   }
 
   .line {
@@ -110,14 +117,13 @@ const [first, last] = [points[0], points.at(-1)];
   }
 
   line {
-    stroke: var(--rule);
-    stroke-width: 1;
+    stroke: var(--fg);
+    stroke-opacity: 0.3;
   }
 
   text {
-    fill: var(--muted);
-    font: 600 0.8rem var(--head);
-    letter-spacing: 0.03em;
+    fill: var(--fg);
+    font: 650 0.9rem var(--head);
   }
 
   .value {
@@ -128,70 +134,88 @@ const [first, last] = [points[0], points.at(-1)];
     text-anchor: middle;
   }
 
-  path {
+  .amount {
+    font: 900 clamp(0.95rem, 1.75cqi, 2.1rem) var(--head);
+    letter-spacing: -0.03em;
+  }
+
+  .area {
+    fill: var(--fg);
+  }
+
+  .ridge {
     fill: none;
-    stroke: var(--accent);
-    stroke-width: 2.5;
+    stroke: var(--second);
+    stroke-width: 6;
     stroke-linejoin: round;
     vector-effect: non-scaling-stroke;
   }
 
-  .area {
-    fill: color-mix(in srgb, var(--accent) 18%, transparent);
-    stroke: none;
-  }
-
   circle {
-    fill: var(--accent);
+    fill: var(--mark-edge);
   }
 
-  /* The browser does not change the colours of a drawing itself. */
+  /* Keeps the letters apart from the lines of the scale behind them. */
+  .label {
+    display: none;
+    stroke: var(--back);
+    stroke-width: 6;
+    stroke-linejoin: round;
+    paint-order: stroke fill;
+  }
+
+  @container (max-width: 699px) {
+    .label.on-phone {
+      display: block;
+    }
+
+    circle.on-phone {
+      r: 8px;
+      fill: var(--hole, #ffffff);
+      stroke: var(--mark-edge);
+      stroke-width: 5;
+    }
+  }
+
+  @container (min-width: 700px) {
+    .label.named {
+      display: block;
+    }
+
+    circle.named {
+      r: 8px;
+      fill: var(--hole, #ffffff);
+      stroke: var(--mark-edge);
+      stroke-width: 5;
+    }
+  }
+
+  /* The chapter loses its colour there, and the browser does not change those of the drawing. */
   @media (forced-colors: active) {
-    path:not(.area) {
-      stroke: CanvasText;
+    .chart {
+      --hole: Canvas;
+      --mark-edge: CanvasText;
+    }
+
+    line {
+      stroke: GrayText;
+      stroke-opacity: 1;
+    }
+
+    text {
+      fill: CanvasText;
+    }
+
+    .label {
+      stroke: Canvas;
     }
 
     .area {
       fill: none;
     }
 
-    circle,
-    text {
-      fill: CanvasText;
+    .ridge {
+      stroke: CanvasText;
     }
-  }
-
-  p {
-    margin-bottom: var(--space-2);
-    color: var(--muted);
-    font-size: var(--text-sm);
-  }
-
-  summary {
-    width: fit-content;
-    color: var(--muted);
-    font-size: var(--text-xs);
-    cursor: pointer;
-  }
-
-  table {
-    width: 100%;
-    margin-top: var(--space-2);
-    border-collapse: collapse;
-    font-size: var(--text-sm);
-    font-variant-numeric: tabular-nums;
-  }
-
-  th,
-  td {
-    padding: 0.2rem 0 0.2rem 0.5rem;
-    border-top: 1px solid var(--rule);
-    text-align: right;
-  }
-
-  th:first-child {
-    padding-left: 0;
-    font-weight: 400;
-    text-align: left;
   }
 </style>

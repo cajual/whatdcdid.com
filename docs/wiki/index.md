@@ -22,7 +22,7 @@
 - [Words and figures on pages](page-words.md): the functions that produce the site's own text, the wording rules for stages, what the stage tracker marks, and what a member's seat says.
 - [The home page](home-page.md): what each chapter of the front page shows and when it is left out, what the chart of 30 days counts, what changes when a Congress starts or ends, and how the photographs were made.
 - [The methodology page](methodology-page.md): what it may say, what has to change together with it, and which pages link to it.
-- [The bill page](bill-page.md): what each section shows, where it comes from and when it is left out, which roll-call votes it lists, why the party split has one bar for each party, and how the outside HTML of a summary is made safe.
+- [The bill page](bill-page.md): what each section shows, where it comes from and when it is left out, how the page's line is drawn, which roll-call votes it lists, what it says about cost estimates, why the party split has one bar for each party, and how the outside HTML of a summary is made safe.
 - [The bills list](bills-list.md): how the stage chart is scaled and what it leaves out, how a row marks a stage that may be behind, what the filters and the dates accept, and what the page says when a list is empty.
 - [Bills by party](party-bills.md): what the page of bills by the sponsor's party counts, how it decides that a bill reached a step, why committees are not a step, and how long its queries take.
 - [The members pages](members-pages.md): who the party figures count, when a member is marked as no longer serving, what a member's page shows and leaves out, and what its counts of bills and votes cover.

@@ -1,7 +1,12 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import type { BillStage, BillType } from "../db/schema";
-import { billMilestones, deriveStage, type StageInput } from "./bill-stage";
+import {
+  billMilestones,
+  deriveStage,
+  presidentDates,
+  type StageInput,
+} from "./bill-stage";
 import { type BillActionItem, billActionsPage, billDetail } from "./schemas";
 
 function fixture(name: string) {
@@ -1146,5 +1151,27 @@ describe("the dates of a bill's milestones", () => {
           current === "law" && !hasLawAction(input.actions),
       ),
     ).toBe(true);
+  });
+});
+
+describe("presidentDates", () => {
+  test("gives the day a bill was sent to the president, and no veto for a law", () => {
+    expect(presidentDates(recorded("119.hr.1"))).toEqual({
+      sentOn: "2025-07-03",
+      vetoedOn: null,
+    });
+  });
+
+  test("gives the day of a veto", () => {
+    const { sentOn, vetoedOn } = presidentDates(recorded("106.hr.2415"));
+    expect(sentOn).not.toBeNull();
+    expect(vetoedOn).not.toBeNull();
+  });
+
+  test("gives neither for a bill that never went to the president", () => {
+    expect(presidentDates(recorded("119.hconres.14"))).toEqual({
+      sentOn: null,
+      vetoedOn: null,
+    });
   });
 });

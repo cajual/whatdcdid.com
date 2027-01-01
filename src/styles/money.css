@@ -1,0 +1,427 @@
+/*
+ * The page on money: stretches as wide as the window, each on a flat colour, with the metro line of
+ * Money down one side. What each part shows is in docs/wiki/money-page.md, and the line is that of
+ * metro.css.
+ */
+.money-page {
+  container-type: inline-size;
+  overflow-x: clip;
+}
+
+/* From the edge of the window to the content, which keeps the edges of the header. */
+.money-page > *,
+.money-page .stretch {
+  --pad: max(
+    var(--gutter),
+    calc((100cqi - var(--page-width)) / 2 + var(--gutter))
+  );
+}
+
+.money-page .stretch {
+  padding-inline: var(--pad);
+}
+
+.money-page section {
+  margin: 0;
+}
+
+.money-page .metro {
+  padding-block: 1.5rem;
+}
+
+.money-page .metro.short {
+  min-height: 2rem;
+  padding-block: 0;
+}
+
+/* One pixel over each end, so that no gap shows where two stretches meet. */
+.money-page .metro::before {
+  z-index: 1;
+  top: -1px;
+  bottom: -1px;
+}
+
+.money-page .metro-lane {
+  z-index: 1;
+}
+
+/* Where the line goes into the ground before a chart as wide as the page, and comes out after it. */
+.money-page .port {
+  position: absolute;
+  z-index: 2;
+  left: calc(var(--line-x) - 4.5 * var(--unit));
+  width: calc(9 * var(--unit));
+  height: calc(5 * var(--unit));
+  border: 2px solid var(--bg);
+  background: #1b1710;
+}
+
+.money-page .on-right > .port {
+  right: calc(var(--line-x) - 4.5 * var(--unit));
+  left: auto;
+}
+
+.money-page .port.out {
+  top: 0;
+  border-top: 0;
+  border-radius: 0 0 99em 99em;
+}
+
+.money-page .port.into {
+  bottom: 0;
+  border-bottom: 0;
+  border-radius: 99em 99em 0 0;
+}
+
+/* ---------- a part on its own colour ---------- */
+.money-page .chapter {
+  --back: var(--bg);
+  --fg: var(--ink);
+  --mark-edge: #1b1710;
+  position: relative;
+  color: var(--fg);
+}
+
+/* It starts above its content, behind the end of the part before it. */
+.money-page .chapter::before {
+  position: absolute;
+  z-index: 0;
+  inset: calc(-1 * var(--up, 0px)) 0 -1px;
+  background: var(--back);
+  clip-path: var(--shape, none);
+  content: "";
+}
+
+.money-page .chapter > * {
+  position: relative;
+}
+
+/* Text stands over the colour, and the line between the two. */
+.money-page .metro > *:not(.port) {
+  position: relative;
+  z-index: 2;
+}
+
+.money-page .keep-going .metro {
+  padding-block: 2rem 1rem;
+}
+
+/* The pair that the home page has for Money. What is drawn in it takes its colours from here. */
+.money-page .deep {
+  --back: #0e4b35;
+  --ink: #f6efcf;
+  --second: #ff7b2e;
+  --muted: #f6efcf;
+  --rule: #4b7a63;
+  --surface: #0e4b35;
+  --line2: #f7b917;
+  --up: 3cqi;
+}
+
+.money-page .deep:has(.chart) {
+  --shape: polygon(0 3cqi, 100% 0, 100% 100%, 0 100%);
+  /* For the years of the chart, above the next colour. */
+  padding-bottom: calc(2cqi + 2.4rem);
+}
+
+.money-page .deep:has(.chart) .metro {
+  padding-top: 2rem;
+}
+
+.money-page .deep:not(:has(.chart)) {
+  --shape: polygon(0 0, 100% 3cqi, 100% 100%, 0 calc(100% - 3cqi));
+}
+
+.money-page .deep:not(:has(.chart)) .metro {
+  padding-block: 2rem calc(3cqi + 1.5rem);
+}
+
+.money-page .mint {
+  --back: #8fdcc4;
+  --muted: var(--ink);
+  --rule: #4f9c84;
+  --surface: #8fdcc4;
+  --up: 2cqi;
+  --shape: polygon(0 2cqi, 100% 0, 100% 100%, 0 100%);
+}
+
+.money-page .mint:has(.years) {
+  padding-bottom: 4cqi;
+  --shape: polygon(
+    0 2cqi,
+    100% 0,
+    100% calc(100% - 3cqi),
+    80% calc(100% - 3cqi),
+    80% calc(100% - 2cqi),
+    50% calc(100% - 2cqi),
+    50% calc(100% - 1cqi),
+    25% calc(100% - 1cqi),
+    25% 100%,
+    0 100%
+  );
+}
+
+.money-page .keep-going {
+  --back: #dccbf4;
+  padding-bottom: 3rem;
+}
+
+.money-page #debt > .stretch > .metro {
+  padding-bottom: calc(3cqi + 1rem);
+}
+
+[data-theme="dark"] .money-page .chapter {
+  --back: #1e2023;
+}
+
+[data-theme="dark"] .money-page .port {
+  border-color: #f3f1ea;
+}
+
+[data-theme="dark"] .money-page .deep {
+  --back: #0c0d0e;
+  --ink: #f3f1ea;
+  --fg: #3fb08a;
+  --second: #f6efcf;
+  --muted: #b0aea6;
+  --rule: #383c42;
+  --surface: #0c0d0e;
+  --line2: #eea8dd;
+}
+
+[data-theme="dark"] .money-page .mint {
+  --back: #26292d;
+  --fg: #8fdcc4;
+  --muted: #cfcdc5;
+  --rule: #4b5057;
+  --surface: #26292d;
+}
+
+[data-theme="dark"] .money-page .keep-going {
+  --back: #26292d;
+  --fg: #dccbf4;
+}
+
+/* Running text is easier to read in the page's own colour. */
+[data-theme="dark"] .money-page :is(.deep, .mint) :is(p, table, dl, li) {
+  color: var(--ink);
+}
+
+/* ---------- type ---------- */
+.money-page :is(h2, h2.stop) {
+  margin: 0 0 1.4rem;
+  padding: 0;
+  background: none;
+  font: 900 clamp(2.5rem, 7cqi, 9rem) / 0.88 var(--head);
+  letter-spacing: -0.035em;
+  word-spacing: 0.06em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+.money-page h2 .metro-station {
+  top: 0.12em;
+  width: 2rem;
+  height: 2rem;
+}
+
+.money-page h3 {
+  margin: 1.6rem 0 0.5rem;
+  font-weight: 900;
+  font-size: clamp(1.5rem, 2.4cqi, 2.9rem);
+}
+
+.money-page .norm h3,
+.money-page :is(.columns, .with-facts) > div > h3:first-child {
+  margin-top: 0;
+}
+
+.money-page .slab {
+  display: block;
+  width: fit-content;
+  margin: 0.6em 0 0;
+  padding: 0.28em 0.45em 0.32em;
+  background: var(--fg, var(--ink));
+  color: var(--back, var(--bg));
+  font: 800 clamp(1.2rem, 1.8cqi, 2.2rem) / 1.05 var(--head);
+  letter-spacing: -0.01em;
+  word-spacing: 0.07em;
+  text-transform: none;
+  rotate: -1.5deg;
+  transform-origin: 0 50%;
+}
+
+.money-page p.slab {
+  margin: 0 0 1rem;
+}
+
+.money-page .say {
+  margin: 0 0 1rem;
+  font: 700 1.35rem / 1.25 var(--head);
+  word-spacing: 0.06em;
+  text-wrap: pretty;
+}
+
+/* The one large figure of a part, and what it is. */
+.money-page .large {
+  font: 700 1.35rem / 1.25 var(--head);
+  word-spacing: 0.06em;
+}
+
+.money-page .large b {
+  display: block;
+  font: 900 clamp(2.3rem, 7.4cqi, 9.5rem) / 0.92 var(--sans);
+  letter-spacing: -0.055em;
+  word-spacing: normal;
+}
+
+.money-page .with-facts .large b,
+.money-page .columns .large b {
+  font-size: clamp(2.3rem, 5.4cqi, 7rem);
+}
+
+/* An arrow and a comparison, which are longer than an amount. */
+.money-page .large.change b {
+  display: inline;
+  font-size: clamp(1.9rem, 4.1cqi, 5.4rem);
+}
+
+.money-page .note {
+  margin: 1rem 0 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.money-page .how {
+  margin: 1rem 0 0;
+}
+
+.money-page summary {
+  width: fit-content;
+  padding-block: 0.65rem;
+  font: 800 1.05rem / 1.5 var(--head);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.money-page details table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.money-page details :is(th, td) {
+  padding: 0.3rem 0 0.3rem 0.6rem;
+  border-top: 1px solid var(--rule);
+  text-align: right;
+  vertical-align: top;
+}
+
+.money-page details th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+/* Its last mark is wider than the end of its scale on a phone. */
+.money-page .norm svg {
+  overflow: visible;
+}
+
+.money-page :focus-visible {
+  outline-color: var(--fg, var(--ink));
+}
+
+.money-page a {
+  text-decoration-color: currentcolor;
+}
+
+.money-page .chart {
+  position: relative;
+}
+
+/* ---------- columns ---------- */
+.money-page .columns,
+.money-page .with-facts,
+.money-page .beside-norm {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem 4rem;
+}
+
+.money-page :is(.columns, .with-facts) {
+  display: grid;
+}
+
+/* A sticker here names two dates, so it is larger than elsewhere. */
+.money-page .facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  justify-content: center;
+}
+
+.money-page .sticker {
+  width: 22rem;
+  min-height: 22rem;
+}
+
+.money-page .beside-norm {
+  padding-block: 3.5rem 2rem;
+}
+
+.money-page .beside-norm > .facts {
+  margin-top: 1.5rem;
+}
+
+@media (min-width: 62rem) {
+  .money-page .columns {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  }
+
+  .money-page .with-facts {
+    grid-template-columns: minmax(0, 1fr) 22rem;
+  }
+
+  .money-page .beside-norm:has(.norm):has(.facts) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .money-page .beside-norm > .facts {
+    margin: 0;
+  }
+}
+
+/* A target for a finger. */
+@media (pointer: coarse), (max-width: 47.99rem) {
+  .money-page :is(.sources, .how) a {
+    display: inline-block;
+    padding-block: 0.75rem;
+  }
+}
+
+.money-page .sources {
+  padding-block: 2rem;
+}
+
+.money-page .sources h2 {
+  font-size: 1.6rem;
+  line-height: 1.2;
+}
+
+@media (forced-colors: active) {
+  .money-page h2 {
+    border: 0;
+  }
+
+  .money-page .slab {
+    border: 2px solid;
+  }
+}
+
+/* The round picture beside the title goes past the edge of the window. */
+.poster:has(.money-head) {
+  overflow-x: clip;
+}

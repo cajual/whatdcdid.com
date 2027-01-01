@@ -198,6 +198,26 @@ test("the topics are those of the topics page, the one with the most bills first
   await expect(listTotal(page)).toContainText(new RegExp(`^${counts[0]} `));
 });
 
+test("in forced colours both marks on the scale of the norm can be told from the page", async ({
+  page,
+}) => {
+  await page.emulateMedia({ forcedColors: "active", colorScheme: "dark" });
+  await page.goto("/");
+  const { color: ink, backgroundColor: paper } = await page
+    .locator("h1")
+    .first()
+    .evaluate((heading) => {
+      const { color } = getComputedStyle(heading);
+      const { backgroundColor } = getComputedStyle(document.body);
+      return { color, backgroundColor };
+    });
+  const norm = page.locator(".norm:not(:has(.norm))").first();
+  await expect(norm.locator("rect.gap")).toHaveCSS("fill", ink);
+  await expect(norm.locator("circle.value")).toHaveCSS("fill", ink);
+  await expect(norm.locator("circle.median")).toHaveCSS("fill", paper);
+  await expect(norm.locator("circle.median")).toHaveCSS("stroke", ink);
+});
+
 test("the members far from the norm stand beside the median, and the page gives no reason", async ({
   page,
 }) => {
@@ -417,10 +437,10 @@ test("a week into a new Congress the chart counts both, with a list for each, th
     await page.goto(`${address}/bills/120/hr/90108`);
     await expect(
       page.locator("section", {
-        has: page.getByRole("heading", { name: "Roll-call votes" }),
+        has: page.getByRole("heading", { name: "How they voted" }),
       }),
     ).toHaveText(
-      /^\s*Roll-call votes\s*This site has no roll-call votes on H\.R\. 90108\.\s*House votes may be behind\.\s*$/,
+      /^\s*How they voted\s*This site has no roll-call votes on H\.R\. 90108\.\s*House votes may be behind\.\s*$/,
     );
     await expect(page.getByRole("contentinfo")).toContainText(
       "House votes may be behind.",
@@ -436,7 +456,8 @@ for (const width of [320, 390, 820, 1280, 2560]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
     expect(await sidewaysScroll(page)).toBe(0);
-    const { drawn, touched } = await page.evaluate(() => {
+    const { drawn, pathsWithoutPoints, touched } = await page.evaluate(() => {
+      let pathsWithoutPoints = 0;
       const isShown = (element: Element) =>
         element.getClientRects().length > 0 &&
         getComputedStyle(element).visibility !== "hidden";
@@ -452,7 +473,10 @@ for (const width of [320, 390, 820, 1280, 2560]) {
           if (!matrix) return [];
           const length = line.getTotalLength();
           // In screen pixels, a point for every 6 of them.
-          const count = Math.ceil((length * matrix.a) / 6);
+          // Not `matrix.a`, which is below zero in a mirrored or turned drawing.
+          const scale = Math.hypot(matrix.a, matrix.b);
+          const count = Math.ceil((length * scale) / 6);
+          if (!(count > 0)) pathsWithoutPoints++;
           return Array.from({ length: count + 1 }, (_, index) => {
             const at = line.getPointAtLength((length * index) / count);
             return new DOMPoint(at.x, at.y).matrixTransform(matrix);
@@ -480,6 +504,7 @@ for (const width of [320, 390, 820, 1280, 2560]) {
       }
       return {
         drawn: points.length,
+        pathsWithoutPoints,
         touched: texts
           .filter(({ box }) =>
             points.some(
@@ -491,6 +516,7 @@ for (const width of [320, 390, 820, 1280, 2560]) {
       };
     });
     expect(drawn).toBeGreaterThan(5000);
+    expect(pathsWithoutPoints).toBe(0);
     expect(touched).toEqual([]);
   });
 }
