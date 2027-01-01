@@ -82,6 +82,16 @@ test.each([
   });
 });
 
+test("a redirect says where it leads, and another error does not", async () => {
+  const redirect = (location: string) =>
+    errorFrom(() => new Response(null, { status: 302, headers: { location } }));
+  const list = "https://www.supremecourt.gov/opinions/USReports.aspx";
+  expect((await redirect("/opinions/USReports.aspx")).redirectedTo).toBe(list);
+  expect((await redirect(list)).redirectedTo).toBe(list);
+  const plain = await errorFrom(() => new Response(null, { status: 302 }));
+  expect(plain.redirectedTo).toBeNull();
+});
+
 test("no response, and a body that breaks off or is too large, are errors", async () => {
   expect(await errorFrom(() => new Error("reset"))).toMatchObject({
     message: "GET /opinions/slipopinion/26: no response",

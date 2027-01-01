@@ -1,4 +1,11 @@
-import { attributesOf, decodeText, elements, textOf } from "./html";
+import {
+  attributesOf,
+  decodeText,
+  type Element,
+  elements,
+  readableElements,
+  textOf,
+} from "./html";
 import { DECREE, justices, PER_CURIAM } from "./justices";
 import { isInTerm } from "./terms";
 
@@ -10,6 +17,9 @@ const site = "https://www.supremecourt.gov";
 
 export const opinionsUrl = (term: number): string =>
   `${site}/opinions/slipopinion/${String(term % 100).padStart(2, "0")}`;
+
+/** Where the address of a list of opinions that does not exist leads. */
+export const missingOpinionsUrl = `${site}/opinions/USReports.aspx`;
 
 export const argumentsUrl = (term: number): string =>
   `${site}/oral_arguments/argument_transcript/${term}`;
@@ -42,11 +52,8 @@ export interface Argument {
   transcriptUrl: string;
 }
 
-/** The rows of the list's tables, without the headings, each as its cells. */
-function readRows(
-  html: string,
-  { title, term, columns }: { title: string; term: number; columns: string[] },
-): { rows: string[][]; tables: number; list: string } {
+/** The part of the page from the list on. */
+function findList(html: string, title: string, term: number): string {
   const page = html.replace(
     /<!--[\s\S]*?-->|<(script|style)\b[\s\S]*?<\/\1\s*>/gi,
     "",
@@ -61,9 +68,12 @@ function readRows(
   if (list === undefined || more.length > 0 || /^\d/.test(list)) {
     throw new Error(`it does not have "${label}" once`);
   }
-  const tables = elements(list, "table");
-  if (tables.length === 0) throw new Error("it has no table");
-  const rows = tables.flatMap(({ inner }) => {
+  return list;
+}
+
+/** The rows of the list's tables, without the headings, each as its cells. */
+function readRows(tables: Element[], columns: string[]): string[][] {
+  return tables.flatMap(({ inner }) => {
     const [heading, ...rest] = elements(inner, "tr");
     const names = elements(heading?.inner ?? "", "th").map((cell) =>
       textOf(cell.inner),
@@ -84,7 +94,6 @@ function readRows(
       return cells;
     });
   });
-  return { rows, tables: tables.length, list };
 }
 
 /** A day written as 9/25/26, as 2026-09-25. Null if there is no such day. */
@@ -128,12 +137,14 @@ function readRevisions(
 ): Pick<Opinion, "revisions" | "malformedRevisions"> {
   const revisions = new Map<string, Revision>();
   let malformedRevisions = 0;
-  const links = elements(html, "a");
-  const isLabelled = /^Revisions?\s*:/.test(textOf(html) ?? "");
-  for (const { tag, inner } of links) {
-    const revisedOn = readDay(textOf(inner));
+  // Each link is read on its own, so that one that cannot be read costs no other.
+  const [label = "", ...links] = html.split(/(?=<a\b)/i);
+  const isLabelled = /^Revisions?\s*:/.test(textOf(label) ?? "");
+  for (const html of links) {
+    const [link] = readableElements(html, "a") ?? [];
+    const revisedOn = readDay(textOf(link?.inner ?? ""));
     const diffUrl = readPdfUrl(
-      attributesOf(tag).values.get("href"),
+      attributesOf(link?.tag ?? "").values.get("href"),
       page,
       "/opinions/",
     );
@@ -142,7 +153,7 @@ function readRevisions(
     } else revisions.set(revisedOn, { revisedOn, diffUrl });
   }
   // Something is written there, but without a link.
-  if (links.length === 0 && textOf(html) !== "") malformedRevisions += 1;
+  if (links.length === 0 && textOf(label) !== "") malformedRevisions += 1;
   return {
     revisions: [...revisions.values()],
     malformedRevisions,
@@ -165,7 +176,10 @@ function readOpinion(
 ): Opinion | null {
   const page = opinionsUrl(term);
   const decidedOn = readDayInTerm(date, term);
-  const [link] = elements(name, "a");
+  // The link to the opinion ends at the first `</a>`. What follows is read apart from it.
+  const [, first = "", rest = ""] =
+    /^([\s\S]*?<\/a\s*>)([\s\S]*)$/i.exec(name) ?? [];
+  const [link] = readableElements(first, "a") ?? [];
   if (!docketNumber || !decidedOn || !link) return null;
   const caseName = textOf(link.inner);
   const { values, isWhole } = attributesOf(link.tag);
@@ -190,11 +204,7 @@ function readOpinion(
       ...(courtSummary === null ? (["courtSummary"] as const) : []),
       ...(citation === null ? (["citation"] as const) : []),
     ],
-    ...readRevisions(
-      name.slice(name.search(/<\/a\s*>/i)).replace(/^<\/a\s*>/i, ""),
-      decidedOn,
-      page,
-    ),
+    ...readRevisions(rest, decidedOn, page),
   };
 }
 
@@ -214,11 +224,17 @@ export function readOpinions(
   html: string,
   term: number,
 ): { items: OpinionItem[]; decrees: number } {
-  const { rows } = readRows(html, {
-    title: `Opinions of the Court - ${term}`,
-    term,
-    columns: ["R-", "Date", "Docket", "Name", "J.", "Citation"],
-  });
+  const list = findList(html, `Opinions of the Court - ${term}`, term);
+  const tables = elements(list, "table");
+  if (tables.length === 0) throw new Error("it has no table");
+  const rows = readRows(tables, [
+    "R-",
+    "Date",
+    "Docket",
+    "Name",
+    "J.",
+    "Citation",
+  ]);
   // What the list has until the first opinion of a term.
   const [only] = rows;
   if (rows.length === 1 && only?.every((cell) => textOf(cell) === "")) {
@@ -271,20 +287,20 @@ export function readOpinions(
 /**
  * Every argument of the Court's list for the term, each once, in its order. `rejected` has the
  * docket number of each that could not be read, or that differs from another of its case and day.
+ * Null if the page is the expected one but has no list, as before the first argument of a term.
  */
 export function readArguments(
   html: string,
   term: number,
-): { items: Argument[]; rejected: string[] } {
-  const { rows, tables, list } = readRows(html, {
-    title: "Argument Transcripts",
-    term,
-    columns: ["Oral Argument", "Date Argued"],
-  });
+): { items: Argument[]; rejected: string[] } | null {
+  const list = findList(html, "Argument Transcripts", term);
+  const tables = elements(list, "table");
   const sessions = list.split("Argument Session:").length - 1;
-  if (sessions !== tables) {
-    throw new Error(`it has ${sessions} sessions but ${tables} tables`);
+  if (sessions !== tables.length) {
+    throw new Error(`it has ${sessions} sessions but ${tables.length} tables`);
   }
+  if (sessions === 0) return null;
+  const rows = readRows(tables, ["Oral Argument", "Date Argued"]);
 
   const items = new Map<string, Argument>();
   const rejected: string[] = [];

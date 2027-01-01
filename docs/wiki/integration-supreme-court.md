@@ -11,7 +11,7 @@ Everything here was checked against the live site on 2026-12-31, unless it says 
 | Opinions of the Court | `https://www.supremecourt.gov/opinions/slipopinion/26` | Two digits |
 | Argument transcripts | `https://www.supremecourt.gov/oral_arguments/argument_transcript/2026` | Four digits |
 
-A run sends four requests, two for each term. `robots.txt` asks for one second between requests and closes `/rss/`, `/images/`, and `/cdn/`. The client waits 1.1 seconds and refuses every address that is not one of these two lists. The docket data in JSON is said to be under `/RSS/`, which is the closed path in capitals, so we leave it alone.
+A run sends four requests, two for each term, the term before first. `robots.txt` asks for one second between requests and closes `/rss/`, `/images/`, and `/cdn/`. The client waits 1.1 seconds and refuses every address that is not one of these two lists. The docket data in JSON is said to be under `/RSS/`, which is the closed path in capitals, so we leave it alone.
 
 The term comes from the date in Washington: it begins on the first Monday of October (`src/supreme-court/terms.ts`). The Court's own pages are not a guide to its dates. In October 2025 the list said that the term began on October 5, which was a Sunday, and on 2026-12-31 the list for 2025 had the introduction of 2026.
 
@@ -26,7 +26,7 @@ The pages are HTML made for readers. `src/supreme-court/html.ts` reads just enou
 - every author code is a justice in `src/supreme-court/justices.ts` or `PC`
 - there is one table of arguments for each session that is named
 
-A list that does not exist is a redirect for opinions (302 to `/opinions/USReports.aspx`). For arguments it is a page with status 200, the label, and no table. Neither can be read as a term without opinions.
+A list that does not exist is a redirect for opinions (302 to `/opinions/USReports.aspx`). For arguments it is a page with status 200, the label, no session, and no table. Only these two answers count as a list that is not there, and [only at the start of a term](#the-start-of-a-term) may one be missing.
 
 **A new justice fails every run** until their code is added to `justices`. The Court explains its codes on its page [Table Information](https://www.supremecourt.gov/opinions/definitions.aspx).
 
@@ -42,23 +42,33 @@ A list that does not exist is a redirect for opinions (302 to `/opinions/USRepor
 
 ## How a run works
 
-A run reads all four pages before it writes. It fails, and stores nothing, if one of them cannot be fetched or recognised, if the list of the term before has no opinions, if no record of a list can be read, or if the [deadline](architecture.md#limits-on-a-run) passes between two pages. It also fails if what it reads does not fit what is stored: an opinion with another docket number than before, or a list that goes up to a lower number than one stored. The number is half of an opinion's key, so a number that changed its meaning would put one case's words on another.
+A run reads all four pages before it writes. It fails, and stores nothing, if one of them cannot be fetched or recognised, if a list is missing other than at the start of a term, if the list of the term before has no opinions, or if no record of a list can be read. A list with a single opinion is the exception to the last rule, because early in a term the one that cannot be read can be the only one. It also fails if what it reads does not fit what is stored: an opinion with another docket number than before, or a list that goes up to a lower number than one stored. The number is half of an opinion's key, so a number that changed its meaning would put one case's words on another.
 
-On the first day of a term the list of arguments has no table until the first transcript is posted, so runs fail for some hours. Transcripts come the same day.
+The source runs last, after sources that can work until the [deadline](architecture.md#limits-on-a-run). It compares the time once, before its first request. If the deadline has passed, it sends nothing and succeeds with `stoppedBy` at `deadline`, as the other sources do. Once it has begun, it finishes its four requests. **A succeeded run therefore does not prove that the lists were read**: a page that says when the data was last updated must leave out runs with `stoppedBy` at `deadline`.
 
-An opinion without a readable day, docket number, name, or PDF is left out, and so is an argument without a readable day, name, or transcript. An argument without a docket number fails the run, because nothing else says which one it is. A day has to be inside the term. Links have to lead to a PDF on `https://www.supremecourt.gov/`. A summary or a citation that cannot be read costs only that field, and the stored value stays; an empty one replaces it. A summary that contains a plain quotation mark counts as unreadable, because the page would give only its first part.
+### The start of a term
+
+When a term begins, the Court may not have its lists yet. We have not seen a first day. Until both lists are there, a run stores nothing of the new term, loads the term before as always, and names what was not there in `listsMissing`. It takes the term as a whole: if only one list is missing, the other is read and checked but not stored, and it is loaded once both are there. This holds only while no record of the new term is stored. After that, a missing list fails the run.
+
+Nothing alerts if a list stays missing. Runs then succeed without the new term, and only `listsMissing` says so.
+
+### Records that cannot be read
+
+An opinion without a readable day, docket number, name, or PDF is left out and counted, and so is an argument without a readable day, name, or transcript. An argument without a docket number fails the run, because nothing else says which one it is. A day has to be inside the term. Links have to lead to a PDF on `https://www.supremecourt.gov/`. A summary or a citation that cannot be read costs only that field, and the stored value stays; an empty one replaces it. A summary that contains a plain quotation mark counts as unreadable, because the page would give only its first part. If the plain marks are an odd number, the end of the link is not certain either, so the whole opinion is left out. Its number is in another cell, so the numbers still have no gap and the run succeeds. An opinion whose number cannot be read fails the run. A revision whose link cannot be read costs only that revision.
 
 | Field of the summary | What it counts |
 | --- | --- |
 | `opinionsStored`, `revisionsStored`, `argumentsStored` | Rows written because they were new or had changed, in both terms |
 | `requests` | Requests sent |
+| `stoppedBy` | `deadline` if the run began too late to send anything, or null |
+| `listsMissing` | The lists of a new term that were not there, such as `opinions of 2027` |
 | `opinionsListed2026`, `argumentsListed2026` | Entries of the term's list, readable or not |
 | `opinionsRejected2026`, `argumentsRejected2026` | Entries left out. They may be stored from an earlier run |
 | `decrees2026` | Decrees in the list of opinions |
 | `summariesMalformed2026`, `citationsMalformed2026`, `revisionsMalformed2026` | Summaries, citations, and revisions that could not be read |
 | `argumentsUnlisted2026` | Stored arguments that the list no longer has. They stay, and pages still count them |
 
-The fields with a year are there for each of the two terms. `src/supreme-court/summary.ts` writes them and reads them back for the page.
+The fields with a year are there for each term that was loaded. A run that stopped at the deadline has none of them and no `listsMissing`. `src/supreme-court/summary.ts` writes them and reads them back for the page.
 
 The first load, on 2026-12-31, stored 76 opinions, one revision, and 79 arguments. A second run wrote nothing.
 

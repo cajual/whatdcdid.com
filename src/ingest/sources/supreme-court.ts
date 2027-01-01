@@ -6,10 +6,15 @@ import {
   courtOpinionRevisions,
   courtOpinions,
 } from "../../db/schema";
-import { createSupremeCourtClient } from "../../supreme-court/client";
+import {
+  createSupremeCourtClient,
+  type SupremeCourtClient,
+  SupremeCourtError,
+} from "../../supreme-court/client";
 import {
   type Argument,
   argumentsUrl,
+  missingOpinionsUrl,
   type Opinion,
   type OpinionItem,
   opinionsUrl,
@@ -18,20 +23,18 @@ import {
 } from "../../supreme-court/pages";
 import { summarizeTerm } from "../../supreme-court/summary";
 import { currentTerm } from "../../supreme-court/terms";
-import type { Source, SourceContext, Tx } from "../types";
+import type { Source, Tx } from "../types";
+
+type List = "opinions" | "arguments";
 
 interface TermLists {
   term: number;
   opinions: ReturnType<typeof readOpinions>;
-  arguments: ReturnType<typeof readArguments>;
+  arguments: NonNullable<ReturnType<typeof readArguments>>;
 }
 
 /** Names the list in the error of a page that cannot be used. */
-function read<T>(
-  what: "opinions" | "arguments",
-  term: number,
-  parse: () => T,
-): T {
+function read<T>(what: List, term: number, parse: () => T): T {
   try {
     return parse();
   } catch (cause) {
@@ -42,52 +45,75 @@ function read<T>(
   }
 }
 
-/** Both lists of each term. Any of them that is not complete and readable fails the run. */
-async function fetchTerms(
-  { fetch, delay, clock, deadline }: SourceContext,
-  current: number,
-) {
-  const client = createSupremeCourtClient({ fetch, delay });
-  const get = (address: string) => {
-    if (client.requests > 0 && clock() >= deadline) {
+/** The term's list of opinions, or null if the Court's site has none for it. */
+async function fetchOpinions(client: SupremeCourtClient, term: number) {
+  let page: string;
+  try {
+    page = await client.get(opinionsUrl(term));
+  } catch (error) {
+    if (
+      error instanceof SupremeCourtError &&
+      error.redirectedTo === missingOpinionsUrl
+    ) {
+      return null;
+    }
+    throw error;
+  }
+  const opinions = read("opinions", term, () => readOpinions(page, term));
+  // A list of one cannot show that the page has changed, and early in a term it can be that one.
+  if (
+    opinions.items.length > 1 &&
+    opinions.items.every(({ opinion }) => !opinion)
+  ) {
+    throw new Error(
+      `supreme-court: none of the ${opinions.items.length} opinions of ${term} could be read`,
+    );
+  }
+  return opinions;
+}
+
+/** The term's list of arguments, or null if the Court's site has none for it. */
+async function fetchArguments(client: SupremeCourtClient, term: number) {
+  const page = await client.get(argumentsUrl(term));
+  const argued = read("arguments", term, () => readArguments(page, term));
+  if (argued?.items.length === 0) {
+    throw new Error(
+      `supreme-court: none of the ${argued.rejected.length} arguments of ${term} could be read`,
+    );
+  }
+  return argued;
+}
+
+/**
+ * Both lists of each term. One that is not complete and readable fails the run. Only those of the
+ * current term can be missing: then the term is left out, and `missing` names them.
+ */
+async function fetchTerms(client: SupremeCourtClient, current: number) {
+  const terms: TermLists[] = [];
+  const missing: List[] = [];
+  for (const term of [current - 1, current]) {
+    const opinions = await fetchOpinions(client, term);
+    const argued = await fetchArguments(client, term);
+    if (opinions && argued) {
+      terms.push({ term, opinions, arguments: argued });
+    } else {
+      if (!opinions) missing.push("opinions");
+      if (!argued) missing.push("arguments");
+    }
+    if (term === current) continue;
+    if (missing.length > 0) {
       throw new Error(
-        `supreme-court: the deadline passed after ${client.requests} of 4 pages`,
+        `supreme-court: the list of ${missing.join(" and ")} of ${term} is not there`,
       );
     }
-    return client.get(address);
-  };
-  const terms: TermLists[] = [];
-  for (const term of [current, current - 1]) {
-    const opinionsPage = await get(opinionsUrl(term));
-    const opinions = read("opinions", term, () =>
-      readOpinions(opinionsPage, term),
-    );
     // Only a term in progress can be without an opinion.
-    if (opinions.items.length === 0 && term !== current) {
+    if (opinions?.items.length === 0) {
       throw new Error(
         `supreme-court: the list of opinions of ${term} is empty`,
       );
     }
-    if (
-      opinions.items.length > 0 &&
-      opinions.items.every(({ opinion }) => !opinion)
-    ) {
-      throw new Error(
-        `supreme-court: none of the ${opinions.items.length} opinions of ${term} could be read`,
-      );
-    }
-    const argumentsPage = await get(argumentsUrl(term));
-    const argued = read("arguments", term, () =>
-      readArguments(argumentsPage, term),
-    );
-    if (argued.items.length === 0) {
-      throw new Error(
-        `supreme-court: none of the ${argued.rejected.length} arguments of ${term} could be read`,
-      );
-    }
-    terms.push({ term, opinions, arguments: argued });
   }
-  return { terms, requests: client.requests };
+  return { terms, missing };
 }
 
 type StoredOpinion = Pick<
@@ -248,12 +274,24 @@ export async function storeArguments(
 export const supremeCourt: Source = {
   id: "supreme-court",
   async run(ctx) {
+    // This source runs last, so the others can have used all the time. Its four requests are
+    // few enough to finish once they have begun.
+    if (ctx.clock() >= ctx.deadline) {
+      return {
+        opinionsStored: 0,
+        revisionsStored: 0,
+        argumentsStored: 0,
+        requests: 0,
+        stoppedBy: "deadline",
+      };
+    }
     // Fetch everything before the first use of `tx`, so no table is locked while a request
     // is in flight.
     const current = currentTerm(ctx.now);
-    const { terms, requests } = await fetchTerms(ctx, current);
+    const client = createSupremeCourtClient(ctx);
+    const { terms, missing } = await fetchTerms(client, current);
 
-    const numbers = terms.map(({ term }) => term);
+    const numbers = [current - 1, current];
     const storedOpinions = await ctx.db
       .select({
         term: courtOpinions.term,
@@ -278,6 +316,16 @@ export const supremeCourt: Source = {
       .where(inArray(courtArguments.term, numbers));
     const storedOf = (term: number) =>
       storedOpinions.filter((opinion) => opinion.term === term);
+    if (
+      missing.length > 0 &&
+      [...storedOpinions, ...storedArguments].some(
+        ({ term }) => term === current,
+      )
+    ) {
+      throw new Error(
+        `supreme-court: the list of ${missing.join(" and ")} of ${current} is not there, but records of that term are stored`,
+      );
+    }
     for (const { term, opinions } of terms) {
       checkNumbers(term, opinions.items, storedOf(term));
     }
@@ -340,7 +388,9 @@ export const supremeCourt: Source = {
       opinionsStored: stored.opinions,
       revisionsStored: stored.revisions,
       argumentsStored: stored.arguments,
-      requests,
+      requests: client.requests,
+      stoppedBy: null,
+      listsMissing: missing.map((what) => `${what} of ${current}`),
       ...summary,
     };
   },

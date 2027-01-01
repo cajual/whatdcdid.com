@@ -16,7 +16,10 @@ const { db, close } = createDb(process.env.TEST_DATABASE_URL ?? "");
 
 const now = new Date("2026-12-31T12:00:00Z");
 const later = new Date("2026-12-31T12:30:00Z");
-const deadline = new Date("2026-12-31T12:50:00Z");
+const minutesLeft = 20;
+
+const minutesAfter = (time: Date, minutes: number) =>
+  new Date(time.getTime() + minutes * 60_000);
 
 const recorded = (name: string) =>
   readFileSync(
@@ -27,40 +30,61 @@ const recorded = (name: string) =>
     "utf8",
   );
 
-/** The pages in the order in which a run asks for them. */
 const pages = {
-  opinions2026: recorded("opinions.2026"),
-  arguments2026: recorded("arguments.2026"),
   opinions2025: recorded("opinions.2025"),
   arguments2025: recorded("arguments.2025"),
+  opinions2026: recorded("opinions.2026"),
+  arguments2026: recorded("arguments.2026"),
+  // What the site answers for a term that has not begun.
+  opinions2027: new URL("https://www.supremecourt.gov/opinions/USReports.aspx"),
+  arguments2027: recorded("arguments.2027.before-the-first"),
 };
-const addresses = [
-  "https://www.supremecourt.gov/opinions/slipopinion/26",
-  "https://www.supremecourt.gov/oral_arguments/argument_transcript/2026",
-  "https://www.supremecourt.gov/opinions/slipopinion/25",
-  "https://www.supremecourt.gov/oral_arguments/argument_transcript/2025",
-];
+const addresses: Record<keyof typeof pages, string> = {
+  opinions2025: "https://www.supremecourt.gov/opinions/slipopinion/25",
+  arguments2025:
+    "https://www.supremecourt.gov/oral_arguments/argument_transcript/2025",
+  opinions2026: "https://www.supremecourt.gov/opinions/slipopinion/26",
+  arguments2026:
+    "https://www.supremecourt.gov/oral_arguments/argument_transcript/2026",
+  opinions2027: "https://www.supremecourt.gov/opinions/slipopinion/27",
+  arguments2027:
+    "https://www.supremecourt.gov/oral_arguments/argument_transcript/2027",
+};
 
-/** Runs the source once, with `changes` to the recorded pages. Null is a server error. */
+function respond(answer: string | URL | null | undefined): Response {
+  if (typeof answer === "string") return new Response(answer);
+  return answer
+    ? new Response(null, {
+        status: 302,
+        headers: { location: answer.pathname },
+      })
+    : new Response("", { status: 503 });
+}
+
+/**
+ * Runs the source once, with `changes` to the recorded pages. Null is a server error, and a URL
+ * is a redirect to it. `clock` is given how many requests were sent.
+ */
 async function run(
-  changes: Partial<Record<keyof typeof pages, string | null>> = {},
+  changes: Partial<Record<keyof typeof pages, string | URL | null>> = {},
   at = now,
-  clock: () => Date = () => at,
+  clock: (requests: number) => Date = () => at,
 ) {
-  const answers = Object.values({ ...pages, ...changes });
+  const answers = new Map(
+    Object.entries({ ...pages, ...changes }).map(([key, answer]) => [
+      addresses[key as keyof typeof pages],
+      answer,
+    ]),
+  );
   const events: (string | number)[] = [];
-  let requests = 0;
   const result = await runSource(
     {
       db,
-      clock,
+      clock: () =>
+        clock(events.filter((event) => typeof event === "string").length),
       fetch: async (input) => {
         events.push(String(input));
-        const body = answers[requests];
-        requests += 1;
-        return typeof body === "string"
-          ? new Response(body)
-          : new Response("", { status: 503 });
+        return respond(answers.get(String(input)));
       },
       delay: async (ms) => {
         events.push(ms);
@@ -69,7 +93,7 @@ async function run(
       createCongressClient: (budget) =>
         createCongressClient({ fetch, apiKey: "unused", budget }),
       secrets: [],
-      deadline,
+      deadline: minutesAfter(at, minutesLeft),
     },
     supremeCourt,
   );
@@ -117,16 +141,23 @@ test("a run stores both terms with four requests, each more than a second after 
   const { status, error, summary, events } = await run();
   expect(error).toBeUndefined();
   expect(status).toBe("succeeded");
-  expect(events).toEqual(
-    addresses.flatMap((address, index) =>
-      index === 0 ? [address] : [1100, address],
-    ),
-  );
+  // The term before comes first.
+  expect(events).toEqual([
+    addresses.opinions2025,
+    1100,
+    addresses.arguments2025,
+    1100,
+    addresses.opinions2026,
+    1100,
+    addresses.arguments2026,
+  ]);
   expect(summary).toEqual({
     opinionsStored: 76,
     revisionsStored: 1,
     argumentsStored: 79,
     requests: 4,
+    stoppedBy: null,
+    listsMissing: [],
     opinionsListed2026: 3,
     opinionsRejected2026: 0,
     decrees2026: 0,
@@ -332,12 +363,104 @@ test("a term without an opinion yet is loaded as such", async () => {
   expect(summary).toMatchObject({ opinionsListed2026: 0, opinionsStored: 73 });
 });
 
-test("from the first Monday of October a run asks for the new term", async () => {
-  const { events } = await run({}, new Date("2027-10-04T12:00:00Z"));
-  expect(events).toEqual([
-    "https://www.supremecourt.gov/opinions/slipopinion/27",
+/** The first Monday of October, on which the term of 2027 begins. */
+const newTerm = new Date("2027-10-04T12:00:00Z");
+const opinions2027 = emptyOpinions(2027);
+/** The list of 2026 as one of 2027. */
+const arguments2027 = pages.arguments2026
+  .replaceAll("2026", "2027")
+  .replace(/\/26<\/td>/g, "/27</td>");
+
+test("from the first Monday of October a run asks for the new term, and loads the one before while the new lists are not there", async () => {
+  const { status, error, summary, events } = await run({}, newTerm);
+  expect(error).toBeUndefined();
+  expect(status).toBe("succeeded");
+  expect(events.filter((event) => event !== 1100)).toEqual([
+    addresses.opinions2026,
+    addresses.arguments2026,
+    addresses.opinions2027,
+    addresses.arguments2027,
   ]);
+  expect(summary).toMatchObject({
+    opinionsStored: 3,
+    argumentsStored: 21,
+    listsMissing: ["opinions of 2027", "arguments of 2027"],
+    opinionsListed2026: 3,
+  });
+  // The run has no count of a term it did not load.
+  expect(summary).not.toHaveProperty("opinionsListed2027");
 });
+
+test.each([
+  ["opinions", { arguments2027 }],
+  ["arguments", { opinions2027 }],
+])(
+  "a new term of which only the %s are not there is not loaded, in run after run",
+  async (what, changes) => {
+    for (const argumentsStored of [21, 0]) {
+      const { error, summary } = await run(changes, newTerm);
+      expect(error).toBeUndefined();
+      expect(summary).toMatchObject({
+        argumentsStored,
+        listsMissing: [`${what} of 2027`],
+      });
+      expect(summary).not.toHaveProperty("argumentsListed2027");
+    }
+    const rows = await stored();
+    expect(rows.arguments.every(({ term }) => term === 2026)).toBe(true);
+  },
+);
+
+test.each([
+  ["opinions", { arguments2027 }],
+  ["arguments", { opinions2027 }],
+])(
+  "the %s of a term that are gone after records of it were stored fail the run",
+  async (what, changes) => {
+    const first = await run({ opinions2027, arguments2027 }, newTerm);
+    expect(first.error).toBeUndefined();
+    expect(first.summary).toMatchObject({ argumentsListed2027: 21 });
+    const before = await stored();
+    const { status, error } = await run(changes, newTerm);
+    expect(status).toBe("failed");
+    expect(error).toContain(
+      `the list of ${what} of 2027 is not there, but records of that term are stored`,
+    );
+    expect(await stored()).toEqual(before);
+  },
+);
+
+test.each<[string, Parameters<typeof run>[0], string]>([
+  [
+    "a redirect to another page",
+    { opinions2027: new URL("https://www.supremecourt.gov/error.aspx") },
+    "slipopinion/27: 302",
+  ],
+  ["a server error", { opinions2027: null }, "slipopinion/27: 503"],
+  [
+    "arguments that were cut off",
+    { arguments2027: pages.arguments2027.slice(0, -20) },
+    "the list of arguments of 2027 cannot be used: it does not end",
+  ],
+  [
+    "a redirect for the term before",
+    { opinions2026: pages.opinions2027 },
+    "the list of opinions of 2026 is not there",
+  ],
+  [
+    "no list of arguments for the term before",
+    { arguments2026: pages.arguments2027.replaceAll("2027", "2026") },
+    "the list of arguments of 2026 is not there",
+  ],
+])(
+  "at the start of a term, %s still fails the run",
+  async (_, changes, error) => {
+    const result = await run(changes, newTerm);
+    expect(result.status).toBe("failed");
+    expect(result.error).toContain(error);
+    expect((await stored()).arguments).toEqual([]);
+  },
+);
 
 /** The list of 2026 with only its first opinion, R-1. */
 const onlyFirst = change(
@@ -407,12 +530,60 @@ test("an empty list of the term before fails a first run", async () => {
   expect((await stored()).opinions).toEqual([]);
 });
 
-test("a run that reaches the deadline between two pages fails and stores nothing", async () => {
-  const { status, error, events } = await run({}, now, () => deadline);
-  expect(status).toBe("failed");
-  expect(error).toContain("the deadline passed after 1 of 4 pages");
-  expect(events).toEqual([
-    "https://www.supremecourt.gov/opinions/slipopinion/26",
-  ]);
-  expect((await stored()).opinions).toEqual([]);
+test("a run that starts after the deadline sends nothing, succeeds, and says that it stopped", async () => {
+  await run();
+  const before = await stored();
+  const { status, summary, events } = await run({}, later, () =>
+    minutesAfter(later, minutesLeft),
+  );
+  expect(status).toBe("succeeded");
+  expect(events).toEqual([]);
+  expect(summary).toEqual({
+    opinionsStored: 0,
+    revisionsStored: 0,
+    argumentsStored: 0,
+    requests: 0,
+    stoppedBy: "deadline",
+  });
+  expect(await stored()).toEqual(before);
+});
+
+test("a run that has begun finishes its four requests past the deadline", async () => {
+  const { status, summary, events } = await run({}, now, (requests) =>
+    minutesAfter(now, requests === 0 ? minutesLeft - 1 : minutesLeft),
+  );
+  expect(status).toBe("succeeded");
+  expect(events.filter((event) => event !== 1100)).toHaveLength(4);
+  expect(summary).toMatchObject({ opinionsStored: 76, stoppedBy: null });
+});
+
+test("an opinion whose link has an odd number of quotation marks is counted, and the rest is stored", async () => {
+  const opinions2026 = change(
+    pages.opinions2026,
+    / title="The Fourth Circuit[^"]*"/,
+    ' title="6" pipe"',
+  );
+  const { status, summary } = await run({ opinions2026 });
+  expect(status).toBe("succeeded");
+  expect(summary).toMatchObject({
+    opinionsStored: 75,
+    opinionsListed2026: 3,
+    opinionsRejected2026: 1,
+  });
+});
+
+test("the only opinion of a new term can be one that cannot be read", async () => {
+  const { status, summary } = await run({
+    opinions2026: change(
+      onlyFirst,
+      / title="The Fourth Circuit[^"]*"/,
+      ' title="6" pipe"',
+    ),
+  });
+  expect(status).toBe("succeeded");
+  expect(summary).toMatchObject({
+    opinionsStored: 73,
+    opinionsListed2026: 1,
+    opinionsRejected2026: 1,
+  });
 });

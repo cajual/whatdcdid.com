@@ -18,6 +18,18 @@ const maxBytes = 5_000_000;
 /** A request to supremecourt.gov that failed. The message never quotes the body. */
 export class SupremeCourtError extends RequestError {
   override name = "SupremeCourtError";
+  /** Where the answer redirects to, or null if it does not. */
+  readonly redirectedTo: string | null;
+
+  constructor(
+    message: string,
+    options: ConstructorParameters<typeof RequestError>[1] & {
+      redirectedTo?: string | null;
+    },
+  ) {
+    super(message, options);
+    this.redirectedTo = options.redirectedTo ?? null;
+  }
 }
 
 export interface SupremeCourtClient {
@@ -66,9 +78,14 @@ export function createSupremeCourtClient(options: {
 
       const { status } = response;
       if (status !== 200) {
+        const location = response.headers.get("location");
         throw new SupremeCourtError(`${label}: ${status}`, {
           status,
           isTransient: status === 429 || status >= 500,
+          redirectedTo:
+            status === 302 && location !== null
+              ? (URL.parse(location, url)?.href ?? null)
+              : null,
         });
       }
 

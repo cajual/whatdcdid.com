@@ -263,6 +263,51 @@ describe("the list of opinions", () => {
     });
   });
 
+  test.each([
+    ["an odd number of marks", 'title="6" pipe"'],
+    ["an odd number of marks and an apostrophe", `title="6" pipe's"`],
+    ["an odd number of marks and a >", 'title="6" pipe > 4"'],
+    ["a > right after the mark that ends it early", 'title="6"> pipe"'],
+  ])("a summary with %s costs only its opinion", (_, title) => {
+    const row = firstRow.replace(/title="[^"]*"/, () => title);
+    expect(row).not.toBe(firstRow);
+    const { items } = readOpinions(change(opinions2026, firstRow, row), 2026);
+    expect(items.map(({ opinion }) => opinion?.rNumber)).toEqual([
+      3,
+      2,
+      undefined,
+    ]);
+    // Still listed, so the numbers have no gap.
+    expect(items[2]).toEqual({
+      rNumber: 1,
+      docketNumber: "26A476",
+      opinion: null,
+    });
+  });
+
+  test("a number in a tag with an odd number of marks fails the list", () => {
+    const html = change(
+      opinions2026,
+      ">1</td>",
+      `><b title="6" pipe">1</b></td>`,
+    );
+    expect(() => readOpinions(html, 2026)).toThrow(
+      'an entry has the number ""',
+    );
+  });
+
+  test("a citation in a tag with an odd number of marks could not be read", () => {
+    const row = change(
+      firstRow,
+      "610 U.S. 1",
+      '<i title="6" pipe">610 U.S. 1</i>',
+    );
+    expect(withFirstRow(row)).toMatchObject({
+      citation: null,
+      malformedColumns: ["citation"],
+    });
+  });
+
   test("a link without a title has a summary that could not be read", () => {
     const row = firstRow.replace(/title="[^"]*"/, "");
     expect(withFirstRow(row)).toMatchObject({
@@ -299,6 +344,29 @@ describe("the list of opinions", () => {
     });
   });
 
+  test.each([
+    ["an odd number of marks", `title="6" pipe">12/10/26</a>`],
+    ["no end", ">12/10/26"],
+  ])("a revision link with %s costs only that revision", (_, end) => {
+    const html = change(
+      opinions2026,
+      ">12/10/26</a>",
+      ` ${end}, <a href='/opinions/26pdf/b.pdf' title="b">1/5/27</a>`,
+    );
+    expect(opinionsOf(html)).toHaveLength(3);
+    expect(opinionsOf(html)[0]).toMatchObject({
+      rNumber: 3,
+      caseName: "Salazar v. Paramount Global",
+      malformedRevisions: 1,
+      revisions: [
+        {
+          revisedOn: "2027-01-05",
+          diffUrl: "https://www.supremecourt.gov/opinions/26pdf/b.pdf",
+        },
+      ],
+    });
+  });
+
   test("several revisions are read, and two of one day are one with the newer link", () => {
     const html = opinions2026.replace(
       ">12/10/26</a>",
@@ -324,9 +392,15 @@ describe("the list of arguments", () => {
     )?.[0] ?? "";
   const changeRow = (from: string, to: string) =>
     change(arguments2026, row, change(row, from, to));
+  /** `readArguments` of a page that has a list. */
+  const argumentsOf = (html: string, term = 2026) => {
+    const list = readArguments(html, term);
+    if (!list) throw new Error("expected a list");
+    return list;
+  };
 
   test("an argument has its fields as printed", () => {
-    const { items, rejected } = readArguments(arguments2026, 2026);
+    const { items, rejected } = argumentsOf(arguments2026, 2026);
     expect(rejected).toEqual([]);
     expect(items).toHaveLength(21);
     expect(items[0]).toEqual({
@@ -339,18 +413,35 @@ describe("the list of arguments", () => {
   });
 
   test("every session of a longer list is read", () => {
-    const { items, rejected } = readArguments(recorded("arguments.2025"), 2025);
+    const { items, rejected } = argumentsOf(recorded("arguments.2025"), 2025);
     expect(rejected).toEqual([]);
     expect(items).toHaveLength(58);
     expect(items.map(({ docketNumber }) => docketNumber)).toContain("25A312");
   });
 
+  test("before the first session there is no list", () => {
+    const html = recorded("arguments.2027.before-the-first");
+    expect(readArguments(html, 2027)).toBeNull();
+  });
+
   test.each([
     [
-      "has no session yet",
+      "has no table and is another term's",
       () => recorded("arguments.2027.before-the-first"),
+      2026,
+      'it does not have "Term Year: 2026" once',
+    ],
+    [
+      "has no table and was cut off",
+      () => recorded("arguments.2027.before-the-first").slice(0, -20),
       2027,
-      "it has no table",
+      "it does not end",
+    ],
+    [
+      "has sessions but no table",
+      () => arguments2026.replace(/<table[\s\S]*?<\/table>/g, ""),
+      2026,
+      "it has 3 sessions but 0 tables",
     ],
     [
       "is another term's",
@@ -400,16 +491,16 @@ describe("the list of arguments", () => {
     ["a transcript that is no PDF", "_i425.pdf", "_i425"],
     ["no transcript", "href=", "name="],
   ])("an argument with %s is left out, with its number", (_, from, to) => {
-    const { items, rejected } = readArguments(changeRow(from, to), 2026);
+    const { items, rejected } = argumentsOf(changeRow(from, to), 2026);
     expect(items).toHaveLength(20);
     expect(rejected).toEqual(["25-459"]);
   });
 
   test("an argument listed twice counts once, and one that differs is counted as left out", () => {
-    const twice = readArguments(change(arguments2026, row, row + row), 2026);
+    const twice = argumentsOf(change(arguments2026, row, row + row), 2026);
     expect(twice.items).toHaveLength(21);
     expect(twice.rejected).toEqual([]);
-    const other = readArguments(
+    const other = argumentsOf(
       change(arguments2026, row, row + row.replace("_i425", "_other")),
       2026,
     );
@@ -423,6 +514,6 @@ describe("the list of arguments", () => {
       row,
       row + row.replace("10/14/26", "10/15/26"),
     );
-    expect(readArguments(html, 2026).items).toHaveLength(22);
+    expect(argumentsOf(html, 2026).items).toHaveLength(22);
   });
 });

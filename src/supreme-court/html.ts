@@ -10,8 +10,11 @@ export interface Element {
   inner: string;
 }
 
-/** Every element of this name. It must not contain another of the same name. */
-export function elements(html: string, name: string): Element[] {
+/**
+ * Every element of this name, or null if one cannot be read, as when the quotation marks in its
+ * tag are not in pairs. It must not contain another of the same name.
+ */
+export function readableElements(html: string, name: string): Element[] | null {
   const found = [
     ...html.matchAll(
       new RegExp(
@@ -21,9 +24,13 @@ export function elements(html: string, name: string): Element[] {
     ),
   ].map(([, tag = "", inner = ""]) => ({ tag, inner }));
   const opened = html.match(new RegExp(`<${name}\\b`, "gi"))?.length ?? 0;
-  if (found.length !== opened) {
-    throw new Error(`a <${name}> in it does not end`);
-  }
+  return found.length === opened ? found : null;
+}
+
+/** Every element of this name. Throws if one cannot be read. */
+export function elements(html: string, name: string): Element[] {
+  const found = readableElements(html, name);
+  if (!found) throw new Error(`a <${name}> in it does not end`);
   return found;
 }
 
@@ -82,9 +89,9 @@ export function decodeText(text: string): string | null {
 
 /** The text of a piece of HTML, or null if a part of it cannot be read. */
 export function textOf(html: string): string | null {
-  return decodeText(
-    html
-      .replace(/<br\b[^>]*>/gi, " ")
-      .replace(new RegExp(`</?[a-z]${restOfTag}`, "gi"), ""),
-  );
+  const text = html
+    .replace(/<br\b[^>]*>/gi, " ")
+    .replace(new RegExp(`</?[a-z]${restOfTag}`, "gi"), "");
+  // A part of a tag is left if its quotation marks are not in pairs.
+  return /<\/?[a-z]|>/i.test(text) ? null : decodeText(text);
 }
