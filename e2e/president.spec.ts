@@ -459,6 +459,100 @@ test("each chapter has its own colour in the built site", async ({ page }) => {
   ]);
 });
 
+test("no style of the page depends on the order in which the built site loads its stylesheets", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const theme of ["light", "dark"] as const) {
+      await storeThemeChoice(page, theme);
+      await page.goto("/president");
+      const { sheets, changed } = await page.evaluate(async () => {
+        const links = [
+          ...document.querySelectorAll<HTMLLinkElement>(
+            'link[rel="stylesheet"]',
+          ),
+        ];
+        const styles = () =>
+          [
+            ...document.querySelectorAll(
+              ".poster *, .president-page, .president-page *",
+            ),
+          ].flatMap((element) =>
+            [undefined, "::before", "::after"].map((pseudo) => {
+              const style = getComputedStyle(element, pseudo);
+              return {
+                name: `${element.tagName}.${element.getAttribute("class")}${pseudo ?? ""}`,
+                values: new Map(
+                  [...style].map((name) => [
+                    name,
+                    style.getPropertyValue(name),
+                  ]),
+                ),
+              };
+            }),
+          );
+        const before = styles();
+        // Moving a link would load it again, so the files are copied in the other order.
+        const texts = await Promise.all(
+          links.map(async ({ href }) => (await fetch(href)).text()),
+        );
+        for (const link of links) link.disabled = true;
+        document.adoptedStyleSheets = texts.toReversed().map((text) => {
+          const sheet = new CSSStyleSheet();
+          sheet.replaceSync(text);
+          return sheet;
+        });
+        const after = styles();
+        return {
+          sheets: links.length,
+          changed: [
+            ...new Set(
+              before.flatMap(({ name, values }, index) =>
+                [...values]
+                  .filter(
+                    ([property, value]) =>
+                      after[index]?.values.get(property) !== value,
+                  )
+                  .map(
+                    ([property, value]) =>
+                      `${name} ${property}: ${value} or ${after[index]?.values.get(property)}`,
+                  ),
+              ),
+            ),
+          ],
+        };
+      });
+      expect(sheets).toBeGreaterThan(3);
+      expect(changed, `${theme} at ${width}`).toEqual([]);
+    }
+  }
+});
+
+test("a rule of the page and one of its parts do not decide by their order", async ({
+  page,
+}) => {
+  await page.goto("/president");
+  // Each of these has two rules from different files, which the build can join in any order.
+  const sizes = await page.evaluate(() => {
+    const rem = Number.parseFloat(
+      getComputedStyle(document.documentElement).fontSize,
+    );
+    const of = (selector: string, property: string) => {
+      const element = document.querySelector(selector);
+      if (!element) throw new Error(`The page has no ${selector}`);
+      const size = getComputedStyle(element).getPropertyValue(property);
+      return Math.round((100 * Number.parseFloat(size)) / rem) / 100;
+    };
+    return [
+      of(".president-page .metro", "padding-top"),
+      of(".president-page .sources h2", "font-size"),
+    ];
+  });
+  expect(sizes).toEqual([2.6, 1.6]);
+});
+
 test("a page 699.33 pixels wide, as a zoomed one can be, has the chart of a phone", async ({
   page,
 }) => {
