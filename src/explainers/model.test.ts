@@ -15,6 +15,7 @@ import {
   describeCallError,
   explainOpinion,
   isTooLarge,
+  summarizeCallError,
 } from "./model";
 import { systemPrompt } from "./prompt";
 
@@ -34,7 +35,10 @@ const explain = (response: () => Response) => {
   );
 };
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+});
 
 test("sends the PDF, the facts, and the instructions, and returns the checked answer", async () => {
   const sent = await explain(() => answer());
@@ -278,4 +282,73 @@ test.each([
     }),
   );
   expect(typeof choice === "string" ? choice : "client").toBe(expected);
+});
+
+// Every variable that the SDK reads, apart from ANTHROPIC_CUSTOM_HEADERS.
+const sdkVariables = {
+  ANTHROPIC_BASE_URL: "https://elsewhere.test",
+  ANTHROPIC_API_KEY: "other-key",
+  ANTHROPIC_AUTH_TOKEN: "other-token",
+  ANTHROPIC_WEBHOOK_SIGNING_KEY: "other-webhook",
+  ANTHROPIC_LOG: "debug",
+  ANTHROPIC_PROFILE: "other",
+  ANTHROPIC_CONFIG_DIR: "/nowhere",
+  ANTHROPIC_ORGANIZATION_ID: "other-organization",
+  ANTHROPIC_WORKSPACE_ID: "other-workspace",
+  ANTHROPIC_SERVICE_ACCOUNT_ID: "other-account",
+  ANTHROPIC_SCOPE: "other-scope",
+  ANTHROPIC_FEDERATION_RULE_ID: "other-rule",
+  ANTHROPIC_IDENTITY_TOKEN: "other-identity",
+  ANTHROPIC_IDENTITY_TOKEN_FILE: "/nowhere/token",
+  ANTHROPIC_OPEN_TELEMETRY: "true",
+  ANTHROPIC_OPEN_TELEMETRY_PROPAGATION: "true",
+  ANTHROPIC_OPEN_TELEMETRY_TRACES_CONTENT_MODE: "content",
+  ANTHROPIC_OPEN_TELEMETRY_TRACES_MAX_CONTENT_BYTES: "1000",
+};
+
+test("the environment of another tool changes neither the host nor the headers", async () => {
+  const sentNow = async () => {
+    const { client, requests } = fakeExplainerClient(() => answer());
+    await explainOpinion(client, pdf, facts);
+    return requests.map(({ url, headers, body }) => ({
+      url,
+      headers: Object.fromEntries(headers),
+      body,
+    }));
+  };
+  for (const name of [...Object.keys(sdkVariables), "ANTHROPIC_CUSTOM_HEADERS"])
+    vi.stubEnv(name, undefined);
+  const clean = await sentNow();
+  for (const [name, value] of Object.entries(sdkVariables))
+    vi.stubEnv(name, value);
+  const sent = await sentNow();
+  expect(sent).toEqual(clean);
+  expect(sent).toHaveLength(1);
+  expect(sent[0]?.url).toBe("https://api.anthropic.com/v1/messages");
+  // This is how the SDK sends an API key.
+  expect(sent[0]?.headers.authorization).toBe("Bearer test-key");
+  expect(JSON.stringify(sent)).not.toMatch(/other-|elsewhere/);
+});
+
+test("the source stays off while ANTHROPIC_CUSTOM_HEADERS is set, and its value is not named", () => {
+  const env = {
+    DATABASE_URL: "postgres://u:p@h/db",
+    CONGRESS_API_KEY: "abc",
+    EXPLAINERS: true,
+    ANTHROPIC_API_KEY: "sk-ant-x",
+  };
+  vi.stubEnv("ANTHROPIC_CUSTOM_HEADERS", "X-Other: secret");
+  expect(chooseExplainerClient(env)).toBe("ANTHROPIC_CUSTOM_HEADERS is set");
+  // The SDK takes this for unset.
+  vi.stubEnv("ANTHROPIC_CUSTOM_HEADERS", " ");
+  expect(typeof chooseExplainerClient(env)).toBe("object");
+});
+
+test("the short form of an error holds no more than names", async () => {
+  const sent = await explain(() =>
+    apiError(400, "odd\u0000type \ud83d", "words", "a b"),
+  );
+  expect(summarizeCallError("error" in sent ? sent.error : null)).toBe(
+    "400 - -",
+  );
 });

@@ -512,7 +512,7 @@ export const explainers: Source = {
               return { kind: "stopped", by: "account", error: refusal };
             }
             stoppedAt = null;
-            firstRejection ??= `${key}: ${described}`;
+            firstRejection ??= `${key}: ${summarizeCallError(error)}`;
             return { kind: "inferred", content, stop, error: refusal };
           }
           case "temporary":
@@ -520,7 +520,7 @@ export const explainers: Source = {
           case "timedOut":
             return failed("timedOut");
           case "rejected":
-            firstRejection ??= `${key}: ${described}`;
+            firstRejection ??= `${key}: ${summarizeCallError(error)}`;
             isAccountFine = true;
             if (isStoppedAt(key)) stoppedAt = null;
             if (requests === 2 && counts.rejected === 1) {

@@ -15,7 +15,10 @@ import {
   explainers,
   ingestRuns,
 } from "../../db/schema";
-import type { ExplainerClient } from "../../explainers/model";
+import type {
+  ExplainerClient,
+  ExplainersSkipped,
+} from "../../explainers/model";
 import { runSource } from "../run";
 import { explainers as source } from "./explainers";
 
@@ -65,7 +68,7 @@ interface Options {
   /** The time, given how many requests to the model were sent. */
   clock?: (requests: number) => Date;
   /** Why there is no client. */
-  skipped?: "off" | "no key";
+  skipped?: ExplainersSkipped;
   /** In place of the client that `api` answers. */
   client?: ExplainerClient;
 }
@@ -128,7 +131,7 @@ beforeEach(async () => {
 
 afterAll(close);
 
-test.each(["off", "no key"] as const)(
+test.each(["off", "no key", "ANTHROPIC_CUSTOM_HEADERS is set"] as const)(
   "when it is skipped (%s) it asks nobody, succeeds, and says how many wait",
   async (skipped) => {
     await addOpinions(2);
@@ -576,7 +579,7 @@ test("a document the API rejects is counted, the run succeeds, and it is not sen
     rejected: 1,
     waiting: 1,
     requests: 3,
-    firstRejection: `2026-3: 400 invalid_request_error ${code}: ${words}`,
+    firstRejection: `2026-3: 400 invalid_request_error ${code}`,
   });
   const later = await run({ at: hoursLater(48) });
   expect(later.fetched).toEqual([]);
@@ -633,7 +636,7 @@ test("a 400 twice at the same opinion is the opinion's fault, and the run goes o
     rejectedInferred: 1,
     waiting: 1,
     stoppedAt: null,
-    firstRejection: "2026-3: 400 invalid_request_error: words",
+    firstRejection: "2026-3: 400 invalid_request_error -",
     failures: [expect.stringMatching(/^2026-3 rejected .* inferred$/)],
   });
   const later = await run({ at: hoursLater(48) });
@@ -727,6 +730,32 @@ test("two rejected documents at the start of a run stop and fail it", async () =
   const second = await run({ at: hoursLater(0.5) });
   expect(second.status).toBe("succeeded");
   expect(second.asked).toEqual(["Case 3", "Case 2", "Case 1"]);
+});
+
+test("no words of the API reach the summary, so none can make Postgres refuse it", async () => {
+  await addOpinions(3);
+  // A NUL and, at the place where a message is cut, a character of two halves.
+  const words = `\u0000${"a".repeat(298)}\u{1f600} private words`;
+  const code = "media_processing_failed";
+  const first = await run({
+    api: (name) =>
+      name === "Case 3"
+        ? apiError(400, "invalid_request_error", words, code)
+        : name === "Case 1"
+          ? apiError(400, "invalid_request_error", words)
+          : answer(),
+  });
+  // The words are only in the error, which the framework cleans.
+  expect(first.status).toBe("failed");
+  expect(first.error).toContain("400 invalid_request_error: \ufffdaaa");
+  expect(first.summary).toMatchObject({
+    written: 1,
+    rejected: 1,
+    firstRejection: `2026-3: 400 invalid_request_error ${code}`,
+  });
+  expect(JSON.stringify(first.summary)).not.toMatch(/aaa|private/);
+  const [stored] = await db.select().from(ingestRuns);
+  expect(stored).toMatchObject({ status: "failed", summary: first.summary });
 });
 
 test("two rejected documents after one that was accepted are the documents' fault", async () => {

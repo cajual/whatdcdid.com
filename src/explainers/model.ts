@@ -40,6 +40,12 @@ export function createExplainerClient(
 ): ExplainerClient {
   return new Anthropic({
     apiKey,
+    // The SDK takes each option left out here from the environment. A shell can have its variables
+    // set for another tool, which would send our key and the documents to another host.
+    baseURL: "https://api.anthropic.com",
+    authToken: null,
+    webhookKey: null,
+    openTelemetry: false,
     maxRetries,
     // At the level "debug", which ANTHROPIC_LOG can set, the SDK prints whole requests.
     logLevel: "off",
@@ -48,7 +54,8 @@ export function createExplainerClient(
 }
 
 /** Why the source may not use the model. */
-export type ExplainersSkipped = "off" | "no key";
+export type ExplainersSkipped =
+  "off" | "no key" | "ANTHROPIC_CUSTOM_HEADERS is set";
 
 /** The client, if EXPLAINERS turns the source on and there is a key. */
 export function chooseExplainerClient(
@@ -56,6 +63,10 @@ export function chooseExplainerClient(
 ): ExplainerClient | ExplainersSkipped {
   if (!env.EXPLAINERS) return "off";
   if (!env.ANTHROPIC_API_KEY) return "no key";
+  // The SDK adds these headers to every request, and no option stops it. It trims the value too.
+  if (process.env.ANTHROPIC_CUSTOM_HEADERS?.trim()) {
+    return "ANTHROPIC_CUSTOM_HEADERS is set";
+  }
   return createExplainerClient(env.ANTHROPIC_API_KEY);
 }
 
@@ -245,11 +256,16 @@ export function classifyCallError(error: unknown): CallFailure {
     : "account";
 }
 
-/** The API's answer without its words, to compare two answers by. */
+/**
+ * The API's answer without its words, for the summary and to compare two answers by. A type or a
+ * code that is not a plain name is left out, because Postgres refuses some characters in JSON.
+ */
 export function summarizeCallError(error: unknown): string {
   if (!(error instanceof Anthropic.APIError)) return "- - -";
   const { status, type, errorCode } = error;
-  return `${status ?? "-"} ${type ?? "-"} ${errorCode ?? "-"}`;
+  const name = (value: unknown) =>
+    typeof value === "string" && /^\w{1,100}$/.test(value) ? value : "-";
+  return `${status ?? "-"} ${name(type)} ${name(errorCode)}`;
 }
 
 /**

@@ -44,6 +44,8 @@ The source does nothing unless two variables are set where the ingest runs: `EXP
 
 The key alone is not enough, because a shell often has one for another tool, and a local run would then spend money. Without `EXPLAINERS=on` the key is not even read.
 
+The SDK also reads other variables that a shell can have for another tool, such as `ANTHROPIC_BASE_URL`, which would send the key and the PDFs to another host. The client in `src/explainers/model.ts` sets each of these options itself. `ANTHROPIC_CUSTOM_HEADERS` has no such option, so the source is skipped while that variable is set. When the SDK is upgraded, check whether it reads any new ones.
+
 **The limit of 30 requests a day is for each database.** It is counted from `ingest_runs`, so a local database and production can each send 30. Turn the source on in one place only.
 
 ## How a run works
@@ -88,7 +90,7 @@ The API answers with a 400 both when it cannot use a document and when something
 - `media_processing_failed`: a document "is corrupt, is not the kind of file that the block takes, or cannot be rendered", in the words of the SDK's types.
 - `document_text_limit_exceeded`: the PDFs in the request hold too much text.
 
-A request has one document, so it is the one that the code is about. The run goes on with the others, and `firstRejection` gives the API's words. Every other 400 fails the run, and [what happens next](#a-400-without-a-code) depends on the run after it. This is what the documentation said on 2026-12-31:
+A request has one document, so it is the one that the code is about. The run goes on with the others, and `firstRejection` gives the status, type, and code. The API's words are only in the error of a run that fails. Every other 400 fails the run, and [what happens next](#a-400-without-a-code) depends on the run after it. This is what the documentation said on 2026-12-31:
 
 | Cause | Answer | Source |
 | --- | --- | --- |
@@ -117,7 +119,7 @@ An API that is down or limits our rate does not fail a run. It shows only in `un
 
 | Field | What it counts |
 | --- | --- |
-| `skipped` | `off` if `EXPLAINERS` is not `on`, or `no key` if only the key is missing. Then the only other field is `waiting` |
+| `skipped` | `off` if `EXPLAINERS` is not `on`, `no key` if only the key is missing, or `ANTHROPIC_CUSTOM_HEADERS is set`. Then the only other field is `waiting` |
 | `candidates` | Opinions that needed an explainer when the run began |
 | `written` | Explainers stored |
 | `unchanged` | Candidates whose PDF and facts turned out to be the same |
@@ -138,7 +140,7 @@ An API that is down or limits our rate does not fail a run. It shows only in `un
 | `inputTokens`, `outputTokens`, `cacheReadTokens` | What the answers report, discarded ones included. Input read from the cache is only in the last |
 | `stoppedBy` | `budget` (five were tried), `daily cap`, `deadline`, `failures`, `account` (or a fault in the request), `rejections`, `error` (counted in `unexpected`), or null |
 | `stoppedAt` | The opinion at which this run or an earlier one stopped with a [400 without a code](#a-400-without-a-code), and the answer without its words, or null |
-| `firstRejection` | The first rejected opinion of the run, with the API's words, or null |
+| `firstRejection` | The first rejected opinion of the run, with the answer's status, type, and code, or null |
 | `failures` | Each candidate's last failure: its key, the reason, the time, the version, the start of the record's hash, and the hash and the reason of the last document that was turned down |
 
 ## What it costs
