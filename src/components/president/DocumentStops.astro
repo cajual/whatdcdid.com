@@ -1,0 +1,210 @@
+---
+import { formatDate } from "../../lib/format";
+import { siteName } from "../../lib/outside";
+import { documentLabel, notesOf } from "../../lib/president";
+import type { DocumentRow } from "../../queries/president";
+import ExternalLink from "../ExternalLink.astro";
+import KindMark from "./KindMark.astro";
+
+// The documents as stops of the page's metro line. It stands in a block with the class `metro`,
+// whose line it is on. A row leads to the document's page in the Federal Register.
+
+type Props = {
+  documents: DocumentRow[];
+  /** What the list is called for a reader who cannot see the heading. */
+  label: string;
+};
+
+const { documents, label: name } = Astro.props;
+const rows = documents.map((document) => ({
+  ...document,
+  label: documentLabel(document),
+  notes: notesOf(document.dispositionNotes),
+  // What a link names, because two documents can have the same title.
+  subject: `${document.title}, ${document.signedOn ? "signed" : "published"} ${formatDate(document.signedOn ?? document.publishedOn)}`,
+}));
+---
+
+<ul role="list" aria-label={name}>
+  {
+    rows.map(({ kind, label, title, signedOn, publishedOn, htmlUrl, pdfUrl, notes, subject }) => (
+      <li class="linked">
+        <span class="mark"><KindMark kind={kind} /></span>
+        <div class="what">
+          <p class="meta">
+            <span class="when">
+              {signedOn ? "Signed" : "Published"}{" "}
+              <time datetime={signedOn ?? publishedOn}>{formatDate(signedOn ?? publishedOn)}</time>
+              {!signedOn && <>{" "}<span>(no signing date on this site)</span></>}
+            </span>{" "}
+            <span class="label">{label}</span>
+          </p>{" "}
+          <h3>{title}</h3>
+        </div>{" "}
+        <div class="more">
+          <p class="links">
+            <ExternalLink href={htmlUrl} cover label={`Federal Register page of ${subject}`}>Federal Register page</ExternalLink>{" "}
+            {pdfUrl && <ExternalLink href={pdfUrl} label={`PDF on ${siteName(pdfUrl)}: ${subject}`}>PDF on {siteName(pdfUrl)}</ExternalLink>}
+          </p>
+          {notes && (notes.isLong ? (
+            <details>
+              <summary>The Federal Register's notes on this document</summary>
+              {notes.lines.map((line) => <p>{line}</p>)}
+            </details>
+          ) : (
+            <p class="notes">Notes from the Federal Register: {notes.lines.join("; ")}</p>
+          ))}
+        </div>
+      </li>
+    ))
+  }
+</ul>
+
+<style>
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.4rem 3rem;
+    padding-block: 0.9rem;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  /* On the middle of the line, which is to the left of the block's content. */
+  .mark {
+    --size: 2.2rem;
+    position: absolute;
+    z-index: 2;
+    top: 0.7rem;
+    left: calc(var(--line-x) - var(--beside));
+    width: var(--size);
+    height: var(--size);
+    translate: -50% 0;
+  }
+
+  .mark :global(svg) {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 0.8rem;
+    align-items: center;
+    font: 650 0.95rem / 1.2 var(--head);
+  }
+
+  .label {
+    order: -1;
+    padding: 0.25em 0.5em;
+    border: 3px solid var(--ink);
+    background: var(--surface);
+    font-weight: 900;
+    text-transform: uppercase;
+  }
+
+  h3 {
+    margin: 0.5rem 0 0;
+    font: 800 1.3rem / 1.16 var(--head);
+    letter-spacing: -0.01em;
+    word-spacing: 0.06em;
+    text-wrap: pretty;
+  }
+
+  li:hover h3 {
+    text-decoration: underline;
+    text-decoration-thickness: 3px;
+    text-underline-offset: 0.15em;
+  }
+
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.6rem;
+    /* Narrow, so that both links fit on one row of a phone that is 390 pixels wide. */
+    font: 700 0.88rem / 1.5 var(--head);
+  }
+
+  .links :global(a) {
+    display: inline-block;
+  }
+
+  .notes,
+  details {
+    color: var(--muted);
+    font-size: 0.95rem;
+    line-height: 1.4;
+  }
+
+  /* Above the link that covers the row. */
+  details {
+    position: relative;
+    z-index: 1;
+    width: fit-content;
+  }
+
+  summary {
+    width: fit-content;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+
+  details p {
+    margin-top: 0.4rem;
+  }
+
+  /* A target for a finger. */
+  @media (pointer: coarse), (max-width: 47.99rem) {
+    .links :global(a),
+    summary {
+      padding-block: 0.8rem;
+    }
+  }
+
+  @media (min-width: 48rem) {
+    li {
+      grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+      padding-block: 1.25rem;
+    }
+
+    .mark {
+      --size: 2.6rem;
+      top: 0.95rem;
+    }
+
+    h3 {
+      font-size: 1.5rem;
+    }
+
+    .links {
+      column-gap: 1.5rem;
+      margin-top: 0.2rem;
+      font-size: 1rem;
+    }
+
+    .more > :not(.links) {
+      margin-top: 0.4rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .mark {
+      transition: scale 0.15s ease-out;
+    }
+
+    li:hover .mark {
+      scale: 1.2;
+    }
+  }
+</style>

@@ -2,12 +2,9 @@
 import type { PresidentialDocumentKind } from "../db/schema";
 import { presidentialDocumentKinds } from "../db/schema";
 import { TERM_START } from "../federal-register/schemas";
-import { updateWaitingSentence } from "../lib/bills-list";
-import { type Congresses, emptyListSentence } from "../lib/congress-param";
-import { formatCount, formatDate, ordinal } from "../lib/format";
-import { trackersLoading } from "../lib/home";
+import type { Congresses } from "../lib/congress-param";
+import { formatCount, formatDate } from "../lib/format";
 import {
-  billOutcomes,
   chartMonths,
   countOf,
   documentGapSentences,
@@ -17,19 +14,40 @@ import {
   noPresidentSentences,
   presidentPath,
 } from "../lib/president";
-import { stagesOf } from "../queries/bills";
+import {
+  busiestDayFact,
+  busiestMonthFact,
+  emergencyFact,
+  kindShares,
+  monthNorm,
+  revokingFact,
+} from "../lib/president-overview";
+import { rowStretches } from "../lib/votes-overview";
 import type { presidentPage } from "../queries/president";
-import CongressSwitch from "./CongressSwitch.astro";
-import DocumentRows from "./DocumentRows.astro";
-import Icon from "./Icon.astro";
-import MonthChart from "./MonthChart.astro";
+import MetroLane from "./MetroLane.astro";
 import Pagination from "./Pagination.astro";
+import BillBranches from "./president/BillBranches.astro";
+import DocumentStops from "./president/DocumentStops.astro";
+import KindMark from "./president/KindMark.astro";
+import KindShares from "./president/KindShares.astro";
+import MonthNorm from "./president/MonthNorm.astro";
+import MonthsTable from "./president/MonthsTable.astro";
+import MonthTowers from "./president/MonthTowers.astro";
+import Sticker from "./Sticker.astro";
 
-// Everything on the president's page under its introduction. The page only runs the query.
+// Everything on the president's page between its title and "Keep going". The page only runs the
+// query. The metro line runs through all of it, and its look is in src/styles/votes.css and
+// src/styles/president.css.
 
 type Props = Pick<
   Awaited<ReturnType<typeof presidentPage>>,
-  "president" | "unnamed" | "months" | "documents" | "billCounts" | "gaps"
+  | "president"
+  | "unnamed"
+  | "months"
+  | "documents"
+  | "facts"
+  | "billCounts"
+  | "gaps"
 > & {
   kind: PresidentialDocumentKind | undefined;
   congress: number;
@@ -43,8 +61,9 @@ type Props = Pick<
 const {
   president,
   unnamed,
-  months,
+  months: counts,
   documents,
+  facts,
   billCounts,
   kind,
   congress,
@@ -57,296 +76,293 @@ const {
 const listPath = (changes: { kind?: typeof kind; page?: number }) =>
   `${presidentPath({ kind, congress: named ? congress : undefined, ...changes })}#list`;
 
-// One linear scale from zero, on which the largest count fills the width, as in the stage chart.
-const counted = presidentialDocumentKinds.map((value) => ({
+const kinds = [undefined, ...presidentialDocumentKinds].map((value) => ({
   value,
-  count: countOf(months, value),
+  label: value ? kindWords[value].many : "All kinds",
+  count: countOf(counts, value),
 }));
-const largest = Math.max(1, ...counted.map(({ count }) => count));
+const months = chartMonths(counts, now);
+const reasons = noPresidentSentences(unnamed, gaps.rejected);
 const hasNotes = documents.items.some(
   ({ dispositionNotes }) => dispositionNotes,
 );
 
-const reasons = noPresidentSentences(unnamed, gaps.rejected);
-
-const outcomes = billOutcomes(congress, billCounts);
-const loading = trackersLoading(congress, billCounts);
-const updates = updateWaitingSentence(
-  undefined,
-  billCounts.filter(({ stage }) =>
-    outcomes.some((outcome) => stagesOf(outcome.stage).includes(stage)),
-  ),
-);
+// The parts about the whole term, between the rows of the first page.
+const norm = facts && monthNorm(months, now);
+const shares = facts ? kindShares(counts) : [];
+const [first, second, rest] = facts
+  ? rowStretches(documents.items)
+  : [documents.items, [], []];
+const stickers = (...all: (ReturnType<typeof busiestMonthFact> | null)[]) =>
+  all.filter((fact) => fact !== null);
+const stretches = facts
+  ? [
+      { rows: first, facts: stickers(busiestMonthFact(months)) },
+      { rows: second, facts: stickers(busiestDayFact(facts)) },
+      {
+        rows: rest,
+        facts: stickers(
+          emergencyFact(facts, counts),
+          revokingFact(facts, counts),
+        ),
+      },
+    ]
+  : [{ rows: first, facts: [] }];
+// On a later page the links of the list lead to its rows, and not to the chart above them.
+const isFirstPage = documents.page <= 1;
 ---
 
-<div class="beside">
-  <div>
-    {
-      president && (
-        <section>
-          <h2>Kinds of document</h2>
-          <nav class="card" aria-label="Kind of document">
-            <ul class="kinds" role="list">
-              <li>
-                <a class="lights" href={listPath({ kind: undefined })} aria-current={kind ? undefined : "true"}>
-                  <span class="label">All kinds</span>{" "}
-                  <span class="count">{formatCount(countOf(months))}</span>
-                </a>
-              </li>
-              {counted.map(({ value, count }) => (
-                <li>
-                  <a class="lights" href={listPath({ kind: value })} aria-current={value === kind ? "true" : undefined}>
-                    <span class="label">{kindWords[value].many}</span>{" "}
-                    <span class="count">{formatCount(count)}</span>
-                    <svg aria-hidden="true">
-                      {count > 0 && (
-                        <>
-                          <rect width="2" height="100%" />
-                          <rect width={`${(100 * count) / largest}%`} height="100%" />
-                        </>
-                      )}
-                    </svg>
-                  </a>
-                  <p>{kindDefinitions[value]}</p>
-                </li>
-              ))}
-            </ul>
-          </nav>
-          {documentGapSentences(gaps, "president").map((sentence) => (
-            <p class="note">{sentence}</p>
-          ))}
-        </section>
-      )
-    }
-    <section>
-      <h2>Bills of the {ordinal(congress)} Congress</h2>
-      <CongressSwitch
-        current={congress}
-        now={now}
-        kind="laws"
-        shown={shown}
-        hrefOf={(other) => presidentPath({ kind, congress: other, page: documents.page })}
-      />
-      <p class="note">These are the bills of one Congress, not of the president's whole term.</p>
-      {
-        billCounts.length === 0 ? (
-          <p>{emptyListSentence(congress, now, "bills")}</p>
-        ) : (
-          <>
-            <div class="card">
-<Icon name="president" tile />
-<ul class="outcomes" role="list">
-              {outcomes.map(({ label, detail, count, href }) => (
-                <li class="linked lifts">
-                  <a class="cover" href={href}>
-                    <b>{formatCount(count)}</b>{" "}
-                    <span class="label">{label}</span>
-                  </a>{" "}
-                  <p>{detail}</p>
-                </li>
-              ))}
-            </ul>
-</div>
-            {loading && (
-              <p class="note">
-                These numbers leave out <a href={loading.href}>{loading.text}</a>.
-              </p>
+{
+  president ? (
+    <>
+      <div id={isFirstPage ? "list" : undefined}>
+        <div class="stretch">
+          <div class="metro first">
+            <span class="port out" aria-hidden="true"></span>
+            <nav aria-label="Kind of document">
+              <span class="name" aria-hidden="true">Kind of document</span>
+              <ul role="list">
+                {kinds.map(({ value, label, count }) => (
+                  <li>
+                    <a class="button" href={listPath({ kind: value, page: 1 })} aria-current={value === kind ? "true" : undefined}>
+                      {value && <KindMark kind={value} />}<span>{label}</span>{" "}<small>{formatCount(count)}</small>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+            {shares.length === 0 && (
+              <details class="meanings">
+                <summary>What each kind is</summary>
+                <dl>
+                  {presidentialDocumentKinds.map((value) => (
+                    <div><dt>{kindWords[value].many}</dt>{" "}<dd>{kindDefinitions[value]}</dd></div>
+                  ))}
+                </dl>
+              </details>
             )}
-            {updates && <p class="note">{updates}</p>}
-          </>
-        )
-      }
-    </section>
-  </div>
-
-  <div>
-    {
-      president ? (
-        <>
-          <section>
-            <h2>Documents signed each month</h2>
-            <MonthChart months={chartMonths(months, now)} counts={months} />
+            {documentGapSentences(gaps, "president").map((sentence) => <p class="note">{sentence}</p>)}
+            <h2 class="by-month">{kind ? kindWords[kind].many : "Documents"} by month</h2>
+            {kind && <p class="say">{kindDefinitions[kind]}</p>}
             <p class="note">
               Each document counts once, in the month it was signed, or published if this site has no signing date for it. It appears here only after it is published, usually some days after the signing. The first bar starts on {formatDate(TERM_START)}, and the last covers the current month so far. <a href="/methodology#president">How documents are counted</a>
             </p>
-          </section>
-          <section id="list">
-            <h2>{kind ? kindWords[kind].many : "All documents"}</h2>
-            <p class="total">{documentsHeading(documents.total, kind)}</p>
-            {documents.total > 0 && documents.items.length === 0 && (
-              <p>
-                This list has no page {formatCount(documents.page)}. Its last page is page {formatCount(documents.pages)}.{" "}
-                <a href={listPath({})}>Go to page 1</a>
-              </p>
-            )}
-            {documents.items.length > 0 && (
+            <span class="port into" aria-hidden="true"></span>
+          </div>
+        </div>
+        <div class="chapter month-band"><MonthTowers months={months} counts={counts} kind={kind} /></div>
+        <div class="stretch">
+          <div class="metro">
+            <span class="port out" aria-hidden="true"></span>
+            <MonthsTable months={months} counts={counts} />
+          </div>
+        </div>
+
+        {stretches.map(({ rows, facts: beside }, index) => {
+          const isLast = index === stretches.length - 1;
+          return (
+            (index === 0 || rows.length > 0 || beside.length > 0 || isLast) && (
               <>
-                <p class="note">
-                  The newest comes first. Each title is the document's own, as the president issued it, and not this site's description.
-                </p>
-                {hasNotes && (
-                  <p class="note">
-                    The notes are the Federal Register's. In them, “EO” stands for executive order, “Proc.” for proclamation, and “Memo.” for memorandum. “91 FR 17839” means page 17839 of volume 91 of the Federal Register, which has one volume a year.
-                  </p>
+                <section class="stretch" id={index === 0 && !isFirstPage ? "list" : undefined} aria-label={index === 0 ? undefined : "More of the list"}>
+                  <div class="metro">
+                    {index === 2 && shares.length > 0 && <span class="port out" aria-hidden="true"></span>}
+                    {index === 0 && (
+                      <>
+                        <h2>{kind ? kindWords[kind].many : "All documents"}</h2>
+                        <p class="total">{documentsHeading(documents.total, kind)}</p>
+                        {documents.total > 0 && documents.items.length === 0 && (
+                          <p>
+                            This list has no page {formatCount(documents.page)}. Its last page is page {formatCount(documents.pages)}.{" "}
+                            <a href={listPath({ page: 1 })}>Go to page 1</a>
+                          </p>
+                        )}
+                        {documents.items.length > 0 && (
+                          <p class="note">
+                            The newest comes first. Each title is the document's own, as the president issued it, and not this site's description.
+                          </p>
+                        )}
+                        {hasNotes && (
+                          <p class="note">
+                            The notes are the Federal Register's. In them, “EO” stands for executive order, “Proc.” for proclamation, and “Memo.” for memorandum. “91 FR 17839” means page 17839 of volume 91 of the Federal Register, which has one volume a year.
+                          </p>
+                        )}
+                      </>
+                    )}
+                    {(rows.length > 0 || beside.length > 0) && (
+                      <div class:list={{ "with-facts": beside.length > 0 }}>
+                        {rows.length > 0 && <DocumentStops documents={rows} label={index === 0 ? "Documents" : "Documents, continued"} />}
+                        {beside.length > 0 && <div class="facts">{beside.map((fact) => <Sticker {...fact} />)}</div>}
+                      </div>
+                    )}
+                    {isLast && documents.items.length > 0 && (
+                      <Pagination page={documents.page} pages={documents.pages} hrefOf={(page) => listPath({ page })} />
+                    )}
+                    {index === 1 && shares.length > 0 && <span class="port into" aria-hidden="true"></span>}
+                  </div>
+                </section>
+                {index === 0 && norm && (
+                  <>
+                    <div class="stretch"><MetroLane /></div>
+                    <MonthNorm norm={norm} />
+                    <div class="stretch"><MetroLane back /></div>
+                  </>
                 )}
-                <DocumentRows documents={documents.items} />
-                <Pagination page={documents.page} pages={documents.pages} hrefOf={(page) => listPath({ page })} />
+                {index === 1 && shares.length > 0 && <KindShares shares={shares} hrefOf={(value) => listPath({ kind: value })} />}
               </>
-            )}
-          </section>
-        </>
-      ) : (
-        reasons.length > 0 ? (
-          reasons.map((sentence) => <p>{sentence}</p>)
+            )
+          );
+        })}
+      </div>
+    </>
+  ) : (
+    <div class="stretch">
+      <div class="metro first">
+        <span class="port out" aria-hidden="true"></span>
+        {reasons.length > 0 ? (
+          reasons.map((sentence) => <p class="say">{sentence}</p>)
         ) : (
-          <p>This site has no presidential documents from the current term yet.</p>
-        )
-      )
-    }
-  </div>
-</div>
+          <p class="say">This site has no presidential documents from the current term yet.</p>
+        )}
+      </div>
+    </div>
+  )
+}
+<BillBranches
+  congress={congress}
+  billCounts={billCounts}
+  shown={shown}
+  now={now}
+  hrefOf={(other) => presidentPath({ kind, congress: other, page: documents.page })}
+/>
 
 <style>
-  .beside > div > section:first-child {
-    margin-top: 0;
+  .first {
+    padding-top: 2.6rem;
   }
 
-  ul {
+  nav ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin: 0;
     padding: 0;
     list-style: none;
-    font: var(--text-sm) / 1.4 var(--sans);
   }
 
-  .kinds,
-  .outcomes {
+  .name {
+    display: block;
+    margin-bottom: 0.5rem;
+    font: 800 1.1rem / 1.4 var(--head);
+  }
+
+  nav .button {
+    gap: 0.4rem;
+    min-height: 3rem;
+    padding-inline: 0.7rem;
+    border-width: 3px;
+    font-size: 1rem;
+  }
+
+  nav .button :global(.kind-mark) {
+    width: 1.15em;
+    height: 1.15em;
+  }
+
+  /* On the dark chip the edge of a mark is light. */
+  nav .button[aria-current] :global(.kind-mark) {
+    stroke: var(--bg);
+    fill: var(--ink);
+  }
+
+  nav .button[aria-current] :global(.executive-order) {
+    fill: var(--bg);
+  }
+
+  small {
+    font-weight: 600;
+  }
+
+  summary {
+    display: flex;
+    align-items: center;
+    width: fit-content;
+    min-height: 2.75rem;
+    margin-top: 0.6rem;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+
+  dl {
+    display: grid;
+    gap: 0.8rem 3rem;
+    margin: 0.4rem 0 0;
+  }
+
+  dt {
+    font: 800 1.1rem / 1.3 var(--head);
+  }
+
+  dd {
     margin: 0;
   }
 
-  li {
-    padding-block: var(--space-2);
+  .by-month {
+    margin-top: 2.4rem;
   }
 
-  li + li {
-    border-top: 1px solid var(--rule);
-  }
-
-  li p {
-    margin: var(--space-1) 0 0;
-    color: var(--muted);
-  }
-
-  .kinds a {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: var(--space-1) var(--space-3);
-    align-items: center;
-    padding-block: var(--space-1);
-    text-decoration: none;
-  }
-
-  .kinds [aria-current] {
-    font-weight: 700;
-  }
-
-  .label {
-    text-decoration-line: underline;
-    text-decoration-color: var(--brand);
-    text-underline-offset: 0.2em;
-  }
-
-  a:hover .label {
-    text-decoration-thickness: 2px;
-  }
-
-  .count {
-    font: 700 1.2rem / 1 var(--head);
-    font-variant-numeric: tabular-nums;
-  }
-
-  /* The line on the left is zero, where every bar starts. */
-  svg {
-    grid-column: 1 / -1;
-    display: block;
-    width: 100%;
-    height: 0.8rem;
-    border-left: 1px solid var(--ink);
-    fill: var(--accent);
-  }
-
-  /* Forced colours do not reach the fill of a drawing. */
-  @media (forced-colors: active) {
-    svg {
-      fill: CanvasText;
-    }
-  }
-
-  .outcomes li {
-    margin-top: 0.75rem;
-    margin-left: 3.2rem;
-    padding: 0.7rem 1rem;
-    border: 1px solid var(--rule);
-    border-top: 4px solid var(--accent);
-    border-radius: var(--radius);
-  }
-
-  /* Down from the president's icon, and across to the box with an arrow. */
-  .outcomes li::before {
-    position: absolute;
-    top: calc(-0.75rem - 4px);
-    left: -2rem;
-    width: 1.5rem;
-    height: 2.9rem;
-    border: solid var(--accent);
-    border-width: 0 0 3px 3px;
-    border-radius: 0 0 0 8px;
-    content: "";
-  }
-
-  /* The way down to the next box, however tall this one is. */
-  .outcomes li:not(:last-child) p::before {
-    position: absolute;
-    top: 0;
-    bottom: -2px;
-    left: -2rem;
-    border-left: 3px solid var(--accent);
-    content: "";
-  }
-
-  .outcomes li::after {
-    position: absolute;
-    top: 1.66rem;
-    left: -0.95rem;
-    width: 0.6rem;
-    height: 0.6rem;
-    border: solid var(--accent);
-    border-width: 3px 3px 0 0;
-    rotate: 45deg;
-    content: "";
-  }
-
-  .outcomes a {
-    display: flex;
-    gap: 0.75rem;
-    align-items: baseline;
-    text-decoration: none;
-  }
-
-  .outcomes b {
-    font: 700 1.9rem / 1 var(--head);
-  }
-
-  .total {
-    margin-bottom: var(--space-1);
-    font: 700 1.45rem / 1.2 var(--head);
+  h2 + p {
+    margin-top: 1rem;
   }
 
   .note {
-    margin-top: var(--space-3);
-    color: var(--muted);
-    font: var(--text-sm) / 1.5 var(--sans);
+    margin: 0.8rem 0 0;
+    font-size: 0.95rem;
   }
 
-  .total + .note {
-    margin-top: 0;
+  .total {
+    margin-bottom: 0;
+    font: 800 1.45rem / 1.2 var(--head);
+  }
+
+  .facts {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2rem;
+    justify-items: center;
+    margin-top: 1rem;
+  }
+
+  @media (min-width: 48rem) {
+    nav ul {
+      gap: 0.55rem;
+    }
+
+    nav .button {
+      gap: 0.6rem;
+      min-height: 3.2rem;
+      padding-inline: 1.2rem;
+      font-size: 1.15rem;
+    }
+  }
+
+  @media (min-width: 62rem) {
+    dl {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  @media (min-width: 75rem) {
+    .with-facts {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 18rem;
+      gap: 3rem;
+    }
+
+    .facts {
+      align-content: space-around;
+      margin: 0;
+    }
   }
 </style>

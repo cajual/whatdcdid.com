@@ -146,7 +146,7 @@ test("the header, the home page, the president, and the budget topic lead to the
 }) => {
   for (const [path, where] of [
     ["/votes", page.getByRole("navigation", { name: "Main" })],
-    ["/president", page.getByRole("navigation", { name: "Keep exploring" })],
+    ["/president", page.getByRole("navigation", { name: "Main" })],
     [
       "/topics/budget-and-the-economy",
       page.getByRole("navigation", { name: "Keep exploring" }),

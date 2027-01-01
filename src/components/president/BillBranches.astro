@@ -1,0 +1,134 @@
+---
+import { updateWaitingSentence } from "../../lib/bills-list";
+import { type Congresses, emptyListSentence } from "../../lib/congress-param";
+import { formatCount, ordinal } from "../../lib/format";
+import { trackersLoading } from "../../lib/home";
+import { billOutcomes } from "../../lib/president";
+import { type StageCount, stagesOf } from "../../queries/bills";
+import CongressSwitch from "../CongressSwitch.astro";
+
+// What came of the bills of one Congress that reached the president, as branches of the page's
+// line. Each leads to the list of those bills.
+
+type Props = {
+  congress: number;
+  billCounts: StageCount[];
+  shown?: Congresses | undefined;
+  now: Date;
+  hrefOf: (congress: number) => string;
+};
+
+const { congress, billCounts, shown, now, hrefOf } = Astro.props;
+const outcomes = billOutcomes(congress, billCounts);
+const loading = trackersLoading(congress, billCounts);
+const updates = updateWaitingSentence(
+  undefined,
+  billCounts.filter(({ stage }) =>
+    outcomes.some((outcome) => stagesOf(outcome.stage).includes(stage)),
+  ),
+);
+---
+
+<section class="stretch chapter bills" id="bills" aria-labelledby="bills-title">
+  <div class="metro">
+    <h2 id="bills-title">Bills of the {ordinal(congress)} Congress</h2>
+    <div class="about">
+      <CongressSwitch current={congress} now={now} kind="laws" shown={shown} hrefOf={hrefOf} />
+      <p class="say">These are the bills of one Congress, not of the president's whole term.</p>
+    </div>
+    {
+      billCounts.length === 0 ? (
+        <p>{emptyListSentence(congress, now, "bills")}</p>
+      ) : (
+        <>
+          <ul role="list">
+            {outcomes.map(({ label, detail, count, href }) => (
+              <li class="linked">
+                <svg viewBox="0 0 20 18" aria-hidden="true">
+                  {/* The inner drawing cuts the edges off where they would cross the line the branch leaves. */}
+                  <svg x="5" width="15" height="18" viewBox="5 0 15 18"><path class="metro-ink" d="M3 1L15 13" /></svg>
+                  <path class="metro-colour" d="M3 1L15 13" />
+                  <circle cx="15" cy="13" r="3.300" />
+                </svg>
+                <a class="cover" href={href}><b>{formatCount(count)}</b> <span>{label}</span></a>{" "}
+                <p>{detail}</p>
+              </li>
+            ))}
+          </ul>
+          {loading && (
+            <p class="note">
+              These numbers leave out <a href={loading.href}>{loading.text}</a>.
+            </p>
+          )}
+          {updates && <p class="note">{updates}</p>}
+        </>
+      )
+    }
+  </div>
+</section>
+
+<style>
+  .about {
+    margin-block: 1rem;
+  }
+
+  ul {
+    display: grid;
+    gap: 1rem 3rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* The name is as high as the station at the end of the branch. */
+  li {
+    min-height: calc(20 * var(--unit));
+    padding: calc(7 * var(--unit)) 0 0.4rem calc(8 * var(--unit));
+  }
+
+  li > svg {
+    position: absolute;
+    top: 0;
+    left: calc(var(--line-x) - var(--beside) - 3 * var(--unit));
+    width: calc(20 * var(--unit));
+    height: calc(18 * var(--unit));
+    overflow: hidden;
+  }
+
+  circle {
+    fill: var(--surface);
+    stroke: var(--ink);
+    stroke-width: 1.4;
+  }
+
+  a {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0 0.8rem;
+    align-items: baseline;
+    text-decoration: none;
+  }
+
+  b {
+    font: 900 clamp(3.4rem, 9cqi, 9rem) / 0.8 var(--sans);
+    letter-spacing: -0.055em;
+  }
+
+  span {
+    font: 900 1.7rem / 1 var(--head);
+  }
+
+  li:hover span {
+    text-decoration: underline;
+    text-decoration-thickness: 3px;
+  }
+
+  p {
+    margin: 0.5rem 0 0;
+  }
+
+  .note {
+    margin-top: 1rem;
+    font-size: 0.95rem;
+  }
+</style>

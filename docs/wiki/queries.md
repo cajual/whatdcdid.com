@@ -135,6 +135,8 @@ Each page makes one query more than before: 6 for a bill, or 9 if anyone is name
 
 `/votes` calls `votesPage`, which adds [the parts about the whole Congress](votes-pages.md#the-parts-about-the-whole-congress) to `votesListPage`. It makes 6 queries when both chambers have voted: three for the list, one for the tallies by month, and one for the members of each chamber. With a filter other than the chamber, or on a later page, it makes the three of the list. A chamber that has not voted in a Congress with votes takes four: those three, and one on whether the Congress has any vote. On 2027-01-01 the first page took 61 ms on the local database, as the median of twenty after a first one of 74 ms, 44 ms for the House alone, and 1.5 ms for the votes on nominations. The tallies of the members are again the slowest part.
 
+`presidentPage` makes 6 queries on its first page without a filter, and 5 on any other, which `page-reads.db.test.ts` holds. The sixth is for [the parts about the whole term](president-page.md#the-parts-about-the-whole-term). On 2027-01-01 the first page took 5.6 ms on the local database and the notices 4.6 ms, each as the median of twenty after a first one.
+
 The list reads the whole `votes` table and sorts it. The table is small, so an index in the list's order would save little, and we added none. A member's votes come from `vote_positions_bioguide_id_idx`, and the names in a vote from the primary key of `vote_positions`.
 
 ## Open questions

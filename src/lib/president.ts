@@ -262,28 +262,10 @@ const monthFormat = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
   timeZone: "UTC",
 });
-const shortMonthFormat = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
 
 /** "December 2026" */
 export function formatMonth(month: string): string {
   return monthFormat.format(new Date(`${month}-01`));
-}
-
-/** The months an axis names, few enough to fit on a phone, and none that would pass the right edge. */
-export function monthLabels(
-  months: string[],
-): { index: number; text: string }[] {
-  // The months that a label needs at the right edge, on the narrowest phone.
-  const [step, room] = months.length > 24 ? [12, 6] : [6, 5];
-  return months.flatMap((month, index) =>
-    index % step === 0 && (index === 0 || months.length - index >= room)
-      ? [{ index, text: shortMonthFormat.format(new Date(`${month}-01`)) }]
-      : [],
-  );
 }
 
 /** The chart in words. */
@@ -296,6 +278,21 @@ export function chartDescription(months: ChartMonth[]): string {
   const { month, counts } = highest.at(-1) ?? last;
   const [orders, proclamations, others] = counts;
   return `Bar chart of the documents signed in each month from ${formatMonth(first.month)} to ${formatMonth(last.month)}. Each bar has a part for executive orders, one for proclamations, and one for all other kinds. A document without a signing date is in the month it was published. ${highest.length === 1 ? "The month with the most was" : "One of the months with the most was"} ${formatMonth(month)}, with ${most}: executive orders ${orders}, proclamations ${proclamations}, all other kinds ${others}.`;
+}
+
+/** The chart of one kind in words. */
+export function kindChartDescription(
+  kind: PresidentialDocumentKind,
+  towers: { month: string; count: number }[],
+): string {
+  const [first] = towers;
+  const last = towers.at(-1);
+  if (!first || !last) throw new Error("the chart has no month");
+  const many = kindWords[kind].many.toLowerCase();
+  const most = Math.max(...towers.map(({ count }) => count));
+  const highest = towers.filter(({ count }) => count === most);
+  const { month } = highest.at(-1) ?? last;
+  return `Bar chart of the ${many} signed in each month from ${formatMonth(first.month)} to ${formatMonth(last.month)}. A document without a signing date is in the month it was published. ${most === 0 ? "There are none." : `${highest.length === 1 ? "The month with the most was" : "One of the months with the most was"} ${formatMonth(month)}, with ${formatCount(most)}.`}`;
 }
 
 const longNotes = 200;

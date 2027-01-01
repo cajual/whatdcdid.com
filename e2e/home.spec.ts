@@ -399,17 +399,18 @@ test("a week into a new Congress the chart counts both, with a list for each, th
       ).toHaveAttribute("href", "/bills?congress=120");
     }
 
-    // No bill of the 120th Congress is law yet, so no card leads to a list of them.
-    for (const [congress, cards] of [
-      [119, 1],
-      [120, 0],
-    ]) {
+    // No bill of the 120th Congress is law yet, and the page on the president counts only that one.
+    for (const [congress, number] of [
+      [119, /^[1-9]\d*$/],
+      [120, /^0$/],
+    ] as const) {
       await page.goto(`${address}/president?congress=${congress}`);
       await expect(
         page
-          .getByRole("navigation", { name: "Keep exploring" })
-          .getByRole("link", { name: "Bills that became law" }),
-      ).toHaveCount(cards ?? 0);
+          .getByRole("region", { name: `Bills of the ${congress}th Congress` })
+          .getByRole("link", { name: "Became law" })
+          .locator("b"),
+      ).toHaveText(number);
     }
 
     // The last run stopped before it had all of the House's votes.

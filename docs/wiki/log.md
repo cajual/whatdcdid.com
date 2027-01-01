@@ -617,3 +617,7 @@ The home page explains a few words and votes in fixed sentences that Ryan approv
 ## [2027-01-01] update | The list of votes in the poster design
 
 `/votes` is rebuilt as a stretch of the line of Congress. The votes pages say how the band, the phone's control for the kinds, and the stops work, and when the callouts, the stickers, and the months of party-line votes are shown. Queries has the new number of reads, 6, and the time. Conventions counts the servers that the browser tests start.
+
+## [2027-01-01] update | The president's page in the poster design
+
+`/president` is rebuilt as a stretch of the president's line. [The president's page](president-page.md#the-parts) says how the filter changes the chart, where `#list` leads, and when the parts about the whole term are shown. Queries has the new number of reads, 6 on the first page and 5 on others. The methodology page says what the new figures count.

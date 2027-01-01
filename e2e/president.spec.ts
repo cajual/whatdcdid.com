@@ -1,4 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
+import { e2eNow } from "./fixtures";
+import { databaseWithoutRecords } from "./guard";
+import { lineAndWhatItTouches } from "./metro-line";
+import { sidewaysScroll } from "./pages";
+import { withServer } from "./servers";
 
 // The seed has 11 recorded documents: 10 of the current president, of which 4 are executive
 // orders, and an order that the president before signed the day before the term began.
@@ -147,16 +152,279 @@ for (const [name, options] of [
     expect(new Set(inChart.map(({ fill }) => fill)).size).toBe(3);
     const [solid, hatched, empty] = inChart;
     expect(hatched?.fill).toContain("#hatch");
-    // All have the one outline, which shows on the card where a part is empty.
+    // All have the one outline, which shows on the band where a part is empty.
     expect(new Set(inChart.map(({ stroke }) => stroke)).size).toBe(1);
     expect(empty?.stroke).toBe(solid?.fill);
     expect(empty?.stroke).not.toBe(empty?.fill);
     // The hatching is made of the other two.
     expect((await styleOf("#hatch .stripe")).fill).toBe(solid?.fill);
     expect((await styleOf("#hatch .paper")).fill).toBe(empty?.fill);
-    const card = await chart
-      .locator("xpath=ancestor::*[contains(@class, 'card')][1]")
-      .evaluate((element) => getComputedStyle(element).backgroundColor);
-    expect(empty?.fill).toBe(card);
+    const band = await page
+      .locator(".month-band")
+      .evaluate(
+        (element) => getComputedStyle(element, "::before").backgroundColor,
+      );
+    expect(empty?.fill).toBe(band);
   });
 }
+
+const region = (page: Page, name: string) =>
+  page.getByRole("region", { name, exact: true });
+const wholeTerm = ["Documents in a month", "What gets signed"];
+
+test("the large number is that of the executive orders, and leads to them", async ({
+  page,
+}) => {
+  await page.goto("/president?kind=notice");
+  // Whatever the filter.
+  const number = page.getByRole("link", { name: "4 executive orders" });
+  await expect(number).toHaveText("4");
+  await number.click();
+  await expect(page).toHaveURL("/president?kind=executive-order#list");
+  await expect(rows(page)).toHaveCount(4);
+});
+
+test("a kind changes the chart too, and its table keeps every kind", async ({
+  page,
+}) => {
+  await page.goto("/president?kind=executive-order");
+  await expect(
+    page.getByRole("img", { name: /^Bar chart of the executive orders/ }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("slider", { name: "Executive orders signed, by month" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Executive orders by month" }),
+  ).toBeVisible();
+  await page.getByText("Every month in numbers").click();
+  await expect(page.getByRole("columnheader")).toHaveCount(9);
+});
+
+test("a row is a stop with the kind as a word and a shape, and all of it leads to the document", async ({
+  page,
+}) => {
+  await page.goto("/president");
+  const row = rows(page).nth(1);
+  await expect(row.locator(".label")).toHaveText("Executive Order 14444");
+  await expect(row.locator(".mark .executive-order")).toBeVisible();
+  const link = row.getByRole("link", { name: /^Federal Register page of/ });
+  const href = await link.getAttribute("href");
+  expect(href).toMatch(/^https:\/\/www\.federalregister\.gov\//);
+  // On the title, which is not a link of its own.
+  const box = await row.getByRole("heading").boundingBox();
+  if (!box) throw new Error("no title");
+  await row.getByRole("heading").scrollIntoViewIfNeeded();
+  const leadsTo = await row.getByRole("heading").evaluate((title) => {
+    const { x, y, width, height } = title.getBoundingClientRect();
+    return document
+      .elementFromPoint(x + width / 2, y + height / 2)
+      ?.closest("a")?.href;
+  });
+  expect(leadsTo).toBe(href);
+});
+
+test("the parts about the whole term are on the first page without a filter, and give no reason", async ({
+  page,
+}) => {
+  await page.goto("/president");
+  const norm = region(page, "Documents in a month");
+  await expect(norm).toContainText("The record does not say why.");
+  await expect(norm).toContainText("This month so far");
+  const shares = region(page, "What gets signed");
+  await expect(shares.getByRole("listitem")).toHaveCount(7);
+  await expect(shares.getByRole("listitem").first()).toContainText(
+    /Executive orders\s*40%\s*4/,
+  );
+  await expect(page.locator(".sticker")).not.toHaveCount(0);
+  for (const query of ["kind=notice", "page=5"]) {
+    await page.goto(`/president?${query}`);
+    for (const name of wholeTerm) {
+      await expect(region(page, name), query).toHaveCount(0);
+    }
+    await expect(page.locator(".sticker"), query).toHaveCount(0);
+    await page.getByText("What each kind is").click();
+    await expect(page.getByText(/^Often records a decision/)).toBeVisible();
+  }
+  // The last of them is past the end of the list.
+  await expect(page.locator("#list")).toContainText(
+    "This list has no page 5. Its last page is page 1.",
+  );
+  await page.getByRole("link", { name: "Go to page 1" }).click();
+  await expect(page).toHaveURL("/president#list");
+});
+
+for (const width of [320, 390, 820, 1280, 2560]) {
+  test(`at ${width} pixels the page fits, and its line touches no text or chart`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    // With a filter there is no callout, and so no band in which the line changes sides.
+    for (const [path, drawn] of [
+      ["/president", 50],
+      ["/president?kind=determination", 20],
+    ] as const) {
+      await page.goto(path);
+      expect(await sidewaysScroll(page), path).toBe(0);
+      const { lines, touched } = await lineAndWhatItTouches(
+        page,
+        ".chart, .band, .month-norm li svg",
+      );
+      expect(lines[0]).toBeGreaterThan(6);
+      expect(lines[1], path).toBeGreaterThan(drawn);
+      expect(touched, path).toEqual([]);
+    }
+    // No word of a heading is broken.
+    const broken = await page.locator(".president-page h2").evaluateAll((all) =>
+      all
+        .filter((heading) => {
+          const words = heading.textContent?.trim().split(/\s+/) ?? [];
+          const text = heading.firstChild;
+          if (!(text instanceof Text)) return true;
+          return words.some((word) => {
+            const range = document.createRange();
+            const from = text.data.indexOf(word);
+            if (from < 0) return false;
+            range.setStart(text, from);
+            range.setEnd(text, from + word.length);
+            return range.getClientRects().length > 1;
+          });
+        })
+        .map(({ textContent }) => textContent),
+    );
+    expect(broken).toEqual([]);
+  });
+}
+
+test("the line, the chart, and the rows are complete without scripts", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto("/president");
+  const lanes = page.locator(".metro-lane");
+  await expect(lanes).toHaveCount(2);
+  for (const lane of await lanes.all()) await expect(lane).toBeVisible();
+  // Out of the title, and around the chart and the shares.
+  await expect(page.locator(".port.out")).toHaveCount(3);
+  await expect(page.locator(".port.into")).toHaveCount(2);
+  for (const row of await rows(page).all()) {
+    await expect(row.locator(".mark")).toBeVisible();
+  }
+  await expect(page.locator(".month-band .part").first()).toBeVisible();
+  await page.getByText("Every month in numbers").click();
+  await expect(page.getByRole("table")).toBeVisible();
+  await context.close();
+});
+
+test("with less motion asked for, nothing on the page moves", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/president");
+  await rows(page).first().hover();
+  expect(
+    await page.evaluate(
+      () =>
+        document
+          .getAnimations()
+          .filter(({ playState }) => playState === "running").length,
+    ),
+  ).toBe(0);
+  await expect(page.locator(".mark").first()).toHaveCSS("scale", "none");
+});
+
+test("on a phone every link and control of the page is at least 44 pixels high", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  for (const path of ["/president", "/president?kind=notice"]) {
+    await page.goto(path);
+    const small = await page
+      .locator(".president-page")
+      .locator("a, button, summary")
+      .evaluateAll((all) =>
+        all
+          .filter((element) => {
+            if (element.getClientRects().length === 0) return false;
+            // A link inside a sentence is as high as its line, and WCAG 2.5.8 leaves those out.
+            if (element.closest("p.note")) return false;
+            return (
+              element.getBoundingClientRect().height < 43.5 &&
+              // The cover of a card or a row makes all of it the target.
+              !(
+                element.matches(".cover") &&
+                (element.closest(".linked")?.getBoundingClientRect().height ??
+                  0) >= 43.5
+              )
+            );
+          })
+          .map((element) => element.outerHTML.slice(0, 120)),
+      );
+    expect(small, path).toEqual([]);
+  }
+});
+
+test("the headings of the page are in order", async ({ page }) => {
+  for (const path of ["/president", "/president?kind=notice"]) {
+    await page.goto(path);
+    const levels = await page
+      .getByRole("main")
+      .locator("h1, h2, h3, h4")
+      .evaluateAll((all) => all.map(({ tagName }) => Number(tagName[1])));
+    expect(levels[0]).toBe(1);
+    expect(levels.filter((level) => level === 1)).toHaveLength(1);
+    for (const [index, level] of levels.entries()) {
+      expect(level - (levels[index - 1] ?? 1)).toBeLessThanOrEqual(1);
+    }
+  }
+});
+
+test("the page ends with the next stations", async ({ page }) => {
+  await page.goto("/president");
+  const next = page.getByRole("navigation", { name: "Keep going" });
+  await expect(next.getByRole("link")).toHaveText([
+    "Nominations",
+    "Agencies",
+    "Courts",
+  ]);
+  for (const [name, url] of [
+    ["Agencies", "/agencies"],
+    ["Courts", "/courts"],
+  ] as const) {
+    await page.goto("/president");
+    await next.getByRole("link", { name }).click();
+    await expect(page).toHaveURL(url);
+  }
+});
+
+test("without a document the page says so, and has no number, chart, or filter", async ({
+  page,
+}) => {
+  await withServer(
+    page,
+    4,
+    {
+      DATABASE_URL: databaseWithoutRecords(process.env.E2E_DATABASE_URL ?? ""),
+      E2E_NOW: e2eNow,
+    },
+    async (address) => {
+      for (const width of [320, 1280]) {
+        await page.setViewportSize({ width, height: 900 });
+        const response = await page.goto(`${address}/president`);
+        expect(response?.status()).toBe(200);
+        await expect(page.locator(".president-page")).toContainText(
+          "This site has no presidential documents from the current term yet.",
+        );
+        await expect(
+          page.locator(".orders, .sticker, .month-band, .port.into"),
+        ).toHaveCount(0);
+        await expect(kinds(page)).toHaveCount(0);
+        await expect(
+          page.getByRole("navigation", { name: "Keep going" }),
+        ).toBeVisible();
+        expect(await sidewaysScroll(page)).toBe(0);
+      }
+    },
+  );
+});

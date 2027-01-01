@@ -1,0 +1,64 @@
+/*
+ * The president's page. Its stretches, its chapters, and the openings of its line are those of the
+ * list of votes in votes.css, which it also loads. Here are the colours of its own chapters. What
+ * each shows is in docs/wiki/president-page.md.
+ */
+.votes-page .month-band {
+  --back: #4a1a50;
+  --fg: #ffb694;
+  --second: #f7b917;
+  --shape: polygon(0 0, 100% 3cqi, 100% 100%, 0 calc(100% - 1.5cqi));
+}
+
+.votes-page .month-norm {
+  --back: #ff9ccb;
+  --up: 3cqi;
+  --shape: polygon(0 3cqi, 100% 0, 100% calc(100% - 2cqi), 0 100%);
+}
+
+.votes-page .month-norm .metro {
+  padding-block: 2rem calc(2cqi + 1.5rem);
+}
+
+.votes-page .shares {
+  --back: #ffb694;
+  --fg: #4a1a50;
+  --shape: polygon(0 3cqi, 46% 0, 54% 2cqi, 100% 0, 100% 100%, 0 100%);
+  padding-block: calc(3cqi + 1.6rem) 2.6rem;
+}
+
+.votes-page .shares .say {
+  margin-top: 1rem;
+}
+
+.votes-page .bills {
+  --back: #8fdcc4;
+  --up: 2cqi;
+  --shape: polygon(0 2cqi, 100% 0, 100% 100%, 0 100%);
+}
+
+.votes-page .bills .metro {
+  padding-block: 2.4rem 3.4rem;
+}
+
+/* "Determinations" is the longest word of a heading, and fits on one line at 320 pixels. */
+.votes-page.president-page h2 {
+  font-size: max(min(8.6cqi, 2.7rem), min(7cqi, 9rem));
+}
+
+[data-theme="dark"] .votes-page .month-band {
+  --back: #0c0d0e;
+  --fg: #d98af0;
+}
+
+[data-theme="dark"] .votes-page .month-norm {
+  --fg: #ff9ccb;
+}
+
+[data-theme="dark"] .votes-page .shares {
+  --fg: #d98af0;
+}
+
+[data-theme="dark"] .votes-page .bills {
+  --fg: #8fdcc4;
+}
