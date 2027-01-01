@@ -392,10 +392,10 @@ test("each tracker equals the total of the list its link opens", async ({
     /^\s*4\s+New laws\s+Became law, including over a veto\s*$/,
     /^\s*4\s+Halfway there\s+Passed one chamber, waiting on the other\s*$/,
     /^\s*4\s+Executive orders\s+Signed since the president's term began on January 20, 2025, and published in the Federal Register\s*$/,
-    /^\s*Supreme Court rulings\s+Not built yet\. [^\d—–]*$/,
+    /^\s*3\s+Supreme Court opinions\s+Opinions listed by the Court this term, which began on October 5, 2026\s*$/,
     /^\s*Top jobs unfilled\s+Not built yet\. [^\d—–]*$/,
   ]);
-  await expect(trackerItems(page).getByRole("link")).toHaveCount(3);
+  await expect(trackerItems(page).getByRole("link")).toHaveCount(4);
   for (const name of ["New laws", "Halfway there"]) {
     await page.goto("/");
     await trackerItems(page).getByRole("link", { name }).click();
@@ -409,6 +409,12 @@ test("each tracker equals the total of the list its link opens", async ({
     .click();
   await expect(page).toHaveURL("/president?kind=executive-order#list");
   await expect(page.locator("#list .total")).toHaveText("4 executive orders");
+  await page.goto("/");
+  await trackerItems(page)
+    .getByRole("link", { name: "Supreme Court opinions" })
+    .click();
+  await expect(page).toHaveURL("/courts#opinions");
+  await expect(page.locator("#opinions li.card")).toHaveCount(3);
 });
 
 test("the page says what is still loading, in short", async ({ page }) => {
@@ -465,11 +471,11 @@ test("each part that is not built says so, what it will hold, and nothing else",
   const main = page.getByRole("main");
   await expect(
     main.getByText("This part of the site is not built yet. It will show:"),
-  ).toHaveCount(3);
+  ).toHaveCount(2);
   const sections = main.locator("section").filter({
     hasText: "This part of the site is not built yet.",
   });
-  const names = ["Top headlines", "Courts", "Agencies"];
+  const names = ["Top headlines", "Agencies"];
   for (const [index, name] of names.entries()) {
     const section = sections.nth(index);
     await expect(section.getByRole("heading")).toHaveText(name);
@@ -516,6 +522,28 @@ test("the President column says what the president's page has and what is not bu
   expect(new Set(tops).size).toBe(1);
   await column.getByRole("link", { name: "President page" }).click();
   await expect(page).toHaveURL("/president");
+});
+
+test("the Courts column has the term's numbers and leads to its newest opinions", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const column = page.locator('.branches > [data-section="courts"]');
+  await expect(column.locator("dl")).toHaveText(
+    /Opinions listed by the Court this term\s+3\s+Arguments this term with a transcript posted\s+21/,
+  );
+  const newest = column
+    .getByRole("list", { name: "Newest opinions" })
+    .getByRole("listitem");
+  await expect(newest).toHaveCount(3);
+  await expect(newest.first()).toHaveText(
+    /Salazar v\. Paramount Global\s+December 9, 2026/,
+  );
+  await newest.first().getByRole("link").click();
+  await expect(page).toHaveURL("/courts#opinion-2026-3");
+  await expect(page.locator("#opinion-2026-3")).toContainText(
+    "Salazar v. Paramount Global",
+  );
 });
 
 test("every link on the page leads to a page", async ({ page }) => {

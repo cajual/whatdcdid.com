@@ -3,7 +3,7 @@ import { addArgument, addOpinion } from "../../test/db/courts";
 import { createDb } from "../db/client";
 import { ingestRuns } from "../db/schema";
 import { summarizeTerm } from "../supreme-court/summary";
-import { courtsPage } from "./courts";
+import { courtsPage, courtsSummary } from "./courts";
 
 // test/db/setup.ts has already checked that this is set and names a test database.
 const { db, close } = createDb(process.env.TEST_DATABASE_URL ?? "");
@@ -100,6 +100,18 @@ test("an argument has the opinions under its docket number in its term or a late
     docketNumber: "24-2",
     decidedOn: "2026-11-01",
   });
+  // Argued again after an opinion of the same term.
+  await addArgument(db, 2025, "24-4", "2026-04-20");
+  await addOpinion(db, 2025, 2, {
+    docketNumber: "24-4",
+    decidedOn: "2026-02-20",
+  });
+  // Decided on the day of the argument.
+  await addArgument(db, 2025, "24-5", "2025-10-08");
+  await addOpinion(db, 2025, 3, {
+    docketNumber: "24-5",
+    decidedOn: "2025-10-08",
+  });
   // From before the argument's term.
   await addOpinion(db, 2024, 1, {
     docketNumber: "24-3",
@@ -113,6 +125,7 @@ test("an argument has the opinions under its docket number in its term or a late
       opinions,
     ]),
   ).toEqual([
+    ["24-4", "2026-04-20", []],
     [
       "24-1",
       "2026-03-09",
@@ -129,6 +142,11 @@ test("an argument has the opinions under its docket number in its term or a late
       [{ term: 2026, rNumber: 1, decidedOn: "2026-11-01" }],
     ],
     ["24-3", "2025-11-09", []],
+    [
+      "24-5",
+      "2025-10-08",
+      [{ term: 2025, rNumber: 3, decidedOn: "2025-10-08" }],
+    ],
   ]);
 });
 
@@ -184,5 +202,61 @@ test("the counts and the time are those of the last run that succeeded", async (
   expect(await courtsPage(db, 2027)).toMatchObject({
     counts: null,
     unreadOpinions: 0,
+  });
+});
+
+test("the home page gets the term's numbers and its newest three opinions", async () => {
+  expect(await courtsSummary(db, 2026)).toEqual({
+    term: 2026,
+    opinions: null,
+    arguments: null,
+    newest: [],
+    counts: null,
+    missing: [],
+    updated: null,
+  });
+  for (const [rNumber, decidedOn] of [
+    [1, "2026-10-14"],
+    [2, "2026-12-09"],
+    [3, "2026-12-09"],
+    [4, "2026-11-09"],
+  ] as const) {
+    await addOpinion(db, 2026, rNumber, { decidedOn });
+  }
+  await addOpinion(db, 2025, 1);
+  await addArgument(db, 2026, "24-1", "2026-10-06");
+  const at = await addRun(1, summarizeTerm(2026, none));
+  await addRun(2, {}, "failed");
+  const page = await courtsSummary(db, 2026);
+  expect(page).toMatchObject({ opinions: 4, arguments: 1, updated: at });
+  expect(page.newest).toEqual(
+    (await courtsPage(db, 2026)).opinions
+      .slice(0, 3)
+      .map(({ rNumber, decidedOn, caseName }) => ({
+        rNumber,
+        decidedOn,
+        caseName,
+      })),
+  );
+  expect(page.newest.map(({ rNumber }) => rNumber)).toEqual([3, 2, 4]);
+});
+
+test("the home page gets a zero only for a list that had none", async () => {
+  await addRun(1, {
+    ...summarizeTerm(2026, {
+      ...none,
+      opinionsListed: 0,
+      argumentsListed: 1,
+      argumentsRejected: 1,
+    }),
+    listsMissing: ["arguments of 2027"],
+  });
+  expect(await courtsSummary(db, 2026)).toMatchObject({
+    opinions: 0,
+    arguments: null,
+  });
+  expect(await courtsSummary(db, 2027)).toMatchObject({
+    opinions: null,
+    missing: ["arguments"],
   });
 });

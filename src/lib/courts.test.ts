@@ -3,10 +3,12 @@ import { justices } from "../supreme-court/justices";
 import {
   argumentGapSentences,
   authorLine,
-  bench,
   benchDescription,
+  benches,
+  benchOf,
   courtsPath,
-  isEmergencyRuling,
+  hasDrawing,
+  isOnApplication,
   notLoadedSentence,
   opinionGapSentences,
   parseTerm,
@@ -14,6 +16,7 @@ import {
   signedByJustice,
   termMonths,
   termSentence,
+  unheldSentence,
 } from "./courts";
 
 const now = new Date("2026-12-15T12:00:00Z");
@@ -52,11 +55,23 @@ test("the author is named with their title, and an unsigned opinion is called th
   expect(authorLine("PC")).toBe("Unsigned opinion (per curiam)");
 });
 
-test("an A in the docket number marks a ruling on an emergency application", () => {
-  expect(isEmergencyRuling("26A560")).toBe(true);
-  expect(isEmergencyRuling("25A1314")).toBe(true);
-  expect(isEmergencyRuling("25-459")).toBe(false);
-  expect(isEmergencyRuling("141, Orig.")).toBe(false);
+test("an A in a docket number marks a ruling on an application", () => {
+  expect(isOnApplication("26A560")).toBe(true);
+  expect(isOnApplication("25A1314")).toBe(true);
+  expect(isOnApplication("25A312 and 25A810")).toBe(true);
+  expect(isOnApplication("25A312, 25A810")).toBe(true);
+  expect(isOnApplication("25-459")).toBe(false);
+  expect(isOnApplication("24-38 and 24-43")).toBe(false);
+  expect(isOnApplication("141, Orig.")).toBe(false);
+});
+
+test("an address with a term the site does not hold is told so", () => {
+  expect(unheldSentence("2024", now)).toBe(
+    "This site does not hold October Term 2024. Showing October Term 2026.",
+  );
+  for (const value of ["2026", "2025", null, "", "abc"]) {
+    expect(unheldSentence(value, now), String(value)).toBeNull();
+  }
 });
 
 test("the days of revisions are listed", () => {
@@ -132,36 +147,63 @@ describe("what the last run left out", () => {
 });
 
 describe("the bench", () => {
-  test("it has every justice once, and the Chief Justice in the middle", () => {
-    expect(bench).toHaveLength(9);
-    expect(bench.toSorted()).toEqual([...justices.keys()].toSorted());
-    expect(bench[4]).toBe("R");
+  test("each term's bench has nine justices the site knows", () => {
+    for (const { seats } of benches) {
+      expect(seats).toHaveLength(9);
+      expect(new Set(seats).size).toBe(9);
+      for (const code of seats) expect(justices.has(code), code).toBe(true);
+      expect(justices.get(seats[4] ?? "")?.title).toBe("Chief Justice");
+    }
   });
 
-  test("its description names the author, and each side only if it is known", () => {
-    expect(benchDescription("NG")).toBe(
-      "The nine seats of the Court. Justice Gorsuch wrote the opinion.",
-    );
-    expect(benchDescription("PC")).toBe(
-      "The nine seats of the Court. The opinion names no author.",
+  test("both terms the site loads have a bench, and so has a later one", () => {
+    const terms = benches.map(({ from }) => from);
+    expect(terms).toEqual(terms.toSorted((a, b) => a - b));
+    for (const term of [2025, 2026, 2030]) {
+      expect(benchOf(term)).toHaveLength(9);
+    }
+    expect(() => benchOf(2024)).toThrow("no bench for October Term 2024");
+  });
+
+  test("its description names the author, and each position only if it is known", () => {
+    const term = 2026;
+    expect(benchDescription({ term, authorCode: "NG" })).toBe(
+      "The nine seats of the Court. Justice Gorsuch wrote the opinion. The drawing does not show how the justices voted.",
     );
     expect(
-      benchDescription("R", {
-        R: "majority",
-        T: "majority",
-        KJ: "dissented",
-        A: "did-not-take-part",
-        EK: "concurred-in-judgment",
-        SS: "in-part",
+      benchDescription({
+        term,
+        authorCode: "R",
+        sides: {
+          R: "majority",
+          T: "majority",
+          KJ: "dissented",
+          A: "did-not-take-part",
+          EK: "concurred-in-judgment",
+          SS: "in-part",
+          AB: "majority",
+          NG: "majority",
+        },
       }),
     ).toBe(
-      "The nine seats of the Court. Chief Justice Roberts wrote the opinion. In the majority: Justice Thomas, Chief Justice Roberts. Concurred in the judgment: Justice Kagan. Agreed in part: Justice Sotomayor. Dissented: Justice Jackson. Did not take part: Justice Alito.",
+      "The nine seats of the Court. Chief Justice Roberts wrote the opinion. In the majority: Justice Barrett, Justice Gorsuch, Justice Thomas, Chief Justice Roberts. Concurred in the judgment: Justice Kagan. Agreed in part: Justice Sotomayor. Dissented: Justice Jackson. Did not take part: Justice Alito. Position not shown: Justice Kavanaugh.",
     );
+  });
+
+  test("it is drawn if the author has a seat or a position is known", () => {
+    const term = 2026;
+    expect(hasDrawing({ term, authorCode: "NG" })).toBe(true);
+    expect(hasDrawing({ term, authorCode: "PC" })).toBe(false);
+    expect(hasDrawing({ term, authorCode: "X" })).toBe(false);
+    expect(
+      hasDrawing({ term, authorCode: "PC", sides: { T: "dissented" } }),
+    ).toBe(true);
   });
 
   test("the opinions each justice signed add up, and one who has left is added", () => {
     const counts = signedByJustice(
       ["NG", "NG", "PC", "R", "X"].map((authorCode) => ({ authorCode })),
+      2026,
     );
     expect(counts).toHaveLength(10);
     expect(counts.filter(({ count }) => count > 0)).toEqual([
@@ -182,21 +224,25 @@ test("the months of a term run from October, and those ahead are marked", () => 
     2026,
     // Still December in Washington.
     new Date("2027-01-01T03:00:00Z"),
+    new Date("2027-01-01T02:00:00Z"),
   );
   expect(months).toHaveLength(12);
   expect(months.slice(0, 4)).toEqual([
-    { month: "2026-10", signed: 1, unsigned: 0, isAhead: false },
-    { month: "2026-11", signed: 0, unsigned: 0, isAhead: false },
-    { month: "2026-12", signed: 1, unsigned: 1, isAhead: false },
-    { month: "2027-01", signed: 0, unsigned: 0, isAhead: true },
+    { month: "2026-10", signed: 1, unsigned: 0, state: "read" },
+    { month: "2026-11", signed: 0, unsigned: 0, state: "read" },
+    { month: "2026-12", signed: 1, unsigned: 1, state: "read" },
+    { month: "2027-01", signed: 0, unsigned: 0, state: "ahead" },
   ]);
   expect(months.at(-1)?.month).toBe("2027-09");
   // A term can end a few days into the next October.
   expect(
-    termMonths([{ decidedOn: "2026-10-02", authorCode: "PC" }], 2025, now).at(
-      -1,
-    ),
-  ).toEqual({ month: "2026-10", signed: 0, unsigned: 1, isAhead: false });
+    termMonths(
+      [{ decidedOn: "2026-10-02", authorCode: "PC" }],
+      2025,
+      now,
+      now,
+    ).at(-1),
+  ).toEqual({ month: "2026-10", signed: 0, unsigned: 1, state: "read" });
 });
 
 test("a term that is not loaded says whether the Court had its lists", () => {
@@ -209,4 +255,24 @@ test("a term that is not loaded says whether the Court had its lists", () => {
   expect(notLoadedSentence(2027, ["opinions", "arguments"])).toContain(
     "its lists of opinions and arguments for",
   );
+});
+
+test("a month that began after the last read is not read yet, unless it has an opinion", () => {
+  const statesAt = (readAt: Date | null) =>
+    termMonths(
+      [{ decidedOn: "2026-10-14", authorCode: "NG" }],
+      2026,
+      new Date("2026-12-15T12:00:00Z"),
+      readAt,
+    )
+      .slice(0, 4)
+      .map(({ state }) => state);
+  // Still October in Washington.
+  expect(statesAt(new Date("2026-11-01T02:00:00Z"))).toEqual([
+    "read",
+    "unread",
+    "unread",
+    "ahead",
+  ]);
+  expect(statesAt(null)).toEqual(["read", "unread", "unread", "ahead"]);
 });

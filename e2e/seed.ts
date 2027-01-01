@@ -256,13 +256,13 @@ async function seedCourts(tx: Tx) {
       ...summary,
       ...summarizeTerm(term, {
         opinionsListed: opinions.items.length,
-        opinionsRejected: 0,
+        opinionsRejected: opinions.items.length - readable.length,
         decrees: opinions.decrees,
         summariesMalformed: 0,
         citationsMalformed: 0,
         revisionsMalformed: 0,
-        argumentsListed: argued.items.length,
-        argumentsRejected: 0,
+        argumentsListed: argued.items.length + argued.rejected.length,
+        argumentsRejected: argued.rejected.length,
       }),
     };
   }

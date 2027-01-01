@@ -1,15 +1,16 @@
 ---
-import type { TermMonth } from "../lib/courts";
+import { monthId, type TermMonth } from "../lib/courts";
 import { formatCount } from "../lib/format";
 import { formatMonth } from "../lib/president";
 
 // The opinions of each month of a term as one bar, which leads to the month's opinions. That is
 // why it has no ChartTips, which would lie over the links. A month
-// that has not begun has no number, because that could be read as a month without opinions.
+// that has not begun, or that the site has not read yet, has no number, because a zero would say
+// that it had no opinion.
 
-type Props = { months: TermMonth[] };
+type Props = { months: TermMonth[]; term: number };
 
-const { months } = Astro.props;
+const { months, term } = Astro.props;
 // At least five, so that a single opinion does not fill the chart.
 const most = Math.max(
   5,
@@ -22,10 +23,12 @@ const columns = months.map((month) => {
     ...month,
     total,
     short: name.slice(0, 3),
-    description: month.isAhead
-      ? `${name}: still to come`
-      : `${name}: ${formatCount(total)} ${total === 1 ? "opinion" : "opinions"}${total > 0 ? `, ${month.signed} signed and ${month.unsigned} unsigned` : ""}`,
-    href: total > 0 ? `#month-${month.month}` : undefined,
+    description: {
+      ahead: `${name}: still to come`,
+      unread: `${name}: not read yet`,
+      read: `${name}: ${formatCount(total)} ${total === 1 ? "opinion" : "opinions"}${total > 0 ? `, ${month.signed} signed and ${month.unsigned} unsigned` : ""}`,
+    }[month.state],
+    href: total > 0 ? `#${monthId(term, month.month)}` : undefined,
     top: 100 - (100 * total) / most,
     signedTop: 100 - (100 * month.signed) / most,
   };
@@ -34,16 +37,16 @@ const columns = months.map((month) => {
 
 <ol role="list" aria-label="Opinions by month">
   {
-    columns.map(({ href, description, isAhead, total, short, top, signedTop, signed, unsigned }, index) => {
+    columns.map(({ href, description, state, total, short, top, signedTop, signed, unsigned }, index) => {
       const Column = href ? "a" : "div";
       return (
         <li>
-          <Column class:list={["month", { ahead: isAhead, late: index >= columns.length / 2 }]} href={href}>
+          <Column class:list={["month", { empty: state !== "read", late: index >= columns.length / 2 }]} href={href}>
             <span class="text">{description}</span>
             <svg aria-hidden="true">
               {signed > 0 && <rect class="signed" y={`${signedTop}%`} width="100%" height={`${100 - signedTop}%`} />}
               {unsigned > 0 && <rect class="unsigned" y={`${top}%`} width="100%" height={`${signedTop - top}%`} />}
-              {!isAhead && <text x="50%" y={`${top}%`} dy="-0.4em">{total}</text>}
+              {state === "read" && <text x="50%" y={`${top}%`} dy="-0.4em">{total}</text>}
             </svg>
             <span class="name" aria-hidden="true">{short}</span>
           </Column>
@@ -111,7 +114,7 @@ const columns = months.map((month) => {
     overflow: visible;
   }
 
-  .ahead svg {
+  .empty svg {
     border-bottom: 2px dashed var(--rule);
   }
 

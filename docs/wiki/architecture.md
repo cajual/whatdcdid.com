@@ -111,14 +111,15 @@ A page names exactly the sources whose data it shows. One source too many makes 
 
 | Page | Sources |
 | --- | --- |
-| Home | `bills`, `members` for the seats, `votes` for two of the cards once it has been loaded, and `presidential-documents` for a tracker once it has been loaded |
+| Home | `bills`, `members` for the seats, `votes` for two of the cards once it has been loaded, `presidential-documents` for a tracker once it has been loaded, and `supreme-court` for a tracker and a column once it has been loaded |
 | Bills list | `bills` |
 | Members list | `members` |
 | Bill | `bills`, `members` for the sponsor and the cosponsors, and `votes` if the bill has any |
 | Member | `members`, `bills` for the bills sponsored and cosponsored, and `votes` if the member has any |
 | Search | `bills` for a named bill, which is shown alone. Otherwise `members` and `bills`, even when only one group has results, because what the page shows, including the absence of the other group, depends on both |
 | President | `bills`, and `presidential-documents` once it has been loaded |
-| Methodology, Courts, Agencies, 404, search without a query | none, because they show no data |
+| Courts | `supreme-court` |
+| Methodology, Agencies, 404, search without a query | none, because they show no data |
 
 ## When a page cannot be rendered
 

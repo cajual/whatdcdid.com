@@ -17,6 +17,20 @@ export function parseTerm(value: string | null, now: Date): number {
   return value === String(current - 1) ? current - 1 : current;
 }
 
+/** Says that an address asks for a term the site does not hold, or null if it does not. */
+export function unheldSentence(value: string | null, now: Date): string | null {
+  const shown = parseTerm(value, now);
+  return value !== null && /^\d{4}$/.test(value) && Number(value) !== shown
+    ? `This site does not hold October Term ${value}. Showing October Term ${shown}.`
+    : null;
+}
+
+/** The ids have the term, so that an old link never leads to another term's opinion. */
+export const opinionId = (term: number, rNumber: number): string =>
+  `opinion-${term}-${rNumber}`;
+export const monthId = (term: number, month: string): string =>
+  `opinions-${term}-${month}`;
+
 export function courtsPath(term: number, current: number): string {
   return term === current ? "/courts" : `/courts?term=${term}`;
 }
@@ -46,11 +60,23 @@ const nameOf = (code: string): string => {
 };
 
 /**
- * The justices as they sit, seen from the front. The Chief Justice has the middle, and the others
- * sit by the time they have served, in turn to the left and the right of it. A test fails if a
- * justice is added to `justices` and not here.
+ * The nine justices of a term as they sit, seen from the front. The Chief Justice has the middle,
+ * and the others sit by the time they have served, in turn to the left and the right of it. An
+ * entry holds from its term until the next entry. docs/wiki/courts-page.md says what to change
+ * when a justice joins or leaves.
  */
-export const bench = ["AB", "NG", "SS", "T", "R", "A", "EK", "BK", "KJ"];
+export const benches = [
+  {
+    from: 2025,
+    seats: ["AB", "NG", "SS", "T", "R", "A", "EK", "BK", "KJ"],
+  },
+];
+
+export function benchOf(term: number): string[] {
+  const bench = benches.findLast(({ from }) => from <= term);
+  if (!bench) throw new Error(`no bench for October Term ${term}`);
+  return bench.seats;
+}
 
 /** Where a justice stood, by the values of `court_justice_positions`, and its words in the drawing. */
 export const positionWords = {
@@ -64,29 +90,76 @@ export const positionWords = {
 export type Position = keyof typeof positionWords;
 export type Sides = Readonly<Record<string, Position>>;
 
-/** The drawing of the bench in words. `sides` has the justices whose side is known. */
-export function benchDescription(
-  authorCode: string,
-  sides: Sides = {},
-): string {
+/** What a seat in the drawing can say, in the order of the key. */
+export const markWords = {
+  author: "Wrote the opinion",
+  ...positionWords,
+  unknown: "Position not shown",
+} as const;
+
+export type Mark = keyof typeof markWords;
+
+/** Whose opinion a drawing of the bench is about, and the positions that are known. */
+export interface Bench {
+  term: number;
+  /** The Court's code for the author, such as "NG", or "PC" for an unsigned opinion. */
+  authorCode: string;
+  sides?: Sides | undefined;
+}
+
+/** Without a position, the drawing says something only if the author has a seat. */
+export const hasDrawing = ({ term, authorCode, sides = {} }: Bench): boolean =>
+  benchOf(term).includes(authorCode) || Object.keys(sides).length > 0;
+
+/** How each seat is drawn, from the left. */
+export const seatMarks = ({
+  term,
+  authorCode,
+  sides = {},
+}: Bench): { code: string; isAuthor: boolean; mark: Mark }[] =>
+  benchOf(term).map((code) => {
+    const isAuthor = code === authorCode;
+    return {
+      code,
+      isAuthor,
+      mark: sides[code] ?? (isAuthor ? "author" : "unknown"),
+    };
+  });
+
+/** The marks that these drawings use, for the key. */
+export function marksIn(drawings: Bench[]): Mark[] {
+  const seats = drawings.flatMap(seatMarks);
+  const used = new Set<Mark>(seats.map(({ mark }) => mark));
+  if (seats.some(({ isAuthor }) => isAuthor)) used.add("author");
+  return (Object.keys(markWords) as Mark[]).filter((mark) => used.has(mark));
+}
+
+/** The drawing of the bench in words. */
+export function benchDescription(drawing: Bench): string {
+  const { authorCode } = drawing;
+  const seats = seatMarks(drawing);
+  const namesAt = (wanted: Mark) =>
+    seats.filter(({ mark }) => mark === wanted).map(({ code }) => nameOf(code));
+  const hasPositions = Object.keys(drawing.sides ?? {}).length > 0;
   return [
     "The nine seats of the Court.",
     isSigned(authorCode)
       ? `${nameOf(authorCode)} wrote the opinion.`
       : "The opinion names no author.",
-    ...Object.entries(positionWords).flatMap(([position, words]) => {
-      const names = bench
-        .filter((code) => sides[code] === position)
-        .map(nameOf);
-      return names.length > 0 ? `${words}: ${names.join(", ")}.` : [];
-    }),
+    ...(hasPositions
+      ? (Object.keys(markWords) as Mark[])
+          .filter((mark) => mark !== "author" && namesAt(mark).length > 0)
+          .map((mark) => `${markWords[mark]}: ${namesAt(mark).join(", ")}.`)
+      : ["The drawing does not show how the justices voted."]),
   ].join(" ");
 }
 
 /** How many opinions each justice signed, in the order of the bench, and then any other author. */
 export function signedByJustice(
   opinions: { authorCode: string }[],
+  term: number,
 ): { code: string; name: string; count: number }[] {
+  const bench = benchOf(term);
   const byAuthor = Map.groupBy(opinions, ({ authorCode }) => authorCode);
   const others = [...byAuthor.keys()].filter(
     (code) => isSigned(code) && !bench.includes(code),
@@ -103,8 +176,11 @@ export interface TermMonth {
   month: string;
   signed: number;
   unsigned: number;
-  /** Whether it has not begun, so that its opinions are not zero but unknown. */
-  isAhead: boolean;
+  /**
+   * Whether the number is what the site read. A month that has not begun, or that began after
+   * the last successful read, has no number, because a zero would say that it had no opinion.
+   */
+  state: "read" | "unread" | "ahead";
 }
 
 /** The twelve months from the October a term begins in, and the next October if it has an opinion. */
@@ -112,8 +188,15 @@ export function termMonths(
   opinions: { decidedOn: string; authorCode: string }[],
   term: number,
   now: Date,
+  /** When the term was last read, or null if that is not known. */
+  readAt: Date | null,
 ): TermMonth[] {
-  const thisMonth = dayInWashington(now).slice(0, 7);
+  const thisMonth = monthOf(dayInWashington(now));
+  const lastRead = readAt ? monthOf(dayInWashington(readAt)) : "";
+  const stateOf = (month: string) => {
+    if (month > thisMonth) return "ahead";
+    return month > lastRead ? "unread" : "read";
+  };
   const byMonth = Map.groupBy(opinions, ({ decidedOn }) => monthOf(decidedOn));
   return Array.from({ length: 13 }, (_, index) =>
     new Date(Date.UTC(term, 9 + index)).toISOString().slice(0, 7),
@@ -125,7 +208,7 @@ export function termMonths(
       month,
       signed: signed.length,
       unsigned: decided.length - signed.length,
-      isAhead: month > thisMonth,
+      state: decided.length > 0 ? "read" : stateOf(month),
     };
   });
 }
@@ -140,9 +223,12 @@ export function notLoadedSentence(term: number, missing: CourtList[]): string {
     : `The Court had not posted its ${missing.length === 1 ? "list" : "lists"} of ${missing.join(" and ")} for October Term ${term} when this site last looked. The term appears here once both of its lists are posted.`;
 }
 
-/** The Court gives an application, which is mostly for an emergency stay, a number such as 26A560. */
-export const isEmergencyRuling = (docketNumber: string): boolean =>
-  /^\d+A\d+$/.test(docketNumber);
+/**
+ * The Court gives an application a number such as 26A560. What is printed can name several cases,
+ * as in "25A312 and 25A810".
+ */
+export const isOnApplication = (docketNumber: string): boolean =>
+  /\b\d+A\d+\b/.test(docketNumber);
 
 export function revisedLine(days: string[]): string | null {
   return days.length > 0 ? `Revised ${days.map(formatDate).join("; ")}` : null;
@@ -154,6 +240,43 @@ const say = (
   write: (figure: string, isOne: boolean) => string,
 ): string[] => (count > 0 ? [write(formatCount(count), count === 1)] : []);
 
+/**
+ * The number of records, or null if the site has none although the Court's list may have some.
+ * `listed` is how many the last run found there, if it read the term.
+ */
+export const knownCount = (
+  stored: number,
+  listed: number | undefined,
+): number | null => (stored > 0 || listed === 0 ? stored : null);
+
+/** Why a term has none of these on the page, as far as the last run knows. */
+export function noneSentence(
+  what: "opinion" | "argument",
+  term: number,
+  counts: TermCounts | null,
+): string {
+  if (!counts) return `This site has no ${what} for October Term ${term} yet.`;
+  return counts[`${what}sListed`] === 0
+    ? `The Court's list had no ${what} for October Term ${term} when this site last read it.`
+    : `This site could not read any ${what} in the Court's list for October Term ${term}.`;
+}
+
+/** Why the number of opinions may be too low. */
+export const unreadOpinionSentences = (counts: TermCounts | null): string[] =>
+  say(
+    counts?.opinionsRejected ?? 0,
+    (n, isOne) =>
+      `${n} ${isOne ? "opinion" : "opinions"} in the Court's list could not be read, so the number of opinions may be up to ${n} too low.`,
+  );
+
+/** Why the number of arguments may be too low. */
+export const unreadArgumentSentences = (counts: TermCounts | null): string[] =>
+  say(
+    counts?.argumentsRejected ?? 0,
+    (n, isOne) =>
+      `${n} ${isOne ? "argument" : "arguments"} in the Court's list could not be read, so the number of arguments may be up to ${n} too low.`,
+  );
+
 /** What the last run left out of the opinions, or may have wrong in them. */
 export function opinionGapSentences(counts: TermCounts | null): string[] {
   if (!counts) return [];
@@ -163,11 +286,7 @@ export function opinionGapSentences(counts: TermCounts | null): string[] {
       (n, isOne) =>
         `The Court's list also has ${n} ${isOne ? "decree, which is" : "decrees, which are"} not counted here.`,
     ),
-    ...say(
-      counts.opinionsRejected,
-      (n, isOne) =>
-        `${n} ${isOne ? "opinion" : "opinions"} in the Court's list could not be read, so the number of opinions may be up to ${n} too low.`,
-    ),
+    ...unreadOpinionSentences(counts),
     ...say(counts.summariesMalformed, (n, isOne) =>
       isOne
         ? `The Court's summary of ${n} opinion could not be read, so it may be missing or out of date.`
@@ -188,11 +307,7 @@ export function argumentGapSentences(
 ): string[] {
   if (!counts) return [];
   return [
-    ...say(
-      counts.argumentsRejected,
-      (n, isOne) =>
-        `${n} ${isOne ? "argument" : "arguments"} in the Court's list could not be read, so the number of arguments may be up to ${n} too low.`,
-    ),
+    ...unreadArgumentSentences(counts),
     ...say(
       unreadOpinions,
       (n, isOne) =>

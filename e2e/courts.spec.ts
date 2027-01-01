@@ -32,7 +32,7 @@ for (const width of [1280, 390]) {
         "Revised December 10, 2026",
       );
       await expect(opinions(page).nth(1)).toContainText(
-        "Ruling on an emergency application",
+        "Ruling on an application",
       );
       await expect(argued(page)).toHaveCount(21);
       await expect(argued(page).first()).toContainText("December 9, 2026");
@@ -88,9 +88,13 @@ test("the switch leads to the term before, which also says that a decree is not 
   await expect(
     argued(page).filter({ hasText: "Little v. Hecox" }),
   ).toContainText("No opinion listed under this docket number");
-  // A term that is not loaded shows the current one.
-  await page.goto("/courts?term=1999");
+  // A term that is not loaded shows the current one, says so, and points at none of its opinions.
+  await page.goto("/courts?term=1999#opinion-1999-3");
   await expect(opinions(page)).toHaveCount(3);
+  await expect(page.getByRole("main")).toContainText(
+    "This site does not hold October Term 1999. Showing October Term 2026.",
+  );
+  await expect(page.locator(":target")).toHaveCount(0);
 });
 
 test("the bar of a month leads to its opinions, and the bars add up", async ({
@@ -109,8 +113,8 @@ test("the bar of a month leads to its opinions, and the bars add up", async ({
   const june = bars.getByRole("link", { name: /^June 2026: / });
   const count = Number(await june.locator("text").textContent());
   await june.click();
-  await expect(page).toHaveURL("/courts?term=2025#month-2026-06");
-  const month = page.locator("#month-2026-06");
+  await expect(page).toHaveURL("/courts?term=2025#opinions-2025-2026-06");
+  const month = page.locator("#opinions-2025-2026-06");
   await expect(month).toBeInViewport();
   await expect(month.getByRole("listitem")).toHaveCount(count);
 });
@@ -150,6 +154,6 @@ test("an argument leads to its opinion", async ({ page }) => {
     .filter({ hasText: "Salazar v. Paramount Global" })
     .getByRole("link", { name: "Opinion listed, December 9, 2026" })
     .click();
-  await expect(page).toHaveURL("/courts#opinion-3");
-  await expect(page.locator("#opinion-3")).toBeInViewport();
+  await expect(page).toHaveURL("/courts#opinion-2026-3");
+  await expect(page.locator("#opinion-2026-3")).toBeInViewport();
 });

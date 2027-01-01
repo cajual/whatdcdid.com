@@ -1,0 +1,42 @@
+---
+import { type Bench, marksIn, markWords } from "../lib/courts";
+import JusticeSeat from "./JusticeSeat.astro";
+
+// The key to the drawings of the bench on a page or a card, with only the marks they use.
+
+type Props = { drawings: Bench[] };
+
+const marks = marksIn(Astro.props.drawings);
+---
+
+<ul role="list" aria-label="Key to the seats">
+  {
+    marks.map((mark) => (
+      <li><svg viewBox="0 -9 24 33" aria-hidden="true"><JusticeSeat mark={mark} /></svg>{markWords[mark]}</li>
+    ))
+  }
+</ul>
+
+<style>
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 1.4rem;
+    margin: var(--space-2) 0 0;
+    padding: 0;
+    color: var(--muted);
+    font: var(--text-sm) / 1.5 var(--sans);
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+  }
+
+  svg {
+    width: 1.5rem;
+    overflow: visible;
+  }
+</style>

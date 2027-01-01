@@ -2,6 +2,7 @@
 import { TERM_START } from "../federal-register/schemas";
 import type { DocumentGaps } from "../ingest/freshness";
 import { updateWaitingSentence } from "../lib/bills-list";
+import { unreadOpinionSentences } from "../lib/courts";
 import { formatCount, formatDate, ordinal } from "../lib/format";
 import {
   stillPassed,
@@ -15,6 +16,8 @@ import {
   presidentPath,
 } from "../lib/president";
 import { type StageCount, stagesOf } from "../queries/bills";
+import type { CourtsSummary } from "../queries/courts";
+import { termStart } from "../supreme-court/terms";
 import Icon from "./Icon.astro";
 
 type Props = {
@@ -26,9 +29,10 @@ type Props = {
   /** Without a president, how many documents of the term name none. */
   unnamed: number;
   gaps: DocumentGaps;
+  courts: CourtsSummary;
 };
 
-const { congress, counts, orders, unnamed, gaps } = Astro.props;
+const { congress, counts, orders, unnamed, gaps, courts } = Astro.props;
 // Without a bill there is nothing to count, and a zero would look like a record of none.
 const shown = counts.length > 0 ? trackers(congress, counts) : [];
 const loading = trackersLoading(congress, counts);
@@ -74,6 +78,21 @@ const kept = stillPassed(congress, counts);
         </a>
       )}
     </li>
+    <li>
+      {courts.opinions === null ? (
+        <div data-section="courts">
+          <Icon name="courts" />
+          <span class="label">Supreme Court opinions</span>{" "}
+          <small>No number to show for the current term yet.</small>
+        </div>
+      ) : (
+        <a class="lifts" data-section="courts" href="/courts#opinions">
+          <span class="count"><Icon name="courts" /> <b>{formatCount(courts.opinions)}</b></span>{" "}
+          <span class="label">Supreme Court opinions</span>{" "}
+          <small>Opinions listed by the Court this term, which began on {formatDate(termStart(courts.term))}</small>
+        </a>
+      )}
+    </li>
     {
       trackersNotBuilt.map(({ kind, label, counts }) => (
         <li>
@@ -106,7 +125,7 @@ const kept = stillPassed(congress, counts);
       </p>
     )
   }
-  {doubts.map((sentence) => <p class="note">{sentence}</p>)}
+  {[...doubts, ...unreadOpinionSentences(courts.counts)].map((sentence) => <p class="note">{sentence}</p>)}
 </section>
 
 <style>

@@ -76,6 +76,22 @@ test("it has a section for the president's documents, which defines every kind",
   }
 });
 
+test("it has a section for the Supreme Court, and says what of the courts is missing", async ({
+  page,
+}) => {
+  await page.goto("/methodology");
+  const courts = page.locator("#courts");
+  await expect(courts.getByRole("heading")).toHaveText("The Supreme Court");
+  for (const word of ["Signed", "Unsigned", "docket number", "26A560"]) {
+    await expect(courts, word).toContainText(word);
+  }
+  const missing = page.locator("#missing");
+  await expect(missing).toContainText("covers only the Supreme Court");
+  await expect(missing).toContainText(
+    "The site also does not include what federal agencies do.",
+  );
+});
+
 test("it has a section for topics, which says what is labeled so far", async ({
   page,
 }) => {
@@ -99,6 +115,7 @@ test("it links to its sources", async ({ page }) => {
     "https://bioguide.congress.gov/",
     "https://www.senate.gov/",
     "https://www.federalregister.gov/presidential-documents",
+    "https://www.supremecourt.gov/",
   ]);
 });
 
@@ -117,12 +134,16 @@ test("every link to a part of the page leads to a section", async ({
     "/votes/parties",
     "/votes/members",
     "/president",
+    "/courts",
     "/topics",
   ]) {
     await page.goto(path);
     const hrefs = await page
       .getByRole("main")
-      .locator('a[href^="/methodology#"], a[href^="#"]')
+      .locator(
+        // A link that is only a fragment leads to a part of the page it is on.
+        path === "/methodology" ? 'a[href^="#"]' : 'a[href^="/methodology#"]',
+      )
       .evaluateAll((all) =>
         all.map((link) => (link as HTMLAnchorElement).hash),
       );
@@ -135,6 +156,7 @@ test("every link to a part of the page leads to a section", async ({
   expect(targets).toContain("#party-bills");
   expect(targets).toContain("#party-votes");
   expect(targets).toContain("#president");
+  expect(targets).toContain("#courts");
   expect(targets).toContain("#topics");
   await page.goto("/methodology");
   for (const hash of targets) {

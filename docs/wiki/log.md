@@ -553,3 +553,7 @@ Design system says why a link never covers a table row, and why a title stays ab
 ## [2026-12-31] fix | Colours of the sections, and arrows that skip a step
 
 Design system has new colours for Agencies and for the president in the dark theme, with the measured distance from the parties' colours. It also says which steps a diagram draws and how a chart reacts to the keys. The bills list, votes pages, and page frame say what changed in the stage chart, the result bar, and the cards.
+
+## [2026-12-31] add | The courts page
+
+The courts page is new: what it counts, what it must not say, how the bench is drawn, and what to change when the Court's membership changes. The home page describes the Courts column and the tracker of the Supreme Court's opinions, the methodology page lists its new section, and architecture gives the sources of both pages.

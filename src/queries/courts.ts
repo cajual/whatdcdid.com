@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, lte } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
 import {
   courtArguments,
@@ -6,6 +6,8 @@ import {
   courtOpinions,
   ingestRuns,
 } from "../db/schema";
+import { latestFinish, latestSummary } from "../ingest/freshness";
+import { knownCount } from "../lib/courts";
 import {
   type CourtList,
   missingLists,
@@ -35,7 +37,7 @@ export interface ArgumentRow {
   arguedOn: string;
   caseName: string;
   transcriptUrl: string;
-  /** Those listed under its docket number in its term or a later one, oldest first. */
+  /** Those under its docket number in its term or a later one, and not from before it, oldest first. */
   opinions: { term: number; rNumber: number; decidedOn: string }[];
 }
 
@@ -51,6 +53,55 @@ export interface CourtsPage {
   /** The lists of the term that the Court did not have yet when that run asked for them. */
   missing: CourtList[];
   updated: Date | null;
+}
+
+/** What the home page shows of a term. */
+export interface CourtsSummary {
+  term: number;
+  /** Null if the site has none and the Court's list is not known to have none. */
+  opinions: number | null;
+  arguments: number | null;
+  /** The newest three opinions. */
+  newest: Pick<OpinionRow, "rNumber" | "decidedOn" | "caseName">[];
+  counts: TermCounts | null;
+  missing: CourtList[];
+  updated: Date | null;
+}
+
+/** One query, because the home page makes many. */
+export async function courtsSummary(
+  db: Db,
+  term: number,
+): Promise<CourtsSummary> {
+  const [row] = await db
+    .select({
+      opinions: sql<number>`(select count(*)::int from ${courtOpinions} where ${courtOpinions.term} = ${term})`,
+      arguments: sql<number>`(select count(*)::int from ${courtArguments} where ${courtArguments.term} = ${term})`,
+      newest: sql<CourtsSummary["newest"]>`(
+        select coalesce(json_agg(n order by n."decidedOn" desc, n."rNumber" desc), '[]')
+        from (
+          select ${courtOpinions.rNumber} as "rNumber", ${courtOpinions.decidedOn} as "decidedOn", ${courtOpinions.caseName} as "caseName"
+          from ${courtOpinions}
+          where ${courtOpinions.term} = ${term}
+          order by ${courtOpinions.decidedOn} desc, ${courtOpinions.rNumber} desc
+          limit 3
+        ) n
+      )`,
+      summary: latestSummary(db, "supreme-court"),
+      updated: latestFinish(db, "supreme-court"),
+    })
+    .from(sql`(select 1) as one`);
+  if (!row) throw new Error("a query without a condition gave no row");
+  const counts = termCounts(row.summary, term);
+  return {
+    term,
+    opinions: knownCount(row.opinions, counts?.opinionsListed),
+    arguments: knownCount(row.arguments, counts?.argumentsListed),
+    newest: row.newest,
+    counts,
+    missing: missingLists(row.summary, term),
+    updated: row.updated,
+  };
 }
 
 const byNumber = new Intl.Collator("en-US", { numeric: true });
@@ -171,7 +222,9 @@ export function courtsPage(db: Db, term: number): Promise<CourtsPage> {
           ...argument,
           opinions: ofArguments
             .filter(
-              ({ docketNumber }) => docketNumber === argument.docketNumber,
+              ({ docketNumber, decidedOn }) =>
+                docketNumber === argument.docketNumber &&
+                decidedOn >= argument.arguedOn,
             )
             .map(({ docketNumber: _, ...opinion }) => opinion),
         })),

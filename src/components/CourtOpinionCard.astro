@@ -1,9 +1,9 @@
 ---
 import {
   authorLine,
-  bench,
-  isEmergencyRuling,
-  isSigned,
+  hasDrawing,
+  isOnApplication,
+  opinionId,
   revisedLine,
 } from "../lib/courts";
 import { formatDate } from "../lib/format";
@@ -11,11 +11,11 @@ import type { OpinionRow } from "../queries/courts";
 import ExternalLink from "./ExternalLink.astro";
 import JusticeBench from "./JusticeBench.astro";
 
-// One opinion. The parts always come in this order: the case, the result, what the Court decided,
+// One opinion. The parts always come in this order: the case, the result, the summary,
 // who wrote it, and where to go next. The site does not know the result yet, so that part is left
 // out and the card says nothing about it.
 
-type Props = { opinion: OpinionRow };
+type Props = { opinion: OpinionRow; term: number };
 
 const {
   rNumber,
@@ -28,26 +28,25 @@ const {
   revisedOn,
   arguments: argued,
 } = Astro.props.opinion;
-// A justice who has left has no seat to mark.
-const hasBench = !isSigned(authorCode) || bench.includes(authorCode);
+const { term } = Astro.props;
+const drawing = { term, authorCode };
 ---
 
-<li class="card edged" id={`opinion-${rNumber}`}>
+<li class="card edged" id={opinionId(term, rNumber)}>
   <div class="case">
-    {isEmergencyRuling(docketNumber) && <span class="chip">Ruling on an emergency application</span>}{" "}
+    {isOnApplication(docketNumber) && <span class="chip">Ruling on an application</span>}{" "}
     <h4>{caseName}</h4>{" "}
     <time datetime={decidedOn}>{formatDate(decidedOn)}</time>
   </div>{" "}
   {courtSummary && (
     <figure>
-      <h5>What the Court decided</h5>{" "}
-      <blockquote>{courtSummary}</blockquote>{" "}
-      <figcaption>Quoted from the Court's website</figcaption>
+      <h5>Summary on the Court's website</h5>{" "}
+      <blockquote>{courtSummary}</blockquote>
     </figure>
   )}{" "}
   <div class="author">
     <p>{authorLine(authorCode)}</p>{" "}
-    {hasBench && <JusticeBench authorCode={authorCode} />}
+    {hasDrawing(drawing) && <JusticeBench {...drawing} />}
   </div>{" "}
   <div class="links">
     <ExternalLink href={pdfUrl} label={`Opinion (PDF), ${caseName}`}>Opinion (PDF)</ExternalLink>{" "}
@@ -86,7 +85,6 @@ const hasBench = !isSigned(authorCode) || bench.includes(authorCode);
   }
 
   time,
-  figcaption,
   .links span {
     color: var(--muted);
   }
@@ -108,11 +106,6 @@ const hasBench = !isSigned(authorCode) || bench.includes(authorCode);
   blockquote {
     margin: 0;
     font-size: var(--text-base);
-  }
-
-  figcaption {
-    margin-top: var(--space-1);
-    font-size: var(--text-xs);
   }
 
   /* At the foot of the card, so that the seats and the links of a row of cards line up. */

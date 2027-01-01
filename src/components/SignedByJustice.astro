@@ -4,9 +4,9 @@ import { formatCount } from "../lib/format";
 
 // How many opinions each justice signed, over their seat.
 
-type Props = { opinions: { authorCode: string }[] };
+type Props = { opinions: { authorCode: string }[]; term: number };
 
-const justices = signedByJustice(Astro.props.opinions);
+const justices = signedByJustice(Astro.props.opinions, Astro.props.term);
 const most = Math.max(1, ...justices.map(({ count }) => count));
 ---
 

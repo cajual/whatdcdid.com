@@ -2,16 +2,22 @@
 import {
   argumentGapSentences,
   courtsPath,
+  hasDrawing,
   isSigned,
+  knownCount,
+  monthId,
   monthOf,
+  noneSentence,
   notLoadedSentence,
   opinionGapSentences,
   termMonths,
 } from "../lib/courts";
-import { formatCount } from "../lib/format";
+import { formatCount, formatDate } from "../lib/format";
 import { formatMonth } from "../lib/president";
 import type { CourtsPage } from "../queries/courts";
 import { ordersUrl } from "../supreme-court/pages";
+import { dayInWashington } from "../supreme-court/terms";
+import BenchKey from "./BenchKey.astro";
 import CourtArgumentRows from "./CourtArgumentRows.astro";
 import CourtMonths from "./CourtMonths.astro";
 import CourtOpinionCard from "./CourtOpinionCard.astro";
@@ -23,7 +29,7 @@ import SignedByJustice from "./SignedByJustice.astro";
 // Everything on the page on the Supreme Court under its introduction. The page only runs the
 // query.
 
-type Props = Omit<CourtsPage, "updated"> & {
+type Props = CourtsPage & {
   term: number;
   /** The term in progress. */
   current: number;
@@ -39,11 +45,22 @@ const {
   counts,
   unreadOpinions,
   missing,
+  updated,
 } = Astro.props;
 
 const signed = opinions.filter(({ authorCode }) => isSigned(authorCode)).length;
 const withOpinion = argued.filter(({ opinions }) => opinions.length > 0).length;
 const isLoaded = counts !== null || opinions.length > 0 || argued.length > 0;
+const hasOpinions =
+  knownCount(opinions.length, counts?.opinionsListed) !== null;
+const hasArguments =
+  knownCount(argued.length, counts?.argumentsListed) !== null;
+// A run that did not read the term says nothing about its months.
+const readAt = counts ? updated : null;
+const months = termMonths(opinions, term, now, readAt);
+const drawings = opinions
+  .map(({ authorCode }) => ({ term, authorCode }))
+  .filter(hasDrawing);
 const byMonth = Map.groupBy(opinions, ({ decidedOn }) => monthOf(decidedOn));
 ---
 
@@ -60,7 +77,7 @@ const byMonth = Map.groupBy(opinions, ({ decidedOn }) => monthOf(decidedOn));
   isLoaded ? (
     <>
       <div class="figures">
-        <div class="card edged">
+        {hasOpinions && <div class="card edged">
           <a class="figure" href="#opinions">
             <Icon name="courts" tile />
             <b>{formatCount(opinions.length)}</b>{" "}
@@ -70,10 +87,17 @@ const byMonth = Map.groupBy(opinions, ({ decidedOn }) => monthOf(decidedOn));
             <li><svg class="signed" aria-hidden="true"><rect width="100%" height="100%" /></svg><strong>{formatCount(signed)}</strong> signed by a justice</li>{" "}
             <li><svg aria-hidden="true"><rect width="100%" height="100%" /></svg><strong>{formatCount(opinions.length - signed)}</strong> unsigned (per curiam)</li>
           </ul>{" "}
-          {opinions.length > 0 && <CourtMonths months={termMonths(opinions, term, now)} />}{" "}
+          {opinions.length > 0 && <CourtMonths months={months} term={term} />}{" "}
+          {opinions.length > 0 && months.some(({ state }) => state === "unread") && (
+            <p class="note">
+              {readAt
+                ? `The Court's list was last read on ${formatDate(dayInWashington(readAt))}, so the months after that have no number yet.`
+                : "This site cannot tell which months it has read, so a month without an opinion here has no number."}
+            </p>
+          )}{" "}
           {opinionGapSentences(counts).map((sentence) => <p class="note">{sentence}</p>)}
-        </div>{" "}
-        <div class="card edged">
+        </div>}{" "}
+        {hasArguments && <div class="card edged">
           <a class="figure" href="#arguments">
             <Icon name="speech" tile />
             <b>{formatCount(argued.length)}</b>{" "}
@@ -93,32 +117,38 @@ const byMonth = Map.groupBy(opinions, ({ decidedOn }) => monthOf(decidedOn));
           <p class="note">
             A case without an opinion here is not always undecided: its opinion can be listed under the number of another case, or the case can end without one.
           </p>
-        </div>{" "}
+        </div>}{" "}
         {signed > 0 && (
           <section class="card edged wide">
             <h2>Who signed the opinions</h2>
-            <SignedByJustice opinions={opinions} />
+            <SignedByJustice opinions={opinions} term={term} />
           </section>
         )}
       </div>
       <p class="note">
-        These lists leave out the Court's orders, so this page does not show everything the Court did. The Court publishes them as <ExternalLink href={ordersUrl(term)} showSite>Orders of the Court</ExternalLink>.
+        These lists leave out the Court's orders, so this page does not show everything the Court did. The Court publishes them as <ExternalLink href={ordersUrl(term)} showSite>Orders of the Court</ExternalLink>. <a href="/methodology#courts">How opinions and arguments are counted</a>
       </p>
       <section id="opinions">
         <h2>Opinions</h2>
         {opinions.length === 0 ? (
-          <p>The Court's list had no opinion for October Term {term} when this site last read it.</p>
+          <p>{noneSentence("opinion", term, counts)}</p>
         ) : (
           <>
             <p class="note">
               The newest comes first. A summary is not the opinion itself, and the Court can still revise an opinion after posting it. One opinion can decide several cases, and the list gives one docket number for each opinion. A docket number is the number the Court gives a case.
             </p>
+            {drawings.length > 0 && (
+              <>
+                <p class="note">The drawing marks who wrote the opinion. It does not show how the justices voted.</p>
+                <BenchKey drawings={drawings} />
+              </>
+            )}
             <div class="months">
             {[...byMonth].map(([month, decided]) => (
-              <div class:list={["month", { two: decided.length === 2, many: decided.length > 2 }]} id={`month-${month}`}>
+              <div class:list={["month", { two: decided.length === 2, many: decided.length > 2 }]} id={monthId(term, month)}>
                 <h3>{formatMonth(month)} <span>{formatCount(decided.length)} {decided.length === 1 ? "opinion" : "opinions"}</span></h3>
                 <ul class="cards" role="list" aria-label={`Opinions of ${formatMonth(month)}`}>
-                  {decided.map((opinion) => <CourtOpinionCard opinion={opinion} />)}
+                  {decided.map((opinion) => <CourtOpinionCard opinion={opinion} term={term} />)}
                 </ul>
               </div>
             ))}
@@ -128,8 +158,14 @@ const byMonth = Map.groupBy(opinions, ({ decidedOn }) => monthOf(decidedOn));
       </section>
       <section id="arguments">
         <h2>Argued cases</h2>
-        <p class="note">The newest comes first.</p>
-        <CourtArgumentRows arguments={argued} current={current} />
+        {argued.length === 0 ? (
+          <p>{noneSentence("argument", term, counts)}</p>
+        ) : (
+          <>
+            <p class="note">The newest comes first.</p>
+            <CourtArgumentRows arguments={argued} current={current} />
+          </>
+        )}
       </section>
     </>
   ) : (
