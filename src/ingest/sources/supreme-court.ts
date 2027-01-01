@@ -32,6 +32,7 @@ import { IncompleteRun, type Source, type Tx } from "../types";
 import {
   fetchEntries,
   type JudgedOpinion,
+  readStoredAgain,
   storeJudgments,
 } from "./supreme-court-judgments";
 
@@ -462,6 +463,7 @@ export const supremeCourt: Source = {
     // is in flight.
     const current = currentTerm(ctx.now);
     const client = createSupremeCourtClient(ctx);
+    const readAgainFirst = await readStoredAgain(ctx.db);
     const { terms, missing } = await fetchTerms(client, ctx.now);
 
     const numbers = [current - 1, current];
@@ -613,6 +615,7 @@ export const supremeCourt: Source = {
       judged,
       dockets.entries,
       ctx.now,
+      readAgainFirst,
     );
     const result = {
       opinionsStored: stored.opinions,

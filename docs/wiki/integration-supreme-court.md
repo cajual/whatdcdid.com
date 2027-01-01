@@ -146,7 +146,7 @@ A run sends at most 20 of these requests, for the newest opinions first. Those t
 
 When a second request fails or finds no entry, the stored entry stays, and the page is asked for again like any other that failed.
 
-A change of the rules needs no request. Raise `JUDGMENT_RULES_VERSION`, and the next run reads every stored entry again, those of earlier terms too. So does going back to an older version. There is one limit: whether the docket calls the parties petitioner or appellant is on the page and not in the entry. It is known only from an earlier `prevailing_party`. If that is null, as for every vacated judgment, and newer rules give a result with a winner, the party stays null and is counted in `partyUnread`, until the row is deleted and read anew.
+A change of the rules needs no request. Raise `JUDGMENT_RULES_VERSION`, and the next run reads every stored entry again, those of earlier terms too. It does so first (`readStoredAgain`), before it asks the Court for anything and in a transaction of its own, because the pages show only what the current rules read: a run that then fails on the lists still leaves them with results. So does going back to an older version. There is one limit: whether the docket calls the parties petitioner or appellant is on the page and not in the entry. It is known only from an earlier `prevailing_party`. If that is null, as for every vacated judgment, and newer rules give a result with a winner, the party stays null and is counted in `partyUnread`, until the row is deleted and read anew.
 
 ### What can go wrong with a page
 

@@ -390,6 +390,49 @@ function filerOf(prevailingParty: string | null): Filer | null {
   return prevailingParty === null ? null : "appellant";
 }
 
+const judged = {
+  term: courtOpinions.term,
+  rNumber: courtOpinions.rNumber,
+  docketNumber: courtOpinions.docketNumber,
+  decidedOn: courtOpinions.decidedOn,
+  authorCode: courtOpinions.authorCode,
+};
+const isOfOpinion = and(
+  eq(courtOpinions.term, courtJudgments.term),
+  eq(courtOpinions.rNumber, courtJudgments.rNumber),
+);
+
+/**
+ * Reads again the stored entries that other rules read, and says how many there were. It needs
+ * no request, so a run does it before it asks the Court for anything, and in a transaction of its
+ * own: the pages show only what the current rules read, and a run that fails on the Court's lists
+ * must not leave them without a result.
+ */
+export function readStoredAgain(db: SourceContext["db"]): Promise<number> {
+  return db.transaction(async (tx) => {
+    const stale = await tx
+      .select({
+        ...judged,
+        entryText: courtJudgments.entryText,
+        prevailingParty: courtJudgments.prevailingParty,
+      })
+      .from(courtJudgments)
+      .innerJoin(courtOpinions, isOfOpinion)
+      // Also newer rules, after a release was taken back.
+      .where(ne(courtJudgments.rulesVersion, JUDGMENT_RULES_VERSION));
+    for (const { entryText, prevailingParty, ...opinion } of stale) {
+      // The entry does not say who brought the case, so the older reading has to.
+      const filer = filerOf(prevailingParty);
+      await storeReading(
+        tx,
+        opinion,
+        readJudgment(entryText, { ...opinion, filer }),
+      );
+    }
+    return stale.length;
+  });
+}
+
 /**
  * Writes the entries and what the rules read from them. Reads the stored entries again that other
  * rules read, and those of every opinion that this run changed, because a reading depends on the
@@ -402,6 +445,8 @@ export async function storeJudgments(
   opinions: JudgedOpinion[],
   entries: Entry[],
   now: Date,
+  /** How many entries `readStoredAgain` read before this run asked for anything. */
+  readBefore: number,
 ): Promise<RunSummary> {
   // An entry of another day or case than the opinion now has is not the opinion's entry.
   let removed = 0;
@@ -437,17 +482,6 @@ export async function storeJudgments(
       );
   }
 
-  const judged = {
-    term: courtOpinions.term,
-    rNumber: courtOpinions.rNumber,
-    docketNumber: courtOpinions.docketNumber,
-    decidedOn: courtOpinions.decidedOn,
-    authorCode: courtOpinions.authorCode,
-  };
-  const isOfOpinion = and(
-    eq(courtOpinions.term, courtJudgments.term),
-    eq(courtOpinions.rNumber, courtJudgments.rNumber),
-  );
   const filers = new Map<string, Filer | null>();
   for (const { opinion, docketUrl, text, filer } of entries) {
     const { term, rNumber, decidedOn } = opinion;
@@ -530,7 +564,7 @@ export async function storeJudgments(
   return {
     judgmentsListed: opinions.length,
     judgmentsStored: entries.length,
-    judgmentsReadAgain: unread.length - entries.length,
+    judgmentsReadAgain: unread.length - entries.length + readBefore,
     judgmentsRemoved: removed,
     positionsPlaced: placed,
     positionsRefused: readings.length - placed,

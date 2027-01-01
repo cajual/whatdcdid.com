@@ -596,4 +596,4 @@ Supreme Court says that an entry which gives several cases the same result has t
 
 ## [2027-01-01] fix | Two sentences on a card that did not hold in every case
 
-The courts page says which cases the sentence on a result without a winner covers, and that a card has no reading until the last step of a run has read the stored entries again.
+The courts page says which cases the sentence on a result without a winner covers, and that a card has no reading until the next run has read the stored entries again, which it does first. Supreme Court says why that step has a transaction of its own.
