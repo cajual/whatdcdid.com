@@ -127,7 +127,7 @@ export function voteShortName({
 /** A vote on several nominations at once. The Senate's title for one uses one of these. */
 const severalNominations = /\ben bloc\b|\bcalendar nos\b/i;
 
-const isOnSeveral = (subject: string | null) =>
+export const isOnSeveral = (subject: string | null) =>
   severalNominations.test(subject ?? "");
 
 /** What a vote is called, and the outcome when the headline does not say it. */

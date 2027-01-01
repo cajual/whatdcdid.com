@@ -609,3 +609,7 @@ The home page is rebuilt as chapters with four metro lines. The home page is rew
 ## [2027-01-01] update | A page shows the newest Congress with records
 
 On January 3, 2027 most pages would have said that the site has no records. Each kind of record now moves to the new Congress when its first record arrives, on every page, and a sentence says so until then. [Queries](queries.md#which-congress-a-page-shows) has the rule, and [the home page](home-page.md#the-start-and-end-of-a-congress) how its parts use it.
+
+## [2027-01-01] update | Explanations on the home page
+
+The home page explains a few words and votes in fixed sentences that Ryan approved. [The home page](home-page.md#explanations) says when each is shown, and why the mockup's sticker on 60 votes is left out.

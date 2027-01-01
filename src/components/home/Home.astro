@@ -44,6 +44,10 @@ import {
   windowLabel,
 } from "../../lib/home";
 import {
+  deficitSentence,
+  jointResolutionSentence,
+} from "../../lib/home-explanations";
+import {
   nominationVotesFact,
   opinionsMonthFact,
   ordersMonthFact,
@@ -116,6 +120,7 @@ const lawLead =
     ? "One of the newest laws"
     : "Newest law";
 const lawLabel = law && billLabel(law.type, law.number);
+const lawKind = law && jointResolutionSentence(law.type);
 const lawPath = law && billPath(law.congress, law.type, law.number);
 
 // Congress.
@@ -190,6 +195,7 @@ const resultOf = (result: Result) =>
 
 // Money.
 const deficit = toCents(money.year?.deficit ?? "0");
+const deficitNote = deficitSentence(deficit);
 const deficitFigure = formatMoney(deficit < 0n ? -deficit : deficit);
 const debtFigure = money.debt && formatMoney(toCents(money.debt.total));
 const debtPoints = debtChart(money.byYear).points;
@@ -251,6 +257,7 @@ const doors = [
       {law?.date && lawLabel && lawPath && (
         <Banner section="congress" date={law.date} title={`${lawLabel} became law.`} href={lawPath} link={`Read about ${lawLabel}`}>
           <p>{law.title}</p>
+          {lawKind && <p>{lawKind}</p>}
         </Banner>
       )}
       {votes.length > 0 ? (
@@ -307,7 +314,7 @@ const doors = [
       {activity.hasBills && (
         <div class="caption" id="activity">
           <h3>{activityWords.label}, by day</h3>
-          <p>{windowLabel(page.counted, time)}, {formatDateRange(page.window.from, page.window.to)}. {edge}</p>
+          <p>{windowLabel(page.counted, time)}, {formatDateRange(page.window.from, page.window.to)}. {edge} An action is any step that Congress records for a bill.</p>
           {activity.total > 0 ? (
             <ul class="key" role="list" aria-label="Bars">
               <li class="first">{activityWords.house}, up</li>
@@ -388,7 +395,7 @@ const doors = [
       <Leg side="left">
         <div class="head">
           <h2 id="norm-title">Far from the norm</h2>
-          <p class="say">The member furthest from the median in each chamber, of those listed in every vote of their chamber in the {ordinal(page.normsCongress)} Congress. {page.normsCongress < congresses.votes && `The votes of the ${nameOf("votes")} leave nobody far from the median yet.`}</p>
+          <p class="say">The member furthest from the median in each chamber, of those listed in every vote of their chamber in the {ordinal(page.normsCongress)} Congress. {page.normsCongress < congresses.votes && `The votes of the ${nameOf("votes")} leave nobody far from the median yet.`} The median is the middle member when all of them are put in order.</p>
         </div>
         <ul class="norms" role="list" aria-label="Members furthest from the median">
           {norms.map(({ chamber, measure, member, others, value, median }) => (
@@ -498,7 +505,7 @@ const doors = [
             <>
               <a class="num" href={courtsPath(last.term, courts.term)}>{formatCount(last.opinions.length)}</a>
               <div class="two">
-                <p class="say">Supreme Court opinions in the last complete term <small>{termSentence(last.term, courts.term)}</small></p>
+                <p class="say">Supreme Court opinions in the last complete term <small>{termSentence(last.term, courts.term)} An opinion is the Court's written decision.</small></p>
                 {courts.opinions !== null && (
                   <p class="stat"><a href="/courts#opinions"><b>{formatCount(courts.opinions)}</b> Opinions this term</a> <small>Listed by the Court since the term began on {formatDate(termStart(courts.term))}</small></p>
                 )}
@@ -568,7 +575,7 @@ const doors = [
             {money.debt && debtFigure && <a class="num words" href="/money#debt">{debtFigure}</a>}
             <div class="two">
               {money.debt && <p class="say">National debt on {formatDate(money.debt.recordDate)} <small>The national debt is what the federal government has borrowed and not yet paid back, including from its own accounts.</small></p>}
-              {money.year && <p class="stat"><a href="/money#year"><b>{deficitFigure}</b> {balanceLabel([deficit])} in fiscal year {money.year.fiscalYear}</a></p>}
+              {money.year && <p class="stat"><a href="/money#year"><b>{deficitFigure}</b> {balanceLabel([deficit])} in fiscal year {money.year.fiscalYear}</a> {deficitNote && <small>{deficitNote}</small>}</p>}
             </div>
           </div>
         ) : (

@@ -54,6 +54,21 @@ While bills are loading, a count of zero can be a number that is missing. New la
 
 `furthestFromNorm` in `src/lib/norms.ts` takes the tallies that [the page on how each member voted](party-votes.md) has, from the same query. It compares only members listed in every vote of their chamber. It names the member furthest from the median in either direction. Of several equally far it takes the first by name and says how many more there are. A measure on which nobody differs is left out. The first votes of a Congress can leave nobody far from the median. The members are then from the Congress before, and the chapter says so, unless the reader chose the Congress. The page gives no reason, and says that the record has none.
 
+## Explanations
+
+A few fixed sentences say what a word means or why a vote matters. Ryan approved them on 2027-01-01. `src/lib/home-explanations.ts` has those with a condition on the stored fields:
+
+| Sentence on | Shown when |
+| --- | --- |
+| a joint resolution | the newest law is an H.J.Res. or an S.J.Res. It speaks of this one only, because a resolution that proposes a constitutional amendment does not go to the president. |
+| ending debate | the vote's kind is `cloture` |
+| ambassadors | the vote is on one nomination, and the Senate's title says "to be Ambassador". For another post, or for one with only the rank of ambassador, a general sentence stands there. A vote on several at once, or without a title, has none. |
+| agreeing on one text | the vote is on a motion to concur, and names an H.R. or an S. bill |
+| three fifths | a vote to end debate needed `3/5`, and failed with more yes than no votes. It takes the place of the line on what was needed. |
+| a deficit | the last complete fiscal year has one and not a surplus |
+
+"An action is", "The median is", and "An opinion is" stand with the numbers they explain and go with them. The mockup also had a sticker saying that ending debate takes 60 votes. It is left out, because most votes to end debate are on nominations and need a majority.
+
 ## Facts
 
 `src/lib/home-facts.ts` makes the "Did you know" stickers and the strip from what the page has already read. A sticker that says "No other month has as many" is left out when two are equal. The strip moves, and stops under the pointer and while a link in it has the focus. For a reader who asks for less motion it stands still and wraps. Its second copy, which fills the gap, has no links and is hidden from a screen reader.

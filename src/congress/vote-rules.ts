@@ -68,6 +68,23 @@ export function voteOutcome(resultText: string): VoteOutcome | null {
 const passageQuestions =
   /^On (Passage|(Agreeing to )?the (Resolution|Conference Report)|the (Joint|Concurrent) Resolution|Motion to Suspend the Rules and (Pass|Agree))\b/i;
 
+/**
+ * Whether the vote is on accepting the other chamber's text. The Senate's question can be no more
+ * than "On the Motion", and then only the start of the title says which motion it was. Further on,
+ * a title can name a motion to concur that another motion is about.
+ */
+export function isMotionToConcur(
+  question: string,
+  subject: string | null | undefined,
+): boolean {
+  return (
+    /\bconcur(ring)?\b|\bagree(ing)? to the (senate|house) amendments?\b/i.test(
+      question,
+    ) ||
+    (question === "On the Motion" && /^Motion to Concur\b/i.test(subject ?? ""))
+  );
+}
+
 /** What a vote decided, from the words of its question. The first rule that matches wins. */
 export function voteKind({
   chamber,
@@ -99,17 +116,8 @@ export function voteKind({
   // Before nominations, because most of the Senate's cloture votes are on one.
   if (/\bcloture\b/i.test(question)) return "cloture";
   // Accepting the other chamber's text is neither procedure nor a vote on an amendment, also
-  // when it is done under suspension of the rules. The Senate's question can be no more than
-  // "On the Motion", and then only the start of the title says which motion it was. Further
-  // on, a title can name a motion to concur that another motion is about.
-  if (
-    /\bconcur(ring)?\b|\bagree(ing)? to the (senate|house) amendments?\b/i.test(
-      question,
-    ) ||
-    (question === "On the Motion" && /^Motion to Concur\b/i.test(subject ?? ""))
-  ) {
-    return "other";
-  }
+  // when it is done under suspension of the rules.
+  if (isMotionToConcur(question, subject)) return "other";
   if (/^On (Agreeing to )?the Amendments?\b/i.test(question)) {
     return "amendment";
   }

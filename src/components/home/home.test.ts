@@ -493,3 +493,52 @@ test("once the next Congress has begun, each part names the Congress its records
   const named = await render({ congresses: allOf(119), counted: [119] }, at);
   expect(textOf(named)).not.toContain("so those on this page");
 });
+
+describe("the explanations", () => {
+  test("of a joint resolution stand in the banner of the newest law only", async () => {
+    const short = "H.J.Res. is short for House joint resolution.";
+    const joint = { ...law(5, "2026-12-10"), type: "hjres" } as const;
+    expect(chapter(await render({ laws: [joint] }), "record")).toContain(short);
+    expect(
+      textOf(await render({ laws: [law(5, "2026-12-10"), joint] })),
+    ).not.toContain(short);
+  });
+
+  test("of a vote to end debate say what it needed once", async () => {
+    const text = chapter(
+      await render({
+        votes: [
+          vote({
+            chamber: "senate",
+            kind: "cloture",
+            requirement: "3/5",
+            outcome: "failed",
+            yeas: 56,
+            nays: 42,
+          }),
+        ],
+      }),
+      "record",
+    );
+    expect(text).toContain(
+      "Debate has to end before the Senate can vote on the next step.",
+    );
+    expect(text).toContain("so it failed with 56 yes votes.");
+    expect(text).not.toContain("Needed to pass");
+  });
+
+  test("of a deficit are left out for a year with a surplus", async () => {
+    const money = (deficit: string) =>
+      render({
+        money: { ...empty.money, year: { fiscalYear: 2026, deficit } },
+      });
+    expect(textOf(await money("5.00"))).toContain("A deficit is what");
+    expect(textOf(await money("-5.00"))).not.toContain("A deficit is what");
+  });
+
+  test("are not there without the record they explain", async () => {
+    expect(textOf(await render())).not.toMatch(
+      /An action is|Debate has to|The president nominates|Both chambers have|The median is|An opinion is|A deficit is|is short for/,
+    );
+  });
+});

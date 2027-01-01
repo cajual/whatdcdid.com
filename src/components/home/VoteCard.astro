@@ -1,5 +1,9 @@
 ---
 import { formatCount, formatDate } from "../../lib/format";
+import {
+  thresholdSentence,
+  voteExplanation,
+} from "../../lib/home-explanations";
 import { votePath } from "../../lib/site";
 import {
   outcomeLabel,
@@ -20,9 +24,12 @@ const { vote } = Astro.props;
 const { kind, yeas, nays, present } = vote;
 const outcome = outcomeLabel(vote);
 const cast = yeas + nays;
-const notes = [requirementLine(vote.requirement), tieLine(vote)].filter(
-  (note) => note !== null,
-);
+const why = voteExplanation(vote);
+// The sentence says what was needed, so the line that does is not repeated.
+const notes = [
+  thresholdSentence(vote) ?? requirementLine(vote.requirement),
+  tieLine(vote),
+].filter((note) => note !== null);
 ---
 
 <li class="vote linked">
@@ -32,6 +39,7 @@ const notes = [requirementLine(vote.requirement), tieLine(vote)].filter(
   </p>
   <h3><a class="cover" href={votePath(vote)}>{voteHeadline(vote).headline}</a></h3>
   <p class="title">{voteTitle(vote)?.text}</p>
+  {why && <p class="why">{why}</p>}
   <div class="score">
     {outcome && (
       <p class:list={["result", vote.outcome]}>
@@ -109,6 +117,12 @@ const notes = [requirementLine(vote.requirement), tieLine(vote)].filter(
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     line-clamp: 2;
+  }
+
+  .why {
+    margin-top: 0.5rem;
+    font-size: 1rem;
+    line-height: 1.35;
   }
 
   .score {
