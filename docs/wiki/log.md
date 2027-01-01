@@ -636,4 +636,4 @@ Migration `0017_reload_cost_estimates` marks every bill loaded before cost estim
 
 ## [2027-01-01] fix | Closing a bill whose detail fails to load
 
-The reload for cost estimates marked every settled bill as needing its detail, and a marked bill that fails on every run would never have read as died. Architecture now says when such a bill is closed from its stored actions, and why one with a change waiting is not.
+The reload for cost estimates marked every settled bill as needing its detail, and a marked bill that fails on every run would never have read as died. Architecture now says when such a bill is closed from its stored actions, and why one with a change waiting is not. Data model has the new column `newer_detail_seen`.

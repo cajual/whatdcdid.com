@@ -178,6 +178,9 @@ export const bills = pgTable(
     failedSenateOn: date("failed_senate_on"),
     // The version of the rules that filled the five dates. Null until they are filled.
     milestonesVersion: integer("milestones_version"),
+    // Whether a fetch last found a detail other than the stored one, and could not store it. The
+    // stored actions are then known not to be all of them.
+    newerDetailSeen: boolean("newer_detail_seen").notNull().default(false),
     // Whether `bill_cost_estimates` holds all that the detail lists. False for a bill whose detail
     // was stored before that table existed, and for one with an estimate that could not be read, so
     // that a page does not say it has no others.

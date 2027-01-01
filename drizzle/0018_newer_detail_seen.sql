@@ -1,0 +1,1 @@
+ALTER TABLE "bills" ADD COLUMN "newer_detail_seen" boolean DEFAULT false NOT NULL;
