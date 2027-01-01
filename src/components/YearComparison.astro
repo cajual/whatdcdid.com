@@ -1,0 +1,138 @@
+---
+import {
+  balanceChange,
+  balanceLabel,
+  comparisonBars,
+  formatMoney,
+  formatMonths,
+  type YearSoFar,
+} from "../lib/money";
+import Change from "./Change.astro";
+
+// This fiscal year so far beside the same months a year earlier, all on one scale.
+
+type Props = { now: YearSoFar; before: NonNullable<YearSoFar["before"]> };
+
+const { now: soFar, before } = Astro.props;
+const { now } = soFar;
+const bars = comparisonBars(now, before);
+const change = balanceChange(now.deficit, before.deficit);
+const sizeOf = (amount: bigint) => (amount < 0n ? -amount : amount);
+const nameOf = (deficit: bigint) =>
+  change === null ? (deficit < 0n ? " surplus" : " deficit") : "";
+const rows = [
+  { kind: "in", label: "Receipts", key: "receipts" as const, hasChange: true },
+  { kind: "out", label: "Outlays", key: "outlays" as const, hasChange: true },
+  {
+    kind: "gap",
+    label: balanceLabel([now.deficit, before.deficit]),
+    key: "deficit" as const,
+    hasChange: change !== null,
+  },
+];
+---
+
+<ul role="list">
+  {
+    rows.map(({ kind, label, key, hasChange }) => (
+      <li>
+        <h3>{label}</h3>
+        {hasChange && (
+          <p><Change amount={sizeOf(now[key])} before={sizeOf(before[key])} /> a year earlier</p>
+        )}
+        <dl class={kind}>
+          {[
+            { period: formatMonths(soFar.from, soFar.to), amount: now[key], width: bars[key].now, when: "now" },
+            { period: formatMonths(before.from, before.to), amount: before[key], width: bars[key].before, when: "before" },
+          ].map(({ period, amount, width, when }) => (
+            <div>
+              <dt>{period}</dt>
+              <dd>{formatMoney(sizeOf(amount))}{key === "deficit" && nameOf(amount)}</dd>
+              <dd class="bar">
+                <svg aria-hidden="true"><rect class={when} width={`${width}%`} height="100%" /></svg>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </li>
+    ))
+  }
+</ul>
+
+<style>
+  ul {
+    display: grid;
+    gap: var(--space-4) 2.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  @media (min-width: 62rem) {
+    ul {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  h3 {
+    margin-bottom: var(--space-1);
+  }
+
+  p {
+    margin-bottom: var(--space-2);
+  }
+
+  dl {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+  }
+
+  div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.15rem var(--space-3);
+    align-items: baseline;
+  }
+
+  dt {
+    color: var(--muted);
+    font-size: var(--text-sm);
+  }
+
+  dd {
+    margin: 0;
+    font: 700 1.1rem / 1.3 var(--head);
+  }
+
+  .bar {
+    grid-column: 1 / -1;
+  }
+
+  svg {
+    display: block;
+    width: 100%;
+    height: 1.5rem;
+    forced-color-adjust: none;
+  }
+
+  .in {
+    --measure: var(--money-in);
+  }
+
+  .out {
+    --measure: var(--money-out);
+  }
+
+  .gap {
+    --measure: var(--ink);
+  }
+
+  .now {
+    fill: var(--measure);
+  }
+
+  .before {
+    fill: color-mix(in srgb, var(--measure) 45%, var(--surface));
+  }
+</style>

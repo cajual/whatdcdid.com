@@ -9,9 +9,11 @@ import {
   listedOnly,
 } from "../../test/db/rows";
 import { addVote as addVoteOf, cast } from "../../test/db/votes";
+import { treasuryRecords } from "../../test/treasury";
 import { createDb } from "../db/client";
 import { ingestRuns } from "../db/schema";
 import { lastUpdated } from "../ingest/freshness";
+import { storeTreasury } from "../ingest/sources/treasury";
 import { storeVote } from "../ingest/sources/votes";
 import {
   billPage,
@@ -24,6 +26,7 @@ import {
 import { homePage } from "./home";
 import { membersVotesPage } from "./member-votes";
 import { memberPage, membersListPage } from "./members";
+import { moneyPage } from "./money";
 import { partyBillsPage } from "./party-bills";
 import { partyVotesPage } from "./party-votes";
 import { presidentPage } from "./president";
@@ -732,4 +735,47 @@ test("a member's page says it of the chambers of their terms in the Congress sho
     ["Congress.gov"],
     [{ chamber: "house", pending: 1, rejected: 0 }],
   ]);
+});
+
+test("the page on money shows one state of the database", async () => {
+  const load = (records = treasuryRecords()) =>
+    db.transaction((tx) => storeTreasury(tx, records, before));
+  const finish = (finishedAt: Date) =>
+    db.insert(ingestRuns).values({
+      source: "treasury",
+      status: "succeeded",
+      startedAt: finishedAt,
+      finishedAt,
+    });
+  await db.execute(
+    "truncate table treasury_debt, treasury_months, treasury_outlays_by_function",
+  );
+  await load();
+  await finish(before);
+  const expected = await moneyPage(db);
+  const changes = commitAfterEachRead(async () => {
+    const { days, months, lines } = treasuryRecords();
+    await load({
+      // Every total changes, and a day is new.
+      days: [...days, ...days.slice(-1)].map((day, index) => ({
+        ...day,
+        recordDate: index < days.length ? day.recordDate : "2026-12-15",
+        total: day.total + 100n,
+      })),
+      months: months.map((month) => ({
+        ...month,
+        receipts: month.receipts + 100n,
+        outlays: month.outlays + 100n,
+      })),
+      lines: lines.map((line) => ({ ...line, yearToDate: 0n })),
+    });
+    await finish(after);
+  });
+  const page = await moneyPage(db);
+  // The newest day, the one a year before, the last of each year, the months, the purposes, and
+  // the update time.
+  expect(changes()).toBe(6);
+  expect(page).toEqual(expected);
+  expect(page.debt?.newest.recordDate).toBe("2026-12-14");
+  expect(page.updated).toEqual(before);
 });

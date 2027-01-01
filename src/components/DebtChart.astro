@@ -1,0 +1,180 @@
+---
+import { formatDate } from "../lib/format";
+import { type DebtPoint, debtChart, formatMoney } from "../lib/money";
+import ExactAmount from "./ExactAmount.astro";
+
+// The debt at the end of each year, each record at its own date, drawn as the other line charts
+// are. Nothing else may be drawn over it: the records do not say why the debt changed.
+
+type Props = {
+  /** The last record of each calendar year, oldest first, and so the newest record last. */
+  records: DebtPoint[];
+};
+
+const { ticks, points, path, years } = debtChart(Astro.props.records);
+const top = ticks.at(-1) ?? 1;
+const [first, last] = [points[0], points.at(-1)];
+---
+
+{
+  first && last && (
+    <div class="card box">
+      <h3>The debt over time</h3>
+      <svg class="chart" role="img" aria-label={`Line chart of the national debt on the last day on record of each year, from ${formatMoney(first.amount)} on ${formatDate(first.recordDate)} to ${formatMoney(last.amount)} on ${formatDate(last.recordDate)}. The table after this chart has every number.`}>
+        {
+          ticks.map((tick) => {
+            const y = `${100 - (100 * tick) / top}%`;
+            return (
+              <>
+                <line x1="0" x2="100%" y1={y} y2={y} />
+                <text class="value" x="0" y={y} dx="-0.7em" dy="0.35em">{tick === 0 ? "$0" : `$${tick} tn`}</text>
+              </>
+            );
+          })
+        }
+        {years.map(({ year, x }) => <text class="year" x={`${x}%`} y="100%" dy="1.8em">{year}</text>)}
+        <svg class="line" viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%">
+          <path class="area" d={`${path}L100 100L0 100Z`} />
+          <path d={path} />
+        </svg>
+        {points.map(({ x, y }) => <circle cx={`${x}%`} cy={`${y}%`} r="3" />)}
+      </svg>
+      <p>
+        Each point is the last day on record of a calendar year, and the last point is the newest record. “tn” is short for trillion. Amounts are in the dollars of their time and are not adjusted for inflation, which makes earlier amounts look smaller.
+      </p>
+      <details>
+        <summary>Every point in numbers</summary>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Date</th>
+              <th scope="col">Debt</th>
+              <th scope="col">Exact amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            {points.toReversed().map(({ recordDate, amount }) => (
+              <tr>
+                <th scope="row">{formatDate(recordDate)}</th>
+                <td>{formatMoney(amount)}</td>
+                <td><ExactAmount cents={amount} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
+    </div>
+  )
+}
+
+<style>
+  h3 {
+    margin: 0;
+  }
+
+  /* The chart takes the height that the card beside it leaves. */
+  .box {
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* The amounts stand in the margin on the left and the years in the one below. */
+  .chart {
+    display: block;
+    width: calc(100% - 4.75rem);
+    flex: 1 0 17rem;
+    min-height: 17rem;
+    margin: 1.5rem 1rem 2.5rem 3.75rem;
+    overflow: visible;
+  }
+
+  .line {
+    overflow: visible;
+  }
+
+  line {
+    stroke: var(--rule);
+    stroke-width: 1;
+  }
+
+  text {
+    fill: var(--muted);
+    font: 600 0.8rem var(--head);
+    letter-spacing: 0.03em;
+  }
+
+  .value {
+    text-anchor: end;
+  }
+
+  .year {
+    text-anchor: middle;
+  }
+
+  path {
+    fill: none;
+    stroke: var(--money-in);
+    stroke-width: 2.5;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .area {
+    fill: color-mix(in srgb, var(--money-in) 18%, transparent);
+    stroke: none;
+  }
+
+  circle {
+    fill: var(--money-in);
+  }
+
+  /* The browser does not change the colours of a drawing itself. */
+  @media (forced-colors: active) {
+    path:not(.area) {
+      stroke: CanvasText;
+    }
+
+    .area {
+      fill: none;
+    }
+
+    circle,
+    text {
+      fill: CanvasText;
+    }
+  }
+
+  p {
+    margin-bottom: var(--space-2);
+    color: var(--muted);
+    font-size: var(--text-sm);
+  }
+
+  summary {
+    width: fit-content;
+    color: var(--muted);
+    font-size: var(--text-xs);
+    cursor: pointer;
+  }
+
+  table {
+    width: 100%;
+    margin-top: var(--space-2);
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
+  th,
+  td {
+    padding: 0.2rem 0 0.2rem 0.5rem;
+    border-top: 1px solid var(--rule);
+    text-align: right;
+  }
+
+  th:first-child {
+    padding-left: 0;
+    font-weight: 400;
+    text-align: left;
+  }
+</style>

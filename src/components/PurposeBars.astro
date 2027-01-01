@@ -1,0 +1,156 @@
+---
+import { formatMoney, type OutlayRow, purposeBars } from "../lib/money";
+import ExactAmount from "./ExactAmount.astro";
+
+// One bar for each purpose on one linear scale. A bar starts at zero, and one below zero goes to
+// the left and is hollow, so that it differs by more than its place.
+
+type Props = { lines: OutlayRow[] };
+
+const { zero, total, purposes } = purposeBars(Astro.props.lines);
+---
+
+<div class="card">
+  <ul role="list">
+    {
+      purposes.map(({ name, amount, x, width }) => (
+        <li>
+          <span class="name">{name}</span>{" "}
+          <span class="value">{formatMoney(amount)}</span>
+          <svg aria-hidden="true">
+            <rect class:list={{ below: amount < 0n }} x={`${x}%`} width={`${width}%`} height="100%" />
+            <line x1={`${zero}%`} x2={`${zero}%`} y1="0" y2="100%" />
+          </svg>
+        </li>
+      ))
+    }
+  </ul>
+  <details>
+    <summary>Every amount to the cent</summary>
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Purpose</th>
+          <th scope="col">Outlays</th>
+        </tr>
+      </thead>
+      <tbody>
+        {purposes.map(({ name, amount }) => (
+          <tr>
+            <th scope="row">{name}</th>
+            <td><ExactAmount cents={amount} /></td>
+          </tr>
+        ))}
+      </tbody>
+      <tfoot>
+        <tr>
+          <th scope="row">Total</th>
+          <td><ExactAmount cents={total} /></td>
+        </tr>
+      </tfoot>
+    </table>
+  </details>
+</div>
+
+<style>
+  ul {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0 0 var(--space-3);
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-1) var(--space-3);
+    align-items: center;
+    font-size: var(--text-sm);
+    line-height: 1.4;
+  }
+
+  .value {
+    font: 700 1.1rem / 1 var(--head);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  svg {
+    grid-column: 1 / -1;
+    display: block;
+    width: 100%;
+    height: 0.9rem;
+    overflow: visible;
+    /* Keeps the bar when a forced-colours mode replaces the colours. */
+    forced-color-adjust: none;
+  }
+
+  rect {
+    fill: var(--money-out);
+  }
+
+  .below {
+    fill: var(--surface);
+    stroke: var(--money-out);
+    stroke-width: 2;
+  }
+
+  line {
+    stroke: var(--ink);
+    stroke-width: 1;
+  }
+
+  /* Where there is room, each purpose is one row with its bar in the middle. */
+  @media (min-width: 62rem) {
+    ul {
+      gap: 0.6rem;
+    }
+
+    li {
+      grid-template-columns: 19rem minmax(0, 1fr) 8rem;
+    }
+
+    svg {
+      grid-column: 2;
+      grid-row: 1;
+    }
+
+    .value {
+      grid-column: 3;
+    }
+  }
+
+  summary {
+    width: fit-content;
+    color: var(--muted);
+    font-size: var(--text-xs);
+    cursor: pointer;
+  }
+
+  table {
+    width: 100%;
+    margin-top: var(--space-2);
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
+  th,
+  td {
+    padding: 0.2rem 0 0.2rem 0.5rem;
+    border-top: 1px solid var(--rule);
+    text-align: right;
+  }
+
+  th:first-child {
+    padding-left: 0;
+    font-weight: 400;
+    text-align: left;
+  }
+
+  tfoot :is(th, td) {
+    border-top: 2px solid var(--ink);
+    font-weight: 700;
+  }
+</style>

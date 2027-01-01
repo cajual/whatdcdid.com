@@ -1,0 +1,104 @@
+import { expect, test } from "@playwright/test";
+
+test("the page shows the newest record, its date, and when it was loaded", async ({
+  page,
+}) => {
+  await page.goto("/money");
+  await expect(page).toHaveTitle(
+    "The federal government's money | What DC Did",
+  );
+  const main = page.getByRole("main");
+  await expect(main).toContainText("$40.81 trillion");
+  await expect(main).toContainText(
+    "$2.47 trillion more than on December 12, 2025",
+  );
+  await expect(main).not.toContainText(/null|undefined|NaN/);
+  const foot = page.getByRole("contentinfo");
+  await expect(foot).toContainText(
+    "Data last updated December 15, 2026 at 11:30 AM UTC",
+  );
+  await expect(foot).toContainText("Source: US Treasury");
+});
+
+test("the page leads with three figures, each a way to its section", async ({
+  page,
+}) => {
+  await page.goto("/money");
+  const figures = page
+    .getByRole("navigation", { name: "The main figures" })
+    .getByRole("link");
+  await expect(figures).toHaveCount(3);
+  await figures.nth(2).click();
+  await expect(
+    page.getByRole("heading", { name: /^Fiscal year 2027 so far/ }),
+  ).toBeInViewport();
+});
+
+test("the year so far has a bar for each figure and for each year", async ({
+  page,
+}) => {
+  await page.goto("/money");
+  const bars = page.locator("#so-far svg rect");
+  await expect(bars).toHaveCount(6);
+  const widthOf = async (index: number) =>
+    (await bars.nth(index).boundingBox())?.width ?? 0;
+  // Receipts, outlays, deficit: this year and the year before.
+  expect(await widthOf(2)).toBeGreaterThan(await widthOf(3));
+  expect(await widthOf(2)).toBeGreaterThan(await widthOf(0));
+});
+
+test("every link to Treasury says so and opens beside the site", async ({
+  page,
+}) => {
+  await page.goto("/money");
+  const links = page.getByRole("main").locator('a[href^="https:"]');
+  await expect(links).toHaveCount(2);
+  for (const link of await links.all()) {
+    await expect(link).toHaveAttribute("target", "_blank");
+    await expect(link).toHaveAttribute("rel", "noopener");
+    await expect(link).toHaveAccessibleName(
+      /fiscaldata\.treasury\.gov.*opens in a new tab/,
+    );
+  }
+});
+
+test("the table under the chart has every point of it", async ({ page }) => {
+  await page.goto("/money");
+  const chart = page.getByRole("img", {
+    name: /^Line chart of the national debt/,
+  });
+  await expect(chart.locator("circle")).toHaveCount(34);
+  await page.getByText("Every point in numbers").click();
+  const rows = page
+    .getByRole("table")
+    .filter({ hasText: "Exact amount" })
+    .getByRole("row");
+  // And the heads of the columns.
+  await expect(rows).toHaveCount(35);
+  await expect(rows.nth(1)).toContainText("December 14, 2026");
+});
+
+test("every purpose has a bar inside the card, and one below zero ends where the others start", async ({
+  page,
+}) => {
+  await page.goto("/money");
+  const bars = page.locator("#purposes").getByRole("listitem");
+  await expect(bars).toHaveCount(19);
+  const box = async (name: string) => {
+    const rect = await bars
+      .filter({ hasText: name })
+      .locator("rect")
+      .boundingBox();
+    if (!rect) throw new Error(`no bar for ${name}`);
+    return rect;
+  };
+  const [most, below] = [
+    await box("Social Security"),
+    await box("Undistributed Offsetting Receipts"),
+  ];
+  expect(Math.abs(below.x + below.width - most.x)).toBeLessThan(2);
+  const list = await bars.first().boundingBox();
+  expect(most.x + most.width).toBeLessThanOrEqual(
+    (list?.x ?? 0) + (list?.width ?? 0),
+  );
+});
