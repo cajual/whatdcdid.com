@@ -164,7 +164,7 @@ const isNamed = (index: number, most: number) =>
     paint-order: stroke fill;
   }
 
-  @container (max-width: 699px) {
+  @container (width < 700px) {
     .label.on-phone {
       display: block;
     }
@@ -177,7 +177,7 @@ const isNamed = (index: number, most: number) =>
     }
   }
 
-  @container (min-width: 700px) {
+  @container (width >= 700px) {
     .label.named {
       display: block;
     }
