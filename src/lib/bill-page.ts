@@ -248,6 +248,10 @@ export interface Fact {
 const isStage = (stage: DisplayStage) =>
   billStages.some((each) => each === stage);
 
+/** At a stage that says how far it got, unlike one that the end of its Congress left unfinished. */
+const isSetAgainstOthers = (stage: DisplayStage) =>
+  isStage(stage) && stage !== "died";
+
 const sumOf = (counts: ScaleCount[], key: "count" | "sameTopic" | "labeled") =>
   counts.reduce((total, each) => total + each[key], 0);
 
@@ -270,7 +274,7 @@ function mostSentence(stage: DisplayStage, counts: ScaleCount[]): string {
     : ` Most, ${formatCount(most.count)}, are at the stage “${stageLabel(most.stage)}”.`;
 }
 
-/** How many bills are at the same stage. Null for a bill at no stage. */
+/** How many bills are at the same stage. Null for a bill at no stage, or left unfinished. */
 export function stageFact(
   label: string,
   {
@@ -282,7 +286,7 @@ export function stageFact(
 ): Fact | null {
   const here = counts.find((each) => each.stage === stage);
   // How many became law is a fact of its own, below.
-  if (!here || !isStage(stage) || isLaw(stage)) return null;
+  if (!here || !isSetAgainstOthers(stage) || isLaw(stage)) return null;
   const where = `of the ${formatCount(sumOf(counts, "count"))} ${counted} in the ${ordinal(congress)} Congress`;
   const at = `at the stage “${stageLabel(stage, type)}”`;
   const first =
@@ -313,6 +317,21 @@ export function lawsFact(
     text: `${counted} in the ${ordinal(congress)} Congress ${laws === 1 ? "has" : "have"} become law.${isLaw(stage) ? mostSentence(stage, counts) : ""}`,
     share: (100 * laws) / total,
   };
+}
+
+/** What the page sets a bill against. Null when the chapter is left out. */
+export function scaleFacts(
+  label: string,
+  bill: { congress: number; type: BillType; stage: DisplayStage },
+  counts: ScaleCount[],
+): {
+  atStage: ReturnType<typeof stageFact>;
+  laws: ReturnType<typeof lawsFact>;
+} | null {
+  if (!isSetAgainstOthers(bill.stage)) return null;
+  const atStage = stageFact(label, bill, counts);
+  const laws = lawsFact(bill.congress, bill.stage, counts);
+  return atStage || laws ? { atStage, laws } : null;
 }
 
 /** One dot for each bill up to this many. Above it, one for every ten. */

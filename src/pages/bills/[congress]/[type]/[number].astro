@@ -1,9 +1,9 @@
 ---
 import ActionText from "../../../../components/ActionText.astro";
 import BillChapter from "../../../../components/bill/BillChapter.astro";
+import BillScale from "../../../../components/bill/BillScale.astro";
 import BillVotes from "../../../../components/bill/BillVotes.astro";
 import CostEstimates from "../../../../components/bill/CostEstimates.astro";
-import DotField from "../../../../components/bill/DotField.astro";
 import Journey from "../../../../components/bill/Journey.astro";
 import MemberChip from "../../../../components/bill/MemberChip.astro";
 import ExternalLink from "../../../../components/ExternalLink.astro";
@@ -15,22 +15,17 @@ import PartySplit from "../../../../components/PartySplit.astro";
 import PendingNote from "../../../../components/PendingNote.astro";
 import { isConstitutionalAmendment } from "../../../../congress/bill-stage";
 import { db } from "../../../../db/instance";
-import { billStages } from "../../../../db/schema";
 import Base from "../../../../layouts/Base.astro";
 import {
-  dotField,
-  dotSentence,
   journeySteps,
-  lawsFact,
-  stageFact,
+  scaleFacts,
   titleWidths,
 } from "../../../../lib/bill-page";
 import { parseBillParams } from "../../../../lib/bill-params";
-import { billsPath, loadingSentence } from "../../../../lib/bills-list";
+import { billsPath } from "../../../../lib/bills-list";
 import {
   billLabel,
   congressGovUrl,
-  formatCount,
   formatDate,
   ordinal,
 } from "../../../../lib/format";
@@ -43,11 +38,7 @@ import {
   stageSteps,
   whatHappened,
 } from "../../../../lib/stages";
-import {
-  topicCountSentence,
-  topicPath,
-  unlabeledSentence,
-} from "../../../../lib/topic-pages";
+import { topicPath } from "../../../../lib/topic-pages";
 import { topicOfPolicyArea } from "../../../../lib/topics";
 import { billPage } from "../../../../queries/bills";
 import "../../../../styles/bill.css";
@@ -96,31 +87,7 @@ const partyCounts = [...parties].map(([party, { length }]) => ({
 }));
 
 // For scale.
-const atStage = stageFact(
-  label,
-  { congress, type, stage: displayStage },
-  scale,
-);
-const laws = lawsFact(congress, displayStage, scale);
-const field = dotField(displayStage, type, scale);
-const loading = loadingSentence({ congress }, scale);
-const sumOf = (key: "count" | "labeled") =>
-  scale.reduce((total, row) => total + row[key], 0);
-const unlabeled = unlabeledSentence(congress, {
-  total: sumOf("count"),
-  labeled: sumOf("labeled"),
-  waiting: scale.find((row) => row.stage === "not-loaded")?.count ?? 0,
-});
-// A bill at no stage has nothing to be set against.
-const hasScale =
-  billStages.some((each) => each === displayStage) && (atStage || laws);
-const hasTopic = topic != null && field.total > 0;
-// The number that the sentence starts with is shown large.
-const [topicFigure = "", ...topicWords] = hasTopic
-  ? topicCountSentence(topic, { congress }, field.total).split(" ")
-  : [];
-const topicText = topicWords.join(" ");
-const fillsRow = field.groups.reduce((sum, { dots }) => sum + dots, 0) >= 40;
+const facts = scaleFacts(label, { congress, type, stage: displayStage }, scale);
 
 // Each chapter that is shown, in order. The line changes sides at most of them.
 const hasSummary = summaryText != null && summaryText.kind !== "empty";
@@ -132,7 +99,7 @@ const shown = [
   (votes.length > 0 || behind.length > 0) && "votes",
   loaded && "cost",
   (bill.sponsor || loaded) && "who",
-  hasScale && "scale",
+  facts && "scale",
   bill.actions.length > 0 && "history",
   "onward",
 ].filter((name) => typeof name === "string");
@@ -307,53 +274,14 @@ const isLong = bill.actions.length > 10;
     }
 
     {
-      hasScale && (
-        <BillChapter {...place("scale")} title="For scale">
-          {atStage && (
-            <div class="fact">
-              <p><b>{atStage.figure}</b> <span>{atStage.text}</span></p>
-            </div>
-          )}
-          {laws && (
-            <div class="fact">
-              <p><b>{laws.figure}</b> <span>{laws.text}</span></p>
-            </div>
-          )}
-          {loading && <p class="note">{loading.loaded} {loading.waiting}.</p>}
-          {laws && <span class="port into" aria-hidden="true" />}
-          <Fragment slot="after">
-            {laws && (
-              <svg class="tunnel laws-bar" aria-hidden="true">
-                <rect class="all" width="100%" height="100%" />
-                <rect class="of" width={`${laws.share}%`} height="100%" />
-              </svg>
-            )}
-            {(laws || hasTopic) && (
-              <div class="leg out">
-                <span class="port out" aria-hidden="true" />
-                {hasTopic && (
-                  <div class="fact">
-                    <p><b>{topicFigure}</b> <span>{topicText}</span></p>
-                  </div>
-                )}
-                {hasTopic && (fillsRow ? <span class="port into" aria-hidden="true" /> : <DotField field={field} />)}
-              </div>
-            )}
-            {hasTopic && fillsRow && <DotField field={field} wide />}
-            {hasTopic && (
-              <div class:list={["leg", { out: fillsRow }]}>
-                {fillsRow && <span class="port out" aria-hidden="true" />}
-                <p class="note">{dotSentence(field.each, label)}</p>
-                <ul class="key" role="list">
-                  {field.groups.map(({ kind, label: name, count }) => (
-                    <li><i class={kind} aria-hidden="true" />{name}: {formatCount(count)}</li>
-                  ))}
-                </ul>
-                {unlabeled && <p class="note">{unlabeled}</p>}
-              </div>
-            )}
-          </Fragment>
-        </BillChapter>
+      facts && (
+        <BillScale
+          {...place("scale")}
+          bill={{ label, congress, type, stage: displayStage }}
+          facts={facts}
+          topic={topic}
+          counts={scale}
+        />
       )
     }
 

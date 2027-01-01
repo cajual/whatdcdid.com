@@ -10,6 +10,7 @@ import {
   leadVote,
   noEstimateSentence,
   partyShares,
+  scaleFacts,
   stageFact,
   titleWidths,
 } from "./bill-page";
@@ -175,6 +176,31 @@ describe("for scale", () => {
       figure: "1 of 10",
       text: "bills and resolutions in the 119th Congress has become law. Most, 8, are at the stage “In committee”.",
       share: 10,
+    });
+  });
+
+  test("a bill that was unfinished when its Congress ended is not set against the others", () => {
+    const counts = [at("died", 900), at("law", 20), at("passed-house", 80)];
+    const died = { congress: 118, type: "hr", stage: "died" } as const;
+    expect(stageFact("H.R. 5", died, counts)).toBeNull();
+    expect(scaleFacts("H.R. 5", died, counts)).toBeNull();
+  });
+
+  test("most can be the bills that were unfinished when the Congress ended", () => {
+    const counts = [at("died", 900), at("law", 20), at("passed-house", 80)];
+    const most =
+      " Most, 900, are at the stage “Unfinished when the Congress ended”.";
+    const passed = scaleFacts("H.R. 5", { ...here, congress: 118 }, counts);
+    expect(passed?.atStage?.text).toBe(
+      `of the 1,000 bills and resolutions in the 118th Congress are at the stage “Passed the House”, and H.R. 5 is one of them.${most}`,
+    );
+    expect(passed?.laws?.figure).toBe("20 of 1,000");
+    const law = { ...here, congress: 118, stage: "law" } as const;
+    expect(scaleFacts("H.R. 5", law, counts)).toMatchObject({
+      atStage: null,
+      laws: {
+        text: `bills and resolutions in the 118th Congress have become law.${most}`,
+      },
     });
   });
 
