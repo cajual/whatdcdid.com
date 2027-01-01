@@ -497,3 +497,7 @@ The president's page says what the notes on unreadable and unlisted documents me
 ## [2026-12-31] fix | What the president's page may claim
 
 The president's page says how the current president is chosen, which doubts about the numbers get a sentence, how the parts of the chart differ, and that the definitions of the kinds wait for Ryan's approval. Federal Register says what happens when the president changes, and corrects the claim that runs fail until the new president's first document. The home page's President column now says what the president's page has. Words and figures and the methodology page name the exception for the definitions.
+
+## [2026-12-31] add | Tables for money, courts, and nominations
+
+Data model has a section on eight tables that migration 0012 adds before their sources exist, so that three sources can be built side by side: what each holds, and why the courts tables have no votes and there is no table of agencies.
