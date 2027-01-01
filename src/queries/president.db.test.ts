@@ -31,7 +31,7 @@ test("without a document there is no president and no count of orders", async ()
     documents: { items: [], total: 0 },
     updated: null,
   });
-  expect(await signedOrders(db)).toBeNull();
+  expect((await signedOrders(db)).orders).toBeNull();
 });
 
 test("the president is the one who signed last, and only their documents of the term count", async () => {
@@ -54,7 +54,7 @@ test("the president is the one who signed last, and only their documents of the 
   await addDocument(db, "nobody", { presidentId: null, presidentName: null });
   expect(await numbers()).toEqual(["second", "first"]);
   expect((await read()).president).toBe("President B");
-  expect(await signedOrders(db)).toBe(2);
+  expect((await signedOrders(db)).orders).toBe(2);
 });
 
 test("a document without a signing date decides who is president only if none has one", async () => {
@@ -73,7 +73,21 @@ test("a document without a signing date decides who is president only if none ha
   expect((await read()).president).toBe("President A");
 });
 
-test("of two who signed last on one day, the president is the one who started signing later", async () => {
+test("signing dates from before the term do not make a president the current one", async () => {
+  const before = { presidentId: "a", presidentName: "President A" };
+  await addDocument(db, "a1", { ...before, signedOn: "2025-01-17" });
+  // Of the president before, published last, without a signing date.
+  await addDocument(db, "a2", {
+    ...before,
+    signedOn: null,
+    publishedOn: "2025-02-24",
+  });
+  await addDocument(db, "b1", { signedOn: null, publishedOn: "2025-01-28" });
+  expect((await read()).president).toBe("President B");
+  expect(await numbers()).toEqual(["b1"]);
+});
+
+test("of two who signed last on one day, the president is the one who signed nothing before the term", async () => {
   // The one whose term ended has the later publication, and comes first by identifier.
   await addDocument(db, "last week", {
     presidentId: "a",
@@ -96,13 +110,26 @@ test("of two who signed last on one day, the president is the one who started si
 
 test("documents from before the term give no number of orders", async () => {
   await addDocument(db, "a", { signedOn: "2025-01-19" });
-  expect(await signedOrders(db)).toBeNull();
+  expect((await signedOrders(db)).orders).toBeNull();
+});
+
+test("documents of the term without a president are counted, and only if nobody else has one", async () => {
+  const nobody = { presidentId: null, presidentName: null };
+  await addDocument(db, "a", nobody);
+  await addDocument(db, "b", { ...nobody, signedOn: null });
+  await addDocument(db, "c", { ...nobody, signedOn: "2025-01-19" });
+  await addDocument(db, "d", { signedOn: "2025-01-19" });
+  expect(await read()).toMatchObject({ president: null, unnamed: 2 });
+  expect(await signedOrders(db)).toEqual({ orders: null, unnamed: 2 });
+  await addDocument(db, "e");
+  expect(await read()).toMatchObject({ president: "President B", unnamed: 0 });
+  expect(await signedOrders(db)).toEqual({ orders: 1, unnamed: 0 });
 });
 
 test("a president without a name is not shown", async () => {
   await addDocument(db, "a", { presidentName: null });
   expect((await read()).president).toBeNull();
-  expect(await signedOrders(db)).toBeNull();
+  expect((await signedOrders(db)).orders).toBeNull();
 });
 
 test("the documents are counted by month and kind, by the day published without one signed", async () => {
@@ -122,7 +149,7 @@ test("the documents are counted by month and kind, by the day published without 
     { month: "2025-03", kind: "memorandum", count: 1 },
   ]);
   expect(documents).toMatchObject({ total: 1, pages: 1 });
-  expect(await signedOrders(db)).toBe(2);
+  expect((await signedOrders(db)).orders).toBe(2);
 });
 
 test("the list is newest first, and one day's documents always have the same order", async () => {
@@ -277,4 +304,39 @@ test("with only the documents loaded, both pages have their time and name only t
     lastUpdated: at,
     sources: ["Federal Register"],
   });
+});
+
+test("with one of the other sources never loaded, the pages keep saying so and name them all", async () => {
+  const at = new Date("2026-12-01T00:00:00Z");
+  await db.insert(ingestRuns).values(
+    ["presidential-documents", "votes"].map((source) => ({
+      source,
+      status: "succeeded" as const,
+      startedAt: at,
+      finishedAt: at,
+    })),
+  );
+  const home = () =>
+    homePage(db, {
+      congress: 119,
+      now: new Date("2026-12-15T12:00:00Z"),
+      named: false,
+    });
+  // Neither bills nor members.
+  expect(await home()).toMatchObject({
+    lastUpdated: null,
+    sources: ["Congress.gov", "Senate.gov", "Federal Register"],
+  });
+  await db.insert(ingestRuns).values({
+    source: "bills",
+    status: "succeeded",
+    startedAt: at,
+    finishedAt: at,
+  });
+  // Bills, but not members.
+  expect((await home()).lastUpdated).toBeNull();
+  expect((await home()).sources).toContain("Congress.gov");
+  await db.execute("delete from ingest_runs where source = 'votes'");
+  expect((await home()).lastUpdated).toBeNull();
+  expect((await home()).sources).toContain("Congress.gov");
 });

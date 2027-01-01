@@ -14,6 +14,7 @@ import {
   documentsHeading,
   kindDefinitions,
   kindWords,
+  noPresidentSentences,
   presidentPath,
 } from "../lib/president";
 import { stagesOf } from "../queries/bills";
@@ -27,7 +28,7 @@ import Pagination from "./Pagination.astro";
 
 type Props = Pick<
   Awaited<ReturnType<typeof presidentPage>>,
-  "president" | "months" | "documents" | "billCounts" | "gaps"
+  "president" | "unnamed" | "months" | "documents" | "billCounts" | "gaps"
 > & {
   kind: PresidentialDocumentKind | undefined;
   congress: number;
@@ -38,6 +39,7 @@ type Props = Pick<
 
 const {
   president,
+  unnamed,
   months,
   documents,
   billCounts,
@@ -60,6 +62,8 @@ const largest = Math.max(1, ...counted.map(({ count }) => count));
 const hasNotes = documents.items.some(
   ({ dispositionNotes }) => dispositionNotes,
 );
+
+const reasons = noPresidentSentences(unnamed, gaps.rejected);
 
 const outcomes = billOutcomes(congress, billCounts);
 const loading = trackersLoading(congress, billCounts);
@@ -104,7 +108,7 @@ const updates = updateWaitingSentence(
               ))}
             </ul>
           </nav>
-          {documentGapSentences(gaps, "the numbers of documents").map((sentence) => (
+          {documentGapSentences(gaps, "president").map((sentence) => (
             <p class="note">{sentence}</p>
           ))}
         </section>
@@ -112,7 +116,11 @@ const updates = updateWaitingSentence(
     }
     <section>
       <h2>Bills of the {ordinal(congress)} Congress</h2>
-      <CongressSwitch current={congress} now={now} />
+      <CongressSwitch
+        current={congress}
+        now={now}
+        hrefOf={(other) => presidentPath({ kind, congress: other, page: documents.page })}
+      />
       <p class="note">These are the bills of one Congress, not of the president's whole term.</p>
       {
         billCounts.length === 0 ? (
@@ -181,7 +189,11 @@ const updates = updateWaitingSentence(
           </section>
         </>
       ) : (
-        <p>This site has no presidential documents from the current term yet.</p>
+        reasons.length > 0 ? (
+          reasons.map((sentence) => <p>{sentence}</p>)
+        ) : (
+          <p>This site has no presidential documents from the current term yet.</p>
+        )
       )
     }
   </div>

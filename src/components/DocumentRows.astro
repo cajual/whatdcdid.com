@@ -9,12 +9,14 @@ const rows = Astro.props.documents.map((document) => ({
   ...document,
   label: documentLabel(document),
   notes: notesOf(document.dispositionNotes),
+  // What a link names, because two documents can have the same title.
+  subject: `${document.title}, ${document.signedOn ? "signed" : "published"} ${formatDate(document.signedOn ?? document.publishedOn)}`,
 }));
 ---
 
 <ul role="list" aria-label="Documents">
   {
-    rows.map(({ label, title, signedOn, publishedOn, htmlUrl, pdfUrl, notes }) => (
+    rows.map(({ label, title, signedOn, publishedOn, htmlUrl, pdfUrl, notes, subject }) => (
       <li>
         <div class="when">
           {signedOn ? "Signed" : "Published"}{" "}
@@ -25,8 +27,8 @@ const rows = Astro.props.documents.map((document) => ({
           <span class="label">{label}</span>{" "}
           <h3>{title}</h3>{" "}
           <p class="links">
-            <a href={htmlUrl} aria-label={`Federal Register page of ${title}`}>Federal Register page</a>{" "}
-            {pdfUrl && <a href={pdfUrl} aria-label={`PDF of ${title}`}>PDF</a>}
+            <a href={htmlUrl} aria-label={`Federal Register page of ${subject}`}>Federal Register page</a>{" "}
+            {pdfUrl && <a href={pdfUrl} aria-label={`PDF of ${subject}`}>PDF</a>}
           </p>
           {notes && (notes.isLong ? (
             <details>
@@ -34,7 +36,7 @@ const rows = Astro.props.documents.map((document) => ({
               {notes.lines.map((line) => <p>{line}</p>)}
             </details>
           ) : (
-            <p class="notes">The Federal Register notes: {notes.lines.join("; ")}</p>
+            <p class="notes">Notes from the Federal Register: {notes.lines.join("; ")}</p>
           ))}
         </div>
       </li>

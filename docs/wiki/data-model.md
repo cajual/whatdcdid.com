@@ -205,7 +205,6 @@ One row for each document that the president signed and the Federal Register pub
 
 `subtype` is the Federal Register's own word for the kind, and `kind` is the site's value for it. An unknown word gives `other`, so the row keeps the word. `executive_order_number` is null for every other kind, and for an order whose number cannot be read. `signed_on` can be null, and `president_id` too. The table can hold documents of the previous president, so a query that counts has to [go by the president and the day](president-page.md#what-counts).
 
-
 ## Tables that no source fills yet
 
 Migrations `0012` to `0014` add the tables for three parts of the site before their sources exist, so that the three can be built side by side without each writing a migration. Until a source is merged its tables are empty and no page reads them. Each source's own wiki page will say how it fills them; this section says what the tables are meant to hold and why they have this shape.

@@ -501,3 +501,7 @@ The president's page says how the current president is chosen, which doubts abou
 ## [2026-12-31] add | Tables for money, courts, and nominations
 
 Data model has a section on eight tables that migration 0012 adds before their sources exist, so that three sources can be built side by side: what each holds, and why the courts tables have no votes and there is no table of agencies.
+
+## [2026-12-31] fix | Who is president, and what the pages say without one
+
+The president's page says that only signing dates in the term decide who is president and which case is left, that a date which is too early cannot be detected, and what both pages say when no stored document names a president. Federal Register says that a publication date in the future rejects the document. The source table no longer says that CRS report 98-611 explains what a determination is for.

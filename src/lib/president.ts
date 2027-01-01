@@ -39,11 +39,11 @@ export const kindDefinitions: Record<PresidentialDocumentKind, string> = {
   "executive-order":
     "A numbered order from the president, usually telling federal agencies what to do.",
   proclamation:
-    "Usually marks a special day or event, or sets a policy on foreign trade or federal land.",
+    "Usually marks a special day or event, or deals with foreign trade or federal land.",
   memorandum:
     "Usually an instruction to federal officials. It is published only if the president decides that it should be, so there can be others that are not listed here.",
   determination:
-    "Usually records a finding or decision that a law asks the president to make.",
+    "Often records a decision that the president makes under a particular law.",
   notice:
     "Usually says that a national emergency declared earlier continues for another year.",
   "presidential-order":
@@ -115,10 +115,25 @@ export function documentsHeading(
   return `${formatCount(total)} ${(total === 1 ? one : many).toLowerCase()}`;
 }
 
-/**
- * For a page with `numbers` of documents, when the last run left doubt about them. `ofKind` is
- * what a document under the wrong kind is missing from.
- */
+const gapWords = {
+  home: {
+    numbers: "the number of executive orders",
+    unknownKind: (n: string, isOne: boolean) =>
+      isOne
+        ? "and is not counted as an executive order. If it is one, the number of executive orders may be 1 too low."
+        : `and are not counted as executive orders. If some are, the number of executive orders may be up to ${n} too low.`,
+  },
+  // A document can be the previous president's, so it does not always count.
+  president: {
+    numbers: "the numbers of documents",
+    unknownKind: (n: string, isOne: boolean) =>
+      isOne
+        ? `so it is under “${kindWords.other.many}” if it counts here. If it belongs to another kind, the number of that kind may be 1 too low.`
+        : `so those that count here are under “${kindWords.other.many}”. If some belong to other kinds, the numbers of those kinds may be too low, by up to ${n} in all.`,
+  },
+};
+
+/** What the last run left in doubt about the numbers on the page. */
 export function documentGapSentences(
   {
     rejected,
@@ -127,43 +142,66 @@ export function documentGapSentences(
     unknownSubtypes,
     withoutPresident,
   }: DocumentGaps,
-  numbers: string,
-  ofKind = "the number of another kind",
+  page: keyof typeof gapWords,
 ): string[] {
-  const sentences: string[] = [];
-  const say = (
-    count: number,
-    write: (figure: string, isOne: boolean) => string,
-  ) => {
-    if (count > 0) sentences.push(write(formatCount(count), count === 1));
-  };
-  say(
-    rejected,
-    (n, isOne) =>
-      `${n} ${isOne ? "document" : "documents"} in the Federal Register's list could not be read, so ${numbers} may be up to ${n} too low.`,
-  );
-  say(
-    malformed,
-    (n, isOne) =>
-      `${n} ${isOne ? "kind, signing date, or president of a document" : "kinds, signing dates, or presidents of documents"} could not be read, so ${numbers} may be off by up to ${n}.`,
-  );
-  say(
-    unlisted,
-    (n, isOne) =>
-      `The Federal Register no longer lists ${n} ${isOne ? "document stored here, or lists it as a correction of another" : "documents stored here, or lists them as corrections of others"}, so ${numbers} may be up to ${n} too high.`,
-  );
-  say(
-    unknownSubtypes,
-    (n, isOne) =>
-      `${n} ${isOne ? "document has a kind this site does not know and is" : "documents have a kind this site does not know and are"} counted under “${kindWords.other.many}”, so ${ofKind} may be up to ${n} too low.`,
-  );
-  say(
-    withoutPresident,
-    (n, isOne) =>
-      `${n} ${isOne ? "document names no president and is" : "documents name no president and are"} not counted, so ${numbers} may be up to ${n} too low.`,
-  );
-  return sentences;
+  const { numbers, unknownKind } = gapWords[page];
+  return [
+    sentence(
+      rejected,
+      (n, isOne) =>
+        `${unreadable(n, isOne)}, so ${numbers} may be up to ${n} too low.`,
+    ),
+    sentence(
+      malformed,
+      (n, isOne) =>
+        `${n} ${isOne ? "detail of a document (its kind, signing date, or president)" : "details of documents (kinds, signing dates, or presidents)"} could not be read, so ${numbers} may be off by up to ${n}.`,
+    ),
+    sentence(
+      unlisted,
+      (n, isOne) =>
+        `The Federal Register no longer lists ${n} ${isOne ? "document stored here, or lists it as a correction of another" : "documents stored here, or lists them as corrections of others"}, so ${numbers} may be up to ${n} too high.`,
+    ),
+    sentence(
+      unknownSubtypes,
+      (n, isOne) =>
+        `${n} ${isOne ? "document has" : "documents have"} no kind, or one this site does not know, ${unknownKind(n, isOne)}`,
+    ),
+    sentence(
+      withoutPresident,
+      (n, isOne) =>
+        `${n} ${isOne ? "document names no president and is" : "documents name no president and are"} not counted, so ${numbers} may be up to ${n} too low.`,
+    ),
+  ].flat();
 }
+
+/** Why a page has no number of documents, if it is not that there are none. */
+export function noPresidentSentences(
+  unnamed: number,
+  rejected: number,
+): string[] {
+  return [
+    sentence(
+      unnamed,
+      (n, isOne) =>
+        `${n} ${isOne ? "document from the current term is" : "documents from the current term are"} stored here without the name of a president that this site could read, so ${isOne ? "it is" : "they are"} not shown.`,
+    ),
+    sentence(
+      rejected,
+      (n, isOne) =>
+        `${unreadable(n, isOne)}, and ${isOne ? "it" : "some"} may be from the current term.`,
+    ),
+  ].flat();
+}
+
+function sentence(
+  count: number,
+  write: (figure: string, isOne: boolean) => string,
+): string[] {
+  return count > 0 ? [write(formatCount(count), count === 1)] : [];
+}
+
+const unreadable = (n: string, isOne: boolean) =>
+  `${n} ${isOne ? "document" : "documents"} in the Federal Register's list could not be read`;
 
 /** The parts of a bar, from the bottom up. */
 export const chartParts = [
@@ -233,9 +271,10 @@ export function formatMonth(month: string): string {
 export function monthLabels(
   months: string[],
 ): { index: number; text: string }[] {
-  const step = months.length > 30 ? 12 : 6;
+  // The months that a label needs at the right edge, on the narrowest phone.
+  const [step, room] = months.length > 30 ? [12, 6] : [6, 5];
   return months.flatMap((month, index) =>
-    index % step === 0 && (index === 0 || months.length - index >= step / 2)
+    index % step === 0 && (index === 0 || months.length - index >= room)
       ? [{ index, text: shortMonthFormat.format(new Date(`${month}-01`)) }]
       : [],
   );

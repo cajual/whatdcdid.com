@@ -13,6 +13,7 @@ import {
   kindDefinitions,
   kindWords,
   monthLabels,
+  noPresidentSentences,
   notesOf,
   parsePresidentParams,
   presidentPath,
@@ -133,8 +134,10 @@ test("months are named in full, and an axis names one in six or one in twelve", 
   expect(labels(48).map(({ index }) => index)).toEqual([0, 12, 24, 36]);
   // A label at the right edge would leave the chart, so it waits for room.
   expect(labels(25).at(-1)?.index).toBe(18);
-  expect(labels(26).at(-1)?.index).toBe(18);
-  expect(labels(27).at(-1)?.index).toBe(24);
+  expect(labels(28).at(-1)?.index).toBe(18);
+  expect(labels(29).at(-1)?.index).toBe(24);
+  expect(labels(41).at(-1)?.index).toBe(24);
+  expect(labels(42).at(-1)?.index).toBe(36);
   expect(labels(1).map(({ index }) => index)).toEqual([0]);
 });
 
@@ -172,7 +175,7 @@ test("a bill that became law over a veto counts as a law, and each count has its
   ).toMatchObject({ label: "Pocket vetoed", count: 1 });
 });
 
-test("each way in which the numbers can be off has one sentence, and only if it happened", () => {
+test("each way in which the numbers can be off has one text, and only if it happened", () => {
   const none = {
     rejected: 0,
     malformed: 0,
@@ -180,9 +183,6 @@ test("each way in which the numbers can be off has one sentence, and only if it 
     unknownSubtypes: 0,
     withoutPresident: 0,
   };
-  const say = (gaps: Partial<typeof none>) =>
-    documentGapSentences({ ...none, ...gaps }, "these numbers");
-  expect(say({})).toEqual([]);
   const all = (count: number) => ({
     rejected: count,
     malformed: count,
@@ -190,18 +190,43 @@ test("each way in which the numbers can be off has one sentence, and only if it 
     unknownSubtypes: count,
     withoutPresident: count,
   });
-  expect(say(all(1))).toEqual([
-    "1 document in the Federal Register's list could not be read, so these numbers may be up to 1 too low.",
-    "1 kind, signing date, or president of a document could not be read, so these numbers may be off by up to 1.",
-    "The Federal Register no longer lists 1 document stored here, or lists it as a correction of another, so these numbers may be up to 1 too high.",
-    "1 document has a kind this site does not know and is counted under “Other documents”, so the number of another kind may be up to 1 too low.",
-    "1 document names no president and is not counted, so these numbers may be up to 1 too low.",
+  expect(documentGapSentences(none, "president")).toEqual([]);
+  expect(documentGapSentences(all(1), "president")).toEqual([
+    "1 document in the Federal Register's list could not be read, so the numbers of documents may be up to 1 too low.",
+    "1 detail of a document (its kind, signing date, or president) could not be read, so the numbers of documents may be off by up to 1.",
+    "The Federal Register no longer lists 1 document stored here, or lists it as a correction of another, so the numbers of documents may be up to 1 too high.",
+    "1 document has no kind, or one this site does not know, so it is under “Other documents” if it counts here. If it belongs to another kind, the number of that kind may be 1 too low.",
+    "1 document names no president and is not counted, so the numbers of documents may be up to 1 too low.",
   ]);
-  expect(say(all(1200))).toEqual([
-    "1,200 documents in the Federal Register's list could not be read, so these numbers may be up to 1,200 too low.",
-    "1,200 kinds, signing dates, or presidents of documents could not be read, so these numbers may be off by up to 1,200.",
-    "The Federal Register no longer lists 1,200 documents stored here, or lists them as corrections of others, so these numbers may be up to 1,200 too high.",
-    "1,200 documents have a kind this site does not know and are counted under “Other documents”, so the number of another kind may be up to 1,200 too low.",
-    "1,200 documents name no president and are not counted, so these numbers may be up to 1,200 too low.",
+  expect(documentGapSentences(all(1200), "president")).toEqual([
+    "1,200 documents in the Federal Register's list could not be read, so the numbers of documents may be up to 1,200 too low.",
+    "1,200 details of documents (kinds, signing dates, or presidents) could not be read, so the numbers of documents may be off by up to 1,200.",
+    "The Federal Register no longer lists 1,200 documents stored here, or lists them as corrections of others, so the numbers of documents may be up to 1,200 too high.",
+    "1,200 documents have no kind, or one this site does not know, so those that count here are under “Other documents”. If some belong to other kinds, the numbers of those kinds may be too low, by up to 1,200 in all.",
+    "1,200 documents name no president and are not counted, so the numbers of documents may be up to 1,200 too low.",
+  ]);
+  // The home page has only the number of executive orders, and no "Other documents".
+  const unknown = (count: number) =>
+    documentGapSentences({ ...none, unknownSubtypes: count }, "home");
+  expect(unknown(1)).toEqual([
+    "1 document has no kind, or one this site does not know, and is not counted as an executive order. If it is one, the number of executive orders may be 1 too low.",
+  ]);
+  expect(unknown(3)).toEqual([
+    "3 documents have no kind, or one this site does not know, and are not counted as executive orders. If some are, the number of executive orders may be up to 3 too low.",
+  ]);
+  expect(documentGapSentences({ ...none, rejected: 2 }, "home")).toEqual([
+    "2 documents in the Federal Register's list could not be read, so the number of executive orders may be up to 2 too low.",
+  ]);
+});
+
+test("without a president, the reasons are what is stored without one and what could not be read", () => {
+  expect(noPresidentSentences(0, 0)).toEqual([]);
+  expect(noPresidentSentences(1, 1)).toEqual([
+    "1 document from the current term is stored here without the name of a president that this site could read, so it is not shown.",
+    "1 document in the Federal Register's list could not be read, and it may be from the current term.",
+  ]);
+  expect(noPresidentSentences(1200, 2)).toEqual([
+    "1,200 documents from the current term are stored here without the name of a president that this site could read, so they are not shown.",
+    "2 documents in the Federal Register's list could not be read, and some may be from the current term.",
   ]);
 });

@@ -110,3 +110,53 @@ test("the numbers of bills lead to lists of as many", async ({ page }) => {
     }
   }
 });
+
+for (const [name, options] of [
+  ["the light theme", {}],
+  ["the dark theme", { dark: true }],
+  ["forced colours", { forced: true }],
+] as const) {
+  test(`in ${name} the parts of a bar differ in fill, and the legend has the same`, async ({
+    page,
+  }) => {
+    if ("forced" in options) {
+      await page.emulateMedia({ forcedColors: "active", colorScheme: "dark" });
+    }
+    await page.goto("/president");
+    if ("dark" in options) {
+      await page.getByRole("button", { name: "Dark theme" }).click();
+    }
+    const styleOf = (selector: string) =>
+      page
+        .locator(selector)
+        .first()
+        .evaluate((element) => {
+          const { fill, stroke } = getComputedStyle(element);
+          return { fill, stroke };
+        });
+    const chart = page.locator("svg.chart");
+    await expect(chart).toBeVisible();
+    const parts = ["orders", "proclamations", "others"];
+    const inChart = await Promise.all(
+      parts.map((part) => styleOf(`svg.chart .part.${part}`)),
+    );
+    const inLegend = await Promise.all(
+      parts.map((part) => styleOf(`[aria-label^="Parts of"] .part.${part}`)),
+    );
+    expect(inLegend).toEqual(inChart);
+    expect(new Set(inChart.map(({ fill }) => fill)).size).toBe(3);
+    const [solid, hatched, empty] = inChart;
+    expect(hatched?.fill).toContain("#hatch");
+    // All have the one outline, which shows on the card where a part is empty.
+    expect(new Set(inChart.map(({ stroke }) => stroke)).size).toBe(1);
+    expect(empty?.stroke).toBe(solid?.fill);
+    expect(empty?.stroke).not.toBe(empty?.fill);
+    // The hatching is made of the other two.
+    expect((await styleOf("#hatch .stripe")).fill).toBe(solid?.fill);
+    expect((await styleOf("#hatch .paper")).fill).toBe(empty?.fill);
+    const card = await chart
+      .locator("..")
+      .evaluate((element) => getComputedStyle(element).backgroundColor);
+    expect(empty?.fill).toBe(card);
+  });
+}

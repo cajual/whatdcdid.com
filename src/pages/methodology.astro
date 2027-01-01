@@ -276,22 +276,32 @@ const stageMeanings: Record<BillStage, string> = {
     <h2>The president's documents</h2>
     <div>
       <p>
-        The site counts the documents of the current president that were signed since the term began on {formatDate(TERM_START)} and that the Federal Register has published. The current president is the one with the newest signing date. A document goes by the day it was signed. If this site has no signing date for it, because the Federal Register gives none, or one that cannot be read or is later than the day of publication, it goes by the day it was published, and the list says so.
+        The site counts the documents of the current president that were signed since the term began on {formatDate(TERM_START)} and that the Federal Register has published. The current president is the one who signed the newest document. A document goes by the day it was signed.
+      </p>
+      <p>
+        Some documents have no signing date on this site, because the Federal Register gives none, or gives one that cannot be read or is later than the day of publication. Such a document goes by the day it was published, and the list says so. The site cannot detect other wrong dates. If the Federal Register gives a signing date that is too early, the document counts in the wrong month, or not at all if the date is before the term.
       </p>
       <p>
         A document is usually published some days after it is signed, so the newest ones can be missing. Executive orders and proclamations normally have to be published. A memorandum is published only if the president decides that it should be, so more can have been signed than the site counts.
       </p>
       <p>
-        The kind of each document is the one the Federal Register gives it. One of a kind that this site does not know is listed under “{kindWords.other.many}”, and one that names no president is left out. When the Federal Register publishes a document again to correct it, the site counts the document once and shows the first version, whose notes can name the later one. Titles are those of the documents themselves. The notes are the Federal Register's. The site adds no summary of what a document does.
+        The kind of each document is the one the Federal Register gives it. One that has no kind, or one this site does not know, is listed under “{kindWords.other.many}”, and one that names no president is left out. When the Federal Register publishes a document again to correct it, the site counts the document once and shows the first version, whose notes can name the later one. Titles are those of the documents themselves. The notes are the Federal Register's. The site adds no summary of what a document does.
       </p>
       <p>
-        After each successful check, the president's page and the home page say how far the numbers may be off if there was a document that could not be read, one whose kind, signing date, or president could not be read, one of a kind this site does not know, one that names no president, or one on this site that is no longer in the Federal Register's list.
+        The president's page and the home page say how far their numbers may be off if the last successful check found one of these:
       </p>
+      <ul>
+        <li>a document that could not be read</li>
+        <li>a document whose kind, signing date, or president could not be read</li>
+        <li>a document without a kind, or with one this site does not know</li>
+        <li>a document that names no president</li>
+        <li>a document on this site that is no longer in the Federal Register's list, or is now listed there as a correction</li>
+      </ul>
       <p>
         The number of executive orders on the home page is the one on the president's page. The numbers of bills on that page are of one Congress and not of the president's term. A bill that became law over a veto counts under “Became law” and not under “{stageLabel("vetoed")}”.
       </p>
       <p>
-        The longest bar beside the kinds fills the width, and the others are drawn to the same scale. A bar that would be too thin to see is drawn 2 pixels wide. In the chart of months, each document is in the month of the day it goes by.
+        The longest of the bars under the kinds fills the width, and the others are drawn to the same scale. A bar that would be too thin to see is drawn 2 pixels wide. In the chart of months, each document is in the month of the day it goes by.
       </p>
       <h3>What each kind of document is</h3>
       <dl>
@@ -432,7 +442,7 @@ const stageMeanings: Record<BillStage, string> = {
         The site's own sentences about what happened to a bill come from a fixed set. Which one appears depends on the bill's type and stage, and not on its sponsor or on any party. For a vote it depends on the kind of vote and its outcome. The sentences for the House and the Senate have the same wording. No list of bills or members is ordered by party, though the list of bills can be limited to one party's sponsors.
       </p>
       <p>
-        Bills are listed by the date of their latest action, newest first. Those with the same date are in order of type and number, and those without an action come last. The Congress column on the home page is different: it lists laws by the day they became law and bills that one chamber passed by the day of the passage, each newest first, and one without a recorded day comes last. On a member's page, which covers every Congress on this site, the newer Congress comes before type and number. A bill's history is also newest first, and entries from the same day keep the order of Congress.gov. Cosponsors are in the order in which Congress.gov lists them. Members are listed by last name and then first name, and the terms and parties in a member's record by year, oldest first. The chart and the filter for stages follow the path of a bill, and the entries for bills without a stage come last. The bars and the dots for parties are in alphabetical order, with members whose party is not known last. Votes are listed by day, newest first. On one day those of the House come first, and in each chamber the higher number comes first. The numbers start again with each yearly session, and on a day with votes from two sessions those of the newer session come first. A bill's page lists its votes the other way round, oldest first, and on one day again those of the House come first. The names in a vote are in groups by what each member cast, and by last name in each group. For the Senate that is the order of its own record. Representatives are sorted by the site, and one who is not among the members on this site comes last in the group. The president's documents are listed by the day they go by, newest first. On one day the executive orders with a number come first, highest number first, and then the other documents by the Federal Register's document number, in descending order.
+        Bills are listed by the date of their latest action, newest first. Those with the same date are in order of type and number, and those without an action come last. The Congress column on the home page is different: it lists laws by the day they became law and bills that one chamber passed by the day of the passage, each newest first, and one without a recorded day comes last. On a member's page, which covers every Congress on this site, the newer Congress comes before type and number. A bill's history is also newest first, and entries from the same day keep the order of Congress.gov. Cosponsors are in the order in which Congress.gov lists them. Members are listed by last name and then first name, and the terms and parties in a member's record by year, oldest first. The chart and the filter for stages follow the path of a bill, and the entries for bills without a stage come last. The bars and the dots for parties are in alphabetical order, with members whose party is not known last. Votes are listed by day, newest first. On one day those of the House come first, and in each chamber the higher number comes first. The numbers start again with each yearly session, and on a day with votes from two sessions those of the newer session come first. A bill's page lists its votes the other way round, oldest first, and on one day again those of the House come first. The names in a vote are in groups by what each member cast, and by last name in each group. For the Senate that is the order of its own record. Representatives are sorted by the site, and one who is not among the members on this site comes last in the group. The president's documents are listed by the day they were signed, or published if this site has no signing date, newest first. On one day the executive orders with a number come first, highest number first, and then the other documents by the Federal Register's document number, in descending order.
       </p>
     </div>
   </section>
@@ -444,7 +454,7 @@ const stageMeanings: Record<BillStage, string> = {
         The site has no names for votes that were not taken by roll call, because the record has none. It has no votes taken in committees. The site also has no pages for committees or amendments, and it does not have the text of bills.
       </p>
       <p>
-        Its bills and resolutions start with the {firstCongress}, and so do the terms on a member's page. A member's party history can start earlier, because it is shown as Congress.gov gives it. Of what the president does, the site has the documents that the current president has signed in this term and the Federal Register has published, and the actions on bills. It does not include what the courts or federal agencies do.
+        Its bills and resolutions start with the {firstCongress}, and so do the terms on a member's page. A member's party history can start earlier, because it is shown as Congress.gov gives it. The site has two kinds of record of what the president does: the documents that the current president has signed in this term and the Federal Register has published, and the president's actions on bills. It does not include what the courts or federal agencies do.
       </p>
     </div>
   </section>

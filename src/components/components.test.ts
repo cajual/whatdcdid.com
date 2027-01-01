@@ -22,6 +22,7 @@ import Pagination from "./Pagination.astro";
 import PartyBillsListing from "./PartyBillsListing.astro";
 import PartySplit from "./PartySplit.astro";
 import PendingNote from "./PendingNote.astro";
+import PresidentColumn from "./PresidentColumn.astro";
 import PresidentListing from "./PresidentListing.astro";
 import SearchForm from "./SearchForm.astro";
 import SearchResults from "./SearchResults.astro";
@@ -1235,6 +1236,7 @@ test("the trackers of a Congress without bills count none, and neither do orders
     congress: 120,
     counts: [],
     orders: null,
+    unnamed: 0,
     gaps: noGaps,
   });
   expect(textOf(html)).toBe(
@@ -1246,6 +1248,7 @@ test("the trackers of a Congress without bills count none, and neither do orders
 test("the trackers say which bills they leave out and which may be behind", async () => {
   const html = await render(Trackers, {
     orders: null,
+    unnamed: 0,
     gaps: noGaps,
     congress: 119,
     counts: [
@@ -1308,6 +1311,7 @@ describe("the trackers once the Congress has ended", () => {
   ])("when %s", async (_, waiting, links, sentence) => {
     const html = await render(Trackers, {
       orders: null,
+      unnamed: 0,
       gaps: noGaps,
       congress: 119,
       counts: [died, ...waiting],
@@ -2112,13 +2116,14 @@ test("the tracker of executive orders does not depend on the Congress", async ()
     congress: 120,
     counts: [],
     orders: 1298,
+    unnamed: 0,
     gaps: noGaps,
   });
   expect(linksIn(html)).toEqual([
     {
       href: "/president?kind=executive-order#list",
       current: undefined,
-      text: "1,298 Executive orders Signed since the president's term began on January 20, 2025, and published",
+      text: "1,298 Executive orders Signed since the president's term began on January 20, 2025, and published in the Federal Register",
     },
   ]);
 });
@@ -2130,6 +2135,7 @@ test("the tracker and the president's page say when their numbers may be off", a
       congress: 119,
       counts: [],
       orders: 5,
+      unnamed: 0,
       gaps,
       ...changes,
     });
@@ -2139,13 +2145,100 @@ test("the tracker and the president's page say when their numbers may be off", a
   expect(textOf(await renderPresident({ gaps }))).toContain(
     "could not be read, so the numbers of documents may be up to 2 too low.",
   );
-  // Without a number there is nothing that could be off.
-  expect(textOf(await tracker({ orders: null }))).not.toContain("too low");
-  expect(
-    textOf(await renderPresident({ gaps, president: null, months: [] })),
-  ).not.toContain("too low");
   expect(textOf(await tracker({ gaps: noGaps }))).not.toContain("may be");
   expect(textOf(await renderPresident())).not.toContain("may be");
+});
+
+test("the home page says what an unknown kind means for the number of executive orders", async () => {
+  const html = await render(Trackers, {
+    congress: 119,
+    counts: [],
+    orders: 5,
+    unnamed: 0,
+    gaps: { ...noGaps, unknownSubtypes: 1 },
+  });
+  expect(textOf(html)).toContain(
+    "1 document has no kind, or one this site does not know, and is not counted as an executive order. If it is one, the number of executive orders may be 1 too low.",
+  );
+  expect(textOf(html)).not.toContain("Other documents");
+});
+
+test("without a president, both pages say why there is no number", async () => {
+  const reasons = {
+    unnamed: 3,
+    gaps: { ...noGaps, rejected: 2, withoutPresident: 3 },
+  };
+  const pages = async (changes: object) => [
+    textOf(
+      await render(Trackers, {
+        congress: 119,
+        counts: [],
+        orders: null,
+        unnamed: 0,
+        ...changes,
+      }),
+    ),
+    textOf(await renderPresident({ president: null, months: [], ...changes })),
+  ];
+  for (const text of await pages(reasons)) {
+    expect(text).toContain(
+      "3 documents from the current term are stored here without the name of a president that this site could read, so they are not shown.",
+    );
+    expect(text).toContain(
+      "list could not be read, and some may be from the current term.",
+    );
+    expect(text).not.toMatch(/has (none|no presidential documents)|too low/);
+  }
+  for (const text of await pages({ unnamed: 0, gaps: noGaps })) {
+    expect(text).toMatch(/has (none|no presidential documents)/);
+    expect(text).not.toMatch(/stored here|could not be read/);
+  }
+});
+
+test.each([
+  [
+    { hasDocuments: true, hasBills: true },
+    "The president's page lists the documents that the president has signed in this term and the Federal Register has published. It also counts the bills of one Congress that became law or were vetoed.",
+  ],
+  [
+    { hasDocuments: false, hasBills: true },
+    "The president's page will list the documents that the president has signed in this term and the Federal Register has published. This site has none to show yet. The page counts the bills of one Congress that became law or were vetoed.",
+  ],
+  [
+    { hasDocuments: false, hasBills: false },
+    "The president's page will list the documents that the president has signed in this term and the Federal Register has published. This site has none to show yet. The page will also count the bills of one Congress that became law or were vetoed.",
+  ],
+  [
+    { hasDocuments: true, hasBills: false },
+    "has published. It will also count the bills of one Congress that became law or were vetoed.",
+  ],
+])(
+  "with %j the President column says only what its page has",
+  async (props, text) => {
+    const shown = textOf(await render(PresidentColumn, props));
+    expect(shown).toContain(text);
+    expect(shown).toContain(
+      "The president's travel and meetings with foreign leaders are not on this site yet.",
+    );
+  },
+);
+
+test("the switch keeps the kind and the page of the list of documents", async () => {
+  const links = linksIn(
+    await renderPresident({
+      kind: "notice",
+      now: inThe120th,
+      documents: { items: [order], total: 166, page: 3, pages: 4 },
+    }),
+  );
+  expect(
+    links
+      .filter(({ text }) => text.endsWith("Congress"))
+      .map(({ href }) => href),
+  ).toEqual([
+    "/president?kind=notice&congress=119&page=3",
+    "/president?kind=notice&congress=120&page=3",
+  ]);
 });
 
 const order = {
@@ -2167,6 +2260,7 @@ const renderPresident = (changes: Record<string, unknown> = {}) =>
     named: false,
     now: inThe119th,
     president: "Pat B",
+    unnamed: 0,
     gaps: noGaps,
     months: [
       { month: "2025-01", kind: "executive-order", count: 60 },
@@ -2183,39 +2277,47 @@ const renderPresident = (changes: Record<string, unknown> = {}) =>
 test("a document has its number, its title, the day it was signed, its links, and its notes", async () => {
   const html = await renderPresident();
   expect(textOf(html)).toContain(
-    "Signed December 11, 2026 Executive Order 14444 A title &amp; more Federal Register page PDF The Federal Register notes: Amends: EO 1; See: EO 2",
+    "Signed December 11, 2026 Executive Order 14444 A title &amp; more Federal Register page PDF Notes from the Federal Register: Amends: EO 1; See: EO 2",
   );
   const links = linksIn(html).map(({ href }) => href);
   expect(links).toContain(order.htmlUrl);
   expect(links).toContain(order.pdfUrl);
+  expect(html).toContain(
+    'aria-label="PDF of A title &amp; more, signed December 11, 2026"',
+  );
+  expect(html).toContain(
+    'aria-label="Federal Register page of A title &amp; more, signed December 11, 2026"',
+  );
   expect(html).not.toMatch(/\sstyle=/);
 });
 
 test("a document without a signing date, a PDF, or notes says so or leaves them out", async () => {
-  const text = textOf(
-    await renderPresident({
-      documents: {
-        items: [
-          {
-            ...order,
-            kind: "memorandum",
-            executiveOrderNumber: null,
-            signedOn: null,
-            pdfUrl: null,
-            dispositionNotes: null,
-          },
-        ],
-        total: 1,
-        page: 1,
-        pages: 1,
-      },
-    }),
+  const html = await renderPresident({
+    documents: {
+      items: [
+        {
+          ...order,
+          kind: "memorandum",
+          executiveOrderNumber: null,
+          signedOn: null,
+          pdfUrl: null,
+          dispositionNotes: null,
+        },
+      ],
+      total: 1,
+      page: 1,
+      pages: 1,
+    },
+  });
+  const text = textOf(html);
+  expect(html).toContain(
+    'aria-label="Federal Register page of A title &amp; more, published December 17, 2026"',
   );
   expect(text).toContain(
     "Published December 17, 2026 (no signing date on this site) Memorandum A",
   );
   expect(text).not.toContain("PDF");
-  expect(text).not.toMatch(/notes: |In its notes/);
+  expect(text).not.toMatch(/Notes from|The notes are/);
 });
 
 test("the page says what its list, its chart, and its bills cover", async () => {
@@ -2232,7 +2334,7 @@ test("the page says what its list, its chart, and its bills cover", async () => 
   }
 });
 
-test("the parts of a bar differ by fill and outline, and the legend shows the same", async () => {
+test("each part of a bar has one class and one fill in the markup, and the legend has the same", async () => {
   const html = await renderPresident({
     months: [
       { month: "2025-01", kind: "executive-order", count: 3 },

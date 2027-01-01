@@ -9,19 +9,25 @@ import {
   trackersLoading,
   trackersNotBuilt,
 } from "../lib/home";
-import { documentGapSentences, presidentPath } from "../lib/president";
+import {
+  documentGapSentences,
+  noPresidentSentences,
+  presidentPath,
+} from "../lib/president";
 import { type StageCount, stagesOf } from "../queries/bills";
 
 type Props = {
   congress: number;
   /** Every bill of the Congress by stage. */
   counts: StageCount[];
-  /** The executive orders of the term, or null without a document from the term. */
+  /** The executive orders of the term, or null without a document that names a president. */
   orders: number | null;
+  /** Without a president, how many documents of the term name none. */
+  unnamed: number;
   gaps: DocumentGaps;
 };
 
-const { congress, counts, orders, gaps } = Astro.props;
+const { congress, counts, orders, unnamed, gaps } = Astro.props;
 // Without a bill there is nothing to count, and a zero would look like a record of none.
 const shown = counts.length > 0 ? trackers(congress, counts) : [];
 const loading = trackersLoading(congress, counts);
@@ -31,7 +37,10 @@ const updates = updateWaitingSentence(
     shown.some((tracker) => stagesOf(tracker.stage).includes(stage)),
   ),
 );
-const numbers = "the number of executive orders";
+const doubts =
+  orders === null
+    ? noPresidentSentences(unnamed, gaps.rejected)
+    : documentGapSentences(gaps, "home");
 const kept = stillPassed(congress, counts);
 ---
 
@@ -53,13 +62,13 @@ const kept = stillPassed(congress, counts);
       {orders === null ? (
         <div class="president">
           <span class="label">Executive orders</span>{" "}
-          <small>This site has none from the current term yet.</small>
+          <small>{doubts.length > 0 ? "No number to show yet." : "This site has none from the current term yet."}</small>
         </div>
       ) : (
         <a class="president" href={`${presidentPath({ kind: "executive-order" })}#list`}>
           <b>{formatCount(orders)}</b>{" "}
           <span class="label">Executive orders</span>{" "}
-          <small>Signed since the president's term began on {formatDate(TERM_START)}, and published</small>
+          <small>Signed since the president's term began on {formatDate(TERM_START)}, and published in the Federal Register</small>
         </a>
       )}
     </li>
@@ -94,12 +103,7 @@ const kept = stillPassed(congress, counts);
       </p>
     )
   }
-  {
-    orders !== null &&
-      documentGapSentences(gaps, numbers, numbers).map((sentence) => (
-        <p class="note">{sentence}</p>
-      ))
-  }
+  {doubts.map((sentence) => <p class="note">{sentence}</p>)}
 </section>
 
 <style>

@@ -368,7 +368,7 @@ test("each tracker equals the total of the list its link opens", async ({
   await expect(trackerItems(page)).toHaveText([
     /^\s*4\s+New laws\s+Became law, including over a veto\s*$/,
     /^\s*4\s+Halfway there\s+Passed one chamber, waiting on the other\s*$/,
-    /^\s*4\s+Executive orders\s+Signed since the president's term began on January 20, 2025, and published\s*$/,
+    /^\s*4\s+Executive orders\s+Signed since the president's term began on January 20, 2025, and published in the Federal Register\s*$/,
     /^\s*Supreme Court rulings\s+Not built yet\. [^\d—–]*$/,
     /^\s*Top jobs unfilled\s+Not built yet\. [^\d—–]*$/,
   ]);
@@ -484,7 +484,7 @@ test("the President column says what the president's page has and what is not bu
     "The president's page lists the documents that the president has signed in this term and the Federal Register has published. It also counts the bills of one Congress that became law or were vetoed.",
   );
   await expect(column).toContainText(
-    "Travel and meetings with foreign leaders are not built yet.",
+    "The president's travel and meetings with foreign leaders are not on this site yet.",
   );
   await column.getByRole("link").click();
   await expect(page).toHaveURL("/president");

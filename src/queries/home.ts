@@ -350,8 +350,10 @@ export function homePage(
   cards: HomeCard[];
   /** Every bill of the Congress by stage, for the trackers. */
   counts: StageCount[];
-  /** The executive orders of the president's term, or null before any document is loaded. */
+  /** The executive orders of the president's term, or null without a document that names a president. */
   orders: number | null;
+  /** Without a president, how many documents of the term name none. */
+  unnamed: number;
   gaps: DocumentGaps;
   laws: HomeBill[];
   /** Passed by one chamber and waiting on the other. */
@@ -375,8 +377,8 @@ export function homePage(
       halfway,
       members,
       { updated, sources, behind },
-      orders,
-      { updated: documentsUpdated, gaps },
+      { orders, unnamed },
+      { updated: documentsUpdated, hasOthers, gaps },
     ] = await Promise.all([
       readBillCards(snapshot, counted, now),
       readVoteCards(snapshot, counted, now),
@@ -398,7 +400,7 @@ export function homePage(
       membersListPage(snapshot, { congress }, now),
       votesFreshness(snapshot, { chambers, bills: true, members: true }),
       signedOrders(snapshot),
-      documentsFreshness(snapshot),
+      documentsFreshness(snapshot, ["bills", "members", "votes"]),
     ]);
     // Until votes are first loaded, the page is as old as the rest of it.
     const withoutVotes =
@@ -411,7 +413,7 @@ export function homePage(
         updated: updated ?? withoutVotes,
         sources: withoutVotes ? ["Congress.gov"] : sources,
       },
-      documentsUpdated,
+      { updated: documentsUpdated, hasOthers },
     );
     return {
       window: homeWindow(now).window,
@@ -422,6 +424,7 @@ export function homePage(
         hasBills || voteCards.some(({ total, previous }) => total || previous),
       counts,
       orders,
+      unnamed,
       gaps,
       laws,
       halfway,

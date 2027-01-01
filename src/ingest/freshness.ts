@@ -199,7 +199,8 @@ export interface DocumentGaps {
 
 /**
  * When the president's documents were last updated, or null if they never were, and their gaps.
- * `othersUpdated` is the same for the other sources, in the one query.
+ * `othersUpdated` is the same for the other sources, in the one query. It is null too if only some
+ * of them were ever updated, which `hasOthers` tells apart.
  */
 export async function documentsFreshness(
   db: Db,
@@ -207,6 +208,7 @@ export async function documentsFreshness(
 ): Promise<{
   updated: Date | null;
   othersUpdated: Date | null;
+  hasOthers: boolean;
   gaps: DocumentGaps;
 }> {
   const id = "presidential-documents";
@@ -229,6 +231,7 @@ export async function documentsFreshness(
   return {
     updated: oldestOf(latest, [id]),
     othersUpdated: oldestOf(latest, otherIds),
+    hasOthers: latest.some(({ source }) => source !== id),
     gaps: {
       rejected: gap("rejected"),
       malformed:
@@ -245,15 +248,19 @@ export async function documentsFreshness(
 /** The age and the sources of a page that also shows the president's documents, once loaded. */
 export function withDocuments(
   page: { updated: Date | null; sources: string[] },
-  documentsUpdated: Date | null,
+  documents: { updated: Date | null; hasOthers: boolean },
 ): { updated: Date | null; sources: string[] } {
-  if (!documentsUpdated) return page;
+  if (!documents.updated) return page;
   // Nothing else was ever loaded, so the documents are all the data on the page.
-  if (!page.updated) {
-    return { updated: documentsUpdated, sources: ["Federal Register"] };
+  if (!documents.hasOthers) {
+    return { updated: documents.updated, sources: ["Federal Register"] };
   }
   return {
-    updated: documentsUpdated < page.updated ? documentsUpdated : page.updated,
+    // Without one of the other sources the page has no time, because some of its data is missing.
+    updated:
+      page.updated && documents.updated < page.updated
+        ? documents.updated
+        : page.updated,
     sources: [...page.sources, "Federal Register"],
   };
 }
