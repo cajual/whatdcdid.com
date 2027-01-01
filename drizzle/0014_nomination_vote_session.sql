@@ -1,0 +1,2 @@
+ALTER TABLE "nominations" ADD COLUMN "outcome_vote_session" integer;--> statement-breakpoint
+ALTER TABLE "nominations" ADD CONSTRAINT "nominations_outcome_vote_check" CHECK (("nominations"."outcome_vote_session" is null) = ("nominations"."outcome_vote_number" is null));

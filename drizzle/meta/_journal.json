@@ -85,6 +85,27 @@
       "when": 1798757332617,
       "tag": "0011_presidential_documents",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798765210188,
+      "tag": "0012_next_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798765569356,
+      "tag": "0013_next_tables_fit",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798765569598,
+      "tag": "0014_nomination_vote_session",
+      "breakpoints": true
     }
   ]
 }
