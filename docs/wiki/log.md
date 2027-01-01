@@ -584,3 +584,7 @@ The courts page says which run its counts and its months go by, which is the las
 ## [2027-01-01] update | Results and votes on the courts page
 
 The courts page says what a card shows for each thing the docket's entry does not give, why a winner is named only "at the Supreme Court", and why the chart of splits does not describe a whole term. The home page has the result of the newest opinions, and the methodology page its rules.
+
+## [2027-01-01] fix | Several cases with one result, and readings of older rules
+
+Supreme Court says that an entry which gives several cases the same result has that result and no winner, which is version 3 of the rules. The courts page says that it shows only what the rules of this release read.

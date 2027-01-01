@@ -14,7 +14,7 @@ import {
  * Raise it when a rule or the roster of justices changes, so that the next run reads the stored
  * entries again.
  */
-export const JUDGMENT_RULES_VERSION = 2;
+export const JUDGMENT_RULES_VERSION = 3;
 
 export type Result =
   "affirmed" | "reversed" | "vacated" | "dismissed" | "mixed";
@@ -169,12 +169,19 @@ function readDisposition(
     (numbered ?? listed ?? docketOf(docketNumber)) === docketOf(docketNumber);
   if (!first || !clauses.some(isOwn)) return null;
   const done = (first[3] ?? "").toLowerCase();
-  // Two cases with the same result are also "mixed" here, because none has been seen.
-  const isWhole = others.length === 0 && !done.includes("in part");
+  // Several cases with one result, all sent back or none, have that result. "Mixed" would say
+  // that the results differ.
+  const isSame = (found: RegExpExecArray) =>
+    (found[3] ?? "").toLowerCase() === done &&
+    (found[4] !== undefined) === (first[4] !== undefined) &&
+    found[5] === first[5];
+  const isWhole = !done.includes("in part") && others.every(isSame);
   return {
     result: isWhole ? (done as Result) : "mixed",
     isRemanded: clauses.some((found) => found[4] !== undefined),
-    isPlain: isWhole && first[5] === undefined,
+    // No winner is named for several cases: the side that brought one can have been brought to
+    // the Court in the next.
+    isPlain: isWhole && others.length === 0 && first[5] === undefined,
     rest,
   };
 }

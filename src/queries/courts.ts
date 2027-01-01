@@ -12,6 +12,7 @@ import { latestFinish } from "../ingest/freshness";
 import { knownCount, type Position } from "../lib/courts";
 import { shareDocket } from "../supreme-court/dockets";
 import type { Result, Side } from "../supreme-court/judgment";
+import { JUDGMENT_RULES_VERSION } from "../supreme-court/judgment";
 import {
   type CourtList,
   missingLists,
@@ -127,6 +128,16 @@ const ofOpinion = (
     eq(table.rNumber, courtOpinions.rNumber),
   );
 
+/**
+ * The entry of an opinion, if the rules of this release have read it. After a change of the
+ * rules a page shows no result until a run has read the entries again, because what the old
+ * rules read can be what the change corrects.
+ */
+const readJudgment = and(
+  ofOpinion(courtJudgments),
+  eq(courtJudgments.rulesVersion, JUDGMENT_RULES_VERSION),
+);
+
 /** One query, because the home page makes many. */
 export async function courtsSummary(
   db: Db,
@@ -144,7 +155,7 @@ export async function courtsSummary(
         ),
     })
     .from(courtOpinions)
-    .leftJoin(courtJudgments, ofOpinion(courtJudgments))
+    .leftJoin(courtJudgments, readJudgment)
     .where(eq(courtOpinions.term, term))
     .orderBy(desc(courtOpinions.decidedOn), desc(courtOpinions.rNumber))
     .limit(3)
@@ -211,11 +222,11 @@ export function courtsPage(db: Db, term: number): Promise<CourtsPage> {
         positions: sql<OpinionRow["positions"]>`(
           select coalesce(json_agg(json_build_object('justiceCode', ${courtJusticePositions.justiceCode}, 'position', ${courtJusticePositions.position})), '[]')
           from ${courtJusticePositions}
-          where ${ofOpinion(courtJusticePositions)}
+          where ${ofOpinion(courtJusticePositions)} and ${courtJudgments.term} is not null
         )`,
       })
       .from(courtOpinions)
-      .leftJoin(courtJudgments, ofOpinion(courtJudgments))
+      .leftJoin(courtJudgments, readJudgment)
       .where(eq(courtOpinions.term, term))
       .orderBy(desc(courtOpinions.decidedOn), desc(courtOpinions.rNumber));
     const revisions = await snapshot

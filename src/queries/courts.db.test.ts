@@ -2,6 +2,7 @@ import { afterAll, beforeEach, expect, test } from "vitest";
 import { addArgument, addJudgment, addOpinion } from "../../test/db/courts";
 import { createDb } from "../db/client";
 import { ingestRuns } from "../db/schema";
+import { JUDGMENT_RULES_VERSION } from "../supreme-court/judgment";
 import { summarizeTerm } from "../supreme-court/summary";
 import { courtsPage, courtsSummary } from "./courts";
 
@@ -331,6 +332,18 @@ test("the home page gets a zero only for a list that had none", async () => {
     opinions: null,
     missing: ["arguments"],
   });
+});
+
+test("a judgment that older rules read is not shown, nor its positions", async () => {
+  await addOpinion(db, 2026, 1);
+  await addJudgment(db, 2026, 1, {
+    rulesVersion: JUDGMENT_RULES_VERSION - 1,
+    positions: { KJ: "dissented" },
+  });
+  const { opinions } = await courtsPage(db, 2026);
+  expect(opinions[0]).toMatchObject({ judgment: null, positions: [] });
+  const { newest } = await courtsSummary(db, 2026);
+  expect(newest[0]).toMatchObject({ judgment: null });
 });
 
 test("an opinion has its own judgment and positions, or none", async () => {

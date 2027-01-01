@@ -51,6 +51,8 @@ Everything here is from `court_judgments` and `court_justice_positions`. What is
 
 The heading says "at the Supreme Court" because most cases go back to the court below, where the other side can still win. The name is a part of `case_name`: the Court puts the side that brought the case there first, and the name is left out if it does not have exactly two sides. A name such as "Trump" can stand for an office, and the page does not explain that.
 
+The page shows a judgment only if the rules of this release read it (`rules_version`). After a change of the rules, every card says that the result is not read until a run has read the stored entries again, which takes no request. What the old rules read can be the very thing the change corrects.
+
 If `namesOtherCases` is true of the entry, the card says which docket number the result is from, and the home page puts that number beside the word. A `mixed` result is different: the mix can be between the cases, so "Mixed result in No. 25-406" would be untrue. The card then says that the entry can cover several cases, and the home page gives the word alone. `mixed` also stands for a judgment reversed only in part, as in 24-5774, so no sentence may say that there were several results.
 
 ### When the Court's membership changes

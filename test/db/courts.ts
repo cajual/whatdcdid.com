@@ -6,6 +6,7 @@ import {
   courtOpinionRevisions,
   courtOpinions,
 } from "../../src/db/schema";
+import { JUDGMENT_RULES_VERSION } from "../../src/supreme-court/judgment";
 
 // Hand-built rows of the Supreme Court's lists. A test gives only the fields it is about.
 
@@ -82,7 +83,7 @@ export async function addJudgment(
     result: "reversed",
     isRemanded: false,
     prevailingParty: "petitioner",
-    rulesVersion: 1,
+    rulesVersion: JUDGMENT_RULES_VERSION,
     fetchedAt: at,
     ...fields,
   });
