@@ -1,6 +1,10 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import { nominationOutcome } from "./nomination-outcome";
+import {
+  hasUnknownActionAfterOutcome,
+  nominationOutcome,
+  readsLikeOutcome,
+} from "./nomination-outcome";
 import { type NominationAction, nominationActionsPage } from "./nominations";
 
 function actionsOf(name: string): NominationAction[] {
@@ -90,4 +94,46 @@ test("reads the outcome of an action without words", () => {
   expect(
     nominationOutcome(119, [action("S05310", "2026-02-01", null)]),
   ).toMatchObject({ outcome: "confirmed", outcomeVoteNumber: null });
+});
+
+test("names no roll call if the action names more than one", () => {
+  const voteOf = (text: string) =>
+    nominationOutcome(119, [action("S05310", "2026-02-01", text)]);
+  expect(
+    voteOf("Record Vote Number: 9. Record Vote Number: 10."),
+  ).toMatchObject({
+    outcome: "confirmed",
+    outcomeVoteSession: null,
+    outcomeVoteNumber: null,
+  });
+  expect(voteOf("Record Vote Number: 9. Record Vote Number: 9.")).toMatchObject(
+    { outcomeVoteSession: 2, outcomeVoteNumber: 9 },
+  );
+});
+
+test("finds an unknown code only after the action that decides", () => {
+  const confirmed = action("S05310", "2026-02-01");
+  const at = (actedOn: string, code: string | null = "S09999") =>
+    action(code, actedOn);
+  const find = hasUnknownActionAfterOutcome;
+  expect(find([at("2026-02-02"), confirmed])).toBe(true);
+  expect(find([at("2026-02-02", null), confirmed])).toBe(true);
+  expect(find([at("2026-02-01"), confirmed])).toBe(true);
+  expect(find([confirmed, at("2026-02-01")])).toBe(false);
+  expect(find([confirmed, at("2026-01-31")])).toBe(false);
+  expect(find([at("2026-02-02")])).toBe(false);
+  expect(find(actionsOf("11-22"))).toBe(false);
+});
+
+test("tells words that read like an outcome", () => {
+  for (const name of ["937-3", "1022-24", "730-45", "379-2"]) {
+    expect(readsLikeOutcome(actionsOf(name)[0]?.text ?? null)).toBe(true);
+  }
+  for (const text of [
+    null,
+    "Cloture motion withdrawn by unanimous consent in Senate.",
+    "Placed on Senate Executive Calendar. Calendar No. 1041.",
+  ]) {
+    expect(readsLikeOutcome(text)).toBe(false);
+  }
 });

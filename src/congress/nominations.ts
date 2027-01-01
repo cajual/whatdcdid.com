@@ -42,6 +42,12 @@ const optional = <T>(schema: z.ZodType<T>) =>
         : schema.safeParse(value).data,
     );
 
+/** Strict, unlike `optional(text)`: only an absent or empty text is null. */
+const textOrNull = z
+  .union([z.literal(""), text])
+  .nullish()
+  .transform((value) => value || null);
+
 // What tells one nomination from another, and its place in the list. The part is text with a
 // leading zero, such as "03".
 const key = {
@@ -68,7 +74,7 @@ const listItem = z
     description: optional(text),
     receivedDate: z.iso.date(),
     latestAction: optional(
-      z.object({ actionDate: z.iso.date(), text: text.nullish() }),
+      z.object({ actionDate: z.iso.date(), text: textOrNull }),
     ),
   })
   .refine((item) => item.citation === nominationCitation(item), {
@@ -134,11 +140,14 @@ export const nominationDetail = z
         .boolean()
         .nullish()
         .transform((isList) => isList ?? false),
+      // Absent without any.
+      actions: z.object({ count: z.int().nonnegative() }).nullish(),
       nominees: orEmpty(z.array(position)),
     }),
   })
-  .transform(({ nomination: { nominees, ...nomination } }) => ({
+  .transform(({ nomination: { nominees, actions, ...nomination } }) => ({
     ...nomination,
+    actionCount: actions?.count ?? 0,
     positions: nominees,
   }));
 
@@ -148,7 +157,7 @@ const nominationAction = z
   .object({
     actionCode: z.string().nullable().default(null),
     actionDate: z.iso.date(),
-    text: text.nullable().default(null),
+    text: textOrNull,
     type: z.string().nullable().default(null),
   })
   .transform(({ actionDate, ...action }) => ({

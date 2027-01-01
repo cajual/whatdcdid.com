@@ -1,9 +1,13 @@
 import { readFileSync } from "node:fs";
 import { asc, desc, eq } from "drizzle-orm";
 import { afterAll, beforeEach, expect, test } from "vitest";
+import { z } from "zod";
 import { createCongressClient } from "../../congress/client";
 import { NOMINATION_RULES_VERSION } from "../../congress/nomination-outcome";
-import { nominationListPage } from "../../congress/nominations";
+import {
+  nominationCitation,
+  nominationListPage,
+} from "../../congress/nominations";
 import { createDb } from "../../db/client";
 import {
   ingestRuns,
@@ -161,6 +165,7 @@ function setUp(
     return {
       nomination: {
         ...entry,
+        actions: { count: own.length },
         nominees: [
           {
             ordinal: 1,
@@ -246,29 +251,6 @@ const pages = ["offset0", "offset250"].map(
   (offset) => `nomination-list.119.${offset}.shortened`,
 );
 
-test("paging by offset loses nominations that share an update time", () => {
-  const recorded = pages.map((name) => fixture<ListBody>(name));
-  const entries = recorded.flatMap(({ nominations: items }) => items);
-  const citations = new Set(entries.map(({ citation }) => citation));
-  // As many entries as the list says it has, so that counting those would show no gap.
-  expect(entries).toHaveLength(recorded[0]?.pagination.count ?? 0);
-  expect(citations.size).toBe(16);
-  const missed = fixture<ListBody>(tied).nominations.filter(
-    ({ citation }) => !citations.has(citation),
-  );
-  expect(missed.map(({ citation }) => citation).sort()).toEqual([
-    "PN1506",
-    "PN1508",
-  ]);
-  const repeated = entries.filter(
-    ({ citation }, index) =>
-      entries.findIndex((one) => one.citation === citation) !== index,
-  );
-  expect(
-    new Set([...missed, ...repeated].map(({ updateDate }) => updateDate)),
-  ).toEqual(new Set(["2026-12-30T16:34:28Z"]));
-});
-
 test("a run stores every nomination of the recorded list, also those an offset loses", async () => {
   const all = new Map(
     [...pages, tied]
@@ -279,9 +261,16 @@ test("a run stores every nomination of the recorded list, also those an offset l
   // The same list read by offset.
   const byOffset = await api.client(100).getAll(
     "/nomination/119",
-    nominationListPage.transform((page) => ({ items: page.entries })),
+    z
+      .object({ pagination: z.object({ next: z.string().optional() }) })
+      .transform(({ pagination: { next } }) => (next ? { next } : {}))
+      .and(nominationListPage.transform(({ entries }) => ({ items: entries }))),
   );
-  expect(byOffset.length).toBeLessThan(18);
+  // As many entries as there are nominations, so that counting those would show no gap.
+  expect(byOffset).toHaveLength(18);
+  expect(
+    new Set(byOffset.map(({ key }) => nominationCitation(key))).size,
+  ).toBeLessThan(18);
 
   const result = await api.run();
   expect(result).toMatchObject({
@@ -355,6 +344,61 @@ test("a run finds a nomination that changes while it reads the list", async () =
   expect((await row("PN1")).listUpdateDate).toBe("2026-12-02T00:00:00Z");
 });
 
+const later = (minute: number) =>
+  `2026-12-02T00:${String(minute).padStart(2, "0")}:00Z`;
+
+test("new nominations cannot hide one that moves while a run reads the list", async () => {
+  const entries = [1, 2, 3, 4, 5, 6].map((number) => listed(number));
+  await setUp(entries).run();
+  const result = await setUp(entries, {
+    pageSize: 3,
+    onList: (index) => {
+      if (index !== 1) return;
+      entries[0] = listed(1, { updateDate: later(1) });
+      for (const number of [11, 12, 13]) {
+        entries.push(listed(number, { updateDate: later(number) }));
+      }
+    },
+  }).run();
+  expect(result).toMatchObject({
+    status: "succeeded",
+    summary: { listed: 9, unlisted: 0 },
+  });
+  expect((await row("PN1")).listUpdateDate).toBe(later(1));
+});
+
+test("a run finds what changes while it pages through the changes", async () => {
+  const entries = [1, 2, 3, 4, 5].map((number) => listed(number));
+  const move = (number: number, minute: number) => {
+    entries[number - 1] = listed(number, { updateDate: later(minute) });
+  };
+  const api = setUp(entries, {
+    pageSize: 2,
+    onList: (index) => {
+      if (index === 1) for (const number of [1, 2, 3]) move(number, number);
+      // Between the two pages of the changes.
+      if (index === 3) move(1, 4);
+    },
+  });
+  expect(await api.run()).toMatchObject({
+    status: "succeeded",
+    summary: { listed: 5 },
+  });
+  expect((await row("PN1")).listUpdateDate).toBe(later(4));
+});
+
+test("a run fails if a page has one nomination twice", async () => {
+  const result = await setUp([], {
+    overrides: {
+      "/v3/nomination/119": {
+        nominations: [listed(2), listed(2), listed(1)],
+        pagination: { count: 2 },
+      },
+    },
+  }).run();
+  expect(result.error).toContain("twice");
+});
+
 test("a run fails on an empty list", async () => {
   expect((await setUp([]).run()).error).toContain("the list is empty");
   await setUp([listed(1)]).run();
@@ -406,9 +450,9 @@ test("loads details only for civilian nominations, and actions not for lists", a
   });
   expect(api.requests.map((path) => path.split("?")[0])).toEqual([
     "119",
-    "119/2",
     "119/1",
     "119/1/actions",
+    "119/2",
   ]);
   expect(await row("PN1")).toMatchObject({
     isMilitary: false,
@@ -455,6 +499,7 @@ test("stores every post of a nomination, and what the record leaves out as null"
     [pathOf(entry)]: {
       nomination: {
         ...entry,
+        actions: { count: 1 },
         nominees: titles.map((positionTitle, index) => ({
           ordinal: index + 1,
           positionTitle,
@@ -480,13 +525,13 @@ test("stores every post of a nomination, and what the record leaves out as null"
     (await positionsOf("PN1")).map(({ positionTitle }) => positionTitle),
   ).toEqual(["Governor", "Alternate Governor", "Director"]);
 
-  // A malformed title keeps the stored one, and a post that is gone goes.
+  // The first post can now be another one, so a malformed title does not keep the stored one.
   entry.updateDate = "2026-12-02T00:00:00Z";
   const result = await setUp([entry], { overrides: body([7, "Deputy"]) }).run();
   expect(result.summary).toMatchObject({ malformedPositionFields: 1 });
   expect(
     (await positionsOf("PN1")).map(({ positionTitle }) => positionTitle),
-  ).toEqual(["Governor", "Deputy"]);
+  ).toEqual([null, "Deputy"]);
 });
 
 test("a run that reaches its budget leaves the rest to the next one", async () => {
@@ -496,16 +541,47 @@ test("a run that reaches its budget leaves the rest to the next one", async () =
     status: "succeeded",
     summary: { listed: 3, fetched: 1, pending: 2, stoppedBy: "budget" },
   });
-  expect(first.details()).toEqual(["3"]);
+  expect(first.details()).toEqual(["1"]);
   const second = setUp(entries);
   expect(await second.run()).toMatchObject({
     summary: { fetched: 2, pending: 0, stoppedBy: null },
   });
-  expect(second.details()).toEqual(["2", "1"]);
+  expect(second.details()).toEqual(["2", "3"]);
   // With nothing changed, a run is the list.
   const third = setUp(entries);
   await third.run();
   expect(third.requests).toHaveLength(1);
+});
+
+test("newer changes cannot hold up the oldest ones", async () => {
+  const entries = [1, 2, 3, 4, 5].map((number) => listed(number));
+  const loaded: string[][] = [];
+  for (let run = 0; run < 3; run++) {
+    // The list and two nominations.
+    const api = setUp(entries, { budget: 5 });
+    await api.run();
+    loaded.push(api.details());
+    for (const number of [1, 2]) {
+      entries[number - 1] = listed(number, {
+        updateDate: later(10 * run + number),
+      });
+    }
+  }
+  expect(loaded).toEqual([
+    ["1", "2"],
+    ["3", "4"],
+    ["5", "1"],
+  ]);
+});
+
+test("names only the first nominations that the list no longer has", async () => {
+  const entries = Array.from({ length: 13 }, (_, index) => listed(index + 1));
+  await setUp(entries).run();
+  const { summary } = await setUp(entries.slice(0, 1)).run();
+  expect(summary).toMatchObject({ unlisted: 12 });
+  expect(summary?.unlistedIds).toEqual(
+    [2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((number) => `119 PN${number}`),
+  );
 });
 
 test("a run past the deadline still stores the list", async () => {
@@ -534,16 +610,88 @@ test("loads a nomination again when its update time changes", async () => {
 });
 
 test.each([
-  ["an answer about another nomination", { number: 2 }],
-  ["an answer older than the list", { updateDate: "2026-11-01T00:00:00Z" }],
-])("does not store %s", async (_name, changes) => {
+  ["day", { actionDate: "2026-12-20", text: referred.text }],
+  ["text", { actionDate: "2026-01-13", text: "Other words." }],
+])(
+  "loads a nomination again when only the %s of its latest action changes",
+  async (_, latestAction) => {
+    await setUp([listed(1), listed(2)]).run();
+    const api = setUp([listed(1, { latestAction }), listed(2)]);
+    await api.run();
+    expect(api.details()).toEqual(["1"]);
+  },
+);
+
+test("a nomination that becomes military keeps nothing of its detail", async () => {
+  await setUp([listed(1), listed(2)], { actions: { PN1: [confirmed] } }).run();
+  const api = setUp([listed(1, { military: true }), listed(2)]);
+  expect((await api.run()).summary).toMatchObject({
+    military: 1,
+    outcomesRead: 1,
+  });
+  expect(await row("PN1")).toMatchObject({
+    isMilitary: true,
+    isList: null,
+    outcome: null,
+    outcomeOn: null,
+    outcomeVoteSession: null,
+    outcomeVoteNumber: null,
+    rulesVersion: null,
+    needsDetail: false,
+  });
+  expect(await actionsOf("PN1")).toEqual([]);
+  expect(await positionsOf("PN1")).toEqual([]);
+  // And back again.
+  const back = setUp([listed(1), listed(2)]);
+  await back.run();
+  expect(back.details()).toEqual(["1"]);
+});
+
+test("counts what the rules may have read wrongly, where the outcome is current", async () => {
+  const unknown = {
+    ...referred,
+    actionCode: "S09999",
+    actionDate: "2026-12-21",
+  };
+  const final = { actionDate: "2026-12-21", text: confirmed.text };
+  const list = listed(4, { latestAction: final });
+  const entries = [
+    listed(1),
+    listed(2, { latestAction: final }),
+    listed(3),
+    list,
+    listed(5, { latestAction: final }),
+  ];
+  const waiting = listed(5, { latestAction: final });
+  const { summary } = await setUp(entries, {
+    actions: {
+      PN1: [unknown, confirmed],
+      PN2: [unknown],
+      PN3: [confirmed, { ...unknown, actionDate: "2026-12-19" }],
+    },
+    overrides: {
+      [pathOf(list)]: { nomination: { ...list, isList: true } },
+      [pathOf(waiting)]: {
+        nomination: { ...waiting, updateDate: "2026-11-01T00:00:00Z" },
+      },
+    },
+  }).run();
+  expect(summary).toMatchObject({
+    outcomesRead: 3,
+    unknownAfterOutcome: 1,
+    outcomeOnlyInText: 1,
+  });
+});
+
+test("does not store an answer about another nomination", async () => {
   const entry = listed(1);
   const result = await setUp([entry], {
-    overrides: { [pathOf(entry)]: { nomination: { ...entry, ...changes } } },
+    overrides: { [pathOf(entry)]: { nomination: { ...entry, number: 2 } } },
   }).run();
   expect(result.summary).toMatchObject({
     fetched: 0,
     failed: 1,
+    lagging: 0,
     pending: 1,
     failedIds: ["119 PN1: mismatch"],
   });
@@ -555,15 +703,108 @@ test.each([
 });
 
 test.each([
-  ["no actions", { actions: [], pagination: { count: 0 } }],
-  ["part of the actions", { actions: [referred], pagination: { count: 2 } }],
-])("does not take a nomination with %s as unfinished", async (_name, body) => {
-  const entry = listed(1);
-  const result = await setUp([entry], {
-    overrides: { [`${pathOf(entry)}/actions`]: body },
-  }).run();
-  expect(result.summary).toMatchObject({ failed: 1, pending: 1 });
-  expect((await row("PN1")).rulesVersion).toBeNull();
+  ["fewer than their own page counts", 2, 1],
+  ["fewer than the detail counts", 1, 2],
+  ["of which the detail says nothing", 1, undefined],
+])(
+  "waits for a nomination with actions that are %s",
+  async (_, count, inDetail) => {
+    const entry = listed(1);
+    const result = await setUp([entry], {
+      overrides: {
+        [pathOf(entry)]: {
+          nomination: {
+            ...entry,
+            ...(inDetail !== undefined && { actions: { count: inDetail } }),
+          },
+        },
+        [`${pathOf(entry)}/actions`]: {
+          actions: [referred],
+          pagination: { count },
+        },
+      },
+    }).run();
+    expect(result.summary).toMatchObject({
+      fetched: 0,
+      failed: 0,
+      lagging: 1,
+      laggingIds: ["119 PN1: other number of actions"],
+      pending: 1,
+    });
+    expect(await row("PN1")).toMatchObject({
+      needsDetail: true,
+      rulesVersion: null,
+    });
+  },
+);
+
+test("a detail that is behind the list waits, and is not a failure", async () => {
+  const [old, empty, good] = [listed(1), listed(2), listed(3)];
+  const overrides = {
+    [pathOf(old)]: {
+      nomination: { ...old, updateDate: "2026-11-01T00:00:00Z" },
+    },
+    [`${pathOf(empty)}/actions`]: { actions: [], pagination: { count: 0 } },
+  };
+  const entries = [old, empty, good];
+  const result = await setUp(entries, { overrides }).run();
+  expect(result.summary).toMatchObject({
+    fetched: 1,
+    failed: 0,
+    lagging: 2,
+    laggingIds: ["119 PN1: older than the list", "119 PN2: no actions"],
+    pending: 2,
+  });
+  for (const citation of ["PN1", "PN2"]) {
+    expect(await row(citation)).toMatchObject({
+      needsDetail: true,
+      detailFailedAt: now,
+      rulesVersion: null,
+    });
+  }
+  // They come after a nomination that changed, so that they cannot hold it up.
+  const changed = listed(3, { updateDate: "2026-12-30T00:00:00Z" });
+  const next = setUp([old, empty, changed]);
+  expect((await next.run()).summary).toMatchObject({ fetched: 3, lagging: 0 });
+  expect(next.details()[0]).toBe("3");
+});
+
+test("a bulk update that the details have not caught up with keeps the list", async () => {
+  const before = Array.from({ length: 265 }, (_, index) =>
+    listed(index + 1, {
+      updateDate: "2026-12-01T10:00:00Z",
+    }),
+  );
+  await setUp(before, { pageSize: 300, budget: 1000 }).run();
+  const moved = before.map((entry) => ({
+    ...entry,
+    updateDate: "2026-12-30T16:34:28Z",
+  }));
+  const api = setUp(moved, {
+    pageSize: 300,
+    overrides: Object.fromEntries(
+      before.map((entry) => [pathOf(entry), { nomination: entry }]),
+    ),
+  });
+  for (let run = 0; run < 2; run++) {
+    expect(await api.run()).toMatchObject({
+      status: "succeeded",
+      summary: {
+        listed: 265,
+        fetched: 0,
+        failed: 0,
+        lagging: 265,
+        pending: 265,
+        stoppedBy: null,
+      },
+    });
+  }
+  const stored = await rows();
+  expect(new Set(stored.map(({ listUpdateDate }) => listUpdateDate))).toEqual(
+    new Set(["2026-12-30T16:34:28Z"]),
+  );
+  // What was loaded before stays.
+  expect(stored.every(({ rulesVersion }) => rulesVersion !== null)).toBe(true);
 });
 
 test("an entry that cannot be read is counted, and leaves the stored one", async () => {
@@ -612,7 +853,12 @@ test("counts stored nominations that the list no longer has, those split apart",
     listed(1, { part: 1 }),
     listed(1, { part: 2 }),
   ]).run();
-  expect(result.summary).toMatchObject({ listed: 3, split: 1, unlisted: 1 });
+  expect(result.summary).toMatchObject({
+    listed: 3,
+    split: 1,
+    unlisted: 1,
+    unlistedIds: ["119 PN2"],
+  });
   expect(await rows()).toHaveLength(5);
 });
 

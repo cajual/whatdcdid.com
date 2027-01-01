@@ -84,7 +84,7 @@ test("reads an absent latest action, one without words, and one that is malforme
   body.nominations[2].latestAction = { text: "Without a day." };
   const { entries } = nominationListPage.parse(body);
   expect(entries[0]?.item?.latestAction).toBeNull();
-  expect(entries[1]?.item?.latestAction).toEqual({ actionDate });
+  expect(entries[1]?.item?.latestAction).toEqual({ actionDate, text: null });
   expect(entries[2]?.item).not.toBeNull();
   expect(entries[2]?.item?.latestAction).toBeUndefined();
 });
@@ -95,6 +95,7 @@ test("reads the detail of one person and of a list", () => {
     number: 937,
     partNumber: 3,
     isList: false,
+    actionCount: 13,
     updateDate: "2026-12-30T16:36:14Z",
     positions: [
       {
@@ -121,6 +122,12 @@ test("reads the detail of one person and of a list", () => {
   );
 });
 
+test("rejects a detail whose number of actions cannot be read", () => {
+  const body = fixture(".119.937-3");
+  body.nomination.actions.count = "13";
+  expect(nominationDetail.safeParse(body).success).toBe(false);
+});
+
 test("marks a malformed field of a post", () => {
   const body = fixture(".119.937-3");
   body.nomination.nominees[0].positionTitle = 7;
@@ -144,4 +151,20 @@ test("names the part in the address only if there is one", () => {
   expect(nominationPath({ ...nomination, partNumber: 0 })).toBe(
     "/nomination/119/937",
   );
+});
+
+test("reads an empty text of an action as none", () => {
+  const body = list();
+  const actionDate = "2026-12-20";
+  body.nominations[0].latestAction = { actionDate, text: "" };
+  expect(nominationListPage.parse(body).entries[0]?.item?.latestAction).toEqual(
+    {
+      actionDate,
+      text: null,
+    },
+  );
+  const actions = fixture(".119.937-3.actions");
+  actions.actions[0].text = "";
+  const [first] = nominationActionsPage.parse(actions).actions;
+  expect(first).toMatchObject({ actionCode: "S05310", text: null });
 });

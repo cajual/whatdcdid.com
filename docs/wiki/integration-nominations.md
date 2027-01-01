@@ -27,21 +27,25 @@ The part is left out of the address of a nomination that was not split. The name
 
 ## Reading the list without a gap
 
-The list is in the order of its update times, newest first. Each request asks for the nominations updated up to the time at which the page before it ended, with `toDateTime`, which includes that second. All nominations of that second are therefore in the next answer again, whatever their order. The reading ends with an answer that holds everything it counts. A nomination that changes during the reading moves to the top and is missing further down, so one last request asks for everything updated since the newest time of the first page. The 119th Congress takes 11 or 12 requests.
+The list is in the order of its update times, newest first. Each request asks for the nominations updated up to the time at which the page before it ended, with `toDateTime`, which includes that second. All nominations of that second are therefore in the next answer again, whatever their order. The reading ends with an answer that holds everything it counts. A nomination that changes during the reading moves to the top and is missing further down, so the run then asks for everything updated since the newest time of the first page, with `fromDateTime`, and pages through that in the same way. If that takes more than one page, something can have changed between those pages too, so the run asks again from the newest time it then saw, until one answer holds everything. The number of nominations alone would not show such a gap, because new ones can arrive in the meantime. The 119th Congress takes 11 or 12 requests.
 
-This works as long as the order is right and fewer nominations share a second than a page holds. The most we saw was 21, and a page holds 250. A run checks both. It also compares the number of different nominations with the `count` of the first answer and fails if there are fewer.
+This works as long as the order is right and fewer nominations share a second than a page holds. The most we saw was 21, and a page holds 250. A run checks both, and that no page has a nomination twice. It also compares the number of different nominations with the `count` of the first answer and fails if there are fewer.
 
 We read the whole list in every run, and not only what changed since the last one. That costs about ten requests more, and lets each run check that nothing is missing and notice a nomination that the list no longer has.
 
 ## How a run works
 
-The list gives everything we store about a military nomination. A civilian one also needs its detail and its actions, which are two requests. A list of people needs only the first, because we do not load what became of lists. `needs_detail` is set when a civilian nomination is new or its update time is not the stored one, and stays set until the detail is stored.
+The list gives everything we store about a military nomination. A civilian one also needs its detail and its actions, which are two requests. A list of people needs only the first, because we do not load what became of lists. `needs_detail` is set when a civilian nomination is new, was military before, or has another update time or latest action than the stored one, and stays set until the detail is stored. The latest action counts because nobody has shown that the update time moves with every action. A civilian nomination that becomes military loses its posts, its actions, and its outcome.
 
 A run sends at most 500 requests, so the first load took five runs. After that, a run needs the list and two requests for each civilian nomination that changed. The source runs after `bills` and `votes`. Together with it, runs every 30 minutes can send at most 18,000 requests an hour, and the API's header allows 20,000.
 
-Like `bills`, and unlike `presidential-documents`, a run succeeds when it stops at its budget, at the deadline, or after five temporary failures in a row. The list is then complete, and `needs_detail` says what the next run goes on with: the newest change first, and nominations that failed before at the end. [Limits on a run](architecture.md#limits-on-a-run) has the rules, which this source shares with `bills`.
+Like `bills`, and unlike `presidential-documents`, a run succeeds when it stops at its budget, at the deadline, or after five temporary failures in a row. The list is then complete, and `needs_detail` says what the next run goes on with: the oldest change first, so that newer changes cannot hold it up, and nominations that failed or lagged before at the end. [Limits on a run](architecture.md#limits-on-a-run) has the rules, which this source shares with `bills`.
 
-A detail counts as failed, and is asked for again, if it is about another nomination, is older than the list's entry, has no actions, or has fewer actions than it says. Without an action, a confirmed nomination could look unfinished.
+A detail counts as failed, and is asked for again, if its request fails, it cannot be read, or it is about another nomination.
+
+A detail counts as lagging, and not as failed, if it is older than the list's entry, has no actions, or has another number of actions than the detail or the page of actions says. Without an action, a confirmed nomination could look unfinished. A lagging detail is not stored, `needs_detail` stays set, and what was stored before stays. It never fails a run: after a bulk update most details can lag at once, and a failed run would take back the list, as would every run after it. Like a failure it sets `detail_failed_at`, so the next run asks for it after all others. So a detail that lags and then fails is not a new failure, and does not count towards failing the run.
+
+A malformed field of a post is stored as null, unlike one of the list. Posts are only known by their place in the nomination, so the value stored there before can be that of another post.
 
 The run fails, and writes nothing, if the list has a gap, is out of order, is empty, has an entry without a readable number, part, or update time, or has no entry we can read. The list of a Congress that has just begun may be empty as long as none of its nominations are stored.
 
@@ -50,14 +54,18 @@ The run fails, and writes nothing, if the list has a gap, is out of order, is em
 | `listed`, `military` | Nominations in the lists, and the military ones among those we could read |
 | `fetched` | Nominations whose detail was stored |
 | `failed`, `newFailures`, `failedIds`, `stoppedBy` | As for the other sources |
+| `lagging`, `laggingIds` | Details that had not caught up with the list, and the first ten with the reason |
 | `pending` | Listed nominations that still wait for their detail |
 | `rejected` | Entries left out because their citation, kind, or date could not be read. A version stored before stays |
 | `malformedOrganizations`, `malformedDescriptions`, `malformedLatestActions` | Fields of the list that could not be read. The stored value stays |
-| `malformedPositionFields` | The same for the posts, in the details that this run fetched |
+| `malformedPositionFields` | Fields of the posts that could not be read, in the details that this run fetched. They are stored as null |
+| `outcomesRead` | Listed nominations whose outcome is current, as [Outcomes](#outcomes) says. The next two count among these |
+| `unknownAfterOutcome` | Those with an action of an unknown code after the one that gave the outcome |
+| `outcomeOnlyInText` | Those without an outcome whose latest action reads like one |
 | `split` | Stored nominations that the list no longer has because it has their parts |
-| `unlisted` | Other stored nominations that the list no longer has |
+| `unlisted`, `unlistedIds` | Other stored nominations that the list no longer has, and the first ten of them |
 
-Nothing is deleted. Pages have to leave out a nomination with part 0 if the same number has parts, or the same people would count twice.
+Nothing is deleted. Pages have to leave out a nomination with part 0 if the same number has parts, or the same people would count twice. The row of a nomination that vanished from the list for another reason stays too, and no query can leave it out: nothing in the table says when the list last had it. That would take a column for it. Until then, `unlistedIds` is the only place that names them.
 
 ## Outcomes
 
@@ -72,7 +80,11 @@ Nothing is deleted. Pages have to leave out a nomination with part 0 if the same
 
 The words of an action never decide. A code we do not know gives no outcome.
 
-**The roll call** is the "Record Vote Number" in the words of that action. The record gives no session, and the numbers start again in each, so the session comes from the day of the action: the second begins on January 3 of the year after the Congress starts. The source of votes goes by the year alone, because it only asks which sessions can have begun.
+**No outcome does not mean pending.** `outcome` is always null for lists and military nominations, whose actions are not loaded. While `needs_detail` is set, a row has the new data of the list next to an outcome that can be out of date. `outcome` only says something where `rules_version is not null and not needs_detail`, and null then means that the nomination has no final action so far. `outcomeIsCurrent` in `src/db/nominations.ts` is that condition, and every query that reads or counts outcomes should use it.
+
+**An outcome that is undone would stay.** The Senate can reconsider a vote. We have not seen that undo an outcome, so we do not know the code it would have, and the rules have none for it. `knownActionCodes` has the 26 codes we have seen. `S05360` is among them, a motion to reconsider: all we saw after an outcome was one that the Senate tabled. Two fields of the summary are how an unknown code would show, `unknownAfterOutcome` and `outcomeOnlyInText`. They would not show a motion to reconsider that the Senate agrees to, if that also has the code `S05360`.
+
+**The roll call** is the "Record Vote Number" in the words of that action. If they name more than one, we store none. The record gives no session, and the numbers start again in each, so the session comes from the day of the action: the second begins on January 3 of the year after the Congress starts. The source of votes goes by the year alone, because it only asks which sessions can have begun.
 
 Raise `NOMINATION_RULES_VERSION` with every change that can give another outcome. The next run then reads the outcomes again from the stored actions.
 

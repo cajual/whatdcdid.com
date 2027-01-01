@@ -1,22 +1,25 @@
-import { and, asc, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import type { CongressClient } from "../../congress/client";
 import { congressStarted, coveredCongresses } from "../../congress/congresses";
 import {
+  hasUnknownActionAfterOutcome,
   NOMINATION_RULES_VERSION,
   nominationOutcome,
+  noOutcome,
+  readsLikeOutcome,
 } from "../../congress/nomination-outcome";
 import {
   type NominationAction,
   type NominationDetail,
   type NominationKey,
   type NominationListItem,
-  type NominationPosition,
   nominationActionsPage,
   nominationCitation,
   nominationDetail,
   nominationListPage,
   nominationPath,
 } from "../../congress/nominations";
+import { outcomeIsCurrent } from "../../db/nominations";
 import {
   nominationActions,
   nominationPositions,
@@ -26,7 +29,10 @@ import {
   compareFailedAt,
   compareText,
   type DetailRecord,
+  type Failure,
+  type Fetched,
   fetchDetails,
+  nameFailures,
   storeDetails,
   summarizeFailures,
 } from "../details";
@@ -40,6 +46,7 @@ const pageSize = "250";
 const requestsPerNomination = 2;
 // Postgres takes at most 65,535 values in one statement.
 const rowsPerStatement = 1000;
+const maxUnlistedIds = 10;
 
 /** A listed nomination. `item` is null if a field that every nomination needs is malformed. */
 type Entry = {
@@ -54,9 +61,22 @@ type Candidate = NominationKey & DetailRecord & { listUpdateDate: string };
 /** `actions` is null for a list of people, whose actions are not loaded. */
 type Answer = { detail: NominationDetail; actions: NominationAction[] | null };
 
+/** The answer has not caught up with the list. The reason is stored in the summary. */
+type Lagging = {
+  lagging: "older than the list" | "no actions" | "other number of actions";
+};
+
 /** The nomination's name in summaries, such as "119 PN937-3", which also serves as a map key. */
 function labelOf(nomination: NominationKey): string {
   return `${nomination.congress} ${nominationCitation(nomination)}`;
+}
+
+function compareKey(a: NominationKey, b: NominationKey): number {
+  return (
+    a.congress - b.congress ||
+    a.number - b.number ||
+    a.partNumber - b.partNumber
+  );
 }
 
 /**
@@ -75,6 +95,13 @@ async function fetchList(
       nominationListPage,
       { limit: pageSize, ...params },
     );
+    const labels = new Set(page.entries.map(({ key }) => labelOf(key)));
+    if (labels.size < page.entries.length) {
+      // Whether a page holds all it counts could then not be told.
+      throw new Error(
+        `nominations: a page of the list of ${congress} has a nomination twice`,
+      );
+    }
     let previous: string | null = null;
     for (const entry of page.entries) {
       const updated = entry.key.updateDate;
@@ -97,23 +124,33 @@ async function fetchList(
     return page;
   };
 
-  const first = await fetchPage({});
-  let page = first;
-  let until: string | undefined;
-  while (page.entries.length < page.count) {
-    const oldest = page.entries.at(-1)?.key.updateDate;
-    if (oldest === undefined || oldest === until) {
-      throw new Error(
-        `nominations: a page of the list of ${congress} does not reach past ${until ?? "its start"}`,
-      );
+  /** Reads all there is from a time on, and returns its first page, which has the newest. */
+  const fetchFrom = async (from: Record<string, string>) => {
+    const first = await fetchPage(from);
+    let page = first;
+    let until: string | undefined;
+    while (page.entries.length < page.count) {
+      const oldest = page.entries.at(-1)?.key.updateDate;
+      if (oldest === undefined || oldest === until) {
+        throw new Error(
+          `nominations: a page of the list of ${congress} does not reach past ${until ?? "its start"}`,
+        );
+      }
+      until = oldest;
+      page = await fetchPage({ ...from, toDateTime: until });
     }
-    until = oldest;
-    page = await fetchPage({ toDateTime: until });
-  }
-  const newest = first.entries[0]?.key.updateDate;
-  if (until !== undefined && newest !== undefined) {
-    // A nomination that changed in the meantime has left the pages that came after.
-    await fetchPage({ fromDateTime: newest });
+    return first;
+  };
+
+  const first = await fetchFrom({});
+  let latest = first;
+  // A nomination that changes between two pages has left those that come after. So what changed
+  // is read as well, until that takes only one page. New ones could hide such a gap from the
+  // check below.
+  while (latest.entries.length < latest.count) {
+    const newest = latest.entries[0]?.key.updateDate;
+    if (newest === undefined) break;
+    latest = await fetchFrom({ fromDateTime: newest });
   }
   // A succeeded run makes the pages look up to date, so a list with a gap must fail.
   if (entries.size < first.count) {
@@ -127,15 +164,8 @@ async function fetchList(
 /** The row to store. A malformed field keeps the value stored before. */
 function toRow(item: NominationListItem, before: Stored | undefined) {
   const { organization, description, latestAction, ...fields } = item;
-  return {
-    ...fields,
-    organization:
-      organization === undefined
-        ? (before?.organization ?? null)
-        : organization,
-    description:
-      description === undefined ? (before?.description ?? null) : description,
-    ...(latestAction === undefined
+  const latest =
+    latestAction === undefined
       ? {
           latestActionOn: before?.latestActionOn ?? null,
           latestActionText: before?.latestActionText ?? null,
@@ -143,13 +173,26 @@ function toRow(item: NominationListItem, before: Stored | undefined) {
       : {
           latestActionOn: latestAction?.actionDate ?? null,
           latestActionText: latestAction?.text ?? null,
-        }),
+        };
+  return {
+    ...fields,
+    ...latest,
+    organization:
+      organization === undefined
+        ? (before?.organization ?? null)
+        : organization,
+    description:
+      description === undefined ? (before?.description ?? null) : description,
     // The list has all that is stored about a military nomination.
     needsDetail:
       !item.isMilitary &&
       (!before ||
         before.needsDetail ||
-        before.listUpdateDate !== item.listUpdateDate),
+        before.isMilitary ||
+        before.listUpdateDate !== item.listUpdateDate ||
+        // Nobody has shown that the update time moves with every action.
+        before.latestActionOn !== latest.latestActionOn ||
+        before.latestActionText !== latest.latestActionText),
   };
 }
 
@@ -188,19 +231,17 @@ async function upsertListed(tx: Tx, rows: Row[]) {
   }
 }
 
-/** The detail and the actions, or null if they are not those of the listed nomination. */
+/** The detail and the actions, or null if they are about another nomination. */
 async function fetchNomination(
   client: CongressClient,
   candidate: Candidate,
-): Promise<Answer | null> {
+): Promise<Answer | Lagging | null> {
   const path = nominationPath(candidate);
   const detail = await client.get(path, nominationDetail);
+  if (labelOf(detail) !== labelOf(candidate)) return null;
   // An answer older than the list would be stored as up to date, and never be asked for again.
-  if (
-    labelOf(detail) !== labelOf(candidate) ||
-    detail.updateDate < candidate.listUpdateDate
-  ) {
-    return null;
+  if (detail.updateDate < candidate.listUpdateDate) {
+    return { lagging: "older than the list" };
   }
   if (detail.isList) return { detail, actions: null };
   const { actions, count } = await client.get(
@@ -209,40 +250,21 @@ async function fetchNomination(
     { limit: pageSize },
   );
   // With an action missing, or none at all, a nomination could wrongly look unfinished.
-  if (actions.length === 0 || actions.length !== count) return null;
+  if (actions.length === 0) return { lagging: "no actions" };
+  if (actions.length !== count || actions.length !== detail.actionCount) {
+    return { lagging: "other number of actions" };
+  }
   return { detail, actions };
 }
 
-/** Replaces the posts. A malformed field keeps the value stored for the post before. */
-async function storePositions(
-  tx: Tx,
-  nominationId: number,
-  positions: NominationPosition[],
-) {
-  const own = eq(nominationPositions.nominationId, nominationId);
-  const stored = new Map(
-    (await tx.select().from(nominationPositions).where(own)).map((row) => [
-      row.ordinal,
-      row,
-    ]),
-  );
-  await tx.delete(nominationPositions).where(own);
-  if (positions.length === 0) return;
-  await tx.insert(nominationPositions).values(
-    positions.map((position) => {
-      const before = stored.get(position.ordinal);
-      const keep = <T>(value: T | undefined, old: T | undefined) =>
-        value === undefined ? old : value;
-      return {
-        nominationId,
-        ordinal: position.ordinal,
-        positionTitle: keep(position.positionTitle, before?.positionTitle),
-        organization: keep(position.organization, before?.organization),
-        introText: keep(position.introText, before?.introText),
-        nomineeCount: keep(position.nomineeCount, before?.nomineeCount),
-      };
-    }),
-  );
+/** Removes the posts and the actions. */
+async function clearDetails(tx: Tx, nominationIds: number[]) {
+  await tx
+    .delete(nominationPositions)
+    .where(inArray(nominationPositions.nominationId, nominationIds));
+  await tx
+    .delete(nominationActions)
+    .where(inArray(nominationActions.nominationId, nominationIds));
 }
 
 async function storeNomination(
@@ -250,10 +272,16 @@ async function storeNomination(
   nominationId: number,
   { detail, actions }: Answer,
 ) {
-  await storePositions(tx, nominationId, detail.positions);
-  await tx
-    .delete(nominationActions)
-    .where(eq(nominationActions.nominationId, nominationId));
+  await clearDetails(tx, [nominationId]);
+  if (detail.positions.length > 0) {
+    // A malformed field becomes null. The stored post with the same ordinal can be another one,
+    // so its value must not stay.
+    await tx
+      .insert(nominationPositions)
+      .values(
+        detail.positions.map((position) => ({ ...position, nominationId })),
+      );
+  }
   if (actions) {
     await tx.insert(nominationActions).values(
       actions.map((action, position) => ({
@@ -300,6 +328,67 @@ async function applyNewRules(tx: Tx) {
       })
       .where(eq(nominationsTable.id, id));
   }
+}
+
+/** A nomination that was civilian can have become military, and then has no outcome. */
+async function clearMilitary(tx: Tx, rows: Row[], stored: Map<string, Stored>) {
+  const ids = rows.flatMap((row) => {
+    const before = stored.get(labelOf(row));
+    return row.isMilitary && before && !before.isMilitary ? before.id : [];
+  });
+  if (ids.length === 0) return;
+  await clearDetails(tx, ids);
+  await tx
+    .update(nominationsTable)
+    .set({
+      ...noOutcome,
+      isList: null,
+      rulesVersion: null,
+      detailFailedAt: null,
+    })
+    .where(inArray(nominationsTable.id, ids));
+}
+
+/** Counts the listed nominations whose outcome is current, and those it may be wrong for. */
+async function countOutcomes(tx: Tx, listed: Map<string, Entry>) {
+  const current = (
+    await tx.select().from(nominationsTable).where(outcomeIsCurrent)
+  ).filter((row) => listed.has(labelOf(row)));
+  const latestActions = await tx
+    .select({
+      nominationId: nominationActions.nominationId,
+      actionCode: nominationActions.actionCode,
+      actedOn: nominationActions.actedOn,
+    })
+    .from(nominationActions)
+    .innerJoin(
+      nominationsTable,
+      eq(nominationsTable.id, nominationActions.nominationId),
+    )
+    .where(
+      and(
+        outcomeIsCurrent,
+        gte(nominationActions.actedOn, nominationsTable.outcomeOn),
+      ),
+    )
+    .orderBy(
+      asc(nominationActions.nominationId),
+      asc(nominationActions.position),
+    );
+  const byNomination = Map.groupBy(
+    latestActions,
+    ({ nominationId }) => nominationId,
+  );
+  return {
+    outcomesRead: current.length,
+    unknownAfterOutcome: current.filter(({ id }) =>
+      hasUnknownActionAfterOutcome(byNomination.get(id) ?? []),
+    ).length,
+    outcomeOnlyInText: current.filter(
+      ({ outcome, latestActionText }) =>
+        outcome === null && readsLikeOutcome(latestActionText),
+    ).length,
+  };
 }
 
 /**
@@ -364,21 +453,32 @@ export const nominations: Source = {
           failedAt,
         };
       })
-      // The newest change first, and those that failed before after all others.
+      // The oldest change first, so that newer ones cannot hold it up, and those that failed or
+      // lagged before after all others.
       .sort(
         (a, b) =>
           compareFailedAt(a, b) ||
-          compareText(b.listUpdateDate, a.listUpdateDate) ||
-          b.congress - a.congress ||
-          b.number - a.number ||
-          b.partNumber - a.partNumber,
+          compareText(a.listUpdateDate, b.listUpdateDate) ||
+          compareKey(a, b),
       );
-    const { fetched, failures, stoppedBy } = await fetchDetails(
+    const {
+      fetched: answers,
+      failures,
+      stoppedBy,
+    } = await fetchDetails(
       ctx,
       candidates,
       requestsPerNomination,
       fetchNomination,
     );
+    // After a bulk update most details can lag. As failures they would fail the run, which
+    // takes back the list, and every run after it.
+    const fetched: Fetched<Candidate, Answer>[] = [];
+    const lagging: Failure<Candidate>[] = [];
+    for (const { record, detail } of answers) {
+      if ("lagging" in detail) lagging.push({ record, reason: detail.lagging });
+      else fetched.push({ record, detail });
+    }
 
     await upsertListed(
       tx,
@@ -390,6 +490,7 @@ export const nominations: Source = {
         );
       }),
     );
+    await clearMilitary(tx, rows, stored);
     const pending = await tx
       .select()
       .from(nominationsTable)
@@ -409,13 +510,14 @@ export const nominations: Source = {
         storeNomination(savepoint, idOf(candidate), answer),
     );
     failures.push(...rejected);
+    // Lagging ones are marked too, so that they cannot hold up the others in the next run.
     await tx
       .update(nominationsTable)
       .set({ detailFailedAt: now })
       .where(
         inArray(
           nominationsTable.id,
-          failures.map(({ record }) => idOf(record)),
+          [...failures, ...lagging].map(({ record }) => idOf(record)),
         ),
       );
     const failureSummary = summarizeFailures(
@@ -434,15 +536,16 @@ export const nominations: Source = {
         key.partNumber > 0 ? `${key.congress} ${key.number}` : [],
       ),
     );
-    const split = unlisted.filter(
-      ({ congress, number, partNumber }) =>
-        partNumber === 0 && listedParts.has(`${congress} ${number}`),
-    );
+    const isSplit = ({ congress, number, partNumber }: NominationKey) =>
+      partNumber === 0 && listedParts.has(`${congress} ${number}`);
+    const vanished = unlisted.filter((row) => !isSplit(row)).sort(compareKey);
     return {
       listed: listed.size,
       military: items.filter(({ isMilitary }) => isMilitary).length,
       fetched: storedCount,
       ...failureSummary,
+      lagging: lagging.length,
+      laggingIds: nameFailures(lagging),
       // One that is no longer listed is not asked for again, so it is not waiting.
       pending:
         pending.filter((row) => listed.has(labelOf(row))).length - storedCount,
@@ -460,8 +563,10 @@ export const nominations: Source = {
         .flatMap(({ detail: { detail } }) => detail.positions)
         .flatMap((position) => Object.values(position))
         .filter((value) => value === undefined).length,
-      split: split.length,
-      unlisted: unlisted.length - split.length,
+      ...(await countOutcomes(tx, listed)),
+      split: unlisted.length - vanished.length,
+      unlisted: vanished.length,
+      unlistedIds: vanished.slice(0, maxUnlistedIds).map(labelOf),
       requests: budget - client.remaining,
       stoppedBy,
     };
