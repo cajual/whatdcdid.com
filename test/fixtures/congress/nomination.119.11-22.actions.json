@@ -1,0 +1,147 @@
+{
+ "actions": [
+  {
+   "actionCode": "S05360",
+   "actionDate": "2025-02-06",
+   "text": "Motion by Senator Thune to reconsider tabled in Senate by Yea-Nay Vote. 52 - 47. Record Vote Number: 38.",
+   "type": "Floor"
+  },
+  {
+   "actionCode": "S05310",
+   "actionDate": "2025-02-06",
+   "text": "Confirmed by the Senate by Yea-Nay Vote. 53 - 47. Record Vote Number: 37.",
+   "type": "Floor"
+  },
+  {
+   "actionCode": "S05220",
+   "actionDate": "2025-02-05",
+   "text": "Considered by Senate.",
+   "type": "Floor"
+  },
+  {
+   "actionCode": "S05240",
+   "actionDate": "2025-02-05",
+   "text": "Cloture invoked in Senate by Yea-Nay Vote. 53 - 47. Record Vote Number: 36.",
+   "type": "Floor"
+  },
+  {
+   "actionCode": "S05235",
+   "actionDate": "2025-02-03",
+   "text": "Cloture motion presented in Senate.",
+   "type": "Floor"
+  },
+  {
+   "actionCode": "S05205",
+   "actionDate": "2025-02-03",
+   "text": "Motion to proceed to executive session to consideration of nomination agreed to in Senate by Yea-Nay Vote. 51 - 46. Record Vote Number: 29.",
+   "type": "Floor"
+  },
+  {
+   "actionCode": "S05181",
+   "actionDate": "2025-01-30",
+   "text": "Placed on Senate Executive Calendar. Calendar No. 13. Subject to nominee's commitment to respond to requests to appear and testify before any duly constituted committee of the Senate.",
+   "type": "Calendars"
+  },
+  {
+   "actionCode": "S05155",
+   "actionDate": "2025-01-30",
+   "committees": [
+    {
+     "name": "Budget Committee",
+     "systemCode": "ssbu00",
+     "url": "https://api.congress.gov/v3/committee/senate/ssbu00?format=json"
+    }
+   ],
+   "text": "Reported by Senator Graham, Committee on the Budget, without printed report.",
+   "type": "Committee"
+  },
+  {
+   "actionCode": "S05890",
+   "actionDate": "2025-01-30",
+   "committees": [
+    {
+     "name": "Budget Committee",
+     "systemCode": "ssbu00",
+     "url": "https://api.congress.gov/v3/committee/senate/ssbu00?format=json"
+    }
+   ],
+   "text": "Committee on the Budget. Ordered to be reported favorably.",
+   "type": "Committee"
+  },
+  {
+   "actionCode": "S05750",
+   "actionDate": "2025-01-22",
+   "committees": [
+    {
+     "name": "Budget Committee",
+     "systemCode": "ssbu00",
+     "url": "https://api.congress.gov/v3/committee/senate/ssbu00?format=json"
+    }
+   ],
+   "text": "Committee on the Budget. Hearings held.",
+   "type": "Committee"
+  },
+  {
+   "actionCode": "S05155",
+   "actionDate": "2025-01-20",
+   "committees": [
+    {
+     "name": "Homeland Security and Governmental Affairs Committee",
+     "systemCode": "ssga00",
+     "url": "https://api.congress.gov/v3/committee/senate/ssga00?format=json"
+    }
+   ],
+   "text": "Reported by Senator Paul, Committee on Homeland Security and Governmental Affairs, without printed report.",
+   "type": "Committee"
+  },
+  {
+   "actionCode": "S05890",
+   "actionDate": "2025-01-20",
+   "committees": [
+    {
+     "name": "Homeland Security and Governmental Affairs Committee",
+     "systemCode": "ssga00",
+     "url": "https://api.congress.gov/v3/committee/senate/ssga00?format=json"
+    }
+   ],
+   "text": "Committee on Homeland Security and Governmental Affairs. Ordered to be reported favorably.",
+   "type": "Committee"
+  },
+  {
+   "actionCode": "S05120",
+   "actionDate": "2025-01-20",
+   "committees": [
+    {
+     "name": "Homeland Security and Governmental Affairs Committee",
+     "systemCode": "ssga00",
+     "url": "https://api.congress.gov/v3/committee/senate/ssga00?format=json"
+    }
+   ],
+   "text": "Received in the Senate and referred jointly to the Committees on the Budget; Homeland Security and Governmental Affairs pursuant to S. Res. 445 of 10/09/2004.",
+   "type": "IntroReferral"
+  },
+  {
+   "actionCode": "S05198",
+   "actionDate": "2025-01-15",
+   "committees": [
+    {
+     "name": "Homeland Security and Governmental Affairs Committee",
+     "systemCode": "ssga00",
+     "url": "https://api.congress.gov/v3/committee/senate/ssga00?format=json"
+    }
+   ],
+   "text": "Senate Committee on Homeland Security and Governmental Affairs. Hearings held prior to introduction and/or referral. Hearings printed: S.Hrg. 119-1.",
+   "type": "Committee"
+  }
+ ],
+ "pagination": {
+  "count": 14
+ },
+ "request": {
+  "congress": "119",
+  "contentType": "application/json",
+  "format": "json",
+  "nominationUrl": "https://api.congress.gov/v3/nomination/119/11-22?format=json",
+  "number": "11-22"
+ }
+}

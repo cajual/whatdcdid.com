@@ -1,0 +1,167 @@
+{
+  "nominations": [
+    {
+      "citation": "PN1498",
+      "congress": 119,
+      "latestAction": {
+        "actionDate": "2026-12-20",
+        "text": "Confirmed by the Senate by Voice Vote."
+      },
+      "nominationType": {
+        "isMilitary": true
+      },
+      "number": 1498,
+      "organization": "Air Force",
+      "partNumber": "00",
+      "receivedDate": "2026-11-12",
+      "updateDate": "2026-12-30T16:34:29Z",
+      "url": "https://api.congress.gov/v3/nomination/119/1498?format=json"
+    },
+    {
+      "citation": "PN1495",
+      "congress": 119,
+      "latestAction": {
+        "actionDate": "2026-12-20",
+        "text": "Confirmed by the Senate by Voice Vote."
+      },
+      "nominationType": {
+        "isMilitary": true
+      },
+      "number": 1495,
+      "organization": "Air Force",
+      "partNumber": "00",
+      "receivedDate": "2026-11-12",
+      "updateDate": "2026-12-30T16:34:29Z",
+      "url": "https://api.congress.gov/v3/nomination/119/1495?format=json"
+    },
+    {
+      "citation": "PN1500",
+      "congress": 119,
+      "latestAction": {
+        "actionDate": "2026-12-20",
+        "text": "Confirmed by the Senate by Voice Vote."
+      },
+      "nominationType": {
+        "isMilitary": true
+      },
+      "number": 1500,
+      "organization": "Army",
+      "partNumber": "00",
+      "receivedDate": "2026-11-12",
+      "updateDate": "2026-12-30T16:34:29Z",
+      "url": "https://api.congress.gov/v3/nomination/119/1500?format=json"
+    },
+    {
+      "citation": "PN1499",
+      "congress": 119,
+      "latestAction": {
+        "actionDate": "2026-12-20",
+        "text": "Confirmed by the Senate by Voice Vote."
+      },
+      "nominationType": {
+        "isMilitary": true
+      },
+      "number": 1499,
+      "organization": "Army",
+      "partNumber": "00",
+      "receivedDate": "2026-11-12",
+      "updateDate": "2026-12-30T16:34:29Z",
+      "url": "https://api.congress.gov/v3/nomination/119/1499?format=json"
+    },
+    {
+      "citation": "PN1502",
+      "congress": 119,
+      "latestAction": {
+        "actionDate": "2026-12-20",
+        "text": "Confirmed by the Senate by Voice Vote."
+      },
+      "nominationType": {
+        "isMilitary": true
+      },
+      "number": 1502,
+      "organization": "Army",
+      "partNumber": "00",
+      "receivedDate": "2026-11-12",
+      "updateDate": "2026-12-30T16:34:29Z",
+      "url": "https://api.congress.gov/v3/nomination/119/1502?format=json"
+    },
+    {
+      "citation": "PN1497",
+      "congress": 119,
+      "latestAction": {
+        "actionDate": "2026-12-20",
+        "text": "Confirmed by the Senate by Voice Vote."
+      },
+      "nominationType": {
+        "isMilitary": true
+      },
+      "number": 1497,
+      "organization": "Air Force",
+      "partNumber": "00",
+      "receivedDate": "2026-11-12",
+      "updateDate": "2026-12-30T16:34:29Z",
+      "url": "https://api.congress.gov/v3/nomination/119/1497?format=json"
+    },
+    {
+      "citation": "PN1513",
+      "congress": 119,
+      "latestAction": {
+        "actionDate": "2026-12-20",
+        "text": "Confirmed by the Senate by Voice Vote."
+      },
+      "nominationType": {
+        "isMilitary": true
+      },
+      "number": 1513,
+      "organization": "Marine Corps",
+      "partNumber": "00",
+      "receivedDate": "2026-11-16",
+      "updateDate": "2026-12-30T16:34:28Z",
+      "url": "https://api.congress.gov/v3/nomination/119/1513?format=json"
+    },
+    {
+      "citation": "PN1505-3",
+      "congress": 119,
+      "description": "James P. Sullivan, of Texas, to be United States District Judge for the Western District of Texas, vice Alan D. Albright, resigned.",
+      "latestAction": {
+        "actionDate": "2026-12-19",
+        "text": "Confirmed by the Senate by Yea-Nay Vote. 51 - 45. Record Vote Number: 329."
+      },
+      "nominationType": {
+        "isCivilian": true
+      },
+      "number": 1505,
+      "organization": "The Judiciary",
+      "partNumber": "03",
+      "receivedDate": "2026-11-16",
+      "updateDate": "2026-12-30T16:34:28Z",
+      "url": "https://api.congress.gov/v3/nomination/119/1505-3?format=json"
+    },
+    {
+      "citation": "PN1507",
+      "congress": 119,
+      "latestAction": {
+        "actionDate": "2026-12-20",
+        "text": "Confirmed by the Senate by Voice Vote."
+      },
+      "nominationType": {
+        "isMilitary": true
+      },
+      "number": 1507,
+      "organization": "Air Force",
+      "partNumber": "00",
+      "receivedDate": "2026-11-16",
+      "updateDate": "2026-12-30T16:34:28Z",
+      "url": "https://api.congress.gov/v3/nomination/119/1507?format=json"
+    }
+  ],
+  "pagination": {
+    "count": 18,
+    "next": "https://api.congress.gov/v3/nomination/119?offset=250&limit=250&format=json"
+  },
+  "request": {
+    "congress": "119",
+    "contentType": "application/json",
+    "format": "json"
+  }
+}

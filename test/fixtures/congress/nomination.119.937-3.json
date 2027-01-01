@@ -1,0 +1,42 @@
+{
+ "nomination": {
+  "actions": {
+   "count": 13,
+   "url": "https://api.congress.gov/v3/nomination/119/937-3/actions?format=json"
+  },
+  "authorityDate": "2026-12-20",
+  "citation": "PN937-3",
+  "committees": {
+   "count": 1,
+   "url": "https://api.congress.gov/v3/nomination/119/937-3/committees?format=json"
+  },
+  "congress": 119,
+  "description": "Sean Kaufman, of Georgia, to be Assistant Secretary for Preparedness and Response, Department of Health and Human Services, vice Dawn Myers O'Connell, resigned.",
+  "latestAction": {
+   "actionDate": "2026-12-20",
+   "text": "Confirmed by the Senate by Yea-Nay Vote. 50 - 47. Record Vote Number: 331."
+  },
+  "nominationType": {
+   "isCivilian": true
+  },
+  "nominees": [
+   {
+    "nomineeCount": 1,
+    "ordinal": 1,
+    "organization": "Department of Health and Human Services",
+    "positionTitle": "Assistant Secretary of Health and Human Services",
+    "url": "https://api.congress.gov/v3/nomination/119/937-3/1?format=json"
+   }
+  ],
+  "number": 937,
+  "partNumber": "03",
+  "receivedDate": "2026-04-27",
+  "updateDate": "2026-12-30T16:36:14Z"
+ },
+ "request": {
+  "congress": "119",
+  "contentType": "application/json",
+  "format": "json",
+  "number": "937-3"
+ }
+}
