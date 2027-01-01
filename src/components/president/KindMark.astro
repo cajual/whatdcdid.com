@@ -1,0 +1,52 @@
+---
+import type { PresidentialDocumentKind } from "../../db/schema";
+
+// The shape of a kind of document, always beside its name. Each kind has one of its own, so that
+// none is told from another by a colour.
+
+type Props = { kind: PresidentialDocumentKind };
+
+const { kind } = Astro.props;
+const shapes: Record<PresidentialDocumentKind, string> = {
+  // A circle, filled like the executive orders in the chart.
+  "executive-order": "M24 3a21 21 0 1 0 0 42a21 21 0 1 0 0-42z",
+  // A star.
+  proclamation:
+    "M24 2L30.500 16.500 46 18 34.500 28.500 38 44 24 36 10 44 13.500 28.500 2 18 17.500 16.500z",
+  memorandum: "M5 5H43V43H5z",
+  determination: "M24 2L46 24 24 46 2 24z",
+  notice: "M24 4L46 43H2z",
+  "presidential-order": "M14 3H34L46 24 34 45H14L2 24z",
+  other: "M17 4H31V17H44V31H31V44H17V31H4V17H17z",
+};
+---
+
+<svg class:list={["kind-mark", kind]} viewBox="0 0 48 48" aria-hidden="true"><path d={shapes[kind]} /></svg>
+
+<style>
+  svg {
+    flex: none;
+    overflow: visible;
+    /* A hollow one shows what is behind it, which a part on its own colour names. */
+    fill: var(--behind, var(--bg));
+    stroke: var(--edge, var(--ink));
+    stroke-width: 6;
+    stroke-linejoin: round;
+  }
+
+  .executive-order {
+    fill: var(--edge, var(--ink));
+  }
+
+  /* Forced colours do not reach the fill and the stroke of a drawing. */
+  @media (forced-colors: active) {
+    svg {
+      fill: Canvas;
+      stroke: CanvasText;
+    }
+
+    .executive-order {
+      fill: CanvasText;
+    }
+  }
+</style>

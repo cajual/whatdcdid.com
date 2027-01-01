@@ -188,6 +188,78 @@ test("a bill detail keeps the fields the bills table stores and the counts", () 
     actionCount: 59,
     cosponsorCount: 0,
     summaryCount: 5,
+    costEstimates: expect.any(Array),
+    costEstimatesDropped: 0,
+  });
+});
+
+test("a bill's cost estimates keep the API's order, and the time of each is a date", () => {
+  const { costEstimates } = billDetail.parse(fixture("bill.119.hr.1.json"));
+  expect(costEstimates).toHaveLength(9);
+  expect(costEstimates[0]).toEqual({
+    title:
+      "Estimated Budgetary Effects of H.R. 1, the One Big Beautiful Bill Act",
+    description: "As passed by the House of Representatives on May 22, 2025",
+    publishedAt: new Date("2025-06-04T14:00:00Z"),
+    url: "https://www.cbo.gov/publication/61461",
+  });
+});
+
+test.each([
+  ["missing", undefined],
+  ["null", null],
+])("a bill whose cost estimates are %s has none", (_case, estimates) => {
+  const body = fixture("bill.119.hr.1.json");
+  body.bill.cboCostEstimates = estimates;
+  expect(billDetail.parse(body)).toMatchObject({
+    costEstimates: [],
+    costEstimatesDropped: 0,
+  });
+});
+
+test("a cost estimate without a description has a null one", () => {
+  const body = fixture("bill.119.hjres.1.json");
+  delete body.bill.cboCostEstimates[0].description;
+  expect(billDetail.parse(body).costEstimates).toMatchObject([
+    { description: null, url: "https://www.cbo.gov/publication/62597" },
+  ]);
+});
+
+test.each([
+  ["url", "javascript:alert(1)"],
+  ["url", "http://www.cbo.gov/publication/62597"],
+  ["url", "https://elsewhere.example/publication/62597"],
+  ["pubDate", "July 23, 2026"],
+  ["title", null],
+  // Postgres text cannot hold a NUL.
+  ["title", "An estimate\u0000"],
+  ["description", "As introduced\u0000"],
+])(
+  "a cost estimate whose %s is %j is left out and counted, and the others stay",
+  (field, value) => {
+    const body = fixture("bill.119.hr.1.json");
+    body.bill.cboCostEstimates[3][field] = value;
+    const { title, actionCount, costEstimates, costEstimatesDropped } =
+      billDetail.parse(body);
+    expect({ title, actionCount }).toEqual({
+      title: body.bill.title,
+      actionCount: body.bill.actions.count,
+    });
+    expect(costEstimates.map(({ url }) => url)).toEqual(
+      body.bill.cboCostEstimates
+        .toSpliced(3, 1)
+        .map(({ url }: { url: string }) => url),
+    );
+    expect(costEstimatesDropped).toBe(1);
+  },
+);
+
+test("cost estimates that are not a list count as one that was left out", () => {
+  const body = fixture("bill.119.hr.1.json");
+  body.bill.cboCostEstimates = { count: 9, url: "https://api.congress.gov/" };
+  expect(billDetail.parse(body)).toMatchObject({
+    costEstimates: [],
+    costEstimatesDropped: 1,
   });
 });
 
@@ -210,6 +282,7 @@ test.each([
     actionCount: 0,
     cosponsorCount: 0,
     summaryCount: 0,
+    costEstimates: [],
   });
 });
 
@@ -370,6 +443,7 @@ test("a bill detail with null where a key may be absent parses like one without 
     actionCount: 0,
     cosponsorCount: 0,
     summaryCount: 0,
+    costEstimates: [],
   });
 });
 

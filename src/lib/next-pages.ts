@@ -83,6 +83,18 @@ export const pageLinks = (shown: number | Congresses) => {
       icon: "agencies",
       line: "The president's nominations in this Congress, by outcome and by organization.",
     },
+    agencies: {
+      label: "Agencies",
+      href: "/agencies",
+      icon: "agencies",
+      line: "What this page will show about the agencies. It is not built yet.",
+    },
+    courts: {
+      label: "Courts",
+      href: "/courts",
+      icon: "courts",
+      line: "The Supreme Court's opinions and arguments, term by term.",
+    },
     money: {
       label: "Money",
       href: "/money",
@@ -278,9 +290,12 @@ export function afterMember({
   return [...links, memberVotes, members, ...(votes > 0 ? [] : [allVotes])];
 }
 
-/** From the page on money: the bills on the budget, and who votes and signs. */
+/**
+ * From the page on money, as the stations of its line: the bills on the budget, every bill, and the
+ * chapter after Money on the home page, where the line meets that of Congress.
+ */
 export function afterMoney(shown: Congresses): PageLink[] {
-  const { votes, president, method } = pageLinks(shown);
+  const { bills } = pageLinks(shown);
   const budget = findTopic("budget-and-the-economy");
   return [
     ...(budget
@@ -293,8 +308,12 @@ export function afterMoney(shown: Congresses): PageLink[] {
           },
         ]
       : []),
-    votes,
-    president,
-    method,
+    bills,
+    {
+      label: "Who is in Congress",
+      href: "/#who",
+      icon: "people",
+      line: "The next part of the home page: the members of the House and the Senate by party.",
+    },
   ];
 }

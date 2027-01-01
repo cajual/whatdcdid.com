@@ -1,0 +1,65 @@
+---
+import type { BillType } from "../../db/schema";
+import type { VotesBehind } from "../../ingest/freshness";
+import { leadVote } from "../../lib/bill-page";
+import { billLabel } from "../../lib/format";
+import { votesPath } from "../../lib/site";
+import {
+  billVotesShown,
+  titlesNote,
+  votesBehindSentence,
+} from "../../lib/votes";
+import type { BillVote as Vote } from "../../queries/bills";
+import BillVote from "./BillVote.astro";
+
+// The roll-call votes on a bill's own page. Without any, the page has this only if some may be
+// missing.
+
+type Props = {
+  bill: { congress: number; type: BillType; number: number };
+  /** Every vote that names the bill, oldest first. */
+  votes: Vote[];
+  /** Whether the page has the bill's history below. */
+  hasHistory: boolean;
+  /** Without votes, only the chambers whose half stopped. The footer says since when. */
+  behind: VotesBehind[];
+};
+
+const { bill, votes, hasHistory, behind } = Astro.props;
+const { congress, type, number } = bill;
+const shown = billVotesShown(votes);
+const { lead, others } = leadVote(shown);
+const isCut = shown.length < votes.length;
+const label = billLabel(type, number);
+---
+
+{
+  lead === null ? (
+    <>
+      <p class="say">This site has no roll-call votes on {label}.</p>
+      {behind.map(({ chamber }) => (
+        <p class="note">{votesBehindSentence({ chamber, since: null })}</p>
+      ))}
+    </>
+  ) : (
+    <>
+      <p class="note">
+        Votes in which each member's position was recorded.
+        {isCut && " Showing the votes to pass it and the most recent others."}
+        {hasHistory && " Any voice votes are in the history below."}{" "}
+        {titlesNote(shown, { onBillPage: true })}
+      </p>
+      <ul class="votes-on" role="list" aria-label="Roll-call votes">
+        <BillVote vote={lead} lead />
+        {others.map((vote) => <BillVote vote={vote} />)}
+      </ul>
+      {
+        isCut && (
+          <p>
+            <a class="go" href={votesPath({ congress, bill: { congress, type, number } })}>All {votes.length} roll-call votes on {label}</a>
+          </p>
+        )
+      }
+    </>
+  )
+}

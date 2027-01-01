@@ -3,13 +3,16 @@ import type { PageLink } from "../../lib/next-pages";
 import type { Section } from "../../lib/sections";
 
 // Where the page's metro line leads: two more stations, and the one where it meets the line of
-// another section: Agencies, as on the strip at the top of the page, if it is not told otherwise. On a phone the line goes on down, and on a
-// wide page it turns and runs level.
+// another section. For the votes that is Agencies, as on the strip at the top of the page. On a
+// phone the line goes on down, and on a wide page it turns and runs level.
 
 type Props = {
   /** The stations, in the order of the line. The last one is where the lines meet. */
-  stations: PageLink[];
-  /** The section whose line starts at the last station. */
+  stations: (PageLink & {
+    /** For one before the last: another line that stops there too. */
+    change?: Section;
+  })[];
+  /** Whose line the page's line meets at the last station. */
   meets?: Section;
 };
 
@@ -29,22 +32,27 @@ const onward =
     </svg>
     <ul role="list">
       {
-        stations.map(({ label, href, line }, index) => {
+        stations.map(({ label, href, line, change }, index) => {
           const isLast = index === stations.length - 1;
           return (
-            <li class:list={["linked", { change: isLast }]}>
+            <li class:list={["linked", { change: isLast, crossing: change }]}>
               {isLast && (
                 <span class="onward" data-section={meets} aria-hidden="true">
                   <svg viewBox="0 0 16 13"><path class="metro-ink" d={onward} /><path class="metro-colour" d={onward} /></svg>
                 </span>
               )}
-              {!isLast && (
+              {change && (
+                <span class="onward" data-section={change} aria-hidden="true">
+                  <svg viewBox="0 0 16 13"><path class="metro-ink" d={onward} /><path class="metro-colour" d={onward} /></svg>
+                </span>
+              )}
+              {!isLast && !change && (
                 <svg class="branch" viewBox="0 0 20 18" aria-hidden="true">
                   <svg x="5" width="15" height="18" viewBox="5 0 15 18"><path class="metro-ink" d="M3 1L15 13" /></svg>
                   <path class="metro-colour" d="M3 1L15 13" />
                 </svg>
               )}
-              <span class:list={["metro-station", { interchange: isLast }]} aria-hidden="true"></span>
+              <span class:list={["metro-station", { interchange: isLast || change }]} aria-hidden="true"></span>
               <h3><a class="cover" href={href}>{label}</a></h3>
               <p>{line}</p>
             </li>
@@ -106,7 +114,7 @@ const onward =
     translate: -50% -50%;
   }
 
-  .change .metro-station {
+  :is(.change, .crossing) .metro-station {
     left: var(--line-x);
     width: 1.8rem;
     height: 3rem;
@@ -121,6 +129,11 @@ const onward =
     top: calc(13 * var(--unit));
     /* To the end of the part, whose padding is this high. */
     bottom: -3rem;
+  }
+
+  /* Only a short piece of the other line shows, because this one goes on. */
+  .crossing .onward::after {
+    content: none;
   }
 
   .onward svg,
@@ -196,14 +209,14 @@ const onward =
     }
 
     .metro-station,
-    .change .metro-station {
+    :is(.change, .crossing) .metro-station {
       top: calc(var(--level) - 1px);
       left: 1.5rem;
       width: 2rem;
       height: 2rem;
     }
 
-    .change .metro-station {
+    :is(.change, .crossing) .metro-station {
       width: 3.4rem;
     }
 

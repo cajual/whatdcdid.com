@@ -77,6 +77,7 @@ const parts: { id: string; label: string; icon: IconName }[] = [
   { id: "no-stage", label: "When a bill has no stage", icon: "bill" },
   { id: "tracker", label: "What the stage tracker shows", icon: "passed" },
   { id: "cosponsors", label: "Cosponsors", icon: "people" },
+  { id: "cost-estimates", label: "Cost estimates", icon: "money" },
   { id: "party-bills", label: "Bills by the sponsor's party", icon: "parties" },
   { id: "votes", label: "Votes", icon: "vote" },
   {
@@ -241,10 +242,10 @@ const pages = pageLinksWithoutCongress();
     <h2>What the stage tracker shows</h2>
     <div>
       <p>
-        The row of steps on a bill's page is a picture of the bill's stage. One step is marked as the latest one reached. If the bill failed a vote or was vetoed at that step, the mark says so.
+        The line of steps on a bill's page is a picture of the bill's stage. One step is marked as the latest one reached. If the bill failed a vote or was vetoed at that step, the mark says so.
       </p>
       <p>
-        A tick on an earlier step means that a bill at this stage has normally been through that step. It does not mean that the site found the step in this bill's record. A step without a mark is one that the stage does not show as reached, which does not prove that it never happened. The history on the same page lists every action that Congress.gov gives.
+        A dot in an earlier step means that a bill at this stage has normally been through that step. It does not mean that the site found the step in this bill's record. An empty step is one that the stage does not show as reached, which does not prove that it never happened. The history on the same page lists every action that Congress.gov gives.
       </p>
       <p>
         The step “Committee” appears only while the stage is “{stageLabel("introduced")}” or “{stageLabel("in-committee")}”, because later stages do not say whether the bill went to a committee. A bill has no tracker when its stage does not say how far it got.
@@ -260,6 +261,18 @@ const pages = pageLinksWithoutCongress();
       </p>
       <p>
         In the same way, the number of bills a member has cosponsored leaves out those the member withdrew from.
+      </p>
+    </div>
+  </section>
+
+  <section id="cost-estimates">
+    <h2>Cost estimates</h2>
+    <div>
+      <p>
+        The cost estimates on a bill's page are by the Congressional Budget Office. This site has their titles, descriptions, dates, and links from the record of the bill on Congress.gov, and loads them together with the bill. The newest one comes first. The date is the day in Washington, D.C.
+      </p>
+      <p>
+        Congress.gov does not give the amounts, and this site does not show them. Each is in the estimate itself, on the office's own site. A bill can have several estimates, each for a different version of its text, and the office has not published one for every bill. When this site has not loaded all of a bill's estimates, the bill's page says so.
       </p>
     </div>
   </section>
@@ -361,7 +374,7 @@ const pages = pageLinksWithoutCongress();
         The number of executive orders on the home page is the one on the president's page. The numbers of bills on that page are of one Congress and not of the president's term. A bill that became law over a veto counts under “Became law” and not under “{stageLabel("vetoed")}”.
       </p>
       <p>
-        The longest of the bars under the kinds fills the width, and the others are drawn to the same scale. A bar that would be too thin to see is drawn 2 pixels wide. In the chart of months, each document is in the month of the day it goes by.
+        In the chart of months, each document is in the month of the day it goes by. The bars of the kinds are drawn to one scale. The median month is the middle one when the finished months of the term are put in order, or halfway between the two in the middle. The first month counts as finished, although it has only the days from {formatDate(TERM_START)}. The day with the most documents is found among those with a signing date. The number of notices that continue a national emergency goes by their titles, and the number of executive orders that revoke an earlier document goes by the Federal Register's notes, which also say when only a part was revoked.
       </p>
       <h3>What each kind of document is</h3>
       <dl>
@@ -452,6 +465,9 @@ const pages = pageLinksWithoutCongress();
       </p>
       <p>
         Each time it loads these records, the site checks that Treasury's months and purposes add up to Treasury's own totals. If a check of the full history fails, the site can still load the newest records, and the time of the last update moves, while corrections to older records wait. If the newest records fail the checks too, the site keeps the figures it had. A change Treasury makes to an older record can therefore take a day or longer to reach the site.
+      </p>
+      <p>
+        The money page also sets the complete fiscal years it has loaded side by side, and compares the deficit of the newest one with the median of all of them. The median is the middle year when all of them are put in order, or halfway between the two in the middle. The change of the debt for each day is the difference between the two newest records, divided by the days between them.
       </p>
       <p>
         Large amounts are rounded to two digits after the point. The money page also has the exact amount of each record and each sum. No amount is adjusted for inflation. The records do not say why an amount changed, so the site does not either.

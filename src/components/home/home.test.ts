@@ -324,6 +324,9 @@ test("the member far from the norm is named with the median and without a reason
     "Member, A. Independent, Oklahoma House: votes missed Member, A. 227 Median for the House 15 Of 745 votes. 1 other is as far from the median.",
   );
   expect(text).toContain(
+    "The median is the middle member when all of them are put in order, or halfway between the two in the middle.",
+  );
+  expect(text).toContain(
     "The record does not say why a member missed a vote, or why they voted as they did.",
   );
 });

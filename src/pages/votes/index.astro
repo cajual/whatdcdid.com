@@ -128,14 +128,14 @@ const { total } = listing.votes;
   }
 
   /* A target for a finger. */
-  @media (pointer: coarse), (max-width: 47.99rem) {
+  @media (pointer: coarse), (width < 48rem) {
     .sources :global(a) {
       display: inline-block;
       padding-block: 0.75rem;
     }
   }
 
-  @media (min-width: 43.75rem) {
+  @media (width >= 43.75rem) {
     .count {
       min-height: 14vw;
     }

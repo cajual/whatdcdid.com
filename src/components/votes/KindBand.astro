@@ -77,7 +77,7 @@ const lengthOf = (count: number) => Math.round((40_000 * count) / total);
     display: block;
   }
 
-  @media (max-width: 43.74rem) {
+  @media (width < 43.75rem) {
     svg {
       width: 1px;
     }
@@ -188,7 +188,7 @@ const lengthOf = (count: number) => Math.round((40_000 * count) / total);
     font-size: 0.95rem;
   }
 
-  @media (min-width: 43.75rem) {
+  @media (width >= 43.75rem) {
     ul {
       flex-direction: row;
       height: clamp(8rem, 14.5vw, 22rem);

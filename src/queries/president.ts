@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gte, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, type SQL, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
 import {
   type PresidentialDocumentKind,
@@ -11,6 +11,7 @@ import {
   documentsFreshness,
   withDocuments,
 } from "../ingest/freshness";
+import { coversTerm } from "../lib/president-overview";
 import { emptyPage, PAGE_SIZE, type Page } from "./bill-rows";
 import { type StageCount, stageCounts } from "./bills";
 import { clampPage, isFilter } from "./bounds";
@@ -153,6 +154,55 @@ export async function signedOrders(db: Db): Promise<{
   };
 }
 
+/** What the page says about the whole term, beside what the months already tell. */
+export interface TermFacts {
+  /** The day with the most signed documents, or null if two have as many. */
+  busiestDay: { day: string; count: number } | null;
+  /** Notices whose title says that they continue a national emergency. */
+  emergencyNotices: number;
+  /** Executive orders that, by their notes, revoke an earlier document or part of one. */
+  revokingOrders: number;
+}
+
+/** In one read: the two days with the most documents, each with the sums of every day. */
+async function termFacts(db: Db, presidentId: string): Promise<TermFacts> {
+  const { kind, title, dispositionNotes, signedOn } = presidentialDocuments;
+  const inAll = (condition: SQL | undefined) =>
+    sql<number>`(sum(count(*) filter (where ${condition})) over ())::int`;
+  const [first, second] = await db
+    .select({
+      day: signedOn,
+      count: count(),
+      emergencyNotices: inAll(
+        and(
+          eq(kind, "notice"),
+          sql`${title} ~* '^Continuation of the National Emergenc(y|ies) '`,
+        ),
+      ),
+      // Each note is a line of its own, and "Revoked by" is the other way round.
+      revokingOrders: inAll(
+        and(
+          eq(kind, "executive-order"),
+          sql`${dispositionNotes} ~ '(^|\n)\s*Revokes( in part)?:'`,
+        ),
+      ),
+    })
+    .from(presidentialDocuments)
+    .where(signedBy(presidentId))
+    .groupBy(signedOn)
+    // Documents without a signing date are one group, which is no day.
+    .orderBy(sql`${signedOn} is null`, desc(count()), signedOn)
+    .limit(2);
+  const isOnlyOne =
+    !second || second.day === null || second.count !== first?.count;
+  return {
+    busiestDay:
+      first?.day && isOnlyOne ? { day: first.day, count: first.count } : null,
+    emergencyNotices: first?.emergencyNotices ?? 0,
+    revokingOrders: first?.revokingOrders ?? 0,
+  };
+}
+
 /** What the president's page shows, in one snapshot. */
 export function presidentPage(
   db: Db,
@@ -174,6 +224,8 @@ export function presidentPage(
   /** For every kind, whatever the filter, oldest first. */
   months: MonthCount[];
   documents: Page<DocumentRow>;
+  /** Null for a list that does not stand for the whole term, or without a president. */
+  facts: TermFacts | null;
   /** Every bill of the Congress by stage. */
   billCounts: StageCount[];
   updated: Date | null;
@@ -191,10 +243,11 @@ export function presidentPage(
       hasOthers,
       gaps,
     } = await documentsFreshness(snapshot, ["bills"]);
+    const hasBills = othersUpdated !== null || billCounts.length > 0;
     // Until documents are first loaded, the page is as old as its bills.
     const freshness = {
       ...withDocuments(
-        { updated: othersUpdated, sources: ["Congress.gov"] },
+        { updated: othersUpdated, sources: hasBills ? ["Congress.gov"] : [] },
         { updated: documentsUpdated, hasOthers },
       ),
       gaps: { ...gaps, otherPresident },
@@ -205,6 +258,7 @@ export function presidentPage(
         unnamed,
         months: [],
         documents: emptyPage(page),
+        facts: null,
         billCounts,
         ...freshness,
       };
@@ -243,6 +297,9 @@ export function presidentPage(
       unnamed,
       months,
       documents: { items, total, page, pages: Math.ceil(total / PAGE_SIZE) },
+      facts: coversTerm({ kind, page })
+        ? await termFacts(snapshot, president.id)
+        : null,
       billCounts,
       ...freshness,
     };

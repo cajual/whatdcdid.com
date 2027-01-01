@@ -1,0 +1,44 @@
+---
+// One chapter of a bill's page: a band as wide as the page in two flat colours, with the page's line
+// down one side. Where the side changes, the chapter starts with a free band in which the line
+// crosses, with the chapter's stop on it. Its look comes from the class with its name in
+// src/styles/bill.css.
+
+type Props = {
+  name: string;
+  title: string;
+  side: "left" | "right";
+  /** Whether the line comes from the other side. */
+  crosses?: boolean;
+  /** Whether the line ends here, at the title. */
+  ends?: boolean;
+};
+
+const { name, title, side, crosses = false, ends = false } = Astro.props;
+// Down from one side, through 45 degrees, to level. Turned over, it is the way down again.
+const bend = "M5 0V6Q5 9 7.120 11.120L22.880 26.880Q25 29 28 29H45";
+---
+
+<section class:list={["chapter", name, side, { ends }]} aria-labelledby={`${name}-title`}>
+  {
+    crosses && (
+      <div class:list={["crossing", `to-${side}`]} aria-hidden="true">
+        <span class="level" />
+        {[0, 1].map(() => (
+          <svg viewBox="0 0 45 33">
+            <path class="casing" d={bend} />
+            <path class="edge" d={bend} />
+            <path class="fill" d={bend} />
+          </svg>
+        ))}
+        {!ends && <span class="stop" />}
+      </div>
+    )
+  }
+  <div class="leg">
+    {(!crosses || ends) && <span class="stop beside-title" aria-hidden="true"></span>}
+    <h2 id={`${name}-title`}>{title}</h2>
+    <slot />
+  </div>
+  <slot name="after" />
+</section>

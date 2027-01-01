@@ -32,6 +32,10 @@ test("the debt is the newest record, the one a year before, and the last of each
     heldByPublic: expect.any(String),
     intragovernmental: expect.any(String),
   });
+  expect(debt?.previous).toEqual({
+    recordDate: "2026-12-11",
+    total: "40808018192972.59",
+  });
   // December 14, 2025 was a Sunday.
   expect(debt?.yearBefore).toEqual({
     recordDate: "2025-12-12",
@@ -66,6 +70,7 @@ test("without a record a year before there is nothing to compare", async () => {
   await load({ ...records, days: records.days.slice(-1) });
   const { debt } = await moneyPage(db);
   expect(debt?.yearBefore).toBeNull();
+  expect(debt?.previous).toBeNull();
   expect(debt?.byYear).toHaveLength(1);
 });
 

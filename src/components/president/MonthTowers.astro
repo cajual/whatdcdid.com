@@ -1,0 +1,275 @@
+---
+import type { PresidentialDocumentKind } from "../../db/schema";
+import { formatCount } from "../../lib/format";
+import {
+  type ChartMonth,
+  chartDescription,
+  chartParts,
+  countOf,
+  formatMonth,
+  kindChartDescription,
+  kindWords,
+} from "../../lib/president";
+import type { MonthCount } from "../../queries/president";
+import ChartTips from "../ChartTips.astro";
+
+// The documents of each month of the term as a tower, as on the home page, on a band as wide as
+// the page. Without a kind a tower has three parts. With one it has a floor for each document.
+// Every position is a share of the drawing, so the text keeps its size when the chart is narrow.
+
+type Props = {
+  months: ChartMonth[];
+  counts: MonthCount[];
+  kind?: PresidentialDocumentKind | undefined;
+};
+
+const { months, counts, kind } = Astro.props;
+const towers = months.map(({ month, counts: parts, total }) => ({
+  month,
+  parts,
+  count: kind
+    ? countOf(
+        counts.filter((counted) => counted.month === month),
+        kind,
+      )
+    : total,
+}));
+const most = Math.max(1, ...towers.map(({ count }) => count));
+const slot = 100 / towers.length;
+const yOf = (value: number) => 100 - (100 * value) / most;
+const boxOf = (index: number, from: number, to: number) => ({
+  x: `${slot * (index + 0.05)}%`,
+  width: `${slot * 0.9}%`,
+  y: `${yOf(to)}%`,
+  height: `${yOf(from) - yOf(to)}%`,
+});
+// The stylesheet gives the other two their fill. A reference to a pattern has to be in the markup.
+const fillOf = (key: string) =>
+  key === "proclamations" ? "url(#hatch)" : undefined;
+const initial = new Intl.DateTimeFormat("en-US", {
+  month: "narrow",
+  timeZone: "UTC",
+});
+---
+
+<div class="towers">
+  {!kind && (
+    <ul role="list" aria-label="Parts of each bar, from the bottom up">
+      {
+        chartParts.map(({ key, label }) => (
+          <li><svg aria-hidden="true"><rect class={`part ${key}`} fill={fillOf(key)} width="100%" height="100%" /></svg>{label}</li>
+        ))
+      }
+    </ul>
+  )}
+  <div class:list={["plot", { dense: towers.length > 30 }]}>
+    <svg class="chart" role="img" aria-label={kind ? kindChartDescription(kind, towers) : chartDescription(months)}>
+      {!kind && (
+        <defs>
+          <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect class="paper" width="6" height="6" />
+            <rect class="stripe" width="2.5" height="6" />
+          </pattern>
+        </defs>
+      )}
+      {
+        towers.map(({ parts, count }, index) =>
+          kind ? (
+            count > 0 && <rect class:list={["tower", { most: count === most }]} {...boxOf(index, 0, count)} />
+          ) : (
+            chartParts.map(({ key }, part) => {
+              const from = parts.slice(0, part).reduce((sum, each) => sum + each, 0);
+              const value = parts[part] ?? 0;
+              return value > 0 && <rect class={`part ${key}`} fill={fillOf(key)} {...boxOf(index, from, from + value)} />;
+            })
+          ),
+        )
+      }
+      {kind && Array.from({ length: most }, (_, floor) => <line class="floor" x1="0" x2="100%" y1={`${yOf(floor)}%`} y2={`${yOf(floor)}%`} />)}
+      <line class="ground" x1="0" x2="100%" y1="100%" y2="100%" />
+      {
+        towers.map(({ month, count }, index) => {
+          // The last months have no room for a year to their right.
+          const isLate = index > towers.length - 3;
+          // A month that has just begun can have documents that are not published yet.
+          const isOpen = count === 0 && index === towers.length - 1;
+          return (
+            <>
+              {!isOpen && <text class:list={["count", { most: count === most, first: index === 0, last: index === towers.length - 1 }]} x={`${slot * (index + 0.5)}%`} y={`${yOf(count)}%`} dy="-0.35em">{formatCount(count)}</text>}
+              <text class="month" x={`${slot * (index + 0.5)}%`} y="100%" dy="1.35em">{initial.format(new Date(`${month}-01`))}</text>
+              {(index === 0 || month.endsWith("-01")) && (
+                <text class:list={["year", { late: isLate }]} x={`${isLate ? 100 : slot * index}%`} y="100%" dx={isLate ? "-0.25em" : "0.25em"} dy="2.9rem">{month.slice(0, 4)}</text>
+              )}
+            </>
+          );
+        })
+      }
+    </svg>
+    <ChartTips
+      name={kind ? `${kindWords[kind].many} by month` : "Documents by month"}
+      tips={towers.map(({ month, parts, count }) => ({
+        title: formatMonth(month),
+        lines: kind
+          ? [`${kindWords[kind].many}: ${formatCount(count)}`]
+          : [
+              `Total: ${formatCount(count)}`,
+              ...chartParts.map(({ label }, part) => `${label}: ${formatCount(parts[part] ?? 0)}`),
+            ],
+      }))}
+    />
+  </div>
+</div>
+
+<style>
+  .towers {
+    padding: 4.5cqi 0 calc(1.5cqi + 3.9rem);
+  }
+
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 1.6rem;
+    margin: 0;
+    padding: 0 var(--pad);
+    list-style: none;
+    font: 700 1rem / 1.3 var(--head);
+  }
+
+  li {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+  }
+
+  li svg {
+    width: 1.3rem;
+    height: 1.3rem;
+    overflow: visible;
+  }
+
+  .plot {
+    position: relative;
+    height: clamp(15rem, 30cqi, 42rem);
+    margin-top: 2.6rem;
+  }
+
+  .chart {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  .tower {
+    fill: var(--fg);
+  }
+
+  .tower.most {
+    fill: var(--second);
+  }
+
+  /* The parts are solid, hatched, and empty, so that no one has to tell two shades apart. */
+  .part {
+    stroke: var(--fg);
+    stroke-width: 2;
+  }
+
+  .orders,
+  .stripe {
+    fill: var(--fg);
+  }
+
+  .others,
+  .paper {
+    fill: var(--back);
+  }
+
+  .floor {
+    stroke: var(--back);
+    stroke-width: max(1px, 0.13cqi);
+  }
+
+  .ground {
+    stroke: var(--fg);
+    stroke-width: 4;
+  }
+
+  text {
+    fill: var(--fg);
+    font: 800 clamp(0.7rem, 1.1cqi, 1.3rem) var(--head);
+    text-anchor: middle;
+  }
+
+  .count.most {
+    font-weight: 900;
+    font-size: clamp(1.1rem, 1.9cqi, 2.3rem);
+  }
+
+  /* The largest number is wider than its tower on a phone, and would leave the page. */
+  @container (width < 700px) {
+    .count.first {
+      text-anchor: start;
+    }
+
+    .count.last {
+      text-anchor: end;
+    }
+  }
+
+  .year {
+    font-size: 1.1rem;
+    font-weight: 900;
+    text-anchor: start;
+  }
+
+  .year.late {
+    text-anchor: end;
+  }
+
+  .plot :global(.tips) {
+    color: var(--ink);
+  }
+
+  /* A month is narrower than a number on a phone, where the tips and the table have them all. */
+  @container (width < 700px) {
+    .count:not(.most) {
+      display: none;
+    }
+
+    .month {
+      font-size: 0.62rem;
+    }
+
+    .dense .month {
+      display: none;
+    }
+  }
+
+  /* Forced colours do not reach the fill and the stroke of a drawing. */
+  @media (forced-colors: active) {
+    .ground {
+      stroke: CanvasText;
+    }
+
+    .floor {
+      stroke: Canvas;
+    }
+
+    text,
+    .tower,
+    .tower.most,
+    .orders,
+    .stripe {
+      fill: CanvasText;
+    }
+
+    .others,
+    .paper {
+      fill: Canvas;
+    }
+
+    .part {
+      stroke: CanvasText;
+    }
+  }
+</style>

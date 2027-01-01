@@ -52,7 +52,7 @@ const isMissing = Astro.routePattern === "/404";
   }
 
   /* The five links stay on one row on a phone, where their letters are narrower. */
-  @media (max-width: 29.99rem) {
+  @media (width < 30rem) {
     ul {
       font-stretch: 72%;
       letter-spacing: -0.01em;

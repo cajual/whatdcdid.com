@@ -4,6 +4,7 @@ import { createDb } from "./client";
 import {
   billActions,
   billCosponsors,
+  billCostEstimates,
   billSummaries,
   bills,
   memberParties,
@@ -16,7 +17,7 @@ const { db, close } = createDb(process.env.TEST_DATABASE_URL ?? "");
 
 beforeEach(async () => {
   await db.execute(
-    "truncate table members, member_terms, member_parties, bills, bill_actions, bill_cosponsors, bill_summaries, votes, vote_party_totals, vote_positions",
+    "truncate table members, member_terms, member_parties, bills, bill_actions, bill_cosponsors, bill_summaries, bill_cost_estimates, votes, vote_party_totals, vote_positions",
   );
 });
 
@@ -147,6 +148,14 @@ test("deletes a bill's actions, cosponsors, and summaries with the bill", async 
     textHtml: "<p>Summary</p>",
     updateDate: "2025-02-01T00:00:00Z",
   });
+  await db.insert(billCostEstimates).values({
+    billId,
+    position: 0,
+    title: "H.R. 139, Sunshine Protection Act of 2025",
+    publishedAt: new Date("2025-02-03T17:00:00Z"),
+    url: "https://www.cbo.gov/publication/1",
+  });
+  expect(await db.$count(billCostEstimates)).toBe(1);
   expect(await db.$count(billActions)).toBe(1);
   expect(await db.$count(billCosponsors)).toBe(1);
   expect(await db.$count(billSummaries)).toBe(1);
@@ -156,6 +165,7 @@ test("deletes a bill's actions, cosponsors, and summaries with the bill", async 
   expect(await db.$count(billActions)).toBe(0);
   expect(await db.$count(billCosponsors)).toBe(0);
   expect(await db.$count(billSummaries)).toBe(0);
+  expect(await db.$count(billCostEstimates)).toBe(0);
   expect(await db.$count(members)).toBe(1);
 });
 
@@ -194,6 +204,7 @@ test("stores a member and a bill from their list fields alone", async () => {
       failedHouseOn: null,
       failedSenateOn: null,
       milestonesVersion: null,
+      costEstimatesLoaded: false,
     },
   ]);
 });

@@ -2,15 +2,20 @@ import { createHash } from "node:crypto";
 import { experimental_AstroContainer as AstroContainer } from "astro/container";
 import { describe, expect, test } from "vitest";
 import Base from "../layouts/Base.astro";
+import { journeySteps, scaleFacts } from "../lib/bill-page";
 import { lineStops } from "../lib/sections";
 import { securityHeaders } from "../lib/security-headers";
 import { stageLabel, stageSteps } from "../lib/stages";
-import { findTopic } from "../lib/topics";
+import { findTopic, topics } from "../lib/topics";
+import type { ScaleCount, StepDates } from "../queries/bills";
 import ActionText from "./ActionText.astro";
 import Banner from "./Banner.astro";
 import BillRows from "./BillRows.astro";
 import BillsListing from "./BillsListing.astro";
-import BillVotes from "./BillVotes.astro";
+import BillScale from "./bill/BillScale.astro";
+import BillVotes from "./bill/BillVotes.astro";
+import CostEstimates from "./bill/CostEstimates.astro";
+import Journey from "./bill/Journey.astro";
 import CongressSwitch from "./CongressSwitch.astro";
 import KeyFigures from "./KeyFigures.astro";
 import LastUpdated from "./LastUpdated.astro";
@@ -36,7 +41,6 @@ import SeatCharts from "./SeatCharts.astro";
 import SiteNav from "./SiteNav.astro";
 import Sources from "./Sources.astro";
 import StageChart from "./StageChart.astro";
-import StageTracker from "./StageTracker.astro";
 import Sticker from "./Sticker.astro";
 import Stop from "./Stop.astro";
 import TopicCards from "./TopicCards.astro";
@@ -340,14 +344,31 @@ function stepsIn(html: string) {
   );
 }
 
+const noDates: StepDates = {
+  passedHouseOn: null,
+  passedSenateOn: null,
+  failedHouseOn: null,
+  failedSenateOn: null,
+  becameLawOn: null,
+  sentToPresidentOn: null,
+  vetoedOn: null,
+};
+
 function renderTracker(
   stage: "passed-senate" | "vetoed" | "pocket-vetoed" | "failed-house" | "law",
   asOf?: string,
+  dates?: { dates: StepDates },
 ) {
-  return render(StageTracker, {
+  return render(Journey, {
     asOf,
     bill: "H.R. 1",
-    steps: stageSteps({ type: "hr", isAmendment: false }, stage),
+    steps: journeySteps(stageSteps({ type: "hr", isAmendment: false }, stage), {
+      type: "hr",
+      stage,
+      introducedDate: "2025-01-03",
+      dates: noDates,
+      ...dates,
+    }),
     stageLabel: stageLabel(stage, "hr"),
   });
 }
@@ -357,7 +378,11 @@ test("the tracker draws each step from its own state, whatever its place", async
   expect(html).toContain('aria-label="Progress of H.R. 1"');
   // The House took back its passage, so its step is to come although the Senate's is not.
   expect(stepsIn(html)).toEqual([
-    { state: "done", current: undefined, text: "Introduced (reached)" },
+    {
+      state: "done",
+      current: undefined,
+      text: "Introduced January 3, 2025 (reached)",
+    },
     { state: "todo", current: undefined, text: "House" },
     { state: "current", current: "step", text: "Senate Latest step reached" },
     { state: "todo", current: undefined, text: "President" },
@@ -365,25 +390,50 @@ test("the tracker draws each step from its own state, whatever its place", async
   ]);
 });
 
+// Whether the line to the next step is filled, and whether it is drawn at all on a wide page.
+const filled = ["filled", true];
+const empty = ["empty", true];
+const none = ["empty", false];
 test.each([
-  ["law", ["whole", "whole", "whole", "whole", undefined]],
+  ["law", [filled, filled, filled, filled, none]],
   // Nothing leads on from the step where a bill was stopped.
-  ["vetoed", ["whole", "whole", "whole", undefined, undefined]],
-  ["pocket-vetoed", ["whole", "whole", "whole", undefined, undefined]],
-  ["failed-house", ["whole", undefined, undefined, undefined, undefined]],
-  // The House took back its passage, so neither line at its step is whole.
-  ["passed-senate", ["dotted", "dotted", "dotted", "dotted", undefined]],
+  ["vetoed", [filled, filled, filled, none, none]],
+  ["pocket-vetoed", [filled, filled, filled, none, none]],
+  ["failed-house", [filled, none, none, none, none]],
+  // The House took back its passage, so neither line at its step is filled.
+  ["passed-senate", [empty, empty, empty, empty, none]],
 ] as const)(
   "the lines between the steps of a bill at %s",
   async (stage, ways) => {
     const html = await renderTracker(stage);
     expect(
-      [...html.matchAll(/<li\b([^>]*)>/g)].map(
-        ([, attributes = ""]) => /\bdata-way="([^"]*)"/.exec(attributes)?.[1],
-      ),
+      [...html.matchAll(/<li\b([^>]*)>/g)].map(([, attributes = ""]) => [
+        /\bdata-onward="([^"]*)"/.exec(attributes)?.[1],
+        !/\bclass="[^"]*\bstops\b/.test(attributes),
+      ]),
     ).toEqual(ways);
   },
 );
+
+test("the tracker gives the day of each step that the record has one for", async () => {
+  const html = await renderTracker("vetoed", undefined, {
+    dates: {
+      ...noDates,
+      passedHouseOn: "2025-02-01",
+      // The bill never became law, so this would be an error in the record.
+      becameLawOn: "2025-04-01",
+      sentToPresidentOn: "2025-03-01",
+      vetoedOn: "2025-03-09",
+    },
+  });
+  expect(stepsIn(html).map(({ text }) => text)).toEqual([
+    "Introduced January 3, 2025 (reached)",
+    "House Passed the House February 1, 2025 (reached)",
+    "Senate (reached)",
+    "President March 9, 2025 Vetoed",
+    "Law",
+  ]);
+});
 
 test("a figure's term and number stand directly in the one box of their group", async () => {
   const html = await render(KeyFigures, {
@@ -1850,6 +1900,7 @@ describe("the votes on a bill's page", () => {
         ...voteRow,
         number: index + 1,
         kind: index === 0 ? "passage" : "procedural",
+        parties: [],
       })),
       hasHistory,
       behind,
@@ -1861,20 +1912,18 @@ describe("the votes on a bill's page", () => {
     const senate = { chamber: "senate", since: inThe119th };
     const html = await votesOn(0, true, [house, senate]);
     expect(textOf(html)).toBe(
-      "Roll-call votes This site has no roll-call votes on H.R. 5. House votes may be behind. Senate votes may be behind.",
+      "This site has no roll-call votes on H.R. 5. House votes may be behind. Senate votes may be behind.",
     );
     expect(stepsIn(html)).toEqual([]);
     expect(textOf(await votesOn(0, true, [senate]))).toBe(
-      "Roll-call votes This site has no roll-call votes on H.R. 5. Senate votes may be behind.",
+      "This site has no roll-call votes on H.R. 5. Senate votes may be behind.",
     );
   });
 
   test("up to ten are all shown, without a link to more", async () => {
     const html = await votesOn(10);
     expect(stepsIn(html)).toHaveLength(10);
-    expect(textOf(html)).toMatch(
-      new RegExp(`^Roll-call votes ${recorded} February`),
-    );
+    expect(textOf(html)).toMatch(new RegExp(`^${recorded} February`));
     expect(html).not.toContain("/votes?");
   });
 
@@ -2145,6 +2194,7 @@ const renderPresident = (changes: Record<string, unknown> = {}) =>
       { month: "2025-02", kind: "notice", count: 6 },
     ],
     documents: { items: [order], total: 66, page: 1, pages: 2 },
+    facts: null,
     billCounts: [
       { stage: "law", count: 4, awaitingUpdate: 0 },
       { stage: "not-loaded", count: 7, awaitingUpdate: 0 },
@@ -2235,6 +2285,169 @@ test("each part of a bar has one class and one fill in the markup, and the legen
   expect(html.match(/<pattern[^>]*id="hatch"/g)).toHaveLength(1);
 });
 
+test("the chart of one kind counts only that kind, with a floor for each document", async () => {
+  const html = await renderPresident({ kind: "notice" });
+  expect(html).toContain(
+    "Bar chart of the notices signed in each month from January 2025 to December 2026. A document without a signing date is in the month it was published. The month with the most was February 2025, with 6.",
+  );
+  expect(html).not.toContain("Parts of each bar");
+  expect(html.match(/<rect[^>]*class="tower/g)).toHaveLength(1);
+  expect(html.match(/<line[^>]*class="floor"/g)).toHaveLength(6);
+  expect(textOf(html)).toContain(
+    "Notices by month Usually says that a national emergency declared earlier continues for another year.",
+  );
+});
+
+test("a month without documents keeps its place in the chart and says 0", async () => {
+  const months = [
+    { month: "2025-01", kind: "notice", count: 2 },
+    { month: "2025-03", kind: "notice", count: 1 },
+  ];
+  const now = new Date("2025-04-10T12:00:00Z");
+  for (const kind of [undefined, "notice"]) {
+    const html = await renderPresident({ months, now, kind });
+    const numbers = [
+      ...html.matchAll(
+        /<text[^>]*class="count[^"]*"[^>]*x="([^"]*)"[^>]*>(\d+)</g,
+      ),
+    ].map(([, x, number]) => [x, number]);
+    // Four months of a quarter of the width each. The newest is not over, so it has no 0.
+    expect(numbers, kind).toEqual([
+      ["12.5%", "2"],
+      ["37.5%", "0"],
+      ["62.5%", "1"],
+    ]);
+    const bars = [
+      ...html.matchAll(
+        /<rect[^>]*class="(?:part others|tower[^"]*)"[^>]*x="([\d.]+)%"/g,
+      ),
+    ].map(([, x]) => Math.round(100 * Number(x)) / 100);
+    expect(bars, kind).toEqual([1.25, 51.25]);
+  }
+});
+
+const facts = {
+  busiestDay: { day: "2025-01-20", count: 41 },
+  emergencyNotices: 5,
+  revokingOrders: 12,
+};
+
+test("the parts about the whole term stand between the rows, and only with their facts", async () => {
+  const items = Array.from({ length: 20 }, (_, index) => ({
+    ...order,
+    documentNumber: `2026-${index}`,
+    title: `Title ${index}`,
+  }));
+  const documents = { items, total: 66, page: 1, pages: 2 };
+  const text = textOf(await renderPresident({ documents, facts }));
+  const parts = [
+    "Title 4",
+    "Far from the norm",
+    "Title 5",
+    "What gets signed",
+    "Title 12",
+    "Bills of the",
+  ];
+  expect(parts.map((part) => text.indexOf(part))).toEqual(
+    parts.map((part) => text.indexOf(part)).toSorted((a, b) => a - b),
+  );
+  for (const sentence of [
+    "60 documents are from January 2025.",
+    "41 documents were signed on January 20, 2025.",
+    "5 of the 6 notices continue a national emergency declared earlier.",
+    "12 of the 60 executive orders revoke an earlier document or part of one",
+    "January 2025 Furthest from the median 60 documents",
+    "It counts from January 20, 2025, when the term began.",
+    "Executive orders 91% 60",
+    "The record does not say why.",
+  ]) {
+    expect(text).toContain(sentence);
+  }
+  // The shares have what each kind is, so it is not said twice.
+  expect(text).not.toContain("What each kind is");
+  const without = textOf(await renderPresident({ documents }));
+  expect(without).not.toMatch(/Did you know|Far from the norm|gets signed/);
+  expect(without).toContain("What each kind is");
+  for (let index = 0; index < items.length; index += 1) {
+    expect(without).toContain(`Title ${index} `);
+    expect(text).toContain(`Title ${index} `);
+  }
+});
+
+test("a short list keeps its parts, and its pages stand after all of them", async () => {
+  const text = textOf(await renderPresident({ facts }));
+  const order = ["A title", "Far from the norm", "gets signed", "Page 1 of 2"];
+  const places = order.map((part) => text.indexOf(part));
+  expect(places).not.toContain(-1);
+  expect(places).toEqual(places.toSorted((a, b) => a - b));
+});
+
+test("the line comes out of every opening that it goes into, whatever the page shows", async () => {
+  const items = (count: number) =>
+    Array.from({ length: count }, (_, index) => ({
+      ...order,
+      documentNumber: `2026-${index}`,
+    }));
+  const listOf = (count: number, page = 1) => ({
+    items: items(count),
+    total: count,
+    page,
+    pages: 1,
+  });
+  const oneMonth = [{ month: "2026-12", kind: "executive-order", count: 1 }];
+  const noFacts = { busiestDay: null, emergencyNotices: 0, revokingOrders: 0 };
+  const states: Record<string, Record<string, unknown>> = {
+    "a long list": { documents: listOf(50), facts },
+    "a short list": { documents: listOf(6), facts },
+    "one document": {
+      documents: listOf(1),
+      months: oneMonth,
+      facts: noFacts,
+    },
+    "one document in the first month": {
+      documents: listOf(1),
+      months: [{ month: "2025-01", kind: "notice", count: 1 }],
+      facts: noFacts,
+      now: new Date("2025-01-25T12:00:00Z"),
+    },
+    "one kind": { kind: "notice" },
+    "a kind without documents": { kind: "other", documents: listOf(0) },
+    "a later page": { documents: listOf(3, 2) },
+    "no president": { president: null, months: [], documents: listOf(0) },
+  };
+  for (const [name, changes] of Object.entries(states)) {
+    const html = await renderPresident(changes);
+    const ports = [...html.matchAll(/class="port (out|into)"/g)].map(
+      ([, way]) => way,
+    );
+    // The first is where the line comes out of the title, and the last leaves it above the ground.
+    expect(
+      ports.map((way, index) => way === (index % 2 === 0 ? "out" : "into")),
+      name,
+    ).toEqual(ports.map(() => true));
+    expect(ports.length % 2, name).toBe(1);
+    // A reader who cannot see the page finds no list without rows.
+    expect(html, name).not.toMatch(
+      /<section[^>]*aria-label="More of the list"[^>]*>\s*<div[^>]*>\s*(<span[^>]*><\/span>\s*)*<\/div>/,
+    );
+  }
+  const single = textOf(await renderPresident(states["one document"]));
+  expect(single).toContain("Executive orders 100% 1");
+  expect(single).toContain("A numbered order from the president");
+});
+
+test("the links of the list lead to the chart on its first page and to the rows on a later one", async () => {
+  const first = await renderPresident();
+  const later = await renderPresident({
+    documents: { items: [order], total: 66, page: 2, pages: 2 },
+  });
+  for (const html of [first, later]) {
+    expect(html.match(/id="list"/g)).toHaveLength(1);
+  }
+  expect(first.indexOf('id="list"')).toBeLessThan(first.indexOf("<pattern"));
+  expect(later.indexOf('id="list"')).toBeGreaterThan(later.indexOf("<pattern"));
+});
+
 test("long notes are folded", async () => {
   const long = { ...order, dispositionNotes: "See: EO 1; ".repeat(40) };
   const html = await renderPresident({
@@ -2260,7 +2473,7 @@ test("each kind links to its list, with its count, and the links keep a Congress
     },
   ]);
   expect(links.find(({ current }) => current)?.text).toBe("Notices 6");
-  expect(links.at(-1)?.href).toBe(
+  expect(links.find(({ text }) => text === "Next page")?.href).toBe(
     "/president?kind=notice&congress=119&page=2#list",
   );
 });
@@ -2283,7 +2496,7 @@ test("without a document the page has no chart, list, or number of them", async 
   expect(text).toContain(
     "This site has no presidential documents from the current term yet.",
   );
-  expect(text).not.toMatch(/Kinds of document|each month/);
+  expect(text).not.toMatch(/Kind of document|by month|each month/);
 });
 
 test("a Congress without bills has none, which says nothing about its votes", async () => {
@@ -2605,4 +2818,195 @@ describe("topics", () => {
     expect(none).not.toContain("Topics");
     expect(none).toContain("Nothing matched");
   });
+});
+
+describe("one vote on a bill's page", () => {
+  const draw = (fields: Record<string, unknown>) =>
+    render(BillVotes, {
+      bill: { congress: 119, type: "hr", number: 5 },
+      votes: [{ ...voteRow, ...fields }],
+      hasHistory: false,
+      behind: [],
+    });
+  const parties = [
+    { party: "D", yeas: 10, nays: 30 },
+    { party: "R", yeas: 50, nays: 10 },
+  ];
+  const sides = {
+    kind: "passage",
+    outcome: "passed",
+    yeas: 60,
+    nays: 40,
+    present: 1,
+    notVoting: 5,
+    requirement: "1/2",
+  };
+
+  test("has the figures, what was needed, the parties, and who did not vote", async () => {
+    const html = await draw({ ...sides, parties });
+    const text = textOf(html);
+    for (const part of [
+      "60 yes 40 no",
+      "Needed to pass: more than half of those voting",
+      "Voted yes: 10 Democrats 50 Republicans",
+      "Voted no: 30 Democrats 10 Republicans",
+      "Present: 1",
+      "Did not vote: 5",
+    ]) {
+      expect(text).toContain(part);
+    }
+    // Each party's part stands under the part of the bar for its side.
+    const bar = /<svg class="parties[\s\S]*?<\/svg>/.exec(html)?.[0] ?? "";
+    expect(
+      [...bar.matchAll(/ x="([\d.]+)%" width="([\d.]+)%"/g)].map((match) =>
+        match.slice(1).map(Number),
+      ),
+    ).toEqual([
+      [0, 10],
+      [10, 50],
+      [60, 30],
+      [90, 10],
+    ]);
+  });
+
+  test("has no party split when the parties do not add up to the result", async () => {
+    const html = await draw({ ...sides, parties: parties.slice(1) });
+    expect(textOf(html)).not.toContain("Voted yes:");
+    expect(html).not.toContain('class="parties');
+  });
+
+  test("has no bar when the record has no sides", async () => {
+    const html = await draw({
+      ...sides,
+      kind: "quorum",
+      yeas: 0,
+      nays: 0,
+      parties: [],
+    });
+    expect(textOf(html)).toContain("1 present");
+    expect(html).not.toContain('class="bars');
+  });
+});
+
+describe("the chapter that sets a bill against the others", () => {
+  const draw = (counts: ScaleCount[]) => {
+    const bill = {
+      label: "H.R. 5",
+      congress: 120,
+      stage: "introduced",
+    } as const;
+    return render(BillScale, {
+      name: "scale",
+      side: "left",
+      crosses: true,
+      bill,
+      facts: scaleFacts(bill.label, bill, counts),
+      topic: topics[0],
+      counts,
+    });
+  };
+  const introduced = (sameTopic: number): ScaleCount => ({
+    stage: "introduced",
+    count: 900,
+    labeled: 800,
+    sameTopic,
+  });
+  const notLoaded: ScaleCount = {
+    stage: "not-loaded",
+    count: 50,
+    labeled: 0,
+    sameTopic: 0,
+  };
+  const law: ScaleCount = { ...notLoaded, stage: "law" };
+  /** The parts of the line and the charts, in order. */
+  const wayOf = (html: string) =>
+    [
+      ...html.matchAll(/class="(port into|port out|[^"]*\btunnel\b[^"]*)"/g),
+    ].map(([, name = ""]) => (name.includes("tunnel") ? "chart" : name));
+  const through = ["port into", "chart", "port out"];
+
+  test.each([
+    // No count of laws is given while one may still be waiting to be loaded.
+    ["no count of laws and few dots", [introduced(3), notLoaded], []],
+    ["no count of laws and many dots", [introduced(300), notLoaded], through],
+    ["a count of laws and few dots", [introduced(3), law], through],
+    [
+      "a count of laws and many dots",
+      [introduced(300), law],
+      [...through, ...through],
+    ],
+    ["a count of laws and no topic", [introduced(0), law], through],
+  ])(
+    "with %s, the line leaves each tunnel that it enters",
+    async (_, counts, way) => {
+      const html = await draw(counts);
+      expect(wayOf(html)).toEqual(way);
+    },
+  );
+
+  test.each([
+    ["bill", "H.R. 5"],
+    ["concurrent resolution", "H.Con.Res. 5"],
+  ] as const)(
+    "the stage of a %s has the words that hold for all those counted",
+    async (_, label) => {
+      const bill = {
+        label,
+        congress: 119,
+        stage: "passed-house",
+      } as const;
+      const counts: ScaleCount[] = [
+        { stage: "passed-house", count: 30, labeled: 30, sameTopic: 4 },
+        { ...introduced(0), count: 20 },
+      ];
+      const html = await render(BillScale, {
+        name: "scale",
+        side: "left",
+        crosses: true,
+        bill,
+        facts: scaleFacts(label, bill, counts),
+        topic: topics[0],
+        counts,
+      });
+      const text = textOf(html);
+      expect(text).toContain(
+        `30 of the 50 bills and resolutions in the 119th Congress are at the stage “Passed the House”, and ${label} is one of them.`,
+      );
+      expect(text).toContain("Passed the House: 4");
+      expect(text).not.toContain("Agreed to");
+    },
+  );
+
+  test("the topic stands in the first part when there is no count of laws", async () => {
+    const html = await draw([introduced(3), notLoaded]);
+    const [, first = ""] = html.split('class="leg');
+    expect(textOf(first)).toContain("bills and resolutions in the 120th");
+    expect(first).toContain('class="dots"');
+    expect(textOf(html)).not.toContain("have become law");
+  });
+});
+
+test("cost estimates of which one could not be read are not shown as all of them", async () => {
+  const estimates = [3, 2, 1].map((id) => ({
+    title: `Estimate ${id}`,
+    description: null,
+    publishedAt: new Date(`2025-0${id}-03T17:00:00Z`),
+    url: `https://www.cbo.gov/publication/${id}`,
+  }));
+  const draw = async (isComplete: boolean) =>
+    textOf(
+      await render(CostEstimates, { bill: "H.R. 5", estimates, isComplete }),
+    );
+  const all = await draw(true);
+  expect(all).toContain("Newest estimate, March 3, 2025");
+  expect(all).toContain("Other estimates: 2");
+  expect(all).not.toContain("could not load");
+  const some = await draw(false);
+  expect(some).toContain("Estimate 3");
+  expect(some).toContain("March 3, 2025");
+  expect(some).toContain(
+    "Congress.gov lists others that this site could not load.",
+  );
+  expect(some).toContain("Other estimates on this site: 2");
+  expect(some).not.toContain("Newest");
 });

@@ -1,6 +1,8 @@
 ---
 import MoneyFigures from "../components/MoneyFigures.astro";
+import MoneyHead from "../components/money/MoneyHead.astro";
 import Sources from "../components/Sources.astro";
+import KeepGoing from "../components/votes/KeepGoing.astro";
 import { db } from "../db/instance";
 import Base from "../layouts/Base.astro";
 import { afterMoney } from "../lib/next-pages";
@@ -8,6 +10,7 @@ import { now } from "../lib/now";
 import { SITE_NAME } from "../lib/site";
 import { moneyPage } from "../queries/money";
 import { shownCongresses } from "../queries/shown-congresses";
+import "../styles/money.css";
 
 // What each figure counts is in docs/wiki/money-page.md.
 
@@ -20,17 +23,20 @@ const datasets = "https://fiscaldata.treasury.gov/datasets";
   title={`The federal government's money | ${SITE_NAME}`}
   lastUpdated={page.updated}
   sources={["US Treasury"]}
-  next={afterMoney(shown)}
+  credit="Photograph: Carol M. Highsmith Archive, Library of Congress"
 >
   <h1 slot="head">The federal government's money</h1>
-  <MoneyFigures {...page} />
-  <p>
-    <a href="/methodology#money">How the figures on money are worked out</a>
-  </p>
-  <Sources
-    items={[
-      { label: "Debt to the Penny, US Treasury", href: `${datasets}/debt-to-the-penny/` },
-      { label: "Monthly Treasury Statement, US Treasury", href: `${datasets}/monthly-treasury-statement/` },
-    ]}
-  />
+  <MoneyHead slot="head" {...page} />
+  <div slot="wide" class="money-page">
+    <MoneyFigures {...page} />
+    <KeepGoing stations={afterMoney(shown)} meets="congress" />
+    <div class="stretch sources">
+      <Sources
+        items={[
+          { label: "Debt to the Penny, US Treasury", href: `${datasets}/debt-to-the-penny/` },
+          { label: "Monthly Treasury Statement, US Treasury", href: `${datasets}/monthly-treasury-statement/` },
+        ]}
+      />
+    </div>
+  </div>
 </Base>

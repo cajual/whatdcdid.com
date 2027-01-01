@@ -311,13 +311,13 @@ const rows = votes.map((vote) => {
   }
 
   /* A target for a finger. */
-  @media (pointer: coarse), (max-width: 47.99rem) {
+  @media (pointer: coarse), (width < 48rem) {
     .on a {
       min-height: 2.75rem;
     }
   }
 
-  @media (min-width: 48rem) {
+  @media (width >= 48rem) {
     li {
       grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
       padding-block: 1.3rem;
@@ -353,7 +353,7 @@ const rows = votes.map((vote) => {
   }
 
   /* On a narrower page the line wraps, and a dot could start a new one. */
-  @media (min-width: 62rem) {
+  @media (width >= 62rem) {
     .meta > * + *:not(.outcome + *)::before {
       display: inline-block;
       width: 0.35em;

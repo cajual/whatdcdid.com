@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { e2eNow } from "./fixtures";
 import { databaseWithoutRecords } from "./guard";
+import { lineAndWhatItTouches } from "./metro-line";
 import { sidewaysScroll } from "./pages";
 import { withServer } from "./servers";
 
@@ -49,6 +50,9 @@ test("the callouts and the months are about the chamber shown, and give no reaso
   await expect(region(page, "Votes with own party")).toHaveCount(0);
   const both = region(page, "Votes missed");
   await expect(both).toContainText("The record does not say why.");
+  await expect(both).toContainText(
+    "The median is the middle member when all of them are put in order, or halfway between the two in the middle.",
+  );
   await expect(both).toContainText("Median for the House");
   await expect(both).toContainText("Median for the Senate");
   await page.goto("/votes?chamber=house");
@@ -114,96 +118,13 @@ for (const width of [320, 390, 820, 1280, 2560]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/votes");
     expect(await sidewaysScroll(page)).toBe(0);
-    const { lines, touched } = await page.evaluate(() => {
-      const isShown = (element: Element) =>
-        element.getClientRects().length > 0 &&
-        getComputedStyle(element).visibility !== "hidden";
-      const root = document.querySelector(".votes-page") ?? document.body;
-      const boxes: {
-        left: number;
-        right: number;
-        top: number;
-        bottom: number;
-      }[] = [];
-      // The straight parts are drawn in CSS, before the content of their block.
-      for (const element of root.querySelectorAll(
-        ".metro, .keep-going li, .onward",
-      )) {
-        for (const pseudo of ["::before", "::after"]) {
-          const style = getComputedStyle(element, pseudo);
-          if (style.content === "none" || style.position !== "absolute")
-            continue;
-          const parent = (
-            element.matches(".onward") ? element.closest("li") : element
-          )?.getBoundingClientRect();
-          if (!parent) continue;
-          const left = parent.left + Number.parseFloat(style.left);
-          const top = parent.top + Number.parseFloat(style.top);
-          boxes.push({
-            left,
-            top,
-            right: left + Number.parseFloat(style.width),
-            bottom: top + Number.parseFloat(style.height),
-          });
-        }
-      }
-      for (const level of root.querySelectorAll(".metro-lane > span")) {
-        boxes.push(level.getBoundingClientRect());
-      }
-      const straight = boxes.length;
-      for (const path of root.querySelectorAll<SVGGeometryElement>(
-        "path.metro-colour",
-      )) {
-        const matrix = path.getScreenCTM();
-        if (!isShown(path) || !matrix) continue;
-        const length = path.getTotalLength();
-        const count = Math.ceil((length * matrix.a) / 6);
-        for (let index = 0; index <= count; index++) {
-          const at = path.getPointAtLength((length * index) / count);
-          const { x, y } = new DOMPoint(at.x, at.y).matrixTransform(matrix);
-          boxes.push({ left: x, right: x, top: y, bottom: y });
-        }
-      }
-      const things: { box: DOMRect; what: string }[] = [];
-      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        const parent = node.parentElement;
-        if (!node.textContent?.trim() || !parent || !isShown(parent)) continue;
-        if (
-          parent.closest(
-            "details:not([open]) > :not(summary), .for-screen-readers",
-          )
-        )
-          continue;
-        const range = document.createRange();
-        range.selectNodeContents(node);
-        // A long title is cut after two lines, and the rest of it is not drawn.
-        const cut = parent.closest(".title")?.getBoundingClientRect().bottom;
-        for (const box of range.getClientRects()) {
-          if (cut !== undefined && box.top >= cut - 1) continue;
-          things.push({ box, what: node.textContent.trim().slice(0, 40) });
-        }
-      }
-      for (const chart of root.querySelectorAll(".cells, .bar, .group svg")) {
-        things.push({ box: chart.getBoundingClientRect(), what: "a chart" });
-      }
-      return {
-        lines: [straight, boxes.length - straight],
-        touched: things
-          .filter(({ box }) =>
-            boxes.some(
-              (line) =>
-                line.right > box.left &&
-                line.left < box.right &&
-                line.bottom > box.top &&
-                line.top < box.bottom,
-            ),
-          )
-          .map(({ what }) => what),
-      };
-    });
+    const { lines, pathsWithoutPoints, touched } = await lineAndWhatItTouches(
+      page,
+      { root: ".votes-page", charts: ".cells, .bar, .group svg" },
+    );
     expect(lines[0]).toBeGreaterThan(6);
     expect(lines[1]).toBeGreaterThan(50);
+    expect(pathsWithoutPoints).toBe(0);
     expect(touched).toEqual([]);
   });
 }

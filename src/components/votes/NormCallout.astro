@@ -63,7 +63,7 @@ const charts = groups.map((group) => {
     <h2 id={`norm-${measure}`}>{title}</h2>
     <div class="about">
       <p class="say">The members furthest from the median {chamber ? `in the ${chamberNames[chamber]}` : "in each chamber"}, of those listed in every vote of their chamber in the {ordinal(congress)} Congress.</p>
-      <p>The median is the middle member when all of them are put in order. {what}</p>
+      <p>The median is the middle member when all of them are put in order, or halfway between the two in the middle. {what}</p>
     </div>
     <div class="pair">
       {

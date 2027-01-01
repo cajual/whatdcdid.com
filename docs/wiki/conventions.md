@@ -16,7 +16,7 @@ Most recorded responses are from the Congress.gov API; [its page](integration-co
 
 ## Browser tests
 
-`pnpm run e2e` runs the specs in `e2e/*.spec.ts` in Chromium with Playwright. It builds the site, starts the production server on port 4329, and stops it afterwards. Four specs start servers of their own, on the four ports above it and on the seventh, and `withServer` in `e2e/servers.ts` starts those that need another database. `E2E_PORT` moves all six, which `e2ePort` in `e2e/ports.ts` reads. `pnpm run e2e:install` downloads the browser that belongs to the pinned Playwright version into your user cache. To run one file, use `pnpm run e2e e2e/home.spec.ts`. After a failure, `pnpm exec playwright show-report` opens the report, which includes a trace of each failed test.
+`pnpm run e2e` runs the specs in `e2e/*.spec.ts` in Chromium with Playwright. It builds the site, starts the production server on port 4329, and stops it afterwards. Six specs start servers of their own on the seven ports above it, each on a port that no other uses, because the specs run at the same time, and `withServer` in `e2e/servers.ts` starts those that need another database. `E2E_PORT` moves all eight, which `e2ePort` in `e2e/ports.ts` reads. `pnpm run e2e:install` downloads the browser that belongs to the pinned Playwright version into your user cache. To run one file, use `pnpm run e2e e2e/home.spec.ts`. After a failure, `pnpm exec playwright show-report` opens the report, which includes a trace of each failed test.
 
 **The database.** The browser tests use the database named by `E2E_DATABASE_URL`, not the one Vitest uses, because both empty their tables and would delete each other's rows if they ran at the same time. Before the first test, `e2e/global-setup.ts` creates the database if it is missing, applies the migrations, and calls `seedDatabase` in `e2e/seed.ts`. The setup stops the run unless the database name ends in `_e2e_test`, and also if `TEST_DATABASE_URL` leads to a database of the same name. `seedDatabase` checks the name again itself, so a script that passes it another database empties nothing. The database is seeded once for the whole run, so a spec must not change it.
 
@@ -54,6 +54,10 @@ Four settings in `biome.json` need a reason, which JSON has no room for:
 - Markdown is excluded. Biome would pad every table to equal column widths, so changing one cell could change every row in the diff.
 - `docs/superpowers` is excluded with `!!`, because the mockups there are kept as Ryan approved them and break the lint rules for pages.
 - `.claude/worktrees` and `.superpowers`, which hold agents' local working files, are excluded with `!!`, which keeps Biome from scanning them at all. Each git worktree under `.claude/worktrees` has its own `biome.json`, and Biome stops with an error when it finds a second root configuration inside the project.
+
+## Widths in CSS
+
+Two layouts that meet at a width use one number in range syntax, `(width < 700px)` and `(width >= 700px)`, and a layout between two others is `(700px <= width < 1100px)`. A window can be 699.33 pixels wide, as at a zoom of 150%, and with `max-width: 699px` beside `min-width: 700px` it had neither layout: the home page lost its lines. `src/styles/breakpoints.test.ts` fails on such a pair and says what it cannot see, and `e2e/layout-gaps.spec.ts` opens pages at such widths.
 
 ## Worktrees for work in parallel
 

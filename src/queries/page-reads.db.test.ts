@@ -161,12 +161,18 @@ test("a bill's page and its time of the last update are of one state", async () 
   expect(await billPage(db, key)).toEqual({
     bill: expected,
     votes: [],
+    // As the two lists of bills above count them, although the change loads every bill.
+    scale: [
+      { stage: "in-committee", count: 2, labeled: 0, sameTopic: 0 },
+      { stage: "not-loaded", count: 2, labeled: 0, sameTopic: 0 },
+    ],
     updated: before,
     sources: ["Congress.gov"],
     behind: [],
   });
-  // The bill, its actions, cosponsors, and summary, its votes, and the update time.
-  expect(changes()).toBe(6);
+  // The bill, its actions, cosponsors, summary, and cost estimates, its votes, the counts of the
+  // Congress, and the update time.
+  expect(changes()).toBe(8);
   expect(await lastUpdated(db, ["members", "bills"])).toEqual(after);
 });
 
@@ -398,14 +404,41 @@ test("the president's page shows one state of the database", async () => {
   const expected = await presidentPage(db, list);
   const changes = commitAfterEachRead(ingestDocuments);
   const page = await presidentPage(db, list);
-  // The president, the bills by stage, the update time, the documents by month, and the list.
-  expect(changes()).toBe(5);
+  // The president, the bills by stage, the update time, the documents by month, the list, and the
+  // facts about the whole term.
+  expect(changes()).toBe(6);
   expect(page).toEqual(expected);
   expect(page).toMatchObject({
     months: [{ count: 1 }],
     documents: { total: 1, items: [{ title: "Title of 2026-1" }] },
     updated: before,
   });
+});
+
+test("with a kind or on a later page those facts are left out, and so is their read", async () => {
+  await addDocument(db, "2026-1");
+  const changes = commitAfterEachRead(ingestDocuments);
+  const { facts } = await presidentPage(db, {
+    congress: 119,
+    page: 1,
+    kind: "executive-order",
+  });
+  expect(changes()).toBe(5);
+  expect(facts).toBeNull();
+  expect(
+    (await presidentPage(db, { congress: 119, page: 2 })).facts,
+  ).toBeNull();
+  expect(changes()).toBe(10);
+});
+
+test("without a document of the term only the president, the bills, and the update time are read", async () => {
+  const changes = commitAfterEachRead(async () => {});
+  const { president, facts } = await presidentPage(db, {
+    congress: 119,
+    page: 1,
+  });
+  expect(changes()).toBe(3);
+  expect([president, facts]).toEqual([null, null]);
 });
 
 test("the search page of a named bill shows one state of the database", async () => {
@@ -620,19 +653,19 @@ async function addVotesOfBoth() {
   );
 }
 
-test("the votes on a bill's page are of the same state, with one read more than without them", async () => {
+test("the votes on a bill's page are of the same state, with their parties in one read more", async () => {
   await addVotesOfBoth();
   const key = { congress: 119, type: "hr", number: 1 } as const;
   const expected = await billPage(db, key);
   const changes = commitAfterEachRead(ingestVotes);
   const page = await billPage(db, key);
-  // As above, and three for the sponsor.
-  expect(changes()).toBe(9);
+  // As above, three for the sponsor, and one for the parties.
+  expect(changes()).toBe(12);
   expect(page).toEqual(expected);
   expect(page).toMatchObject({
     votes: [
-      { chamber: "house", outcome: "passed" },
-      { chamber: "senate", outcome: "passed" },
+      { chamber: "house", outcome: "passed", parties: [{ yeas: 1 }] },
+      { chamber: "senate", outcome: "passed", parties: [{ yeas: 1 }] },
     ],
     updated: before,
     sources: ["Congress.gov", "Senate.gov"],
@@ -701,7 +734,7 @@ test("a bill's page says which chambers may be behind, whichever votes it has, i
     sources: ["Congress.gov"],
     behind: [house, senate],
   });
-  expect(changes()).toBe(6);
+  expect(changes()).toBe(8);
 });
 
 test("the time of a page goes by the votes of the chambers it shows, and by no other", async () => {
@@ -917,7 +950,7 @@ test("the page on money shows one state of the database", async () => {
     await finish(after);
   });
   const page = await moneyPage(db);
-  // The newest day, the one a year before, the last of each year, the months, the purposes, and
+  // The two newest days, the one a year before, the last of each year, the months, the purposes, and
   // the update time.
   expect(changes()).toBe(6);
   expect(page).toEqual(expected);
