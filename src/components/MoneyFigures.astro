@@ -9,6 +9,7 @@ import {
   formatMoney,
   formatMonth,
   formatMonths,
+  leftOutYears,
   purposeBars,
   yearSoFar,
 } from "../lib/money";
@@ -167,7 +168,7 @@ const sizeOf = (amount: bigint) => (amount < 0n ? -amount : amount);
       }
     </div>
   </div>
-  {years.length > 1 && <YearsChart years={years} />}
+  {years.length > 1 && <YearsChart years={years} leftOut={leftOutYears(months)} />}
 </section>
 
 {
