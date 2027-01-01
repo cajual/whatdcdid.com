@@ -161,12 +161,18 @@ test("a bill's page and its time of the last update are of one state", async () 
   expect(await billPage(db, key)).toEqual({
     bill: expected,
     votes: [],
+    // As the two lists of bills above count them, although the change loads every bill.
+    scale: [
+      { stage: "in-committee", count: 2, labeled: 0, sameTopic: 0 },
+      { stage: "not-loaded", count: 2, labeled: 0, sameTopic: 0 },
+    ],
     updated: before,
     sources: ["Congress.gov"],
     behind: [],
   });
-  // The bill, its actions, cosponsors, and summary, its votes, and the update time.
-  expect(changes()).toBe(6);
+  // The bill, its actions, cosponsors, summary, and cost estimates, its votes, the counts of the
+  // Congress, and the update time.
+  expect(changes()).toBe(8);
   expect(await lastUpdated(db, ["members", "bills"])).toEqual(after);
 });
 
@@ -620,19 +626,19 @@ async function addVotesOfBoth() {
   );
 }
 
-test("the votes on a bill's page are of the same state, with one read more than without them", async () => {
+test("the votes on a bill's page are of the same state, with their parties in one read more", async () => {
   await addVotesOfBoth();
   const key = { congress: 119, type: "hr", number: 1 } as const;
   const expected = await billPage(db, key);
   const changes = commitAfterEachRead(ingestVotes);
   const page = await billPage(db, key);
-  // As above, and three for the sponsor.
-  expect(changes()).toBe(9);
+  // As above, three for the sponsor, and one for the parties.
+  expect(changes()).toBe(12);
   expect(page).toEqual(expected);
   expect(page).toMatchObject({
     votes: [
-      { chamber: "house", outcome: "passed" },
-      { chamber: "senate", outcome: "passed" },
+      { chamber: "house", outcome: "passed", parties: [{ yeas: 1 }] },
+      { chamber: "senate", outcome: "passed", parties: [{ yeas: 1 }] },
     ],
     updated: before,
     sources: ["Congress.gov", "Senate.gov"],
@@ -701,7 +707,7 @@ test("a bill's page says which chambers may be behind, whichever votes it has, i
     sources: ["Congress.gov"],
     behind: [house, senate],
   });
-  expect(changes()).toBe(6);
+  expect(changes()).toBe(8);
 });
 
 test("the time of a page goes by the votes of the chambers it shows, and by no other", async () => {

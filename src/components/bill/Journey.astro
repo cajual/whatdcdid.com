@@ -1,0 +1,97 @@
+---
+import type { JourneyStep } from "../../lib/bill-page";
+import { formatDate } from "../../lib/format";
+
+// A bill's own way as a metro line with a station for each step of `stageSteps`. On a wide page it
+// leaves the page's line and climbs to the right. On a narrower one it is the page's line.
+
+type Props = {
+  /** The bill's label, such as "H.R. 1". */
+  bill: string;
+  steps: JourneyStep[];
+  stageLabel: string;
+  /** Said after the last step reached, when the stage may be behind the record. */
+  asOf?: string | undefined;
+};
+
+const { bill, steps, stageLabel, asOf } = Astro.props;
+
+// A step still to come gets no words: the stage does not say that it never happened. See
+// docs/wiki/page-words.md.
+const isReached = (step: JourneyStep | undefined) =>
+  step !== undefined && step.state !== "todo";
+const end = steps.findIndex(({ state }) => state === "ended");
+const stations = steps.map((step, index) => {
+  const next = steps[index + 1];
+  const before = steps[index - 1];
+  return {
+    ...step,
+    // The line is filled between two steps that were reached, and empty to one that was not.
+    onward: isReached(step) && isReached(next) ? "filled" : "empty",
+    from:
+      index === 0 || (isReached(step) && isReached(before))
+        ? "filled"
+        : "empty",
+    // On a wide page nothing leads on from where a bill was stopped.
+    stops: !next || (end !== -1 && index >= end),
+    climbs: next !== undefined && next.level > step.level,
+  };
+});
+const top = Math.max(...steps.map(({ level }) => level));
+const climb = "M0 23H.5Q3 23 4.800 21.200L21.200 4.800Q23 3 25.500 3H26";
+// The president's line comes down to the station from the right.
+const joins = "M5 17L17.200 4.800Q19 3 21.500 3H25";
+---
+
+<div class="journey" data-top={top}>
+  <svg class="leaves" viewBox="0 0 24 21" aria-hidden="true">
+    <svg x="6" width="18" height="21" viewBox="6 0 18 21">
+      <path class="casing" d="M3 0L16.200 13.200Q18 15 20.500 15H24" />
+      <path class="edge" d="M3 0L16.200 13.200Q18 15 20.500 15H24" />
+    </svg>
+    <path class="fill" d="M3 0L16.200 13.200Q18 15 20.500 15H24" />
+  </svg>
+  <ol role="list" aria-label={`Progress of ${bill}`}>
+    {
+      stations.map(({ label, state, what, day, level, onward, from, stops, climbs }) => (
+        <li
+          data-state={state}
+          data-level={level}
+          data-onward={onward}
+          data-from={from}
+          class:list={{ stops, climbs, meets: label === "President" }}
+          aria-current={state === "current" || state === "ended" ? "step" : undefined}
+        >
+          {climbs && !stops && (
+            <svg class="climb" viewBox="0 0 26 26" aria-hidden="true">
+              <path class="casing" d={climb} />
+              <path class="edge" d={climb} />
+              <path class="fill" d={climb} />
+            </svg>
+          )}
+          {label === "President" && (
+            <span class="president-line" aria-hidden="true">
+              <svg viewBox="0 0 25 21">
+                <path class="casing" d={joins} />
+                <path class="edge" d={joins} />
+                <path class="fill" d={joins} />
+              </svg>
+            </span>
+          )}
+          <span class="station" aria-hidden="true">
+            {state === "ended" && <svg viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15" /></svg>}
+          </span>
+          <span class="name">{label}</span>{" "}
+          {what && <span class="what">{what}</span>}{" "}
+          {day && <time datetime={day}>{formatDate(day)}</time>}{" "}
+          {state === "done" && <span class="for-screen-readers">(reached)</span>}
+          {(state === "current" || state === "ended") && (
+            <span class="latest">
+              {state === "current" ? "Latest step reached" : stageLabel} {asOf}
+            </span>
+          )}
+        </li>
+      ))
+    }
+  </ol>
+</div>

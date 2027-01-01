@@ -19,7 +19,7 @@ The page is one stretch of the metro line of Congress, with each vote as a stop.
 
 - **With `member`, each row also says what that member cast**, as "Voted yes", "Did not vote", or "Voted for" and a name. Beside the outcome, a bare "No" could be read as the result. `castSentence` has the words, for a member's page too.
 
-`VoteStops` draws the rows here. `VoteRows` draws those on [a bill's page](bill-page.md) and [a member's page](members-pages.md#a-members-page), each of which leaves out what it already says. It lays itself out by the width it is given and not by the window, so it also fits in a column.
+`VoteStops` draws the rows here. `VoteRows` draws those on [a member's page](members-pages.md#a-members-page), which leaves out what it already says. [A bill's page](bill-page.md) draws its votes larger, with a component of its own. It lays itself out by the width it is given and not by the window, so it also fits in a column.
 
 ### The parts about the whole Congress
 

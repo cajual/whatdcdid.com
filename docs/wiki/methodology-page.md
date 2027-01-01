@@ -21,6 +21,7 @@ The labels of the stages come from `stageLabel`, and TypeScript fails if a stage
 | What the stage tracker shows | `stageSteps`; see [Words and figures on pages](page-words.md#the-stage-tracker) |
 | A member's party, office, and seat | [Queries for pages](queries.md#a-member-as-of-a-congress) |
 | What each number counts | The figures on every page, including the chart, the large numbers, and the seats on [the home page](home-page.md). A new figure needs an entry. The entry on the last 30 days says when the chart counts two Congresses, which `windowCongresses` decides. |
+| Cost estimates | What the `bills` source stores of them, and what [the bill page](bill-page.md) says |
 | Bills by the sponsor's party | `stagesAt` in `src/lib/party-bills.ts` and the conditions in `src/queries/party-bills.ts`; see [Bills by party](party-bills.md) |
 | Votes | The kinds, outcomes, and casts in `src/lib/votes.ts`, and how [a senator is linked](integration-votes.md). The labels and most sentences come from the code, so they change with it. |
 | How the parties and members voted | The definitions in [How the parties and members voted](party-votes.md), `voteTallies` in `src/queries/party-votes.ts` and `toMember` in `src/queries/member-votes.ts` |

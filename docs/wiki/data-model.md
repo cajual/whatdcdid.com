@@ -1,6 +1,6 @@
 # Data model
 
-The tables for members of Congress, bills, roll-call votes, and the president's documents are defined in `src/db/schema.ts`. The `members` source fills `members`, `member_terms`, and `member_parties`. The `bills` source fills `bills`, `bill_actions`, `bill_cosponsors`, and `bill_summaries`. The `votes` source fills `votes`, `vote_party_totals`, and `vote_positions`. It also fills `senate_lis_ids`. These three read the Congress.gov API, and `votes` also reads the Senate's own files. The `presidential-documents` source fills `presidential_documents` from the [Federal Register](integration-federal-register.md).
+The tables for members of Congress, bills, roll-call votes, and the president's documents are defined in `src/db/schema.ts`. The `members` source fills `members`, `member_terms`, and `member_parties`. The `bills` source fills `bills`, `bill_actions`, `bill_cosponsors`, `bill_summaries`, and `bill_cost_estimates`. The `votes` source fills `votes`, `vote_party_totals`, and `vote_positions`. It also fills `senate_lis_ids`. These three read the Congress.gov API, and `votes` also reads the Senate's own files. The `presidential-documents` source fills `presidential_documents` from the [Federal Register](integration-federal-register.md).
 
 `ingest_runs`, the table that records each ingest run, is described in [Architecture](architecture.md).
 
@@ -48,9 +48,9 @@ The last case arises when the detail has a latest action but no actions, or when
 
 ## Rows are keyed by position
 
-Terms, parties, actions, cosponsors, and summaries are lists in the API. Each row's key is its member or bill plus `position`, the row's index in the API's order. No combination of the other fields has been shown to be unique, and a unique constraint that a real record broke would stop the whole source. A member can leave a chamber and return within one Congress, for example, which gives two terms with the same Congress and chamber.
+Terms, parties, actions, cosponsors, summaries, and cost estimates are lists in the API. Each row's key is its member or bill plus `position`, the row's index in the API's order. No combination of the other fields has been shown to be unique, and a unique constraint that a real record broke would stop the whole source. A member can leave a chamber and return within one Congress, for example, which gives two terms with the same Congress and chamber.
 
-Deleting a member deletes its terms and parties, and deleting a bill deletes its actions, cosponsors, and summaries. A member who sponsored or cosponsored a stored bill cannot be deleted.
+Deleting a member deletes its terms and parties, and deleting a bill deletes its actions, cosponsors, summaries, and cost estimates. A member who sponsored or cosponsored a stored bill cannot be deleted.
 
 ## members
 
@@ -131,6 +131,16 @@ One row per entry in the bill's cosponsor list. A cosponsor who withdraws stays 
 ## bill_summaries
 
 One row per official summary of the bill, taken from its summaries list. A bill can have several, written at different points in its progress. `text_html` is HTML stored as received, so a page must sanitize it before sending it to a browser.
+
+## bill_cost_estimates
+
+One row per cost estimate of the Congressional Budget Office that the bill's detail lists: its title, the office's description, when it was published, and its address. The record has no amount. `title` is stored as received and can hold HTML entities, such as `CBO&#039;s`, so a page reads it with `plainText`. `description` is most often the version of the bill that the estimate is for, such as "As passed by the Senate on July 1, 2025". One of the nine on H.R. 1 is a remark instead, so a page does not call it a version.
+
+The rows of a bill are replaced as a set each time its detail is fetched, even when `detail_version` is the same. The version has no count of estimates, and nobody has shown that the update time moves when one is added. A bill that is otherwise unchanged is stored in a savepoint of its own too. If Postgres rejects one of its estimates, the bill keeps its old rows, counts as failed, and is tried again.
+
+`bills.cost_estimates_loaded` is true only after a fetch has stored the whole list. The table came after about 2,900 bills were stored, and a bill's page must not say that the office has no estimate when this site has not looked. Such a bill gets its estimates when Congress.gov next lists it as changed. A bill that never changes again needs its `needs_detail` set once by hand, which costs one request for each bill.
+
+An estimate in a form that the schema does not accept is left out, and the column is then false. The bill's other estimates are stored, and a page shows them and says that there are others. The column does not tell this case from a list that was never read, so the sentence for a bill without a stored estimate is true of both.
 
 ## Milestone dates
 
