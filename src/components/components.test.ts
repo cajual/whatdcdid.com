@@ -2298,6 +2298,34 @@ test("the chart of one kind counts only that kind, with a floor for each documen
   );
 });
 
+test("a month without documents keeps its place in the chart and says 0", async () => {
+  const months = [
+    { month: "2025-01", kind: "notice", count: 2 },
+    { month: "2025-03", kind: "notice", count: 1 },
+  ];
+  const now = new Date("2025-04-10T12:00:00Z");
+  for (const kind of [undefined, "notice"]) {
+    const html = await renderPresident({ months, now, kind });
+    const numbers = [
+      ...html.matchAll(
+        /<text[^>]*class="count[^"]*"[^>]*x="([^"]*)"[^>]*>(\d+)</g,
+      ),
+    ].map(([, x, number]) => [x, number]);
+    // Four months of a quarter of the width each. The newest is not over, so it has no 0.
+    expect(numbers, kind).toEqual([
+      ["12.5%", "2"],
+      ["37.5%", "0"],
+      ["62.5%", "1"],
+    ]);
+    const bars = [
+      ...html.matchAll(
+        /<rect[^>]*class="(?:part others|tower[^"]*)"[^>]*x="([\d.]+)%"/g,
+      ),
+    ].map(([, x]) => Math.round(100 * Number(x)) / 100);
+    expect(bars, kind).toEqual([1.25, 51.25]);
+  }
+});
+
 const facts = {
   busiestDay: { day: "2025-01-20", count: 41 },
   emergencyNotices: 5,
