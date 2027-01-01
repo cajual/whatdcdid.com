@@ -15,6 +15,7 @@ import {
   formatMoney,
   formatMonth,
   formatMonths,
+  leftOutYears,
   type MoneyMonth,
   purposeBars,
   shortMoney,
@@ -300,6 +301,38 @@ test("the complete years are in order, and one with a month missing is left out"
     2024, 2026,
   ]);
   expect(completeYears([])).toEqual([]);
+});
+
+test("a year between two complete ones is left out with the number of its months", () => {
+  // The first and the last are not between two complete ones.
+  const months = [
+    ...yearOf(2020, 3),
+    ...yearOf(2021),
+    ...yearOf(2022, 11),
+    ...yearOf(2024),
+    ...yearOf(2025, 2),
+  ];
+  expect(leftOutYears(months)).toEqual([
+    { fiscalYear: 2022, monthsLoaded: 11 },
+    { fiscalYear: 2023, monthsLoaded: 0 },
+  ]);
+  expect(leftOutYears([...yearOf(2023), ...yearOf(2024)])).toEqual([]);
+  expect(leftOutYears([])).toEqual([]);
+});
+
+test("a year that is left out keeps its place among the columns", () => {
+  const yearWith = (fiscalYear: number) => ({
+    fiscalYear,
+    receipts: 100n,
+    outlays: 200n,
+    deficit: 100n,
+    statementDate: "",
+  });
+  const { columns, middleOf } = yearsChart([2020, 2021, 2023].map(yearWith));
+  expect(columns.map(({ middle }) => middle)).toEqual([12.5, 37.5, 87.5]);
+  expect(middleOf(2022)).toBe(62.5);
+  expect(columns[2]?.receiptsBar.x).toBeCloseTo(77.5, 9);
+  expect(columns[2]?.balanceBar.width).toBeCloseTo(20, 9);
 });
 
 test("the gap between receipts and outlays is as long as the deficit or the surplus", () => {

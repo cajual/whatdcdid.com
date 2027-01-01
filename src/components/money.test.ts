@@ -331,6 +331,36 @@ test("a surplus stands on the line with its word, and a deficit hangs from it wi
   expect(html).toContain("1 of them has a surplus.");
 });
 
+test("a year with a month missing has an empty place, and the chart, its tip, and the table say so", async () => {
+  const months = yearsWith(1, 1, 2, 3).filter(
+    ({ fiscalYear, monthEnd }) =>
+      fiscalYear !== 2021 || monthEnd <= "2020-12-31",
+  );
+  const page = { ...full, months, outlays: null };
+  const html = await htmlOf(page);
+  const [chart = ""] =
+    /<div class="years"[\s\S]*?<\/svg>\s*<div[\s\S]*$/.exec(html) ?? [];
+  expect(chart.match(/<rect class="in"/g)).toHaveLength(3);
+  // Four places, and the second of them has the year but no bar.
+  expect(chart).toMatch(/<text x="37\.5%"[^>]*>2021<\/text>/);
+  expect(chart).toContain("2021: 3 months loaded</text>");
+  expect(chart).toContain(
+    "of 3 fiscal years, from 2020 to 2023. Each of them has a deficit. Fiscal year 2021 has no bars, with 3 months loaded.",
+  );
+  const text = await textOf(page);
+  expect(text).toContain("Each complete fiscal year from 2020 to 2023");
+  expect(text).toContain(
+    "A year between them without all 12 has an empty place.",
+  );
+  expect(text).toContain(
+    "2021 Not complete: 3 months loaded 2020 $4.00 trillion",
+  );
+  expect(text).toContain("Fiscal year 2021 Not complete: 3 months loaded");
+  const whole = await textOf({ ...page, months: yearsWith(1, 1, 2, 3) });
+  expect(whole).toContain("Each fiscal year from 2020 to 2023");
+  expect(whole).not.toMatch(/empty place|Not complete/);
+});
+
 test("the years are compared with each other, and a surplus is named if one is stored", async () => {
   const text = await textOf({
     ...full,

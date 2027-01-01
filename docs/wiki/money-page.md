@@ -11,7 +11,7 @@
 | The debt over time | The last record of each calendar year since 1993, each at its own date, and so the newest record last. While the newest record is at most 60 days past the last one of the year before, that one is left out of the chart and its table, because the two points would stand on top of each other. The note under the chart names both days. A point for every business day would be 8,465 numbers in the table |
 | Fiscal year | The sum of the twelve months of the newest fiscal year that has all twelve |
 | The first months of a fiscal year | The sum of its months from October to the newest one, beside the same months a year earlier. It is left out if a month between is missing, and after a September until the statement for October |
-| Each fiscal year | The same sum for every fiscal year that has all twelve months, which on 2027-01-01 were 2014 to 2026. A year with a month missing is left out of the chart |
+| Each fiscal year | The same sum for every fiscal year that has all twelve months, which on 2027-01-01 were 2014 to 2026. A year with a month missing has no bars. Between two complete years it keeps an empty place, which says how many of its months are loaded |
 | Purposes | The lines of the September statement that closed the same fiscal year, and their total |
 
 The outlays of the fiscal year and the total of the purposes can differ. Treasury restates months after September, and the months come from the newest statement, while the purposes stay as the September statement has them. For fiscal year 2026 it was $7.39 trillion and $7.40 trillion. The page says which statement each is from and how large the difference is.

@@ -3,6 +3,8 @@ import {
   balanceLabel,
   type FiscalYear,
   formatMoney,
+  type LeftOutYear,
+  loadedWords,
   shortMoney,
   yearsChart,
 } from "../../lib/money";
@@ -11,37 +13,48 @@ import ExactAmount from "../ExactAmount.astro";
 
 // Every complete fiscal year as a column: money in and money out side by side, and under them the
 // difference, which hangs from a line for a deficit and stands on it for a surplus. The word for it
-// stands at the foot of the column.
+// stands at the foot of the column. A year between them without all its months has an empty place.
 
 type Props = {
   /** Oldest first, at least two. */
   years: FiscalYear[];
+  /** The years between them that are not complete. */
+  leftOut?: LeftOutYear[];
 };
 
-const { years } = Astro.props;
-const { base, zero, ticks, columns } = yearsChart(years);
+const { years, leftOut = [] } = Astro.props;
+const { base, zero, ticks, columns, middleOf } = yearsChart(years);
+const all = [...years, ...leftOut].toSorted(
+  (a, b) => a.fiscalYear - b.fiscalYear,
+);
 const [first, last] = [years[0], years.at(-1)];
 const sizeOf = (amount: bigint) => (amount < 0n ? -amount : amount);
 const balanceOf = (deficit: bigint) => balanceLabel([deficit]);
 const surpluses = years.filter(({ deficit }) => deficit < 0n).length;
 // A label in every column where there is room, and in every so many on a narrower page.
-const isNamed = (index: number, most: number) =>
-  (years.length - 1 - index) % Math.ceil(years.length / most) === 0;
-const at = (index: number) => ({
-  phone: isNamed(index, 4),
-  tablet: isNamed(index, 8),
-  desktop: isNamed(index, 14),
+const isNamed = (fiscalYear: number, most: number) =>
+  ((last?.fiscalYear ?? 0) - fiscalYear) % Math.ceil(all.length / most) === 0;
+const at = (fiscalYear: number) => ({
+  phone: isNamed(fiscalYear, 4),
+  tablet: isNamed(fiscalYear, 8),
+  desktop: isNamed(fiscalYear, 14),
 });
+const noBars = leftOut
+  .map(
+    ({ fiscalYear, monthsLoaded }) =>
+      `Fiscal year ${fiscalYear} has no bars, with ${loadedWords(monthsLoaded)}. `,
+  )
+  .join("");
 ---
 
 {first && last && (
   <>
     <div class="stretch"><div class="metro on-right">
-    <h3>Each fiscal year from {first.fiscalYear} to {last.fiscalYear}</h3>
+    <h3>Each {leftOut.length > 0 && "complete "}fiscal year from {first.fiscalYear} to {last.fiscalYear}</h3>
     <div class="columns">
       <div>
         <p>
-          A fiscal year runs from October 1 to September 30 and is named after the year it ends in. The chart has the years of which all 12 months are loaded. “tn” is short for trillion and “bn” for billion. Amounts are in the dollars of their time and are not adjusted for inflation, which makes earlier amounts look smaller.
+          A fiscal year runs from October 1 to September 30 and is named after the year it ends in. The chart has the years of which all 12 months are loaded. {leftOut.length > 0 && "A year between them without all 12 has an empty place. "}“tn” is short for trillion and “bn” for billion. Amounts are in the dollars of their time and are not adjusted for inflation, which makes earlier amounts look smaller.
         </p>
         <ul class="key" role="list" aria-label="What the bars show">
           <li class="in">Money in (receipts)</li>
@@ -62,12 +75,18 @@ const at = (index: number) => ({
             </tr>
           </thead>
           <tbody>
-            {years.toReversed().map(({ fiscalYear, receipts, outlays, deficit }) => (
+            {all.toReversed().map((year) => (
               <tr>
-                <th scope="row">{fiscalYear}</th>
-                <td><b>{formatMoney(receipts)}</b> <small><ExactAmount cents={receipts} /></small></td>
-                <td><b>{formatMoney(outlays)}</b> <small><ExactAmount cents={outlays} /></small></td>
-                <td><b>{balanceOf(deficit)} {formatMoney(sizeOf(deficit))}</b> <small><ExactAmount cents={sizeOf(deficit)} /></small></td>
+                <th scope="row">{year.fiscalYear}</th>
+                {"monthsLoaded" in year ? (
+                  <td colspan="3">Not complete: {loadedWords(year.monthsLoaded)}</td>
+                ) : (
+                  <>
+                    <td><b>{formatMoney(year.receipts)}</b> <small><ExactAmount cents={year.receipts} /></small></td>
+                    <td><b>{formatMoney(year.outlays)}</b> <small><ExactAmount cents={year.outlays} /></small></td>
+                    <td><b>{balanceOf(year.deficit)} {formatMoney(sizeOf(year.deficit))}</b> <small><ExactAmount cents={sizeOf(year.deficit)} /></small></td>
+                  </>
+                )}
               </tr>
             ))}
           </tbody>
@@ -77,39 +96,50 @@ const at = (index: number) => ({
     <span class="port into" aria-hidden="true"></span>
     </div></div>
     <div class="years">
-      <svg role="img" aria-label={`Bar chart of receipts, outlays, and the deficit or surplus of ${years.length} fiscal years, from ${first.fiscalYear} to ${last.fiscalYear}. ${surpluses === 0 ? "Each of them has a deficit." : `${surpluses} of them ${surpluses === 1 ? "has" : "have"} a surplus.`} The table before this chart has every number.`}>
+      <svg role="img" aria-label={`Bar chart of receipts, outlays, and the deficit or surplus of ${years.length} fiscal years, from ${first.fiscalYear} to ${last.fiscalYear}. ${surpluses === 0 ? "Each of them has a deficit." : `${surpluses} of them ${surpluses === 1 ? "has" : "have"} a surplus.`} ${noBars}The table before this chart has every number.`}>
         {ticks.map(({ tick, y }) => (
           <>
             <line class="tick" x1="0" x2="100%" y1={`${y}%`} y2={`${y}%`} />
             <text class="value" x="0" y={`${y}%`} dx="-0.6em" dy="0.35em">{tick === 0 ? "$0" : `$${tick} tn`}</text>
           </>
         ))}
-        {columns.map(({ fiscalYear, deficit, middle, receiptsBar, outlaysBar, balanceBar }, index) => (
+        {columns.map(({ fiscalYear, deficit, middle, receiptsBar, outlaysBar, balanceBar }) => (
           <>
             <rect class="in" x={`${receiptsBar.x}%`} y={`${receiptsBar.y}%`} width={`${receiptsBar.width}%`} height={`${receiptsBar.height}%`} />
             <rect class="out" x={`${outlaysBar.x}%`} y={`${outlaysBar.y}%`} width={`${outlaysBar.width}%`} height={`${outlaysBar.height}%`} />
             <rect class={deficit < 0n ? "surplus" : "deficit"} x={`${balanceBar.x}%`} y={`${balanceBar.y}%`} width={`${balanceBar.width}%`} height={`${balanceBar.height}%`} />
-            <g class:list={["year", { phone: isNamed(index, 7), tablet: true, desktop: true }]}>
-              <text x={`${middle}%`} y={`${base}%`} dy="1.4em">{fiscalYear}</text>
-            </g>
-            <g class:list={["balance", at(index)]}>
+            <g class:list={["balance", at(fiscalYear)]}>
               <text x={`${middle}%`} y="100%" dy="-1.5em">{balanceOf(deficit)}</text>
               <text class="amount" x={`${middle}%`} y="100%" dy="-0.2em">{shortMoney(sizeOf(deficit))}</text>
             </g>
           </>
+        ))}
+        {all.map(({ fiscalYear }) => (
+          <g class:list={["year", { phone: isNamed(fiscalYear, 7), tablet: true, desktop: true }]}>
+            <text x={`${middleOf(fiscalYear)}%`} y={`${base}%`} dy="1.4em">{fiscalYear}</text>
+          </g>
+        ))}
+        {leftOut.map(({ fiscalYear, monthsLoaded }) => (
+          // Up the empty place, which is too narrow on a phone for a level line.
+          <svg class="left-out" x={`${middleOf(fiscalYear)}%`} y={`${base}%`}>
+            <text transform="rotate(-90)" dx="0.6em" dy="0.35em">{fiscalYear}: {loadedWords(monthsLoaded)}</text>
+          </svg>
         ))}
         <line class="zero" x1="0" x2="100%" y1={`${zero}%`} y2={`${zero}%`} />
         <text class="value" x="0" y={`${zero}%`} dx="-0.6em" dy="0.35em">$0</text>
       </svg>
       <ChartTips
         name="Receipts, outlays, and the deficit or surplus, by fiscal year"
-        tips={years.map(({ fiscalYear, receipts, outlays, deficit }) => ({
-          title: `Fiscal year ${fiscalYear}`,
-          lines: [
-            `Receipts ${formatMoney(receipts)}`,
-            `Outlays ${formatMoney(outlays)}`,
-            `${balanceOf(deficit)} ${formatMoney(sizeOf(deficit))}`,
-          ],
+        tips={all.map((year) => ({
+          title: `Fiscal year ${year.fiscalYear}`,
+          lines:
+            "monthsLoaded" in year
+              ? [`Not complete: ${loadedWords(year.monthsLoaded)}`]
+              : [
+                  `Receipts ${formatMoney(year.receipts)}`,
+                  `Outlays ${formatMoney(year.outlays)}`,
+                  `${balanceOf(year.deficit)} ${formatMoney(sizeOf(year.deficit))}`,
+                ],
         }))}
       />
     </div>
@@ -188,6 +218,19 @@ const at = (index: number) => ({
     font-size: clamp(0.85rem, 1.4cqi, 1.8rem);
   }
 
+  .left-out {
+    overflow: visible;
+  }
+
+  /* Keeps the letters apart from the lines of the scale behind them. */
+  .left-out text {
+    stroke: var(--surface);
+    stroke-width: 6;
+    stroke-linejoin: round;
+    paint-order: stroke fill;
+    text-anchor: start;
+  }
+
   .amount {
     font-weight: 900;
     font-size: clamp(0.85rem, 1.2cqi, 1.6rem);
@@ -223,19 +266,19 @@ const at = (index: number) => ({
     forced-color-adjust: none;
   }
 
-  @container (max-width: 699px) {
+  @container (width < 700px) {
     .phone {
       display: block;
     }
   }
 
-  @container (min-width: 700px) and (max-width: 1099px) {
+  @container (700px <= width < 1100px) {
     .tablet {
       display: block;
     }
   }
 
-  @container (min-width: 1100px) {
+  @container (width >= 1100px) {
     .desktop {
       display: block;
     }
@@ -278,6 +321,10 @@ const at = (index: number) => ({
 
     text {
       fill: CanvasText;
+    }
+
+    .left-out text {
+      stroke: Canvas;
     }
   }
 </style>
