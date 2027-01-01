@@ -561,3 +561,7 @@ The courts page is new: what it counts, what it must not say, how the bench is d
 ## [2026-12-31] add | Who won and how the justices voted
 
 Supreme Court has a section on the Court's docket pages: what is stored, when a page is read, the values of the result and the positions, every reason for a null, the counts of a run, and how to confirm the roster of justices. Data model and Architecture say what changed for them. The index now has a line for Supreme Court.
+
+## [2027-01-01] update | Results and votes on the courts page
+
+The courts page says what a card shows for each thing the docket's entry does not give, why a winner is named only "at the Supreme Court", and why the chart of splits does not describe a whole term. The home page has the result of the newest opinions, and the methodology page its rules.

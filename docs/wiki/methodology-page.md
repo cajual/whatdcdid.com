@@ -25,7 +25,7 @@ The labels of the stages come from `stageLabel`, and TypeScript fails if a stage
 | Votes | The kinds, outcomes, and casts in `src/lib/votes.ts`, and how [a senator is linked](integration-votes.md). The labels and most sentences come from the code, so they change with it. |
 | How the parties and members voted | The definitions in [How the parties and members voted](party-votes.md), `voteTallies` in `src/queries/party-votes.ts` and `toMember` in `src/queries/member-votes.ts` |
 | The president's documents | [What counts](president-page.md#what-counts), how the list is ordered, and the definitions in `kindDefinitions`, which come from the code |
-| The Supreme Court | [What each figure counts](courts-page.md#what-each-figure-counts), what is left out, and the headings and labels on the cards |
+| The Supreme Court | [What each figure counts](courts-page.md#what-each-figure-counts), what is left out, [when the site names a winner or gives the votes](courts-page.md#the-result-the-winner-and-the-votes), and the headings and labels on the cards |
 | Topics | The vocabulary, `matchTopics`, and what the numbers leave out; see [Topics](topics.md) |
 | What the site does not have | Anything the site gains |
 | How to report an error | It names only GitHub issues, because no contact address exists |

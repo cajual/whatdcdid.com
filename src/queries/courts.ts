@@ -2,13 +2,16 @@ import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
 import {
   courtArguments,
+  courtJudgments,
+  courtJusticePositions,
   courtOpinionRevisions,
   courtOpinions,
   ingestRuns,
 } from "../db/schema";
 import { latestFinish, latestSummary } from "../ingest/freshness";
-import { knownCount } from "../lib/courts";
+import { knownCount, type Position } from "../lib/courts";
 import { shareDocket } from "../supreme-court/dockets";
+import type { Result, Side } from "../supreme-court/judgment";
 import {
   type CourtList,
   missingLists,
@@ -31,6 +34,18 @@ export interface OpinionRow {
   revisedOn: string[];
   /** Those stored under one of its docket numbers from before it, oldest first. */
   arguments: { arguedOn: string; transcriptUrl: string }[];
+  /** What the site reads in the docket's entry, or null if it has no entry. */
+  judgment: {
+    result: Result | null;
+    isRemanded: boolean | null;
+    prevailingParty: Side | null;
+    majorityCount: number | null;
+    dissentCount: number | null;
+    entryText: string;
+    docketUrl: string;
+  } | null;
+  /** Of every justice on the Court that day, or none. */
+  positions: { justiceCode: string; position: Position }[];
 }
 
 export interface ArgumentRow {
@@ -63,30 +78,52 @@ export interface CourtsSummary {
   opinions: number | null;
   arguments: number | null;
   /** The newest three opinions. */
-  newest: Pick<OpinionRow, "rNumber" | "decidedOn" | "caseName">[];
+  newest: (Pick<
+    OpinionRow,
+    "rNumber" | "decidedOn" | "caseName" | "docketNumber"
+  > & { judgment: { result: Result | null; entryText: string } | null })[];
   counts: TermCounts | null;
   missing: CourtList[];
   updated: Date | null;
 }
+
+const ofOpinion = (
+  table: typeof courtJudgments | typeof courtJusticePositions,
+) =>
+  and(
+    eq(table.term, courtOpinions.term),
+    eq(table.rNumber, courtOpinions.rNumber),
+  );
 
 /** One query, because the home page makes many. */
 export async function courtsSummary(
   db: Db,
   term: number,
 ): Promise<CourtsSummary> {
+  const newest = db
+    .select({
+      rNumber: sql`${courtOpinions.rNumber}`.as("rNumber"),
+      decidedOn: sql`${courtOpinions.decidedOn}`.as("decidedOn"),
+      caseName: sql`${courtOpinions.caseName}`.as("caseName"),
+      docketNumber: sql`${courtOpinions.docketNumber}`.as("docketNumber"),
+      judgment:
+        sql`case when ${courtJudgments.term} is not null then json_build_object('result', ${courtJudgments.result}, 'entryText', ${courtJudgments.entryText}) end`.as(
+          "judgment",
+        ),
+    })
+    .from(courtOpinions)
+    .leftJoin(courtJudgments, ofOpinion(courtJudgments))
+    .where(eq(courtOpinions.term, term))
+    .orderBy(desc(courtOpinions.decidedOn), desc(courtOpinions.rNumber))
+    .limit(3)
+    .as("n");
   const [row] = await db
     .select({
       opinions: sql<number>`(select count(*)::int from ${courtOpinions} where ${courtOpinions.term} = ${term})`,
       arguments: sql<number>`(select count(*)::int from ${courtArguments} where ${courtArguments.term} = ${term})`,
       newest: sql<CourtsSummary["newest"]>`(
         select coalesce(json_agg(n order by n."decidedOn" desc, n."rNumber" desc), '[]')
-        from (
-          select ${courtOpinions.rNumber} as "rNumber", ${courtOpinions.decidedOn} as "decidedOn", ${courtOpinions.caseName} as "caseName"
-          from ${courtOpinions}
-          where ${courtOpinions.term} = ${term}
-          order by ${courtOpinions.decidedOn} desc, ${courtOpinions.rNumber} desc
-          limit 3
-        ) n
+        from ${newest}
       )`,
       summary: latestSummary(db, "supreme-court"),
       updated: latestFinish(db, "supreme-court"),
@@ -133,8 +170,24 @@ export function courtsPage(db: Db, term: number): Promise<CourtsPage> {
         authorCode: courtOpinions.authorCode,
         courtSummary: courtOpinions.courtSummary,
         pdfUrl: courtOpinions.pdfUrl,
+        // Drizzle takes the whole object for null if its first column is, so that one is never null.
+        judgment: {
+          entryText: courtJudgments.entryText,
+          result: courtJudgments.result,
+          isRemanded: courtJudgments.isRemanded,
+          prevailingParty: courtJudgments.prevailingParty,
+          majorityCount: courtJudgments.majorityCount,
+          dissentCount: courtJudgments.dissentCount,
+          docketUrl: courtJudgments.docketUrl,
+        },
+        positions: sql<OpinionRow["positions"]>`(
+          select coalesce(json_agg(json_build_object('justiceCode', ${courtJusticePositions.justiceCode}, 'position', ${courtJusticePositions.position})), '[]')
+          from ${courtJusticePositions}
+          where ${ofOpinion(courtJusticePositions)}
+        )`,
       })
       .from(courtOpinions)
+      .leftJoin(courtJudgments, ofOpinion(courtJudgments))
       .where(eq(courtOpinions.term, term))
       .orderBy(desc(courtOpinions.decidedOn), desc(courtOpinions.rNumber));
     const revisions = await snapshot
@@ -181,6 +234,8 @@ export function courtsPage(db: Db, term: number): Promise<CourtsPage> {
     return {
       opinions: opinions.map((opinion) => ({
         ...opinion,
+        // The ingest writes only these values.
+        judgment: opinion.judgment as OpinionRow["judgment"],
         revisedOn: revisions
           .filter(({ rNumber }) => rNumber === opinion.rNumber)
           .map(({ revisedOn }) => revisedOn),

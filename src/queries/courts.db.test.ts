@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, expect, test } from "vitest";
-import { addArgument, addOpinion } from "../../test/db/courts";
+import { addArgument, addJudgment, addOpinion } from "../../test/db/courts";
 import { createDb } from "../db/client";
 import { ingestRuns } from "../db/schema";
 import { summarizeTerm } from "../supreme-court/summary";
@@ -282,6 +282,8 @@ test("the home page gets the term's numbers and its newest three opinions", asyn
         rNumber,
         decidedOn,
         caseName,
+        docketNumber: `2026-${rNumber}`,
+        judgment: null,
       })),
   );
   expect(page.newest.map(({ rNumber }) => rNumber)).toEqual([3, 2, 4]);
@@ -305,4 +307,61 @@ test("the home page gets a zero only for a list that had none", async () => {
     opinions: null,
     missing: ["arguments"],
   });
+});
+
+test("an opinion has its own judgment and positions, or none", async () => {
+  await addOpinion(db, 2026, 1);
+  await addOpinion(db, 2026, 2);
+  await addOpinion(db, 2026, 3);
+  // The same number in another term.
+  await addOpinion(db, 2025, 1);
+  await addJudgment(db, 2025, 1, { positions: { T: "dissented" } });
+  await addJudgment(db, 2026, 1, {
+    majorityCount: 8,
+    dissentCount: 1,
+    positions: { KJ: "dissented", NG: "majority" },
+  });
+  // An application has an entry without a result.
+  await addJudgment(db, 2026, 2, {
+    result: null,
+    isRemanded: null,
+    prevailingParty: null,
+  });
+  const { opinions } = await courtsPage(db, 2026);
+  const byNumber = opinions.toSorted((a, b) => a.rNumber - b.rNumber);
+  expect(byNumber.map(({ judgment }) => judgment)).toEqual([
+    {
+      result: "reversed",
+      isRemanded: false,
+      prevailingParty: "petitioner",
+      majorityCount: 8,
+      dissentCount: 1,
+      entryText: "Judgment REVERSED.",
+      docketUrl:
+        "https://www.supremecourt.gov/docket/docketfiles/html/public/2026-1.html",
+    },
+    expect.objectContaining({ result: null, entryText: "Judgment REVERSED." }),
+    null,
+  ]);
+  expect(byNumber[0]?.positions).toHaveLength(2);
+  expect(byNumber[0]?.positions).toEqual(
+    expect.arrayContaining([
+      { justiceCode: "KJ", position: "dissented" },
+      { justiceCode: "NG", position: "majority" },
+    ]),
+  );
+  expect(byNumber.slice(1).map(({ positions }) => positions)).toEqual([[], []]);
+
+  const { newest } = await courtsSummary(db, 2026);
+  expect(
+    newest.map(({ rNumber, docketNumber, judgment }) => [
+      rNumber,
+      docketNumber,
+      judgment,
+    ]),
+  ).toEqual([
+    [3, "2026-3", null],
+    [2, "2026-2", { result: null, entryText: "Judgment REVERSED." }],
+    [1, "2026-1", { result: "reversed", entryText: "Judgment REVERSED." }],
+  ]);
 });

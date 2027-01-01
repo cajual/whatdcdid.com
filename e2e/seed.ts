@@ -27,6 +27,8 @@ import {
   billSummaries,
   bills,
   courtArguments,
+  courtJudgments,
+  courtJusticePositions,
   courtOpinions,
   ingestRuns,
   memberParties,
@@ -42,6 +44,12 @@ import {
   storeOpinions,
 } from "../src/ingest/sources/supreme-court";
 import { storeVote } from "../src/ingest/sources/votes";
+import { docketUrl } from "../src/supreme-court/docket";
+import {
+  JUDGMENT_RULES_VERSION,
+  type JudgedCase,
+  readJudgment,
+} from "../src/supreme-court/judgment";
 import { readArguments, readOpinions } from "../src/supreme-court/pages";
 import { summarizeTerm } from "../src/supreme-court/summary";
 import {
@@ -266,6 +274,7 @@ async function seedCourts(tx: Tx) {
       }),
     };
   }
+  await seedJudgments(tx);
   await tx.insert(ingestRuns).values({
     source: "supreme-court",
     status: "succeeded",
@@ -273,6 +282,49 @@ async function seedCourts(tx: Tx) {
     finishedAt: dataUpdatedAt,
     summary,
   });
+}
+
+/**
+ * The recorded entries of both terms, which have every position. Three are changed, because the
+ * real ones of these terms have no such case: 25-R-1 has no entry, 25-R-2 has one whose result
+ * cannot be read, and the docket of 25-R-8 does not say who brought the case.
+ */
+async function seedJudgments(tx: Tx) {
+  const entries: (JudgedCase & {
+    term: number;
+    rNumber: number;
+    entry: string;
+  })[] = JSON.parse(
+    readFileSync("test/fixtures/supreme-court/docket-entries.json", "utf8"),
+  );
+  for (const recorded of entries) {
+    const { term, rNumber, decidedOn } = recorded;
+    const key = `${term}-${rNumber}`;
+    if (key === "2025-1") continue;
+    const entryText =
+      key === "2025-2"
+        ? "Judgment SET ASIDE. Opinion per curiam."
+        : recorded.entry;
+    const { positions, refusal, refusalCode, ...judgment } = readJudgment(
+      entryText,
+      key === "2025-8" ? { ...recorded, filer: null } : recorded,
+    );
+    await tx.insert(courtJudgments).values({
+      ...judgment,
+      term,
+      rNumber,
+      entryOn: decidedOn,
+      entryText,
+      docketUrl: docketUrl(recorded.docketNumber) ?? "",
+      rulesVersion: JUDGMENT_RULES_VERSION,
+      fetchedAt: dataUpdatedAt,
+    });
+    if (positions) {
+      await tx
+        .insert(courtJusticePositions)
+        .values(positions.map((each) => ({ ...each, term, rNumber })));
+    }
+  }
 }
 
 async function insertMember(

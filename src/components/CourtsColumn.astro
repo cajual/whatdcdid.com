@@ -1,4 +1,5 @@
 ---
+import { resultWord } from "../lib/court-results";
 import {
   courtsPartPath,
   notLoadedSentence,
@@ -62,10 +63,11 @@ const figures = [
         <>
           <h3 id="newest-opinions">Newest opinions</h3>
           <ul role="list" aria-labelledby="newest-opinions">
-            {newest.map(({ rNumber, caseName, decidedOn }) => (
+            {newest.map(({ rNumber, caseName, decidedOn, ...opinion }) => (
               <li class="linked lights">
                 <a class="cover" href={courtsPartPath(term, opinionId(term, rNumber))}>{caseName}</a>{" "}
-                <time datetime={decidedOn}>{formatDate(decidedOn)}</time>
+                <time datetime={decidedOn}>{formatDate(decidedOn)}</time>{" "}
+                {resultWord(opinion) && <b>{resultWord(opinion)}</b>}
               </li>
             ))}
           </ul>
@@ -106,6 +108,11 @@ const figures = [
   li a {
     display: block;
     font: 700 1.15rem / 1.25 var(--head);
+  }
+
+  li b {
+    margin-left: var(--space-2);
+    font-size: var(--text-xs);
   }
 
   time,

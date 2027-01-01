@@ -26,6 +26,8 @@ const opinion = {
   courtSummary: "A “consumer” & more.",
   pdfUrl: "https://www.supremecourt.gov/opinions/26pdf/a.pdf",
   revisedOn: ["2026-12-10"],
+  judgment: null,
+  positions: [],
   arguments: [
     {
       arguedOn: "2026-10-14",
@@ -33,6 +35,16 @@ const opinion = {
         "https://www.supremecourt.gov/oral_arguments/argument_transcripts/2026/a.pdf",
     },
   ],
+};
+const judgment = {
+  result: "reversed",
+  isRemanded: true,
+  prevailingParty: "petitioner",
+  majorityCount: 7,
+  dissentCount: 1,
+  entryText: "Judgment REVERSED and case REMANDED.",
+  docketUrl:
+    "https://www.supremecourt.gov/docket/docketfiles/html/public/25-459.html",
 };
 const unsigned = {
   ...opinion,
@@ -80,9 +92,9 @@ async function render(changes: Record<string, unknown> = {}) {
 test("an opinion has its parts in order, and no word about a result it does not have", async () => {
   const { html, text } = await render();
   expect(text).toContain(
-    "Salazar v. Paramount Global December 9, 2026 Summary on the Court's website A “consumer” &amp; more. Opinion by Justice Gorsuch Barrett: position not shown Gorsuch: wrote the opinion Sotomayor: position not shown Thomas: position not shown Roberts: position not shown Alito: position not shown Kagan: position not shown Kavanaugh: position not shown Jackson: position not shown Opinion (PDF) (opens in a new tab) Argument of October 14, 2026 (PDF) (opens in a new tab) No. 25-459 Revised December 10, 2026",
+    "Salazar v. Paramount Global December 9, 2026 This site has not read the Court's docket entry for this opinion, so it shows no result and no votes. Summary on the Court's website A “consumer” &amp; more. Opinion by Justice Gorsuch Barrett: position not shown Gorsuch: wrote the opinion Sotomayor: position not shown Thomas: position not shown Roberts: position not shown Alito: position not shown Kagan: position not shown Kavanaugh: position not shown Jackson: position not shown Opinion (PDF) (opens in a new tab) Argument of October 14, 2026 (PDF) (opens in a new tab) No. 25-459 Revised December 10, 2026",
   );
-  expect(text).not.toMatch(/result|not loaded|unknown/i);
+  expect(text).not.toMatch(/affirmed|reversed|winner|ruled for|unknown/i);
   expect(html).toMatch(
     /<blockquote[^>]*>A “consumer” &amp; more\.<\/blockquote>/,
   );
@@ -94,7 +106,7 @@ test("an opinion has its parts in order, and no word about a result it does not 
 test("a ruling on an application is labelled, and no summary is made up", async () => {
   const { html, text } = await render({ opinions: [unsigned] });
   expect(text).toContain(
-    "Ruling on an application Mullin v. Friends December 9, 2026 Unsigned opinion (per curiam)",
+    "Ruling on an application Mullin v. Friends December 9, 2026 This site has not read the Court's docket entry for this opinion, so it shows no result and no votes. Unsigned opinion (per curiam)",
   );
   expect(html).not.toContain("<blockquote");
   expect((await render({ opinions: [opinion] })).text).not.toContain(
@@ -236,7 +248,7 @@ test("what the last run left out stands beside the figure it concerns", async ()
   expect(text).toContain("an argument may be shown without an opinion");
 });
 
-test("the page claims no votes, no winner, and nothing about orders it does not have", async () => {
+test("without a judgment the page claims no votes, no winner, and nothing about orders it does not have", async () => {
   const { text } = await render();
   expect(text).not.toMatch(
     /unanimous|split|dissent|majority|\bwon\b|\blost\b|conservative|liberal|cases decided/i,
@@ -339,6 +351,146 @@ async function seatsOf(props: Record<string, unknown>) {
   ].map(([, title, drawing]) => ({ title, drawing }));
 }
 
+const positions = [
+  { justiceCode: "NG", position: "majority" },
+  { justiceCode: "R", position: "majority" },
+  { justiceCode: "T", position: "concurred-in-judgment" },
+  { justiceCode: "KJ", position: "dissented" },
+  { justiceCode: "A", position: "did-not-take-part" },
+];
+const judged = { ...opinion, judgment, positions };
+
+/** The words of the only card on the page. */
+async function cardOf(opinion: object) {
+  const { html, text } = await render({ opinions: [opinion], arguments: [] });
+  const [, card = ""] = text.split(/December 2026 1 opinion /);
+  return { html, card: card.split(" Argued cases ")[0] ?? "", text };
+}
+
+test("a card has the result, who won, the votes, and where each justice stood", async () => {
+  const { html, card } = await cardOf(judged);
+  expect(card).toContain(
+    "December 9, 2026 Result Reversed, and sent back to the court below Who won at the Supreme Court Salazar The Court ruled for the petitioner, the side that asked it to review the case. Summary on the Court's website",
+  );
+  expect(card).toContain(
+    "7 to 1 7 justices voted for the judgment and 1 against it. Barrett",
+  );
+  expect(card).toMatch(
+    /In the majority Roberts, Gorsuch \(wrote the opinion\) Concurred in the judgment Thomas Dissented Jackson Did not take part Alito/,
+  );
+  expect(html).toContain(`href="${judgment.docketUrl}"`);
+  expect(card).not.toMatch(/could not|another case/);
+});
+
+test("a card without a count says nothing of one but why", async () => {
+  const { card } = await cardOf({
+    ...judged,
+    judgment: { ...judgment, majorityCount: null, dissentCount: null },
+    positions: [...positions, { justiceCode: "SS", position: "in-part" }],
+  });
+  expect(card).not.toMatch(/\d to \d|voted for/);
+  expect(card).toContain(
+    "This site gives no count, because at least one justice agreed only in part.",
+  );
+  expect(card).toContain("Agreed in part Sotomayor");
+});
+
+test("a card says what it does not know", async () => {
+  const unplaced = await cardOf({
+    ...judged,
+    positions: [],
+    judgment: { ...judgment, majorityCount: null, dissentCount: null },
+  });
+  expect(unplaced.card).toContain(
+    "This site could not read from the docket where every justice stood.",
+  );
+  expect(unplaced.card).toContain("Gorsuch: wrote the opinion");
+  const application = await cardOf({
+    ...unsigned,
+    decidedOn: "2026-12-09",
+    judgment: {
+      ...judgment,
+      result: null,
+      isRemanded: null,
+      prevailingParty: null,
+      majorityCount: null,
+      dissentCount: null,
+    },
+  });
+  expect(application.card).toContain("An application asks for an order");
+  expect(application.card).not.toMatch(/winner|\bwon\b|ruled for/i);
+  const vacated = await cardOf({
+    ...judged,
+    judgment: {
+      ...judgment,
+      result: "vacated",
+      prevailingParty: null,
+      entryText: "Judgment VACATED. VIDED.",
+    },
+  });
+  expect(vacated.card).toContain("This site names no winner");
+  expect(vacated.card).not.toMatch(/\bwon\b/i);
+  expect(vacated.card).toContain("This is from the docket of No. 25-459.");
+});
+
+test("the sentence above the cards and the key follow what the drawings show", async () => {
+  const { text } = await cardOf(judged);
+  expect(text).toContain(
+    "The drawing shows where each justice stood if this site could read that from the Court's docket",
+  );
+  expect(text).not.toContain("It does not show how the justices voted");
+  expect(text).toContain("Dissented : Disagreed with the outcome.");
+  expect(text).not.toContain("Agreed in part : Agreed");
+});
+
+test("the term's results and votes each say of how many they are", async () => {
+  const { text } = await render({
+    opinions: [
+      judged,
+      {
+        ...judged,
+        rNumber: 2,
+        judgment: {
+          ...judgment,
+          result: "vacated",
+          majorityCount: null,
+          dissentCount: null,
+        },
+      },
+      {
+        ...unsigned,
+        rNumber: 1,
+        judgment: {
+          ...judgment,
+          result: null,
+          majorityCount: null,
+          dissentCount: null,
+        },
+      },
+      { ...unsigned, rNumber: 4, docketNumber: "25-7" },
+    ],
+  });
+  expect(text).toContain(
+    "These are the 2 opinions whose result this site has read, of 4 listed.",
+  );
+  expect(text).toMatch(
+    /Affirmed 0 The Court left .* Reversed 1 The Court .* Vacated 1 /,
+  );
+  expect(text).toContain("1 opinion on an application has no such result.");
+  expect(text).toContain("The result of 1 more is not known to this site.");
+  expect(text).toContain(
+    "This is the 1 opinion with a count of the votes on this site, of 4 listed.",
+  );
+  expect(text).toContain("7 to 1 1 The other opinions can differ");
+  expect(text).toContain("Opinions here that sent a case back: 2.");
+  // Nothing is left out if the only opinion has a count.
+  expect((await render({ opinions: [judged] })).text).not.toContain(
+    "The other opinions",
+  );
+  // Without any, there is no chart of zeros.
+  expect((await render()).text).not.toMatch(/whose result|count of the votes/);
+});
+
 test("the seats mark the author, and no position that is not known", async () => {
   const author = await seatsOf({ authorCode: "NG" });
   expect(author.map(({ title }) => title)).toEqual(
@@ -381,7 +533,7 @@ test("the key has only the marks in use", async () => {
     [
       ...(
         await container.renderToString(BenchKey, { props: { drawings } })
-      ).matchAll(/<\/svg>([^<]+)<\/li>/g),
+      ).matchAll(/<b[^>]*>([^<]+)<\/b>/g),
     ].map(([, words]) => words);
   expect(await keyOf([{ term: 2026, authorCode: "NG" }])).toEqual([
     "Wrote the opinion",

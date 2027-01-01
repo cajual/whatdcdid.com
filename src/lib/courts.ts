@@ -95,6 +95,14 @@ export const positionWords = {
 export type Position = keyof typeof positionWords;
 export type Sides = Readonly<Record<string, Position>>;
 
+/** The positions of an opinion as the drawing takes them. */
+export const sidesOf = (
+  positions: { justiceCode: string; position: Position }[],
+): Sides =>
+  Object.fromEntries(
+    positions.map(({ justiceCode, position }) => [justiceCode, position]),
+  );
+
 /** What a seat in the drawing can say, in the order of the key. */
 export const markWords = {
   author: "Wrote the opinion",
