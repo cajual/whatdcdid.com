@@ -22,7 +22,11 @@ import type { Source, SourceContext, Tx } from "../types";
 const maxPages = 20;
 
 /** Every document of the term, each once, newest first. */
-async function fetchDocuments({ fetch, clock, deadline }: SourceContext) {
+async function fetchDocuments({ fetch, clock, deadline, now }: SourceContext) {
+  // One day of room, because the Federal Register can list tomorrow's issue, and its day is not UTC's.
+  const tomorrow = new Date(now.getTime() + 86_400_000)
+    .toISOString()
+    .slice(0, 10);
   const client = createFederalRegisterClient(fetch);
   const documents = new Map<string, PresidentialDocument>();
   // By number, so that one on two pages does not hide one that is missing.
@@ -45,7 +49,10 @@ async function fetchDocuments({ fetch, clock, deadline }: SourceContext) {
       documentsPage,
     );
     for (const item of page.items) {
-      if (item) documents.set(item.documentNumber, item);
+      if (!item) continue;
+      // Believed, a later day would put a document without a signing date in a month to come.
+      if (item.publishedOn > tomorrow) rejected.add(item.documentNumber);
+      else documents.set(item.documentNumber, item);
     }
     for (const number of page.rejected) rejected.add(number);
     for (const number of documents.keys()) rejected.delete(number);
@@ -111,12 +118,16 @@ export async function keepStoredValues(
   return documents.map((document) => {
     const before = stored.get(document.documentNumber);
     if (!before) return document;
-    return {
+    const kept = {
       ...document,
       ...Object.fromEntries(
         document.malformedColumns.map((column) => [column, before[column]]),
       ),
     };
+    // The schema's rule: nothing is signed after it is published.
+    return kept.signedOn && kept.signedOn > kept.publishedOn
+      ? { ...kept, signedOn: null }
+      : kept;
   });
 }
 
@@ -153,6 +164,16 @@ export async function storeDocuments(
     .returning({ documentNumber });
   return written.length;
 }
+
+const countOf = (
+  documents: PresidentialDocument[],
+  test: (document: PresidentialDocument) => boolean,
+) => documents.filter(test).length;
+
+const isMalformed =
+  (column: PresidentialDocument["malformedColumns"][number]) =>
+  ({ malformedColumns }: PresidentialDocument) =>
+    malformedColumns.includes(column);
 
 /**
  * The president's documents of the current term, from the Federal Register. A correction or a
@@ -194,15 +215,28 @@ export const presidentialDocuments: Source = {
         (sum, document) => sum + document.malformedFields,
         0,
       ),
+      // Only these three can change a number on a page.
+      malformedSubtypes: countOf(originals, isMalformed("kind")),
+      malformedSigningDates: countOf(originals, isMalformed("signedOn")),
+      malformedPresidents: countOf(originals, isMalformed("presidentId")),
       corrections: documents.length - originals.length,
       unlisted,
-      unknownSubtypes: originals.filter(
-        ({ subtype }) => !isKnownSubtype(subtype),
-      ).length,
+      // A value that could not be read is counted above, and not here again.
+      unknownSubtypes: countOf(
+        originals,
+        (document) =>
+          !isKnownSubtype(document.subtype) &&
+          !isMalformed("kind")(document) &&
+          // Without a president it counts nowhere, so no kind is short of it.
+          document.presidentId !== null,
+      ),
       // Pages count the documents of one president, so they leave these out.
-      withoutPresident: originals.filter(
-        ({ presidentId }) => presidentId === null,
-      ).length,
+      withoutPresident: countOf(
+        originals,
+        (document) =>
+          document.presidentId === null &&
+          !isMalformed("presidentId")(document),
+      ),
       requests,
     };
   },

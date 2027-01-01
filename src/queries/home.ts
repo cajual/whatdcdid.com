@@ -12,9 +12,12 @@ import {
 import type { Db } from "../db/client";
 import { billActions, bills, type Chamber, chambers } from "../db/schema";
 import {
+  type DocumentGaps,
+  documentsFreshness,
   lastUpdated,
   type VotesFreshness,
   votesFreshness,
+  withDocuments,
 } from "../ingest/freshness";
 import type { Values } from "../lib/chart";
 import {
@@ -47,6 +50,7 @@ import {
 } from "./bills";
 import { isStorable } from "./bounds";
 import { membersListPage } from "./members";
+import { signedOrders } from "./president";
 import { inSnapshot } from "./snapshot";
 import { type VoteDay, voteDays } from "./votes";
 
@@ -346,6 +350,11 @@ export function homePage(
   cards: HomeCard[];
   /** Every bill of the Congress by stage, for the trackers. */
   counts: StageCount[];
+  /** The executive orders of the president's term, or null without a document that names a president. */
+  orders: number | null;
+  /** Without a president, how many documents of the term name none. */
+  unnamed: number;
+  gaps: DocumentGaps;
   laws: HomeBill[];
   /** Passed by one chamber and waiting on the other. */
   halfway: HomeBill[];
@@ -368,6 +377,8 @@ export function homePage(
       halfway,
       members,
       { updated, sources, behind },
+      { orders, unnamed, otherPresident },
+      { updated: documentsUpdated, hasOthers, gaps },
     ] = await Promise.all([
       readBillCards(snapshot, counted, now),
       readVoteCards(snapshot, counted, now),
@@ -388,12 +399,22 @@ export function homePage(
       ),
       membersListPage(snapshot, { congress }, now),
       votesFreshness(snapshot, { chambers, bills: true, members: true }),
+      signedOrders(snapshot),
+      documentsFreshness(snapshot, ["bills", "members", "votes"]),
     ]);
     // Until votes are first loaded, the page is as old as the rest of it.
     const withoutVotes =
       updated === null
         ? await lastUpdated(snapshot, ["bills", "members"])
         : null;
+    // The same goes for the president's documents.
+    const freshness = withDocuments(
+      {
+        updated: updated ?? withoutVotes,
+        sources: withoutVotes ? ["Congress.gov"] : sources,
+      },
+      { updated: documentsUpdated, hasOthers },
+    );
     return {
       window: homeWindow(now).window,
       counted,
@@ -402,11 +423,14 @@ export function homePage(
       hasRecords:
         hasBills || voteCards.some(({ total, previous }) => total || previous),
       counts,
+      orders,
+      unnamed,
+      gaps: { ...gaps, otherPresident },
       laws,
       halfway,
       members: { byChamber: members.byChamber, loading: members.loading },
-      lastUpdated: updated ?? withoutVotes,
-      sources: withoutVotes ? ["Congress.gov"] : sources,
+      lastUpdated: freshness.updated,
+      sources: freshness.sources,
       behind,
     };
   });

@@ -80,6 +80,9 @@ test("a run stores every document but the reprint of one", async () => {
     unchanged: 0,
     rejected: 0,
     malformedFields: 0,
+    malformedSubtypes: 0,
+    malformedSigningDates: 0,
+    malformedPresidents: 0,
     corrections: 1,
     unlisted: 0,
     unknownSubtypes: 0,
@@ -294,6 +297,38 @@ test("a value that can no longer be read does not replace the one stored", async
   expect(await stored()).toEqual(before);
 });
 
+test("a stored signing date later than the new publication date is not kept", async () => {
+  await run([answer([{ ...order, signing_date: "2026-12-17" }])]);
+  const moved = { ...order, publication_date: "2026-12-16" };
+  await run([answer([{ ...moved, signing_date: "soon" }])], later);
+  expect(await stored()).toEqual([
+    expect.objectContaining({ signedOn: null, publishedOn: "2026-12-16" }),
+  ]);
+});
+
+test("a document published later than tomorrow is rejected, and one stored before stays", async () => {
+  await run([answer([order, { ...order, document_number: "a" }])]);
+  const { summary } = await run(
+    [
+      answer([
+        { ...order, publication_date: "2027-01-01" },
+        { ...order, document_number: "a", publication_date: "2027-01-02" },
+        { ...order, document_number: "b", publication_date: "2062-12-17" },
+      ]),
+    ],
+    later,
+  );
+  expect(summary).toMatchObject({ listed: 3, rejected: 2, unlisted: 0 });
+  expect(
+    (await stored()).map((row) => [row.documentNumber, row.publishedOn]),
+  ).toEqual(
+    expect.arrayContaining([
+      [order.document_number, "2027-01-01"],
+      ["a", order.publication_date],
+    ]),
+  );
+});
+
 test("a field that is now empty does replace the one stored", async () => {
   await run([answer([order])]);
   await run([answer([{ ...order, pdf_url: "", signing_date: null }])], later);
@@ -369,4 +404,32 @@ test("a list whose pages never end fails the run", async () => {
   expect(status).toBe("failed");
   expect(error).toContain("more than 20 pages");
   expect(requests).toHaveLength(20);
+});
+
+test("the malformed fields that can change a number are counted one by one, and only once", async () => {
+  const { summary } = await run([
+    answer([
+      { ...order, subtype: 7, signing_date: "2027-12-11", president: "x" },
+      { ...order, document_number: "a", signing_date: "soon" },
+      { ...order, document_number: "b", pdf_url: "ftp://a" },
+      { ...order, document_number: "c", subtype: "Royal Decree" },
+      { ...order, document_number: "d", president: null },
+      // It counts nowhere, so its kind is missing from no number.
+      {
+        ...order,
+        document_number: "e",
+        president: null,
+        subtype: "Royal Decree",
+      },
+    ]),
+  ]);
+  expect(summary).toMatchObject({
+    malformedFields: 5,
+    malformedSubtypes: 1,
+    malformedSigningDates: 2,
+    malformedPresidents: 1,
+    // Not the first document, whose kind and president could not be read.
+    unknownSubtypes: 1,
+    withoutPresident: 2,
+  });
 });
