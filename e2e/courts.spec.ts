@@ -204,11 +204,14 @@ for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/courts?term=2025");
     for (const [rNumber, ...words] of [
-      [1, "This site has not read the Court's docket entry for this opinion"],
+      [
+        1,
+        "This site has no reading of the Court's docket entry for this opinion yet",
+      ],
       [2, "This site could not read the result", "on an unsigned opinion"],
       [4, "Vacated, and sent back", "This site names no winner"],
       [5, "Who won at the Supreme Court", "Bost", "7 to 2"],
-      [8, "Affirmed", "could not tell from the docket which side"],
+      [8, "Affirmed", "cannot settle from the docket entry which side"],
       [
         18,
         "Mixed result",

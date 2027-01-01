@@ -96,7 +96,7 @@ test.each([
   ],
   [
     "reversed",
-    "This site could not tell from the docket which side this result favors.",
+    "This site names no winner here, because its rules cannot settle from the docket entry which side this result favors.",
   ],
 ])("a %s judgment without a side names no winner", (result, sentence) => {
   const shown = prevailing(judged({ result, prevailingParty: null }));
@@ -117,7 +117,7 @@ test("without a result nothing is said about a winner, only why it is missing", 
     "This site could not read the result in the Court's docket entry.",
   );
   expect(resultGap({ ...opinion, judgment: null })).toBe(
-    "This site has not read the Court's docket entry for this opinion, so it shows no result and no votes.",
+    "This site has no reading of the Court's docket entry for this opinion yet, so it shows no result and no votes.",
   );
 });
 

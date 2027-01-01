@@ -92,7 +92,7 @@ async function render(changes: Record<string, unknown> = {}) {
 test("an opinion has its parts in order, and no word about a result it does not have", async () => {
   const { html, text } = await render();
   expect(text).toContain(
-    "Salazar v. Paramount Global December 9, 2026 This site has not read the Court's docket entry for this opinion, so it shows no result and no votes. Summary on the Court's website A “consumer” &amp; more. Opinion by Justice Gorsuch Barrett: position not shown Gorsuch: wrote the opinion Sotomayor: position not shown Thomas: position not shown Roberts: position not shown Alito: position not shown Kagan: position not shown Kavanaugh: position not shown Jackson: position not shown Opinion (PDF) (opens in a new tab) Argument of October 14, 2026 (PDF) (opens in a new tab) No. 25-459 Revised December 10, 2026",
+    "Salazar v. Paramount Global December 9, 2026 This site has no reading of the Court's docket entry for this opinion yet, so it shows no result and no votes. Summary on the Court's website A “consumer” &amp; more. Opinion by Justice Gorsuch Barrett: position not shown Gorsuch: wrote the opinion Sotomayor: position not shown Thomas: position not shown Roberts: position not shown Alito: position not shown Kagan: position not shown Kavanaugh: position not shown Jackson: position not shown Opinion (PDF) (opens in a new tab) Argument of October 14, 2026 (PDF) (opens in a new tab) No. 25-459 Revised December 10, 2026",
   );
   expect(text).not.toMatch(/affirmed|reversed|winner|ruled for|unknown/i);
   expect(html).toMatch(
@@ -106,7 +106,7 @@ test("an opinion has its parts in order, and no word about a result it does not 
 test("a ruling on an application is labelled, and no summary is made up", async () => {
   const { html, text } = await render({ opinions: [unsigned] });
   expect(text).toContain(
-    "Ruling on an application Mullin v. Friends December 9, 2026 This site has not read the Court's docket entry for this opinion, so it shows no result and no votes. Unsigned opinion (per curiam)",
+    "Ruling on an application Mullin v. Friends December 9, 2026 This site has no reading of the Court's docket entry for this opinion yet, so it shows no result and no votes. Unsigned opinion (per curiam)",
   );
   expect(html).not.toContain("<blockquote");
   expect((await render({ opinions: [opinion] })).text).not.toContain(

@@ -44,14 +44,14 @@ Everything here is from `court_judgments` and `court_justice_positions`. What is
 | No `result`, on an application | That an application asks for an order and has no such result. Nothing about a winner |
 | No `result` otherwise | That the site could not read it. Nothing about a winner |
 | `prevailing_party` | "Who won at the Supreme Court" with the name of the side, and what petitioner, respondent, appellant, or appellee means |
-| A result without `prevailing_party` | For vacated and mixed, why the site names no winner. For dismissed, that the Court did not decide for either side. For affirmed and reversed, that the docket does not tell which side it favours |
+| A result without `prevailing_party` | For vacated and mixed, why the site names no winner. For dismissed, that the Court did not decide for either side. For affirmed and reversed, that the site's rules cannot settle which side it favours. That covers a docket that does not say who brought the case, a case sent back with instructions to dismiss, and several cases with one result, so the sentence must not blame the docket alone |
 | Both counts | "6 to 3", with the words "voted for the judgment" and "against it" |
 | Positions without counts | That at least one justice agreed with only part of the Court's opinion or of the outcome, which is the only reason for it |
 | No positions | One of three sentences, by what is stored: unsigned, an application, or not read |
 
 The heading says "at the Supreme Court" because most cases go back to the court below, where the other side can still win. The name is a part of `case_name`: the Court puts the side that brought the case there first, and the name is left out if it does not have exactly two sides. A name such as "Trump" can stand for an office, and the page does not explain that.
 
-The page shows a judgment only if the rules of this release read it (`rules_version`). After a change of the rules, every card says that the result is not read until a run has read the stored entries again, which takes no request. What the old rules read can be the very thing the change corrects.
+The page shows a judgment only if the rules of this release read it (`rules_version`). After a change of the rules, every card says that the site has no reading yet, which holds for an entry that is not stored and for one that only older rules have read. That lasts until a run has read the stored entries again. The reading needs no request, but it is the last step of a run, after the Court's lists, so it waits for a run that gets that far. What the old rules read can be the very thing the change corrects.
 
 If `namesOtherCases` is true of the entry, the card says which docket number the result is from, and the home page puts that number beside the word. A `mixed` result is different: the mix can be between the cases, so "Mixed result in No. 25-406" would be untrue. The card then says that the entry can cover several cases, and the home page gives the word alone. `mixed` also stands for a judgment reversed only in part, as in 24-5774, so no sentence may say that there were several results.
 

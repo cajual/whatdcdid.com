@@ -57,7 +57,7 @@ export function resultLine(result: Result, isRemanded: boolean | null): string {
 /** Why an opinion has no result on the page, or null if it has one. */
 export function resultGap({ judgment, docketNumber }: Judged): string | null {
   if (!judgment) {
-    return "This site has not read the Court's docket entry for this opinion, so it shows no result and no votes.";
+    return "This site has no reading of the Court's docket entry for this opinion yet, so it shows no result and no votes.";
   }
   if (judgment.result) return null;
   return isApplication(docketNumber)
@@ -83,9 +83,9 @@ const sides: Record<Side, { isFirst: boolean; meaning: string }> = {
 
 const noSide: Record<Result, string> = {
   affirmed:
-    "This site could not tell from the docket which side this result favors.",
+    "This site names no winner here, because its rules cannot settle from the docket entry which side this result favors.",
   reversed:
-    "This site could not tell from the docket which side this result favors.",
+    "This site names no winner here, because its rules cannot settle from the docket entry which side this result favors.",
   vacated:
     "This site names no winner, because setting a judgment aside does not by itself say which side is right.",
   dismissed:
