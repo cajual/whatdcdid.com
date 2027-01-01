@@ -1,0 +1,36 @@
+---
+import CongressSwitch from "../components/CongressSwitch.astro";
+import NominationsListing from "../components/NominationsListing.astro";
+import Sources from "../components/Sources.astro";
+import { db } from "../db/instance";
+import Base from "../layouts/Base.astro";
+import { congressFromParam } from "../lib/congress-param";
+import { ordinal } from "../lib/format";
+import { parseNominationParams } from "../lib/nominations";
+import { now } from "../lib/now";
+import { SITE_NAME } from "../lib/site";
+import { voteSources } from "../lib/votes";
+import { nominationsPage } from "../queries/nominations";
+
+// What counts, and the sentences on the outcomes, are in docs/wiki/nominations-page.md.
+
+const time = now();
+const { searchParams } = Astro.url;
+const congress = congressFromParam(searchParams.get("congress"), time);
+const { page, ...limits } = parseNominationParams(searchParams);
+const filters = { congress, ...limits };
+const { updated, ...listing } = await nominationsPage(db, { ...filters, page });
+
+const congressName = `${ordinal(congress)} Congress`;
+const sources = ["Congress.gov"];
+---
+
+<Base title={`Nominations, ${congressName} | ${SITE_NAME}`} lastUpdated={updated} sources={sources}>
+  <h1>Nominations in the {congressName}</h1>
+  <p>
+    The people the president named for posts that need the Senate's approval, and what became of each nomination. The record does not say who holds a post now.
+  </p>
+  <CongressSwitch current={congress} now={time} />
+  <NominationsListing filters={filters} now={time} {...listing} />
+  <Sources items={voteSources(sources)} />
+</Base>

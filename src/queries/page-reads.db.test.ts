@@ -24,6 +24,7 @@ import {
 import { homePage } from "./home";
 import { membersVotesPage } from "./member-votes";
 import { memberPage, membersListPage } from "./members";
+import { nominationsPage } from "./nominations";
 import { partyBillsPage } from "./party-bills";
 import { partyVotesPage } from "./party-votes";
 import { presidentPage } from "./president";
@@ -732,4 +733,37 @@ test("a member's page says it of the chambers of their terms in the Congress sho
     ["Congress.gov"],
     [{ chamber: "house", pending: 1, rejected: 0 }],
   ]);
+});
+
+test("the page of nominations shows one state of the database", async () => {
+  await db.execute("truncate table nominations cascade");
+  const add = (number: number) =>
+    db.execute(sql`insert into nominations
+      (congress, number, part_number, citation, is_military, received_on, list_update_date, needs_detail)
+      values (119, ${number}, 0, ${`PN${number}`}, false, '2026-02-01', 'x', true)`);
+  await add(1);
+  await db.insert(ingestRuns).values({
+    source: "nominations",
+    status: "succeeded",
+    startedAt: before,
+    finishedAt: before,
+  });
+  const expected = await nominationsPage(db, { congress: 119, page: 1 });
+  const changes = commitAfterEachRead(async () => {
+    const [{ next } = { next: 0 }] = await db.execute<{ next: number }>(
+      sql`select max(number) + 1 as next from nominations`,
+    );
+    await add(next);
+    await db.insert(ingestRuns).values({
+      source: "nominations",
+      status: "succeeded",
+      startedAt: after,
+      finishedAt: after,
+    });
+  });
+  const page = await nominationsPage(db, { congress: 119, page: 1 });
+  // The counts, the nominations, their posts, and the last run.
+  expect(changes()).toBe(4);
+  expect(page).toEqual(expected);
+  expect(page).toMatchObject({ list: { total: 1 }, updated: before });
 });

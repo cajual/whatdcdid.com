@@ -1,0 +1,239 @@
+---
+import { emptyListSentence } from "../lib/congress-param";
+import { formatCount } from "../lib/format";
+import {
+  civilianHeading,
+  nominationNotes,
+  nominationsPath,
+  stateWords,
+} from "../lib/nominations";
+import type {
+  NominationFilters,
+  NominationsPage,
+} from "../queries/nominations";
+import NominationRows from "./NominationRows.astro";
+import Pagination from "./Pagination.astro";
+
+// Everything on the page of nominations under its introduction. The page only runs the query.
+
+type Props = Omit<NominationsPage, "updated"> & {
+  filters: NominationFilters;
+  now: Date;
+};
+
+const { filters, now, ...page } = Astro.props;
+const { stateCounts, civilian, military, organizations, list } = page;
+const { congress, state, organization } = filters;
+
+const listPath = (changes: Partial<NominationFilters> & { page?: number }) =>
+  `${nominationsPath({ ...filters, ...changes })}#list`;
+
+const counted = stateCounts.reduce((sum, { count }) => sum + count, 0);
+// One linear scale from zero, on which the largest count fills the width, as in the stage chart.
+const largest = Math.max(1, ...stateCounts.map(({ count }) => count));
+const notes = nominationNotes(page, organization);
+const hasVice = list.items.some(({ description }) =>
+  / vice /.test(description ?? ""),
+);
+---
+
+{
+  civilian + military === 0 ? (
+    <p>{emptyListSentence(congress, now)}</p>
+  ) : (
+    <div class="beside">
+      <div>
+        <section>
+          <h2>What became of them</h2>
+          <form class="card" action="/nominations" method="get">
+            <input type="hidden" name="congress" value={congress} />
+            {state && <input type="hidden" name="outcome" value={state} />}
+            <label>
+              Organization on Congress.gov
+              <select name="organization">
+                <option value="">All organizations</option>
+                {organizations.map((option) => (
+                  <option value={option} selected={option === organization}>{option}</option>
+                ))}
+              </select>
+            </label>
+            <button type="submit">Apply filter</button>
+          </form>
+          <nav class="card" aria-label="Outcome">
+            <ul role="list">
+              <li>
+                <a href={listPath({ state: undefined })} aria-current={state ? undefined : "true"}>
+                  <span class="label">{organization ? `All under ${organization}` : "All civilian nominations"}</span>{" "}
+                  <span class="count">{formatCount(counted)}</span>
+                </a>
+              </li>
+              {stateCounts.map(({ state: value, count }) => (
+                <li>
+                  <a href={listPath({ state: value })} aria-current={value === state ? "true" : undefined}>
+                    <span class="label">{stateWords[value].many}</span>{" "}
+                    <span class="count">{formatCount(count)}</span>
+                    <svg aria-hidden="true">
+                      <rect width="2" height="100%" />
+                      <rect width={`${(100 * count) / largest}%`} height="100%" />
+                    </svg>
+                  </a>
+                  <p>{stateWords[value].sentence}</p>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          {notes.map((note) => <p class="note">{note}</p>)}
+          <p class="note">
+            These are numbers of nominations, not of people or posts. Someone who is nominated again after a return counts each time. <a href="/methodology#nominations">How nominations are counted</a>
+          </p>
+        </section>
+        <section>
+          <h2>Military nominations</h2>
+          <div class="card">
+            <p class="total">{formatCount(military)}</p>
+            <p>
+              Kept apart, because Congress.gov records a military nomination as a list of officers, which can have one name or many. This site does not work out what became of them.
+            </p>
+          </div>
+        </section>
+      </div>
+
+      <section id="list">
+        <h2>{state ? `Civilian nominations: ${stateWords[state].many.toLowerCase()}` : "Civilian nominations"}</h2>
+        <p class="total">{civilianHeading(list.total)}</p>
+        {state && (
+          <p class="note">
+            Only those under “{stateWords[state].many}”. <a href={listPath({ state: undefined })}>Remove this limit</a>
+          </p>
+        )}
+        {organization && (
+          <p class="note">
+            Only those that Congress.gov has under {organization}. <a href={listPath({ organization: undefined })}>Remove this limit</a>
+          </p>
+        )}
+        {list.total === 0 && <p>This site has no civilian nominations that match these filters.</p>}
+        {list.total > 0 && list.items.length === 0 && (
+          <p>
+            This list has no page {formatCount(list.page)}. Its last page is page {formatCount(list.pages)}.{" "}
+            <a href={listPath({})}>Go to page 1</a>
+          </p>
+        )}
+        {list.items.length > 0 && (
+          <>
+            <p class="note">
+              {list.total > 1 && "The one the Senate received last comes first. "}Titles and descriptions are Congress.gov's own.{hasVice && " In them, “vice” means “in place of”."}{list.items.some(({ vote }) => vote) && " One Senate vote can decide many nominations."}
+            </p>
+            <NominationRows nominations={list.items} congress={congress} />
+            <Pagination page={list.page} pages={list.pages} hrefOf={(page) => listPath({ page })} />
+          </>
+        )}
+      </section>
+    </div>
+  )
+}
+
+<style>
+  .beside > div > section:first-child {
+    margin-top: 0;
+  }
+
+  form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    align-items: end;
+    margin-bottom: var(--space-3);
+  }
+
+  label {
+    flex: 1 1 14rem;
+    min-width: 0;
+  }
+
+  select {
+    width: 100%;
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font: var(--text-sm) / 1.4 var(--sans);
+  }
+
+  li {
+    padding-block: var(--space-2);
+  }
+
+  li + li {
+    border-top: 1px solid var(--rule);
+  }
+
+  li p {
+    margin: var(--space-1) 0 0;
+    color: var(--muted);
+  }
+
+  nav a {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-1) var(--space-3);
+    align-items: center;
+    text-decoration: none;
+  }
+
+  nav [aria-current] {
+    font-weight: 700;
+  }
+
+  .label {
+    text-decoration-line: underline;
+    text-decoration-color: var(--brand);
+    text-underline-offset: 0.2em;
+  }
+
+  nav a:hover .label {
+    text-decoration-thickness: 2px;
+  }
+
+  .count {
+    font: 700 1.2rem / 1 var(--head);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* The line on the left is zero, where every bar starts. */
+  svg {
+    grid-column: 1 / -1;
+    display: block;
+    width: 100%;
+    height: 0.8rem;
+    border-left: 1px solid var(--ink);
+    fill: var(--muted);
+    /* Keeps the bar when a forced-colours mode replaces the colours. */
+    forced-color-adjust: none;
+  }
+
+  nav a:hover svg,
+  nav [aria-current] svg {
+    fill: var(--ink);
+  }
+
+  .total {
+    margin-bottom: var(--space-1);
+    font: 700 1.45rem / 1.2 var(--head);
+  }
+
+  .card > p:not(.total) {
+    font: var(--text-sm) / 1.5 var(--sans);
+  }
+
+  .note {
+    margin-top: var(--space-3);
+    color: var(--muted);
+    font: var(--text-sm) / 1.5 var(--sans);
+  }
+
+  .total + .note {
+    margin-top: 0;
+  }
+</style>

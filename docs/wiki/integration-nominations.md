@@ -12,7 +12,7 @@ Everything here was checked against the live API on 2026-12-31.
 | `/nomination/{congress}/{number}-{part}` | One nomination, with its posts | `nominationDetail` |
 | `/nomination/{congress}/{number}-{part}/actions` | Its actions, newest first | `nominationActionsPage` |
 
-The part is left out of the address of a nomination that was not split. The names of the people on a list have an address of their own, which we do not request.
+The part is left out of the address of a nomination that was not split. The names of the people under a post have an address of their own, which we do not request.
 
 ## What the responses do that you might not expect
 
@@ -94,3 +94,4 @@ The words of an action never decide. A code we do not know gives no outcome.
 
 Raise `NOMINATION_RULES_VERSION` with every change that can give another outcome. The next run then reads the outcomes again from the stored actions.
 
+On 2026-12-31, after the first load, the 1,007 civilian nominations of the 119th Congress had 10,499 actions with 26 different codes, all of them in `knownActionCodes`. None of those without an outcome had a latest action that reads like one. All 720 roll calls named were stored in `votes`, with the same day.

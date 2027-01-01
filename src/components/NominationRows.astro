@@ -1,0 +1,116 @@
+---
+import { formatDate } from "../lib/format";
+import { peopleOf, stateWords, titlesOf } from "../lib/nominations";
+import { votePath } from "../lib/site";
+import type { NominationRow } from "../queries/nominations";
+
+// The list of civilian nominations. Titles, organizations, descriptions, and actions are the
+// record's own words, and a person is named only in them.
+
+type Props = { nominations: NominationRow[]; congress: number };
+
+const { nominations, congress } = Astro.props;
+const rows = nominations.map((nomination) => ({
+  ...nomination,
+  titles: titlesOf(nomination.posts),
+  lists: nomination.posts.filter(({ introText }) => introText),
+}));
+---
+
+<ul role="list" aria-label="Nominations">
+  {
+    rows.map(({ citation, receivedOn, titles, lists, organization, description, state, outcomeOn, vote, latestActionOn, latestActionText, updateWaiting }) => (
+      <li>
+        <div class="when">
+          <span>Received</span>{" "}
+          <time datetime={receivedOn}>{formatDate(receivedOn)}</time>{" "}
+          <span class="citation">{citation}</span>
+        </div>{" "}
+        <div class="what">
+          {titles.map((title) => <p class="title">{title}</p>)}
+          {organization && <p class="organization">{organization}</p>}{" "}
+          {description && <p>{description}</p>}
+          {lists.map(({ introText, nomineeCount }) => (
+            <p>
+              {introText} {peopleOf(nomineeCount)}
+            </p>
+          ))}
+        </div>{" "}
+        <div class="result">
+          <strong>{stateWords[state].one}</strong>{" "}
+          {outcomeOn && <time datetime={outcomeOn}>{formatDate(outcomeOn)}</time>}{" "}
+          {vote && (vote.isStored ? (
+            <a href={votePath({ congress, chamber: "senate", session: vote.session, number: vote.number })}>Senate vote {vote.number}</a>
+          ) : (
+            <span>Senate vote {vote.number}</span>
+          ))}
+          {!outcomeOn && latestActionText && (
+            <p>
+              Latest action{latestActionOn && `, ${formatDate(latestActionOn)}`}: {latestActionText}
+            </p>
+          )}
+          {updateWaiting && <p>An update from Congress.gov is waiting to be loaded.</p>}
+        </div>
+      </li>
+    ))
+  }
+</ul>
+
+<style>
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    container-type: inline-size;
+  }
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2) 2rem;
+    padding-block: var(--space-3);
+    border-top: 1px solid var(--rule);
+    font: var(--text-sm) / 1.5 var(--sans);
+    overflow-wrap: anywhere;
+  }
+
+  p {
+    margin: var(--space-1) 0 0;
+  }
+
+  .when,
+  .result p,
+  .result time {
+    color: var(--muted);
+  }
+
+  .title {
+    margin: 0;
+    font: 700 1.2rem / 1.25 var(--head);
+  }
+
+  .organization {
+    font-weight: 600;
+  }
+
+  .citation {
+    white-space: nowrap;
+  }
+
+  strong {
+    font: 700 0.9rem / 1.5 var(--head);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  @container (min-width: 46rem) {
+    li {
+      grid-template-columns: 9rem minmax(0, 1fr) 15rem;
+    }
+
+    .when > *,
+    .result > * {
+      display: block;
+    }
+  }
+</style>

@@ -29,6 +29,7 @@ import {
   memberParties,
   members,
   memberTerms,
+  nominations,
   presidentialDocuments,
   votes,
 } from "../src/db/schema";
@@ -70,6 +71,7 @@ import {
   windowBills,
 } from "./fixtures";
 import { requireE2eDatabase } from "./guard";
+import { insertNominations } from "./nominations-fixtures";
 import { seedVotes } from "./votes-fixtures";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -185,7 +187,7 @@ export async function seedDatabase(
     await requireE2eDatabase(tx);
     // `cascade` also empties the tables that refer to these.
     await tx.execute(
-      sql`truncate ${ingestRuns}, ${bills}, ${members}, ${votes}, ${presidentialDocuments} restart identity cascade`,
+      sql`truncate ${ingestRuns}, ${bills}, ${members}, ${votes}, ${presidentialDocuments}, ${nominations} restart identity cascade`,
     );
     // Members first, because bills refer to them.
     for (const member of seedMembers) await insertSeedMember(tx, member);
@@ -197,19 +199,25 @@ export async function seedDatabase(
     await insertListedBills(tx, listedBills);
     for (const vote of [...seedVotes, ...more.votes]) await storeVote(tx, vote);
     await storeDocuments(tx, seedDocuments, dataUpdatedAt);
+    await insertNominations(tx);
     await tx.insert(ingestRuns).values(
-      ["heartbeat", "members", "bills", "votes", "presidential-documents"].map(
-        (source) => ({
-          source,
-          status: "succeeded" as const,
-          startedAt: dataUpdatedAt,
-          finishedAt: dataUpdatedAt,
-          summary:
-            source === "votes"
-              ? { stoppedBy: more.stoppedBy, senateStoppedBy: null }
-              : {},
-        }),
-      ),
+      [
+        "heartbeat",
+        "members",
+        "bills",
+        "votes",
+        "presidential-documents",
+        "nominations",
+      ].map((source) => ({
+        source,
+        status: "succeeded" as const,
+        startedAt: dataUpdatedAt,
+        finishedAt: dataUpdatedAt,
+        summary:
+          source === "votes"
+            ? { stoppedBy: more.stoppedBy, senateStoppedBy: null }
+            : {},
+      })),
     );
   });
 }
