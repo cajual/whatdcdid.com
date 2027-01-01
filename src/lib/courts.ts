@@ -181,7 +181,13 @@ export interface TermMonth {
    * the last successful read, has no number, because a zero would say that it had no opinion.
    */
   state: "read" | "unread" | "ahead";
+  /** The day the number goes up to, if the last read fell in this month and is old. */
+  readTo: string | undefined;
 }
+
+/** Whether the last read is more than a day ago, so that the lists may have more by now. */
+const isOld = (readAt: Date, now: Date): boolean =>
+  now.getTime() - readAt.getTime() > 24 * 60 * 60 * 1000;
 
 /** The twelve months from the October a term begins in, and the next October if it has an opinion. */
 export function termMonths(
@@ -192,7 +198,9 @@ export function termMonths(
   readAt: Date | null,
 ): TermMonth[] {
   const thisMonth = monthOf(dayInWashington(now));
-  const lastRead = readAt ? monthOf(dayInWashington(readAt)) : "";
+  const lastDay = readAt ? dayInWashington(readAt) : "";
+  const lastRead = monthOf(lastDay);
+  const oldMonth = readAt && isOld(readAt, now) ? lastRead : null;
   const stateOf = (month: string) => {
     if (month > thisMonth) return "ahead";
     return month > lastRead ? "unread" : "read";
@@ -209,8 +217,26 @@ export function termMonths(
       signed: signed.length,
       unsigned: decided.length - signed.length,
       state: decided.length > 0 ? "read" : stateOf(month),
+      readTo: month === oldMonth ? lastDay : undefined,
     };
   });
+}
+
+/** What the last read does not cover, or null if it covers the term until now. */
+export function lastReadSentence(
+  /** The months in the chart, if there is one. */
+  months: TermMonth[],
+  readAt: Date | null,
+  now: Date,
+): string | null {
+  const hasUnread = months.some(({ state }) => state === "unread");
+  if (!readAt) {
+    return hasUnread
+      ? "This site cannot tell which months it has read, so a month without an opinion here has no number."
+      : null;
+  }
+  if (!hasUnread && !isOld(readAt, now)) return null;
+  return `The Court's list was last read on ${formatDate(dayInWashington(readAt))}, so ${hasUnread ? "the months after that have no number yet" : "a later opinion is not here yet"}.`;
 }
 
 /** The month of a day, as 2026-12. */

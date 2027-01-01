@@ -1,12 +1,12 @@
 ---
 import { monthId, type TermMonth } from "../lib/courts";
-import { formatCount } from "../lib/format";
+import { formatCount, formatDate, formatShortDate } from "../lib/format";
 import { formatMonth } from "../lib/president";
 
 // The opinions of each month of a term as one bar, which leads to the month's opinions. That is
 // why it has no ChartTips, which would lie over the links. A month
 // that has not begun, or that the site has not read yet, has no number, because a zero would say
-// that it had no opinion.
+// that it had no opinion. The month of an old last read has its number only to that day.
 
 type Props = { months: TermMonth[]; term: number };
 
@@ -19,14 +19,16 @@ const most = Math.max(
 const columns = months.map((month) => {
   const total = month.signed + month.unsigned;
   const name = formatMonth(month.month);
+  const { readTo } = month;
+  const until = readTo ? ` to ${formatDate(readTo).split(",")[0]}` : "";
   return {
     ...month,
     total,
-    short: name.slice(0, 3),
+    short: readTo ? `to ${formatShortDate(readTo)}` : name.slice(0, 3),
     description: {
       ahead: `${name}: still to come`,
       unread: `${name}: not read yet`,
-      read: `${name}: ${formatCount(total)} ${total === 1 ? "opinion" : "opinions"}${total > 0 ? `, ${month.signed} signed and ${month.unsigned} unsigned` : ""}`,
+      read: `${name}: ${formatCount(total)} ${total === 1 ? "opinion" : "opinions"}${until}${total > 0 ? `, ${month.signed} signed and ${month.unsigned} unsigned` : ""}`,
     }[month.state],
     href: total > 0 ? `#${monthId(term, month.month)}` : undefined,
     top: 100 - (100 * total) / most,

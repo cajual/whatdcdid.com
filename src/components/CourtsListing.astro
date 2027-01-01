@@ -5,6 +5,7 @@ import {
   hasDrawing,
   isSigned,
   knownCount,
+  lastReadSentence,
   monthId,
   monthOf,
   noneSentence,
@@ -12,11 +13,10 @@ import {
   opinionGapSentences,
   termMonths,
 } from "../lib/courts";
-import { formatCount, formatDate } from "../lib/format";
+import { formatCount } from "../lib/format";
 import { formatMonth } from "../lib/president";
 import type { CourtsPage } from "../queries/courts";
 import { ordersUrl } from "../supreme-court/pages";
-import { dayInWashington } from "../supreme-court/terms";
 import BenchKey from "./BenchKey.astro";
 import CourtArgumentRows from "./CourtArgumentRows.astro";
 import CourtMonths from "./CourtMonths.astro";
@@ -58,6 +58,11 @@ const hasArguments =
 // A run that did not read the term says nothing about its months.
 const readAt = counts ? updated : null;
 const months = termMonths(opinions, term, now, readAt);
+const lastRead = lastReadSentence(
+  opinions.length > 0 ? months : [],
+  readAt,
+  now,
+);
 const drawings = opinions
   .map(({ authorCode }) => ({ term, authorCode }))
   .filter(hasDrawing);
@@ -88,13 +93,7 @@ const byMonth = Map.groupBy(opinions, ({ decidedOn }) => monthOf(decidedOn));
             <li><svg aria-hidden="true"><rect width="100%" height="100%" /></svg><strong>{formatCount(opinions.length - signed)}</strong> unsigned (per curiam)</li>
           </ul>{" "}
           {opinions.length > 0 && <CourtMonths months={months} term={term} />}{" "}
-          {opinions.length > 0 && months.some(({ state }) => state === "unread") && (
-            <p class="note">
-              {readAt
-                ? `The Court's list was last read on ${formatDate(dayInWashington(readAt))}, so the months after that have no number yet.`
-                : "This site cannot tell which months it has read, so a month without an opinion here has no number."}
-            </p>
-          )}{" "}
+          {lastRead && <p class="note">{lastRead}</p>}{" "}
           {opinionGapSentences(counts).map((sentence) => <p class="note">{sentence}</p>)}
         </div>}{" "}
         {hasArguments && <div class="card edged">

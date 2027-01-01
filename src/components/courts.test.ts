@@ -250,7 +250,7 @@ test("a month that began after the last read has no number", async () => {
     updated: new Date("2026-11-03T12:00:00Z"),
   };
   const { text } = await render(stale);
-  expect(text).toContain("November 2026: 0 opinions");
+  expect(text).toContain("November 2026: 0 opinions to November 3");
   expect(text).toContain("December 2026: not read yet");
   expect(text).toContain("January 2027: still to come");
   expect(text).toContain(
@@ -261,6 +261,33 @@ test("a month that began after the last read has no number", async () => {
   expect(unsaid.text).toContain("November 2026: not read yet");
   expect(unsaid.text).not.toContain("0 opinions");
   expect((await render()).text).not.toMatch(/not read yet|was last read/);
+});
+
+test("the month of an old last read has its number only to that day", async () => {
+  const at = (readAt: string, decidedOn = "2026-10-14") =>
+    render({
+      opinions: [{ ...opinion, decidedOn }],
+      updated: new Date(readAt),
+      now: new Date("2026-12-20T12:00:00Z"),
+    });
+  const old = await at("2026-12-01T12:00:00Z");
+  expect(old.text).toContain("December 2026: 0 opinions to December 1");
+  expect(old.html).toMatch(/aria-hidden="true"[^>]*>to Dec 1</);
+  expect(old.text).toContain(
+    "The Court's list was last read on December 1, 2026, so a later opinion is not here yet.",
+  );
+  // A month before that was read to its end.
+  expect(old.text).toMatch(/November 2026: 0 opinions(?! to)/);
+  expect((await at("2026-12-10T12:00:00Z", "2026-12-09")).text).toContain(
+    "December 2026: 1 opinion to December 10, 1 signed and 0 unsigned",
+  );
+  // A day old is fresh, and any more is not.
+  const fresh = await at("2026-12-19T12:00:00Z");
+  expect(fresh.text).toMatch(/December 2026: 0 opinions(?! to)/);
+  expect(fresh.text).not.toContain("was last read");
+  expect((await at("2026-12-19T11:59:59Z")).text).toContain(
+    "December 2026: 0 opinions to December 19",
+  );
 });
 
 test("the drawing says that it shows no votes, and an unsigned opinion has none", async () => {
