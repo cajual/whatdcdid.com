@@ -42,10 +42,12 @@ const {
   kindCounts,
   hasVotes,
   memberName,
-  overview = null,
+  overview: read = null,
   now,
 } = Astro.props;
 const { congress, chamber, kind, outcome } = list;
+// Beside an empty list, a count of all votes would contradict it.
+const overview = votes.total > 0 ? read : null;
 
 const listPath = (changes: Partial<VoteFilters> & { page?: number }) =>
   votesPath({ ...list, ...changes });

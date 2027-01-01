@@ -543,6 +543,20 @@ test("with another filter than the chamber those parts are left out, and so are 
   expect(overview).toBeNull();
 });
 
+test("nor are they read for a chamber without votes", async () => {
+  await addMembers();
+  await addVote(1, "yea");
+  const changes = commitAfterEachRead(ingestVotes);
+  const page = await votesPage(
+    db,
+    { congress: 119, chamber: "senate", page: 1 },
+    before,
+  );
+  // The counts by kind, the rows, whether the Congress has any vote, and the update time.
+  expect(changes()).toBe(4);
+  expect(page).toMatchObject({ hasVotes: true, overview: null });
+});
+
 test("the page of a vote shows one state of the database", async () => {
   await addMembers();
   await addVote(1, "yea");

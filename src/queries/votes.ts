@@ -445,7 +445,7 @@ export async function chambersOfList(
 /**
  * What the list of votes shows, in one snapshot. A filter that no vote can match finds
  * nothing. The page drops such a filter before it calls this. `overview` is for a page that also
- * counts all votes of the Congress and names members, if the Congress has any vote.
+ * counts all votes of the Congress and names members, if the list has any vote.
  */
 export function votesListPage(
   db: Db,
@@ -479,12 +479,11 @@ export function votesListPage(
             .from(votes)
             .where(eq(votes.congress, congress))
             .limit(1);
-    const hasVotes = any !== undefined;
-    const hasOverview = overview && hasVotes;
+    const hasOverview = overview && total > 0;
     return {
       votes: list,
       kindCounts,
-      hasVotes,
+      hasVotes: any !== undefined,
       memberName:
         member !== undefined && isPossible
           ? await memberNameOf(snapshot, member)

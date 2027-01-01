@@ -66,7 +66,7 @@ export function votesPage(
     return {
       ...list,
       overview:
-        hasOverview && list.hasVotes
+        hasOverview && list.votes.total > 0
           ? await readOverview(snapshot, request)
           : null,
     };

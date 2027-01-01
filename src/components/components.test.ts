@@ -1620,6 +1620,36 @@ test("without a callout the list still has both stickers and all its rows", asyn
   expect(text).toContain("roll-call votes were held in February 2026.");
 });
 
+test("an empty list has nothing about the whole Congress beside it", async () => {
+  const html = await render(VotesListing, {
+    list: { congress: 119, chamber: "senate" },
+    votes: { items: [], total: 0, page: 1, pages: 1 },
+    kindCounts: [],
+    hasVotes: true,
+    memberName: null,
+    now: new Date("2026-03-01T12:00:00Z"),
+    overview: {
+      tallies: [
+        {
+          month: "2026-02",
+          chamber: "house",
+          kind: "passage",
+          votes: 7,
+          counted: 7,
+          partyLine: 5,
+        },
+      ],
+      norms: { missed: [], "with-party": [] },
+    },
+  });
+  const text = textOf(html);
+  expect(text).toContain(
+    "This site has no votes in the 119th Congress that match these filters.",
+  );
+  expect(text).not.toContain("roll-call votes were held in");
+  expect(text).not.toContain("Party-line votes");
+});
+
 test("a row names a bill that is not stored without a link", async () => {
   const html = await votesOf([
     { ...voteRow, bill: { ...voteRow.bill, title: null } },

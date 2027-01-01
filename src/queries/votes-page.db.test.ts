@@ -57,8 +57,17 @@ test("a list of one chamber shows that chamber alone", async () => {
   await addHouseVotes();
   const house = await votesPage(db, { ...all, chamber: "house" }, now);
   expect(house.overview?.norms.missed).toHaveLength(1);
+});
+
+test("a chamber without votes has no overview, and the foot names it alone", async () => {
+  await addHouseVotes();
   const senate = await votesPage(db, { ...all, chamber: "senate" }, now);
-  expect(senate.overview?.norms).toEqual({ missed: [], "with-party": [] });
+  expect(senate).toMatchObject({
+    hasVotes: true,
+    votes: { total: 0 },
+    overview: null,
+    sources: ["Senate.gov"],
+  });
 });
 
 test("the tallies add up to every vote of the Congress", async () => {
