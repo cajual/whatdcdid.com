@@ -617,3 +617,7 @@ The home page explains a few words and votes in fixed sentences that Ryan approv
 ## [2027-01-01] update | The list of votes in the poster design
 
 `/votes` is rebuilt as a stretch of the line of Congress. The votes pages say how the band, the phone's control for the kinds, and the stops work, and when the callouts, the stickers, and the months of party-line votes are shown. Queries has the new number of reads, 6, and the time. Conventions counts the servers that the browser tests start.
+
+## [2027-01-01] update | The page on money in the poster design
+
+`/money` is rebuilt as stops on the line of Money, with the debt and the fiscal years as charts as wide as the page. The money page says what each callout compares, when it is left out, and how a surplus and a deficit are told apart. Page frame and design system have "Keep going" as a piece that two pages share, and the methodology page explains the median and the change of the debt for each day.

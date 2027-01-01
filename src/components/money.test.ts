@@ -1,19 +1,29 @@
 import { experimental_AstroContainer as AstroContainer } from "astro/container";
 import { expect, test } from "vitest";
 import { treasuryRecords } from "../../test/treasury";
+import { completeYears } from "../lib/money";
 import type { MoneyPage } from "../queries/money";
 import { fromCents } from "../treasury/cents";
+import { fiscalMonths } from "../treasury/schemas";
 import DebtChart from "./DebtChart.astro";
 import MoneyFigures from "./MoneyFigures.astro";
+import MoneyHead from "./money/MoneyHead.astro";
+import YearsChart from "./money/YearsChart.astro";
 
 const container = await AstroContainer.create();
 
-/** The text of the page's figures, with each run of white space as one space. */
+/** What the page has under its title and below it. */
+async function htmlOf(page: MoneyPage): Promise<string> {
+  const props = { ...page };
+  return (
+    (await container.renderToString(MoneyHead, { props })) +
+    (await container.renderToString(MoneyFigures, { props }))
+  );
+}
+
+/** Its text, with each run of white space as one space. */
 async function textOf(page: MoneyPage): Promise<string> {
-  const html = await container.renderToString(MoneyFigures, {
-    props: { ...page },
-  });
-  return html
+  return (await htmlOf(page))
     .replace(/<wbr[^>]*>/g, "")
     .replace(/<style[\s\S]*?<\/style>|<[^>]+>/g, " ")
     .replaceAll("&#39;", "'")
@@ -33,11 +43,12 @@ const days = records.days.map(
   }),
 );
 const [first, newest] = [days[0], days.at(-1)];
+const previous = days.at(-2) ?? null;
 const yearBefore = days.find(({ recordDate }) => recordDate === "2025-12-12");
 if (!first || !newest || !yearBefore) throw new Error("no record");
 
 const full: MoneyPage = {
-  debt: { newest, yearBefore, byYear: [first, newest] },
+  debt: { newest, previous, yearBefore, byYear: [first, newest] },
   months: records.months
     .filter(({ statementDate }) => statementDate === "2026-11-30")
     .map(({ receipts, outlays, deficit, ...month }) => ({
@@ -89,9 +100,7 @@ test("each figure says which day, months, or statement it is of", async () => {
 
 test("the page makes none of the claims the records do not support", async () => {
   // The rules are in docs/wiki/money-page.md. Receipts are called taxes in their definition alone.
-  const html = await container.renderToString(MoneyFigures, {
-    props: { ...full },
-  });
+  const html = await htmlOf(full);
   const attributes = [
     ...html.matchAll(/\s(?:aria-label|data-name|title)="([^"]*)"/g),
   ]
@@ -149,12 +158,16 @@ test("a debt that fell, or is without its parts, is said so", async () => {
         heldByPublic: null,
         intragovernmental: null,
       },
+      previous: { ...newest, recordDate: "2026-12-11" },
       yearBefore: { ...newest, recordDate: "2025-12-12" },
       byYear: [first],
     },
   });
   expect(text).toContain("$2.47 trillion less than on December 12, 2025");
   expect(text).not.toContain("Held by");
+  expect(text).toContain(
+    "$824.53 billion a day is how much the debt fell on average from December 11, 2026 to December 14, 2026, the two newest records. Amounts are not adjusted for inflation.",
+  );
 });
 
 test("two parts of nothing are not drawn", async () => {
@@ -162,6 +175,7 @@ test("two parts of nothing are not drawn", async () => {
     ...full,
     debt: {
       newest: { ...newest, heldByPublic: "0.00", intragovernmental: "0.00" },
+      previous,
       yearBefore,
       byYear: [first, newest],
     },
@@ -196,9 +210,7 @@ test("the note under the chart says what the last point is, and which record has
 });
 
 test("no attribute of a drawing needs calc(), which only Chromium reads there", async () => {
-  const html = await container.renderToString(MoneyFigures, {
-    props: { ...full },
-  });
+  const html = await htmlOf(full);
   expect(html).toContain("<rect");
   expect(html).not.toMatch(/="[^"]*calc\(/);
 });
@@ -271,4 +283,75 @@ test("before anything is loaded the page shows no number", async () => {
   expect(text).toContain("No record of the debt has been loaded yet.");
   expect(text).toContain("No monthly statement has been loaded yet.");
   expect(text).not.toMatch(/\d/);
+});
+
+/** Complete fiscal years from 2020 on, with these deficits in trillions and receipts of 4. */
+const yearsWith = (...deficits: number[]) =>
+  deficits.flatMap((deficit, index) =>
+    fiscalMonths(2020 + index).map(({ end }, month) => {
+      const inFirst = (trillions: number) =>
+        `${month === 0 ? trillions : 0}000000000000.00`;
+      return {
+        monthEnd: end,
+        fiscalYear: 2020 + index,
+        receipts: inFirst(4),
+        outlays: inFirst(4 + deficit),
+        deficit:
+          deficit < 0 && month === 0
+            ? `-${-deficit}000000000000.00`
+            : inFirst(deficit),
+        statementDate: end,
+      };
+    }),
+  );
+
+test("a surplus stands on the line with its word, and a deficit hangs from it with its own", async () => {
+  const years = completeYears(yearsWith(1, -1, 2));
+  const html = await container.renderToString(YearsChart, { props: { years } });
+  const numbersOf = (kind: string) =>
+    [
+      ...html.matchAll(
+        new RegExp(
+          `<rect class="${kind}"[^>]* y="([^%]*)%"[^>]* height="([^%]*)%"`,
+          "g",
+        ),
+      ),
+    ].map(([, y, height]) => [Number(y), Number(height)] as const);
+  const line = Number(/class="zero"[^>]* y1="([^%]*)%"/.exec(html)?.[1]);
+  const [surplus] = numbersOf("surplus");
+  const deficits = numbersOf("deficit");
+  expect(numbersOf("surplus")).toHaveLength(1);
+  expect((surplus?.[0] ?? 0) + (surplus?.[1] ?? 0)).toBeCloseTo(line, 5);
+  expect(deficits.map(([y]) => y)).toEqual([line, line]);
+  expect(deficits[1]?.[1]).toBeCloseTo(2 * (deficits[0]?.[1] ?? 0), 1);
+  const words = [...html.matchAll(/>(Deficit|Surplus)<\/text>/g)].map(
+    ([, word]) => word,
+  );
+  expect(words).toEqual(["Deficit", "Surplus", "Deficit"]);
+  expect(html).toContain("1 of them has a surplus.");
+});
+
+test("the years are compared with each other, and a surplus is named if one is stored", async () => {
+  const text = await textOf({
+    ...full,
+    months: yearsWith(1, -1, 2, 1, 3),
+    outlays: null,
+  });
+  for (const sentence of [
+    "Far from the norm Fiscal year 2024 Deficit of the fiscal year",
+    "Median for the 5 complete fiscal years this site has loaded, 2020 to 2024 $1.00 trillion",
+    "2024 is the fiscal year with the largest deficit of the 5 complete ones this site has loaded, 2020 to 2024: $3.00 trillion. Amounts are not adjusted for inflation.",
+    "2021 is the last fiscal year with a surplus of the 5 complete ones this site has loaded, 2020 to 2024: $1.00 trillion. Amounts are not adjusted for inflation.",
+  ]) {
+    expect(text).toContain(sentence);
+  }
+});
+
+test("with one complete year there is no chart of years and nothing to compare it with", async () => {
+  const text = await textOf({
+    ...full,
+    months: full.months.filter(({ fiscalYear }) => fiscalYear === 2026),
+  });
+  expect(text).toContain("a deficit of $1.99 trillion");
+  expect(text).not.toMatch(/Each fiscal year|largest deficit|Median|norm/);
 });

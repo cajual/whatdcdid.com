@@ -4,13 +4,21 @@ import {
   balanceLabel,
   balanceWords,
   changeWords,
-  completeYear,
+  completeYears,
+  firstMonthsWords,
   formatMoney,
   formatMonth,
   formatMonths,
   purposeBars,
   yearSoFar,
 } from "../lib/money";
+import {
+  debtGrowthFact,
+  debtPaceFact,
+  deficitNorm,
+  largestDeficitFact,
+  lastSurplusFact,
+} from "../lib/money-facts";
 import type { MoneyPage } from "../queries/money";
 import { toCents } from "../treasury/cents";
 import BudgetBars from "./BudgetBars.astro";
@@ -19,11 +27,17 @@ import Change from "./Change.astro";
 import DebtChart from "./DebtChart.astro";
 import DebtParts from "./DebtParts.astro";
 import ExactAmount from "./ExactAmount.astro";
-import Icon from "./Icon.astro";
+import MetroLane from "./MetroLane.astro";
+import YearsChart from "./money/YearsChart.astro";
+import NormTrack from "./NormTrack.astro";
 import PurposeBars from "./PurposeBars.astro";
+import Sticker from "./Sticker.astro";
+import Stop from "./Stop.astro";
 import YearComparison from "./YearComparison.astro";
 
-// What may be said here, and what may not, is in docs/wiki/money-page.md.
+// Everything on the page on money between its title and "Keep going", as stops on the line of the
+// section. Its look is in src/styles/money.css. What may be said here, and what may not, is in
+// docs/wiki/money-page.md.
 
 type Props = MoneyPage;
 
@@ -31,264 +45,239 @@ const { debt, months, outlays, updated } = Astro.props;
 const total = toCents(debt?.newest.total ?? "0");
 const heldByPublic = debt?.newest.heldByPublic;
 const intragovernmental = debt?.newest.intragovernmental;
+const debtFacts = debt
+  ? [
+      debtPaceFact(debt.newest, debt.previous),
+      debtGrowthFact(debt.byYear),
+    ].filter((fact) => fact !== null)
+  : [];
 
-const year = completeYear(months);
+const years = completeYears(months);
+const year = years.at(-1);
+const norm = deficitNorm(years);
+const yearFacts = [largestDeficitFact(years), lastSurplusFact(years)].filter(
+  (fact) => fact !== null,
+);
 const soFar = yearSoFar(months);
 const isOneMonth = soFar?.count === 1;
-// Not "so far": the year can be over before its last statement is loaded.
-const firstMonths = `first ${isOneMonth ? "month" : `${soFar?.count} months`}`;
 const newestMonth = months.at(-1);
 const newestStatement = months
   .map(({ statementDate }) => statementDate)
   .toSorted()
   .at(-1);
 const purposes = outlays && purposeBars(outlays.lines);
-
 const sizeOf = (amount: bigint) => (amount < 0n ? -amount : amount);
-const figures = [
-  debt && {
-    href: "#debt",
-    icon: "money" as const,
-    label: "National debt",
-    amount: total,
-    when: `on ${formatDate(debt.newest.recordDate)}`,
-    next: "See it over time",
-  },
-  year && {
-    href: "#year",
-    icon: "calendar" as const,
-    label: `${balanceLabel([year.deficit])} in fiscal year ${year.fiscalYear}`,
-    amount: sizeOf(year.deficit),
-    when: `from ${formatMonths(`${year.fiscalYear - 1}-10-31`, `${year.fiscalYear}-09-30`)}`,
-    next: "See money in and money out",
-  },
-  soFar && {
-    href: "#so-far",
-    icon: "calendar" as const,
-    label: `${balanceLabel([soFar.now.deficit])} in the ${firstMonths} of fiscal year ${soFar.fiscalYear}`,
-    amount: sizeOf(soFar.now.deficit),
-    when: `${isOneMonth ? "in" : "from"} ${formatMonths(soFar.from, soFar.to)}`,
-    next: soFar.before ? "Compare with a year earlier" : "See the figures",
-  },
-].filter((figure) => figure !== null);
 ---
 
-<div>
-  {
-    figures.length > 0 && (
-      <nav aria-label="The main figures">
-        {figures.map(({ href, icon, label, amount, when, next }) => (
-          <div class="card edged linked lifts">
-            <Icon name={icon} tile />
-            <div>
-              <p class="label">{label}</p>{" "}
-              <p class="figure">{formatMoney(amount)}</p>{" "}
-              <p>{when}</p>{" "}
-              <a class="cover" href={href}>{next} <span aria-hidden="true">↓</span></a>
-            </div>
-          </div>
-        ))}
-      </nav>
-    )
-  }
-
-  <p class="note">
-    Every figure on this page comes from the US Treasury.{" "}
-    {debt && `The newest record of the debt is for ${formatDate(debt.newest.recordDate)}. `}
-    {newestStatement && `The newest monthly statement is for ${formatMonth(newestStatement)}. `}
-    {updated && `This site last loaded figures from Treasury on ${formatTime(updated)}. `}
-    Treasury can change past figures, and a change can take a day or longer to reach this page.
-  </p>
-
-  <section id="debt">
-    <h2>National debt</h2>
-    {
-      debt ? (
-        <div class="beside">
-          <div class="card">
-            <p>The national debt is what the federal government has borrowed and not yet paid back, including from its own accounts. Treasury calls it total public debt outstanding.</p>
-            {debt.yearBefore && (
-              <>
-                <h3>Over a year</h3>
-                <p>
-                  <Change amount={total} before={toCents(debt.yearBefore.total)} /> on {formatDate(debt.yearBefore.recordDate)}, when it was {formatMoney(toCents(debt.yearBefore.total))}.
-                </p>
-              </>
-            )}
-            {heldByPublic && intragovernmental && toCents(heldByPublic) + toCents(intragovernmental) > 0n && (
-              <>
-                <h3>Who it is owed to</h3>
-                <DebtParts heldByPublic={toCents(heldByPublic)} intragovernmental={toCents(intragovernmental)} />
-              </>
-            )}
-            <details>
-              <summary>To the cent</summary>
-              <dl class="exact">
-                <div><dt>{formatDate(debt.newest.recordDate)}</dt><dd><ExactAmount cents={total} /></dd></div>
-                {heldByPublic && <div><dt>Held by the public</dt><dd><ExactAmount cents={toCents(heldByPublic)} /></dd></div>}
-                {intragovernmental && <div><dt>Held by the government itself</dt><dd><ExactAmount cents={toCents(intragovernmental)} /></dd></div>}
-                {debt.yearBefore && <div><dt>{formatDate(debt.yearBefore.recordDate)}</dt><dd><ExactAmount cents={toCents(debt.yearBefore.total)} /></dd></div>}
-              </dl>
-            </details>
-          </div>
-          <DebtChart records={debt.byYear} />
-        </div>
-      ) : (
-        <p>No record of the debt has been loaded yet.</p>
-      )
-    }
-  </section>
-
-  <section id="year">
-    <h2>{year ? `Money in and money out in fiscal year ${year.fiscalYear}` : "Money in and money out"}</h2>
-    {
-      newestMonth ? (
-        <div class="beside">
-          <div class="card">
-            <h3>What the words mean</h3>
-            <p><b>Receipts</b> are taxes and other money the government took in, not counting money it borrowed.</p>
-            <p><b>Outlays</b> are the money it paid out, less some money it took in that Treasury counts against spending, and not counting repayment of debt.</p>
-            <p>The <b>deficit</b> is outlays less receipts; when receipts are larger, the difference is a <b>surplus</b>. The deficit and the change in the debt are two different measures.</p>
-          </div>
-          <div class="card">
-            {year ? (
-              <>
-                <p>
-                  From October 1, {year.fiscalYear - 1} to September 30, {year.fiscalYear}, the government had receipts of {formatMoney(year.receipts)} and outlays of {formatMoney(year.outlays)}, {balanceWords(year.deficit)}.
-                </p>
-                <BudgetBars totals={year} />
-                <details>
-                  <summary>To the cent</summary>
-                  <BudgetTable columns={[{ label: "All 12 months", totals: year }]} />
-                </details>
-              </>
-            ) : (
-              <p>Not every month of a fiscal year has been loaded yet.</p>
-            )}
-          </div>
-        </div>
-      ) : (
-        <p>No monthly statement has been loaded yet.</p>
-      )
-    }
-  </section>
-
-  {
-    newestMonth && (
-      <section id="so-far">
-        <h2>{soFar ? `The ${firstMonths} of fiscal year ${soFar.fiscalYear}${soFar.before ? `, and the same ${isOneMonth ? "month" : "months"} a year earlier` : ""}` : `Fiscal year ${newestMonth.fiscalYear === year?.fiscalYear ? year.fiscalYear + 1 : newestMonth.fiscalYear}`}</h2>
-        {soFar ? (
-          <div class="card">
-            <p>
-              {isOneMonth ? "In" : "From"} {formatMonths(soFar.from, soFar.to)}, the government had receipts of {formatMoney(soFar.now.receipts)} and outlays of {formatMoney(soFar.now.outlays)}, {balanceWords(soFar.now.deficit)}.{" "}
-              {soFar.before
-                ? `The same ${isOneMonth ? "month" : "months"} a year earlier had ${balanceWords(soFar.before.deficit)}.`
-                : "The same part of the year before has not been loaded in full."}
-            </p>
-            {soFar.before ? <YearComparison now={soFar} before={soFar.before} /> : <BudgetBars totals={soFar.now} />}
-            <details>
-              <summary>To the cent</summary>
-              <BudgetTable
-                columns={[
-                  { label: formatMonths(soFar.from, soFar.to), totals: soFar.now },
-                  ...(soFar.before
-                    ? [{ label: formatMonths(soFar.before.from, soFar.before.to), totals: soFar.before }]
-                    : []),
-                ]}
-              />
-            </details>
-          </div>
-        ) : newestMonth.fiscalYear === year?.fiscalYear ? (
-          <p>No month of fiscal year {year.fiscalYear + 1} has been loaded yet.</p>
-        ) : (
-          <p>Not every month of fiscal year {newestMonth.fiscalYear} up to {formatMonth(newestMonth.monthEnd)} has been loaded yet.</p>
-        )}
-        <p class="note after">
-          Each month is from the newest statement this site has loaded that has it.
-        </p>
-      </section>
-    )
-  }
-
-  <section id="purposes">
-    <h2>{year ? `What the money was paid out for in fiscal year ${year.fiscalYear}` : "What the money was paid out for"}</h2>
-    {
-      outlays && purposes && year ? (
-        <>
-          <p>
-            The {purposes.purposes.length} purposes and their names are as Treasury's statement lists them. Together they add up to {formatMoney(purposes.total)}. Treasury subtracts some of the money the government takes in from these amounts, so a purpose can be below zero.
-          </p>
-          <PurposeBars lines={outlays.lines} />
-          <p class="note after">
-            These amounts are from the statement for {formatMonth(outlays.statementDate)}, which closed the year.{" "}
-            {purposes.total !== year.outlays &&
-              `The outlays of fiscal year ${year.fiscalYear} further up, ${formatMoney(year.outlays)}, are from the statement for ${formatMonth(year.statementDate)}, after Treasury changed some months. They are ${changeWords(year.outlays, purposes.total)} this total.`}
-          </p>
-        </>
-      ) : (
-        <p>The outlays by purpose of a complete fiscal year have not been loaded yet.</p>
-      )
-    }
-  </section>
+<div class="stretch">
+  <div class="metro first">
+    <span class="port out" aria-hidden="true"></span>
+    <p class="note">
+      Every figure on this page comes from the US Treasury.{" "}
+      {debt && `The newest record of the debt is for ${formatDate(debt.newest.recordDate)}. `}
+      {newestStatement && `The newest monthly statement is for ${formatMonth(newestStatement)}. `}
+      {updated && `This site last loaded figures from Treasury on ${formatTime(updated)}. `}
+      Treasury can change past figures, and a change can take a day or longer to reach this page.
+    </p>
+  </div>
 </div>
 
+<section id="debt" aria-labelledby="debt-title">
+  <div class="stretch">
+    <div class="metro">
+      <Stop id="debt-title">National debt</Stop>
+      {
+        debt ? (
+          <>
+            <p class="say">The national debt is what the federal government has borrowed and not yet paid back, including from its own accounts. Treasury calls it total public debt outstanding.</p>
+            <div class:list={{ "with-facts": debtFacts.length > 0 }}>
+              <div>
+                {debt.yearBefore && (
+                  <>
+                    <h3>Over a year</h3>
+                    <p class="large change">
+                      <Change amount={total} before={toCents(debt.yearBefore.total)} /> on {formatDate(debt.yearBefore.recordDate)}, when it was {formatMoney(toCents(debt.yearBefore.total))}.
+                    </p>
+                  </>
+                )}
+                {heldByPublic && intragovernmental && toCents(heldByPublic) + toCents(intragovernmental) > 0n && (
+                  <>
+                    <h3>Who it is owed to</h3>
+                    <DebtParts heldByPublic={toCents(heldByPublic)} intragovernmental={toCents(intragovernmental)} />
+                  </>
+                )}
+                <details>
+                  <summary>To the cent</summary>
+                  <dl class="exact">
+                    <div><dt>{formatDate(debt.newest.recordDate)}</dt><dd><ExactAmount cents={total} /></dd></div>
+                    {heldByPublic && <div><dt>Held by the public</dt><dd><ExactAmount cents={toCents(heldByPublic)} /></dd></div>}
+                    {intragovernmental && <div><dt>Held by the government itself</dt><dd><ExactAmount cents={toCents(intragovernmental)} /></dd></div>}
+                    {debt.yearBefore && <div><dt>{formatDate(debt.yearBefore.recordDate)}</dt><dd><ExactAmount cents={toCents(debt.yearBefore.total)} /></dd></div>}
+                  </dl>
+                </details>
+              </div>
+              {debtFacts.length > 0 && <div class="facts">{debtFacts.map((fact) => <Sticker {...fact} />)}</div>}
+            </div>
+          </>
+        ) : (
+          <p class="say">No record of the debt has been loaded yet.</p>
+        )
+      }
+    </div>
+  </div>
+  {debt && <DebtChart records={debt.byYear} />}
+</section>
+
+<section id="year" class="chapter mint" aria-labelledby="year-title">
+  {debt && <div class="stretch"><div class="metro short"><span class="port out" aria-hidden="true"></span></div></div>}
+  <div class="stretch"><MetroLane /></div>
+  <div class="stretch">
+    <div class="metro on-right">
+      <Stop id="year-title">Money in and money out {year && <span class="slab">in fiscal year {year.fiscalYear}</span>}</Stop>
+      {
+        newestMonth ? (
+          <div class="columns">
+            <div>
+              {year ? (
+                <>
+                  <p class="large"><b>{formatMoney(sizeOf(year.deficit))}</b> {balanceLabel([year.deficit])} in fiscal year {year.fiscalYear}</p>
+                  <p>
+                    From October 1, {year.fiscalYear - 1} to September 30, {year.fiscalYear}, the government had receipts of {formatMoney(year.receipts)} and outlays of {formatMoney(year.outlays)}, {balanceWords(year.deficit)}.
+                  </p>
+                  <BudgetBars totals={year} />
+                  <details>
+                    <summary>To the cent</summary>
+                    <BudgetTable columns={[{ label: "All 12 months", totals: year }]} />
+                  </details>
+                </>
+              ) : (
+                <p class="say">Not every month of a fiscal year has been loaded yet.</p>
+              )}
+            </div>
+            <div>
+              <h3>What the words mean</h3>
+              <p><b>Receipts</b> are taxes and other money the government took in, not counting money it borrowed.</p>
+              <p><b>Outlays</b> are the money it paid out, less some money it took in that Treasury counts against spending, and not counting repayment of debt.</p>
+              <p>The <b>deficit</b> is outlays less receipts; when receipts are larger, the difference is a <b>surplus</b>. The deficit and the change in the debt are two different measures.</p>
+            </div>
+          </div>
+        ) : (
+          <p class="say">No monthly statement has been loaded yet.</p>
+        )
+      }
+    </div>
+  </div>
+  {years.length > 1 && <YearsChart years={years} />}
+</section>
+
+{
+  years.length > 1 && (norm || yearFacts.length > 0) && (
+    <div class="stretch">
+      <div class="metro on-right beside-norm">
+        <span class="port out" aria-hidden="true"></span>
+        {norm && (
+          <div>
+            {norm.isFar && <p class="slab">Far from the norm</p>}
+            <NormTrack
+              name={`Fiscal year ${norm.year.fiscalYear}`}
+              measure="Deficit of the fiscal year"
+              value={norm.value}
+              median={norm.median}
+              group={`the ${years.length} complete fiscal years this site has loaded, ${years[0]?.fiscalYear} to ${norm.year.fiscalYear}`}
+              show={(cents) => formatMoney(BigInt(Math.round(cents)))}
+            />
+            <p class="note">The median is the middle year when all of them are put in order. Amounts are not adjusted for inflation.</p>
+          </div>
+        )}
+        {yearFacts.length > 0 && <div class="facts">{yearFacts.map((fact) => <Sticker {...fact} />)}</div>}
+      </div>
+    </div>
+  )
+}
+
+{
+  newestMonth && (
+    <section id="so-far" aria-labelledby="so-far-title">
+      <div class="stretch"><MetroLane back /></div>
+      <div class="stretch">
+        <div class="metro">
+          <Stop id="so-far-title">
+            {soFar ? (
+              <>The {firstMonthsWords(soFar.count)} <span class="slab">of fiscal year {soFar.fiscalYear}{soFar.before && `, and the same ${isOneMonth ? "month" : "months"} a year earlier`}</span></>
+            ) : (
+              `Fiscal year ${newestMonth.fiscalYear === year?.fiscalYear ? year.fiscalYear + 1 : newestMonth.fiscalYear}`
+            )}
+          </Stop>
+          {soFar ? (
+            <>
+              <p class="large"><b>{formatMoney(sizeOf(soFar.now.deficit))}</b> {balanceLabel([soFar.now.deficit])} {isOneMonth ? "in" : "from"} {formatMonths(soFar.from, soFar.to)}</p>
+              <p>
+                {isOneMonth ? "In" : "From"} {formatMonths(soFar.from, soFar.to)}, the government had receipts of {formatMoney(soFar.now.receipts)} and outlays of {formatMoney(soFar.now.outlays)}, {balanceWords(soFar.now.deficit)}.{" "}
+                {soFar.before
+                  ? `The same ${isOneMonth ? "month" : "months"} a year earlier had ${balanceWords(soFar.before.deficit)}.`
+                  : "The same part of the year before has not been loaded in full."}
+              </p>
+              {soFar.before ? <YearComparison now={soFar} before={soFar.before} /> : <BudgetBars totals={soFar.now} />}
+              <details>
+                <summary>To the cent</summary>
+                <BudgetTable
+                  columns={[
+                    { label: formatMonths(soFar.from, soFar.to), totals: soFar.now },
+                    ...(soFar.before
+                      ? [{ label: formatMonths(soFar.before.from, soFar.before.to), totals: soFar.before }]
+                      : []),
+                  ]}
+                />
+              </details>
+            </>
+          ) : newestMonth.fiscalYear === year?.fiscalYear ? (
+            <p class="say">No month of fiscal year {year.fiscalYear + 1} has been loaded yet.</p>
+          ) : (
+            <p class="say">Not every month of fiscal year {newestMonth.fiscalYear} up to {formatMonth(newestMonth.monthEnd)} has been loaded yet.</p>
+          )}
+          <p class="note">
+            Each month is from the newest statement this site has loaded that has it.
+          </p>
+        </div>
+      </div>
+      <div class="stretch"><MetroLane /></div>
+    </section>
+  )
+}
+
+<section id="purposes" class="chapter deep" aria-labelledby="purposes-title">
+  <div class="stretch">
+    <div class="metro on-right">
+      <Stop id="purposes-title">What the money was paid out for {year && <span class="slab">in fiscal year {year.fiscalYear}</span>}</Stop>
+      {
+        outlays && purposes && year ? (
+          <>
+            <p class="large"><b>{formatMoney(purposes.total)}</b> Outlays by purpose, added up</p>
+            <p>
+              The {purposes.purposes.length} purposes and their names are as Treasury's statement lists them. Together they add up to {formatMoney(purposes.total)}. Treasury subtracts some of the money the government takes in from these amounts, so a purpose can be below zero.
+            </p>
+            <PurposeBars lines={outlays.lines} />
+            <p class="note">
+              These amounts are from the statement for {formatMonth(outlays.statementDate)}, which closed the year.{" "}
+              {purposes.total !== year.outlays &&
+                `The outlays of fiscal year ${year.fiscalYear} further up, ${formatMoney(year.outlays)}, are from the statement for ${formatMonth(year.statementDate)}, after Treasury changed some months. They are ${changeWords(year.outlays, purposes.total)} this total.`}
+            </p>
+          </>
+        ) : (
+          <p class="say">The outlays by purpose of a complete fiscal year have not been loaded yet.</p>
+        )
+      }
+      <p class="how">
+        <a href="/methodology#money">How the figures on money are worked out</a>
+      </p>
+    </div>
+  </div>
+</section>
+<div class="stretch"><MetroLane back /></div>
+
 <style>
-  nav {
-    display: grid;
-    gap: var(--space-3);
-    margin: var(--space-4) 0 var(--space-3);
-  }
-
-  nav .card {
-    display: flex;
-    gap: 0.9rem;
-    align-items: flex-start;
-  }
-
-  nav p {
-    margin: 0;
-  }
-
-  .label {
-    font: 700 1.1rem / 1.3 var(--head);
-  }
-
-  .figure {
-    font: 700 2.8rem / 1.1 var(--head);
-  }
-
-  nav a {
-    display: inline-block;
-    margin-top: var(--space-2);
-    font: 700 0.95rem / 1.4 var(--head);
-  }
-
-  @media (min-width: 48rem) {
-    nav {
-      grid-auto-columns: minmax(0, 1fr);
-      grid-auto-flow: column;
-    }
-  }
-
-  .beside {
-    margin-top: 0;
-    align-items: stretch;
-  }
-
-  details {
-    margin-top: var(--space-3);
-  }
-
-  summary {
-    width: fit-content;
-    color: var(--muted);
-    font-size: var(--text-sm);
-    cursor: pointer;
-  }
-
   .exact {
     margin: var(--space-2) 0 0;
-    font-size: var(--text-sm);
     font-variant-numeric: tabular-nums;
   }
 
@@ -303,14 +292,5 @@ const figures = [
 
   .exact dd {
     margin: 0 0 0 auto;
-  }
-
-  .note {
-    color: var(--muted);
-    font-size: var(--text-sm);
-  }
-
-  p.after {
-    margin: var(--space-3) 0 var(--space-2);
   }
 </style>

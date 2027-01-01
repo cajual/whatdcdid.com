@@ -26,7 +26,7 @@ The labels of the stages come from `stageLabel`, and TypeScript fails if a stage
 | How the parties and members voted | The definitions in [How the parties and members voted](party-votes.md), `voteTallies` in `src/queries/party-votes.ts` and `toMember` in `src/queries/member-votes.ts` |
 | The president's documents | [What counts](president-page.md#what-counts), how the list is ordered, and the definitions in `kindDefinitions`, which come from the code |
 | The Supreme Court | [What each figure counts](courts-page.md#what-each-figure-counts), what is left out, [when the site names a winner or gives the votes](courts-page.md#the-result-the-winner-and-the-votes), and the headings and labels on the cards |
-| Money | [What each figure counts](money-page.md#what-each-figure-counts), what the checks of a run do when they fail ([Treasury](integration-treasury.md#when-a-run-fails)), and the rule that leaves a record out of the chart |
+| Money | [What each figure counts](money-page.md#what-each-figure-counts), what the checks of a run do when they fail ([Treasury](integration-treasury.md#when-a-run-fails)), the rule that leaves a record out of the chart, and [the callouts](money-page.md#the-callouts) |
 | Nominations | [What counts](nominations-page.md#what-counts), what the shares are of, and the names of the outcomes in `stateWords`. Its meanings of the outcomes say what the Senate or the president did, and Ryan has still to approve them |
 | Topics | The vocabulary, `matchTopics`, and what the numbers leave out; see [Topics](topics.md) |
 | What the site does not have | Anything the site gains |

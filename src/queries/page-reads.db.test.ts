@@ -896,7 +896,7 @@ test("the page on money shows one state of the database", async () => {
     await finish(after);
   });
   const page = await moneyPage(db);
-  // The newest day, the one a year before, the last of each year, the months, the purposes, and
+  // The two newest days, the one a year before, the last of each year, the months, the purposes, and
   // the update time.
   expect(changes()).toBe(6);
   expect(page).toEqual(expected);

@@ -1,4 +1,8 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
+import { e2eNow } from "./fixtures";
+import { databaseWithoutRecords } from "./guard";
+import { sidewaysScroll, storeThemeChoice } from "./pages";
+import { withServer } from "./servers";
 
 test("the page shows the newest record, its date, and when it was loaded", async ({
   page,
@@ -53,7 +57,7 @@ test("the line of each tip goes through the point that it tells of", async ({
   page,
 }) => {
   await page.goto("/money");
-  const offsets = await page.locator("#debt .box").evaluate((box) => {
+  const offsets = await page.locator("#debt .chart").evaluate((box) => {
     const middle = (element?: Element) => {
       const { left = 0, width = 0 } = element?.getBoundingClientRect() ?? {};
       return left + width / 2;
@@ -116,7 +120,7 @@ test("the table under the chart has every point of it", async ({ page }) => {
   await expect(rows.nth(1)).toContainText("December 14, 2026");
 });
 
-test("every purpose has a bar inside the card, and one below zero ends where the others start", async ({
+test("every purpose has a bar inside the list, and one below zero ends where the others start", async ({
   page,
 }) => {
   await page.goto("/money");
@@ -178,4 +182,320 @@ test("the home page has the debt with its date and the last full year's deficit"
       hash === "#year" ? "$1.99 trillion" : "December 14, 2026",
     );
   }
+});
+
+test("the chart of fiscal years has three bars for each, with the word for the difference", async ({
+  page,
+}) => {
+  await page.goto("/money");
+  const chart = page.getByRole("img", { name: /^Bar chart of receipts/ });
+  await expect(chart).toHaveAccessibleName(
+    /2 fiscal years, from 2025 to 2026\. Each of them has a deficit\./,
+  );
+  for (const kind of ["in", "out", "deficit"]) {
+    await expect(chart.locator(`rect.${kind}`)).toHaveCount(2);
+  }
+  await expect(chart.locator(".balance").last()).toContainText("Deficit");
+  await expect(chart.locator(".balance").last()).toContainText("$1.99 tn");
+  await page.getByText("Every fiscal year in numbers").click();
+  await expect(
+    page.getByRole("row", { name: /^2026/ }).filter({ hasText: "Deficit" }),
+  ).toContainText("$1.99 trillion");
+});
+
+test("the callouts name the dates they compare and say that amounts are not adjusted", async ({
+  page,
+}) => {
+  await page.goto("/money");
+  const stickers = page.locator(".sticker");
+  // Two complete years have no middle one, so nothing here is far from the norm.
+  await expect(page.locator(".norm")).toHaveCount(0);
+  await expect(stickers).toHaveCount(3);
+  await expect(stickers.nth(0)).toContainText(
+    "from December 11, 2026 to December 14, 2026",
+  );
+  await expect(stickers.nth(1)).toContainText("on December 31, 1993");
+  await expect(stickers.nth(2)).toContainText("2025 to 2026");
+  for (const sticker of await stickers.all()) {
+    await expect(sticker).toContainText(
+      "Amounts are not adjusted for inflation.",
+    );
+  }
+});
+
+/** What the page's line runs through: each piece of text and each chart that it touches. */
+const touchedByLine = (page: Page) =>
+  page.evaluate(() => {
+    const isShown = (element: Element) =>
+      element.getClientRects().length > 0 &&
+      getComputedStyle(element).visibility !== "hidden";
+    const root = document.querySelector(".money-page") ?? document.body;
+    type Box = { left: number; right: number; top: number; bottom: number };
+    const boxes: Box[] = [];
+    // The straight parts are drawn in CSS, before the content of their block.
+    for (const element of root.querySelectorAll(
+      ".metro, .keep-going li, .onward",
+    )) {
+      for (const pseudo of ["::before", "::after"]) {
+        const style = getComputedStyle(element, pseudo);
+        if (style.content === "none" || style.position !== "absolute") continue;
+        const parent = (
+          element.matches(".onward") ? element.closest("li") : element
+        )?.getBoundingClientRect();
+        if (!parent) continue;
+        const left = parent.left + Number.parseFloat(style.left);
+        const top = parent.top + Number.parseFloat(style.top);
+        boxes.push({
+          left,
+          top,
+          right: left + Number.parseFloat(style.width),
+          bottom: top + Number.parseFloat(style.height),
+        });
+      }
+    }
+    for (const level of root.querySelectorAll(".metro-lane > span")) {
+      boxes.push(level.getBoundingClientRect());
+    }
+    const straight = boxes.length;
+    for (const path of root.querySelectorAll<SVGGeometryElement>(
+      "path.metro-colour",
+    )) {
+      const matrix = path.getScreenCTM();
+      if (!isShown(path) || !matrix) continue;
+      const length = path.getTotalLength();
+      const count = Math.ceil((length * matrix.a) / 6);
+      for (let index = 0; index <= count; index++) {
+        const at = path.getPointAtLength((length * index) / count);
+        const { x, y } = new DOMPoint(at.x, at.y).matrixTransform(matrix);
+        boxes.push({ left: x, right: x, top: y, bottom: y });
+      }
+    }
+    const things: { box: Box; what: string }[] = [];
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const parent = node.parentElement;
+      if (!node.textContent?.trim() || !parent || !isShown(parent)) continue;
+      // A closed table has places for its text too, although nothing of it is drawn.
+      if (parent.closest("details:not([open]) > :not(summary)")) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      for (const box of range.getClientRects()) {
+        things.push({ box, what: node.textContent.trim().slice(0, 40) });
+      }
+    }
+    for (const chart of root.querySelectorAll(
+      ".chart, .years, #year li svg, #so-far dd svg, #purposes li svg, .sticker",
+    )) {
+      things.push({ box: chart.getBoundingClientRect(), what: "a chart" });
+    }
+    return {
+      lines: [straight, boxes.length - straight] as const,
+      touched: things
+        .filter(({ box }) =>
+          boxes.some(
+            (line) =>
+              line.right > box.left &&
+              line.left < box.right &&
+              line.bottom > box.top &&
+              line.top < box.bottom,
+          ),
+        )
+        .map(({ what }) => what),
+    };
+  });
+
+for (const width of [320, 390, 820, 1280, 2560]) {
+  test(`at ${width} pixels the page fits, also with its tables open, and its line touches no text or chart`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/money");
+    for (const isOpen of [false, true]) {
+      if (isOpen) {
+        for (const summary of await page.locator("main summary").all()) {
+          await summary.click();
+        }
+      }
+      expect(await sidewaysScroll(page)).toBe(0);
+      const { lines, touched } = await touchedByLine(page);
+      expect(lines[0]).toBeGreaterThan(8);
+      expect(lines[1]).toBeGreaterThan(50);
+      expect(touched).toEqual([]);
+    }
+  });
+}
+
+test("the line, its stops, and both charts are complete without scripts", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto("/money");
+  const lanes = page.locator(".metro-lane");
+  await expect(lanes).toHaveCount(4);
+  for (const lane of await lanes.all()) await expect(lane).toBeVisible();
+  for (const id of ["debt", "year", "so-far", "purposes"]) {
+    await expect(page.locator(`#${id} h2 .metro-station`)).toBeVisible();
+  }
+  // In and out of the ground at each chart as wide as the page, and out of the title.
+  await expect(page.locator(".port")).toHaveCount(5);
+  await expect(page.locator("#debt .chart .ridge")).toBeVisible();
+  const years = page.locator(".years");
+  await years.hover();
+  await expect(years.locator(".tip:visible")).toHaveCount(1);
+  await context.close();
+});
+
+test("with less motion asked for, nothing on the page moves", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/money");
+  await page.locator(".keep-going li").first().hover();
+  expect(
+    await page.evaluate(
+      () =>
+        document
+          .getAnimations()
+          .filter(({ playState }) => playState === "running").length,
+    ),
+  ).toBe(0);
+});
+
+test("on a phone every link and control of the page is at least 44 pixels high", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto("/money");
+  const small = await page
+    .getByRole("main")
+    .locator("a, button, summary")
+    .evaluateAll((all) =>
+      all
+        .filter((element) => {
+          // The cover of a figure or a stop makes all of it the target.
+          const target = element.matches(".cover")
+            ? element.closest(".linked")
+            : element;
+          return (target?.getBoundingClientRect().height ?? 0) < 43.5;
+        })
+        .map((element) => element.outerHTML.slice(0, 120)),
+    );
+  expect(small).toEqual([]);
+});
+
+test("the headings of the page are in order", async ({ page }) => {
+  await page.goto("/money");
+  const levels = await page
+    .getByRole("main")
+    .locator("h1, h2, h3, h4")
+    .evaluateAll((all) => all.map(({ tagName }) => Number(tagName[1])));
+  expect(levels[0]).toBe(1);
+  expect(levels.filter((level) => level === 1)).toHaveLength(1);
+  for (const [index, level] of levels.entries()) {
+    expect(level - (levels[index - 1] ?? 1)).toBeLessThanOrEqual(1);
+  }
+});
+
+for (const theme of ["light", "dark"] as const) {
+  test(`in the ${theme} theme the text of each part can be read on its colour`, async ({
+    page,
+  }) => {
+    await storeThemeChoice(page, theme);
+    await page.goto("/money");
+    const weak = await page.locator(".money-page").evaluate((root) => {
+      const canvas = document.createElement("canvas").getContext("2d", {
+        willReadFrequently: true,
+      });
+      if (!canvas) throw new Error("no canvas");
+      const luminance = (colour: string) => {
+        canvas.fillStyle = colour;
+        canvas.fillRect(0, 0, 1, 1);
+        const [red = 0, green = 0, blue = 0] = [
+          ...canvas.getImageData(0, 0, 1, 1).data,
+        ].map((value) => {
+          const part = value / 255;
+          return part <= 0.04045
+            ? part / 12.92
+            : ((part + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+      };
+      return [
+        ...root.querySelectorAll(
+          "h2, h3, p, dt, dd, li, th, td, a, text, small, summary",
+        ),
+      ]
+        .filter((element) => !element.closest(".sticker, .slab, .tips"))
+        .flatMap((element) => {
+          const chapter = element.closest(".chapter");
+          const back = chapter
+            ? getComputedStyle(chapter, "::before").backgroundColor
+            : getComputedStyle(document.body).backgroundColor;
+          const style = getComputedStyle(element);
+          const colour =
+            element instanceof SVGElement ? style.fill : style.color;
+          const [low = 0, high = 0] = [
+            luminance(colour),
+            luminance(back),
+          ].toSorted((a, b) => a - b);
+          const ratio = (high + 0.05) / (low + 0.05);
+          return ratio < 4.5
+            ? `${element.tagName} ${element.textContent?.trim().slice(0, 30)} ${ratio.toFixed(2)}`
+            : [];
+        });
+    });
+    expect(weak).toEqual([]);
+  });
+}
+
+test("the next stops are the bills on the budget, every bill, and the next part of the home page", async ({
+  page,
+}) => {
+  await page.goto("/money");
+  const next = page.getByRole("navigation", { name: "Keep going" });
+  await expect(next.getByRole("link")).toHaveText([
+    "Budget and the economy",
+    "All bills",
+    "Who is in Congress",
+  ]);
+  await next.getByRole("link", { name: "Who is in Congress" }).click();
+  await expect(page).toHaveURL("/#who");
+  await expect(
+    page.getByRole("heading", { name: "Who is in Congress" }),
+  ).toBeInViewport();
+});
+
+test("before anything is loaded the page says so, and has no number, chart, or callout", async ({
+  page,
+}) => {
+  await withServer(
+    page,
+    5,
+    {
+      DATABASE_URL: databaseWithoutRecords(process.env.E2E_DATABASE_URL ?? ""),
+      E2E_NOW: e2eNow,
+    },
+    async (address) => {
+      for (const width of [320, 1280]) {
+        await page.setViewportSize({ width, height: 900 });
+        const response = await page.goto(`${address}/money`);
+        expect(response?.status()).toBe(200);
+        const body = page.locator(".money-page");
+        await expect(body).toContainText(
+          "No record of the debt has been loaded yet.",
+        );
+        await expect(body).toContainText(
+          "No monthly statement has been loaded yet.",
+        );
+        await expect(
+          page.locator(
+            ".money-head nav, .sticker, .norm, .chart, .years, .port.into",
+          ),
+        ).toHaveCount(0);
+        expect(await sidewaysScroll(page)).toBe(0);
+        expect((await touchedByLine(page)).touched).toEqual([]);
+      }
+    },
+  );
 });
