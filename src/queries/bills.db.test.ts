@@ -16,9 +16,11 @@ import {
   billSummaries,
   bills,
 } from "../db/schema";
+import { partyLetters } from "../lib/parties";
 import { type DisplayStage, displayStage } from "../lib/stages";
 import { displayStageSql } from "./bill-rows";
 import {
+  billEvents,
   billsListPage,
   getBill,
   listBills,
@@ -906,4 +908,212 @@ describe("a list limited to dates", () => {
       expect(await stageCounts(db, list)).toEqual([]);
     },
   );
+});
+
+describe("a list limited to the sponsor's party", () => {
+  beforeEach(async () => {
+    // Joined the Republicans after the 119th Congress.
+    await addMember(db, "D1", { parties: [republican(2027), democrat(2019)] });
+    await addMember(db, "R1", { parties: [republican(2019)] });
+    await addMember(db, "N1");
+  });
+
+  test("keeps the other filters, the chart, and the list together", async () => {
+    const law = { stage: "law" } as const;
+    await addBill(db, "hr", 1, { ...law, sponsorBioguideId: "D1" });
+    await addBill(db, "hr", 2, { sponsorBioguideId: "D1" });
+    await addBill(db, "s", 3, { ...law, sponsorBioguideId: "D1" });
+    await addBill(db, "hr", 4, { ...law, sponsorBioguideId: "R1" });
+    await addBill(db, "hr", 5, { ...law, sponsorBioguideId: "N1" });
+    await addBill(db, "hr", 6, listedOnly);
+    const list = { congress: 119, type: "hr", page: 1 } as const;
+    const page = await billsListPage(db, { ...list, party: "D", stage: "law" });
+    expect(labels(page.bills.items)).toEqual(["hr 1"]);
+    expect(page.chartCounts).toEqual([
+      { stage: "in-committee", count: 1, awaitingUpdate: 0 },
+      { stage: "law", count: 1, awaitingUpdate: 0 },
+    ]);
+    // Nothing says yet whose bill the one that waits is.
+    expect(page.loadingCounts).toEqual([
+      { stage: "in-committee", count: 1, awaitingUpdate: 0 },
+      { stage: "law", count: 3, awaitingUpdate: 0 },
+      { stage: "not-loaded", count: 1, awaitingUpdate: 0 },
+    ]);
+  });
+
+  test("goes by the party in that Congress", async () => {
+    await addBill(db, "hr", 1, { congress: 120, sponsorBioguideId: "D1" });
+    const total = async (party: "D" | "R") =>
+      (await billsListPage(db, { congress: 120, party, page: 1 })).bills.total;
+    expect([await total("D"), await total("R")]).toEqual([0, 1]);
+  });
+
+  test("a party without members, and one that does not exist, match nothing", async () => {
+    await addBill(db, "hr", 1, { sponsorBioguideId: "D1" });
+    for (const party of ["I", ...notKnown] as "I"[]) {
+      const page = await billsListPage(db, { congress: 119, party, page: 1 });
+      expect(page.bills.total).toBe(0);
+      expect(page.chartCounts).toEqual([]);
+    }
+  });
+
+  test("counts the bills it leaves out because the sponsor's party is not recorded", async () => {
+    const law = { stage: "law" } as const;
+    // Joined a party only after this Congress, as far as the record says.
+    await addMember(db, "N2", { parties: [democrat(2027)] });
+    await addMember(db, "O1", {
+      parties: [
+        { abbreviation: "ID", name: "Independent Democrat", startYear: 2019 },
+      ],
+    });
+    await addBill(db, "hr", 1, { ...law, sponsorBioguideId: "D1" });
+    await addBill(db, "hr", 2, { ...law, sponsorBioguideId: "N1" });
+    await addBill(db, "hr", 3, { sponsorBioguideId: "N2" });
+    await addBill(db, "s", 4, { ...law, sponsorBioguideId: "N1" });
+    // The party of the sponsors of these is another one, and the last has no sponsor yet.
+    await addBill(db, "hr", 5, { ...law, sponsorBioguideId: "R1" });
+    await addBill(db, "hr", 6, { ...law, sponsorBioguideId: "O1" });
+    await addBill(db, "hr", 7, listedOnly);
+    const unrecorded = async (
+      filters: Partial<Parameters<typeof billsListPage>[1]>,
+    ) =>
+      (await billsListPage(db, { congress: 119, page: 1, ...filters }))
+        .unrecorded;
+    expect(await unrecorded({ party: "D" })).toBe(3);
+    expect(await unrecorded({ party: "I" })).toBe(3);
+    expect(await unrecorded({ party: "D", type: "hr" })).toBe(2);
+    expect(await unrecorded({ party: "D", type: "hr", stage: "law" })).toBe(1);
+    // Loaded without a sponsor.
+    await addBill(db, "hr", 8, law);
+    expect(await unrecorded({ party: "D", type: "hr", stage: "law" })).toBe(2);
+    expect(await unrecorded({ party: "D", stage: "not-loaded" })).toBe(0);
+    // Without the filter the list has them all.
+    expect(await unrecorded({})).toBe(0);
+    const { otherParty } = await billsListPage(db, {
+      congress: 119,
+      party: "D",
+      page: 1,
+    });
+    expect(otherParty).toBe(1);
+  });
+
+  test.each([undefined, ...billEvents])(
+    "the lists of the parties and what their sentences count are the whole list, by event %s",
+    async (event) => {
+      const party = (abbreviation: string, name: string) => ({
+        parties: [{ abbreviation, name, startYear: 2013 }],
+      });
+      await addMember(db, "I1", party("I", "Independent"));
+      await addMember(db, "O1", party("ID", "Independent Democrat"));
+      await addMember(db, "O2", party("RE", "Reform"));
+      const inWindow = "2026-12-01";
+      const dated = {
+        milestonesVersion: 1,
+        introducedDate: inWindow,
+        passedHouseOn: inWindow,
+        becameLawOn: inWindow,
+        failedSenateOn: inWindow,
+        actionDays: [inWindow],
+      };
+      let number = 0;
+      for (const sponsorBioguideId of [
+        "D1",
+        "I1",
+        "R1",
+        "N1",
+        null,
+        "O1",
+        "O2",
+      ]) {
+        // With current dates, with dates of older rules, and a reserved number.
+        for (const fields of [
+          dated,
+          { ...dated, milestonesVersion: 0 },
+          reserved,
+        ]) {
+          number += 1;
+          await addBill(db, "hr", number, { ...fields, sponsorBioguideId });
+        }
+      }
+      await addBill(db, "hr", 100, { ...listedOnly, introducedDate: inWindow });
+      await addBill(db, "hr", 101, { ...reserved, ...listedOnly });
+
+      const list = {
+        congress: 119,
+        page: 1,
+        window: event && { event, from: "2026-11-16", to: "2026-12-15" },
+      };
+      const all = await billsListPage(db, list);
+      const pages = await Promise.all(
+        partyLetters.map((letter) =>
+          billsListPage(db, { ...list, party: letter }),
+        ),
+      );
+      const [first] = pages;
+      if (!first) throw new Error("no page");
+      const waiting =
+        first.loadingCounts.find(({ stage }) => stage === "not-loaded")
+          ?.count ?? 0;
+      // The two bills that wait are in the sentence on dates of every party, unless the event
+      // goes by a date they have.
+      const undatedWaiting = event && event !== "introduced" ? 2 : 0;
+      const sum = (count: (page: (typeof pages)[number]) => number) =>
+        pages.reduce((total, page) => total + count(page), 0);
+      expect(
+        sum(({ bills }) => bills.total) +
+          sum(({ undated }) => undated - undatedWaiting) +
+          undatedWaiting +
+          waiting +
+          first.unrecorded +
+          first.otherParty,
+      ).toBe(all.bills.total + all.undated);
+      // The same for every party, and never empty here.
+      for (const { unrecorded, otherParty } of pages) {
+        expect(unrecorded).toBe(first.unrecorded);
+        expect(otherParty).toBe(first.otherParty);
+      }
+      expect(first.unrecorded).toBeGreaterThan(0);
+      expect(first.otherParty).toBe(first.unrecorded);
+    },
+  );
+
+  test("a loaded bill without current dates or a known party is only in the sentence on parties", async () => {
+    const passed = {
+      stage: "passed-house",
+      passedHouseOn: "2026-12-01",
+    } as const;
+    const old = { ...passed, milestonesVersion: 0 };
+    await addBill(db, "hr", 1, old);
+    await addBill(db, "hr", 2, { ...old, sponsorBioguideId: "N1" });
+    await addBill(db, "hr", 3, { ...passed, milestonesVersion: 1 });
+    // Its date is current and before the window.
+    await addBill(db, "hr", 4, {
+      ...passed,
+      milestonesVersion: 1,
+      passedHouseOn: "2026-11-01",
+    });
+    const window = {
+      event: "passed",
+      from: "2026-11-16",
+      to: "2026-12-15",
+    } as const;
+    const list = { congress: 119, window, party: "D", page: 1 } as const;
+    expect(await billsListPage(db, list)).toMatchObject({
+      undated: 0,
+      unrecorded: 3,
+    });
+  });
+
+  test("counts the bills without dates that could be the party's", async () => {
+    const window = {
+      event: "passed",
+      from: "2026-11-16",
+      to: "2026-12-15",
+    } as const;
+    await addBill(db, "hr", 1, { sponsorBioguideId: "D1" });
+    await addBill(db, "hr", 2, { sponsorBioguideId: "R1" });
+    await addBill(db, "hr", 3, listedOnly);
+    const list = { congress: 119, window, party: "D", page: 1 } as const;
+    expect((await billsListPage(db, list)).undated).toBe(2);
+  });
 });

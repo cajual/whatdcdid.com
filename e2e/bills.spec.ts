@@ -14,7 +14,7 @@ const bars = (page: Page) =>
     .filter({ has: page.getByRole("heading", { name: / at each stage$/ }) })
     .getByRole("listitem");
 
-const chosen = (page: Page, name: "Stage" | "Type") =>
+const chosen = (page: Page, name: "Stage" | "Type" | "Sponsor's party") =>
   page.getByRole("combobox", { name }).locator("option:checked");
 
 async function chartTotal(page: Page): Promise<number> {
@@ -230,7 +230,9 @@ test("the form filters without scripts, and starts again at page 1", async ({
   await page.goto("/bills?congress=119&page=2");
   await page.getByRole("combobox", { name: "Type" }).selectOption("hres");
   await page.getByRole("button", { name: "Apply filters" }).click();
-  await expect(page).toHaveURL("/bills?congress=119&stage=&type=hres#list");
+  await expect(page).toHaveURL(
+    "/bills?congress=119&stage=&type=hres&party=#list",
+  );
   await expect(rows(page)).toHaveCount(7);
 
   await page
@@ -316,6 +318,8 @@ for (const query of [
   "type=nonsense",
   "stage=",
   "type=",
+  "party=",
+  "party=X",
   "stage=%00",
   "page=99999999999999999999",
   "page=0",
@@ -438,7 +442,7 @@ test("a list limited to dates says so, and keeps them with the other filters", a
     .selectOption({ label: "Senate bills (S.)" });
   await page.getByRole("button", { name: "Apply filters" }).click();
   await expect(page).toHaveURL(
-    `/bills?congress=119&${windowQuery}&stage=&type=s#list`,
+    `/bills?congress=119&${windowQuery}&stage=&type=s&party=#list`,
   );
   await expect(rows(page).getByRole("link")).toHaveText([
     "S. 90101",

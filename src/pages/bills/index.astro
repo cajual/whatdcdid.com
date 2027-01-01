@@ -8,6 +8,7 @@ import { parseBillsParams } from "../../lib/bills-list";
 import { congressFromParam } from "../../lib/congress-param";
 import { ordinal } from "../../lib/format";
 import { now } from "../../lib/now";
+import { partyBillsPath } from "../../lib/party-bills";
 import { SITE_NAME } from "../../lib/site";
 import { billsListPage } from "../../queries/bills";
 
@@ -31,6 +32,7 @@ const congressName = `${ordinal(congress)} Congress`;
 >
   <h1>Bills and resolutions in the {congressName}</h1>
   <p><a href={`/topics?congress=${congress}`}>Browse bills by topic</a></p>
+  <p><a href={partyBillsPath({ congress, type: filters.type })}>See these by the sponsor's party</a></p>
   <CongressSwitch current={congress} now={time} />
   <BillsListing list={list} now={time} {...listing} />
   <Sources items={[{ label: "Congress.gov", href: "https://www.congress.gov/" }]} />

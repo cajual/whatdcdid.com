@@ -96,6 +96,7 @@ test("every link to a part of the page leads to a section", async ({
     "/bills/119/hres/9002",
     "/bills/119/hr/139",
     "/votes",
+    "/bills/parties",
     "/votes/parties",
     "/votes/members",
     "/topics",
@@ -113,6 +114,7 @@ test("every link to a part of the page leads to a section", async ({
   expect(targets).toContain("#no-stage");
   expect(targets).toContain("#cosponsors");
   expect(targets).toContain("#votes");
+  expect(targets).toContain("#party-bills");
   expect(targets).toContain("#party-votes");
   expect(targets).toContain("#topics");
   await page.goto("/methodology");

@@ -195,6 +195,21 @@ const stageMeanings: Record<BillStage, string> = {
     </div>
   </section>
 
+  <section id="party-bills">
+    <h2>Bills by the sponsor's party</h2>
+    <div>
+      <p>
+        The page of bills by party puts each bill under the party its sponsor had in that Congress, by the rule under “A member's party, office, and seat”. A bill without a stored sponsor, or with one whose party is not known, is under “Sponsor's party not recorded”. While bills are waiting to be loaded, most of those are there for that reason. Reserved numbers that have not been used are in a row of their own, because nothing was introduced. All the rows together add up to the number on the bills list for the same Congress and type. The percentages beside the parties are shares of the bills whose sponsor's party is known.
+      </p>
+      <p>
+        The steps cover only bills whose details are loaded. A bill counts at every step it reached, so one that became law is also under the steps before it. “Passed at least one chamber” counts bills for which a passage in the House or the Senate stands, even if the bill failed a later vote or the Congress has ended. It includes resolutions that a chamber agreed to. For a bill that failed a vote, was unfinished when the Congress ended, or has no stage, this goes by the dates of the passages. If those dates are not loaded, the bill may be missing from the step, and the page says how many bills that affects. The later steps go by the bill's stage: “{stageLabel("passed-both")}” needs the same text to have passed both, “{stageLabel("to-president")}” includes bills that were vetoed, and “{stageLabel("law")}” includes laws passed over a veto. There is no step for committees, because the later stages do not say whether a bill went to one. The text under the steps gives the number of bills in committee instead.
+      </p>
+      <p>
+        A bill has a cosponsor from another party if at least one member who has not withdrawn from it was in a different party than the sponsor in that Congress. An independent is in a different party than a Democrat or a Republican, whichever party the independent works with. A cosponsor whose party is not known does not count.
+      </p>
+    </div>
+  </section>
+
   <section id="votes">
     <h2>Votes</h2>
     <div>
@@ -371,7 +386,7 @@ const stageMeanings: Record<BillStage, string> = {
     <h2>How the site words things</h2>
     <div>
       <p>
-        The site's own sentences about what happened to a bill come from a fixed set. Which one appears depends on the bill's type and stage, and not on its sponsor or on any party. For a vote it depends on the kind of vote and its outcome. The sentences for the House and the Senate have the same wording. No list of bills or members is ordered by party.
+        The site's own sentences about what happened to a bill come from a fixed set. Which one appears depends on the bill's type and stage, and not on its sponsor or on any party. For a vote it depends on the kind of vote and its outcome. The sentences for the House and the Senate have the same wording. No list of bills or members is ordered by party, though the list of bills can be limited to one party's sponsors.
       </p>
       <p>
         Bills are listed by the date of their latest action, newest first. Those with the same date are in order of type and number, and those without an action come last. The Congress column on the home page is different: it lists laws by the day they became law and bills that one chamber passed by the day of the passage, each newest first, and one without a recorded day comes last. On a member's page, which covers every Congress on this site, the newer Congress comes before type and number. A bill's history is also newest first, and entries from the same day keep the order of Congress.gov. Cosponsors are in the order in which Congress.gov lists them. Members are listed by last name and then first name, and the terms and parties in a member's record by year, oldest first. The chart and the filter for stages follow the path of a bill, and the entries for bills without a stage come last. The bars and the dots for parties are in alphabetical order, with members whose party is not known last. Votes are listed by day, newest first. On one day those of the House come first, and in each chamber the higher number comes first. The numbers start again with each yearly session, and on a day with votes from two sessions those of the newer session come first. A bill's page lists its votes the other way round, oldest first, and on one day again those of the House come first. The names in a vote are in groups by what each member cast, and by last name in each group. For the Senate that is the order of its own record. Representatives are sorted by the site, and one who is not among the members on this site comes last in the group.

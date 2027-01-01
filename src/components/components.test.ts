@@ -19,6 +19,7 @@ import MemberProfile from "./MemberProfile.astro";
 import MembersListing from "./MembersListing.astro";
 import NotBuilt from "./NotBuilt.astro";
 import Pagination from "./Pagination.astro";
+import PartyBillsListing from "./PartyBillsListing.astro";
 import PartySplit from "./PartySplit.astro";
 import PendingNote from "./PendingNote.astro";
 import SearchForm from "./SearchForm.astro";
@@ -435,6 +436,77 @@ test("while every bill is waiting there is no chart, and the sentence links to t
     current: undefined,
     text: "are still waiting to be loaded",
   });
+});
+
+test("a list by party says how many bills have no recorded party, with rows and without", async () => {
+  const counts = [{ stage: "law", count: 1, awaitingUpdate: 0 }];
+  const item = {
+    congress: 119,
+    type: "hr",
+    number: 1,
+    title: "A title",
+    pending: false,
+    latestActionDate: null,
+    displayStage: "law",
+  };
+  for (const bills of [
+    { items: [item], total: 1, page: 1, pages: 1 },
+    { items: [], total: 0, page: 1, pages: 0 },
+  ]) {
+    const props = {
+      list: { congress: 119, party: "D" },
+      now: inThe119th,
+      bills,
+      congressCounts: counts,
+      chartCounts: counts,
+    };
+    const sentence =
+      "2 more bills have no sponsor on record, or a sponsor whose party is not recorded.";
+    const text = textOf(
+      await render(BillsListing, { ...props, unrecorded: 2, otherParty: 4 }),
+    );
+    expect(text.split(sentence)).toHaveLength(2);
+    expect(
+      text.split("4 more bills have a sponsor who is not a Democrat"),
+    ).toHaveLength(2);
+    expect(textOf(await render(BillsListing, props))).not.toContain(
+      "more bill",
+    );
+  }
+});
+
+test("a party with the bills that wait to be loaded gets the reason and a way out", async () => {
+  const counts = [{ stage: "not-loaded", count: 3, awaitingUpdate: 0 }];
+  const props = {
+    list: { congress: 119, type: "hr", stage: "not-loaded", party: "D" },
+    now: inThe119th,
+    bills: noBills,
+    congressCounts: counts,
+    chartCounts: [],
+    loadingCounts: counts,
+  };
+  const html = await render(BillsListing, props);
+  expect(textOf(html)).toContain(
+    "A bill waiting to be loaded has no sponsor on this site yet, so it cannot be listed by party. Show all parties",
+  );
+  expect(textOf(html)).not.toContain("This site has no");
+  expect(linksIn(html)).toContainEqual({
+    href: "/bills?congress=119&stage=not-loaded&type=hr#list",
+    current: undefined,
+    text: "Show all parties",
+  });
+
+  // Another stage without bills of the party says something about the party.
+  const vetoed = textOf(
+    await render(BillsListing, {
+      ...props,
+      list: { ...props.list, stage: "vetoed" },
+    }),
+  );
+  expect(vetoed).toContain(
+    "This site has no House bills sponsored by Democrats",
+  );
+  expect(vetoed).not.toContain("Show all parties");
 });
 
 test("both ways of becoming law count in the list's update sentence", async () => {
@@ -2015,6 +2087,159 @@ test.each([
   expect(textOf(html)).toBe(
     `Data last updated December 15, 2026 at 12:00 PM UTC Source: Senate.gov${added}`,
   );
+});
+
+describe("the bills by party", () => {
+  const row = (
+    party: string | null,
+    letter: string | null,
+    loaded: number,
+  ) => ({
+    party,
+    letter,
+    filter: letter,
+    introduced: loaded,
+    loaded,
+    inCommittee: loaded - 1,
+    reached: {
+      introduced: loaded,
+      "one-chamber": 1,
+      "both-chambers": 1,
+      president: 1,
+      law: 1,
+    },
+    crossParty: 2,
+  });
+  const props = {
+    list: { congress: 119 },
+    now: inThe119th,
+    rows: [
+      row("Democrat", "D", 40),
+      row("Independent", "I", 10),
+      { ...row(null, null, 0), introduced: 7, inCommittee: 0 },
+    ],
+    reservedNumbers: 3,
+    undated: 0,
+    counts: [
+      { stage: "in-committee", count: 50, awaitingUpdate: 2 },
+      { stage: "no-actions", count: 3, awaitingUpdate: 0 },
+      { stage: "not-loaded", count: 7, awaitingUpdate: 0 },
+    ],
+  };
+
+  test("every bill is in one row, and the shares are of those with a known party", async () => {
+    const text = textOf(await render(PartyBillsListing, props));
+    expect(text).toContain("60 bills and resolutions in the 119th Congress.");
+    expect(text).toMatch(
+      /Democrats 40 80% .*Independents 10 20% .*party not recorded 7 .*Reserved numbers, not introduced 3 /,
+    );
+    expect(text).toContain("The percentages are shares of the 50 whose");
+    expect(text).toContain(
+      "The bills list counts these numbers too, also when it is limited to a party.",
+    );
+    expect(text).toContain(
+      "This site has loaded the details of 53 of the 60 bills and resolutions in the 119th Congress so far, and 7 are still waiting to be loaded",
+    );
+    expect(text).toContain("2 of the bills and resolutions counted here have");
+  });
+
+  test("each party's laws link to the list of them, with the type in force", async () => {
+    const html = await render(PartyBillsListing, {
+      ...props,
+      list: { congress: 119, type: "hr" },
+      rows: [
+        ...props.rows,
+        {
+          ...row("Republican", "R", 5),
+          reached: { ...row("", "", 5).reached, law: 0 },
+        },
+      ],
+    });
+    const laws = linksIn(html).filter(({ href }) =>
+      href?.includes("became-law"),
+    );
+    expect(laws).toEqual([
+      {
+        href: "/bills?congress=119&stage=became-law&type=hr&party=D#list",
+        current: undefined,
+        text: "D Democrats 1",
+      },
+      {
+        href: "/bills?congress=119&stage=became-law&type=hr&party=I#list",
+        current: undefined,
+        text: "I Independents 1",
+      },
+    ]);
+  });
+
+  test("a type that cannot become law has no steps to the president and no section on laws", async () => {
+    const text = textOf(
+      await render(PartyBillsListing, {
+        ...props,
+        list: { congress: 119, type: "sres" },
+      }),
+    );
+    expect(text).toContain("Agreed to 1");
+    expect(text).not.toMatch(/president|became law/i);
+  });
+
+  test("says how many bills a step may be missing, only when there are any", async () => {
+    const sentence =
+      "3 bills may be missing from “Passed at least one chamber”, because their dates are not loaded yet.";
+    expect(
+      textOf(await render(PartyBillsListing, { ...props, undated: 3 })),
+    ).toContain(sentence);
+    expect(
+      textOf(await render(PartyBillsListing, { ...props, undated: 0 })),
+    ).not.toContain("may be missing");
+  });
+
+  test("bars share one scale, and a count of zero has none", async () => {
+    const html = await render(PartyBillsListing, {
+      ...props,
+      rows: [
+        row("Democrat", "D", 40),
+        { ...row("Republican", "R", 20), crossParty: 0 },
+      ],
+    });
+    expect(html).toContain('width="100%"');
+    expect(html).toContain('width="50%"');
+    expect(html).not.toMatch(/width="(0|NaN)%"/);
+  });
+
+  test("while nothing is loaded, only the counts and what is waiting are shown", async () => {
+    const html = await render(PartyBillsListing, {
+      ...props,
+      rows: [{ ...row(null, null, 0), introduced: 7 }],
+      reservedNumbers: 0,
+      counts: [{ stage: "not-loaded", count: 7, awaitingUpdate: 0 }],
+    });
+    expect(textOf(html)).toContain("party not recorded 7");
+    expect(textOf(html)).toContain("are still waiting to be loaded");
+    expect(html.match(/<h2/g)).toHaveLength(1);
+  });
+
+  test("without bills there is one sentence", async () => {
+    const nothing = { ...props, rows: [], counts: [], reservedNumbers: 0 };
+    const html = await render(PartyBillsListing, {
+      ...nothing,
+      list: { congress: 120 },
+      now: inThe120th,
+    });
+    expect(textOf(html)).toBe(
+      "The 120th Congress began on January 3, 2027, and this site has no records from it yet.",
+    );
+    expect(
+      textOf(
+        await render(PartyBillsListing, {
+          ...nothing,
+          list: { congress: 119, type: "sconres" },
+        }),
+      ),
+    ).toContain(
+      "This site has no Senate concurrent resolutions in the 119th Congress.",
+    );
+  });
 });
 
 describe("topics", () => {
