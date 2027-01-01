@@ -20,6 +20,7 @@
 - [The methodology page](methodology-page.md): what it may say, what has to change together with it, and which pages link to it.
 - [The bill page](bill-page.md): what each section shows, where it comes from and when it is left out, which roll-call votes it lists, why the party split has one bar for each party, and how the outside HTML of a summary is made safe.
 - [The bills list](bills-list.md): how the stage chart is scaled and what it leaves out, how a row marks a stage that may be behind, what the filters and the dates accept, and what the page says when a list is empty.
+- [Bills by party](party-bills.md): what the page of bills by the sponsor's party counts, how it decides that a bill reached a step, why committees are not a step, and how long its queries take.
 - [The members pages](members-pages.md): who the party figures count, when a member is marked as no longer serving, what a member's page shows and leaves out, and what its counts of bills and votes cover.
 - [The votes pages](votes-pages.md): what the list of votes and the page of one vote show, when a part is left out, the words for each kind, outcome, and cast, how the bars are drawn, and what the foot says when the Senate's votes may be behind.
 - [How the parties voted](party-votes.md): what counts as a party-line vote and what is left out, what the grid shows, and how long the query takes.

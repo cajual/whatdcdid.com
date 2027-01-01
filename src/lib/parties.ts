@@ -19,9 +19,22 @@ const lettersToNames: Record<string, string> = {
   R: "Republican",
 };
 
+/** The parties that the bills list can be filtered by, by name. */
+export const partyLetters = ["D", "I", "R"] as const;
+
+export type SponsorParty = (typeof partyLetters)[number];
+
 /** What a member with this letter in a vote's record is called. A letter we do not know stays. */
 export function partyOfLetter(letter: string): string {
   return lettersToNames[letter] ?? letter;
+}
+
+/**
+ * The filter for the members of a party, by its name and not its first letter, which two
+ * parties can share. Null for a party the bills list has no filter for.
+ */
+export function sponsorPartyOf(party: string | null): SponsorParty | null {
+  return partyLetters.find((letter) => partyOfLetter(letter) === party) ?? null;
 }
 
 /** What follows the count of those with this letter, such as "Democrats" after 2. */

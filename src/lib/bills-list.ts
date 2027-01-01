@@ -17,6 +17,7 @@ import {
   ordinal,
 } from "./format";
 import { pageParam } from "./page-param";
+import { partyLetters, partyOfLetter, type SponsorParty } from "./parties";
 import { isConcurrent, stageLabel } from "./stages";
 
 // The address and the words of the bills list. See docs/wiki/bills-list.md.
@@ -25,6 +26,8 @@ export interface BillsList {
   congress: number;
   stage?: StageFilter | undefined;
   type?: BillType | undefined;
+  /** The party of the sponsor during the Congress. */
+  party?: SponsorParty | undefined;
   /** Only the bills to which something happened on one of these days. */
   window?: EventWindow | undefined;
 }
@@ -42,6 +45,7 @@ const windowParams = z
 const billsParams = z.object({
   stage: z.enum(stageFilters).optional().catch(undefined),
   type: z.enum(billTypes).optional().catch(undefined),
+  party: z.enum(partyLetters).optional().catch(undefined),
   window: windowParams,
   page: pageParam,
 });
@@ -50,6 +54,7 @@ export function parseBillsParams(params: URLSearchParams) {
   return billsParams.parse({
     stage: params.get("stage"),
     type: params.get("type"),
+    party: params.get("party"),
     window: {
       event: params.get("event"),
       from: params.get("from"),
@@ -64,12 +69,14 @@ export function billsPath({
   congress,
   stage,
   type,
+  party,
   window,
   page = 1,
 }: BillsList & { page?: number }): string {
   const params = new URLSearchParams({ congress: String(congress) });
   if (stage) params.set("stage", stage);
   if (type) params.set("type", type);
+  if (party) params.set("party", party);
   if (window) {
     params.set("event", window.event);
     params.set("from", window.from);
@@ -114,6 +121,24 @@ export function undatedSentence(undated: number): string | null {
     : `${formatCount(undated)} bills are left out of this list, because their dates are not loaded yet.`;
 }
 
+/** For a list by party, or null when every loaded bill has a sponsor with a known party. */
+export function unrecordedPartySentence(unrecorded: number): string | null {
+  if (unrecorded === 0) return null;
+  return unrecorded === 1
+    ? "1 more bill has no sponsor on record, or a sponsor whose party is not recorded."
+    : `${formatCount(unrecorded)} more bills have no sponsor on record, or a sponsor whose party is not recorded.`;
+}
+
+/** For a list by party, or null when every known party has a filter. */
+export function otherPartySentence(otherParty: number): string | null {
+  if (otherParty === 0) return null;
+  const who =
+    "a sponsor who is not a Democrat, an Independent, or a Republican.";
+  return otherParty === 1
+    ? `1 more bill has ${who}`
+    : `${formatCount(otherParty)} more bills have ${who}`;
+}
+
 /** " within the dates of this list", which `windowSentence` gives. */
 const withinWindow = ({ window }: Pick<BillsList, "window">) =>
   window ? " within the dates of this list" : "";
@@ -131,9 +156,16 @@ function counted(type: BillType | undefined, count: number): string {
   return count === 1 ? "bill or resolution" : "bills and resolutions";
 }
 
+/** " sponsored by Democrats", or by "a Democrat" for one bill. */
+export function sponsoredBy(party: SponsorParty | undefined, count = 2) {
+  if (!party) return "";
+  const name = partyOfLetter(party);
+  return ` sponsored by ${count === 1 ? `a${party === "I" ? "n" : ""} ${name}` : `${name}s`}`;
+}
+
 /** What the list counts, such as "12 House bills in the 119th Congress." */
 export function countSentence(list: BillsList, total: number): string {
-  return `${formatCount(total)} ${counted(list.type, total)}${scope(list)}`;
+  return `${formatCount(total)} ${counted(list.type, total)}${sponsoredBy(list.party, total)}${scope(list)}`;
 }
 
 /** For a Congress that has bills, when none matches the filters. */
@@ -141,12 +173,13 @@ export function nothingFoundSentence(list: BillsList): string {
   const missing = list.type
     ? `${billTypeName(list.type)}s`
     : "bills or resolutions";
-  return `This site has no ${missing}${scope(list)}`;
+  return `This site has no ${missing}${sponsoredBy(list.party)}${scope(list)}`;
 }
 
 /**
  * How many of the bills in the chart are loaded, or null when all of them are. It leaves out
- * the stage filter, as the chart does. `waiting` ends the sentence, apart so that the page
+ * the stage filter, as the chart does, and the party, which is not known for the bills that
+ * wait. `waiting` ends the sentence, apart so that the page
  * can make it a link.
  */
 export function loadingSentence(
