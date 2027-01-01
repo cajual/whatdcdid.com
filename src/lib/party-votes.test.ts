@@ -182,4 +182,8 @@ test("a share of the votes with the own party has one decimal, and none below 10
   expect(shareText({ part: 999, whole: 1000 })).toBe("99.9%");
   expect(shareText({ part: 10, whole: 10 })).toBe("100.0%");
   expect(shareText(null)).toBe("");
+  // Not all, and not none.
+  expect(shareText({ part: 12_799, whole: 12_800 })).toBe("99.9%");
+  expect(shareText({ part: 1, whole: 12_800 })).toBe("0.1%");
+  expect(shareText({ part: 0, whole: 12_800 })).toBe("0.0%");
 });

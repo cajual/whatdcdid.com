@@ -470,6 +470,14 @@ A new wiki page covers `/votes/parties`: the definition of a party-line vote, th
 
 Bills by party is a new page on `/bills/parties`. The bills list says how its new filter by the sponsor's party works and why the sentence on bills waiting ignores it. Queries for pages names the function that gives every member's party in a Congress. The methodology page has a section on what the new page counts.
 
+## [2026-12-31] update | How each member voted
+
+The page on how the parties voted now also covers `/votes/members`: why Independents have no share, how members are told apart, the layout on a phone, and the measured times. The methodology page has the definitions. It no longer says that the site makes no share of a member's votes, only that a member's own page makes none.
+
+## [2026-12-31] fix | The newest vote of a member
+
+The page on how the parties and members voted now says which of two votes on one day is the newer, that votes cast as an Independent are not in a share, that a share of nearly all votes is never shown as 100.0%, and that the page mentions rows of senators without an ID.
+
 ## [2026-12-31] add | The Federal Register
 
 Federal Register is new: its API and the source `presidential-documents`, which loads what the president signed. The data model has the new table, and architecture the fifth source. The first complete load into the development database stored 692 documents.

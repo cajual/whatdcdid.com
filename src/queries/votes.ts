@@ -196,7 +196,7 @@ function matches(db: Db, filters: VoteFilters): SQL | undefined {
 }
 
 /** Newest first. */
-const newestVote = [
+export const newestVote = [
   desc(votes.votedOn),
   asc(votes.chamber),
   // Numbers start again in each session, and one day can be in both.
