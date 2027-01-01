@@ -105,10 +105,10 @@ test("no response, and a body that breaks off or is too large, are errors", asyn
     isTransient: true,
   });
   expect(
-    await errorFrom(() => new Response("a".repeat(5_000_001))),
+    await errorFrom(() => new Response("a".repeat(1_000_001))),
   ).toMatchObject({
     message:
-      "GET /opinions/slipopinion/26: 200, but the body is larger than 5000000 bytes",
+      "GET /opinions/slipopinion/26: 200, but the body is larger than 1000000 bytes",
     isTransient: false,
   });
 });

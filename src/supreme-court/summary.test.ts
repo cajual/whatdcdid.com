@@ -10,7 +10,6 @@ const counts = {
   revisionsMalformed: 6,
   argumentsListed: 7,
   argumentsRejected: 8,
-  argumentsUnlisted: 9,
 };
 
 test("the counts of a term are read from a summary as they were written", () => {

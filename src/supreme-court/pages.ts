@@ -5,13 +5,15 @@ import {
   elements,
   readableElements,
   textOf,
+  withoutHidden,
 } from "./html";
 import { DECREE, justices, PER_CURIAM } from "./justices";
 import { isInTerm } from "./terms";
 
 // The Court's list of opinions and its list of argued cases for one October Term. See
 // docs/wiki/integration-supreme-court.md. A page that is not the expected list throws, because a
-// changed page must never read as a term without opinions.
+// changed page must never read as a term without opinions. `today` is the day in Washington: a
+// decision, an argument, or a revision of a later day is one that could not be read.
 
 const site = "https://www.supremecourt.gov";
 
@@ -54,15 +56,16 @@ export interface Argument {
 
 /** The part of the page from the list on. */
 function findList(html: string, title: string, term: number): string {
-  const page = html.replace(
-    /<!--[\s\S]*?-->|<(script|style)\b[\s\S]*?<\/\1\s*>/gi,
-    "",
-  );
-  const found = /<title>([\s\S]*?)<\/title>/i.exec(page)?.[1]?.trim();
+  const page = withoutHidden(html);
+  const found = page
+    .split(/<title>/i)[1]
+    ?.split(/<\/title>/i)[0]
+    ?.trim();
   if (found !== title) {
     throw new Error(`its title is not "${title}"`);
   }
-  if (!/<\/html>\s*$/i.test(page)) throw new Error("it does not end");
+  if (!/<\/html>$/i.test(page.trimEnd().slice(-7)))
+    throw new Error("it does not end");
   const label = `Term Year: ${term}`;
   const [, list, ...more] = page.split(label);
   if (list === undefined || more.length > 0 || /^\d/.test(list)) {
@@ -71,9 +74,16 @@ function findList(html: string, title: string, term: number): string {
   return list;
 }
 
-/** The rows of the list's tables, without the headings, each as its cells. */
-function readRows(tables: Element[], columns: string[]): string[][] {
-  return tables.flatMap(({ inner }) => {
+/**
+ * The rows of the list's tables, without the headings, each as its cells. Throws if the list has
+ * a row outside them, which a table that ends too early would leave.
+ */
+function readRows(
+  list: string,
+  tables: Element[],
+  columns: string[],
+): string[][] {
+  const rows = tables.flatMap(({ inner }) => {
     const [heading, ...rest] = elements(inner, "tr");
     const names = elements(heading?.inner ?? "", "th").map((cell) =>
       textOf(cell.inner),
@@ -94,6 +104,12 @@ function readRows(tables: Element[], columns: string[]): string[][] {
       return cells;
     });
   });
+  const started = list.match(/<tr\b/gi)?.length ?? 0;
+  const read = rows.length + tables.length;
+  if (started !== read) {
+    throw new Error(`it has ${started} rows but ${read} are in its tables`);
+  }
+  return rows;
 }
 
 /** A day written as 9/25/26, as 2026-09-25. Null if there is no such day. */
@@ -109,9 +125,13 @@ function readDay(text: string | null): string | null {
     : null;
 }
 
-function readDayInTerm(cell: string, term: number): string | null {
+function readDayInTerm(
+  cell: string,
+  term: number,
+  today: string,
+): string | null {
   const day = readDay(textOf(cell));
-  return day && isInTerm(day, term) ? day : null;
+  return day && isInTerm(day, term) && day <= today ? day : null;
 }
 
 /** The address of a PDF in a folder of the Court's site, or null. Pages link to it. */
@@ -120,26 +140,43 @@ function readPdfUrl(
   page: string,
   folder: string,
 ): string | null {
-  const url = URL.parse(decodeText(href ?? "") ?? "", page);
+  const url = URL.parse(decodeText(href ?? "", "attribute") ?? "", page);
   return url?.href.startsWith(site + folder) && /\.pdf$/i.test(url.pathname)
     ? url.href
     : null;
 }
 
+/** Whether a text is only what stands between two links. */
+const isSeparator = (text: string | null | undefined): boolean =>
+  typeof text === "string" && /^(?:[\s,;&]|and\b)*$/.test(text);
+
 /**
  * What follows the name of a case: nothing, or "Revisions:" and a link for each, oldest first. Two
- * of one day are one revision with the newer link.
+ * of one day are one revision with the newer link. Anything else there is one that could not be
+ * read.
  */
 function readRevisions(
   html: string,
-  decidedOn: string,
-  page: string,
+  {
+    decidedOn,
+    page,
+    today,
+  }: { decidedOn: string; page: string; today: string },
 ): Pick<Opinion, "revisions" | "malformedRevisions"> {
   const revisions = new Map<string, Revision>();
   let malformedRevisions = 0;
   // Each link is read on its own, so that one that cannot be read costs no other.
   const [label = "", ...links] = html.split(/(?=<a\b)/i);
-  const isLabelled = /^Revisions?\s*:/.test(textOf(label) ?? "");
+  const before = textOf(label);
+  const isLabelled = /^Revisions?\s*:/.test(before ?? "");
+  // Links without the label are counted below, and so is a label without links.
+  if (
+    links.length === 0
+      ? before !== ""
+      : isLabelled && !isSeparator(before?.replace(/^\w+\s*:/, ""))
+  ) {
+    malformedRevisions += 1;
+  }
   for (const html of links) {
     const [link] = readableElements(html, "a") ?? [];
     const revisedOn = readDay(textOf(link?.inner ?? ""));
@@ -148,12 +185,18 @@ function readRevisions(
       page,
       "/opinions/",
     );
-    if (!isLabelled || !revisedOn || revisedOn < decidedOn || !diffUrl) {
+    if (
+      !isLabelled ||
+      !revisedOn ||
+      revisedOn < decidedOn ||
+      revisedOn > today ||
+      !diffUrl
+    ) {
       malformedRevisions += 1;
     } else revisions.set(revisedOn, { revisedOn, diffUrl });
+    const [, after = ""] = html.split(/<\/a\s*>/i);
+    if (isLabelled && !isSeparator(textOf(after))) malformedRevisions += 1;
   }
-  // Something is written there, but without a link.
-  if (links.length === 0 && textOf(label) !== "") malformedRevisions += 1;
   return {
     revisions: [...revisions.values()],
     malformedRevisions,
@@ -164,18 +207,20 @@ function readOpinion(
   [, date = "", , name = "", , cite = ""]: string[],
   {
     term,
+    today,
     rNumber,
     docketNumber,
     authorCode,
   }: {
     term: number;
+    today: string;
     rNumber: number;
     docketNumber: string | null;
     authorCode: string;
   },
 ): Opinion | null {
   const page = opinionsUrl(term);
-  const decidedOn = readDayInTerm(date, term);
+  const decidedOn = readDayInTerm(date, term, today);
   // The link to the opinion ends at the first `</a>`. What follows is read apart from it.
   const [, first = "", rest = ""] =
     /^([\s\S]*?<\/a\s*>)([\s\S]*)$/i.exec(name) ?? [];
@@ -189,7 +234,7 @@ function readOpinion(
   // A quotation mark inside the title would end it early, and leave something over in the tag.
   const title = values.get("title");
   const courtSummary =
-    isWhole && title !== undefined ? decodeText(title) : null;
+    isWhole && title !== undefined ? decodeText(title, "attribute") : null;
   const citation = textOf(cite);
   return {
     rNumber,
@@ -204,7 +249,7 @@ function readOpinion(
       ...(courtSummary === null ? (["courtSummary"] as const) : []),
       ...(citation === null ? (["citation"] as const) : []),
     ],
-    ...readRevisions(rest, decidedOn, page),
+    ...readRevisions(rest, { decidedOn, page, today }),
   };
 }
 
@@ -223,11 +268,12 @@ export interface OpinionItem {
 export function readOpinions(
   html: string,
   term: number,
+  today: string,
 ): { items: OpinionItem[]; decrees: number } {
   const list = findList(html, `Opinions of the Court - ${term}`, term);
   const tables = elements(list, "table");
   if (tables.length === 0) throw new Error("it has no table");
-  const rows = readRows(tables, [
+  const rows = readRows(list, tables, [
     "R-",
     "Date",
     "Docket",
@@ -271,7 +317,13 @@ export function readOpinions(
     items.set(rNumber, {
       rNumber,
       docketNumber,
-      opinion: readOpinion(cells, { term, rNumber, docketNumber, authorCode }),
+      opinion: readOpinion(cells, {
+        term,
+        today,
+        rNumber,
+        docketNumber,
+        authorCode,
+      }),
     });
   }
   // The Court numbers opinions from 1, so a gap means that the list is not complete.
@@ -292,6 +344,7 @@ export function readOpinions(
 export function readArguments(
   html: string,
   term: number,
+  today: string,
 ): { items: Argument[]; rejected: string[] } | null {
   const list = findList(html, "Argument Transcripts", term);
   const tables = elements(list, "table");
@@ -300,7 +353,7 @@ export function readArguments(
     throw new Error(`it has ${sessions} sessions but ${tables.length} tables`);
   }
   if (sessions === 0) return null;
-  const rows = readRows(tables, ["Oral Argument", "Date Argued"]);
+  const rows = readRows(list, tables, ["Oral Argument", "Date Argued"]);
 
   const items = new Map<string, Argument>();
   const rejected: string[] = [];
@@ -311,7 +364,7 @@ export function readArguments(
     }
     const docketNumber = textOf(docket.inner);
     if (!docketNumber) throw new Error("an argument has no docket number");
-    const arguedOn = readDayInTerm(date, term);
+    const arguedOn = readDayInTerm(date, term, today);
     const caseName = textOf(name.inner);
     const transcriptUrl = readPdfUrl(
       attributesOf(elements(docket.inner, "a")[0]?.tag ?? "").values.get(

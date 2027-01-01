@@ -21,9 +21,12 @@ const courtDay = new Intl.DateTimeFormat("en-CA", {
   day: "2-digit",
 });
 
+/** The day it is in Washington at a time, as 2026-10-05. */
+export const dayInWashington = (now: Date): string => courtDay.format(now);
+
 /** The term in progress at a time, by the day it is in Washington. */
 export function currentTerm(now: Date): number {
-  const day = courtDay.format(now);
+  const day = dayInWashington(now);
   const year = Number(day.slice(0, 4));
   return isInTerm(day, year) ? year : year - 1;
 }

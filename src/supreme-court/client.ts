@@ -13,7 +13,7 @@ const timeoutMs = 20_000;
 // robots.txt asks for one second. A timer can end slightly early.
 const gapMs = 1_100;
 // The longest list recorded is 0.1 MB.
-const maxBytes = 5_000_000;
+const maxBytes = 1_000_000;
 
 /** A request to supremecourt.gov that failed. The message never quotes the body. */
 export class SupremeCourtError extends RequestError {

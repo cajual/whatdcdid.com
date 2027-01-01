@@ -166,7 +166,6 @@ test("a run stores both terms with four requests, each more than a second after 
     revisionsMalformed2026: 0,
     argumentsListed2026: 21,
     argumentsRejected2026: 0,
-    argumentsUnlisted2026: 0,
     opinionsListed2025: 73,
     opinionsRejected2025: 0,
     decrees2025: 1,
@@ -175,7 +174,6 @@ test("a run stores both terms with four requests, each more than a second after 
     revisionsMalformed2025: 0,
     argumentsListed2025: 58,
     argumentsRejected2025: 0,
-    argumentsUnlisted2025: 0,
   });
   const rows = await stored();
   expect(rows.opinions).toHaveLength(76);
@@ -303,7 +301,6 @@ test("records that cannot be read are left out and counted, and stored ones stay
     opinionsRejected2026: 1,
     argumentsListed2026: 21,
     argumentsRejected2026: 1,
-    argumentsUnlisted2026: 0,
   };
   expect(first.summary).toMatchObject({
     ...counts,
@@ -312,7 +309,7 @@ test("records that cannot be read are left out and counted, and stored ones stay
   });
   await run();
   const before = await stored();
-  // An unreadable argument is still listed, so the stored one is not counted as unlisted.
+  // An unreadable argument is still listed, so the stored one is not missed.
   const { summary } = await run(damaged, later);
   expect(summary).toMatchObject(counts);
   expect(await stored()).toEqual(before);
@@ -342,19 +339,118 @@ test("a summary that cannot be read does not replace the one stored, and an empt
   });
 });
 
-test("an argument that is no longer listed stays and is counted", async () => {
+/** `arguments2026` with a change to the row of 25-170, argued on October 5. */
+const changeArgument = (from: string | RegExp, to: string) => {
+  const row =
+    /<tr>\s*<td[^>]*><span[^>]*><a[^>]*>25-170<[\s\S]*?<\/tr>/.exec(
+      pages.arguments2026,
+    )?.[0] ?? "";
+  return change(pages.arguments2026, row, change(row, from, to));
+};
+
+test.each([
+  ["day", "10/05/26", "10/06/26", { arguedOn: "2026-10-06" }],
+  [
+    "docket number, which now names a second case",
+    ">25-170<",
+    ">25-170, 25-171<",
+    { docketNumber: "25-170, 25-171" },
+  ],
+])(
+  "an argument with a corrected %s is the same row, and can change back",
+  async (_, from, to, changed) => {
+    await run();
+    const before = await stored();
+    const original = before.arguments.find(
+      ({ docketNumber }) => docketNumber === "25-170",
+    );
+    const { error, summary } = await run(
+      { arguments2026: changeArgument(from, to) },
+      later,
+    );
+    expect(error).toBeUndefined();
+    expect(summary).toMatchObject({ argumentsStored: 1 });
+    const after = (await stored()).arguments;
+    expect(after).toHaveLength(79);
+    expect(after).toContainEqual({ ...original, ...changed, updatedAt: later });
+
+    await run({}, later);
+    expect((await stored()).arguments).toContainEqual({
+      ...original,
+      updatedAt: later,
+    });
+    expect((await stored()).arguments).toHaveLength(79);
+  },
+);
+
+test("a case argued again has a second argument", async () => {
   await run();
+  const row = changeArgument("10/05/26", "11/30/26").match(
+    /<tr>\s*<td[^>]*><span[^>]*><a[^>]*>25-170<[\s\S]*?<\/tr>/,
+  )?.[0];
   const { summary } = await run(
-    { arguments2026: pages.arguments2026.replaceAll("25-170", "25-171") },
+    { arguments2026: changeArgument(/<\/tr>/, `</tr>${row}`) },
     later,
   );
-  expect(summary).toMatchObject({
-    argumentsListed2026: 21,
-    argumentsUnlisted2026: 1,
-    argumentsUnlisted2025: 0,
-    argumentsStored: 1,
-  });
+  expect(summary).toMatchObject({ argumentsStored: 1 });
   expect((await stored()).arguments).toHaveLength(80);
+});
+
+test("a revision whose link is now listed under another day is the same row", async () => {
+  await run();
+  const { summary } = await run(
+    {
+      opinions2026: change(
+        pages.opinions2026,
+        ">12/10/26</a>",
+        ">12/11/26</a>",
+      ),
+    },
+    later,
+  );
+  expect(summary).toMatchObject({ revisionsStored: 1, opinionsStored: 0 });
+  expect((await stored()).revisions).toEqual([
+    {
+      term: 2026,
+      rNumber: 3,
+      revisedOn: "2026-12-11",
+      diffUrl:
+        "https://www.supremecourt.gov/opinions/26pdf/25-459diff_k5fm.pdf",
+      firstSeenAt: now,
+    },
+  ]);
+});
+
+test("a stored revision is not missed while one of its opinion cannot be read", async () => {
+  await run();
+  const before = (await stored()).revisions;
+  const { status, summary } = await run(
+    {
+      opinions2026: change(pages.opinions2026, ">12/10/26</a>", ">soon</a>"),
+    },
+    later,
+  );
+  expect(status).toBe("succeeded");
+  expect(summary).toMatchObject({ revisionsMalformed2026: 1 });
+  expect((await stored()).revisions).toEqual(before);
+});
+
+test("a corrected docket number of an opinion replaces the one stored", async () => {
+  await run();
+  const { error, summary } = await run(
+    {
+      opinions2026: change(pages.opinions2026, ">26A476</td>", ">26A477</td>"),
+    },
+    later,
+  );
+  expect(error).toBeUndefined();
+  expect(summary).toMatchObject({ opinionsStored: 1 });
+  expect((await stored()).opinions[2]).toMatchObject({
+    rNumber: 1,
+    docketNumber: "26A477",
+    firstSeenAt: now,
+    updatedAt: later,
+  });
 });
 
 test("a term without an opinion yet is loaded as such", async () => {
@@ -366,6 +462,8 @@ test("a term without an opinion yet is loaded as such", async () => {
 /** The first Monday of October, on which the term of 2027 begins. */
 const newTerm = new Date("2027-10-04T12:00:00Z");
 const opinions2027 = emptyOpinions(2027);
+/** A day after the arguments in `arguments2027`. */
+const inNewTerm = new Date("2027-12-31T12:00:00Z");
 /** The list of 2026 as one of 2027. */
 const arguments2027 = pages.arguments2026
   .replaceAll("2026", "2027")
@@ -398,7 +496,7 @@ test.each([
   "a new term of which only the %s are not there is not loaded, in run after run",
   async (what, changes) => {
     for (const argumentsStored of [21, 0]) {
-      const { error, summary } = await run(changes, newTerm);
+      const { error, summary } = await run(changes, inNewTerm);
       expect(error).toBeUndefined();
       expect(summary).toMatchObject({
         argumentsStored,
@@ -417,11 +515,11 @@ test.each([
 ])(
   "the %s of a term that are gone after records of it were stored fail the run",
   async (what, changes) => {
-    const first = await run({ opinions2027, arguments2027 }, newTerm);
+    const first = await run({ opinions2027, arguments2027 }, inNewTerm);
     expect(first.error).toBeUndefined();
     expect(first.summary).toMatchObject({ argumentsListed2027: 21 });
     const before = await stored();
-    const { status, error } = await run(changes, newTerm);
+    const { status, error } = await run(changes, inNewTerm);
     expect(status).toBe("failed");
     expect(error).toContain(
       `the list of ${what} of 2027 is not there, but records of that term are stored`,
@@ -488,11 +586,68 @@ test.each<[string, Parameters<typeof run>[0], string]>([
     'R-3 has the author code "XX"',
   ],
   [
-    "another docket number for a stored opinion",
+    "another docket number and name for a stored opinion",
     {
-      opinions2026: pages.opinions2026.replace(">26A476</td>", ">26A477</td>"),
+      opinions2026: pages.opinions2026
+        .replace(">26A476</td>", ">26A477</td>")
+        .replace("FCC v. Brown", "FCC v. Green"),
     },
     "R-1 of 2026 was 26A476 and is now 26A477",
+  ],
+  [
+    "another docket number and day for a stored opinion",
+    {
+      opinions2026: pages.opinions2026
+        .replace(">26A476</td>", ">26A477</td>")
+        .replace(">10/14/26</td>", ">10/15/26</td>"),
+    },
+    "R-1 of 2026 was 26A476 and is now 26A477",
+  ],
+  [
+    "another docket number for a stored opinion that cannot be read",
+    {
+      opinions2026: pages.opinions2026
+        .replace(">26A476</td>", ">26A477</td>")
+        .replace(">10/14/26</td>", ">soon</td>"),
+    },
+    "R-1 of 2026 was 26A476 and is now 26A477",
+  ],
+  [
+    "an argument that is now another case's",
+    { arguments2026: changeArgument(">25-170<", ">25-171<") },
+    "the argument of 25-170 on 2026-10-05 is stored, but the list of arguments of 2026 no longer has it",
+  ],
+  [
+    "an argument that is gone",
+    { arguments2026: changeArgument(/^[\s\S]*$/, "") },
+    "the argument of 25-170 on 2026-10-05 is stored, but",
+  ],
+  [
+    "an argument with two new days in place of one",
+    {
+      arguments2026: changeArgument(
+        /^([\s\S]*)$/,
+        ["10/06/26", "10/07/26"]
+          .map((day) =>
+            (
+              /<tr>\s*<td[^>]*><span[^>]*><a[^>]*>25-170<[\s\S]*?<\/tr>/.exec(
+                pages.arguments2026,
+              )?.[0] ?? ""
+            ).replace("10/05/26", day),
+          )
+          .join(""),
+      ),
+    },
+    "the argument of 25-170 on 2026-10-05 is stored, but",
+  ],
+  [
+    "a revision with another day and link, in place of the one stored",
+    {
+      opinions2026: pages.opinions2026
+        .replace("25-459diff_k5fm", "other")
+        .replace(">12/10/26</a>", ">12/11/26</a>"),
+    },
+    "the revision of R-3 of 2026 on 2026-12-10 is stored, but",
   ],
   [
     "a list that lost its newest opinion",

@@ -1,4 +1,4 @@
-import { getTableColumns, inArray, type SQL, sql } from "drizzle-orm";
+import { and, eq, getTableColumns, inArray, type SQL, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { Db } from "../../db/client";
 import {
@@ -22,7 +22,7 @@ import {
   readOpinions,
 } from "../../supreme-court/pages";
 import { summarizeTerm } from "../../supreme-court/summary";
-import { currentTerm } from "../../supreme-court/terms";
+import { currentTerm, dayInWashington } from "../../supreme-court/terms";
 import type { Source, Tx } from "../types";
 
 type List = "opinions" | "arguments";
@@ -46,7 +46,11 @@ function read<T>(what: List, term: number, parse: () => T): T {
 }
 
 /** The term's list of opinions, or null if the Court's site has none for it. */
-async function fetchOpinions(client: SupremeCourtClient, term: number) {
+async function fetchOpinions(
+  client: SupremeCourtClient,
+  term: number,
+  today: string,
+) {
   let page: string;
   try {
     page = await client.get(opinionsUrl(term));
@@ -59,7 +63,9 @@ async function fetchOpinions(client: SupremeCourtClient, term: number) {
     }
     throw error;
   }
-  const opinions = read("opinions", term, () => readOpinions(page, term));
+  const opinions = read("opinions", term, () =>
+    readOpinions(page, term, today),
+  );
   // A list of one cannot show that the page has changed, and early in a term it can be that one.
   if (
     opinions.items.length > 1 &&
@@ -73,9 +79,15 @@ async function fetchOpinions(client: SupremeCourtClient, term: number) {
 }
 
 /** The term's list of arguments, or null if the Court's site has none for it. */
-async function fetchArguments(client: SupremeCourtClient, term: number) {
+async function fetchArguments(
+  client: SupremeCourtClient,
+  term: number,
+  today: string,
+) {
   const page = await client.get(argumentsUrl(term));
-  const argued = read("arguments", term, () => readArguments(page, term));
+  const argued = read("arguments", term, () =>
+    readArguments(page, term, today),
+  );
   if (argued?.items.length === 0) {
     throw new Error(
       `supreme-court: none of the ${argued.rejected.length} arguments of ${term} could be read`,
@@ -88,12 +100,14 @@ async function fetchArguments(client: SupremeCourtClient, term: number) {
  * Both lists of each term. One that is not complete and readable fails the run. Only those of the
  * current term can be missing: then the term is left out, and `missing` names them.
  */
-async function fetchTerms(client: SupremeCourtClient, current: number) {
+async function fetchTerms(client: SupremeCourtClient, now: Date) {
+  const current = currentTerm(now);
+  const today = dayInWashington(now);
   const terms: TermLists[] = [];
   const missing: List[] = [];
   for (const term of [current - 1, current]) {
-    const opinions = await fetchOpinions(client, term);
-    const argued = await fetchArguments(client, term);
+    const opinions = await fetchOpinions(client, term, today);
+    const argued = await fetchArguments(client, term, today);
     if (opinions && argued) {
       terms.push({ term, opinions, arguments: argued });
     } else {
@@ -118,12 +132,27 @@ async function fetchTerms(client: SupremeCourtClient, current: number) {
 
 type StoredOpinion = Pick<
   typeof courtOpinions.$inferSelect,
-  "term" | "rNumber" | "docketNumber" | "citation" | "courtSummary"
+  | "term"
+  | "rNumber"
+  | "docketNumber"
+  | "caseName"
+  | "decidedOn"
+  | "citation"
+  | "courtSummary"
+>;
+type StoredRevision = Pick<
+  typeof courtOpinionRevisions.$inferSelect,
+  "term" | "rNumber" | "revisedOn" | "diffUrl"
+>;
+type ArgumentKey = Pick<
+  typeof courtArguments.$inferSelect,
+  "docketNumber" | "arguedOn"
 >;
 
 /**
  * Fails the run if the Court's numbers no longer mean what they did when they were stored: the
- * number of an opinion is half of its key, and the numbers only ever go up.
+ * number of an opinion is half of its key, and the numbers only ever go up. Another docket number
+ * is a correction if the name and the day of the decision are still the same.
  */
 function checkNumbers(
   term: number,
@@ -131,19 +160,110 @@ function checkNumbers(
   stored: StoredOpinion[],
 ) {
   const listed = new Map(items.map((item) => [item.rNumber, item]));
-  for (const { rNumber, docketNumber } of stored) {
+  for (const { rNumber, docketNumber, caseName, decidedOn } of stored) {
     const item = listed.get(rNumber);
     if (!item) {
       throw new Error(
         `supreme-court: the list of opinions of ${term} goes up to R-${listed.size}, but R-${rNumber} is stored`,
       );
     }
-    if (item.docketNumber !== null && item.docketNumber !== docketNumber) {
+    const isSameOpinion =
+      item.opinion?.caseName === caseName &&
+      item.opinion.decidedOn === decidedOn;
+    if (
+      item.docketNumber !== null &&
+      item.docketNumber !== docketNumber &&
+      !isSameOpinion
+    ) {
       throw new Error(
         `supreme-court: R-${rNumber} of ${term} was ${docketNumber} and is now ${item.docketNumber}`,
       );
     }
   }
+}
+
+/**
+ * The stored revisions that the list now gives another day, known by their link. Fails the run if
+ * an opinion still has revisions but not one that is stored. An opinion whose revisions are all
+ * gone is as expected: the Court removes them in time.
+ */
+function findMovedRevisions(
+  term: number,
+  items: OpinionItem[],
+  stored: StoredRevision[],
+): { rNumber: number; from: string; to: string }[] {
+  return items.flatMap(({ rNumber, opinion }) => {
+    if (!opinion || opinion.revisions.length === 0) return [];
+    const { revisions, malformedRevisions } = opinion;
+    const before = stored.filter((revision) => revision.rNumber === rNumber);
+    const has = (list: { revisedOn: string }[], day: string) =>
+      list.some(({ revisedOn }) => revisedOn === day);
+    return before
+      .filter(({ revisedOn }) => !has(revisions, revisedOn))
+      .flatMap(({ revisedOn, diffUrl }) => {
+        const moved = revisions.find(
+          (revision) =>
+            revision.diffUrl === diffUrl && !has(before, revision.revisedOn),
+        );
+        if (moved) return { rNumber, from: revisedOn, to: moved.revisedOn };
+        // It can be the one that could not be read.
+        if (malformedRevisions > 0) return [];
+        throw new Error(
+          `supreme-court: the revision of R-${rNumber} of ${term} on ${revisedOn} is stored, but the list no longer has it`,
+        );
+      });
+  });
+}
+
+/** The docket numbers in one as printed, which can name several cases. The first one leads. */
+const docketsOf = (printed: string): string[] =>
+  printed.split(/[\s,;&]+|\band\b/).filter(Boolean);
+
+/** Whether two arguments can be one of which the Court corrected the day or the docket number. */
+function isCorrection(a: ArgumentKey, b: ArgumentKey): boolean {
+  if (a.docketNumber === b.docketNumber) return true;
+  const [one, other] = [docketsOf(a.docketNumber), docketsOf(b.docketNumber)];
+  return (
+    a.arguedOn === b.arguedOn &&
+    one[0] === other[0] &&
+    (one.every((docket) => other.includes(docket)) ||
+      other.every((docket) => one.includes(docket)))
+  );
+}
+
+/**
+ * The stored arguments that the list now has with another day or docket number. Fails the run if
+ * it no longer has one that is stored, or if it is not certain which one that is now.
+ */
+function findMovedArguments(
+  term: number,
+  { items, rejected }: TermLists["arguments"],
+  stored: ArgumentKey[],
+): { from: ArgumentKey; to: Argument }[] {
+  const keyOf = (key: ArgumentKey) => `${key.docketNumber} ${key.arguedOn}`;
+  const listed = new Set(items.map(keyOf));
+  const known = new Set(stored.map(keyOf));
+  // One that could not be read is still listed.
+  const unread = new Set(rejected.map((docket) => docketsOf(docket)[0]));
+  const added = items.filter((item) => !known.has(keyOf(item)));
+  const gone = stored.filter(
+    (argument) =>
+      !listed.has(keyOf(argument)) &&
+      !unread.has(docketsOf(argument.docketNumber)[0]),
+  );
+  return gone.map((from) => {
+    const [to, ...more] = added.filter((item) => isCorrection(item, from));
+    if (
+      !to ||
+      more.length > 0 ||
+      gone.filter((other) => isCorrection(to, other)).length > 1
+    ) {
+      throw new Error(
+        `supreme-court: the argument of ${from.docketNumber} on ${from.arguedOn} is stored, but the list of arguments of ${term} no longer has it`,
+      );
+    }
+    return { from, to };
+  });
 }
 
 /** The opinion, with each value that could not be read this time replaced by the one stored. */
@@ -269,13 +389,13 @@ export async function storeArguments(
 
 /**
  * The opinions and the argued cases of the current October Term and the one before, from the
- * Supreme Court's own lists. What the Court no longer lists stays.
+ * Supreme Court's own lists. A revision stays once the Court has removed the links.
  */
 export const supremeCourt: Source = {
   id: "supreme-court",
   async run(ctx) {
-    // This source runs last, so the others can have used all the time. Its four requests are
-    // few enough to finish once they have begun.
+    // The sources before this one can have used all the time. Its four requests are few enough to
+    // finish once they have begun.
     if (ctx.clock() >= ctx.deadline) {
       return {
         opinionsStored: 0,
@@ -289,7 +409,7 @@ export const supremeCourt: Source = {
     // is in flight.
     const current = currentTerm(ctx.now);
     const client = createSupremeCourtClient(ctx);
-    const { terms, missing } = await fetchTerms(client, current);
+    const { terms, missing } = await fetchTerms(client, ctx.now);
 
     const numbers = [current - 1, current];
     const storedOpinions = await ctx.db
@@ -297,6 +417,8 @@ export const supremeCourt: Source = {
         term: courtOpinions.term,
         rNumber: courtOpinions.rNumber,
         docketNumber: courtOpinions.docketNumber,
+        caseName: courtOpinions.caseName,
+        decidedOn: courtOpinions.decidedOn,
         citation: courtOpinions.citation,
         courtSummary: courtOpinions.courtSummary,
       })
@@ -306,6 +428,16 @@ export const supremeCourt: Source = {
         sql`${courtOpinions.term} desc`,
         sql`${courtOpinions.rNumber} desc`,
       );
+    const storedRevisions = await ctx.db
+      .select({
+        term: courtOpinionRevisions.term,
+        rNumber: courtOpinionRevisions.rNumber,
+        revisedOn: courtOpinionRevisions.revisedOn,
+        diffUrl: courtOpinionRevisions.diffUrl,
+      })
+      .from(courtOpinionRevisions)
+      .where(inArray(courtOpinionRevisions.term, numbers))
+      .orderBy(courtOpinionRevisions.rNumber, courtOpinionRevisions.revisedOn);
     const storedArguments = await ctx.db
       .select({
         term: courtArguments.term,
@@ -313,9 +445,10 @@ export const supremeCourt: Source = {
         arguedOn: courtArguments.arguedOn,
       })
       .from(courtArguments)
-      .where(inArray(courtArguments.term, numbers));
-    const storedOf = (term: number) =>
-      storedOpinions.filter((opinion) => opinion.term === term);
+      .where(inArray(courtArguments.term, numbers))
+      .orderBy(courtArguments.arguedOn, courtArguments.docketNumber);
+    const ofTerm = <T extends { term: number }>(rows: T[], term: number) =>
+      rows.filter((row) => row.term === term);
     if (
       missing.length > 0 &&
       [...storedOpinions, ...storedArguments].some(
@@ -326,15 +459,59 @@ export const supremeCourt: Source = {
         `supreme-court: the list of ${missing.join(" and ")} of ${current} is not there, but records of that term are stored`,
       );
     }
-    for (const { term, opinions } of terms) {
-      checkNumbers(term, opinions.items, storedOf(term));
-    }
+    const checked = terms.map((lists) => {
+      const { term, opinions } = lists;
+      checkNumbers(term, opinions.items, ofTerm(storedOpinions, term));
+      return {
+        ...lists,
+        movedRevisions: findMovedRevisions(
+          term,
+          opinions.items,
+          ofTerm(storedRevisions, term),
+        ),
+        movedArguments: findMovedArguments(
+          term,
+          lists.arguments,
+          ofTerm(storedArguments, term),
+        ),
+      };
+    });
 
     const stored = { opinions: 0, revisions: 0, arguments: 0 };
     let summary = {};
-    for (const { term, opinions, arguments: argued } of terms) {
+    for (const { term, opinions, arguments: argued, ...moved } of checked) {
+      for (const { rNumber, from, to } of moved.movedRevisions) {
+        await ctx.tx
+          .update(courtOpinionRevisions)
+          .set({ revisedOn: to })
+          .where(
+            and(
+              eq(courtOpinionRevisions.term, term),
+              eq(courtOpinionRevisions.rNumber, rNumber),
+              eq(courtOpinionRevisions.revisedOn, from),
+            ),
+          );
+      }
+      for (const { from, to } of moved.movedArguments) {
+        await ctx.tx
+          .update(courtArguments)
+          .set({ ...to, updatedAt: ctx.now })
+          .where(
+            and(
+              eq(courtArguments.term, term),
+              eq(courtArguments.docketNumber, from.docketNumber),
+              eq(courtArguments.arguedOn, from.arguedOn),
+            ),
+          );
+      }
+      stored.revisions += moved.movedRevisions.length;
+      stored.arguments += moved.movedArguments.length;
+
       const before = new Map(
-        storedOf(term).map((opinion) => [opinion.rNumber, opinion]),
+        ofTerm(storedOpinions, term).map((opinion) => [
+          opinion.rNumber,
+          opinion,
+        ]),
       );
       const readable = opinions.items.flatMap(({ opinion }) => opinion ?? []);
       const written = await storeOpinions(
@@ -354,9 +531,6 @@ export const supremeCourt: Source = {
         ctx.now,
       );
 
-      const listed = new Set(
-        argued.items.map((item) => `${item.docketNumber} ${item.arguedOn}`),
-      );
       const malformed = (column: Opinion["malformedColumns"][number]) =>
         readable.filter((opinion) => opinion.malformedColumns.includes(column))
           .length;
@@ -374,13 +548,6 @@ export const supremeCourt: Source = {
           ),
           argumentsListed: argued.items.length + argued.rejected.length,
           argumentsRejected: argued.rejected.length,
-          argumentsUnlisted: storedArguments.filter(
-            (argument) =>
-              argument.term === term &&
-              !listed.has(`${argument.docketNumber} ${argument.arguedOn}`) &&
-              // One that could not be read is still listed.
-              !argued.rejected.includes(argument.docketNumber),
-          ).length,
         }),
       };
     }

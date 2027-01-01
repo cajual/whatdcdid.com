@@ -10,7 +10,6 @@ const fields = [
   "revisionsMalformed",
   "argumentsListed",
   "argumentsRejected",
-  "argumentsUnlisted",
 ] as const;
 
 export type TermCounts = Record<(typeof fields)[number], number>;

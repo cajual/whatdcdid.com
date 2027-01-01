@@ -25,6 +25,9 @@ The pages are HTML made for readers. `src/supreme-court/html.ts` reads just enou
 - the numbers of the opinions are 1, 2, 3, and so on without a gap or a repeat. This held for the five terms from 2022 to 2026. It is the only sign that the list is complete, because the page gives no total
 - every author code is a justice in `src/supreme-court/justices.ts` or `PC`
 - there is one table of arguments for each session that is named
+- every row under the label is in one of the tables, so a table that ends too early is noticed
+
+**A session that is missing from the list of arguments cannot be detected on a first load**, because the page gives no total and the arguments have no numbers. Later, an argument that is stored and no longer listed fails the run.
 
 A list that does not exist is a redirect for opinions (302 to `/opinions/USReports.aspx`). For arguments it is a page with status 200, the label, no session, and no table. Only these two answers count as a list that is not there, and [only at the start of a term](#the-start-of-a-term) may one be missing.
 
@@ -35,16 +38,47 @@ A list that does not exist is a redirect for opinions (302 to `/opinions/USRepor
 - **Decrees are in the list of opinions.** The list of 2025 has 74 rows: R-1 to R-73, and `D1`, *Texas v. New Mexico*, with the code `D`. The Court's explanation of `D` is "Decree in Original Case". A decree has no author and a number of its own, so it is counted in the run's summary and not stored. A row is a decree only if it has both the code and a number such as `D1`. Any other number that is not a whole number fails the run.
 - **Before the first opinion** of a term the list has one row in which every cell is empty. We know this from copies in the Internet Archive of October and November 2025 and of October 2026. Only that row, and only in the current term, means that there are no opinions yet.
 - **An opinion's link and citation change** when the edited version replaces the first one.
-- **Revisions are removed.** On July 10, 2026, nine opinions of 2025 had a revision link, and by December 31 none did. The days are listed oldest first. A revision is stored by its day; of two on one day the newer link is kept.
+- **Revisions are removed.** On July 10, 2026, nine opinions of 2025 had a revision link, and by December 31 none did. The days are listed oldest first. A revision is stored by its day; of two on one day the newer link is kept. This is why a stored revision is not missed when its opinion has no revision left.
 - **Names differ between the lists.** *Mullin v. Al Otro Lado* among the opinions is *Noem, Sec. of Homeland v. Al Otro Lado* among the arguments. Join on the docket number.
 - **Only one docket number is given** for an opinion that decides several cases. *Little v. Hecox* (24-38) was argued on its own and decided with 24-43, so nothing is listed under 24-38.
 - **The summary** of an opinion is in the `title` of its link. The page does not say who writes it.
 
 ## How a run works
 
-A run reads all four pages before it writes. It fails, and stores nothing, if one of them cannot be fetched or recognised, if a list is missing other than at the start of a term, if the list of the term before has no opinions, or if no record of a list can be read. A list with a single opinion is the exception to the last rule, because early in a term the one that cannot be read can be the only one. It also fails if what it reads does not fit what is stored: an opinion with another docket number than before, or a list that goes up to a lower number than one stored. The number is half of an opinion's key, so a number that changed its meaning would put one case's words on another.
+A run reads all four pages before it writes. It fails, and stores nothing, if one of them cannot be fetched or recognised, if a list is missing other than at the start of a term, if the list of the term before has no opinions, or if no record of a list can be read. A list with a single opinion is the exception to the last rule, because early in a term the one that cannot be read can be the only one. It also fails if what it reads does not fit what is stored: a list that goes up to a lower number than one stored, an opinion with another docket number than before, or a stored argument or revision that is gone. The next section says which of these are taken as a correction. The number is half of an opinion's key, so a number that changed its meaning would put one case's words on another.
 
-The source runs last, after sources that can work until the [deadline](architecture.md#limits-on-a-run). It compares the time once, before its first request. If the deadline has passed, it sends nothing and succeeds with `stoppedBy` at `deadline`, as the other sources do. Once it has begun, it finishes its four requests. **A succeeded run therefore does not prove that the lists were read**: a page that says when the data was last updated must leave out runs with `stoppedBy` at `deadline`.
+The source runs before `bills` and `votes`, which can work until the [deadline](architecture.md#limits-on-a-run). It compares the time once, before its first request. If the deadline has passed, it sends nothing and succeeds with `stoppedBy` at `deadline`, as the other sources do. Once it has begun, it finishes its four requests. **A succeeded run therefore does not prove that the lists were read**: a page that says when the data was last updated must leave out runs with `stoppedBy` at `deadline`.
+
+### When the Court corrects its lists
+
+| The list now has | The run |
+| --- | --- |
+| Another docket number for an opinion, with the same name and day of decision | Updates it. If the name or the day differs too, it fails |
+| A stored argument under another day, with the same docket number | Updates its day |
+| A stored argument under the same day, with a docket number that names more or fewer cases after the same first one | Updates its docket number |
+| The link of a stored revision under another day | Updates the day of the revision |
+| No revision any more for an opinion | Keeps the stored ones, because the Court removes the links in time |
+| Other revisions of an opinion, but not one that is stored | Fails, unless one of them could not be read |
+| No longer a stored argument, or two entries that could be it | Fails, unless an entry with its docket number could not be read |
+
+A case can be argued twice, so a second day beside the first is a second argument.
+
+A run that fails for one of these reasons fails every time until someone repairs the stored rows. Look at the Court's list first, and make sure that it is not simply incomplete for the moment. Then delete what the list no longer has. The next run stores what it has instead. The error names the term and the record.
+
+```sql
+-- An argument that the Court has removed or replaced.
+delete from court_arguments
+where term = 2026 and docket_number = '25-170' and argued_on = '2026-10-05';
+
+-- A revision that the Court has replaced.
+delete from court_opinion_revisions
+where term = 2026 and r_number = 3 and revised_on = '2026-12-10';
+
+-- An opinion that the Court has withdrawn. This deletes its revisions too.
+delete from court_opinions where term = 2026 and r_number = 3;
+```
+
+If the Court gives the later opinions new numbers after it withdraws one, delete every opinion of the term from that number on (`r_number >= 3`). The next run stores them again, but revisions whose links the Court has removed are lost, so note those down first. If it leaves a gap in the numbers instead, no change to the rows helps: the check that the numbers have no gap has to be changed in `src/supreme-court/pages.ts`.
 
 ### The start of a term
 
@@ -54,11 +88,13 @@ Nothing alerts if a list stays missing. Runs then succeed without the new term, 
 
 ### Records that cannot be read
 
-An opinion without a readable day, docket number, name, or PDF is left out and counted, and so is an argument without a readable day, name, or transcript. An argument without a docket number fails the run, because nothing else says which one it is. A day has to be inside the term. Links have to lead to a PDF on `https://www.supremecourt.gov/`. A summary or a citation that cannot be read costs only that field, and the stored value stays; an empty one replaces it. A summary that contains a plain quotation mark counts as unreadable, because the page would give only its first part. If the plain marks are an odd number, the end of the link is not certain either, so the whole opinion is left out. Its number is in another cell, so the numbers still have no gap and the run succeeds. An opinion whose number cannot be read fails the run. A revision whose link cannot be read costs only that revision.
+An opinion without a readable day, docket number, name, or PDF is left out and counted, and so is an argument without a readable day, name, or transcript. An argument without a docket number fails the run, because nothing else says which one it is. A day has to be inside the term, and not after today in Washington. The same holds for the day of a revision, except that it can be after the term. Links have to lead to a PDF on `https://www.supremecourt.gov/`. A summary or a citation that cannot be read costs only that field, and the stored value stays; an empty one replaces it. A summary that contains a plain quotation mark counts as unreadable, because the page would give only its first part. If the plain marks are an odd number, the end of the link is not certain either, so the whole opinion is left out. Its number is in another cell, so the numbers still have no gap and the run succeeds. An opinion whose number cannot be read fails the run. A revision whose link cannot be read costs only that revision, and any other text among the revisions counts as one that could not be read.
+
+References to characters are read as a browser reads them: the numbers 128 to 159 are the characters of Windows-1252, and a few names, such as `&amp`, need no semicolon. A name that `src/supreme-court/html.ts` does not know, or a number that is no character, makes the field unreadable.
 
 | Field of the summary | What it counts |
 | --- | --- |
-| `opinionsStored`, `revisionsStored`, `argumentsStored` | Rows written because they were new or had changed, in both terms |
+| `opinionsStored`, `revisionsStored`, `argumentsStored` | Rows written because they were new or had changed, corrected ones included, in both terms |
 | `requests` | Requests sent |
 | `stoppedBy` | `deadline` if the run began too late to send anything, or null |
 | `listsMissing` | The lists of a new term that were not there, such as `opinions of 2027` |
@@ -66,7 +102,6 @@ An opinion without a readable day, docket number, name, or PDF is left out and c
 | `opinionsRejected2026`, `argumentsRejected2026` | Entries left out. They may be stored from an earlier run |
 | `decrees2026` | Decrees in the list of opinions |
 | `summariesMalformed2026`, `citationsMalformed2026`, `revisionsMalformed2026` | Summaries, citations, and revisions that could not be read |
-| `argumentsUnlisted2026` | Stored arguments that the list no longer has. They stay, and pages still count them |
 
 The fields with a year are there for each term that was loaded. A run that stopped at the deadline has none of them and no `listsMissing`. `src/supreme-court/summary.ts` writes them and reads them back for the page.
 

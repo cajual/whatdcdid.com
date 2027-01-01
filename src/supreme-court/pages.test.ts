@@ -4,9 +4,15 @@ import { justices } from "./justices";
 import {
   argumentsUrl,
   opinionsUrl,
-  readArguments,
-  readOpinions,
+  readArguments as readArgumentsBy,
+  readOpinions as readOpinionsBy,
 } from "./pages";
+
+/** The parsers on the last day of the later term in the fixtures. */
+const readOpinions = (html: string, term: number) =>
+  readOpinionsBy(html, term, "2027-10-03");
+const readArguments = (html: string, term: number) =>
+  readArgumentsBy(html, term, "2027-10-03");
 
 const recorded = (name: string) =>
   readFileSync(
@@ -131,6 +137,16 @@ describe("the list of opinions", () => {
       "has a row that does not end",
       () => change(opinions2026, firstRow, firstRow.replace("</tr>", "")),
       "a <tr> in it does not end",
+    ],
+    [
+      "has a row after its table",
+      () =>
+        change(
+          opinions2026,
+          firstRow,
+          `${firstRow}</table>${firstRow.replace(">1</td>", ">4</td>")}`,
+        ),
+      "it has 5 rows but 4 are in its tables",
     ],
     [
       "has another column",
@@ -263,6 +279,21 @@ describe("the list of opinions", () => {
     });
   });
 
+  test("an opinion of a day still to come is left out, and a revision is too", () => {
+    const on = (today: string) =>
+      readOpinionsBy(opinions2026, 2026, today).items[0];
+    expect(on("2026-12-10")?.opinion?.revisions).toHaveLength(1);
+    expect(on("2026-12-09")?.opinion).toMatchObject({
+      revisions: [],
+      malformedRevisions: 1,
+    });
+    expect(on("2026-12-08")).toEqual({
+      rNumber: 3,
+      docketNumber: "25-459",
+      opinion: null,
+    });
+  });
+
   test.each([
     ["an odd number of marks", 'title="6" pipe"'],
     ["an odd number of marks and an apostrophe", `title="6" pipe's"`],
@@ -364,6 +395,32 @@ describe("the list of opinions", () => {
           diffUrl: "https://www.supremecourt.gov/opinions/26pdf/b.pdf",
         },
       ],
+    });
+  });
+
+  test.each([
+    ["after the links", "</a>, 12/15/26<br />"],
+    ["after the links, in a tag", "</a> <i>12/15/26</i><br />"],
+  ])(
+    "text left over %s counts as a revision that could not be read",
+    (_, end) => {
+      const html = change(opinions2026, "12/10/26</a><br />", `12/10/26${end}`);
+      expect(opinionsOf(html)[0]).toMatchObject({
+        malformedRevisions: 1,
+        revisions: [{ revisedOn: "2026-12-10" }],
+      });
+    },
+  );
+
+  test("text left over between the label and a link, or two links, counts too", () => {
+    const html = change(
+      opinions2026,
+      "<b>Revisions</b>: <a",
+      "<b>Revisions</b>: 12/09/26, <a href='/opinions/26pdf/b.pdf'>12/9/26</a> and 12/11/26; <a",
+    );
+    expect(opinionsOf(html)[0]).toMatchObject({
+      malformedRevisions: 2,
+      revisions: [{ revisedOn: "2026-12-09" }, { revisedOn: "2026-12-10" }],
     });
   });
 
@@ -494,6 +551,29 @@ describe("the list of arguments", () => {
     const { items, rejected } = argumentsOf(changeRow(from, to), 2026);
     expect(items).toHaveLength(20);
     expect(rejected).toEqual(["25-459"]);
+  });
+
+  test("an argument of a day still to come is left out, with its number", () => {
+    const on = (today: string) => readArgumentsBy(arguments2026, 2026, today);
+    expect(on("2026-10-14")?.items.map((item) => item.docketNumber)).toContain(
+      "25-459",
+    );
+    expect(on("2026-10-13")?.rejected).toContain("25-459");
+  });
+
+  test.each([
+    [
+      "added after a table",
+      () => arguments2026.replace("</table>", `</table>${row}`),
+    ],
+    [
+      "cut off by a table that ends too early",
+      () => arguments2026.replace(/<\/td>\s*<\/tr>/, "$&</table>"),
+    ],
+  ])("a page with a row %s is refused", (_, html) => {
+    expect(() => readArguments(html(), 2026)).toThrow(
+      /^it has \d+ rows but \d+ are in its tables/,
+    );
   });
 
   test("an argument listed twice counts once, and one that differs is counted as left out", () => {
