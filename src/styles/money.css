@@ -140,6 +140,7 @@
   --back: #8fdcc4;
   --muted: var(--ink);
   --rule: #4f9c84;
+  --surface: #8fdcc4;
   --up: 2cqi;
   --shape: polygon(0 2cqi, 100% 0, 100% 100%, 0 100%);
 }

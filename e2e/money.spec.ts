@@ -234,6 +234,33 @@ for (const colorScheme of ["light", "dark"] as const) {
   });
 }
 
+for (const theme of ["light", "dark"] as const) {
+  test(`in the ${theme} theme what is hollow has the colour behind it`, async ({
+    page,
+  }) => {
+    await storeThemeChoice(page, theme);
+    await page.goto("/money");
+    const colours = await page.evaluate(() => {
+      const of = (selector: string, pseudo?: string) => {
+        const element = document.querySelector(selector);
+        if (!element) throw new Error(`The page has no ${selector}`);
+        return getComputedStyle(element, pseudo);
+      };
+      return {
+        year: of("#year", "::before").backgroundColor,
+        gap: of("#year li rect.gap").fill,
+        // The mark of a surplus in the key has the fill of a surplus in the chart.
+        surplus: of("#year .key .surplus", "::before").backgroundColor,
+        purposes: of("#purposes", "::before").backgroundColor,
+        below: of("#purposes rect.below").fill,
+      };
+    });
+    expect(colours.gap).toBe(colours.year);
+    expect(colours.surplus).toBe(colours.year);
+    expect(colours.below).toBe(colours.purposes);
+  });
+}
+
 test("the table under the chart has every point of it", async ({ page }) => {
   await page.goto("/money");
   const chart = page.getByRole("img", {
