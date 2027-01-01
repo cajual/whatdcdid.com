@@ -92,21 +92,22 @@ const callouts = (["missed", "with-party"] as const)
   .filter(({ groups }) => groups.length > 0);
 // Without a callout after it, a stretch of rows goes on.
 const stretches = rowStretches(votes.items);
+const facts = overview
+  ? [
+      nominationVotesFact(congress, heldByKind(overview.tallies)),
+      busiestMonthFact(congress, overview.tallies),
+    ].filter((fact) => fact !== null)
+  : [];
 const parts = [
   ...callouts.map((callout, index) => ({
     rows: stretches[index] ?? [],
     callout,
   })),
   { rows: stretches.slice(callouts.length).flat(), callout: null },
-].map((part, index) => ({
+].map((part, index, { length }) => ({
   ...part,
-  fact: overview
-    ? index === 0
-      ? nominationVotesFact(congress, heldByKind(overview.tallies))
-      : index === 1
-        ? busiestMonthFact(congress, overview.tallies)
-        : null
-    : null,
+  // One beside each stretch of rows, and what is left beside the last one.
+  facts: facts.slice(index, index === length - 1 ? undefined : index + 1),
 }));
 const hasHeat = overview?.tallies.some(
   (tally) => tally.counted > 0 && (!chamber || tally.chamber === chamber),
@@ -150,7 +151,7 @@ const hasHeat = overview?.tallies.some(
         </div>
       </div>
 
-      {parts.map(({ rows, callout, fact }, index) => (
+      {parts.map(({ rows, callout, facts: beside }, index) => (
         <>
           <section class="stretch" id={index === 0 ? "list" : undefined} aria-label={index === 0 ? undefined : "More of the list"}>
             <div class="metro">
@@ -174,10 +175,10 @@ const hasHeat = overview?.tallies.some(
                   {note && votes.items.length > 0 && <p class="note">{note}</p>}
                 </>
               )}
-              {(rows.length > 0 || fact) && (
-                <div class:list={{ "with-fact": fact }}>
+              {(rows.length > 0 || beside.length > 0) && (
+                <div class:list={{ "with-facts": beside.length > 0 }}>
                   {rows.length > 0 && <VoteStops votes={rows} label={index === 0 ? "Votes" : "Votes, continued"} />}
-                  {fact && <div class="fact"><Sticker {...fact} /></div>}
+                  {beside.length > 0 && <div class="facts">{beside.map((fact) => <Sticker {...fact} />)}</div>}
                 </div>
               )}
               {callout === null && votes.items.length > 0 && (
@@ -282,9 +283,10 @@ const hasHeat = overview?.tallies.some(
     margin-top: 1rem;
   }
 
-  .fact {
+  .facts {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
+    gap: 2rem;
     justify-items: center;
     margin-top: 1rem;
   }
@@ -315,13 +317,13 @@ const hasHeat = overview?.tallies.some(
   }
 
   @media (min-width: 75rem) {
-    .with-fact {
+    .with-facts {
       display: grid;
       grid-template-columns: minmax(0, 1fr) 18rem;
       gap: 3rem;
     }
 
-    .fact {
+    .facts {
       align-content: center;
       margin: 0;
     }

@@ -1588,6 +1588,38 @@ test("the list has both callouts between its rows, with each number beside its m
   expect(html.match(/class="headline/g)).toHaveLength(14);
 });
 
+test("without a callout the list still has both stickers and all its rows", async () => {
+  const tally = { chamber: "senate", counted: 0, partyLine: 0 };
+  const html = await render(VotesListing, {
+    list: { congress: 119 },
+    votes: {
+      items: Array.from({ length: 14 }, (_, index) => ({
+        ...voteRow,
+        number: index + 1,
+      })),
+      total: 14,
+      page: 1,
+      pages: 1,
+    },
+    kindCounts: [{ kind: "passage", count: 14 }],
+    hasVotes: true,
+    memberName: null,
+    now: new Date("2026-03-01T12:00:00Z"),
+    overview: {
+      tallies: [
+        { ...tally, month: "2026-01", kind: "nomination", votes: 5 },
+        { ...tally, month: "2026-02", kind: "passage", votes: 9 },
+      ],
+      norms: { missed: [], "with-party": [] },
+    },
+  });
+  const text = textOf(html);
+  expect(text).not.toContain("Far from the norm");
+  expect(html.match(/class="headline/g)).toHaveLength(14);
+  expect(text).toContain("were on nominations.");
+  expect(text).toContain("roll-call votes were held in February 2026.");
+});
+
 test("a row names a bill that is not stored without a link", async () => {
   const html = await votesOf([
     { ...voteRow, bill: { ...voteRow.bill, title: null } },
