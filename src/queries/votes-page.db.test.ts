@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, expect, test } from "vitest";
 import { addSeveral, addVote, cast } from "../../test/db/votes";
 import { createDb } from "../db/client";
+import { ingestRuns } from "../db/schema";
 import { votesPage } from "./votes-page";
 
 // test/db/setup.ts has already checked that this is set and names a test database.
@@ -79,4 +80,32 @@ test("a filter, a later page, and a Congress without votes have no overview", as
   ]) {
     expect((await votesPage(db, request, now)).overview).toBeNull();
   }
+});
+
+test("the foot of a list of one chamber names both while the stickers count both", async () => {
+  await addSeveral(db);
+  const since = new Date("2026-12-14T10:00:00Z");
+  const finishedAt = new Date("2026-12-15T10:00:00Z");
+  for (const [time, senateStoppedBy] of [
+    [since, null],
+    [finishedAt, "deadline"],
+  ] as const) {
+    await db.insert(ingestRuns).values({
+      source: "votes",
+      status: "succeeded",
+      startedAt: time,
+      finishedAt: time,
+      summary: { stoppedBy: null, senateStoppedBy },
+    });
+  }
+  const house = { ...all, chamber: "house" } as const;
+  const whole = await votesPage(db, house, now);
+  expect(whole.overview).not.toBeNull();
+  expect(whole.sources).toEqual(["Congress.gov", "Senate.gov"]);
+  expect(whole.behind).toEqual([{ chamber: "senate", since }]);
+
+  // Without the stickers, nothing on the page is about the Senate.
+  const filtered = await votesPage(db, { ...house, kind: "passage" }, now);
+  expect(filtered.sources).toEqual(["Congress.gov"]);
+  expect(filtered.behind).toEqual([]);
 });

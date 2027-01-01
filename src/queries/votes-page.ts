@@ -61,7 +61,7 @@ export function votesPage(
   const hasOverview = coversCongress(request);
   return inSnapshot(db, async (snapshot) => {
     const list = await votesListPage(snapshot, request, now, {
-      members: hasOverview,
+      overview: hasOverview,
     });
     return {
       ...list,
