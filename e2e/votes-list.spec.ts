@@ -49,6 +49,9 @@ test("the callouts and the months are about the chamber shown, and give no reaso
   await expect(region(page, "Votes with own party")).toHaveCount(0);
   const both = region(page, "Votes missed");
   await expect(both).toContainText("The record does not say why.");
+  await expect(both).toContainText(
+    "The median is the middle member when all of them are put in order, or halfway between the two in the middle.",
+  );
   await expect(both).toContainText("Median for the House");
   await expect(both).toContainText("Median for the Senate");
   await page.goto("/votes?chamber=house");

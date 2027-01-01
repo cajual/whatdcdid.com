@@ -186,7 +186,7 @@ const sizeOf = (amount: bigint) => (amount < 0n ? -amount : amount);
               group={`the ${years.length} complete fiscal years this site has loaded, ${years[0]?.fiscalYear} to ${norm.year.fiscalYear}`}
               show={(cents) => formatMoney(BigInt(Math.round(cents)))}
             />
-            <p class="note">The median is the middle year when all of them are put in order. Amounts are not adjusted for inflation.</p>
+            <p class="note">The median is the middle year when all of them are put in order, or halfway between the two in the middle. Amounts are not adjusted for inflation.</p>
           </div>
         )}
         {yearFacts.length > 0 && <div class="facts">{yearFacts.map((fact) => <Sticker {...fact} />)}</div>}

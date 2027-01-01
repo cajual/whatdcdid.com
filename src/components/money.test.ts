@@ -340,6 +340,7 @@ test("the years are compared with each other, and a surplus is named if one is s
   for (const sentence of [
     "Far from the norm Fiscal year 2024 Deficit of the fiscal year",
     "Median for the 5 complete fiscal years this site has loaded, 2020 to 2024 $1.00 trillion",
+    "The median is the middle year when all of them are put in order, or halfway between the two in the middle.",
     "2024 is the fiscal year with the largest deficit of the 5 complete ones this site has loaded, 2020 to 2024: $3.00 trillion. Amounts are not adjusted for inflation.",
     "2021 is the last fiscal year with a surplus of the 5 complete ones this site has loaded, 2020 to 2024: $1.00 trillion. Amounts are not adjusted for inflation.",
   ]) {
