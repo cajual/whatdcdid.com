@@ -43,6 +43,7 @@ The site is being rebuilt in the poster design that Ryan chose on 2027-01-01 ([t
 - `KeyFigures` shows a few numbers, each on a card with an icon. Give a figure an `href` only if the list it leads to has exactly what the number counts.
 - `card edged` is a card with the colour of the section's line along its top.
 - `LineBadge` names a section in a pill of its line's colour, for a record that stands among those of other sections.
+- `votes/KeepGoing` ends a page whose body has a metro line, with the next stops. `meets` names the section whose line it meets at the last one. The page's stylesheet has to give `stretch`, `chapter`, and `metro` their places, as `votes.css` and `money.css` do.
 - `ExternalLink` is for links that leave the site. [Page frame](page-frame.md#using-the-frame) says how it works.
 
 ## The metro lines
@@ -106,4 +107,4 @@ A number that is a total leads to the list it counts only if that list has exact
 
 ## Forced colours
 
-A forced-colours mode such as Windows High Contrast replaces colours and removes shadows and tints. Headings get a plain border there, and icons are drawn in the text's colour. The metro lines keep their edges, and the strip is still readable by its stations and names. Check a new piece with Playwright's `forcedColors: "active"`.
+A forced-colours mode such as Windows High Contrast replaces colours and removes shadows and tints. Headings get a plain border there, and icons are drawn in the text's colour. The metro lines keep their edges and lose their colour, in their boxes and in their drawings, and the strip is still readable by its stations and names. A drawing with `forced-color-adjust: none` keeps its own colours while the chapter behind it loses its, so its text, lines, and marks need `CanvasText` and `Canvas` in a `forced-colors` rule. Check a new piece with Playwright's `forcedColors: "active"`.

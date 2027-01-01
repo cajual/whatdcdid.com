@@ -92,3 +92,14 @@
 .metro-station.interchange {
   width: 2.6rem;
 }
+
+/* The browser takes the colour from the boxes of the line there, but not from its drawings. */
+@media (forced-colors: active) {
+  .metro-ink {
+    stroke: CanvasText;
+  }
+
+  .metro-colour {
+    stroke: Canvas;
+  }
+}

@@ -106,12 +106,11 @@ test("the card of the page on money has its address", () => {
   });
 });
 
-test("the page on money leads to the bills on the budget and to who decides", () => {
+test("the page on money leads to the bills on the budget, every bill, and the next part of the home page", () => {
   expect(namesAndAddresses(afterMoney(allOf(119)))).toEqual([
     ["Budget and the economy", "/topics/budget-and-the-economy?congress=119"],
-    ["Roll-call votes", "/votes?congress=119"],
-    ["President", "/president"],
-    ["How this works", "/methodology"],
+    ["All bills", "/bills?congress=119"],
+    ["Who is in Congress", "/#who"],
   ]);
 });
 

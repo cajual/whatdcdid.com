@@ -139,4 +139,30 @@ const [valueAt, medianAt] = [at(value), at(median)];
   .median dd {
     font-weight: 600;
   }
+
+  /* The browser does not change the colours of a drawing, and the ink can be that of the page. */
+  @media (forced-colors: active) {
+    .scale {
+      fill: GrayText;
+    }
+
+    .gap {
+      fill: CanvasText;
+    }
+
+    circle {
+      fill: Canvas;
+      stroke: CanvasText;
+    }
+
+    circle.value {
+      fill: CanvasText;
+    }
+
+    dl > .value::before {
+      border-color: CanvasText;
+      background: CanvasText;
+      forced-color-adjust: none;
+    }
+  }
 </style>

@@ -9,14 +9,18 @@ import {
   changeWords,
   comparisonBars,
   completeYear,
+  completeYears,
   debtChart,
   formatExactMoney,
   formatMoney,
   formatMonth,
   formatMonths,
+  leftOutYears,
   type MoneyMonth,
   purposeBars,
+  shortMoney,
   yearSoFar,
+  yearsChart,
 } from "./money";
 
 test.each([
@@ -283,4 +287,81 @@ test("without a negative amount zero is at the left", () => {
   expect(
     purposeBars([line(1, "A", "3.00"), line(2, "Total", "3.00")]).zero,
   ).toBe(0);
+});
+
+test("a label in a drawing has the short word", () => {
+  expect(shortMoney(toCents("1988325772072.35"))).toBe("$1.99 tn");
+  expect(shortMoney(toCents("483356000000.00"))).toBe("$483.36 bn");
+  expect(shortMoney(toCents("2000000.00"))).toBe("$2.00 million");
+});
+
+test("the complete years are in order, and one with a month missing is left out", () => {
+  const months = [...yearOf(2026), ...yearOf(2024), ...yearOf(2025, 11)];
+  expect(completeYears(months).map(({ fiscalYear }) => fiscalYear)).toEqual([
+    2024, 2026,
+  ]);
+  expect(completeYears([])).toEqual([]);
+});
+
+test("a year between two complete ones is left out with the number of its months", () => {
+  // The first and the last are not between two complete ones.
+  const months = [
+    ...yearOf(2020, 3),
+    ...yearOf(2021),
+    ...yearOf(2022, 11),
+    ...yearOf(2024),
+    ...yearOf(2025, 2),
+  ];
+  expect(leftOutYears(months)).toEqual([
+    { fiscalYear: 2022, monthsLoaded: 11 },
+    { fiscalYear: 2023, monthsLoaded: 0 },
+  ]);
+  expect(leftOutYears([...yearOf(2023), ...yearOf(2024)])).toEqual([]);
+  expect(leftOutYears([])).toEqual([]);
+});
+
+test("a year that is left out keeps its place among the columns", () => {
+  const yearWith = (fiscalYear: number) => ({
+    fiscalYear,
+    receipts: 100n,
+    outlays: 200n,
+    deficit: 100n,
+    statementDate: "",
+  });
+  const { columns, middleOf } = yearsChart([2020, 2021, 2023].map(yearWith));
+  expect(columns.map(({ middle }) => middle)).toEqual([12.5, 37.5, 87.5]);
+  expect(middleOf(2022)).toBe(62.5);
+  expect(columns[2]?.receiptsBar.x).toBeCloseTo(77.5, 9);
+  expect(columns[2]?.balanceBar.width).toBeCloseTo(20, 9);
+});
+
+test("the gap between receipts and outlays is as long as the deficit or the surplus", () => {
+  const trillion = toCents("1000000000000.00");
+  const year = (fiscalYear: number, receipts: bigint, outlays: bigint) => ({
+    fiscalYear,
+    receipts: receipts * trillion,
+    outlays: outlays * trillion,
+    deficit: (outlays - receipts) * trillion,
+    statementDate: "",
+  });
+  const { columns, zero, base, ticks } = yearsChart([
+    year(2000, 3n, 2n),
+    year(2001, 3n, 5n),
+  ]);
+  const [surplus, deficit] = columns;
+  if (!surplus || !deficit) throw new Error("no columns");
+  expect(surplus.balanceBar.height).toBeCloseTo(
+    surplus.receiptsBar.height - surplus.outlaysBar.height,
+    1,
+  );
+  expect(surplus.balanceBar.y + surplus.balanceBar.height).toBeCloseTo(zero, 9);
+  expect(deficit.balanceBar.y).toBe(zero);
+  expect(deficit.balanceBar.height).toBeCloseTo(
+    deficit.outlaysBar.height - deficit.receiptsBar.height,
+    1,
+  );
+  // The surplus stays below the years, and the deficit above the amounts at the foot.
+  expect(surplus.balanceBar.y).toBeGreaterThan(base + 10);
+  expect(zero + deficit.balanceBar.height).toBeLessThan(87);
+  expect(ticks.map(({ tick }) => tick)).toEqual([0, 2, 4]);
 });
