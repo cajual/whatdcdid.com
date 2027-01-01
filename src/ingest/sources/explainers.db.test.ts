@@ -12,6 +12,7 @@ import { createCongressClient } from "../../congress/client";
 import { createDb } from "../../db/client";
 import {
   courtJudgments,
+  courtOpinionRevisions,
   courtOpinions,
   explainers,
   ingestRuns,
@@ -241,6 +242,30 @@ test("a new address of the same file costs one download and no request", async (
   const after = await storedRow("2026-1");
   expect(after?.generatedAt).toEqual(before?.generatedAt);
   expect((await run({ court })).fetched).toEqual([]);
+});
+
+test("a second revision on the same day, which changes only the link, is noticed", async () => {
+  await addOpinions(1);
+  await db.insert(courtOpinionRevisions).values({
+    term: 2026,
+    rNumber: 1,
+    revisedOn: "2026-12-30",
+    diffUrl: "https://www.supremecourt.gov/opinions/26pdf/diff1.pdf",
+    firstSeenAt: now,
+  });
+  await run();
+  expect((await run({ at: hoursLater(1) })).summary).toMatchObject({
+    candidates: 0,
+  });
+  await db.update(courtOpinionRevisions).set({
+    diffUrl: "https://www.supremecourt.gov/opinions/26pdf/diff2.pdf",
+  });
+  const revised = await run({
+    court: () => new Response("%PDF-1.6 revised"),
+    at: hoursLater(2),
+  });
+  expect(revised.fetched).toEqual([addressOf(1)]);
+  expect(revised.summary).toMatchObject({ candidates: 1, written: 1 });
 });
 
 test("writes it again when the file, a fact, or the instructions changed", async () => {

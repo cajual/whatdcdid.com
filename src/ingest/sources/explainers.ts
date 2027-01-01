@@ -127,9 +127,13 @@ async function findCandidates(db: Db): Promise<Candidate[]> {
       docketNumber: courtOpinions.docketNumber,
       decidedOn: courtOpinions.decidedOn,
       courtSummary: courtOpinions.courtSummary,
-      // The Court can revise a file without giving it another address.
-      lastRevisedOn: sql<string | null>`(
-        select max(${courtOpinionRevisions.revisedOn})::text
+      // The Court can revise a file without giving it another address. Two revisions on one day
+      // are one row with the newer link, so the day alone would miss the second.
+      revisions: sql<[day: string, link: string][] | null>`(
+        select json_agg(
+          json_build_array(${courtOpinionRevisions.revisedOn}, ${courtOpinionRevisions.diffUrl})
+          order by ${courtOpinionRevisions.revisedOn}
+        )
         from ${courtOpinionRevisions}
         where ${courtOpinionRevisions.term} = ${courtOpinions.term}
           and ${courtOpinionRevisions.rNumber} = ${courtOpinions.rNumber}
@@ -155,7 +159,7 @@ async function findCandidates(db: Db): Promise<Candidate[]> {
     );
   return rows
     .map((row): Candidate => {
-      const { pdfUrl, lastRevisedOn, promptVersion, sourceHash } = row;
+      const { pdfUrl, revisions, promptVersion, sourceHash } = row;
       const facts: OpinionFacts = {
         caseName: row.caseName,
         docketNumber: row.docketNumber,
@@ -166,7 +170,7 @@ async function findCandidates(db: Db): Promise<Candidate[]> {
         key: opinionKey(row),
         facts,
         pdfUrl,
-        recordHash: sha256(JSON.stringify([facts, pdfUrl, lastRevisedOn])),
+        recordHash: sha256(JSON.stringify([facts, pdfUrl, revisions])),
         stored:
           promptVersion === null || sourceHash === null
             ? null
