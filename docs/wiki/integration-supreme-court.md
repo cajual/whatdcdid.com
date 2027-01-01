@@ -42,7 +42,7 @@ A list that does not exist is a redirect for opinions (302 to `/opinions/USRepor
 - **A case heard in September was not under the term that followed**, in the one example we checked. *Citizens United v. FEC* (08-205) was argued again on September 9, 2009, before the first Monday of October. The Court's list for 2009, read on 2026-12-31, has 77 arguments from October 5, 2009 to April 28, 2010, and neither that day nor that docket number. So a day before the term stays unreadable for arguments too. We did not look at the list for 2008.
 - **Names differ between the lists.** *Mullin v. Al Otro Lado* among the opinions is *Noem, Sec. of Homeland v. Al Otro Lado* among the arguments. Join on the docket number.
 - **Only one docket number is given** for an opinion that decides several cases. *Little v. Hecox* (24-38) was argued on its own and decided with 24-43, so nothing is listed under 24-38.
-- **The summary** of an opinion is in the `title` of its link. The page does not say who writes it.
+- **The summary** of an opinion is in the `title` of its link. A link without one has no summary. The page does not say who writes it.
 
 ## How a run works
 
@@ -59,9 +59,12 @@ The source runs before `bills` and `votes`, which can work until the [deadline](
 | A stored argument under the same day, with a docket number that names more or fewer cases after the same first one | Updates its docket number |
 | The link of a stored revision under another day | Updates the day of the revision |
 | Another link for a revision of the same day | Updates the link |
-| No longer a stored revision | Keeps it, because the Court removes the links in time. No revision fails a run |
+| No longer a stored revision | Keeps it, because the Court removes the links in time |
+| The link of two stored revisions under one new day | Fails, because two rows cannot become one |
 | No longer a stored argument | Fails |
 | Two entries that could be a stored argument | Takes the one with the same transcript. If that does not decide it, it fails |
+| One entry that could be two stored arguments | Fails |
+| Two entries of one case and day that differ | Leaves out both and counts both, and keeps the stored one |
 | No longer a stored argument, but an entry with its docket number that could not be read | Keeps it. An entry that could be its correction waits, counted in `argumentsRejected2026`, until the other can be read or is gone |
 
 A case can be argued twice, so a second day beside the first is a second argument.
@@ -72,6 +75,10 @@ A run that fails for one of these reasons fails every time until someone repairs
 -- An argument that the Court has removed or replaced.
 delete from court_arguments
 where term = 2026 and docket_number = '25-170' and argued_on = '2026-10-05';
+
+-- One of two revisions that the Court now lists as one.
+delete from court_opinion_revisions
+where term = 2026 and r_number = 3 and revised_on = '2026-12-11';
 
 -- An opinion that the Court has withdrawn. This deletes its revisions too.
 delete from court_opinions where term = 2026 and r_number = 3;

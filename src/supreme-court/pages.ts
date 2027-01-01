@@ -232,9 +232,9 @@ function readOpinion(
   if (!caseName || !pdfUrl) return null;
 
   // A quotation mark inside the title would end it early, and leave something over in the tag.
-  const title = values.get("title");
-  const courtSummary =
-    isWhole && title !== undefined ? decodeText(title, "attribute") : null;
+  const courtSummary = isWhole
+    ? decodeText(values.get("title") ?? "", "attribute")
+    : null;
   const citation = textOf(cite);
   return {
     rNumber,
@@ -338,7 +338,8 @@ export function readOpinions(
 
 /**
  * Every argument of the Court's list for the term, each once, in its order. `rejected` has the
- * docket number of each that could not be read, or that differs from another of its case and day.
+ * docket number of each that could not be read, or that differs from another of its case and day:
+ * nothing says which of those is right, so none of them is an item.
  * Null if the page is the expected one but has no list, as before the first argument of a term.
  */
 export function readArguments(
@@ -356,6 +357,7 @@ export function readArguments(
   const rows = readRows(list, tables, ["Oral Argument", "Date Argued"]);
 
   const items = new Map<string, Argument>();
+  const conflicting = new Set<string>();
   const rejected: string[] = [];
   for (const [what = "", date = ""] of rows) {
     const [docket, name, ...more] = elements(what, "span");
@@ -380,9 +382,12 @@ export function readArguments(
     const argument = { docketNumber, arguedOn, caseName, transcriptUrl };
     const key = `${docketNumber} ${arguedOn}`;
     const other = items.get(key);
-    if (!other) items.set(key, argument);
+    if (conflicting.has(key)) rejected.push(docketNumber);
+    else if (!other) items.set(key, argument);
     else if (JSON.stringify(other) !== JSON.stringify(argument)) {
-      rejected.push(docketNumber);
+      items.delete(key);
+      conflicting.add(key);
+      rejected.push(docketNumber, docketNumber);
     }
   }
   return { items: [...items.values()], rejected };

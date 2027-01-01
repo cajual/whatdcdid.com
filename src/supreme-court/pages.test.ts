@@ -339,9 +339,14 @@ describe("the list of opinions", () => {
     });
   });
 
-  test("a link without a title has a summary that could not be read", () => {
-    const row = firstRow.replace(/title="[^"]*"/, "");
-    expect(withFirstRow(row)).toMatchObject({
+  test("a link without a title has no summary, unless something else is in the tag", () => {
+    const without = (rest: string) =>
+      withFirstRow(firstRow.replace(/title="[^"]*"/, rest));
+    expect(without("")).toMatchObject({
+      courtSummary: null,
+      malformedColumns: [],
+    });
+    expect(without("title=stay")).toMatchObject({
       courtSummary: null,
       malformedColumns: ["courtSummary"],
     });
@@ -576,7 +581,7 @@ describe("the list of arguments", () => {
     );
   });
 
-  test("an argument listed twice counts once, and one that differs is counted as left out", () => {
+  test("an argument listed twice counts once, and two that differ are both left out", () => {
     const twice = argumentsOf(change(arguments2026, row, row + row), 2026);
     expect(twice.items).toHaveLength(21);
     expect(twice.rejected).toEqual([]);
@@ -584,8 +589,15 @@ describe("the list of arguments", () => {
       change(arguments2026, row, row + row.replace("_i425", "_other")),
       2026,
     );
-    expect(other.items).toHaveLength(21);
-    expect(other.rejected).toEqual(["25-459"]);
+    expect(other.items).toHaveLength(20);
+    expect(other.rejected).toEqual(["25-459", "25-459"]);
+    // A third one like the first does not bring it back.
+    const third = argumentsOf(
+      change(arguments2026, row, row + row.replace("_i425", "_other") + row),
+      2026,
+    );
+    expect(third.items).toHaveLength(20);
+    expect(third.rejected).toHaveLength(3);
   });
 
   test("a case argued on two days has two arguments", () => {

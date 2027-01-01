@@ -187,8 +187,10 @@ function checkNumbers(
 /**
  * The stored revisions that the list now gives another day, known by their link. One that is no
  * longer listed is as expected: the Court removes the links in time, and not always all at once.
+ * Fails the run if two of them would become one.
  */
 function findMovedRevisions(
+  term: number,
   items: OpinionItem[],
   stored: StoredRevision[],
 ): { rNumber: number; from: string; to: string }[] {
@@ -197,6 +199,8 @@ function findMovedRevisions(
     const before = stored.filter((revision) => revision.rNumber === rNumber);
     const has = (list: { revisedOn: string }[], day: string) =>
       list.some(({ revisedOn }) => revisedOn === day);
+    // By the new day, the stored day that moves there.
+    const moves = new Map<string, string>();
     return before
       .filter(({ revisedOn }) => !has(revisions, revisedOn))
       .flatMap(({ revisedOn, diffUrl }) => {
@@ -204,7 +208,15 @@ function findMovedRevisions(
           (revision) =>
             revision.diffUrl === diffUrl && !has(before, revision.revisedOn),
         );
-        return moved ? { rNumber, from: revisedOn, to: moved.revisedOn } : [];
+        if (!moved) return [];
+        const other = moves.get(moved.revisedOn);
+        if (other) {
+          throw new Error(
+            `supreme-court: the revisions of R-${rNumber} of ${term} on ${other} and ${revisedOn} are stored, but the list has their link only on ${moved.revisedOn}`,
+          );
+        }
+        moves.set(moved.revisedOn, revisedOn);
+        return { rNumber, from: revisedOn, to: moved.revisedOn };
       });
   });
 }
@@ -247,13 +259,17 @@ function compareArguments(
   const notListed = stored.filter((argument) => !listed.has(keyOf(argument)));
   const gone = notListed.filter((argument) => !isUnread(argument));
 
+  const taken = new Set<Argument>();
   const moved = gone.map((from) => {
     const possible = added.filter((item) => isCorrection(item, from));
     const [to, ...more] = possible.filter(
       ({ transcriptUrl }) => transcriptUrl === from.transcriptUrl,
     );
     // The transcript tells which one it is, if only one has it.
-    if (to && more.length === 0) return { from, to };
+    if (to && more.length === 0 && !taken.has(to)) {
+      taken.add(to);
+      return { from, to };
+    }
     const [only] = possible;
     if (
       !only ||
@@ -472,6 +488,7 @@ export const supremeCourt: Source = {
       return {
         ...lists,
         movedRevisions: findMovedRevisions(
+          term,
           opinions.items,
           ofTerm(storedRevisions, term),
         ),
