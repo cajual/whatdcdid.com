@@ -13,6 +13,12 @@ const recorded = (docket: string) =>
 const page = recorded("25-459");
 const read = (html: string) => readDocket(html, "25-459", "2026-12-09");
 
+function entryIn(html: string) {
+  const entry = read(html);
+  if (typeof entry === "string") throw new Error(entry);
+  return entry;
+}
+
 function change(html: string, from: string | RegExp, to: string): string {
   const changed = html.replace(from, () => to);
   expect(changed).not.toBe(html);
@@ -78,24 +84,28 @@ test.each([
   "the entry with the opinion is told from the others of that day in %s",
   (docket, day, start, filer) => {
     const entry = readDocket(recorded(docket.toLowerCase()), docket, day);
-    expect(entry?.text.slice(0, 51)).toBe(start);
-    expect(entry?.filer).toBe(filer);
+    expect(entry).toMatchObject({
+      text: expect.stringMatching(
+        new RegExp(`^${start.replace(/[()]/g, "\\$&")}`),
+      ),
+      filer,
+    });
   },
 );
 
 test("references to characters are read", () => {
   const html = change(page, "unanimous Court", "Women&#39;s &amp; Court");
-  expect(read(html)?.text).toContain("for a Women's & Court.");
+  expect(entryIn(html).text).toContain("for a Women's & Court.");
 });
 
 test("a day without the opinion or a judgment has no entry", () => {
-  expect(readDocket(page, "25-459", "2026-12-08")).toBeNull();
-  expect(readDocket(page, "25-459", "2025-07-31")).toBeNull();
+  expect(readDocket(page, "25-459", "2026-12-08")).toBe("no entry");
+  expect(readDocket(page, "25-459", "2025-07-31")).toBe("no entry");
   const issued = page.replace(
     /<td>Judgment REVERSED[\s\S]*?<br \/>/,
     "<td>Judgment Issued. <br />",
   );
-  expect(read(issued)).toBeNull();
+  expect(read(issued)).toBe("no entry");
 });
 
 test("a judgment without an opinion is an entry, and two of one day are none", () => {
@@ -103,12 +113,38 @@ test("a judgment without an opinion is an entry, and two of one day are none", (
     /<td>Judgment REVERSED[\s\S]*?<br \/>/,
     "<td>Judgment REVERSED. <br />",
   );
-  expect(read(plain)?.text).toBe("Judgment REVERSED.");
+  expect(entryIn(plain).text).toBe("Judgment REVERSED.");
   const card =
     /<div class="card">\s*<table[^>]*>\s*<tr>\s*<td[^>]*>Dec 09[\s\S]*?<\/table>\s*<\/div>/;
   const twice = page.replace(card, (found) => found + found);
   expect(twice).not.toBe(page);
-  expect(read(twice)).toBeNull();
+  expect(read(twice)).toBe("several entries");
+});
+
+/** The page with another entry on the day of the decision. */
+const withEntry = (text: string) =>
+  change(
+    page,
+    /(?=<div class="card">\s*<table[^>]*>\s*<tr>\s*<td[^>]*>Dec 09)/,
+    `<div class="card"><table class="ProceedingItem"><tr><td class="ProceedingDate">Dec 09 2026</td><td>${text}</td></tr></table></div>`,
+  );
+
+test.each([
+  "Judgment REVERSED.",
+  "The judgment in No. 25-460 is VACATED.",
+  "No. 25-460, adjudged to be affirmed.",
+  "Petition GRANTED. Judgment VACATED and case REMANDED.",
+  "Writ of certiorari DISMISSED as improvidently granted.",
+])("another entry of the day with a judgment, %j, leaves none", (text) => {
+  expect(read(withEntry(text))).toBe("several entries");
+});
+
+test.each([
+  "Motion to dismiss the writ of certiorari as improvidently granted DENIED.",
+  "Application (25A1197) to issue the judgment forthwith, submitted to Justice Alito.",
+  "Judgment Issued.",
+])("another entry of the day without one, %j, changes nothing", (text) => {
+  expect(read(withEntry(text))).toEqual(read(page));
 });
 
 test.each([
@@ -140,21 +176,25 @@ test.each([
   "<title>",
   ", A",
   '"',
-])("a page that repeats %j is read or refused in linear time", (piece) => {
-  const hostile = piece.repeat(Math.floor(900_000 / piece.length));
-  for (const html of [
-    change(page, "unanimous", hostile),
-    change(page, "<body>", hostile),
-    change(page, "Salazar", hostile),
-  ]) {
-    const before = process.cpuUsage();
-    try {
-      read(html);
-    } catch {
-      // Refusing it is as good.
+])(
+  "a page that repeats %j is read or refused in linear time",
+  { timeout: 60_000 },
+  (piece) => {
+    const hostile = piece.repeat(Math.floor(900_000 / piece.length));
+    for (const html of [
+      change(page, "unanimous", hostile),
+      change(page, "<body>", hostile),
+      change(page, "Salazar", hostile),
+    ]) {
+      const before = process.cpuUsage();
+      try {
+        read(html);
+      } catch {
+        // Refusing it is as good.
+      }
+      // Each takes milliseconds. Quadratic time would take minutes, so a slow machine still passes.
+      const { user, system } = process.cpuUsage(before);
+      expect((user + system) / 1_000_000).toBeLessThan(10);
     }
-    // Quadratic time would take minutes.
-    const { user, system } = process.cpuUsage(before);
-    expect((user + system) / 1_000_000).toBeLessThan(1);
-  }
-});
+  },
+);

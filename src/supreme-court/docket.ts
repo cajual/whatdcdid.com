@@ -11,7 +11,7 @@ const folder = "https://www.supremecourt.gov/docket/docketfiles/html/public/";
  * The first docket number in one as printed, as the Court's addresses write it, such as
  * `25-459`, `26a560`, or `22o141` for "141, Orig.". Null if it has none of these forms.
  */
-function docketOf(printed: string): string | null {
+export function docketOf(printed: string): string | null {
   const original = /^(\d{1,4}), Orig\.?$/.exec(printed)?.[1];
   if (original) return `22o${original}`;
   return (
@@ -78,6 +78,13 @@ const hasJudgment = (text: string) =>
   /^(?:Petition GRANTED\. )?(?:Judgment|Adjudged|Writ)\b/.test(text) &&
   /\b(?:AFFIRMED|REVERSED|VACATED|DISMISSED)\b/.test(text);
 
+/** Whether an entry gives a judgment in any wording, also one that the rules cannot read. */
+const mentionsJudgment = (text: string) =>
+  hasOpinion(text) ||
+  /\badjudged to be\b/i.test(text) ||
+  (/\b(?:judgment|writ)\b/i.test(text) &&
+    /\b(?:AFFIRMED|REVERSED|VACATED|DISMISSED)\b/.test(text));
+
 function readFiler(page: string): Filer | null {
   const [, title, ...more] = page.split('<span class="title">');
   if (title === undefined || more.length > 0) return null;
@@ -90,14 +97,15 @@ function readFiler(page: string): Filer | null {
 
 /**
  * The entry of the day of the decision that gives the opinion or, if none does, the judgment.
- * Null if the day has no such entry, or more than one. Throws if the page is not the docket of
+ * "several entries" if another entry of the day gives a judgment or an opinion too, because one
+ * of them alone could be wrong about the case. Throws if the page is not the docket of
  * this case or has an entry that cannot be read.
  */
 export function readDocket(
   html: string,
   printed: string,
   decidedOn: string,
-): DocketEntry | null {
+): DocketEntry | "no entry" | "several entries" {
   const title = `Docket for ${docketOf(printed)?.toUpperCase()}`;
   // A note can follow, such as "*** CAPITAL CASE ***".
   const page = openPage(html, title, (found) =>
@@ -116,10 +124,9 @@ export function readDocket(
       ? readEntry(text.inner)
       : [];
   });
-  const withOpinion = ofDay.filter(hasOpinion);
-  const [text, ...others] =
-    withOpinion.length > 0 ? withOpinion : ofDay.filter(hasJudgment);
-  return text !== undefined && others.length === 0
-    ? { text, filer: readFiler(page) }
-    : null;
+  const text = ofDay.find(hasOpinion) ?? ofDay.find(hasJudgment);
+  if (text === undefined) return "no entry";
+  return ofDay.filter(mentionsJudgment).length > 1
+    ? "several entries"
+    : { text, filer: readFiler(page) };
 }

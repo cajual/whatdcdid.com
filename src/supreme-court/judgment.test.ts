@@ -1,7 +1,15 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import type { Filer } from "./docket";
-import { type JudgedCase, type Position, readJudgment } from "./judgment";
+import {
+  type JudgedCase,
+  judgmentVotes,
+  namesOtherCases,
+  type Position,
+  ROSTER_NOT_CHECKED,
+  readJudgment,
+} from "./judgment";
+import { ROSTER_CHECKED_THROUGH } from "./justices";
 
 interface Recorded {
   term: number;
@@ -70,7 +78,9 @@ const sixToThree = `Roberts, C. J., delivered the opinion of the Court, in which
 const unanimous = (author: string) =>
   `M: ${[author, ..."R T A SS EK NG BK AB KJ".split(" ").filter((code) => code !== author)].join(" ")}`;
 
-// Each line was compared with the entry by reading it, when the entries were recorded.
+// These lines were written after the rules had been run on the entries, so they are not an
+// independent reading. Each was then compared with the words of its entry, and a second reader
+// confirmed the 49 that place the justices.
 const expected: Record<string, string> = {
   "25-459": unanimous("NG"),
   "24-43": "M: BK R T A NG AB | P: SS EK KJ",
@@ -162,7 +172,8 @@ test("each recorded entry has its result, or none if it is on an application", (
   };
   expect(results("25-459")).toEqual(["reversed", true, "petitioner"]);
   expect(results("25-297")).toEqual(["reversed", false, "petitioner"]);
-  expect(results("25-112")).toEqual(["vacated", true, "petitioner"]);
+  // The question goes back to the court below, so nobody has won yet.
+  expect(results("25-112")).toEqual(["vacated", true, null]);
   expect(results("25-365")).toEqual(["affirmed", false, "respondent"]);
   expect(results("24-758")).toEqual(["affirmed", true, "respondent"]);
   // An appeal, so the docket names an appellee.
@@ -227,9 +238,9 @@ test.each([
 });
 
 test("a case that goes back only to be dismissed has a result and no winner", () => {
-  const entry = `Judgment VACATED and case REMANDED with instructions to dismiss for lack of jurisdiction. ${sixToThree}`;
+  const entry = `Judgment REVERSED and case REMANDED with instructions to dismiss for lack of jurisdiction. ${sixToThree}`;
   expect(readJudgment(entry, judged)).toMatchObject({
-    result: "vacated",
+    result: "reversed",
     prevailingParty: null,
   });
 });
@@ -264,6 +275,37 @@ test.each([
     majorityCount: null,
   });
 });
+
+test.each([
+  ["Judgment in No. 25-1 is REVERSED. ", "25-1", "reversed"],
+  ["Judgment in No. 25-1 is REVERSED. ", "25-1, 25-2", "reversed"],
+  ["Judgment in No. 25-2 is AFFIRMED. ", "25-1", null],
+  ["Judgment in No. 25-2 is AFFIRMED. ", "25-1, 25-2", null],
+  ["Judgment in No. 25-10 is AFFIRMED. ", "25-1", null],
+  ["No. 25-2, adjudged to be AFFIRMED. ", "25-1", null],
+  [
+    "Judgment in No. 25-2 is AFFIRMED. Judgment in No. 25-3 is REVERSED. ",
+    "25-1",
+    null,
+  ],
+  [
+    "Judgment in No. 25-2 is AFFIRMED. Judgment in No. 25-1 is REVERSED. ",
+    "25-1",
+    "mixed",
+  ],
+])(
+  "%jfor the case %s gives the result %s",
+  (judgment, docketNumber, result) => {
+    const read = readJudgment(judgment + sixToThree, {
+      ...judged,
+      docketNumber,
+    });
+    expect(read.result).toBe(result);
+    expect(read.prevailingParty).toBe(
+      result === "reversed" ? "petitioner" : null,
+    );
+  },
+);
 
 test("a result named again after the opinion is not read", () => {
   const entry = `${reversed}${sixToThree} Judgment in No. 25-2 AFFIRMED.`;
@@ -349,6 +391,58 @@ test.each([
   expect(judgment.refusal).toMatch(refusal);
 });
 
+test("dissenters who are not outnumbered place nobody", () => {
+  const entry = `${reversed}${court} Thomas, Alito, and Gorsuch, JJ., joined. Kagan, J., filed a dissenting opinion, in which Sotomayor, Kavanaugh, Barrett, and Jackson, JJ., joined.`;
+  expect(describe(entry, judged)).toBe("none: the dissenters are not fewer");
+  const tie = `${reversed}${court} Thomas, Alito, and Gorsuch, JJ., joined. Kagan, J., filed a dissenting opinion, in which Sotomayor, Kavanaugh, and Jackson, JJ., joined. Barrett, J., took no part in the decision of the case.`;
+  expect(describe(tie, judged)).toBe("none: the dissenters are not fewer");
+  const inPart = `${reversed}${court} Thomas, Alito, and Gorsuch, JJ., joined, and in which Barrett, J., joined as to Part I. Kagan, J., filed a dissenting opinion, in which Sotomayor, Kavanaugh, and Jackson, JJ., joined.`;
+  expect(describe(inPart, judged)).toBe("M: R T A NG | P: AB | D: EK SS BK KJ");
+});
+
+test("after the day the roster was checked, a unanimous Court places nobody and named justices still do", () => {
+  const unanimousCourt = `${reversed}Roberts, C. J., delivered the opinion for a unanimous Court.`;
+  const on = (decidedOn: string) => ({ ...judged, decidedOn });
+  expect(describe(unanimousCourt, on(ROSTER_CHECKED_THROUGH))).toBe(
+    unanimous("R"),
+  );
+  expect(readJudgment(unanimousCourt, on("2026-12-10"))).toMatchObject({
+    result: "reversed",
+    prevailingParty: "petitioner",
+    positions: null,
+    refusal: ROSTER_NOT_CHECKED,
+    majorityCount: null,
+    dissentCount: null,
+  });
+  expect(describe(reversed + sixToThree, on("2026-12-10"))).toBe(
+    "M: R T A NG BK AB | D: EK SS KJ",
+  );
+});
+
+test("the votes are named as for and against the judgment", () => {
+  expect(judgmentVotes({ majorityCount: 7, dissentCount: 2 })).toEqual({
+    forJudgment: 7,
+    against: 2,
+  });
+  expect(judgmentVotes({ majorityCount: null, dissentCount: null })).toBeNull();
+});
+
+test("an entry says whether it names other cases", () => {
+  const naming = entries
+    .filter(({ entry }) => namesOtherCases(entry))
+    .map(({ docketNumber }) => docketNumber);
+  expect(naming).toEqual([
+    "26A124",
+    "24-43",
+    "25-1083",
+    "25-406",
+    "24-820",
+    "24-109",
+    "24-1021",
+    "24-1287",
+  ]);
+});
+
 test("a per curiam opinion with one noted dissent places nobody", () => {
   const entry =
     "Petition GRANTED. Judgment REVERSED and case REMANDED for further proceedings consistent with the opinion of the Court. Opinion per curiam. (Detached Opinion) Justice Jackson, dissenting. (Detached Opinion)";
@@ -378,7 +472,11 @@ test("a justice who was not yet on the Court is not placed", () => {
   );
 });
 
-test("a long entry is read or refused quickly", () => {
+test("a long entry is read or refused in linear time", {
+  timeout: 60_000,
+}, () => {
+  // Far more than readDocket lets through. Each takes milliseconds.
+  const count = 900_000;
   for (const piece of [
     "in part, and affirmed ",
     "a, and in which ",
@@ -387,14 +485,11 @@ test("a long entry is read or refused quickly", () => {
   ]) {
     const before = process.cpuUsage();
     readJudgment(
-      `Judgment AFFIRMED in part, REVERSED ${piece.repeat(10_000 / piece.length)}`,
+      `Judgment AFFIRMED in part, REVERSED ${piece.repeat(count / piece.length)}`,
       judged,
     );
-    readJudgment(
-      reversed + court + piece.repeat(10_000 / piece.length),
-      judged,
-    );
+    readJudgment(reversed + court + piece.repeat(count / piece.length), judged);
     const { user, system } = process.cpuUsage(before);
-    expect((user + system) / 1_000_000).toBeLessThan(1);
+    expect((user + system) / 1_000_000).toBeLessThan(10);
   }
 });

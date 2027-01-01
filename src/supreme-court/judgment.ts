@@ -1,12 +1,20 @@
-import { type Filer, isApplication } from "./docket";
-import { justices, PER_CURIAM, sittingOn } from "./justices";
+import { docketOf, type Filer, isApplication } from "./docket";
+import {
+  justices,
+  PER_CURIAM,
+  ROSTER_CHECKED_THROUGH,
+  sittingOn,
+} from "./justices";
 
 // What the site reads from the docket's entry on a decision. Every sentence has to be one these
 // rules know, word for word: an entry with any other wording gives null, never a guess. The
 // rules are listed in docs/wiki/integration-supreme-court.md.
 
-/** Raise it when a rule changes, so that the next run reads the stored entries again. */
-export const JUDGMENT_RULES_VERSION = 1;
+/**
+ * Raise it when a rule or the roster of justices changes, so that the next run reads the stored
+ * entries again.
+ */
+export const JUDGMENT_RULES_VERSION = 2;
 
 export type Result =
   "affirmed" | "reversed" | "vacated" | "dismissed" | "mixed";
@@ -32,9 +40,38 @@ export interface Judgment {
   positions: JusticePosition[] | null;
   /** Why `positions` is null. */
   refusal: string | null;
+  /**
+   * The justices who voted for the judgment: those who joined the opinion of the Court and those
+   * who concurred in the judgment. It is not the number who joined the opinion.
+   */
   majorityCount: number | null;
+  /** The justices who dissented. */
   dissentCount: number | null;
 }
+
+/**
+ * The stored counts under names that say what they count, for pages. Say "7 voted for the
+ * judgment" and not "a majority of 7". Null if the split is not known or not a simple one.
+ */
+export function judgmentVotes({
+  majorityCount,
+  dissentCount,
+}: Pick<Judgment, "majorityCount" | "dissentCount">): {
+  forJudgment: number;
+  against: number;
+} | null {
+  return majorityCount === null || dissentCount === null
+    ? null
+    : { forJudgment: majorityCount, against: dissentCount };
+}
+
+/**
+ * Whether the entry points to another case than its own, whose result it may not give: "VIDED"
+ * is the docket's word for "see the other docket". A page then has to name the docket number
+ * beside the result. It is also true of an entry that gives only its own number.
+ */
+export const namesOtherCases = (entryText: string): boolean =>
+  /\bVIDED\b|\bNos?\. \d\d(?:-|A)\d+\b/.test(entryText);
 
 export interface JudgedCase {
   docketNumber: string;
@@ -42,6 +79,9 @@ export interface JudgedCase {
   authorCode: string;
   filer: Filer | null;
 }
+
+/** Why an entry for "a unanimous Court" places nobody after `ROSTER_CHECKED_THROUGH`. */
+export const ROSTER_NOT_CHECKED = "the roster was not checked for that day";
 
 /** An entry, or a part of one, that the rules do not know. */
 class Refusal extends Error {}
@@ -52,9 +92,10 @@ const further =
 const orders = " with instructions to dismiss for lack of jurisdiction";
 const verb = "(?:affirmed|reversed|vacated)";
 // "Judgment REVERSED", "Adjudged to be AFFIRMED", "Judgment in No. 25-250 is AFFIRMED", or
-// "No. 25-567, adjudged to be affirmed", and what was done to it, whole or in parts.
+// "No. 25-567, adjudged to be affirmed", and what was done to it, whole or in parts. The case
+// number, if any, is in one of the first two groups.
 const clause = new RegExp(
-  `(?:(?:the )?judgment(?: in No\\. \\d\\d-\\d+)?(?: is)?|(?:No\\. \\d\\d-\\d+, )?adjudged to be) (${verb}(?: in part(?:(?:, and|,| and) ${verb} in part)*)?)(,? and case remanded(?:${further}|(${orders}))?)?(?:\\. |; |\\.$)`,
+  `(?:(?:the )?judgment(?: in No\\. (\\d\\d-\\d+))?(?: is)?|(?:No\\. (\\d\\d-\\d+), )?adjudged to be) (${verb}(?: in part(?:(?:, and|,| and) ${verb} in part)*)?)(,? and case remanded(?:${further}|(${orders}))?)?(?:\\. |; |\\.$)`,
   "iy",
 );
 const dismissal = /^Writ of certiorari DISMISSED as improvidently granted\. /;
@@ -73,7 +114,10 @@ interface Disposition {
   rest: string;
 }
 
-function readDisposition(entry: string): Disposition | null {
+function readDisposition(
+  entry: string,
+  docketNumber: string,
+): Disposition | null {
   const dismissed = dismissal.exec(entry)?.[0];
   let at = dismissed?.length ?? 0;
   const clauses: RegExpExecArray[] = [];
@@ -94,14 +138,17 @@ function readDisposition(entry: string): Disposition | null {
     return { result: "dismissed", isRemanded: false, isPlain: false, rest };
   }
   const [first, ...others] = clauses;
-  if (!first) return null;
-  const done = (first[1] ?? "").toLowerCase();
+  // None of them may be about the opinion's own case. One without a number is.
+  const isOwn = ([, numbered, listed]: RegExpExecArray) =>
+    (numbered ?? listed ?? docketOf(docketNumber)) === docketOf(docketNumber);
+  if (!first || !clauses.some(isOwn)) return null;
+  const done = (first[3] ?? "").toLowerCase();
   // Two cases with the same result are also "mixed" here, because none has been seen.
   const isWhole = others.length === 0 && !done.includes("in part");
   return {
     result: isWhole ? (done as Result) : "mixed",
-    isRemanded: clauses.some((found) => found[2] !== undefined),
-    isPlain: isWhole && first[3] === undefined,
+    isRemanded: clauses.some((found) => found[4] !== undefined),
+    isPlain: isWhole && first[5] === undefined,
     rest,
   };
 }
@@ -112,7 +159,8 @@ function findPrevailing(
   { result, isPlain }: Disposition,
   filer: Filer | null,
 ): Side | null {
-  if (!isPlain || !filer) return null;
+  // A vacated judgment sends the question back, which need not favour who asked for the review.
+  if (!isPlain || !filer || result === "vacated") return null;
   return result === "affirmed" ? opponents[filer] : filer;
 }
 
@@ -276,6 +324,9 @@ function readPositions(
   if (!author) throw new Refusal("no author");
   if (author !== authorCode) throw new Refusal("another author than the list");
   if (isUnanimous) {
+    if (decidedOn > ROSTER_CHECKED_THROUGH) {
+      throw new Refusal(ROSTER_NOT_CHECKED);
+    }
     place(
       sitting.filter((code) => placed.get(code) !== "did-not-take-part"),
       "majority",
@@ -293,6 +344,13 @@ function readPositions(
     });
     if (others.length > 0) throw new Refusal(`${names(others)} placed twice`);
   }
+  // Such an opinion would not be the Court's, so a name was read wrongly or is missing.
+  const at = [...placed.values()];
+  const dissenters = at.filter((position) => position === "dissented").length;
+  const absent = at.filter((position) => position === "did-not-take-part");
+  if (dissenters >= at.length - dissenters - absent.length) {
+    throw new Refusal("the dissenters are not fewer");
+  }
   return [...placed].map(([justiceCode, position]) => ({
     justiceCode,
     position,
@@ -300,7 +358,7 @@ function readPositions(
   }));
 }
 
-/** The number of justices on each side, or null if one agreed only in part. */
+/** The justices who voted for the judgment and those who dissented, or null if one agreed only in part. */
 function countSides(positions: JusticePosition[] | null) {
   const count = (...of: Position[]) =>
     positions?.filter(({ position }) => of.includes(position)).length ?? 0;
@@ -317,7 +375,7 @@ export function readJudgment(entry: string, judged: JudgedCase): Judgment {
   // An application asks for an order and not for a judgment, so no result fits one.
   const disposition = isApplication(judged.docketNumber)
     ? null
-    : readDisposition(entry);
+    : readDisposition(entry, judged.docketNumber);
   let positions: JusticePosition[] | null = null;
   let refusal: string | null = null;
   try {

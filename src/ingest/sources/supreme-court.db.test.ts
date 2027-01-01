@@ -10,6 +10,7 @@ import {
   courtOpinionRevisions,
   courtOpinions,
 } from "../../db/schema";
+import { JUDGMENT_RULES_VERSION } from "../../supreme-court/judgment";
 import { lastUpdated } from "../freshness";
 import { runSource } from "../run";
 import { supremeCourt } from "./supreme-court";
@@ -182,6 +183,10 @@ test("a run stores both terms with four requests and asks for 20 docket pages, e
     judgmentsRemoved: 0,
     judgmentsMissing: 0,
     judgmentsNotFound: 20,
+    judgmentsSeveralEntries: 0,
+    rosterNotChecked: 0,
+    signedRefused: 0,
+    signedRefusals: [],
     judgmentsFailed: 0,
     judgmentsPending: 56,
     judgmentsStoppedBy: "budget",
@@ -1058,6 +1063,19 @@ test("four runs load every entry, newest first, and a fifth asks for none", asyn
     positionsRefused: 76 - placedCount,
     resultUnread: 0,
     partyUnread: 0,
+    judgmentsSeveralEntries: 0,
+    rosterNotChecked: 0,
+    signedRefused: 8,
+    signedRefusals: [
+      "2025-65: no place for Kavanaugh",
+      "2025-64: no place for Thomas",
+      "2025-63: an application",
+      expect.stringMatching(/^2025-60: names "Alito, J, announced/),
+      "2025-54: Gorsuch placed twice",
+      expect.stringMatching(/^2025-12: clause "Sotomayor, Kagan/),
+      expect.stringMatching(/^2025-7: sentence "Jackson, J, delivered/),
+      "2025-4: no place for Barrett",
+    ],
   };
   expect(fourth.summary).toMatchObject({
     ...state,
@@ -1092,7 +1110,7 @@ test("an entry is stored word for word with what was read from it, and nothing e
     prevailingParty: "petitioner",
     majorityCount: 9,
     dissentCount: 0,
-    rulesVersion: 1,
+    rulesVersion: JUDGMENT_RULES_VERSION,
     fetchedAt: now,
   });
   expect(application).toMatchObject({
@@ -1279,30 +1297,107 @@ test("the entry of a case that is no longer the opinion's is removed at once", a
   expect(await positions()).toHaveLength((placedCount - 1) * 9);
 });
 
-test("an entry that older rules read is read again without a request", async () => {
+test.each([0, 99])(
+  "an entry that rules of version %i read is read again without a request",
+  async (rulesVersion) => {
+    await loadAll();
+    const before = {
+      judgments: await judgments(),
+      positions: await positions(),
+    };
+    // Callais is an appeal, which only the earlier reading says.
+    await db
+      .update(courtJudgments)
+      .set({ rulesVersion, majorityCount: 1, dissentCount: 1 });
+    await db
+      .update(courtJusticePositions)
+      .set({ position: "dissented", isAuthor: false });
+    const { summary, events } = await runWith(docketPage, later);
+    expect(askedFor(events)).toEqual([]);
+    expect(summary).toMatchObject({
+      judgmentsReadAgain: 76,
+      judgmentsStored: 0,
+      partyUnread: 0,
+    });
+    expect(await judgments()).toEqual(before.judgments);
+    expect(await positions()).toEqual(before.positions);
+    expect(
+      before.judgments.filter(
+        ({ prevailingParty }) => prevailingParty === "appellee",
+      ),
+    ).toHaveLength(1);
+  },
+);
+
+test("a corrected author takes the earlier positions away, also when the page cannot be read", async () => {
   await loadAll();
-  const before = { judgments: await judgments(), positions: await positions() };
-  // Callais is an appeal, which only the earlier reading says.
-  await db
-    .update(courtJudgments)
-    .set({ rulesVersion: 0, majorityCount: 1, dissentCount: 1 });
-  await db
-    .update(courtJusticePositions)
-    .set({ position: "dissented", isAuthor: false });
-  const { summary, events } = await runWith(docketPage, later);
-  expect(askedFor(events)).toEqual([]);
+  const { summary } = await runWith(
+    () => new Response("", { status: 503 }),
+    later,
+    { opinions2026: change(pages.opinions2026, ">NG</td>", ">AB</td>") },
+  );
   expect(summary).toMatchObject({
-    judgmentsReadAgain: 76,
+    judgmentsFailed: 1,
     judgmentsStored: 0,
-    partyUnread: 0,
+    judgmentsReadAgain: 1,
+    positionsPlaced: placedCount - 1,
+    signedRefused: 9,
   });
-  expect(await judgments()).toEqual(before.judgments);
-  expect(await positions()).toEqual(before.positions);
-  expect(
-    before.judgments.filter(
-      ({ prevailingParty }) => prevailingParty === "appellee",
-    ),
-  ).toHaveLength(1);
+  expect(summary?.signedRefusals).toContain(
+    "2026-3: another author than the list",
+  );
+  // The entry itself is still the case's.
+  expect((await judgments())[0]).toMatchObject({
+    result: "reversed",
+    prevailingParty: "petitioner",
+    majorityCount: null,
+    fetchedAt: now,
+  });
+  expect(await positions()).toHaveLength((placedCount - 1) * 9);
+});
+
+test("a day with two judgments stores nothing and is counted", async () => {
+  const { summary } = await runWith((name) =>
+    name === "25-459"
+      ? new Response(
+          change(
+            recorded("docket.25-459"),
+            /<div class="card">\s*<table[^>]*>\s*<tr>\s*<td[^>]*>Dec 09/,
+            '<div class="card"><table class="ProceedingItem"><tr><td class="ProceedingDate">Dec 09 2026</td><td>Judgment in No. 25-460 AFFIRMED.</td></tr></table></div><div class="card"><table class="ProceedingItem"><tr><td class="ProceedingDate">Dec 09',
+          ),
+        )
+      : docketPage(name),
+  );
+  expect(summary).toMatchObject({
+    judgmentsStored: 19,
+    judgmentsMissing: 0,
+    judgmentsSeveralEntries: 1,
+    judgmentsUnresolved: ["2026-3: several entries"],
+  });
+});
+
+test("a unanimous decision after the roster was checked is counted, and no justice is placed", async () => {
+  const { summary } = await runWith(
+    (name) => {
+      const entry = entryOf(name);
+      return docketPage(
+        name,
+        name === "25-459" && entry
+          ? { ...entry, decidedOn: "2026-12-10" }
+          : entry,
+      );
+    },
+    now,
+    {
+      opinions2026: change(
+        pages.opinions2026,
+        ">12/09/26</td>",
+        ">12/10/26</td>",
+      ),
+    },
+  );
+  expect(summary).toMatchObject({ judgmentsStored: 20, rosterNotChecked: 1 });
+  expect((await positions()).some(({ term }) => term === 2026)).toBe(false);
 });
 
 test("without an earlier reading of who won, newer rules leave it out and count it", async () => {

@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, lt, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import {
   courtJudgments,
   courtJusticePositions,
@@ -16,8 +16,10 @@ import {
   JUDGMENT_RULES_VERSION,
   type JudgedCase,
   type Judgment,
+  ROSTER_NOT_CHECKED,
   readJudgment,
 } from "../../supreme-court/judgment";
+import { PER_CURIAM } from "../../supreme-court/justices";
 import { type DetailRecord, type Failure, fetchRecords } from "../details";
 import type { RunSummary, SourceContext, Tx } from "../types";
 
@@ -28,6 +30,9 @@ import type { RunSummary, SourceContext, Tx } from "../types";
 const docketBudget = 20;
 /** The summary's field with the opinions to try last in the next run. */
 const unresolvedKey = "judgmentsUnresolved";
+/** How many refused opinions the summary names, and how much of each reason. */
+const maxRefusals = 20;
+const maxReasonLength = 160;
 
 /** An opinion as it will stand after the run. */
 export interface JudgedOpinion {
@@ -46,8 +51,10 @@ type Target = JudgedOpinion & DetailRecord;
 /** What became of a docket page that arrived. */
 type Read =
   | { kind: "entry"; text: string; filer: Filer | null }
-  | { kind: "none" }
-  | { kind: "unreadable" };
+  | {
+      kind: "none";
+      reason: "no entry" | "several entries" | "unreadable page";
+    };
 
 interface Entry {
   opinion: JudgedOpinion;
@@ -126,10 +133,12 @@ async function findTargets(
 function readPage(page: string, opinion: JudgedOpinion): Read {
   try {
     const entry = readDocket(page, opinion.docketNumber, opinion.decidedOn);
-    return entry ? { kind: "entry", ...entry } : { kind: "none" };
+    return typeof entry === "string"
+      ? { kind: "none", reason: entry }
+      : { kind: "entry", ...entry };
   } catch {
     // The reader throws only on a page that it does not know.
-    return { kind: "unreadable" };
+    return { kind: "none", reason: "unreadable page" };
   }
 }
 
@@ -181,16 +190,15 @@ export async function fetchEntries(
     ...targets
       .filter(({ label }) => !addresses.has(label))
       .map((record) => ({ record, reason: "no docket number we know" })),
-    ...fetched.flatMap(({ record, detail }) => {
-      if (detail.kind === "entry") return [];
-      const reason = detail.kind === "none" ? "no entry" : "unreadable page";
-      return { record, reason };
-    }),
+    ...fetched.flatMap(({ record, detail }) =>
+      detail.kind === "none" ? { record, reason: detail.reason } : [],
+    ),
     ...failures,
   ];
   const withReason = (reason: string) =>
     failed.filter((failure) => failure.reason === reason).length;
   const missing = withReason("no entry");
+  const several = withReason("several entries");
   const notFound = withReason("404");
   const tried = new Set(
     [...fetched, ...failed].map(({ record }) => record.label),
@@ -203,8 +211,9 @@ export async function fetchEntries(
     summary: {
       docketRequests: client.requests - before,
       judgmentsMissing: missing,
+      judgmentsSeveralEntries: several,
       judgmentsNotFound: notFound,
-      judgmentsFailed: failed.length - missing - notFound,
+      judgmentsFailed: failed.length - missing - several - notFound,
       judgmentsPending: waiting.size,
       judgmentsStoppedBy: stoppedBy,
       [unresolvedKey]: [
@@ -253,8 +262,9 @@ function filerOf(prevailingParty: string | null): Filer | null {
 }
 
 /**
- * Writes the entries and what the rules read from them, and reads the stored entries again that
- * older rules read. The opinions have to be written first. The counts of readings are of every
+ * Writes the entries and what the rules read from them. Reads the stored entries again that other
+ * rules read, and those of every opinion that this run changed, because a reading depends on the
+ * opinion's author and number and its page may not have arrived. The opinions have to be written first. The counts of readings are of every
  * opinion of `terms`, whether or not this run wrote it.
  */
 export async function storeJudgments(
@@ -337,7 +347,20 @@ export async function storeJudgments(
     })
     .from(courtJudgments)
     .innerJoin(courtOpinions, isOfOpinion)
-    .where(lt(courtJudgments.rulesVersion, JUDGMENT_RULES_VERSION));
+    .where(
+      or(
+        // Also newer rules, after a release was taken back.
+        ne(courtJudgments.rulesVersion, JUDGMENT_RULES_VERSION),
+        ...opinions
+          .filter(({ isChanged }) => isChanged)
+          .map(({ term, rNumber }) =>
+            and(
+              eq(courtJudgments.term, term),
+              eq(courtJudgments.rNumber, rNumber),
+            ),
+          ),
+      ),
+    );
   for (const { entryText, prevailingParty, ...opinion } of unread) {
     const label = labelOf(opinion);
     const judgedCase: JudgedCase = {
@@ -352,14 +375,27 @@ export async function storeJudgments(
 
   const readings = await tx
     .select({
-      docketNumber: courtOpinions.docketNumber,
+      ...judged,
+      entryText: courtJudgments.entryText,
       result: courtJudgments.result,
       prevailingParty: courtJudgments.prevailingParty,
       isPlaced: sql<boolean>`exists (select from ${courtJusticePositions} where ${courtJusticePositions.term} = ${courtJudgments.term} and ${courtJusticePositions.rNumber} = ${courtJudgments.rNumber})`,
     })
     .from(courtJudgments)
     .innerJoin(courtOpinions, isOfOpinion)
-    .where(inArray(courtJudgments.term, terms));
+    .where(inArray(courtJudgments.term, terms))
+    .orderBy(desc(courtJudgments.term), desc(courtJudgments.rNumber));
+  // An unsigned opinion is refused as a matter of course. Any other refusal can be new wording.
+  const refused = readings
+    .filter(
+      ({ isPlaced, authorCode }) => !isPlaced && authorCode !== PER_CURIAM,
+    )
+    .map((reading) => ({
+      label: labelOf(reading),
+      reason:
+        readJudgment(reading.entryText, { ...reading, filer: null }).refusal ??
+        "not placed",
+    }));
   const placed = readings.filter(({ isPlaced }) => isPlaced).length;
   const isOnApplication = (reading: { docketNumber: string }) =>
     isApplication(reading.docketNumber);
@@ -377,9 +413,16 @@ export async function storeJudgments(
     partyUnread: readings.filter(
       ({ result, prevailingParty }) =>
         prevailingParty === null &&
-        (result === "affirmed" ||
-          result === "reversed" ||
-          result === "vacated"),
+        (result === "affirmed" || result === "reversed"),
     ).length,
+    rosterNotChecked: refused.filter(
+      ({ reason }) => reason === ROSTER_NOT_CHECKED,
+    ).length,
+    signedRefused: refused.length,
+    signedRefusals: refused
+      .slice(0, maxRefusals)
+      .map(({ label, reason }) =>
+        `${label}: ${reason}`.slice(0, maxReasonLength),
+      ),
   };
 }
