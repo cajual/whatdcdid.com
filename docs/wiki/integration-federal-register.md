@@ -20,6 +20,7 @@ Everything here was checked against the live API on 2026-12-31.
 - **A correction is a document of its own.** Executive Order 14388 was printed again as `R1-2026-03829`, with the same title, number, and signing date, and `correction_of` names the first one. We do not store such a document, because it would count one order twice. The first version's notes mention the reprint.
 - **The signing date can be missing.** One memorandum of the 693 (`2026-25681`) has none.
 - **A missing value can be null or an empty text.** `disposition_notes` was null on most documents without notes and `""` on one, Executive Order 14299. The first live run rejected that order. The schema now reads both as no value in every field that a document can lack. Notes have line breaks and some are very long.
+- **The PDF is on another site.** Every `html_url` is on `https://www.federalregister.gov/` and every `pdf_url` on `https://www.govinfo.gov/`, the site of the Government Publishing Office. The pages link to both, so the schema accepts no other address. A document whose page is elsewhere is rejected, and a PDF that is elsewhere counts as a malformed field. No other address is stored.
 - **Publication comes later.** The middle value was 5 days after the signing. Nine in ten were published within 9 days, and the longest gap was 48.
 
 The subtypes were Executive Order, Proclamation, Memorandum, Determination, Notice, Presidential Order, and Other. A subtype we do not know is stored as `other` and counted in the summary.

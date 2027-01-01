@@ -54,6 +54,11 @@ export const isKnownSubtype = (subtype: string | null): boolean =>
 // Postgres text cannot hold a NUL.
 const text = z.string().regex(/^[^\0]+$/);
 
+// Pages link to these addresses, so each may only be on the site that all 693 documents used on
+// 2026-12-31. The slash at the end keeps out hosts that only start with the same name.
+const pageSite = "https://www.federalregister.gov/";
+const pdfSite = "https://www.govinfo.gov/";
+
 /**
  * A field that a document can lack, which the API gives as null or as an empty text. A value that
  * is malformed is null too, but marked, so that it costs the field and not the document.
@@ -92,9 +97,8 @@ const presidentialDocument = z
     signing_date: optional(z.iso.date()),
     publication_date: z.iso.date(),
     president: optional(president),
-    // Pages link to these.
-    html_url: text.startsWith("https://www.federalregister.gov/"),
-    pdf_url: optional(text.startsWith("https://")),
+    html_url: text.startsWith(pageSite),
+    pdf_url: optional(text.startsWith(pdfSite)),
     disposition_notes: optional(text),
     // Only whether it has a value matters. Without the field a reprint would count as a second
     // document, so it has to be there.

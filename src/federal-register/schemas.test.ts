@@ -149,6 +149,9 @@ test.each([
   ["president", { identifier: "", name: "Donald Trump" }],
   ["pdf_url", "http://www.govinfo.gov/a.pdf"],
   ["pdf_url", "javascript:alert(1)"],
+  ["pdf_url", "https://example.com/a.pdf"],
+  ["pdf_url", "https://www.govinfo.gov.example.com/a.pdf"],
+  ["pdf_url", "https://www.govinfo.gov@example.com/a.pdf"],
   ["disposition_notes", "a\u0000b"],
 ] as const)(
   "a malformed %s, %o, costs the field and not the document, and is counted",
