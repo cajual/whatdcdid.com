@@ -49,7 +49,7 @@ export function parseBillRef(
 
 /** What a search covers. */
 export function searchableSentence(congress: number): string {
-  return `You can search the bills and resolutions of the ${ordinal(congress)} Congress by number or title, and the members this site has loaded, from any Congress it covers, by name.`;
+  return `You can search the bills and resolutions of the ${ordinal(congress)} Congress by number or title, and the members this site has loaded, from any Congress it covers, by name. You can also search for a topic, such as “Taxes”.`;
 }
 
 /** For a query with more words than are searched for, or null when all of them are. */

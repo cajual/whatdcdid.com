@@ -1,13 +1,15 @@
 ---
 import CongressSwitch from "../../components/CongressSwitch.astro";
 import PartyVotes from "../../components/PartyVotes.astro";
+import RelatedPages from "../../components/RelatedPages.astro";
 import Sources from "../../components/Sources.astro";
 import { db } from "../../db/instance";
 import Base from "../../layouts/Base.astro";
 import { congressFromParam } from "../../lib/congress-param";
 import { ordinal } from "../../lib/format";
 import { now } from "../../lib/now";
-import { membersVotesPath, SITE_NAME, votesPath } from "../../lib/site";
+import { votePages } from "../../lib/related-pages";
+import { SITE_NAME } from "../../lib/site";
 import { parseVotesParams } from "../../lib/vote-params";
 import { voteSources } from "../../lib/votes";
 import { partyVotesPage } from "../../queries/party-votes";
@@ -38,9 +40,7 @@ const congressName = `${ordinal(congress)} Congress`;
   <p>
     A party-line vote is one in which more than half of the Democrats who voted yes or no voted one way and more than half of the Republicans who voted yes or no voted the other way. Votes in which either party cast no yes or no votes, attendance calls, and elections are left out. <a href="/methodology#party-votes">How this is counted</a>
   </p>
-  <p>
-    <a href={membersVotesPath({ congress, chamber })}>How each member voted</a> · <a href={votesPath(request)}>List of votes</a>
-  </p>
+  <RelatedPages name="Ways to see the votes" links={votePages(request)} />
   <CongressSwitch current={congress} now={time} />
   <PartyVotes request={request} now={time} {...figures} />
   {sources.length > 0 && <Sources items={voteSources(sources)} />}
