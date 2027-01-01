@@ -9,6 +9,7 @@ import {
   tallied,
 } from "../lib/party-votes";
 import type { VoteTally } from "../queries/party-votes";
+import ChartTips from "./ChartTips.astro";
 
 // The share of party-line votes in each month, with one line for each chamber, drawn as the
 // lines of the home page are.
@@ -25,12 +26,19 @@ const ticks = [0, 25, 50, 75, 100];
 const xOf = (index: number) =>
   months.length > 1 ? `${(100 * index) / (months.length - 1)}%` : "50%";
 const yOf = (value: number) => `${100 - value}%`;
+const figureOf = (month: string, chamber: Chamber) =>
+  partyLineFigure(
+    sumOf(
+      tallied(tallies, { chamber }).filter((tally) => tally.month === month),
+    ),
+  );
 // At most four, so that they fit on a phone.
 const labelStep = Math.ceil(months.length / 4);
 ---
 
 <div class="card">
   <h3>By month</h3>
+  <div class="plot">
   <svg class="chart" role="img" aria-label={`The share of party-line votes in each month from ${monthLabel(first)} to ${monthLabel(last)}. The table after this chart has every number.`}>
     {
       ticks.map((tick) => (
@@ -58,6 +66,15 @@ const labelStep = Math.ceil(months.length / 4);
       )
     }
   </svg>
+    <ChartTips
+      name="Share of party-line votes, by month"
+      edges
+      tips={months.map((month) => ({
+        title: monthLabel(month),
+        lines: lines.map(({ chamber }) => `${chamberNames[chamber]}: ${figureOf(month, chamber)}`),
+      }))}
+    />
+  </div>
   <ul role="list" aria-label="Lines">
     {
       lines.map(({ chamber }) => (
@@ -82,7 +99,7 @@ const labelStep = Math.ceil(months.length / 4);
           <tr>
             <th scope="row">{monthLabel(month)}</th>
             {lines.map(({ chamber }) => (
-              <td>{partyLineFigure(sumOf(tallied(tallies, { chamber }).filter((tally) => tally.month === month)))}</td>
+              <td>{figureOf(month, chamber)}</td>
             ))}
           </tr>
         ))}
@@ -98,11 +115,16 @@ const labelStep = Math.ceil(months.length / 4);
   }
 
   /* The values stand in the margin on the left and the months in the one below. */
-  .chart {
-    display: block;
-    width: calc(100% - 4.5rem);
+  .plot {
+    position: relative;
     height: 14rem;
     margin: 1.5rem 1.75rem 2.5rem 2.75rem;
+  }
+
+  .chart {
+    display: block;
+    width: 100%;
+    height: 100%;
     overflow: visible;
   }
 
@@ -138,7 +160,7 @@ const labelStep = Math.ceil(months.length / 4);
   }
 
   .house {
-    stroke: var(--ink);
+    stroke: var(--accent);
   }
 
   /* Dashed, so that the lines differ by more than colour. */
@@ -148,7 +170,7 @@ const labelStep = Math.ceil(months.length / 4);
   }
 
   circle.house {
-    fill: var(--ink);
+    fill: var(--accent);
   }
 
   circle.senate {

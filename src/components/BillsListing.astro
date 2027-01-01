@@ -20,6 +20,7 @@ import { partyLetters, partyOfLetter } from "../lib/parties";
 import { displayStages } from "../lib/stages";
 import type { BillRow, Page } from "../queries/bill-rows";
 import { type StageCount, type StageFilter, stagesOf } from "../queries/bills";
+import ActiveFilters from "./ActiveFilters.astro";
 import BillRows from "./BillRows.astro";
 import StageChart from "./StageChart.astro";
 
@@ -169,6 +170,13 @@ const listPath = (changes: Partial<BillsList> & { page?: number }) =>
           <button type="submit">Apply filters</button>
           {(stage || type || party) && <a href={listPath({ stage: undefined, type: undefined, party: undefined, window: undefined })} class="button">Clear filters</a>}
         </form>
+        <ActiveFilters
+          filters={[
+            ...(stage ? [{ name: "Stage", value: stageFilterLabel(stage, type), without: listPath({ stage: undefined }) }] : []),
+            ...(type ? [{ name: "Type", value: `${billTypeName(type)}s`, without: listPath({ type: undefined }) }] : []),
+            ...(party ? [{ name: "Sponsor's party", value: partyOfLetter(party), without: listPath({ party: undefined }) }] : []),
+          ]}
+        />
 
         {window && (
           <p class="note">

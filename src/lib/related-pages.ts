@@ -1,17 +1,14 @@
 import type { BillsList } from "./bills-list";
 import { billsPath } from "./bills-list";
+import { type PageLink, pageLinks } from "./next-pages";
 import { partyBillsPath } from "./party-bills";
 import { uncountedKinds } from "./party-votes";
 import { membersVotesPath, partyVotesPath, votesPath } from "./site";
-import { topicsPath } from "./topic-pages";
 
 // The pages that show the same records in different ways. The pages themselves link to each
 // other with these, and the home page to all but the lists.
 
-export interface RelatedPage {
-  label: string;
-  href: string;
-}
+export type RelatedPage = PageLink;
 
 /** The pages about the bills of a Congress. Only the topics have no filter by type. */
 export function billPages({
@@ -22,10 +19,11 @@ export function billPages({
   topics: RelatedPage,
   parties: RelatedPage,
 ] {
+  const { bills, topics, partyBills } = pageLinks(congress);
   return [
-    { label: "List of bills", href: billsPath({ congress, type }) },
-    { label: "Bills by topic", href: topicsPath(congress) },
-    { label: "Bills by party", href: partyBillsPath({ congress, type }) },
+    { ...bills, label: "List of bills", href: billsPath({ congress, type }) },
+    topics,
+    { ...partyBills, href: partyBillsPath({ congress, type }) },
   ];
 }
 
@@ -42,10 +40,15 @@ export function votePages({
   parties: RelatedPage,
   members: RelatedPage,
 ] {
+  const { votes, partyVotes, memberVotes } = pageLinks(congress);
   return [
-    { label: "List of votes", href: votesPath({ congress, chamber, kind }) },
     {
-      label: "How the parties voted",
+      ...votes,
+      label: "List of votes",
+      href: votesPath({ congress, chamber, kind }),
+    },
+    {
+      ...partyVotes,
       href: partyVotesPath({
         congress,
         chamber,
@@ -53,7 +56,7 @@ export function votePages({
       }),
     },
     {
-      label: "How each member voted",
+      ...memberVotes,
       href: membersVotesPath({ congress, chamber }),
     },
   ];

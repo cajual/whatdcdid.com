@@ -1,10 +1,15 @@
 ---
 import NotBuilt from "../components/NotBuilt.astro";
+import { currentCongress } from "../congress/congresses";
 import Base from "../layouts/Base.astro";
+import { pageLinks } from "../lib/next-pages";
 import { notBuilt } from "../lib/not-built";
+import { now } from "../lib/now";
 import { SITE_NAME } from "../lib/site";
+
+const pages = pageLinks(currentCongress(now()));
 ---
 
-<Base title={`Agencies | ${SITE_NAME}`} lastUpdated={undefined} sources={[]}>
+<Base title={`Agencies | ${SITE_NAME}`} lastUpdated={undefined} sources={[]} next={[pages.president, pages.votes, pages.bills]}>
   <NotBuilt level={1} title="Agencies" holds={notBuilt.agencies} />
 </Base>

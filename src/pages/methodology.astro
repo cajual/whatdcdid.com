@@ -1,6 +1,12 @@
 ---
+import ExternalLink from "../components/ExternalLink.astro";
+import Icon from "../components/Icon.astro";
 import Sources from "../components/Sources.astro";
-import { congressStartYear, coveredCongresses } from "../congress/congresses";
+import {
+  congressStartYear,
+  coveredCongresses,
+  currentCongress,
+} from "../congress/congresses";
 import {
   type BillStage,
   billStages,
@@ -10,6 +16,9 @@ import {
 import { TERM_START } from "../federal-register/schemas";
 import Base from "../layouts/Base.astro";
 import { formatDate, ordinal } from "../lib/format";
+import type { IconName } from "../lib/icons";
+import { pageLinks } from "../lib/next-pages";
+import { now } from "../lib/now";
 import { kindDefinitions, kindWords } from "../lib/president";
 import { SITE_NAME } from "../lib/site";
 import { stageLabel } from "../lib/stages";
@@ -58,17 +67,62 @@ const stageMeanings: Record<BillStage, string> = {
     "One chamber agreed to a resolution that only it votes on, or both chambers agreed to a concurrent resolution with the same text.",
   died: "The Congress ended with the bill at “Introduced”, “In committee”, “Passed the House”, “Passed the Senate”, or “House and Senate versions differ”. Bills at every other stage keep it when the Congress ends. A bill listed as “No stage determined” moves here too, with two exceptions. One is a bill that both chambers have passed. The other is a bill for which Congress.gov gives a latest action but no list of actions. A bill with a change waiting does not move before the change is loaded.",
 };
+
+// The headings below, in their order.
+const parts: { id: string; label: string; icon: IconName }[] = [
+  { id: "data", label: "Where the data comes from", icon: "method" },
+  { id: "updates", label: "How often it is updated", icon: "calendar" },
+  {
+    id: "waiting",
+    label: `What “${stageLabel("not-loaded")}” means`,
+    icon: "bill",
+  },
+  { id: "stages", label: "How a bill's stage is worked out", icon: "motion" },
+  { id: "no-stage", label: "When a bill has no stage", icon: "bill" },
+  { id: "tracker", label: "What the stage tracker shows", icon: "passed" },
+  { id: "cosponsors", label: "Cosponsors", icon: "people" },
+  { id: "party-bills", label: "Bills by the sponsor's party", icon: "parties" },
+  { id: "votes", label: "Votes", icon: "vote" },
+  {
+    id: "party-votes",
+    label: "How the parties and members voted",
+    icon: "parties",
+  },
+  { id: "president", label: "The president's documents", icon: "president" },
+  {
+    id: "members",
+    label: "A member's party, office, and seat",
+    icon: "person",
+  },
+  { id: "counts", label: "What each number counts", icon: "add" },
+  { id: "topics", label: "Topics", icon: "topic" },
+  { id: "texts", label: "Titles, actions, and summaries", icon: "bill" },
+  { id: "wording", label: "How the site words things", icon: "method" },
+  { id: "missing", label: "What the site does not have", icon: "absent" },
+  { id: "errors", label: "How to report an error", icon: "no" },
+];
+
+const pages = pageLinks(currentCongress(now()));
 ---
 
 <Base
   title={`Methodology | ${SITE_NAME}`}
   lastUpdated={undefined}
   sources={[]}
->
+
+  trail={{ current: "How this works" }} next={[pages.bills, pages.votes, pages.members, pages.president]}>
   <h1>Methodology</h1>
   <p>
     {SITE_NAME} copies the public record of bills, members, and votes from Congress.gov and from the Senate, and the president's documents from the Federal Register. From that record it works out a few things of its own, such as the stage a bill has reached and the numbers on each page. This page says where everything comes from and how it is worked out. On this page, “bill” means a bill or a resolution of any type.
   </p>
+
+  <nav class="card" aria-label="On this page">
+    <ul role="list">
+      {parts.map(({ id, label, icon }) => (
+        <li><a class="lights" href={`#${id}`}><Icon name={icon} /> <span>{label}</span></a></li>
+      ))}
+    </ul>
+  </nav>
 
   <section id="data">
     <h2>Where the data comes from</h2>
@@ -464,7 +518,7 @@ const stageMeanings: Record<BillStage, string> = {
     <h2>How to report an error</h2>
     <div>
       <p>
-        The site has no contact address yet. Its code is public, and anyone with a GitHub account can report an error <a href="https://github.com/cajual/whatdcdid.com/issues">as an issue on GitHub</a>. If Congress.gov has the same error, it has to be corrected there first, and this site shows the correction once it has loaded it.
+        The site has no contact address yet. Its code is public, and anyone with a GitHub account can report an error <ExternalLink href="https://github.com/cajual/whatdcdid.com/issues">as an issue on GitHub</ExternalLink>. If Congress.gov has the same error, it has to be corrected there first, and this site shows the correction once it has loaded it.
       </p>
     </div>
   </section>
@@ -487,6 +541,30 @@ const stageMeanings: Record<BillStage, string> = {
 </Base>
 
 <style>
+  nav ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
+    gap: 0 2.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  nav a {
+    display: flex;
+    gap: 0.7rem;
+    align-items: center;
+    padding-block: 0.45rem;
+    font: 600 1.05rem / 1.3 var(--head);
+    text-decoration: none;
+  }
+
+  nav span {
+    text-decoration: underline;
+    text-decoration-color: var(--brand);
+    text-underline-offset: 0.2em;
+  }
+
   h3 {
     margin-top: var(--space-4);
   }

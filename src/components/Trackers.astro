@@ -15,6 +15,7 @@ import {
   presidentPath,
 } from "../lib/president";
 import { type StageCount, stagesOf } from "../queries/bills";
+import Icon from "./Icon.astro";
 
 type Props = {
   congress: number;
@@ -50,8 +51,8 @@ const kept = stillPassed(congress, counts);
     {
       shown.map(({ kind, label, detail, count, href }) => (
         <li>
-          <a class={kind} href={href}>
-            <b>{formatCount(count)}</b>{" "}
+          <a class={`${kind} lifts`} href={href}>
+            <span class="count"><Icon name={kind === "law" ? "law" : "half"} /> <b>{formatCount(count)}</b></span>{" "}
             <span class="label">{label}</span>{" "}
             <small>{detail}</small>
           </a>
@@ -60,13 +61,14 @@ const kept = stillPassed(congress, counts);
     }
     <li>
       {orders === null ? (
-        <div class="president">
+        <div data-section="president">
+          <Icon name="president" />
           <span class="label">Executive orders</span>{" "}
           <small>{doubts.length > 0 ? "No number to show yet." : "This site has none from the current term yet."}</small>
         </div>
       ) : (
-        <a class="president" href={`${presidentPath({ kind: "executive-order" })}#list`}>
-          <b>{formatCount(orders)}</b>{" "}
+        <a class="lifts" data-section="president" href={`${presidentPath({ kind: "executive-order" })}#list`}>
+          <span class="count"><Icon name="president" /> <b>{formatCount(orders)}</b></span>{" "}
           <span class="label">Executive orders</span>{" "}
           <small>Signed since the president's term began on {formatDate(TERM_START)}, and published in the Federal Register</small>
         </a>
@@ -75,7 +77,8 @@ const kept = stillPassed(congress, counts);
     {
       trackersNotBuilt.map(({ kind, label, counts }) => (
         <li>
-          <div class={kind}>
+          <div data-section={kind}>
+            <Icon name={kind} />
             <span class="label">{label}</span>{" "}
             <small>Not built yet. {counts}.</small>
           </div>
@@ -121,48 +124,40 @@ const kept = stillPassed(congress, counts);
   li a,
   div {
     display: grid;
+    grid-template-columns: 3.9rem 1fr;
+    gap: 0 0.9rem;
     align-items: center;
     padding: 0.8rem 1rem;
     border: 1px solid var(--rule);
-    border-left: 6px solid var(--mark, var(--ink));
+    border-left: 6px solid var(--accent);
     border-radius: 8px;
     background: var(--surface);
     text-decoration: none;
   }
 
-  li a {
-    grid-template-columns: auto 1fr;
-    gap: 0 0.9rem;
-  }
-
-  li a:hover {
-    border-color: var(--mark, var(--ink));
-  }
-
+  /* Green and amber stand for a stage and not for a section. */
   .law {
-    --mark: var(--law);
+    --accent: var(--law);
   }
 
   .half {
-    --mark: var(--half);
+    --accent: var(--half);
   }
 
-  .president {
-    --mark: var(--t2);
+  .count,
+  div > :global(.icon) {
+    grid-row: span 2;
   }
 
-  .courts {
-    --mark: var(--t1);
-  }
-
-  .agencies {
-    --mark: var(--t3);
+  .count {
+    display: grid;
+    gap: 0.35rem;
+    align-self: start;
   }
 
   b {
-    grid-row: span 2;
-    min-width: 3.6rem;
-    font: 700 2.4rem / 1 var(--head);
+    font: 700 2.2rem / 1 var(--head);
+    font-variant-numeric: tabular-nums;
   }
 
   .label {

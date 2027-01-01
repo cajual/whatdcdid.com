@@ -7,9 +7,11 @@ import PartyMark from "./PartyMark.astro";
 type Props = {
   /** The four casts, each with every party of the vote in the same order. */
   groups: CastGroup[];
+  /** The names of a party's members who voted so. */
+  hrefOf: (party: string, cast: string) => string;
 };
 
-const { groups } = Astro.props;
+const { groups, hrefOf } = Astro.props;
 const parties = groups[0]?.parties.map(({ party }) => party) ?? [];
 ---
 
@@ -28,9 +30,10 @@ const parties = groups[0]?.parties.map(({ party }) => party) ?? [];
           <th scope="row">
             <PartyMark letter={party} decorative /> {partyOfLetter(party)}
           </th>
-          {groups.map((group) => (
-            <td>{formatCount(group.parties[index]?.count ?? 0)}</td>
-          ))}
+          {groups.map((group) => {
+            const count = group.parties[index]?.count ?? 0;
+            return <td>{count > 0 ? <a href={hrefOf(party, group.key)}>{formatCount(count)}</a> : formatCount(count)}</td>;
+          })}
         </tr>
       ))
     }

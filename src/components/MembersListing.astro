@@ -1,7 +1,7 @@
 ---
 import { type Chamber, chambers } from "../db/schema";
 import { emptyListSentence } from "../lib/congress-param";
-import { chamberNames, places } from "../lib/format";
+import { chamberNames, placeName, places } from "../lib/format";
 import {
   chamberFigures,
   type MembersList,
@@ -13,6 +13,7 @@ import {
   noMembersSentence,
 } from "../lib/members";
 import type { MemberRow, MembersLeftOut } from "../queries/members";
+import ActiveFilters from "./ActiveFilters.astro";
 import MemberRows from "./MemberRows.astro";
 import PartySplit from "./PartySplit.astro";
 
@@ -120,6 +121,12 @@ const listUpdates = memberUpdatesSentence(
           <button type="submit">Apply filters</button>
           {(chamber || state) && <a href={`${membersPath({ congress })}#list`} class="button">Clear filters</a>}
         </form>
+        <ActiveFilters
+          filters={[
+            ...(chamber ? [{ name: "Chamber", value: chamberNames[chamber], without: `${membersPath({ congress, state })}#list` }] : []),
+            ...(state ? [{ name: "State or territory", value: placeName(state), without: `${membersPath({ congress, chamber })}#list` }] : []),
+          ]}
+        />
 
         {members.length === 0 ? (
           <>
