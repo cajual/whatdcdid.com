@@ -554,31 +554,10 @@ Design system says why a link never covers a table row, and why a title stays ab
 
 Design system has new colours for Agencies and for the president in the dark theme, with the measured distance from the parties' colours. It also says which steps a diagram draws and how a chart reacts to the keys. The bills list, votes pages, and page frame say what changed in the stage chart, the result bar, and the cards.
 
-<<<<<<< HEAD
-## [2026-12-31] add | The courts page
-
-The courts page is new: what it counts, what it must not say, how the bench is drawn, and what to change when the Court's membership changes. The home page describes the Courts column and the tracker of the Supreme Court's opinions, the methodology page lists its new section, and architecture gives the sources of both pages.
-
-||||||| merged common ancestors
-<<<<<<<<< Temporary merge branch 1
-## [2026-12-31] add | The courts page
-
-The courts page is new: what it counts, what it must not say, how the bench is drawn, and what to change when the Court's membership changes. The home page describes the Courts column and the tracker of the Supreme Court's opinions, the methodology page lists its new section, and architecture gives the sources of both pages.
-||||||||| 63725fa
-=========
-=======
->>>>>>> feat/courts-page
 ## [2026-12-31] add | Who won and how the justices voted
 
 Supreme Court has a section on the Court's docket pages: what is stored, when a page is read, the values of the result and the positions, every reason for a null, the counts of a run, and how to confirm the roster of justices. Data model and Architecture say what changed for them. The index now has a line for Supreme Court.
 
-<<<<<<< HEAD
-## [2027-01-01] update | Results and votes on the courts page
-
-The courts page says what a card shows for each thing the docket's entry does not give, why a winner is named only "at the Supreme Court", and why the chart of splits does not describe a whole term. The home page has the result of the newest opinions, and the methodology page its rules.
-||||||| merged common ancestors
->>>>>>>>> Temporary merge branch 2
-=======
 ## [2026-12-31] fix | A worktree slot can be taken only once
 
 Conventions says that `scripts/worktree.sh` now refuses a slot another worktree has, and why.
@@ -601,4 +580,7 @@ The courts page is new: what it counts, what it must not say, how the bench is d
 ## [2027-01-01] fix | The courts page and a run that failed after it stored the lists
 
 The courts page says which run its counts and its months go by, which is the last one that stored the lists, also if it then failed, and why the time in the foot stays that of the last success.
->>>>>>> feat/courts-page
+
+## [2027-01-01] update | Results and votes on the courts page
+
+The courts page says what a card shows for each thing the docket's entry does not give, why a winner is named only "at the Supreme Court", and why the chart of splits does not describe a whole term. The home page has the result of the newest opinions, and the methodology page its rules.
