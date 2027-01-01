@@ -1,60 +1,45 @@
 ---
-// The heading of a branch's column on the home page: its name, what it does, and its page.
+import Icon from "./Icon.astro";
+
+// The heading of a branch's column on the home page: its name and what it does.
 
 type Props = {
   kind: "congress" | "president" | "courts";
   name: string;
   does: string;
-  link: { label: string; href: string };
 };
 
-const { kind, name, does, link } = Astro.props;
+const { kind, name, does } = Astro.props;
 ---
 
-<div class={kind}>
+<div>
+  <Icon name={kind} tile />
   <h2>{name}</h2>
   <p>{does}</p>
-  <a href={link.href}>{link.label}</a>
 </div>
 
 <style>
   div {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
+    align-items: center;
     gap: 0 0.6rem;
     margin-bottom: 0.9rem;
     padding-bottom: var(--space-2);
-    border-bottom: 3px solid var(--mark);
-  }
-
-  .congress {
-    --mark: var(--law);
-  }
-
-  .president {
-    --mark: var(--t2);
-  }
-
-  .courts {
-    --mark: var(--t1);
+    border-bottom: 3px solid var(--accent);
   }
 
   h2 {
     margin: 0;
     padding: 0;
-    border: 0;
+    background: none;
+    font-size: 1.45rem;
+    letter-spacing: 0.02em;
   }
 
   p {
     margin: 0 auto 0 0;
     color: var(--muted);
     font-size: var(--text-xs);
-  }
-
-  a {
-    font: 700 0.85rem / 1.5 var(--head);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
   }
 </style>

@@ -1,0 +1,70 @@
+import { expect, test } from "vitest";
+import { afterBill, afterMember, afterVote } from "./next-pages";
+import { topics } from "./topics";
+
+const bill = { congress: 119, type: "hr", number: 1 } as const;
+const [topic] = topics;
+
+const namesAndAddresses = (links: { label: string; href: string }[]) =>
+  links.map(({ label, href }) => [label, href]);
+
+test("a bill leads to its votes, its sponsor, its topic, and all bills", () => {
+  const sponsor = { bioguideId: "A000375", name: "Jodey C. Arrington" };
+  expect(
+    namesAndAddresses(afterBill({ bill, sponsor, topic, votes: 2 })),
+  ).toEqual([
+    ["Votes on H.R. 1", "/votes?congress=119&bill=119-hr-1"],
+    ["Jodey C. Arrington", "/members/A000375"],
+    [topic?.label, `/topics/${topic?.slug}?congress=119`],
+    ["All bills", "/bills?congress=119"],
+  ]);
+});
+
+test("a bill without votes, a sponsor, or a topic still leads on", () => {
+  expect(
+    afterBill({ bill, sponsor: null, topic: null, votes: 0 }).map(
+      ({ label }) => label,
+    ),
+  ).toEqual(["All bills", "Bills by topic", "Roll-call votes"]);
+});
+
+test("a vote leads to its bill, to its day, and to the members of its chamber", () => {
+  const vote = { congress: 119, votedOn: "2026-12-01", chamber: "senate" };
+  expect(
+    namesAndAddresses(afterVote({ ...vote, chamber: "senate", bill })),
+  ).toEqual([
+    ["H.R. 1", "/bills/119/hr/1"],
+    [
+      "Votes on the same day",
+      "/votes?congress=119&from=2026-12-01&to=2026-12-01",
+    ],
+    ["How each member voted", "/votes/members?congress=119&chamber=senate"],
+    ["Roll-call votes", "/votes?congress=119"],
+  ]);
+  expect(afterVote({ ...vote, chamber: "senate", bill: null })).toHaveLength(3);
+});
+
+test("a member leads to their votes and to the others from their state", () => {
+  const member = {
+    bioguideId: "A000375",
+    name: "Jodey C. Arrington",
+    congress: 119,
+  };
+  expect(
+    namesAndAddresses(afterMember({ ...member, stateCode: "TX", votes: 3 })),
+  ).toEqual([
+    ["Votes of Jodey C. Arrington", "/votes?congress=119&member=A000375"],
+    ["Members from Texas", "/members?congress=119&state=TX#list"],
+    ["How each member voted", "/votes/members?congress=119"],
+    ["Members of Congress", "/members?congress=119"],
+  ]);
+  expect(
+    afterMember({ ...member, stateCode: null, votes: 0 }).map(
+      ({ label }) => label,
+    ),
+  ).toEqual([
+    "How each member voted",
+    "Members of Congress",
+    "Roll-call votes",
+  ]);
+});

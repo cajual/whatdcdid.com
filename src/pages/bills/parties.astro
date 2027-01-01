@@ -5,8 +5,10 @@ import RelatedPages from "../../components/RelatedPages.astro";
 import Sources from "../../components/Sources.astro";
 import { db } from "../../db/instance";
 import Base from "../../layouts/Base.astro";
+import { billsPath } from "../../lib/bills-list";
 import { congressFromParam } from "../../lib/congress-param";
 import { ordinal } from "../../lib/format";
+import { pageLinks } from "../../lib/next-pages";
 import { now } from "../../lib/now";
 import { parsePartyBillsType } from "../../lib/party-bills";
 import { billPages } from "../../lib/related-pages";
@@ -22,6 +24,7 @@ const list = { congress, type: parsePartyBillsType(searchParams) };
 
 const { updated, ...listing } = await partyBillsPage(db, list);
 
+const pages = pageLinks(congress);
 const congressName = `${ordinal(congress)} Congress`;
 ---
 
@@ -29,6 +32,8 @@ const congressName = `${ordinal(congress)} Congress`;
   title={`Bills by the sponsor's party, ${congressName} | ${SITE_NAME}`}
   lastUpdated={updated}
   sources={["Congress.gov"]}
+  trail={{ congress, above: [{ label: "Bills", href: billsPath(list) }], current: "By party" }}
+  next={[pages.partyVotes, pages.members, pages.president]}
 >
   <h1>Bills by the sponsor's party in the {congressName}</h1>
   <RelatedPages name="Ways to see the bills" links={billPages(list)} />

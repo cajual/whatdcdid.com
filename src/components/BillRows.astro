@@ -42,9 +42,9 @@ const { bills, label, showCongress = false, hrefOf } = Astro.props;
       </p>
       <ul role="list" aria-label={label}>
         {bills.items.map((bill) => (
-          <li>
+          <li class="linked lights">
             <div class="bill">
-              <a href={billPath(bill.congress, bill.type, bill.number)}>{billLabel(bill.type, bill.number)}</a>{" "}
+              <a class="cover" href={billPath(bill.congress, bill.type, bill.number)}>{billLabel(bill.type, bill.number)}</a>{" "}
               {showCongress && <span class="congress">{ordinal(bill.congress)} Congress</span>}
             </div>{" "}
             <cite>{bill.title}</cite>{" "}

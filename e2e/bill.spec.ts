@@ -387,7 +387,7 @@ test("a summary the page cannot show faithfully is named and linked instead", as
   const summary = section(page, "What it does");
   await expect(summary.locator("p")).toHaveText([
     /Summary by the Congressional Research Service\s*Version summarized: Introduced in House, March 14, 2025/,
-    "Congress.gov has a summary of H.Res. 9005 in a form that this site does not show.",
+    "Congress.gov (opens in a new tab) has a summary of H.Res. 9005 in a form that this site does not show.",
   ]);
   await expect(
     summary.getByRole("link", { name: "Congress.gov" }),

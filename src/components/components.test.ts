@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { experimental_AstroContainer as AstroContainer } from "astro/container";
 import { describe, expect, test } from "vitest";
 import Base from "../layouts/Base.astro";
+import { icons } from "../lib/icons";
 import { billPages } from "../lib/related-pages";
 import { securityHeaders } from "../lib/security-headers";
 import { stageLabel, stageSteps } from "../lib/stages";
@@ -13,6 +14,7 @@ import BillVotes from "./BillVotes.astro";
 import CongressColumn from "./CongressColumn.astro";
 import CongressSwitch from "./CongressSwitch.astro";
 import HomeActivity from "./HomeActivity.astro";
+import KeyFigures from "./KeyFigures.astro";
 import LastUpdated from "./LastUpdated.astro";
 import MemberDetailNote from "./MemberDetailNote.astro";
 import MemberName from "./MemberName.astro";
@@ -26,6 +28,7 @@ import PendingNote from "./PendingNote.astro";
 import PresidentColumn from "./PresidentColumn.astro";
 import PresidentListing from "./PresidentListing.astro";
 import RelatedPages from "./RelatedPages.astro";
+import ResultBar from "./ResultBar.astro";
 import SearchForm from "./SearchForm.astro";
 import SearchResults from "./SearchResults.astro";
 import SeatCharts from "./SeatCharts.astro";
@@ -132,7 +135,11 @@ test("the sources have a heading and a link to each", async () => {
   const html = await render(Sources, { items });
   expect(html).toMatch(/<h2[^>]*>Sources<\/h2>/);
   expect(linksIn(html)).toEqual(
-    items.map(({ label, href }) => ({ href, current: undefined, text: label })),
+    items.map(({ label, href }) => ({
+      href,
+      current: undefined,
+      text: `${label} (opens in a new tab)`,
+    })),
   );
 });
 
@@ -187,11 +194,9 @@ test("the row of related pages links to the others and has the one shown as text
       address,
     );
     expect(html).toContain('aria-label="Ways to see the bills"');
-    expect(stepsIn(html).map(({ text }) => text)).toEqual([
-      "List of bills",
-      "Bills by topic",
-      "Bills by party",
-    ]);
+    expect(stepsIn(html).map(({ text }) => text)).toEqual(
+      links.map(({ label, line }) => `${label} ${line.replace("'", "&#39;")}`),
+    );
     expect(linksIn(html).map(({ text }) => text)).toEqual([
       "List of bills",
       "Bills by topic",
@@ -211,7 +216,10 @@ function stepsIn(html: string) {
   );
 }
 
-function renderTracker(stage: "passed-senate" | "vetoed", asOf?: string) {
+function renderTracker(
+  stage: "passed-senate" | "vetoed" | "pocket-vetoed" | "failed-house" | "law",
+  asOf?: string,
+) {
   return render(StageTracker, {
     asOf,
     bill: "H.R. 1",
@@ -231,6 +239,101 @@ test("the tracker draws each step from its own state, whatever its place", async
     { state: "todo", current: undefined, text: "President" },
     { state: "todo", current: undefined, text: "Law" },
   ]);
+});
+
+test.each([
+  ["law", ["whole", "whole", "whole", "whole", undefined]],
+  // Nothing leads on from the step where a bill was stopped.
+  ["vetoed", ["whole", "whole", "whole", undefined, undefined]],
+  ["pocket-vetoed", ["whole", "whole", "whole", undefined, undefined]],
+  ["failed-house", ["whole", undefined, undefined, undefined, undefined]],
+  // The House took back its passage, so neither line at its step is whole.
+  ["passed-senate", ["dotted", "dotted", "dotted", "dotted", undefined]],
+] as const)(
+  "the lines between the steps of a bill at %s",
+  async (stage, ways) => {
+    const html = await renderTracker(stage);
+    expect(
+      [...html.matchAll(/<li\b([^>]*)>/g)].map(
+        ([, attributes = ""]) => /\bdata-way="([^"]*)"/.exec(attributes)?.[1],
+      ),
+    ).toEqual(ways);
+  },
+);
+
+test("a figure's term and number stand directly in the one box of their group", async () => {
+  const html = await render(KeyFigures, {
+    figures: [
+      { label: "Votes", value: "7", icon: "vote", href: "/votes" },
+      { label: "Voted", value: "6", icon: "person" },
+    ],
+  });
+  const tags = html
+    .replace(/<(svg|style|script)\b[\s\S]*?<\/\1>/g, "")
+    .match(/<\/?(?:dl|div|dt|dd|a)\b/g);
+  const figure = (...inside: string[]) => [
+    "<div",
+    "<dt",
+    ...inside,
+    "</dt",
+    "<dd",
+    "</dd",
+    "</div",
+  ];
+  expect(tags).toEqual(["<dl", ...figure("<a", "</a"), ...figure(), "</dl"]);
+  expect(html).toMatch(/<dt[^>]*>\s*<svg/);
+});
+
+const castGroups = (yea: number, nay: number, absent: number) => [
+  { key: "yea", label: "Yes", total: yea, parties: [] },
+  { key: "nay", label: "No", total: nay, parties: [] },
+  { key: "present", label: "Present", total: 0, parties: [] },
+  { key: "not-voting", label: "Did not vote", total: absent, parties: [] },
+];
+
+test.each([
+  ["1/2", "50%", false],
+  ["2/3", "66.66666666666666%", false],
+  // Of all senators, so those who did neither leave a gap, which has a name.
+  ["3/5", "60%", true],
+])("the line of the result bar for %s", async (requirement, at, hasGap) => {
+  const html = await render(ResultBar, {
+    groups: castGroups(55, 40, 5),
+    requirement,
+  });
+  const lines = [...html.matchAll(/<line\b[^>]*>/g)].map(([line]) => line);
+  expect(lines).toHaveLength(2);
+  // The first is the edge in the card's colour, which the second is drawn on.
+  expect(lines[0]).toContain("halo");
+  for (const line of lines) {
+    expect(line).toContain(`x1="${at}"`);
+    expect(line).toContain(`x2="${at}"`);
+  }
+  expect(textOf(html)).toBe(
+    `Yes ${hasGap ? "Neither yes nor no " : ""}No Needed to pass`,
+  );
+});
+
+test("the result bar names no gap when every senator voted", async () => {
+  const html = await render(ResultBar, {
+    groups: castGroups(60, 40, 0),
+    requirement: "3/5",
+  });
+  expect(textOf(html)).not.toContain("Neither");
+});
+
+test.each([
+  ["an election", ["Mike Johnson", "Hakeem Jeffries"]],
+  ["an attendance call", ["present", "not-voting"]],
+])("there is no result bar for %s", async (_, keys) => {
+  const groups = keys.map((key) => ({
+    key,
+    label: key,
+    total: 9,
+    parties: [],
+  }));
+  const html = await render(ResultBar, { groups, requirement: "1/2" });
+  expect(html.trim()).toBe("");
 });
 
 test("the tracker names what happened at a step where a bill was stopped", async () => {
@@ -350,6 +453,7 @@ test("the stage chart follows a bill's path, then what has no stage, on one line
         ["introduced", undefined, "Introduced 30"],
         ["in-committee", undefined, "In committee 12,000"],
         ["passed-house", undefined, "Passed the House 600"],
+        // A stage without bills is on the way too, but has no list to lead to.
         ["law", "true", "Became law 3"],
         ["veto-overridden", "true", "Became law over a veto 12"],
         ["none", undefined, "No stage determined 60"],
@@ -374,6 +478,48 @@ test("the stage chart follows a bill's path, then what has no stage, on one line
   expect(html).not.toContain("style=");
 });
 
+test("the arrows of the stage chart join only stages that follow each other", async () => {
+  const html = await render(StageChart, {
+    counts: [
+      { stage: "introduced", count: 30 },
+      { stage: "passed-senate", count: 6 },
+      { stage: "law", count: 3 },
+    ],
+    selected: undefined,
+    hrefOf: () => "/bills",
+  });
+  const rows = [...html.matchAll(/<li\b([^>]*)>([\s\S]*?)<\/li>/g)].map(
+    ([, attributes = "", content = ""]) => [
+      textOf(content),
+      /class="on\b/.test(attributes),
+      (content.match(/<rect/g) ?? []).length,
+    ],
+  );
+  expect(rows).toEqual([
+    ["Introduced 30", true, 2],
+    ["In committee 0", true, 0],
+    // A bill can start in either chamber, so neither leads to the other.
+    ["Passed the House 0", false, 0],
+    ["Passed the Senate 6", true, 2],
+    ["Passed the House and the Senate 0", true, 0],
+    ["Sent to the president 0", true, 0],
+    ["Became law 3", false, 2],
+  ]);
+});
+
+test("the stage chart of a resolution has no way to becoming law", async () => {
+  const html = await render(StageChart, {
+    counts: [
+      { stage: "in-committee", count: 2 },
+      { stage: "agreed-to", count: 1 },
+    ],
+    selected: undefined,
+    type: "hres",
+    hrefOf: () => "/bills",
+  });
+  expect(textOf(html)).toBe("In committee 2 Agreed to 1");
+});
+
 test("the stage chart has the verb for the type it is given", async () => {
   const html = await render(StageChart, {
     counts: [{ stage: "passed-house", count: 1 }],
@@ -390,7 +536,7 @@ test("the stage chart has no group without a stage when every bill has one", asy
     selected: undefined,
     hrefOf: () => "/bills",
   });
-  expect(textOf(html)).toBe("Became law 1");
+  expect(textOf(html)).toMatch(/^Introduced 0 .* Became law 1$/);
 });
 
 test.each([
@@ -1231,10 +1377,11 @@ test("the chart draws an empty window as two lines at zero, and lists all 30 day
     /role="img" aria-label="[^"]* Both lines are at zero on every day\."/,
   );
   expect(textOf(html)).toContain(emptyChart);
-  // The seven small lines, then the two large ones.
-  const paths = [...html.matchAll(/<path[^>]*\bd="([^"]*)"/g)].map(
-    ([, d = ""]) => d,
-  );
+  // The seven small lines, then the two large ones. The cards' icons are paths too.
+  const drawn: string[] = Object.values(icons);
+  const paths = [...html.matchAll(/<path[^>]*\bd="([^"]*)"/g)]
+    .map(([, d = ""]) => d)
+    .filter((d) => !drawn.includes(d));
   expect(paths).toHaveLength(9);
   for (const path of paths) {
     expect(path.match(/ 100(?=L|$)/g)).toHaveLength(30);
@@ -1390,18 +1537,19 @@ test("the Congress column gives each bill's number, title, stage, and the day of
     halfway: [],
   });
   expect(textOf(none)).toBe(
-    "Congress makes the laws All bills No bill loaded so far has become law or is waiting on the second chamber. Bills by topic Bills by party How the parties voted How each member voted",
+    "Congress makes the laws No bill loaded so far has become law or is waiting on the second chamber. Bills by topic Bills by party How the parties voted How each member voted All bills",
   );
   for (const column of [html, none]) {
     expect(
       linksIn(column)
-        .slice(-4)
+        .slice(-5)
         .map(({ text, href }) => [text, href]),
     ).toEqual([
       ["Bills by topic", "/topics?congress=119"],
       ["Bills by party", "/bills/parties?congress=119"],
       ["How the parties voted", "/votes/parties?congress=119"],
       ["How each member voted", "/votes/members?congress=119"],
+      ["All bills", "/bills?congress=119"],
     ]);
   }
 });
@@ -1429,9 +1577,14 @@ test.each([
     });
     expect(textOf(html)).toContain(sentence);
     expect(textOf(html)).not.toContain("no records");
-    expect(linksIn(html).at(-1)?.href).toBe(
+    expect(
+      linksIn(html)
+        .slice(-2)
+        .map(({ href }) => href),
+    ).toEqual([
       `/votes/members?congress=${congress}`,
-    );
+      `/bills?congress=${congress}`,
+    ]);
   },
 );
 
@@ -2056,6 +2209,7 @@ test("the party table has every cast, a zero for nobody, and the totals", async 
       castGroup("yea", "Yes", [1, 3, 0]),
       castGroup("nay", "No", [1, 0, 1]),
     ],
+    hrefOf: (party: string, cast: string) => `?party=${party}&cast=${cast}`,
   });
   const cells = [...html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)].map(
     ([, row = ""]) => textOf(row),
@@ -2066,6 +2220,13 @@ test("the party table has every cast, a zero for nobody, and the totals", async 
     "R Republican 3 0",
     "ID ID 0 1",
     "All 4 2",
+  ]);
+  // A zero has no names to lead to.
+  expect(linksIn(html).map(({ href, text }) => [href, text])).toEqual([
+    ["?party=D&cast=yea", "1"],
+    ["?party=D&cast=nay", "1"],
+    ["?party=R&cast=yea", "3"],
+    ["?party=ID&cast=nay", "1"],
   ]);
 });
 
@@ -2272,19 +2433,19 @@ test("without a president, both pages say why there is no number", async () => {
 
 test.each([
   [
-    { hasDocuments: true, hasBills: true },
+    { orders: 3, hasBills: true },
     "The president's page lists the documents that the president has signed in this term and the Federal Register has published. It also counts the bills of one Congress that became law or were vetoed.",
   ],
   [
-    { hasDocuments: false, hasBills: true },
+    { orders: null, hasBills: true },
     "The president's page will list the documents that the president has signed in this term and the Federal Register has published. This site has none to show yet. The page counts the bills of one Congress that became law or were vetoed.",
   ],
   [
-    { hasDocuments: false, hasBills: false },
+    { orders: null, hasBills: false },
     "The president's page will list the documents that the president has signed in this term and the Federal Register has published. This site has none to show yet. The page will also count the bills of one Congress that became law or were vetoed.",
   ],
   [
-    { hasDocuments: true, hasBills: false },
+    { orders: 3, hasBills: false },
     "has published. It will also count the bills of one Congress that became law or were vetoed.",
   ],
 ])(
@@ -2297,6 +2458,23 @@ test.each([
     );
   },
 );
+
+test("the President column gives the executive orders and leads to their list", async () => {
+  const html = await render(PresidentColumn, { orders: 1234, hasBills: true });
+  expect(textOf(html)).toContain(
+    "Executive orders signed in this term and published 1,234",
+  );
+  expect(linksIn(html)[0]).toEqual({
+    href: "/president?kind=executive-order#list",
+    current: undefined,
+    text: "Executive orders signed in this term and published",
+  });
+  const without = await render(PresidentColumn, {
+    orders: null,
+    hasBills: true,
+  });
+  expect(textOf(without)).not.toContain("Executive orders");
+});
 
 test("the switch keeps the kind and the page of the list of documents", async () => {
   const links = linksIn(
@@ -2352,16 +2530,16 @@ const renderPresident = (changes: Record<string, unknown> = {}) =>
 test("a document has its number, its title, the day it was signed, its links, and its notes", async () => {
   const html = await renderPresident();
   expect(textOf(html)).toContain(
-    "Signed December 11, 2026 Executive Order 14444 A title &amp; more Federal Register page PDF Notes from the Federal Register: Amends: EO 1; See: EO 2",
+    "Signed December 11, 2026 Executive Order 14444 A title &amp; more Federal Register page (opens in a new tab) PDF on GovInfo.gov (opens in a new tab) Notes from the Federal Register: Amends: EO 1; See: EO 2",
   );
   const links = linksIn(html).map(({ href }) => href);
   expect(links).toContain(order.htmlUrl);
   expect(links).toContain(order.pdfUrl);
   expect(html).toContain(
-    'aria-label="PDF of A title &amp; more, signed December 11, 2026"',
+    'aria-label="PDF on GovInfo.gov: A title &amp; more, signed December 11, 2026 (opens in a new tab)"',
   );
   expect(html).toContain(
-    'aria-label="Federal Register page of A title &amp; more, signed December 11, 2026"',
+    'aria-label="Federal Register page of A title &amp; more, signed December 11, 2026 (opens in a new tab)"',
   );
   expect(html).not.toMatch(/\sstyle=/);
 });
@@ -2386,7 +2564,7 @@ test("a document without a signing date, a PDF, or notes says so or leaves them 
   });
   const text = textOf(html);
   expect(html).toContain(
-    'aria-label="Federal Register page of A title &amp; more, published December 17, 2026"',
+    'aria-label="Federal Register page of A title &amp; more, published December 17, 2026 (opens in a new tab)"',
   );
   expect(text).toContain(
     "Published December 17, 2026 (no signing date on this site) Memorandum A",
@@ -2691,11 +2869,16 @@ describe("topics", () => {
       href?.startsWith("/topics/"),
     );
     expect(cards.map(({ href, text }) => [href, text])).toEqual([
+      ["/topics/schools-and-education?congress=119", "Schools and education"],
       [
-        "/topics/schools-and-education?congress=119",
-        "Schools and education 4 bills 1 of these became law",
+        "/topics/schools-and-education?congress=119&stage=became-law",
+        "1 of these became law",
       ],
-      ["/topics/taxes?congress=119", "Taxes 0 bills 0 of these became law"],
+      ["/topics/taxes?congress=119", "Taxes"],
+    ]);
+    expect(stepsIn(html).map(({ text }) => text)).toEqual([
+      "Schools and education 4 bills 1 of these became law",
+      "Taxes 0 bills 0 of these became law",
     ]);
     // The first is the longest, and a topic without bills has no bar.
     expect(html.match(/<rect\b[^>]*>/g)).toHaveLength(2);

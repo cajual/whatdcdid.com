@@ -1,0 +1,108 @@
+---
+import type { PageLink } from "../lib/next-pages";
+import { sectionOf } from "../lib/sections";
+import Icon from "./Icon.astro";
+
+// Cards that lead to other pages of this site, each in the colour of the section it leads to.
+
+type Props = {
+  links: (PageLink & {
+    /** The page that the reader is on, which is not a link. */
+    isCurrent?: boolean;
+  })[];
+};
+
+const { links } = Astro.props;
+---
+
+<div class="cards">
+<ul role="list">
+  {
+    links.map(({ label, href, icon, line, isCurrent = false }) => (
+      <li class:list={isCurrent ? "current" : "linked lifts"} data-section={sectionOf(href.replace(/[?#].*/, "")) ?? "none"}>
+        <Icon name={icon} tile />
+        <div class="text">
+          {isCurrent ? <span aria-current="page" class="label">{label}</span> : <a class="label cover" href={href}>{label}</a>}{" "}
+          <p>{line}</p>
+        </div>
+        {!isCurrent && <Icon name="arrow" />}
+      </li>
+    ))
+  }
+</ul>
+</div>
+
+<style>
+  .cards {
+    container-type: inline-size;
+  }
+
+  ul {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    gap: 0.8rem;
+    align-items: center;
+    min-width: 0;
+    padding: 0.75rem 0.9rem;
+    border: 1px solid var(--rule);
+    border-top: 4px solid var(--accent);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+
+  .current {
+    border-color: var(--accent);
+    background: var(--accent-tint);
+  }
+
+  .text {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .label {
+    font: 700 1.15rem / 1.25 var(--head);
+  }
+
+  p {
+    margin: 0.1rem 0 0;
+    color: var(--muted);
+    font-size: var(--text-sm);
+    line-height: 1.35;
+  }
+
+  /* Two, three, or four in a row, and never one left over on a row of its own. */
+  @container (min-width: 34rem) {
+    ul:has(> :nth-child(2):last-child),
+    ul:has(> :nth-child(4)) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @container (min-width: 44rem) {
+    ul:has(> :nth-child(3):last-child) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  @container (min-width: 68rem) {
+    ul:has(> :nth-child(4)) {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  /* Forced colours remove the tint. */
+  @media (forced-colors: active) {
+    .current {
+      border-width: 4px;
+    }
+  }
+</style>

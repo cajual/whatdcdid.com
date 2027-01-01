@@ -160,3 +160,22 @@ test("its headings are in order, and it is not wider than a phone's screen", asy
   });
   expect(overflow).toBe(0);
 });
+
+test("the links at the top name every section, in order", async ({ page }) => {
+  await page.goto("/methodology");
+  const links = await page
+    .getByRole("navigation", { name: "On this page" })
+    .getByRole("link")
+    .evaluateAll((all) =>
+      all.map((link) => [link.getAttribute("href"), link.textContent?.trim()]),
+    );
+  const sections = await page
+    .locator("main section[id]")
+    .evaluateAll((all) =>
+      all.map((section) => [
+        `#${section.id}`,
+        section.querySelector("h2")?.textContent?.trim(),
+      ]),
+    );
+  expect(links).toEqual(sections);
+});

@@ -1,0 +1,46 @@
+---
+import { siteName } from "../lib/outside";
+
+// Every link that leaves the site. It opens in a new tab and has an arrow that says so.
+// e2e/links.spec.ts fails on a link to another host that is not one of these.
+
+type Props = {
+  href: string;
+  /** What the link is called where its text alone could be one of several on the page. */
+  label?: string | undefined;
+  /** Names the site after the link, where the text does not. */
+  showSite?: boolean;
+};
+
+const { href, label, showSite = false } = Astro.props;
+---
+
+<a
+  class="external"
+  href={href}
+  target="_blank"
+  rel="noopener noreferrer"
+  aria-label={label && `${label} (opens in a new tab)`}
+><slot /><svg viewBox="0 0 16 16" aria-hidden="true" data-leaves-site><path d="M6 3H3v10h10v-3M9 2.500h4.500V7M13.500 2.500L7.500 8.500" /></svg><span class="for-screen-readers">{" "}(opens in a new tab)</span></a>{showSite && <span class="site">{" "}{siteName(href)}</span>}
+
+<style>
+  a {
+    padding-right: 1.15em;
+  }
+
+  /* Out of the flow and in the padding, so that the arrow never wraps to a line of its own. */
+  svg {
+    position: absolute;
+    width: 0.85em;
+    height: 0.85em;
+    margin: 0.3em 0 0 0.25em;
+    fill: none;
+    stroke: currentcolor;
+    stroke-width: 1.75;
+  }
+
+  .site {
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+</style>

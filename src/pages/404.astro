@@ -1,11 +1,16 @@
 ---
+import { currentCongress } from "../congress/congresses";
 import Base from "../layouts/Base.astro";
+import { pageLinks } from "../lib/next-pages";
+import { now } from "../lib/now";
 import { SITE_NAME } from "../lib/site";
 
 // Shown for every 404, also while the database is down, so it must not run a query.
+
+const pages = pageLinks(currentCongress(now()));
 ---
 
-<Base title={`Page not found | ${SITE_NAME}`} lastUpdated={undefined} sources={[]}>
+<Base title={`Page not found | ${SITE_NAME}`} lastUpdated={undefined} sources={[]} next={[pages.votes, pages.topics, pages.president, pages.method]}>
   <h1>Page not found</h1>
   <p>This site has no page at this address.</p>
   <p>

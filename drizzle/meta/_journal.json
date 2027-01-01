@@ -106,6 +106,13 @@
       "when": 1798765569598,
       "tag": "0014_nomination_vote_session",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1798773775773,
+      "tag": "0015_court_judgments_and_explainers",
+      "breakpoints": true
     }
   ]
 }

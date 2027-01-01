@@ -32,7 +32,7 @@ for (const width of [1280, 390]) {
       await expect(
         rows(page)
           .nth(1)
-          .getByRole("link", { name: /^PDF of Providing/ }),
+          .getByRole("link", { name: /^PDF on GovInfo\.gov: Providing/ }),
       ).toHaveAttribute("href", /^https:\/\/www\.govinfo\.gov\//);
       // The reprint of this order and the order of the president before are not there.
       await expect(
@@ -155,7 +155,7 @@ for (const [name, options] of [
     expect((await styleOf("#hatch .stripe")).fill).toBe(solid?.fill);
     expect((await styleOf("#hatch .paper")).fill).toBe(empty?.fill);
     const card = await chart
-      .locator("..")
+      .locator("xpath=ancestor::*[contains(@class, 'card')][1]")
       .evaluate((element) => getComputedStyle(element).backgroundColor);
     expect(empty?.fill).toBe(card);
   });

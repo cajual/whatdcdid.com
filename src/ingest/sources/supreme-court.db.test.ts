@@ -132,7 +132,7 @@ const emptyOpinions = (term: number) =>
 
 beforeEach(async () => {
   await db.execute(
-    "truncate table court_opinions, court_opinion_revisions, court_arguments, ingest_runs",
+    "truncate table court_opinions, court_opinion_revisions, court_arguments, court_judgments, court_justice_positions, ingest_runs",
   );
 });
 

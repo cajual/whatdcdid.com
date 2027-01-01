@@ -32,3 +32,7 @@ The labels of the stages come from `stageLabel`, and TypeScript fails if a stage
 ## Links to it
 
 The page is in the navigation as "How this works". A bill's "No stage determined" links to `#no-stage`, the cosponsors to `#cosponsors`, the votes pages to `#votes`, the pages on the parties and members to `#party-votes`, the president's page to `#president`, the topics pages to `#topics`, the page of bills by party to `#party-bills`, and the cards on the home page to `#counts`. A browser test fails if one of these links leads to no section.
+
+## The links at the top
+
+The page starts with a link to each of its sections, with an icon. The list is written by hand in the page, and `e2e/methodology.spec.ts` fails if a section is added, renamed, or moved without it.

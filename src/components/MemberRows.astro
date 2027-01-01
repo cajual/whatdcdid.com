@@ -17,8 +17,8 @@ const { members } = Astro.props;
 <ul role="list" aria-label="Members">
   {
     members.map(({ member, mark }) => (
-      <li>
-        <MemberName member={member} link />{" "}
+      <li class="linked lights">
+        <MemberName member={member} link cover />{" "}
         {mark && <strong>{mark}</strong>}
       </li>
     ))
