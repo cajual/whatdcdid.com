@@ -1,0 +1,308 @@
+---
+import { formatCount } from "../lib/format";
+import {
+  barParts,
+  type ConfirmationTimes,
+  daysText,
+  nominationsPath,
+  stateWords,
+} from "../lib/nominations";
+import { formatShare } from "../lib/party-bills";
+import type {
+  NominationFilters,
+  NominationsPage,
+} from "../queries/nominations";
+import NominationMark from "./NominationMark.astro";
+
+// What became of the civilian nominations: three figures, one bar in which every nomination has
+// the same width, and a link to the list of each outcome. All of it comes from the same counts.
+
+type Props = Pick<NominationsPage, "stateCounts"> & {
+  filters: NominationFilters;
+  times: ConfirmationTimes | null;
+};
+
+const { stateCounts, filters, times } = Astro.props;
+const { state: selected, organization } = filters;
+
+const total = stateCounts.reduce((sum, { count }) => sum + count, 0);
+const confirmed =
+  stateCounts.find(({ state }) => state === "confirmed")?.count ?? 0;
+const hrefOf = (state: NominationFilters["state"]) =>
+  `${nominationsPath({ ...filters, state })}#list`;
+const shareOf = (count: number) => formatShare(count, total);
+
+const description = `${formatCount(total)} civilian nominations. ${stateCounts
+  .map(
+    ({ state, count }) =>
+      `${stateWords[state].many}: ${formatCount(count)}, ${shareOf(count)}`,
+  )
+  .join(". ")}.`;
+const parts = barParts(stateCounts).map((part, index) => ({
+  ...part,
+  count: stateCounts[index]?.count ?? 0,
+}));
+---
+
+<div class="outcomes">
+  <ul class="figures" role="list">
+    <li>
+      <b>{formatCount(total)}</b>{" "}
+      <span>civilian {total === 1 ? "nomination" : "nominations"} sent to the Senate{organization && `, under ${organization}`}</span>
+    </li>
+    {confirmed > 0 && (
+      <li data-nomination="confirmed">
+        <svg class="arrow" viewBox="0 0 40 24" aria-hidden="true"><path d="M1 12h36M28 3l9 9-9 9" /></svg>
+        <b class="tone">{formatCount(confirmed)}</b>{" "}
+        <span>confirmed by the Senate, {shareOf(confirmed)} of them</span>
+      </li>
+    )}
+    {times && (
+      <li>
+        <svg class="arrow" viewBox="0 0 40 24" aria-hidden="true"><path d="M1 12h36M28 3l9 9-9 9" /></svg>
+        <b>{daysText(times.median)}</b>{" "}
+        <span>or less for half of those the Senate confirmed. <a href="#days">See how long it took</a></span>
+      </li>
+    )}
+  </ul>
+
+  {total > 0 && (
+    <svg class="bar" role="img" aria-label={description}>
+      <defs>
+        <pattern id="open-nominations" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <rect class="paper" width="7" height="7" />
+          <rect class="stripe" width="2.5" height="7" />
+        </pattern>
+      </defs>
+      {parts.map(({ state, x, width, count }) => (
+        <g data-nomination={state} class:list={{ off: selected && selected !== state }}>
+          <rect
+            class="part"
+            x={`${x}%`}
+            width={`${width}%`}
+            height="100%"
+            fill={state === "no-final-action" ? "url(#open-nominations)" : undefined}
+          />
+          {width >= 30 && state !== "no-final-action" && state !== "waiting" && (
+            <text x={`${x}%`} y="50%" dx="0.8em" dy="0.35em">{stateWords[state].many} {shareOf(count)}</text>
+          )}
+        </g>
+      ))}
+    </svg>
+  )}
+
+  <nav aria-label="Outcome">
+    <ul class="states" role="list">
+      <li>
+        <a href={hrefOf(undefined)} aria-current={selected ? undefined : "true"}>
+          <span class="label">All outcomes</span>{" "}
+          <span class="count">{formatCount(total)}</span>{" "}
+          <span class="meaning">Every civilian nomination, whatever became of it.</span>
+        </a>
+      </li>
+      {stateCounts.map(({ state, count }) => (
+        <li>
+          <a href={hrefOf(state)} data-nomination={state} aria-current={state === selected ? "true" : undefined}>
+            <span class="label"><NominationMark state={state} /> {stateWords[state].many}</span>{" "}
+            <span class="count">{formatCount(count)}</span>{" "}
+            <span class="share">{shareOf(count)}</span>{" "}
+            <span class="meaning">{stateWords[state].sentence}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </nav>
+</div>
+
+<style>
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .figures {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: var(--space-3) 2rem;
+  }
+
+  .figures li {
+    position: relative;
+  }
+
+  .figures b {
+    display: block;
+    font: 700 clamp(2.4rem, 1.6rem + 2.4vw, 4rem) / 1 var(--head);
+  }
+
+  .figures .tone {
+    color: var(--tone);
+  }
+
+  /* Down from one figure to the next on a phone, and across where they stand side by side. */
+  .arrow {
+    display: block;
+    width: 2.2rem;
+    height: 1.3rem;
+    margin-block: 0.4rem 1rem;
+    fill: none;
+    stroke: var(--brand);
+    stroke-width: 3;
+    rotate: 90deg;
+  }
+
+  @media (min-width: 54rem) {
+    .figures li + li {
+      padding-left: 3.6rem;
+    }
+
+    .arrow {
+      position: absolute;
+      top: clamp(0.6rem, 1vw, 1.2rem);
+      left: 0;
+      margin: 0;
+      rotate: none;
+    }
+  }
+
+  .bar {
+    display: block;
+    width: 100%;
+    height: clamp(3.5rem, 6vw, 5.5rem);
+    margin-block: var(--space-4) var(--space-3);
+    border-radius: 6px;
+    /* Forced colours do not reach the fill of a drawing, and would take the text's. */
+    forced-color-adjust: none;
+  }
+
+  .part {
+    stroke: var(--bg);
+    stroke-width: 2;
+  }
+
+  .part:not([fill]) {
+    fill: var(--tone);
+  }
+
+  .paper {
+    fill: var(--surface);
+  }
+
+  .stripe {
+    fill: var(--line2);
+  }
+
+  .bar text {
+    fill: var(--surface);
+    font: 700 1.2rem var(--head);
+    letter-spacing: 0.03em;
+  }
+
+  g {
+    transition: opacity 0.15s;
+  }
+
+  .off {
+    opacity: 0.3;
+  }
+
+  /* Pointing at an outcome below picks out its part of the bar. */
+  .outcomes:has(a[data-nomination]:is(:hover, :focus-visible)) g {
+    opacity: 0.25;
+  }
+
+  .outcomes:has(a[data-nomination="confirmed"]:is(:hover, :focus-visible)) g[data-nomination="confirmed"],
+  .outcomes:has(a[data-nomination="rejected"]:is(:hover, :focus-visible)) g[data-nomination="rejected"],
+  .outcomes:has(a[data-nomination="withdrawn"]:is(:hover, :focus-visible)) g[data-nomination="withdrawn"],
+  .outcomes:has(a[data-nomination="returned"]:is(:hover, :focus-visible)) g[data-nomination="returned"],
+  .outcomes:has(a[data-nomination="no-final-action"]:is(:hover, :focus-visible)) g[data-nomination="no-final-action"],
+  .outcomes:has(a[data-nomination="list"]:is(:hover, :focus-visible)) g[data-nomination="list"],
+  .outcomes:has(a[data-nomination="waiting"]:is(:hover, :focus-visible)) g[data-nomination="waiting"] {
+    opacity: 1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    g {
+      transition: none;
+    }
+  }
+
+  .states {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  /* The last row fills the width too, and a wide screen has them all in one. */
+  .states li {
+    display: grid;
+    flex: 1 1 10rem;
+  }
+
+  @media (min-width: 40rem) {
+    .states li {
+      flex-basis: 15rem;
+    }
+  }
+
+  @media (min-width: 110rem) {
+    .states li {
+      flex-basis: 11.5rem;
+    }
+  }
+
+  .states a {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-1) var(--space-2);
+    align-content: start;
+    align-items: baseline;
+    padding: 0.8rem 1rem;
+    border: 1px solid var(--rule);
+    border-top: 5px solid var(--tone, var(--brand));
+    border-radius: var(--radius);
+    background: var(--surface);
+    font: var(--text-sm) / 1.4 var(--sans);
+    text-decoration: none;
+  }
+
+  .states a:hover {
+    border-color: var(--ink);
+    border-top-color: var(--tone, var(--brand));
+  }
+
+  .states [aria-current] {
+    border-color: var(--ink);
+    border-top-color: var(--tone, var(--brand));
+    box-shadow: 0 0 0 2px var(--ink);
+  }
+
+  .label,
+  .meaning {
+    grid-column: 1 / -1;
+  }
+
+  .label {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    font: 700 1.05rem / 1.3 var(--head);
+    text-decoration: underline var(--brand);
+    text-underline-offset: 0.2em;
+  }
+
+  .states a:hover .label {
+    text-decoration-thickness: 2px;
+  }
+
+  .count {
+    font: 700 1.9rem / 1 var(--head);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .share,
+  .meaning {
+    color: var(--muted);
+  }
+</style>

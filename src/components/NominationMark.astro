@@ -1,0 +1,71 @@
+---
+import type { NominationState } from "../queries/nominations";
+
+// The colour and the pattern of a state, as in the bar of outcomes. The words always stand
+// beside it. The colours are none of the parties'.
+
+type Props = { state: NominationState };
+
+const { state } = Astro.props;
+---
+
+<svg viewBox="0 0 14 14" data-nomination={state} aria-hidden="true">
+  {
+    state === "no-final-action" ? (
+      <>
+        <rect x="1" y="1" width="12" height="12" rx="2" />
+        <path d="M2 12 12 2M2 7 7 2M7 12l5-5" />
+      </>
+    ) : (
+      <rect class="solid" width="14" height="14" rx="2" />
+    )
+  }
+</svg>
+
+<style is:global>
+  [data-nomination="confirmed"] {
+    --tone: var(--law);
+  }
+
+  [data-nomination="rejected"] {
+    --tone: var(--ink);
+  }
+
+  [data-nomination="withdrawn"] {
+    --tone: var(--t2t);
+  }
+
+  [data-nomination="returned"] {
+    --tone: var(--half);
+  }
+
+  [data-nomination="no-final-action"] {
+    --tone: var(--line2);
+  }
+
+  [data-nomination="list"] {
+    --tone: var(--t1t);
+  }
+
+  [data-nomination="waiting"] {
+    --tone: var(--dot);
+  }
+</style>
+
+<style>
+  svg {
+    flex: none;
+    width: 0.9rem;
+    height: 0.9rem;
+    fill: none;
+    stroke: var(--tone);
+    stroke-width: 1.5;
+    /* Keeps the colours when a forced-colours mode replaces them, so that it matches the bar. */
+    forced-color-adjust: none;
+  }
+
+  .solid {
+    fill: var(--tone);
+    stroke: none;
+  }
+</style>

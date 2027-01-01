@@ -1,4 +1,7 @@
-import { nominationOutcome } from "../src/congress/nomination-outcome";
+import {
+  NOMINATION_RULES_VERSION,
+  nominationOutcome,
+} from "../src/congress/nomination-outcome";
 import {
   nominationActions,
   nominationPositions,
@@ -19,6 +22,8 @@ type Seed = {
   isList?: boolean;
   /** Listed, with the detail still to be loaded. */
   isWaiting?: boolean;
+  /** Loaded, with a change still to be loaded. */
+  hasUpdate?: boolean;
   /** The one action after the referral. */
   final?: { code: string; on: string; text: string };
 };
@@ -87,6 +92,17 @@ const seeds: Seed[] = [
     description: officer(90006),
     isWaiting: true,
   },
+  {
+    number: 90009,
+    receivedOn: "2026-06-07",
+    description: officer(90009),
+    hasUpdate: true,
+    final: {
+      code: "S05310",
+      on: "2026-12-12",
+      text: "Confirmed by the Senate by Voice Vote.",
+    },
+  },
   { number: 90007, organization: "Air Force", isMilitary: true },
   { number: 90008, organization: "Navy", isMilitary: true },
   ...Array.from({ length: 51 }, (_, index) => ({
@@ -105,6 +121,7 @@ export async function insertNominations(tx: Tx) {
     isMilitary = false,
     isList = false,
     isWaiting = false,
+    hasUpdate = false,
     final,
   } of seeds) {
     const isLoaded = !isMilitary && !isWaiting;
@@ -136,10 +153,10 @@ export async function insertNominations(tx: Tx) {
         latestActionText: final?.text ?? referral.text,
         ...(hasActions && {
           ...nominationOutcome(119, actions),
-          rulesVersion: 1,
+          rulesVersion: NOMINATION_RULES_VERSION,
         }),
         listUpdateDate: "2026-12-01T00:00:00Z",
-        needsDetail: isWaiting,
+        needsDetail: isWaiting || hasUpdate,
       })
       .returning({ id: nominations.id });
     if (!row || !isLoaded) continue;

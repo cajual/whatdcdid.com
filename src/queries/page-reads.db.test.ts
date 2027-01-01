@@ -762,8 +762,8 @@ test("the page of nominations shows one state of the database", async () => {
     });
   });
   const page = await nominationsPage(db, { congress: 119, page: 1 });
-  // The counts, the nominations, their posts, and the last run.
-  expect(changes()).toBe(4);
+  // The counts, the days to a confirmation, the nominations, their posts, and the last run.
+  expect(changes()).toBe(5);
   expect(page).toEqual(expected);
   expect(page).toMatchObject({ list: { total: 1 }, updated: before });
 });

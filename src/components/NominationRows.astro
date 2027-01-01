@@ -1,15 +1,27 @@
 ---
 import { formatDate } from "../lib/format";
-import { peopleOf, stateWords, titlesOf } from "../lib/nominations";
+import {
+  daysBetween,
+  daysText,
+  nominationsPath,
+  peopleOf,
+  stateWords,
+  titlesOf,
+} from "../lib/nominations";
 import { votePath } from "../lib/site";
-import type { NominationRow } from "../queries/nominations";
+import type { NominationFilters, NominationRow } from "../queries/nominations";
+import NominationMark from "./NominationMark.astro";
 
 // The list of civilian nominations. Titles, organizations, descriptions, and actions are the
-// record's own words, and a person is named only in them.
+// record's own words, and a person is named only in them. The organization and the outcome of a
+// row lead to the others that have the same.
 
-type Props = { nominations: NominationRow[]; congress: number };
+type Props = { nominations: NominationRow[]; filters: NominationFilters };
 
-const { nominations, congress } = Astro.props;
+const { nominations, filters } = Astro.props;
+const { congress } = filters;
+const listPath = (changes: Partial<NominationFilters>) =>
+  `${nominationsPath({ ...filters, ...changes })}#list`;
 const rows = nominations.map((nomination) => ({
   ...nomination,
   titles: titlesOf(nomination.posts),
@@ -19,8 +31,8 @@ const rows = nominations.map((nomination) => ({
 
 <ul role="list" aria-label="Nominations">
   {
-    rows.map(({ citation, receivedOn, titles, lists, organization, description, state, outcomeOn, vote, latestActionOn, latestActionText, updateWaiting }) => (
-      <li>
+    rows.map(({ citation, receivedOn, titles, lists, organization, description, state, outcomeOn, vote, latestActionOn, latestActionText }) => (
+      <li data-nomination={state}>
         <div class="when">
           <span>Received</span>{" "}
           <time datetime={receivedOn}>{formatDate(receivedOn)}</time>{" "}
@@ -28,7 +40,7 @@ const rows = nominations.map((nomination) => ({
         </div>{" "}
         <div class="what">
           {titles.map((title) => <p class="title">{title}</p>)}
-          {organization && <p class="organization">{organization}</p>}{" "}
+          {organization && <p class="organization"><a href={listPath({ organization })}>{organization}</a></p>}{" "}
           {description && <p>{description}</p>}
           {lists.map(({ introText, nomineeCount }) => (
             <p>
@@ -37,10 +49,13 @@ const rows = nominations.map((nomination) => ({
           ))}
         </div>{" "}
         <div class="result">
-          <strong>{stateWords[state].one}</strong>{" "}
+          <a class="outcome" href={listPath({ state })}><NominationMark state={state} /> {stateWords[state].one}</a>{" "}
           {outcomeOn && <time datetime={outcomeOn}>{formatDate(outcomeOn)}</time>}{" "}
+          {outcomeOn && state === "confirmed" && outcomeOn >= receivedOn && (
+            <span class="took">{daysText(daysBetween(receivedOn, outcomeOn))} after it was received</span>
+          )}{" "}
           {vote && (vote.isStored ? (
-            <a href={votePath({ congress, chamber: "senate", session: vote.session, number: vote.number })}>Senate vote {vote.number}</a>
+            <a class="button" href={votePath({ congress, chamber: "senate", session: vote.session, number: vote.number })}>Senate vote {vote.number} <span class="arrow" aria-hidden="true">→</span></a>
           ) : (
             <span>Senate vote {vote.number}</span>
           ))}
@@ -49,7 +64,6 @@ const rows = nominations.map((nomination) => ({
               Latest action{latestActionOn && `, ${formatDate(latestActionOn)}`}: {latestActionText}
             </p>
           )}
-          {updateWaiting && <p>An update from Congress.gov is waiting to be loaded.</p>}
         </div>
       </li>
     ))
@@ -69,7 +83,9 @@ const rows = nominations.map((nomination) => ({
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-2) 2rem;
     padding-block: var(--space-3);
+    padding-left: var(--space-3);
     border-top: 1px solid var(--rule);
+    border-left: 5px solid var(--tone);
     font: var(--text-sm) / 1.5 var(--sans);
     overflow-wrap: anywhere;
   }
@@ -80,7 +96,8 @@ const rows = nominations.map((nomination) => ({
 
   .when,
   .result p,
-  .result time {
+  .result time,
+  .took {
     color: var(--muted);
   }
 
@@ -97,10 +114,29 @@ const rows = nominations.map((nomination) => ({
     white-space: nowrap;
   }
 
-  strong {
-    font: 700 0.9rem / 1.5 var(--head);
+  .took {
+    display: block;
+  }
+
+  .outcome {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    width: fit-content;
+    font: 700 0.95rem / 1.5 var(--head);
     letter-spacing: 0.06em;
     text-transform: uppercase;
+  }
+
+  .button {
+    min-height: 2.2rem;
+    margin-top: var(--space-2);
+    padding-block: 0.3rem;
+  }
+
+  .arrow {
+    margin-left: 0.5em;
+    color: var(--brand);
   }
 
   @container (min-width: 46rem) {
@@ -109,7 +145,7 @@ const rows = nominations.map((nomination) => ({
     }
 
     .when > *,
-    .result > * {
+    .result > :is(time, span) {
       display: block;
     }
   }

@@ -4,6 +4,7 @@ import {
   count,
   desc,
   eq,
+  gte,
   inArray,
   isNotNull,
   isNull,
@@ -14,6 +15,7 @@ import {
 import { alias } from "drizzle-orm/pg-core";
 import { knownActionCodes } from "../congress/nomination-outcome";
 import type { Db } from "../db/client";
+import { outcomeIsCurrent } from "../db/nominations";
 import {
   ingestRuns,
   type NominationOutcome,
@@ -30,7 +32,7 @@ import { inSnapshot } from "./snapshot";
 
 /**
  * What a page says became of a civilian nomination. Each is in exactly one state. `list` names a
- * list of people, whose actions are not loaded, and `waiting` was never loaded in full.
+ * list of people, whose actions are not loaded, and `waiting` has news that is not loaded.
  */
 export const nominationStates = [
   "confirmed",
@@ -73,8 +75,6 @@ export interface NominationRow {
   outcomeOn: string | null;
   /** The roll call that decided it, and whether this site has that vote. */
   vote: { session: number; number: number; isStored: boolean } | null;
-  /** Whether a change waits to be loaded that the state does not show yet. */
-  updateWaiting: boolean;
   posts: NominationPost[];
 }
 
@@ -82,7 +82,13 @@ export interface NominationRow {
 export interface NominationGaps {
   rejected: number;
   malformedOrganizations: number;
+  /** Of this Congress if the run names them all, and otherwise of every Congress. */
   unlisted: number;
+  /** Those of this Congress that the run names. */
+  unlistedIds: string[];
+  lagging: number;
+  unknownAfterOutcome: number;
+  outcomeOnlyInText: number;
 }
 
 export interface NominationsPage {
@@ -95,8 +101,10 @@ export interface NominationsPage {
   organizations: string[];
   /** Civilian nominations without an organization, which no organization's list has. */
   withoutOrganization: number;
-  /** Civilian nominations in `stateCounts` whose state may be out of date. */
-  updatesWaiting: number;
+  /** As many as the list of each has, with the same limit on the state. The largest first. */
+  organizationCounts: { organization: string; count: number }[];
+  /** How many of the confirmed ones took how many days from their receipt, the fewest first. */
+  confirmedDays: { days: number; count: number }[];
   /** Those without an outcome that have an action of a kind the rules do not know. */
   unknownActions: number;
   list: Page<NominationRow>;
@@ -105,8 +113,8 @@ export interface NominationsPage {
 }
 
 const state = sql<NominationState>`case
-  when ${nominations.rulesVersion} is not null then coalesce(${nominations.outcome}, 'no-final-action')
-  when ${nominations.isList} then 'list'
+  when ${outcomeIsCurrent} then coalesce(${nominations.outcome}, 'no-final-action')
+  when ${nominations.isList} and not ${nominations.needsDetail} then 'list'
   else 'waiting' end`;
 
 /** A nomination that the Senate split stays stored, and its parts stand for it. */
@@ -131,6 +139,7 @@ function current(db: Db, congress: number): SQL | undefined {
 
 async function freshness(
   db: Db,
+  congress: number,
 ): Promise<{ updated: Date | null; gaps: NominationGaps }> {
   const [run] = await db
     .select({ finishedAt: ingestRuns.finishedAt, summary: ingestRuns.summary })
@@ -144,14 +153,28 @@ async function freshness(
     )
     .orderBy(desc(ingestRuns.finishedAt))
     .limit(1);
-  const field = (name: string) =>
-    Number((run?.summary as Record<string, unknown> | null)?.[name] ?? 0);
+  const summary = run?.summary as Record<string, unknown> | null | undefined;
+  const field = (name: string) => Number(summary?.[name] ?? 0);
+  // Such as "119 PN2". The run names only the first ones.
+  const named = summary?.unlistedIds;
+  const ids = Array.isArray(named) ? named.map(String) : [];
+  const unlistedIds = ids.flatMap((id) => {
+    const [of, citation] = id.split(" ");
+    return Number(of) === congress && citation ? citation : [];
+  });
   return {
     updated: run?.finishedAt ?? null,
     gaps: {
       rejected: field("rejected"),
       malformedOrganizations: field("malformedOrganizations"),
-      unlisted: field("unlisted"),
+      unlisted:
+        ids.length === field("unlisted")
+          ? unlistedIds.length
+          : field("unlisted"),
+      unlistedIds,
+      lagging: field("lagging"),
+      unknownAfterOutcome: field("unknownAfterOutcome"),
+      outcomeOnlyInText: field("outcomeOnlyInText"),
     },
   };
 }
@@ -182,7 +205,6 @@ export function nominationsPage(
         organization: nominations.organization,
         state,
         count: count(),
-        updatesWaiting: sql<number>`(count(*) filter (where ${nominations.needsDetail} and ${state} <> 'waiting'))::int`,
         unknownActions: sql<number>`(count(*) filter (where ${state} = 'no-final-action' and ${hasUnknownAction}))::int`,
       })
       .from(nominations)
@@ -190,7 +212,7 @@ export function nominationsPage(
       .groupBy(nominations.isMilitary, nominations.organization, state);
     const sum = (
       some: typeof groups,
-      field: "count" | "updatesWaiting" | "unknownActions" = "count",
+      field: "count" | "unknownActions" = "count",
     ) => some.reduce((total, group) => total + group[field], 0);
 
     const civilian = groups.filter(({ isMilitary }) => !isMilitary);
@@ -210,6 +232,43 @@ export function nominationsPage(
           .reduce((all, counted) => all + counted.count, 0)
       : 0;
 
+    const organizations = [
+      ...new Set(civilian.flatMap((group) => group.organization ?? [])),
+    ].sort((a, b) => a.localeCompare(b, "en-US"));
+    const organizationCounts = organizations
+      .map((name) => ({
+        organization: name,
+        count: sum(
+          civilian.filter(
+            (group) =>
+              group.organization === name && (!only || group.state === only),
+          ),
+        ),
+      }))
+      .filter((counted) => counted.count > 0)
+      .sort((a, b) => b.count - a.count);
+
+    const ofCivilians = and(
+      inCongress,
+      eq(nominations.isMilitary, false),
+      organization === undefined
+        ? undefined
+        : eq(nominations.organization, organization),
+    );
+    const days = sql<number>`${nominations.outcomeOn} - ${nominations.receivedOn}`;
+    const confirmedDays = await snapshot
+      .select({ days, count: count() })
+      .from(nominations)
+      .where(
+        and(
+          ofCivilians,
+          eq(state, "confirmed"),
+          gte(nominations.outcomeOn, nominations.receivedOn),
+        ),
+      )
+      .groupBy(days)
+      .orderBy(days);
+
     const rows =
       total > (page - 1) * PAGE_SIZE
         ? await snapshot
@@ -226,7 +285,6 @@ export function nominationsPage(
               session: nominations.outcomeVoteSession,
               number: nominations.outcomeVoteNumber,
               voteId: votes.id,
-              needsDetail: nominations.needsDetail,
             })
             .from(nominations)
             .leftJoin(
@@ -240,16 +298,7 @@ export function nominationsPage(
                 eq(votes.votedOn, nominations.outcomeOn),
               ),
             )
-            .where(
-              and(
-                inCongress,
-                eq(nominations.isMilitary, false),
-                only && eq(state, only),
-                organization === undefined
-                  ? undefined
-                  : eq(nominations.organization, organization),
-              ),
-            )
+            .where(and(ofCivilians, only && eq(state, only)))
             .orderBy(
               desc(nominations.receivedOn),
               desc(nominations.number),
@@ -280,23 +329,23 @@ export function nominationsPage(
       stateCounts,
       civilian: sum(civilian),
       military: sum(groups.filter(({ isMilitary }) => isMilitary)),
-      organizations: [
-        ...new Set(civilian.flatMap((group) => group.organization ?? [])),
-      ].sort((a, b) => a.localeCompare(b, "en-US")),
+      organizations,
       withoutOrganization: sum(
         civilian.filter((group) => group.organization === null),
       ),
-      updatesWaiting: sum(ofOrganization, "updatesWaiting"),
+      organizationCounts,
+      confirmedDays,
       unknownActions: sum(ofOrganization, "unknownActions"),
       list: {
         items: rows.map(
-          ({ id, session, number, voteId, needsDetail, ...row }) => ({
+          ({ id, session, number, voteId, outcomeOn, ...row }) => ({
             ...row,
+            // While an update waits, the outcome that is stored can be an old one.
+            outcomeOn: row.state === "waiting" ? null : outcomeOn,
             vote:
-              session === null || number === null
+              row.state === "waiting" || session === null || number === null
                 ? null
                 : { session, number, isStored: voteId !== null },
-            updateWaiting: needsDetail && row.state !== "waiting",
             posts: (postsOf.get(id) ?? []).map(
               ({ positionTitle, introText, nomineeCount }) => ({
                 positionTitle,
@@ -310,7 +359,7 @@ export function nominationsPage(
         page,
         pages: Math.ceil(total / PAGE_SIZE),
       },
-      ...(await freshness(snapshot)),
+      ...(await freshness(snapshot, congress)),
     };
   });
 }

@@ -184,18 +184,79 @@ test("gives every post of a nomination, in order", async () => {
 });
 
 test("counts what may have another outcome than it shows", async () => {
-  await add(1, { ...confirmed, needsDetail: true });
-  await add(2, listedOnly);
   await add(3, { codes: ["S05120", "S09999"] });
   await add(4, { codes: [null] });
   await add(5, { ...confirmed, codes: ["S05310", "S09999"] });
+  expect(await show()).toMatchObject({ unknownActions: 2 });
+});
+
+test("shows nothing of an outcome that is not current", async () => {
+  const waiting = { needsDetail: true };
+  const vote = { outcomeVoteSession: 2, outcomeVoteNumber: 331 };
+  await add(1, { ...confirmed, ...vote, ...waiting });
+  await add(2, listedOnly);
+  // Without an outcome, it must not look as if nothing had become of it.
+  await add(3, waiting);
+  await add(4, { ...waiting, isList: true, rulesVersion: null });
   const page = await show();
-  expect(page).toMatchObject({ updatesWaiting: 1, unknownActions: 2 });
+  expect(page.stateCounts).toEqual([{ state: "waiting", count: 4 }]);
+  expect(page.confirmedDays).toEqual([]);
+  expect(page.list.items).toHaveLength(4);
+  for (const row of page.list.items) {
+    expect(row).toMatchObject({
+      state: "waiting",
+      outcomeOn: null,
+      vote: null,
+    });
+  }
+});
+
+test("counts the days from each receipt to its confirmation", async () => {
+  const on = (receivedOn: string, outcomeOn: string) => ({
+    ...confirmed,
+    receivedOn,
+    outcomeOn,
+  });
+  await add(1, on("2026-01-01", "2026-01-31"));
+  await add(2, on("2026-02-01", "2026-03-03"));
+  await add(3, on("2026-01-01", "2026-01-01"));
+  await add(4, { ...on("2026-01-01", "2026-01-09"), organization: "Navy" });
+  // Not confirmed, not current, not possible, not civilian.
+  await add(5, { outcome: "returned", outcomeOn: "2026-03-01" });
+  await add(6, { ...on("2026-01-01", "2026-01-05"), needsDetail: true });
+  await add(7, on("2026-01-05", "2026-01-01"));
+  await add(8, military);
+  expect((await show()).confirmedDays).toEqual([
+    { days: 0, count: 1 },
+    { days: 8, count: 1 },
+    { days: 30, count: 2 },
+  ]);
+  // Whatever the list shows, but only for the organization.
+  const { confirmedDays } = await show({
+    state: "returned",
+    organization: "Navy",
+  });
+  expect(confirmedDays).toEqual([{ days: 8, count: 1 }]);
+});
+
+test("counts the organizations as their lists do, the largest first", async () => {
+  await addOneOfEach();
+  const all = await show();
+  expect(all.organizationCounts).toEqual([
+    { organization: "The Judiciary", count: 4 },
+    { organization: "Peace Corps", count: 2 },
+  ]);
+  for (const filters of [{}, { state: "waiting" }] as const) {
+    const { organizationCounts } = await show(filters);
+    for (const { organization, count } of organizationCounts) {
+      const { list } = await show({ ...filters, organization });
+      expect(list.total).toBe(count);
+    }
+  }
   expect(
-    page.list.items
-      .filter(({ updateWaiting }) => updateWaiting)
-      .map(({ citation }) => citation),
-  ).toEqual(["PN1"]);
+    (await show({ state: "waiting", organization: "Peace Corps" }))
+      .organizationCounts,
+  ).toEqual([{ organization: "Peace Corps", count: 1 }]);
 });
 
 test("an unknown filter or Congress gives an empty list and not everything", async () => {
@@ -215,7 +276,15 @@ test("an unknown filter or Congress gives an empty list and not everything", asy
 test("takes the time and the gaps from the last run that succeeded", async () => {
   expect(await show()).toMatchObject({
     updated: null,
-    gaps: { rejected: 0, malformedOrganizations: 0, unlisted: 0 },
+    gaps: {
+      rejected: 0,
+      malformedOrganizations: 0,
+      unlisted: 0,
+      unlistedIds: [],
+      lagging: 0,
+      unknownAfterOutcome: 0,
+      outcomeOnlyInText: 0,
+    },
   });
   const finishedAt = new Date("2026-12-30T00:00:00Z");
   const run = { source: "nominations", startedAt: finishedAt };
@@ -230,12 +299,36 @@ test("takes the time and the gaps from the last run that succeeded", async () =>
       ...run,
       status: "succeeded",
       finishedAt,
-      summary: { rejected: 2, malformedOrganizations: 1, unlisted: 3 },
+      summary: {
+        rejected: 2,
+        malformedOrganizations: 1,
+        unlisted: 3,
+        unlistedIds: ["118 PN7", "119 PN2", "119 PN3-1"],
+        lagging: 4,
+        unknownAfterOutcome: 5,
+        outcomeOnlyInText: 6,
+      },
     },
     { ...run, status: "failed", finishedAt: new Date("2026-12-31T00:00:00Z") },
   ]);
   expect(await show()).toMatchObject({
     updated: finishedAt,
-    gaps: { rejected: 2, malformedOrganizations: 1, unlisted: 3 },
+    gaps: {
+      rejected: 2,
+      malformedOrganizations: 1,
+      // Of this Congress, as far as the run names them all.
+      unlisted: 2,
+      unlistedIds: ["PN2", "PN3-1"],
+      lagging: 4,
+      unknownAfterOutcome: 5,
+      outcomeOnlyInText: 6,
+    },
+  });
+  await db.update(ingestRuns).set({
+    summary: { unlisted: 30, unlistedIds: ["118 PN7", "119 PN2"] },
+  });
+  expect((await show()).gaps).toMatchObject({
+    unlisted: 30,
+    unlistedIds: ["PN2"],
   });
 });

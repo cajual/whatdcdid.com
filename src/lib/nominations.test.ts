@@ -1,6 +1,9 @@
 import { expect, test } from "vitest";
 import {
+  barParts,
   civilianHeading,
+  confirmationTimes,
+  daysBetween,
   nominationNotes,
   nominationsPath,
   parseNominationParams,
@@ -66,13 +69,16 @@ const notesWith = (count: number, organization?: string) =>
   nominationNotes(
     {
       stateCounts: [{ state: "waiting", count }],
-      updatesWaiting: count,
       unknownActions: count,
       withoutOrganization: count,
       gaps: {
         rejected: count,
         unlisted: count,
+        unlistedIds: count === 1 ? ["PN7"] : ["PN7", "PN8", "PN9"],
         malformedOrganizations: count,
+        lagging: count,
+        unknownAfterOutcome: count,
+        outcomeOnlyInText: count,
       },
     },
     organization,
@@ -84,19 +90,93 @@ test("says nothing when nothing is in doubt", () => {
 
 test("says every way in which the numbers may be off", () => {
   expect(notesWith(1, "Peace Corps")).toEqual([
-    "1 nomination still waits for its details, so the number of any outcome, or of lists, may be up to 1 too low.",
-    "1 nomination has an update on Congress.gov that is not loaded yet, so it may now have another outcome.",
+    "1 nomination waits for an update, so the number of any outcome, or of lists, may be up to 1 too low.",
+    "For 1 nomination, Congress.gov's details were behind its own list when this site last looked. A nomination waits until they have caught up.",
     "1 of those without a final action has an entry in the record of a kind this site does not know, so the number without a final action may be up to 1 too high.",
+    "The latest action of up to 1 of those without a final action reads like an outcome that the record does not mark as one.",
+    "Up to 1 nomination with an outcome has a later entry in the record of a kind this site does not know, so that outcome may no longer hold.",
     "1 entry in Congress.gov's list could not be read, so the numbers on this page may be up to 1 too low.",
-    "Congress.gov no longer lists 1 nomination stored here, so the numbers on this page may be up to 1 too high.",
+    "Congress.gov no longer lists 1 nomination that this site still counts (PN7), so the numbers on this page may be up to 1 too high.",
     "1 civilian nomination has no organization here and is in no organization's list.",
     "The organization of 1 nomination could not be read, so the numbers for an organization may be off by up to 1.",
   ]);
   const several = notesWith(1200);
   // The two on organizations are only for a list limited to one.
-  expect(several).toHaveLength(5);
+  expect(several).toHaveLength(7);
   expect(several[0]).toBe(
-    "1,200 nominations still wait for their details, so the number of any outcome, or of lists, may be up to 1,200 too low.",
+    "1,200 nominations wait for an update, so the number of any outcome, or of lists, may be up to 1,200 too low.",
   );
-  expect(several[3]).toContain("1,200 entries in Congress.gov's list");
+  expect(several[5]).toContain("1,200 entries in Congress.gov's list");
+  expect(several[6]).toContain(
+    "1,200 nominations that this site still counts (among them PN7, PN8, PN9)",
+  );
+});
+
+test("says nothing of lagging details when nothing on the page waits", () => {
+  const notes = nominationNotes(
+    {
+      stateCounts: [],
+      unknownActions: 0,
+      withoutOrganization: 0,
+      gaps: {
+        rejected: 0,
+        unlisted: 0,
+        unlistedIds: [],
+        malformedOrganizations: 0,
+        lagging: 3,
+        unknownAfterOutcome: 0,
+        outcomeOnlyInText: 0,
+      },
+    },
+    undefined,
+  );
+  expect(notes).toEqual([]);
+});
+
+test("groups the days to a confirmation, with empty groups between", () => {
+  const times = confirmationTimes([
+    { days: 0, count: 1 },
+    { days: 29, count: 1 },
+    { days: 30, count: 2 },
+    { days: 95, count: 3 },
+  ]);
+  expect(times).toEqual({
+    total: 7,
+    median: 30,
+    longest: 95,
+    groups: [
+      { from: 0, to: 29, count: 2 },
+      { from: 30, to: 59, count: 2 },
+      { from: 60, to: 89, count: 0 },
+      { from: 90, to: 119, count: 3 },
+    ],
+  });
+  expect(confirmationTimes([])).toBeNull();
+});
+
+test("takes the lower of the two in the middle, so half took at most that long", () => {
+  const median = (...days: number[]) =>
+    confirmationTimes(days.map((day) => ({ days: day, count: 1 })))?.median;
+  expect(median(5)).toBe(5);
+  expect(median(5, 9)).toBe(5);
+  expect(median(5, 9, 11)).toBe(9);
+});
+
+test("the parts of the bar fill it, and a tiny one can still be seen", () => {
+  const parts = barParts([
+    { state: "confirmed", count: 9998 },
+    { state: "rejected", count: 2 },
+  ]);
+  expect(parts.map(({ state }) => state)).toEqual(["confirmed", "rejected"]);
+  const [first, second] = parts;
+  expect(first?.x).toBe(0);
+  // On a phone, more than the gap of 2 pixels around it.
+  expect((360 * (second?.width ?? 0)) / 100).toBeGreaterThan(4);
+  expect((first?.width ?? 0) + (second?.width ?? 0)).toBeCloseTo(100);
+  expect(second?.x).toBeCloseTo(first?.width ?? 0);
+});
+
+test("counts the days between two dates", () => {
+  expect(daysBetween("2026-06-01", "2026-12-10")).toBe(192);
+  expect(daysBetween("2026-03-07", "2026-03-09")).toBe(2);
 });
