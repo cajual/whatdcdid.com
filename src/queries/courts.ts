@@ -104,19 +104,25 @@ function listsSummary(db: Db) {
   );
 }
 
-/** What the home page shows of a term. */
+/** An opinion as far as the home page counts it. */
+export interface JudgedOpinion {
+  decidedOn: string;
+  docketNumber: string;
+  judgment: Pick<
+    NonNullable<OpinionRow["judgment"]>,
+    "result" | "isRemanded" | "majorityCount" | "dissentCount"
+  > | null;
+}
+
+/** What the home page shows of the Court: the term in progress, and the one before it. */
 export interface CourtsSummary {
   term: number;
   /** Null if the site has none and the Court's list is not known to have none. */
   opinions: number | null;
-  arguments: number | null;
-  /** The newest three opinions. */
-  newest: (Pick<
-    OpinionRow,
-    "rNumber" | "decidedOn" | "caseName" | "docketNumber"
-  > & { judgment: { result: Result | null; entryText: string } | null })[];
   counts: TermCounts | null;
   missing: CourtList[];
+  /** The last complete term, with every opinion of it that the site has. */
+  last: { term: number; opinions: JudgedOpinion[]; counts: TermCounts | null };
   updated: Date | null;
 }
 
@@ -138,36 +144,32 @@ const readJudgment = and(
   eq(courtJudgments.rulesVersion, JUDGMENT_RULES_VERSION),
 );
 
-/** One query, because the home page makes many. */
+/** One query, because the home page makes many. `term` is the one in progress. */
 export async function courtsSummary(
   db: Db,
   term: number,
 ): Promise<CourtsSummary> {
-  const newest = db
+  const judged = db
     .select({
-      rNumber: sql`${courtOpinions.rNumber}`.as("rNumber"),
       decidedOn: sql`${courtOpinions.decidedOn}`.as("decidedOn"),
-      caseName: sql`${courtOpinions.caseName}`.as("caseName"),
       docketNumber: sql`${courtOpinions.docketNumber}`.as("docketNumber"),
       judgment:
-        sql`case when ${courtJudgments.term} is not null then json_build_object('result', ${courtJudgments.result}, 'entryText', ${courtJudgments.entryText}) end`.as(
-          "judgment",
-        ),
+        sql`case when ${courtJudgments.term} is not null then json_build_object(
+          'result', ${courtJudgments.result}, 'isRemanded', ${courtJudgments.isRemanded},
+          'majorityCount', ${courtJudgments.majorityCount}, 'dissentCount', ${courtJudgments.dissentCount}
+        ) end`.as("judgment"),
     })
     .from(courtOpinions)
     .leftJoin(courtJudgments, readJudgment)
-    .where(eq(courtOpinions.term, term))
-    .orderBy(desc(courtOpinions.decidedOn), desc(courtOpinions.rNumber))
-    .limit(3)
-    .as("n");
+    .where(eq(courtOpinions.term, term - 1))
+    .orderBy(asc(courtOpinions.decidedOn), asc(courtOpinions.rNumber))
+    .as("j");
   const [row] = await db
     .select({
       opinions: sql<number>`(select count(*)::int from ${courtOpinions} where ${courtOpinions.term} = ${term})`,
-      arguments: sql<number>`(select count(*)::int from ${courtArguments} where ${courtArguments.term} = ${term})`,
-      newest: sql<CourtsSummary["newest"]>`(
-        select coalesce(json_agg(n order by n."decidedOn" desc, n."rNumber" desc), '[]')
-        from ${newest}
-      )`,
+      last: sql<
+        JudgedOpinion[]
+      >`(select coalesce(json_agg(j), '[]') from ${judged})`,
       summary: listsSummary(db),
       updated: latestFinish(db, "supreme-court"),
     })
@@ -177,10 +179,13 @@ export async function courtsSummary(
   return {
     term,
     opinions: knownCount(row.opinions, counts?.opinionsListed),
-    arguments: knownCount(row.arguments, counts?.argumentsListed),
-    newest: row.newest,
     counts,
     missing: missingLists(row.summary, term),
+    last: {
+      term: term - 1,
+      opinions: row.last,
+      counts: termCounts(row.summary, term - 1),
+    },
     updated: row.updated,
   };
 }

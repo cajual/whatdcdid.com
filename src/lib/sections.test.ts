@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { allOf } from "./congress-param";
 import { lineStops, type Section, sectionOf, stations } from "./sections";
 
 test.each([
@@ -50,7 +51,7 @@ test.each([
 test("the stations keep the Congress, and the filters of the addresses given", () => {
   const hrefs = lineStops("congress", {
     pathname: "/votes",
-    congress: 119,
+    congresses: { ...allOf(119), members: 120 },
     views: [
       { href: "/votes?congress=119&chamber=house" },
       { href: "/votes/members?congress=119&chamber=house" },
@@ -63,12 +64,13 @@ test("the stations keep the Congress, and the filters of the addresses given", (
     "/votes?congress=119&chamber=house",
     "/votes/parties?congress=119",
     "/votes/members?congress=119&chamber=house",
-    "/members?congress=119",
+    "/members?congress=120",
     "/nominations?congress=119",
   ]);
   // The page on agencies has no Congress.
   expect(
-    lineStops("agencies", { pathname: "/agencies", congress: 119 })[0]?.href,
+    lineStops("agencies", { pathname: "/agencies", congresses: allOf(119) })[0]
+      ?.href,
   ).toBe("/agencies");
 });
 

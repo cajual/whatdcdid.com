@@ -276,42 +276,48 @@ test("a run that stored the lists and then failed still says what was read, and 
   });
 });
 
-test("the home page gets the term's numbers and its newest three opinions", async () => {
+test("the home page gets the term's number and every opinion of the term before", async () => {
   expect(await courtsSummary(db, 2026)).toEqual({
     term: 2026,
     opinions: null,
-    arguments: null,
-    newest: [],
     counts: null,
     missing: [],
+    last: { term: 2025, opinions: [], counts: null },
     updated: null,
   });
-  for (const [rNumber, decidedOn] of [
-    [1, "2026-10-14"],
-    [2, "2026-12-09"],
-    [3, "2026-12-09"],
-    [4, "2026-11-09"],
-  ] as const) {
-    await addOpinion(db, 2026, rNumber, { decidedOn });
-  }
-  await addOpinion(db, 2025, 1);
-  await addArgument(db, 2026, "24-1", "2026-10-06");
-  const at = await addRun(1, summarizeTerm(2026, none));
+  await addOpinion(db, 2026, 1);
+  await addOpinion(db, 2026, 2);
+  await addOpinion(db, 2024, 1);
+  await addOpinion(db, 2025, 1, { decidedOn: "2026-06-30" });
+  await addOpinion(db, 2025, 2, { decidedOn: "2026-01-14" });
+  await addJudgment(db, 2025, 1, { majorityCount: 8, dissentCount: 1 });
+  const at = await addRun(1, summarizeTerm(2025, { ...none, decrees: 5 }));
   await addRun(2, {}, "failed");
-  const page = await courtsSummary(db, 2026);
-  expect(page).toMatchObject({ opinions: 4, arguments: 1, updated: at });
-  expect(page.newest).toEqual(
-    (await courtsPage(db, 2026)).opinions
-      .slice(0, 3)
-      .map(({ rNumber, decidedOn, caseName }) => ({
-        rNumber,
-        decidedOn,
-        caseName,
-        docketNumber: `2026-${rNumber}`,
-        judgment: null,
-      })),
-  );
-  expect(page.newest.map(({ rNumber }) => rNumber)).toEqual([3, 2, 4]);
+  expect(await courtsSummary(db, 2026)).toMatchObject({
+    opinions: 2,
+    updated: at,
+    last: {
+      term: 2025,
+      counts: { decrees: 5 },
+      opinions: [
+        {
+          decidedOn: "2026-01-14",
+          docketNumber: "2025-2",
+          judgment: null,
+        },
+        {
+          decidedOn: "2026-06-30",
+          docketNumber: "2025-1",
+          judgment: {
+            result: "reversed",
+            isRemanded: false,
+            majorityCount: 8,
+            dissentCount: 1,
+          },
+        },
+      ],
+    },
+  });
 });
 
 test("the home page gets a zero only for a list that had none", async () => {
@@ -326,7 +332,6 @@ test("the home page gets a zero only for a list that had none", async () => {
   });
   expect(await courtsSummary(db, 2026)).toMatchObject({
     opinions: 0,
-    arguments: null,
   });
   expect(await courtsSummary(db, 2027)).toMatchObject({
     opinions: null,
@@ -342,8 +347,8 @@ test("a judgment that older rules read is not shown, nor its positions", async (
   });
   const { opinions } = await courtsPage(db, 2026);
   expect(opinions[0]).toMatchObject({ judgment: null, positions: [] });
-  const { newest } = await courtsSummary(db, 2026);
-  expect(newest[0]).toMatchObject({ judgment: null });
+  const { last } = await courtsSummary(db, 2027);
+  expect(last.opinions[0]).toMatchObject({ judgment: null });
 });
 
 test("an opinion has its own judgment and positions, or none", async () => {
@@ -388,17 +393,4 @@ test("an opinion has its own judgment and positions, or none", async () => {
     ]),
   );
   expect(byNumber.slice(1).map(({ positions }) => positions)).toEqual([[], []]);
-
-  const { newest } = await courtsSummary(db, 2026);
-  expect(
-    newest.map(({ rNumber, docketNumber, judgment }) => [
-      rNumber,
-      docketNumber,
-      judgment,
-    ]),
-  ).toEqual([
-    [3, "2026-3", null],
-    [2, "2026-2", { result: null, entryText: "Judgment REVERSED." }],
-    [1, "2026-1", { result: "reversed", entryText: "Judgment REVERSED." }],
-  ]);
 });

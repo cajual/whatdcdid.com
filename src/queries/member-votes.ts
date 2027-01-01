@@ -211,6 +211,25 @@ function toMember(rows: [CountedMember, ...CountedMember[]]): MemberVoteTally {
 }
 
 /**
+ * The members whom the record links, with their votes in one chamber, for the home page. It leaves
+ * out the senators that only a name and a state tell apart, because it needs who was listed in
+ * every vote, and that cannot be known of them.
+ */
+export async function linkedTallies(
+  db: Db,
+  request: { congress: number; chamber: Chamber },
+): Promise<MemberVoteTally[]> {
+  if (!isStorable(request.congress)) return [];
+  const byMember = Map.groupBy<string | null, CountedMember>(
+    await linkedMembers(db, request),
+    (row) => row.bioguideId,
+  );
+  return [...byMember.values()].flatMap(([first, ...others]) =>
+    first ? [toMember([first, ...others])] : [],
+  );
+}
+
+/**
  * Everyone listed in a vote of the Congress, in one snapshot and in no useful order. The page
  * sorts them, because it needs all of them for any order.
  */

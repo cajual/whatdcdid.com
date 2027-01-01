@@ -21,7 +21,7 @@ The site is being rebuilt in the poster design that Ryan chose on 2027-01-01 ([t
 
 **What the tests check** (`src/styles/tokens.test.ts`). Each accent has at least 4.5 to 1 on the page and on a card, and is at least 40 from the blue and the red of the parties in its theme, measured as the CIE76 distance in CIELAB. The text on each line, on pink, and on a dark block has at least 4.5 to 1. The line colours are held to 35 from the parties' colours and not 40: orange is 36 from the Republicans' red and purple 39 from the Democrats' blue, and Ryan chose both. A line never stands near a party's mark without its name, so the text is not the risk, but no nearer colour may be added. The accent of Courts is a brown for the same reason: a readable dark orange would be only 25 to 30 from that red.
 
-**How a page gets its colours.** `sectionOf` in `src/lib/sections.ts` finds the section from the address, and the layout puts it on `body` as `data-section`. The rules in `src/styles/base.css` turn that into `--accent`, its paler `--accent-tint`, `--line`, and `--on-line`. A component uses only those and never names a section. Part of a page can belong to another section: put `data-section` on it, as each column of the home page does.
+**How a page gets its colours.** `sectionOf` in `src/lib/sections.ts` finds the section from the address, and the layout puts it on `body` as `data-section`. The rules in `src/styles/base.css` turn that into `--accent`, its paler `--accent-tint`, `--line`, and `--on-line`. A component uses only those and never names a section. Part of a page can belong to another section: put `data-section` on it, as each chapter of the home page does.
 
 **Where the line colour is used:** the metro lines, the title's background in the light theme, the start of the rule under a heading, the top edge of a card, the square behind an icon, and `LineBadge`. **Where the accent is used:** icons without a square, the marks in a chart, and a page's title in the dark theme.
 
@@ -29,10 +29,10 @@ The site is being rebuilt in the poster design that Ryan chose on 2027-01-01 ([t
 
 - They never say that a number is good or bad. The bar of yes and no votes stays in the ink and a grey for that reason, because a colour could be read as approval.
 - They never stand for a party. Where a party is the subject, use `--dem`, `--rep`, and `--ind`, always with a letter or a name.
-- They are never the only sign of something. A chosen card also has `aria-current`, and the two chambers' lines are whole and dashed.
+- They are never the only sign of something. A chosen card also has `aria-current`, the lines of two series are whole and dashed, and the bars of the two chambers on the home page go up and down.
 - Running text stays in `--ink` or `--muted`.
 
-**Other colours.** `--highlight`, a pale gold, stands behind the thing that is chosen or pointed at. `--pink` marks the station the reader is at and is the colour of a sticker, and `--slab` is a dark block in either theme. `--line2`, a plum, is the second series of a chart, next to the first in the accent: the Senate's line beside the House's, and the money the government paid out beside what it took in. It follows the rule on distance from the parties' colours too. It is almost the president's accent in the light theme, so do not use it in a chart of that section. Green (`--law`) and amber (`--half`) mean "became law" and "passed one chamber", and the trackers on the home page use them in place of the accent.
+**Other colours.** `--highlight`, a pale gold, stands behind the thing that is chosen or pointed at. `--pink` marks the station the reader is at and is the colour of a sticker, and `--slab` is a dark block in either theme. `--line2`, a plum, is the second series of a chart, next to the first in the accent: the Senate's line beside the House's, and the money the government paid out beside what it took in. It follows the rule on distance from the parties' colours too. It is almost the president's accent in the light theme, so do not use it in a chart of that section. Green (`--law`) and amber (`--half`) mean "became law" and "passed one chamber".
 
 ## Icons
 
@@ -55,7 +55,7 @@ Ryan asked for a line like those of the Washington metro, because it "makes ever
 - Courts and Money have one page each, so their line has one station. We kept it, so that every section looks the same and has room for more.
 - On a narrow screen the strip can be swiped. A fade and an arrow say so. A small script opens it at the current station and takes the arrow away at the end. Without the script it opens at its start, and the arrow stays.
 
-**Down a page:** the class `metro` on a block, `Stop`, `MetroLane`, and `MetroBranch`, with their rules in `src/styles/metro.css`. No page uses them yet. They are for the stages that redo the bodies. `metro` draws the line in the left margin, or the right one with `on-right`, and `starts` or `ends` cut it at the first or last stop. `MetroLane` is a free band between two such blocks, where the line changes sides. Nothing else may stand in it, because a line never crosses text or a chart.
+**Down a page:** the class `metro` on a block, `Stop`, `MetroLane`, and `MetroBranch`, with their rules in `src/styles/metro.css`. No page uses them yet. They are for the stages that redo the other bodies. The home page has [its own](#the-trunk-of-the-home-page). `metro` draws the line in the left margin, or the right one with `on-right`, and `starts` or `ends` cut it at the first or last stop. `MetroLane` is a free band between two such blocks, where the line changes sides. Nothing else may stand in it, because a line never crosses text or a chart.
 
 - The mockups place these parts with CSS anchor positioning, which was tested only in Chromium. Here they are boxes and drawings of a fixed size, all measured in one unit, the edge of the line. We looked at them in Chromium and Firefox. Playwright's WebKit does not start on Ryan's machine, because a system library is missing, so Safari is still to be checked.
 - The unit is rounded to whole pixels. Without that, the browser rounds the borders of a box and not the strokes of a drawing, and the line has a notch where the two meet.
@@ -63,12 +63,26 @@ Ryan asked for a line like those of the Washington metro, because it "makes ever
 
 Nothing moves but a station under the pointer, and that not for a reader who asks for less motion.
 
+## The trunk of the home page
+
+Four lines run down the home page beside each other. `src/lib/trunk.ts` works out every path, in hundredths of the page's width, for a phone, a tablet, and a desktop. The markup has a drawing for each, and the stylesheet shows one, so the lines are complete without scripts.
+
+- `Chapter` is a stretch of the page on one colour, with a shaped upper edge. Its colours are the variables `--back`, `--fg`, `--second`, and `--up` in `src/styles/home.css`. In the dark theme the chapters are greys and the colour moves to the text and the marks.
+- `TrunkLane` is a free band in which the lines cross to the other side. Nothing else may stand in it.
+- `Leg` is a stretch with the lines down one side. Its text keeps clear of them by `--rail`.
+- A chart as wide as the page stands between two legs. The lines go into the ground above it (`into`) and come out below it (`out`).
+- `Branches` leave their chapter's line at 45 degrees and end at a station with a link.
+
+`.home` is a size container, and its measures are in `cqi`, so the page keeps its proportions on a wide screen. A container cannot ask for its own width, so the variables that change with the width are set on `.home > *`.
+
+`e2e/home.spec.ts` takes a point for every 6 pixels of each line at five widths, and fails if one is inside a line of text or a chart. Two things may cover a line, and then it runs behind them: the strip of facts and the round picture in Money.
+
 ## Blocks for one fact
 
-Each takes its words and numbers as properties and reads no data. No page uses them yet.
+Each takes its words and numbers as properties and reads no data. The home page uses all three.
 
 - `Sticker`: "Did you know", a figure, and one sentence. Its shape grows with the text, but a paragraph does not belong in it.
-- `NormTrack`: one value on a scale from zero beside the median of its group. Both numbers are text, and it always ends with "The record does not say why.", because a reader will look for a reason and the site has none to give.
+- `NormTrack`: one value on a scale from zero beside the median of its group. Both numbers are text, and it ends with "The record does not say why.", because a reader will look for a reason and the site has none to give. A group of them passes `why={false}` and says it once for all.
 - `Banner`: "Important to know", for one record with consequences, with its section, its date, and a link.
 
 ## Diagrams

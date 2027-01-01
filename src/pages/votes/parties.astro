@@ -4,7 +4,6 @@ import PartyVotes from "../../components/PartyVotes.astro";
 import Sources from "../../components/Sources.astro";
 import { db } from "../../db/instance";
 import Base from "../../layouts/Base.astro";
-import { congressFromParam } from "../../lib/congress-param";
 import { ordinal } from "../../lib/format";
 import { pageLinks } from "../../lib/next-pages";
 import { now } from "../../lib/now";
@@ -13,12 +12,14 @@ import { SITE_NAME, votesPath } from "../../lib/site";
 import { parseVotesParams } from "../../lib/vote-params";
 import { voteSources } from "../../lib/votes";
 import { partyVotesPage } from "../../queries/party-votes";
+import { shownCongresses } from "../../queries/shown-congresses";
 
 // The definitions are in docs/wiki/party-votes.md.
 
 const time = now();
 const { searchParams } = Astro.url;
-const congress = congressFromParam(searchParams.get("congress"), time);
+const shown = await shownCongresses(db, searchParams.get("congress"), time);
+const congress = shown.votes;
 const { chamber, kind } = parseVotesParams(searchParams, time);
 const request = { congress, chamber, kind };
 
@@ -27,11 +28,12 @@ const { updated, sources, behind, ...figures } = await partyVotesPage(
   request,
 );
 
-const pages = pageLinks(congress);
+const pages = pageLinks(shown);
 const congressName = `${ordinal(congress)} Congress`;
 ---
 
 <Base
+  congresses={shown}
   title={`How the parties voted, ${congressName} | ${SITE_NAME}`}
   lastUpdated={updated}
   sources={sources}
@@ -44,7 +46,7 @@ const congressName = `${ordinal(congress)} Congress`;
   <p slot="head">
     A party-line vote is one in which more than half of the Democrats who voted yes or no voted one way and more than half of the Republicans who voted yes or no voted the other way. Votes in which either party cast no yes or no votes, attendance calls, and elections are left out. <a href="/methodology#party-votes">How this is counted</a>
   </p>
-  <CongressSwitch current={congress} now={time} />
+  <CongressSwitch current={congress} now={time} kind="votes" shown={shown} />
   <PartyVotes request={request} now={time} {...figures} />
   {sources.length > 0 && <Sources items={voteSources(sources)} />}
 </Base>

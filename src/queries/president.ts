@@ -120,17 +120,37 @@ async function currentPresident(db: Db): Promise<{
   };
 }
 
+const signedBy = (presidentId: string) =>
+  and(inTerm, eq(presidentialDocuments.presidentId, presidentId));
+
+/** What a president signed in the term, by month and kind, oldest first. */
+function signedMonths(db: Db, presidentId: string): Promise<MonthCount[]> {
+  const month = sql<string>`to_char(${day}, 'YYYY-MM')`;
+  return db
+    .select({ month, kind: presidentialDocuments.kind, count: count() })
+    .from(presidentialDocuments)
+    .where(signedBy(presidentId))
+    .groupBy(month, presidentialDocuments.kind)
+    .orderBy(month, presidentialDocuments.kind);
+}
+
 /**
  * The executive orders the current president signed in this term, or null without a document from
- * it that names a president, with the other counts of `currentPresident`.
+ * it that names a president, every document by month and kind, and the other counts of
+ * `currentPresident`.
  */
 export async function signedOrders(db: Db): Promise<{
   orders: number | null;
+  months: MonthCount[];
   unnamed: number;
   otherPresident: number;
 }> {
   const { president, ...others } = await currentPresident(db);
-  return { orders: president?.orders ?? null, ...others };
+  return {
+    orders: president?.orders ?? null,
+    months: president ? await signedMonths(db, president.id) : [],
+    ...others,
+  };
 }
 
 /** What the president's page shows, in one snapshot. */
@@ -190,17 +210,8 @@ export function presidentPage(
       };
     }
 
-    const signed = and(
-      inTerm,
-      eq(presidentialDocuments.presidentId, president.id),
-    );
-    const month = sql<string>`to_char(${day}, 'YYYY-MM')`;
-    const months = await snapshot
-      .select({ month, kind: presidentialDocuments.kind, count: count() })
-      .from(presidentialDocuments)
-      .where(signed)
-      .groupBy(month, presidentialDocuments.kind)
-      .orderBy(month, presidentialDocuments.kind);
+    const signed = signedBy(president.id);
+    const months = await signedMonths(snapshot, president.id);
     const total = months
       .filter((counted) => !kind || counted.kind === kind)
       .reduce((sum, counted) => sum + counted.count, 0);

@@ -7,7 +7,11 @@ import {
   nominationPositions,
   nominations,
 } from "../db/schema";
-import { nominationStates, nominationsPage } from "./nominations";
+import {
+  nominationStates,
+  nominationsPage,
+  nominationsSummary,
+} from "./nominations";
 
 // test/db/setup.ts has already checked that this is set and names a test database.
 const { db, close } = createDb(process.env.TEST_DATABASE_URL ?? "");
@@ -100,6 +104,22 @@ async function addOneOfEach() {
   await add(10, { ...confirmed, needsDetail: true });
   await addRun({ unlisted: 1, unlistedIds: ["119 PN10"] });
 }
+
+test("the home page's numbers are those of the page of nominations", async () => {
+  expect(await nominationsSummary(db, 119)).toEqual({
+    stateCounts: [],
+    updated: null,
+  });
+  await addOneOfEach();
+  const { stateCounts, updated } = await nominationsSummary(db, 119);
+  expect(updated).toEqual(new Date("2026-12-30T00:00:00Z"));
+  const shown = (await show()).stateCounts;
+  expect(stateCounts).toHaveLength(shown.length);
+  expect(stateCounts).toEqual(expect.arrayContaining(shown));
+  expect(await nominationsSummary(db, 2_147_483_648)).toMatchObject({
+    stateCounts: [],
+  });
+});
 
 test("every nomination is counted once, and every number is that of its list", async () => {
   await addOneOfEach();

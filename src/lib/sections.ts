@@ -1,3 +1,5 @@
+import type { Congresses, RecordKind } from "./congress-param";
+
 // The sections of the site. Each has a colour, an icon, a page where it starts, and a metro line
 // with a station for each of its pages.
 // docs/wiki/design-system.md has the rules for the colours.
@@ -33,19 +35,19 @@ export function sectionOf(pathname: string): Section | undefined {
 interface Station {
   label: string;
   href: string;
-  /** Whether the page takes a Congress in its address. */
-  hasCongress?: true;
+  /** What the page shows of one Congress, if it takes one in its address. */
+  kind?: RecordKind;
 }
 
 const nominations: Station = {
   label: "Nominations",
   href: "/nominations",
-  hasCongress: true,
+  kind: "nominations",
 };
 const president: Station = {
   label: "President",
   href: "/president",
-  hasCongress: true,
+  kind: "laws",
 };
 
 /**
@@ -54,13 +56,13 @@ const president: Station = {
  */
 export const stations: Record<Section, Station[]> = {
   congress: [
-    { label: "Bills", href: "/bills", hasCongress: true },
-    { label: "Topics", href: "/topics", hasCongress: true },
-    { label: "Bills by party", href: "/bills/parties", hasCongress: true },
-    { label: "Votes", href: "/votes", hasCongress: true },
-    { label: "Party votes", href: "/votes/parties", hasCongress: true },
-    { label: "Member votes", href: "/votes/members", hasCongress: true },
-    { label: "Members", href: "/members", hasCongress: true },
+    { label: "Bills", href: "/bills", kind: "bills" },
+    { label: "Topics", href: "/topics", kind: "topics" },
+    { label: "Bills by party", href: "/bills/parties", kind: "bills" },
+    { label: "Votes", href: "/votes", kind: "votes" },
+    { label: "Party votes", href: "/votes/parties", kind: "votes" },
+    { label: "Member votes", href: "/votes/members", kind: "votes" },
+    { label: "Members", href: "/members", kind: "members" },
     nominations,
   ],
   president: [president, nominations, { label: "Agencies", href: "/agencies" }],
@@ -83,12 +85,12 @@ export function lineStops(
   section: Section,
   {
     pathname,
-    congress,
+    congresses,
     views = [],
   }: {
     pathname: string;
-    /** The Congress the reader is looking at, which the stations keep. */
-    congress?: number | undefined;
+    /** The Congress that the stations keep, for each kind of record. */
+    congresses?: Congresses | undefined;
     /** Addresses of some of the stations that also keep the page's filters. */
     views?: { href: string }[] | undefined;
   },
@@ -97,13 +99,11 @@ export function lineStops(
   const [here] = stations[section]
     .filter(({ href }) => path === href || path.startsWith(`${href}/`))
     .sort((a, b) => b.href.length - a.href.length);
-  return stations[section].map(({ label, href, hasCongress }) => ({
+  return stations[section].map(({ label, href, kind }) => ({
     label,
     href:
       views.find((view) => view.href.split("?")[0] === href)?.href ??
-      (hasCongress && congress !== undefined
-        ? `${href}?congress=${congress}`
-        : href),
+      (kind && congresses ? `${href}?congress=${congresses[kind]}` : href),
     section: sectionOf(href) ?? section,
     current: href !== here?.href ? undefined : path === href ? "page" : "true",
   }));

@@ -1,0 +1,41 @@
+---
+import { lineX, trunkLines, trunkSizes } from "../../lib/trunk";
+
+// A stretch of a chapter with the four lines down one side of it. A chart as wide as the page
+// stands between two legs, where the lines go through a tunnel: an opening above it and one below.
+
+type Props = {
+  side: "left" | "right";
+  /** Whether the lines go into the ground at the end of the leg. */
+  into?: boolean;
+  /** Whether they come out of it at the start. */
+  out?: boolean;
+  class?: string;
+};
+
+const { side, into = false, out = false, class: name } = Astro.props;
+---
+
+<div class:list={["leg", side, { into, out }, name]}>
+  <div class="rail" aria-hidden="true" data-rail={side}>
+    {
+      trunkSizes.map((size) => (
+        <svg class={size.name}>
+          <rect class="casing" x={`${lineX(size, 0, side) - size.edge / 2 - 0.15}%`} width={`${3 * size.pitch + size.edge + 0.3}%`} height="100%" />
+          {trunkLines.map((line, index) => {
+            const x = lineX(size, index, side);
+            return (
+              <>
+                <rect class="edge" x={`${x - size.edge / 2}%`} width={`${size.edge}%`} height="100%" />
+                <rect class={`line ${line}`} x={`${x - size.colour / 2}%`} width={`${size.colour}%`} height="100%" />
+              </>
+            );
+          })}
+        </svg>
+      ))
+    }
+  </div>
+  {out && <span class="port out" aria-hidden="true"></span>}
+  <slot />
+  {into && <span class="port into" aria-hidden="true"></span>}
+</div>

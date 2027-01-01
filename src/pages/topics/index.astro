@@ -4,37 +4,40 @@ import Sources from "../../components/Sources.astro";
 import TopicCards from "../../components/TopicCards.astro";
 import { db } from "../../db/instance";
 import Base from "../../layouts/Base.astro";
-import { congressFromParam } from "../../lib/congress-param";
 import { ordinal } from "../../lib/format";
 import { pageLinks } from "../../lib/next-pages";
 import { now } from "../../lib/now";
 import { billPages } from "../../lib/related-pages";
 import { SITE_NAME } from "../../lib/site";
+import { shownCongresses } from "../../queries/shown-congresses";
 import { topicsPage } from "../../queries/topics";
 
 // What a topic is, and what the numbers leave out, is in docs/wiki/topics.md.
 
 const time = now();
-const congress = congressFromParam(
+const shown = await shownCongresses(
+  db,
   Astro.url.searchParams.get("congress"),
   time,
 );
+const congress = shown.topics;
 const { updated, ...counted } = await topicsPage(db, congress);
 
-const pages = pageLinks(congress);
+const pages = pageLinks(shown);
 const congressName = `${ordinal(congress)} Congress`;
 ---
 
 <Base
+  congresses={shown}
   title={`Topics, ${congressName} | ${SITE_NAME}`}
   lastUpdated={updated}
   sources={["Congress.gov"]}
   trail={{ congress, current: "Topics" }}
-  views={billPages({ congress })}
+  views={billPages({ congress }, shown)}
   next={[pages.votes, pages.members, pages.president]}
 >
   <h1 slot="head">Topics <span class="slab">in the {congressName}</span></h1>
-  <CongressSwitch current={congress} now={time} />
+  <CongressSwitch current={congress} now={time} kind="topics" shown={shown} />
   <TopicCards congress={congress} now={time} {...counted} />
   <Sources items={[{ label: "Congress.gov", href: "https://www.congress.gov/" }]} />
 </Base>

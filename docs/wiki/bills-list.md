@@ -40,12 +40,22 @@ A bill that no party's list has is in one sentence only. This matters for a list
 
 ## Dates
 
-Three parameters limit the list to bills to which something happened in a range of days. The home page's cards link to such lists.
+Three parameters limit the list to bills to which something happened in a range of days. The chart on the home page links to such a list.
 
 | Parameter | Value |
 | --- | --- |
-| `event` | `moved`, `introduced`, `passed`, `law`, or `failed`, as on [the home page](home-page.md#the-last-30-days) |
+| `event` | `moved`, `introduced`, `passed`, `law`, or `failed` |
 | `from`, `to` | Days as `YYYY-MM-DD`, both included |
+
+| Event | Counts a bill on |
+| --- | --- |
+| `moved` | Each day it had an action |
+| `introduced` | The day it was introduced |
+| `passed` | The day a chamber passed it |
+| `law` | The day it became law |
+| `failed` | The day of a failed vote |
+
+`moved` goes by the stored actions. A reserved number has an introduction date although nothing was introduced, so `introduced` leaves it out until it has an action. The last three go by the [milestone dates](data-model.md#milestone-dates). A date filled by an older version of the rules is not counted until the ingest has filled it again. A bill that a chamber passed twice, or that failed twice in one, is counted on the later date only, because its row has room for one.
 
 They work only together. If one is missing or wrong, or `from` is after `to`, the page ignores all three, as it does an unknown stage. The form has no fields for them but sends them along, and the bars and page links keep them. A sentence above the list gives the event and the dates, with a link that drops them and keeps the other filters. A list by `moved` has every bill with an action in the range. Its rows still show the latest action, and the order goes by it, so a row can show a date after the range. "Clear filters" drops everything.
 

@@ -3,15 +3,16 @@ import MoneyFigures from "../components/MoneyFigures.astro";
 import Sources from "../components/Sources.astro";
 import { db } from "../db/instance";
 import Base from "../layouts/Base.astro";
-import { congressFromParam } from "../lib/congress-param";
 import { afterMoney } from "../lib/next-pages";
 import { now } from "../lib/now";
 import { SITE_NAME } from "../lib/site";
 import { moneyPage } from "../queries/money";
+import { shownCongresses } from "../queries/shown-congresses";
 
 // What each figure counts is in docs/wiki/money-page.md.
 
 const page = await moneyPage(db);
+const shown = await shownCongresses(db, null, now());
 const datasets = "https://fiscaldata.treasury.gov/datasets";
 ---
 
@@ -19,7 +20,7 @@ const datasets = "https://fiscaldata.treasury.gov/datasets";
   title={`The federal government's money | ${SITE_NAME}`}
   lastUpdated={page.updated}
   sources={["US Treasury"]}
-  next={afterMoney(congressFromParam(null, now()))}
+  next={afterMoney(shown)}
 >
   <h1 slot="head">The federal government's money</h1>
   <MoneyFigures {...page} />

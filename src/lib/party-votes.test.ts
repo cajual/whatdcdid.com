@@ -9,6 +9,7 @@ import {
   monthWindow,
   partyLineFigure,
   shadeOf,
+  shareOf,
   sharesByMonth,
   shareText,
   sumOf,
@@ -186,4 +187,17 @@ test("a share of the votes with the own party has one decimal, and none below 10
   expect(shareText({ part: 12_799, whole: 12_800 })).toBe("99.9%");
   expect(shareText({ part: 1, whole: 12_800 })).toBe("0.1%");
   expect(shareText({ part: 0, whole: 12_800 })).toBe("0.0%");
+});
+
+test.each([
+  [48, 50, 96],
+  // Half rounds up, also where the quotient has no exact binary form.
+  [1, 200, 1],
+  [201, 40000, 1],
+  [199, 40000, 0],
+  [29, 200, 15],
+  [0, 4, 0],
+  [0, 0, null],
+])("%i of %i is the share %s", (cast, possible, share) => {
+  expect(shareOf({ cast, possible })).toBe(share);
 });

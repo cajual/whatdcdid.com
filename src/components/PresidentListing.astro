@@ -3,7 +3,7 @@ import type { PresidentialDocumentKind } from "../db/schema";
 import { presidentialDocumentKinds } from "../db/schema";
 import { TERM_START } from "../federal-register/schemas";
 import { updateWaitingSentence } from "../lib/bills-list";
-import { emptyListSentence } from "../lib/congress-param";
+import { type Congresses, emptyListSentence } from "../lib/congress-param";
 import { formatCount, formatDate, ordinal } from "../lib/format";
 import { trackersLoading } from "../lib/home";
 import {
@@ -33,6 +33,8 @@ type Props = Pick<
 > & {
   kind: PresidentialDocumentKind | undefined;
   congress: number;
+  /** How the Congress was chosen, if the page has more than one to choose from. */
+  shown?: Congresses;
   /** Whether the address has the Congress, so that the links keep it. */
   named: boolean;
   now: Date;
@@ -46,6 +48,7 @@ const {
   billCounts,
   kind,
   congress,
+  shown,
   named,
   now,
   gaps,
@@ -120,6 +123,8 @@ const updates = updateWaitingSentence(
       <CongressSwitch
         current={congress}
         now={now}
+        kind="laws"
+        shown={shown}
         hrefOf={(other) => presidentPath({ kind, congress: other, page: documents.page })}
       />
       <p class="note">These are the bills of one Congress, not of the president's whole term.</p>

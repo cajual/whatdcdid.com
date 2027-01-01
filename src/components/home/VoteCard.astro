@@ -1,0 +1,200 @@
+---
+import { formatCount, formatDate } from "../../lib/format";
+import {
+  thresholdSentence,
+  voteExplanation,
+} from "../../lib/home-explanations";
+import { votePath } from "../../lib/site";
+import {
+  outcomeLabel,
+  requirementLine,
+  tieLine,
+  voteHeadline,
+  voteTitle,
+} from "../../lib/votes";
+import type { VoteRow } from "../../queries/votes";
+import LineBadge from "../LineBadge.astro";
+
+// One roll-call vote on a card of the home page. Its sentence, its result, and its title are the
+// ones of every list of votes.
+
+type Props = { vote: VoteRow };
+
+const { vote } = Astro.props;
+const { kind, yeas, nays, present } = vote;
+const outcome = outcomeLabel(vote);
+const cast = yeas + nays;
+const why = voteExplanation(vote);
+// The sentence says what was needed, so the line that does is not repeated.
+const notes = [
+  thresholdSentence(vote) ?? requirementLine(vote.requirement),
+  tieLine(vote),
+].filter((note) => note !== null);
+---
+
+<li class="vote linked">
+  <p class="meta">
+    <span><LineBadge section="congress" />{" "}{kind === "nomination" && <LineBadge section="president" />}</span>{" "}
+    <time datetime={vote.votedOn}>{formatDate(vote.votedOn)}</time>
+  </p>
+  <h3><a class="cover" href={votePath(vote)}>{voteHeadline(vote).headline}</a></h3>
+  <p class="title">{voteTitle(vote)?.text}</p>
+  {why && <p class="why">{why}</p>}
+  <div class="score">
+    {outcome && (
+      <p class:list={["result", vote.outcome]}>
+        {vote.outcome && (
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d={vote.outcome === "passed" ? "M2 8.500l4 4L14 3.500" : "M3 3l10 10M13 3L3 13"} />
+          </svg>
+        )}
+        {outcome}
+      </p>
+    )}
+    {kind === "quorum" ? (
+      <p class="tally"><span><b>{formatCount(present)}</b> present</span></p>
+    ) : kind !== "election" && (
+      <>
+        <p class="tally">
+          <span><b>{formatCount(yeas)}</b> yes</span>{" "}
+          <span><b>{formatCount(nays)}</b> no</span>
+        </p>
+        {cast > 0 && (
+          <svg class="bar" aria-hidden="true">
+            <rect class="no" width="100%" height="100%" />
+            <rect class="yes" width={`${(100 * yeas) / cast}%`} height="100%" />
+          </svg>
+        )}
+      </>
+    )}
+    {notes.map((note) => <p class="need">{note}</p>)}
+  </div>
+</li>
+
+<style>
+  .vote {
+    display: flex;
+    flex-direction: column;
+    padding: 1.1rem 1.2rem 1.2rem;
+    background: var(--surface);
+    color: var(--ink);
+  }
+
+  p {
+    margin: 0;
+  }
+
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.8rem;
+    align-items: center;
+    justify-content: space-between;
+    font-weight: 600;
+    font-size: 0.95rem;
+  }
+
+  h3 {
+    margin: 0.7rem 0 0.35rem;
+    font: 800 1.3rem / 1.14 var(--head);
+    text-wrap: pretty;
+  }
+
+  h3 a {
+    text-decoration: none;
+  }
+
+  .vote:hover h3 a {
+    text-decoration: underline;
+  }
+
+  /* Titles run to hundreds of characters. The vote's own page has them whole. */
+  .title {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: 1rem;
+    line-height: 1.35;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
+  .why {
+    margin-top: 0.5rem;
+    font-size: 1rem;
+    line-height: 1.35;
+  }
+
+  .score {
+    margin-top: auto;
+    padding-top: 0.7rem;
+  }
+
+  /* Filled with a check, or an outline with a cross. */
+  .result {
+    display: inline-flex;
+    gap: 0.4em;
+    align-items: center;
+    padding: 0.3em 0.5em;
+    border: 3px solid var(--ink);
+    font: 900 1.05rem / 1 var(--head);
+    text-transform: uppercase;
+    rotate: -3deg;
+  }
+
+  .passed {
+    background: var(--ink);
+    color: var(--surface);
+  }
+
+  .result svg {
+    width: 0.9em;
+    height: 0.9em;
+    fill: none;
+    stroke: currentcolor;
+    stroke-width: 3.5;
+  }
+
+  .tally {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    margin-top: 0.5rem;
+    font-weight: 600;
+    line-height: 1;
+  }
+
+  .tally b {
+    font: 900 3.2rem / 0.82 var(--sans);
+    letter-spacing: -0.05em;
+  }
+
+  .tally span + span b {
+    font-size: 2.1rem;
+  }
+
+  .bar {
+    display: block;
+    width: 100%;
+    height: 1.4rem;
+    margin-top: 0.6rem;
+    border: 3px solid var(--ink);
+    /* Keeps the bar when a forced-colours mode replaces the colours. */
+    forced-color-adjust: none;
+  }
+
+  .yes {
+    fill: var(--ink);
+  }
+
+  .no {
+    fill: var(--surface);
+  }
+
+  .need {
+    margin-top: 0.5rem;
+    font-weight: 600;
+    font-size: 0.95rem;
+    line-height: 1.25;
+  }
+</style>

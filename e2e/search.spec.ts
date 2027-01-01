@@ -1,10 +1,13 @@
 import { expect, type Page, test } from "@playwright/test";
 import { pagePaths, sidewaysScroll } from "./pages";
 
+// The home page has a second form at its foot.
+const form = (page: Page) => page.getByRole("banner").getByRole("search");
+
 const field = (page: Page) =>
-  page
-    .getByRole("search")
-    .getByRole("searchbox", { name: "Search bills, members, and topics" });
+  form(page).getByRole("searchbox", {
+    name: "Search bills, members, and topics",
+  });
 
 const headings = (page: Page) =>
   page.getByRole("main").getByRole("heading", { level: 2 });
@@ -23,7 +26,7 @@ const searchable =
 test("every page has the field in its header", async ({ page }) => {
   for (const path of [...pagePaths, "/nowhere"]) {
     await page.goto(path);
-    await expect(page.getByRole("search"), path).toHaveCount(1);
+    await expect(form(page), path).toHaveCount(1);
     await expect(
       page.getByRole("banner").getByRole("searchbox"),
       path,
@@ -38,7 +41,7 @@ test("a search from the header works without scripts and shows only the bill the
   const page = await context.newPage();
   await page.goto("/");
   await field(page).fill("H.R. 1");
-  await page.getByRole("button", { name: "Search" }).click();
+  await form(page).getByRole("button", { name: "Search" }).click();
   await expect(page).toHaveURL("/search?q=H.R.+1");
   await expect(page).toHaveTitle("Search results for “H.R. 1” | What DC Did");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
@@ -201,7 +204,7 @@ async function headerBoxes(page: Page) {
   for (const part of [
     page.locator("header .name"),
     page.getByRole("navigation", { name: "Main" }),
-    page.getByRole("search"),
+    form(page),
     page.getByRole("button", { name: /^Switch to / }),
   ]) {
     const box = await part.boundingBox();

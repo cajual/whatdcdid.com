@@ -1,42 +1,81 @@
 import { spawn } from "node:child_process";
 import { expect, type Page, test } from "@playwright/test";
-import { dataUpdatedAt, e2eNowInThe120th } from "./fixtures";
-import { databaseInThe120th } from "./guard";
+import { dataUpdatedAt, e2eNow, e2eNowInThe120th } from "./fixtures";
+import { databaseInThe120th, databaseWithoutRecords } from "./guard";
 import { sidewaysScroll, storeThemeChoice } from "./pages";
 import { e2ePort } from "./ports";
 
-const cards = (page: Page) =>
-  page.getByRole("list", { name: "What to chart" }).getByRole("listitem");
-
-const trackerItems = (page: Page) =>
-  page.getByRole("list", { name: "Trackers" }).getByRole("listitem");
-
 const heading = (page: Page) => page.getByRole("heading", { level: 1 });
+
+/** One chapter of the page. */
+const chapter = (page: Page, id: string) => page.locator(`section#${id}`);
 
 /** The sentence above the rows of a list that says how many there are. */
 const listTotal = (page: Page) => page.locator("#list .total");
 
-test("the home page leads with the last 30 days and says when the data was last updated", async ({
+/** Runs the test against another copy of the built server, with its own database and clock. */
+async function withServer(
+  page: Page,
+  offset: number,
+  env: { DATABASE_URL: string; E2E_NOW: string },
+  run: (address: string) => Promise<void>,
+) {
+  const port = e2ePort(offset);
+  const address = `http://127.0.0.1:${port}`;
+  const server = spawn("node", ["dist/server/entry.mjs"], {
+    env: { ...process.env, ...env, HOST: "127.0.0.1", PORT: String(port) },
+    stdio: "ignore",
+  });
+  try {
+    await expect(async () => {
+      expect((await page.request.get(`${address}/healthz`)).status()).toBe(200);
+    }).toPass();
+    await run(address);
+  } finally {
+    server.kill();
+  }
+}
+
+test("the home page has its parts in order and says when the data was last updated", async ({
   page,
 }) => {
   const response = await page.goto("/");
   expect(response?.status()).toBe(200);
   await expect(page).toHaveTitle("What DC Did");
-  await expect(heading(page)).toHaveText(
-    /^\s*Last 30 days in Congress · November 16 to December 15, 2026\s+10\s+bills moved\s*$/,
-  );
+  await expect(heading(page)).toHaveText(/^\s*What\s+DC\s+Did\s*$/);
+  await expect(
+    page.getByRole("main").getByRole("heading", { level: 2 }),
+  ).toHaveText([
+    "From the record",
+    "Top headlines",
+    "Congress",
+    "Bills by topic",
+    "Far from the norm",
+    "President",
+    "Courts",
+    "Money",
+    "Who is in Congress",
+    "Where to go next",
+  ]);
   // Only one covered Congress has started, so there is nothing to choose between.
   await expect(
     page.getByRole("navigation", { name: "Choose a Congress" }),
   ).toHaveCount(0);
 
-  const updated = page.getByText("Data last updated");
+  const footer = page.getByRole("contentinfo");
+  const updated = footer.getByText("Data last updated");
   await expect(updated).toHaveText(
     "Data last updated December 15, 2026 at 11:30 AM UTC",
   );
   await expect(updated.locator("time")).toHaveAttribute(
     "datetime",
     dataUpdatedAt.toISOString(),
+  );
+  await expect(footer).toContainText(
+    "Sources: Congress.gov, Senate.gov, Federal Register",
+  );
+  await expect(footer).toContainText(
+    "Photographs: Carol M. Highsmith Archive, Library of Congress",
   );
 });
 
@@ -45,207 +84,261 @@ test("a Congress that the site does not have shows the current one", async ({
 }) => {
   for (const value of ["120", "118", "nonsense", ""]) {
     await page.goto(`/?congress=${value}`);
-    await expect(heading(page)).toContainText("10 bills moved");
-    await expect(page.getByRole("main")).toContainText("the 119th Congress");
+    await expect(chapter(page, "congress")).toContainText("the 119th Congress");
   }
 });
 
-test("each card has its total and the one before, and the last has no figure", async ({
+test("the newest law has a badge and a banner that leads to it", async ({
   page,
 }) => {
   await page.goto("/");
-  await expect(cards(page)).toHaveText([
-    /^\s*Bills with an action\s+10\s+4 in the 30 days before\s*$/,
-    /^\s*Introduced\s+4\s+1 in the 30 days before\s*$/,
-    /^\s*Passed a chamber\s+3\s+1 in the 30 days before\s*$/,
-    /^\s*Became law\s+2\s+1 in the 30 days before\s*$/,
-    /^\s*Failed a vote\s+2\s+1 in the 30 days before\s*$/,
-    /^\s*Roll-call votes\s+9\s+0 in the 30 days before\s*$/,
-    /^\s*Members voting\s+96%\s+No votes in the 30 days before\s*$/,
-    /^\s*Days in session\s+Not built yet\s*$/,
-  ]);
-  await expect(cards(page).getByRole("link")).toHaveCount(7);
-  await expect(page.getByRole("contentinfo")).toContainText(
-    "Sources: Congress.gov, Senate.gov, Federal Register",
+  await expect(page.locator(".opening")).toContainText(
+    /Newest law\s+H\.R\. 90104\s+became law on December 10, 2026\./,
   );
+  const record = chapter(page, "record");
+  await expect(record).toContainText("H.R. 90104 became law.");
+  await record.getByRole("link", { name: "Read about H.R. 90104" }).click();
+  await expect(page).toHaveURL("/bills/119/hr/90104");
 });
 
-for (const [show, label, title, lines] of [
-  ["moved", "Bills with an action", "10 bills moved", "House bills"],
-  ["introduced", "Introduced", "4 bills introduced", "House bills"],
-  [
-    "passed",
-    "Passed a chamber",
-    "3 bills passed a chamber",
-    "Passed the House",
-  ],
-  ["law", "Became law", "2 bills became law", "House bills"],
-  ["failed", "Failed a vote", "2 bills failed a vote", "Failed a House vote"],
-] as const) {
-  test(`the card “${label}” is drawn by the server, and its list has as many bills`, async ({
-    browser,
-  }) => {
-    const context = await browser.newContext({ javaScriptEnabled: false });
-    const page = await context.newPage();
-    await page.goto("/");
-    await cards(page).getByRole("link", { name: label }).click();
-    await expect(page).toHaveURL(`/?show=${show}#activity`);
-    await expect(heading(page)).toContainText(title);
-    // Green is the colour of a law, so only that number has it.
-    const colour = (element: Element) => getComputedStyle(element).color;
-    const ink = await heading(page).evaluate(colour);
-    const number = await heading(page).locator("em").evaluate(colour);
-    expect(number === ink).toBe(show !== "law");
-    await expect(
-      page.getByRole("heading", { name: `${label}, by day` }),
-    ).toBeVisible();
-    await expect(cards(page).locator("[aria-current=true]")).toHaveCount(1);
-    await expect(cards(page).locator("[aria-current=true]")).toContainText(
-      label,
-    );
-    await expect(
-      page.getByRole("list", { name: "Lines" }).getByRole("listitem").first(),
-    ).toHaveText(lines);
-
-    await page
-      .getByRole("link", { name: "List the bills in this chart" })
-      .click();
-    await expect(page).toHaveURL(
-      `/bills?congress=119&event=${show}&from=2026-11-16&to=2026-12-15#list`,
-    );
-    const count = title.split(" ")[0];
-    await expect(listTotal(page)).toHaveText(
-      `${count} bills and resolutions in the 119th Congress within the dates of this list.`,
-    );
-    await context.close();
-  });
-}
-
-for (const [show, label, title, lines, link] of [
-  [
-    "votes",
-    "Roll-call votes",
-    "9 roll-call votes",
-    "House votes",
-    "List the votes in this chart",
-  ],
-  [
-    "voting",
-    "Members voting",
-    "96% of possible votes cast",
-    "House",
-    "List all roll-call votes in these days",
-  ],
-] as const) {
-  test(`the card “${label}” is drawn by the server, and leads to the votes of these days`, async ({
-    browser,
-  }) => {
-    const context = await browser.newContext({ javaScriptEnabled: false });
-    const page = await context.newPage();
-    await page.goto("/");
-    await cards(page).getByRole("link", { name: label }).click();
-    await expect(page).toHaveURL(`/?show=${show}#activity`);
-    await expect(heading(page)).toContainText(title);
-    await expect(
-      page.getByRole("heading", { name: `${label}, by day` }),
-    ).toBeVisible();
-    await expect(cards(page).locator("[aria-current=true]")).toContainText(
-      label,
-    );
-    await expect(
-      page.getByRole("list", { name: "Lines" }).getByRole("listitem").first(),
-    ).toHaveText(lines);
-    await expect(page.locator("#activity")).not.toContainText("still loading");
-    await page.getByRole("link", { name: link }).click();
-    await expect(page).toHaveURL(
-      "/votes?congress=119&from=2026-11-16&to=2026-12-15#list",
-    );
-    await expect(page.locator(".matching")).toHaveText(/^\s*9\s+votes\s*$/);
-    await context.close();
-  });
-}
-
-test("the share of votes cast is in the table and in words, without a zero for a day without votes", async ({
+test("the newest votes are those of the list of votes, each with its result as a word and a shape", async ({
   page,
 }) => {
-  await page.goto("/?show=voting");
+  await page.goto("/votes");
+  const listed = await page
+    .getByRole("list", { name: "Votes" })
+    .locator('a[href^="/votes/119/"]')
+    .evaluateAll((all) => all.map((link) => link.getAttribute("href")));
+  for (const [width, shown] of [
+    [1280, 6],
+    [390, 3],
+  ] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    const cards = page
+      .getByRole("list", { name: "Newest roll-call votes" })
+      .getByRole("listitem");
+    await expect(cards).toHaveCount(shown);
+    expect(
+      await cards
+        .locator('a[href^="/votes/119/"]')
+        .evaluateAll((all) => all.map((link) => link.getAttribute("href"))),
+    ).toEqual([...new Set(listed)].slice(0, shown));
+    for (const card of await cards.filter({ hasText: /\d yes/ }).all()) {
+      await expect(card).toContainText(/Passed|Failed|Agreed|Confirmed/);
+      expect(await card.locator("svg").count()).toBeGreaterThan(0);
+    }
+  }
+  await chapter(page, "record")
+    .getByRole("link", { name: "All roll-call votes" })
+    .click();
+  await expect(page).toHaveURL("/votes?congress=119");
+});
+
+test("the chart of 30 days is described in words and in a table, and its list has as many bills", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const congress = chapter(page, "congress");
   await expect(
-    page.getByRole("img", { name: /^Line chart of “Members voting”/ }),
+    page.getByRole("img", { name: /^Bar chart of “Bills with an action”/ }),
   ).toHaveAttribute(
     "aria-label",
-    /The lines have gaps on days without votes\. House: 3 days with votes, from 92% to 100%\. Senate: 4 days with votes, from 75% to 100%\.$/,
+    /The busiest day was December 10, 2026: House bills 3, Senate bills 1\.$/,
   );
-  await page.getByText("Every day in numbers").click();
-  const rows = page.getByRole("table").locator("tbody tr");
+  await congress.getByText("Every day in numbers").click();
+  const rows = congress.getByRole("table").locator("tbody tr");
   await expect(rows).toHaveCount(30);
-  await expect(rows.first()).toHaveText(
-    /November 16, 2026\s*no votes\s*no votes/,
+  await expect(rows.first()).toHaveText(/November 16, 2026\s*1\s*0/);
+  await expect(rows.nth(1)).toHaveText(/November 17, 2026\s*0\s*0/);
+  await expect(rows.last()).toHaveText(/December 15, 2026\s*0\s*1/);
+  // H.R. 90104 had an action on two earlier days too, two of them on December 2.
+  await expect(rows.nth(4)).toHaveText(/November 20, 2026\s*1\s*0/);
+  await expect(rows.nth(16)).toHaveText(/December 2, 2026\s*1\s*0/);
+  await expect(congress).toContainText(
+    "“Bills with an action” leaves out 1 bill still loading.",
   );
-  await expect(rows.nth(16)).toHaveText(/December 2, 2026\s*no votes\s*75%/);
-  // Only an attendance call and an election.
-  await expect(rows.nth(21)).toHaveText(
-    /December 7, 2026\s*no votes\s*no votes/,
+
+  await congress
+    .getByRole("link", { name: "List the bills in this chart" })
+    .click();
+  await expect(page).toHaveURL(
+    "/bills?congress=119&event=moved&from=2026-11-16&to=2026-12-15#list",
   );
-  await expect(rows.nth(24)).toHaveText(/December 10, 2026\s*92%\s*100%/);
+  await expect(listTotal(page)).toHaveText(
+    "10 bills and resolutions in the 119th Congress within the dates of this list.",
+  );
 });
 
-test("the cards on votes are as tall as the others in their row, with the same type", async ({
+test("each large number is the total of the list that it opens", async ({
   page,
 }) => {
-  for (const width of [390, 1280, 2560]) {
-    await page.setViewportSize({ width, height: 1000 });
-    await page.goto("/?show=voting");
-    const boxes = await cards(page)
-      .locator("a")
-      .evaluateAll((all) =>
-        all.map((card) => {
-          const { top, height } = card.getBoundingClientRect();
-          const number = card.querySelector("b");
-          const size = number && getComputedStyle(number).fontSize;
-          return { top, height, size };
-        }),
-      );
-    expect(new Set(boxes.map(({ size }) => size)).size).toBe(1);
-    for (const row of Map.groupBy(boxes, ({ top }) => top).values()) {
-      expect(new Set(row.map(({ height }) => height)).size).toBe(1);
-    }
-    expect(await sidewaysScroll(page)).toBe(0);
+  for (const [part, name, url] of [
+    ["congress", /^4$/, "/bills?congress=119&stage=became-law#list"],
+    [
+      "congress",
+      /^4 Halfway there$/,
+      "/bills?congress=119&stage=passed-one-chamber#list",
+    ],
+  ] as const) {
+    await page.goto("/");
+    await chapter(page, part).getByRole("link", { name }).click();
+    await expect(page).toHaveURL(url);
+    await expect(listTotal(page)).toHaveText(
+      /^4 bills and resolutions in the 119th Congress listed as/,
+    );
   }
+
+  await page.goto("/");
+  await chapter(page, "president")
+    .getByRole("link", { name: "4", exact: true })
+    .click();
+  await expect(page).toHaveURL("/president?kind=executive-order#list");
+  await expect(listTotal(page)).toHaveText("4 executive orders");
+
+  await page.goto("/");
+  await chapter(page, "courts")
+    .getByRole("link", { name: "3 Opinions this term" })
+    .click();
+  await expect(page).toHaveURL("/courts#opinions");
+  await expect(page.locator("#opinions li.card")).toHaveCount(3);
 });
 
-test("a week into a new Congress the default page counts both, with a list for each, the votes on a bill are of its own Congress, and a bill without votes says that some may be missing", async ({
+test("the topics are those of the topics page, the one with the most bills first", async ({
   page,
 }) => {
-  // A second copy of the built server, with a later clock and the bills of the 120th too.
-  const port = e2ePort(2);
-  const address = `http://127.0.0.1:${port}`;
-  const server = spawn("node", ["dist/server/entry.mjs"], {
-    env: {
-      ...process.env,
-      DATABASE_URL: databaseInThe120th(process.env.E2E_DATABASE_URL ?? ""),
-      E2E_NOW: e2eNowInThe120th,
-      HOST: "127.0.0.1",
-      PORT: String(port),
+  await page.goto("/");
+  const tiles = page
+    .getByRole("list", { name: "Topics" })
+    .getByRole("listitem");
+  const counts = await tiles
+    .locator("b")
+    .evaluateAll((all) => all.map(({ textContent }) => Number(textContent)));
+  expect(counts.length).toBeGreaterThan(0);
+  expect(counts).toEqual(counts.toSorted((a, b) => b - a));
+  await expect(tiles.last()).toHaveText("All 32 topics");
+  await tiles.first().getByRole("link").click();
+  await expect(page).toHaveURL(/\/topics\/[a-z-]+\?congress=119$/);
+  await expect(listTotal(page)).toContainText(new RegExp(`^${counts[0]} `));
+});
+
+test("the members far from the norm stand beside the median, and the page gives no reason", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const norm = chapter(page, "norm");
+  const members = norm
+    .getByRole("list", { name: "Members furthest from the median" })
+    .getByRole("listitem");
+  expect(await members.count()).toBeGreaterThan(0);
+  for (const member of await members.all()) {
+    await expect(member).toContainText(/Median for the (House|Senate)/);
+  }
+  await expect(norm).toContainText(
+    "The record does not say why a member missed a vote, or why they voted as they did.",
+  );
+});
+
+test("the seats have one dot for each member the members list counts", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const house = page.getByRole("img", { name: /^House members by party: / });
+  const count = await house.locator("circle").count();
+  await chapter(page, "who")
+    .getByRole("link", { name: "House", exact: true })
+    .click();
+  await expect(page).toHaveURL("/members?congress=119&chamber=house#list");
+  await expect(page.locator(".chamber .count").first()).toHaveText(
+    `${count} members loaded so far`,
+  );
+
+  // The branch to the members has the same total, and not everyone who served.
+  await page.goto("/");
+  await expect(
+    page
+      .getByRole("list", { name: "More on Congress" })
+      .getByRole("listitem")
+      .filter({
+        has: page.getByRole("link", { name: "Members", exact: true }),
+      }),
+  ).toContainText(`House: ${count} members loaded so far`);
+});
+
+test("the headlines say that they are not built, and nothing else", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const headlines = chapter(page, "headlines");
+  await expect(headlines).toContainText(
+    "This part of the site is not built yet. It will show:",
+  );
+  expect(await headlines.textContent()).not.toMatch(/[\d—–]|example/i);
+  await expect(headlines.getByRole("link")).toHaveCount(0);
+});
+
+test("the search at the foot finds the same as the one in the header", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const doors = chapter(page, "doors");
+  await doors.getByRole("searchbox").fill("H.R. 1");
+  await doors.getByRole("button", { name: "Search" }).click();
+  await expect(page).toHaveURL("/search?q=H.R.+1");
+});
+
+test("without a record the page says so in every part, and has no number", async ({
+  page,
+}) => {
+  await withServer(
+    page,
+    3,
+    {
+      DATABASE_URL: databaseWithoutRecords(process.env.E2E_DATABASE_URL ?? ""),
+      E2E_NOW: e2eNow,
     },
-    stdio: "ignore",
-  });
-  const lists = page
-    .locator("#activity")
-    .getByRole("link", { name: /^List .* bills? / });
-  const marked = page
-    .getByRole("navigation", { name: "Choose a Congress" })
-    .locator("[aria-current]");
-  try {
-    await expect(async () => {
-      expect((await page.request.get(`${address}/healthz`)).status()).toBe(200);
-    }).toPass();
+    async (address) => {
+      for (const width of [320, 1280]) {
+        await page.setViewportSize({ width, height: 900 });
+        const response = await page.goto(address);
+        expect(response?.status()).toBe(200);
+        for (const [id, sentence] of [
+          ["record", "this site has no records from it yet"],
+          ["congress", "this site has no bills from it yet"],
+          ["president", "none of the president's documents"],
+          ["courts", "has not loaded the Court's lists"],
+          ["money", "has loaded no figures from the US Treasury yet"],
+        ] as const) {
+          await expect(chapter(page, id), id).toContainText(sentence);
+        }
+        await expect(page.locator(".num, .strip, .fact")).toHaveCount(0);
+        await expect(page.getByRole("main").getByRole("slider")).toHaveCount(0);
+        expect(await sidewaysScroll(page)).toBe(0);
+      }
+    },
+  );
+});
+
+test("a week into a new Congress the chart counts both, with a list for each, the votes on a bill are of its own Congress, and a bill without votes says that some may be missing", async ({
+  page,
+}) => {
+  const env = {
+    DATABASE_URL: databaseInThe120th(process.env.E2E_DATABASE_URL ?? ""),
+    E2E_NOW: e2eNowInThe120th,
+  };
+  await withServer(page, 2, env, async (address) => {
+    const congress = chapter(page, "congress");
+    const lists = congress.getByRole("link", { name: /^List .* bills? / });
+    const marked = page
+      .getByRole("navigation", { name: "Choose a Congress" })
+      .locator("[aria-current]");
 
     await page.goto(address);
-    await expect(heading(page)).toHaveText(
-      /^\s*Last 30 days in Congress · December 12, 2026 to January 10, 2027\s+4\s+bills moved\s*$/,
+    await expect(congress).toContainText(
+      "Last 30 days in Congress, December 12, 2026 to January 10, 2027.",
     );
-    await expect(page.locator("#activity")).toContainText(
-      "The cards count bills and votes from two Congresses: the 119th ended and the 120th began on January 3, 2027.",
+    await expect(congress).toContainText(
+      "The chart counts bills from two Congresses: the 119th ended and the 120th began on January 3, 2027.",
     );
     // The page is not that of one Congress.
     await expect(marked).toHaveCount(0);
@@ -262,35 +355,44 @@ test("a week into a new Congress the default page counts both, with a list for e
       await expect(listTotal(page)).toContainText(total);
     }
 
-    // The votes of both count too, and each Congress has its list of them.
-    await page.goto(`${address}/?show=votes`);
-    await expect(heading(page)).toContainText("2 roll-call votes");
-    await expect(cards(page).nth(5)).toContainText("9 in the 30 days before");
-    const voteLists = page
-      .locator("#activity")
-      .getByRole("link", { name: /^List .* votes? / });
-    await expect(voteLists).toHaveText([
-      "List 1 vote from the 119th Congress",
-      "List 1 vote from the 120th Congress",
+    // What the 120th has is shown, and the rest stays with the 119th, which the top says once.
+    await page.goto(address);
+    await expect(page.locator(".earlier")).toHaveText([
+      "The 120th Congress began on January 3, 2027. This site has no laws, bills with a topic, members, or civilian nominations from it yet, so those on this page are from the 119th Congress.",
     ]);
-    await voteLists.last().click();
-    await expect(page.locator(".matching")).toHaveText(/^\s*1\s+vote\s*$/);
-    await expect(heading(page)).toContainText("120th Congress");
-    await page.goto(`${address}/?show=voting`);
-    await expect(heading(page)).toContainText("93% of possible votes cast");
-    await expect(cards(page).nth(6)).toContainText("96% in the 30 days before");
-    await expect(voteLists).toHaveCount(2);
+    await expect(congress).toContainText("in the 119th Congress");
+    for (const [path, shown, sentence] of [
+      ["/bills", "120th", null],
+      ["/votes", "120th", null],
+      ["/members", "119th", "members"],
+      ["/nominations", "119th", "civilian nominations"],
+      ["/topics", "119th", "bills with a topic"],
+      ["/president", "119th", "laws"],
+    ] as const) {
+      await page.goto(`${address}${path}`);
+      await expect(marked, path).toHaveText([`${shown} Congress`]);
+      await expect(page.locator(".earlier"), path).toHaveText(
+        sentence
+          ? [
+              `The 120th Congress began on January 3, 2027. This site has no ${sentence} from it yet, so these are from the 119th Congress.`,
+            ]
+          : [],
+      );
+    }
+    // A Congress that the reader chose is shown, even without records.
+    await page.goto(`${address}/nominations?congress=120`);
+    await expect(marked).toHaveText(["120th Congress"]);
+    await expect(page.locator(".earlier")).toHaveCount(0);
 
     // Choosing the new Congress counts it alone.
     await page.goto(address);
     await page
       .getByRole("link", { name: "120th Congress", exact: true })
       .click();
-    await expect(heading(page)).toContainText("3 bills moved");
-    await expect(heading(page)).toContainText("in the 120th Congress");
     await expect(marked).toHaveText(["120th Congress"]);
-    await expect(page.locator("#activity")).toContainText(
-      "The 120th Congress began on January 3, 2027. The cards compare",
+    await expect(congress).toContainText("Last 30 days in the 120th Congress");
+    await expect(congress).toContainText(
+      "The 120th Congress began on January 3, 2027.",
     );
     await expect(
       page.getByRole("link", { name: "List the bills in this chart" }),
@@ -347,203 +449,143 @@ test("a week into a new Congress the default page counts both, with a list for e
       "House votes may be behind.",
     );
     await expect(page.getByRole("contentinfo")).not.toContainText("Senate");
-  } finally {
-    server.kill();
-  }
-});
-
-test("an unknown card shows the first, a repeated one its first value, and the links keep the Congress", async ({
-  page,
-}) => {
-  await page.goto("/?show=nonsense");
-  await expect(heading(page)).toContainText("10 bills moved");
-  await page.goto("/?show=law&show=passed&congress=119");
-  await expect(heading(page)).toContainText("2 bills became law");
-  await cards(page).getByRole("link", { name: "Introduced" }).click();
-  await expect(page).toHaveURL("/?show=introduced&congress=119#activity");
-});
-
-test("the chart is described in words and in a table, in which a day without a bill is a zero", async ({
-  page,
-}) => {
-  await page.goto("/");
-  await expect(
-    page.getByRole("img", { name: /^Line chart of “Bills with an action”/ }),
-  ).toHaveAttribute(
-    "aria-label",
-    /The busiest day was December 10, 2026: House bills 3, Senate bills 1\.$/,
-  );
-  await page.getByText("Every day in numbers").click();
-  const rows = page.getByRole("table").locator("tbody tr");
-  await expect(rows).toHaveCount(30);
-  await expect(rows.first()).toHaveText(/November 16, 2026\s*1\s*0/);
-  await expect(rows.nth(1)).toHaveText(/November 17, 2026\s*0\s*0/);
-  await expect(rows.last()).toHaveText(/December 15, 2026\s*0\s*1/);
-  // H.R. 90104 had an action on two earlier days too, two of them on December 2.
-  await expect(rows.nth(4)).toHaveText(/November 20, 2026\s*1\s*0/);
-  await expect(rows.nth(16)).toHaveText(/December 2, 2026\s*1\s*0/);
-});
-
-test("each tracker equals the total of the list its link opens", async ({
-  page,
-}) => {
-  await page.goto("/");
-  await expect(trackerItems(page)).toHaveText([
-    /^\s*4\s+New laws\s+Became law, including over a veto\s*$/,
-    /^\s*4\s+Halfway there\s+Passed one chamber, waiting on the other\s*$/,
-    /^\s*4\s+Executive orders\s+Signed since the president's term began on January 20, 2025, and published in the Federal Register\s*$/,
-    /^\s*3\s+Supreme Court opinions\s+Opinions listed by the Court this term, which began on October 5, 2026\s*$/,
-    /^\s*Top jobs unfilled\s+Not built yet\. [^\d—–]*$/,
-  ]);
-  await expect(trackerItems(page).getByRole("link")).toHaveCount(4);
-  for (const name of ["New laws", "Halfway there"]) {
-    await page.goto("/");
-    await trackerItems(page).getByRole("link", { name }).click();
-    await expect(listTotal(page), name).toHaveText(
-      /^4 bills and resolutions in the 119th Congress listed as/,
-    );
-  }
-  await page.goto("/");
-  await trackerItems(page)
-    .getByRole("link", { name: "Executive orders" })
-    .click();
-  await expect(page).toHaveURL("/president?kind=executive-order#list");
-  await expect(page.locator("#list .total")).toHaveText("4 executive orders");
-  await page.goto("/");
-  await trackerItems(page)
-    .getByRole("link", { name: "Supreme Court opinions" })
-    .click();
-  await expect(page).toHaveURL("/courts#opinions");
-  await expect(page.locator("#opinions li.card")).toHaveCount(3);
-});
-
-test("the page says what is still loading, in short", async ({ page }) => {
-  await page.goto("/");
-  const main = page.getByRole("main");
-  await expect(main).toContainText(
-    "“Bills with an action”, “Passed a chamber”, “Became law”, and “Failed a vote” leave out 1 bill still loading.",
-  );
-  await expect(main).toContainText(
-    "“New laws” and “Halfway there” cover the 119th Congress, without 1 bill still loading.",
-  );
-});
-
-test("the Congress column has the newest laws and the newest bills through one chamber", async ({
-  page,
-}) => {
-  await page.goto("/");
-  const items = page
-    .getByRole("list", {
-      name: "Newest laws and bills that passed one chamber",
-    })
-    .getByRole("listitem");
-  await expect(items).toHaveText([
-    /H\.R\. 90104[\s\S]+Became law\s+December 10, 2026/,
-    /S\. 90104[\s\S]+Became law\s+November 30, 2026/,
-    /S\. 90107[\s\S]+Became law\s+November 12, 2026/,
-    /H\.R\. 90103[\s\S]+Passed the House\s+December 10, 2026/,
-    /S\. 90103[\s\S]+Passed the Senate\s+December 3, 2026/,
-  ]);
-  await items.first().getByRole("link").click();
-  await expect(page).toHaveURL("/bills/119/hr/90104");
-});
-
-test("the seats have one dot for each member the members list counts", async ({
-  page,
-}) => {
-  await page.goto("/");
-  const house = page.getByRole("img", { name: /^House members by party: / });
-  const count = await house.locator("circle").count();
-  await page
-    .getByRole("main")
-    .getByRole("link", { name: "House", exact: true })
-    .click();
-  await expect(page).toHaveURL("/members?congress=119&chamber=house#list");
-  await expect(page.locator(".chamber .count").first()).toHaveText(
-    `${count} members loaded so far`,
-  );
-});
-
-test("each part that is not built says so, what it will hold, and nothing else", async ({
-  page,
-}) => {
-  await page.goto("/");
-  const main = page.getByRole("main");
-  await expect(
-    main.getByText("This part of the site is not built yet. It will show:"),
-  ).toHaveCount(2);
-  const sections = main.locator("section").filter({
-    hasText: "This part of the site is not built yet.",
   });
-  const names = ["Top headlines", "Agencies"];
-  for (const [index, name] of names.entries()) {
-    const section = sections.nth(index);
-    await expect(section.getByRole("heading")).toHaveText(name);
-    expect(await section.textContent(), name).not.toMatch(/[\d—–]|example/i);
-  }
-  // The same lists as on their own pages.
-  for (const [name, path] of [["Agencies", "/agencies"]] as const) {
+});
+
+for (const width of [320, 390, 820, 1280, 2560]) {
+  test(`at ${width} pixels the page fits, and no line touches text or a chart`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
-    const section = sections.filter({
-      has: page.getByRole("heading", { name, exact: true }),
+    expect(await sidewaysScroll(page)).toBe(0);
+    const { drawn, touched } = await page.evaluate(() => {
+      const isShown = (element: Element) =>
+        element.getClientRects().length > 0 &&
+        getComputedStyle(element).visibility !== "hidden";
+      // Points along each coloured line, as they stand on the page.
+      const points = [
+        ...document.querySelectorAll<SVGGeometryElement>(
+          ":is(.lane, .rail, .branches) .line",
+        ),
+      ]
+        .filter(isShown)
+        .flatMap((line) => {
+          const matrix = line.getScreenCTM();
+          if (!matrix) return [];
+          const length = line.getTotalLength();
+          // In screen pixels, a point for every 6 of them.
+          const count = Math.ceil((length * matrix.a) / 6);
+          return Array.from({ length: count + 1 }, (_, index) => {
+            const at = line.getPointAtLength((length * index) / count);
+            return new DOMPoint(at.x, at.y).matrixTransform(matrix);
+          });
+        });
+      const texts: { box: DOMRect; what: string }[] = [];
+      const walker = document.createTreeWalker(
+        document.querySelector(".home") ?? document.body,
+        NodeFilter.SHOW_TEXT,
+      );
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const parent = node.parentElement;
+        if (!node.textContent?.trim() || !parent || !isShown(parent)) continue;
+        // The strip is a solid band over the lines, as if they went under it.
+        if (parent.closest("details:not([open]) > :not(summary), .tip, .strip"))
+          continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        for (const box of range.getClientRects()) {
+          texts.push({ box, what: node.textContent.trim().slice(0, 40) });
+        }
+      }
+      for (const chart of document.querySelectorAll('.home [role="slider"]')) {
+        texts.push({ box: chart.getBoundingClientRect(), what: "a chart" });
+      }
+      return {
+        drawn: points.length,
+        touched: texts
+          .filter(({ box }) =>
+            points.some(
+              ({ x, y }) =>
+                x > box.left && x < box.right && y > box.top && y < box.bottom,
+            ),
+          )
+          .map(({ what }) => what),
+      };
     });
-    const holds = await section.getByRole("listitem").allTextContents();
-    await section.getByRole("link", { name: `${name} page` }).click();
-    await expect(page).toHaveURL(path);
-    await expect(page.getByRole("main").getByRole("listitem")).toHaveText(
-      holds,
-    );
+    expect(drawn).toBeGreaterThan(5000);
+    expect(touched).toEqual([]);
+  });
+}
+
+test("the lines and the charts are complete without scripts", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto("/");
+  const lanes = page.locator(".lane");
+  expect(await lanes.count()).toBeGreaterThanOrEqual(6);
+  for (const lane of await lanes.all()) {
+    await expect(lane.locator("svg:visible")).toHaveCount(1);
+    await expect(lane.locator("svg:visible .line").first()).toBeVisible();
   }
+  await expect(
+    page.getByRole("img", { name: /^Bar chart of “Bills with an action”/ }),
+  ).toBeVisible();
+  await context.close();
 });
 
-test("the President column says what the president's page has and what is not built", async ({
+test("the strip of facts moves, stops under the pointer and the focus, and stands still for less motion", async ({
   page,
 }) => {
   await page.goto("/");
-  const column = page
-    .getByRole("main")
-    .locator("section")
-    .filter({
-      has: page.getByRole("heading", { name: "President", exact: true }),
-    });
-  await expect(column).toContainText(
-    "The president's page lists the documents that the president has signed in this term and the Federal Register has published. It also counts the bills of one Congress that became law or were vetoed.",
+  const list = page.locator(".strip ul").first();
+  await expect(list).toHaveCSS("animation-play-state", "running");
+  await list.getByRole("link").first().focus();
+  await expect(list).toHaveCSS("animation-play-state", "paused");
+  await list.getByRole("link").first().blur();
+  await expect(list).toHaveCSS("animation-play-state", "running");
+  await page.locator(".strip").hover();
+  await expect(list).toHaveCSS("animation-play-state", "paused");
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await expect(list).toHaveCSS("animation-name", "none");
+  await expect(page.locator(".strip ul:visible")).toHaveCount(1);
+  const moving = await page.evaluate(
+    () =>
+      document
+        .getAnimations()
+        .filter(({ playState }) => playState === "running").length,
   );
-  await expect(column).toContainText(
-    "The president's travel and meetings with foreign leaders are not on this site yet.",
-  );
-  // The three branches start at one height where they stand side by side.
-  const tops = await page
-    .locator(".branches > section")
-    .evaluateAll((sections) =>
-      sections.map((section) => section.getBoundingClientRect().top),
+  expect(moving).toBe(0);
+  expect(await sidewaysScroll(page)).toBe(0);
+});
+
+test("on a phone every link and button of the page is at least 44 pixels high", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto("/");
+  const small = await page
+    .locator(".home")
+    .locator("a, button, input, summary")
+    .evaluateAll((all) =>
+      all
+        .filter((element) => {
+          if (element.getClientRects().length === 0) return false;
+          // A link inside a sentence is as high as its line, and WCAG 2.5.8 leaves those out.
+          if (element.closest("p.note, small")) return false;
+          // The cover of a card makes the whole card the target.
+          const target = element.matches(".cover")
+            ? element.closest(".linked")
+            : element;
+          return (target?.getBoundingClientRect().height ?? 0) < 43.5;
+        })
+        .map((element) => element.outerHTML.slice(0, 120)),
     );
-  expect(tops).toHaveLength(3);
-  expect(new Set(tops).size).toBe(1);
-  await column.getByRole("link", { name: "President page" }).click();
-  await expect(page).toHaveURL("/president");
-});
-
-test("the Courts column has the term's numbers and leads to its newest opinions", async ({
-  page,
-}) => {
-  await page.goto("/");
-  const column = page.locator('.branches > [data-section="courts"]');
-  await expect(column.locator("dl")).toHaveText(
-    /Opinions listed by the Court this term\s+3\s+Arguments this term with a transcript posted\s+21/,
-  );
-  const newest = column
-    .getByRole("list", { name: "Newest opinions" })
-    .getByRole("listitem");
-  await expect(newest).toHaveCount(3);
-  await expect(newest.first()).toHaveText(
-    /Salazar v\. Paramount Global\s+December 9, 2026\s+Reversed$/,
-  );
-  await newest.first().getByRole("link").click();
-  await expect(page).toHaveURL("/courts?term=2026#opinion-2026-3");
-  await expect(page.locator("#opinion-2026-3")).toContainText(
-    "Salazar v. Paramount Global",
-  );
+  expect(small).toEqual([]);
 });
 
 test("every link on the page leads to a page", async ({ page }) => {
@@ -557,36 +599,17 @@ test("every link on the page leads to a page", async ({ page }) => {
   }
 });
 
-test("the headings are in order, and the keyboard moves as the page reads", async ({
-  page,
-}) => {
-  for (const width of [390, 1280, 2560]) {
-    await page.setViewportSize({ width, height: 1000 });
-    await page.goto("/");
-    const levels = await page
-      .getByRole("main")
-      .locator("h1, h2, h3, h4")
-      .evaluateAll((all) => all.map(({ tagName }) => Number(tagName[1])));
-    expect(levels[0]).toBe(1);
-    expect(levels.filter((level) => level === 1)).toHaveLength(1);
-    for (const [index, level] of levels.entries()) {
-      expect(level - (levels[index - 1] ?? 1)).toBeLessThanOrEqual(1);
-    }
+test("the headings are in order", async ({ page }) => {
+  await page.goto("/");
+  const levels = await page
+    .getByRole("main")
+    .locator("h1, h2, h3, h4")
+    .evaluateAll((all) => all.map(({ tagName }) => Number(tagName[1])));
+  expect(levels[0]).toBe(1);
+  expect(levels.filter((level) => level === 1)).toHaveLength(1);
+  for (const [index, level] of levels.entries()) {
+    expect(level - (levels[index - 1] ?? 1)).toBeLessThanOrEqual(1);
   }
-  // On a wide screen the centre is read from left to right, then the trackers beside it.
-  const places = await page
-    .locator(".lede a, .lede summary")
-    .evaluateAll((all) =>
-      all.map((element) => {
-        const { left, top } = element.getBoundingClientRect();
-        return { left, top, centre: element.closest("#activity") !== null };
-      }),
-    );
-  const centre = places.filter((place) => place.centre);
-  expect(centre).toEqual(
-    centre.toSorted((a, b) => a.top - b.top || a.left - b.left),
-  );
-  expect(places.slice(0, centre.length)).toEqual(centre);
 });
 
 test("the theme button switches the theme, and the choice survives a reload", async ({

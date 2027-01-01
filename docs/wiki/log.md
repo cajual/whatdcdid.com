@@ -601,3 +601,15 @@ The courts page says which cases the sentence on a result without a winner cover
 ## [2027-01-01] update | The first stage of the poster design
 
 Every page has the new colours, type, header, title, and the metro line of its section. Design system is rewritten for the line colours and their readable accents and has new sections on the metro lines and on the blocks for one fact. Page frame has the font, the header with five links, the title on colour, and how filters pass along the line, which replaced the row of related pages. Decisions records the choice, and the pages on the home page and the nominations are brought into line.
+
+## [2027-01-01] update | The home page in the poster design
+
+The home page is rebuilt as chapters with four metro lines. The home page is rewritten: the eight cards with `?show=`, the trackers, and the three columns are gone, and the newest votes, the topics, the members far from the norm, the orders by month, the justices' splits, and the debt by year are new. Design system has a section on the trunk of the home page. The days that an event counts moved to the bills list, whose filter still uses them. Queries has the new number of reads, 21, and the time.
+
+## [2027-01-01] update | A page shows the newest Congress with records
+
+On January 3, 2027 most pages would have said that the site has no records. Each kind of record now moves to the new Congress when its first record arrives, on every page, and a sentence says so until then. [Queries](queries.md#which-congress-a-page-shows) has the rule, and [the home page](home-page.md#the-start-and-end-of-a-congress) how its parts use it.
+
+## [2027-01-01] update | Explanations on the home page
+
+The home page explains a few words and votes in fixed sentences that Ryan approved. [The home page](home-page.md#explanations) says when each is shown, and why the mockup's sticker on 60 votes is left out.

@@ -1,0 +1,93 @@
+---
+import { formatCount, formatDate, formatShortDate } from "../../lib/format";
+import { activityWords, chartDescription } from "../../lib/home";
+import type { DayWindow } from "../../queries/bills";
+import type { HomeDay } from "../../queries/home";
+import ChartTips from "../ChartTips.astro";
+
+// The bills with an action on each of the 30 days, as bars that grow away from a band of dates:
+// the House's up and the Senate's down, on one scale. Every position is a share of the drawing.
+
+type Props = { days: HomeDay[]; window: DayWindow };
+
+const { days, window } = Astro.props;
+const { label, house, senate } = activityWords;
+const slot = 100 / days.length;
+const [mostHouse, mostSenate] = [
+  Math.max(...days.map((day) => day.house)),
+  Math.max(...days.map((day) => day.senate)),
+];
+const band = 9;
+// Without any bill every bar has no height, whatever the scale.
+const scale = (100 - band) / Math.max(1, mostHouse + mostSenate);
+const middle = mostHouse * scale;
+const places = [
+  { key: "house" as const, most: mostHouse },
+  { key: "senate" as const, most: mostSenate },
+];
+const middleOf = (index: number) => `${slot * (index + 0.5)}%`;
+// The first and the last label stand inside the page.
+const anchorOf = (index: number) =>
+  index < 2 ? "start" : index > days.length - 3 ? "end" : "middle";
+---
+
+<div class="days">
+  <svg class="chart" role="img" aria-label={chartDescription(days, window)}>
+    {days.map((day, index) => (
+      <>
+        <rect class="house" x={`${slot * (index + 0.08)}%`} width={`${slot * 0.84}%`} y={`${middle - day.house * scale}%`} height={`${day.house * scale}%`} />
+        <rect class="senate" x={`${slot * (index + 0.08)}%`} width={`${slot * 0.84}%`} y={`${middle + band}%`} height={`${day.senate * scale}%`} />
+      </>
+    ))}
+    {days.map(({ date }, index) => index % 7 === 0 && (
+      <text class="day" x={middleOf(index)} y={`${middle + band / 2}%`} dy="0.35em" text-anchor={anchorOf(index)}>{formatShortDate(date)}</text>
+    ))}
+    {places.map(({ key, most }) => {
+      const index = days.findLastIndex((day) => day[key] === most);
+      return most > 0 && (
+        <text class="most" x={middleOf(index)} y={key === "house" ? 0 : "100%"} dy={key === "house" ? "-0.3em" : "1em"} text-anchor={anchorOf(index)}>{formatCount(most)}</text>
+      );
+    })}
+  </svg>
+  <ChartTips
+    name={`${label}, by day`}
+    tips={days.map((day) => ({
+      title: formatDate(day.date),
+      lines: [`${house}: ${formatCount(day.house)}`, `${senate}: ${formatCount(day.senate)}`],
+    }))}
+  />
+</div>
+
+<style>
+  .days {
+    position: relative;
+    height: clamp(15rem, 23cqi, 32rem);
+    margin-block: 2.2rem 2.4rem;
+  }
+
+  .chart {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    forced-color-adjust: none;
+  }
+
+  .house {
+    fill: var(--fg);
+  }
+
+  .senate {
+    fill: var(--second);
+  }
+
+  text {
+    fill: var(--fg);
+    font: 700 0.85rem var(--head);
+  }
+
+  .most {
+    font: 900 1.7rem var(--head);
+    letter-spacing: -0.03em;
+  }
+</style>

@@ -53,7 +53,7 @@ The heading says "at the Supreme Court" because most cases go back to the court 
 
 The page shows a judgment only if the rules of this release read it (`rules_version`). After a change of the rules, every card says that the site has no reading yet, which holds for an entry that is not stored and for one that only older rules have read. That lasts until a run has read the stored entries again. The reading needs no request and is the first step of the next run, in a transaction of its own, so it does not wait for the Court's lists to be readable. What the old rules read can be the very thing the change corrects.
 
-If `namesOtherCases` is true of the entry, the card says which docket number the result is from, and the home page puts that number beside the word. A `mixed` result is different: the mix can be between the cases, so "Mixed result in No. 25-406" would be untrue. The card then says that the entry can cover several cases, and the home page gives the word alone. `mixed` also stands for a judgment reversed only in part, as in 24-5774, so no sentence may say that there were several results.
+If `namesOtherCases` is true of the entry, the card says which docket number the result is from. A `mixed` result is different: the mix can be between the cases, so "Mixed result in No. 25-406" would be untrue. The card then says that the entry can cover several cases. `mixed` also stands for a judgment reversed only in part, as in 24-5774, so no sentence may say that there were several results.
 
 ### When the Court's membership changes
 
@@ -91,4 +91,4 @@ A revision is shown by its day and without a link, because the Court removes tho
 
 ## On other pages
 
-[The home page](home-page.md#the-courts-column) has the two large figures and the newest opinions, with the result of each in a word if there is one. [The methodology page](methodology-page.md) has the definitions in its section `courts`, which this page links to. Change them together.
+[The home page](home-page.md) has the number of opinions in the last complete term and in the current one, the justices' splits as dots, and how many results were reversed and affirmed. It uses `resultCounts`, `splitCounts`, and the sentences of this page on what they leave out. [The methodology page](methodology-page.md) has the definitions in its section `courts`, which this page links to. Change them together.

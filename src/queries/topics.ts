@@ -31,7 +31,7 @@ const lawsSql = sql<number>`(count(*) filter (where ${displayStageSql} in ${stag
 const waitingSql = sql<number>`(count(*) filter (where ${bills.detailVersion} is null))::int`;
 
 /** Every topic with its bills in one Congress, and how many bills have none. */
-async function countTopics(
+export async function countTopics(
   db: Db,
   congress: number,
 ): Promise<{ counts: TopicCount[]; labels: LabelCounts }> {

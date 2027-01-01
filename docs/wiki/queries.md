@@ -25,6 +25,26 @@ A member without a term in a Congress is left out of its list, because nothing e
 
 `serving` in `listMembers` is true when Congress.gov lists the person as a member now and the seat shown is from their last term in the Congress asked for. It is null for a current member whose last term is unknown and when nothing stored says whether the person is a member now, and a page must not mark that member as "No longer serving". It says nothing about a Congress that has ended, so a page must check `congressEnded` before using it.
 
+## Which Congress a page shows
+
+A page shows the Congress named in `?congress=`. Without one it shows the newest Congress that has begun and of which the site holds a record of the kind the page is about. On January 3, 2027 the 120th Congress begins without a record here, and a rule that went by the calendar would have emptied most pages for days or weeks. Without any record at all it is the newest that has begun.
+
+`shownCongresses` in `shown-congresses.ts` decides it for six kinds, because each arrives on its own schedule:
+
+| Kind | A Congress has it once the site holds | Used by |
+| --- | --- | --- |
+| `bills` | a bill | the bills list, bills by party, search |
+| `topics` | a bill with one of the site's topics | the pages of topics, and the home page's |
+| `laws` | a bill that became law | the president's page, and the home page's laws and bills by stage |
+| `votes` | a vote | the pages about votes, and the home page's |
+| `members` | a term | the members list, and the home page's seats |
+| `nominations` | a civilian nomination, which is what both pages list | the nominations page, and the home page's count |
+
+- It is one query, and none before a second covered Congress has begun or when the address names one. `homePage` calls it inside its snapshot. Every other page calls it before its one call. The two can see different states, which does no harm, because a later state only has more records.
+- A page that shows an earlier Congress for this reason says so once, under the switch. `earlierCongressSentence` and `earlierCongressesSentence` in `src/lib/congress-param.ts` have the words. A Congress that the reader chose has no such sentence, and an empty one keeps `emptyListSentence`.
+- `pageLinks` takes the result, so a link leads to the Congress shown for its own kind. A page that reads no data, such as the 404 page, links without a Congress, and the page it leads to chooses. The pages of one bill, vote, or member keep that record's Congress in their links, and can lead to a list that is still empty.
+- Labels that say "as of" a Congress on a member still go by the calendar.
+
 ## One snapshot for each call
 
 A function that reads more than once does so in one read-only transaction at the isolation level `repeatable read`, through `inSnapshot`. Every read then sees the database as it was at the first one. Without this, an ingest that commits between two reads could give a page the old row of a bill with its new actions. Each page makes one call, because two calls could see different states. `homePage`, `billsListPage`, `partyBillsPage`, `billPage`, `membersListPage`, `memberPage`, `searchPage`, `votesListPage`, `votePage`, `partyVotesPage`, `presidentPage`, `topicsPage`, `topicPage`, and `moneyPage` therefore gather everything their page shows, including the time of the last update in the footer. The functions they call use `inSnapshot` too, which joins a snapshot that is already open.
@@ -45,13 +65,13 @@ The filter `became-law` covers both `law` and `veto-overridden`, and `passed-one
 
 ## Events by day
 
-`eventDays` in `bills.ts` says which columns hold the day of each event the home page counts, and which chamber it belongs to. The exception is `moved`, which goes by the days in `bill_actions`, because a bill can have an action on many days. `happenedIn` turns an event and two dates into a condition. `listBills`, `stageCounts`, and the totals in `homePage` all use it, so a card and its list cannot disagree. For votes, `voteDays` and the list share the condition on `voted_on`. Change what an event means only there. A date that Postgres could not read, such as 30 February, matches nothing.
+`eventDays` in `bills.ts` says which columns hold the day of each event a list of bills can be limited to, and which chamber it belongs to. The exception is `moved`, which goes by the days in `bill_actions`, because a bill can have an action on many days. `happenedIn` turns an event and two dates into a condition. `listBills`, `stageCounts`, and the chart in `homePage` all use it, so the chart and its list cannot disagree. Change what an event means only there. A date that Postgres could not read, such as 30 February, matches nothing.
 
 ## Order
 
 Every list has a complete order, so a bill cannot appear on two pages or on none because of a tie. Bills go by the date of the latest action, newest first, then by type and number. `listSponsored` covers several Congresses, so it puts the newer Congress first before comparing type and number. A reserved number has no latest action. It comes last in a list.
 
-The two short lists on the home page go by the day of the event that put the bill at its stage, newest first, then by type and number.
+The newest laws on the home page go by the day they became law, newest first, then by type and number.
 
 Votes go by day, newest first, then the House before the Senate, then the newer session, and then the higher number first. The session comes before the number because numbers start again in each session, and one day can be in both. The time of a vote is not used, because it is not stored for the Senate. `billVotes` is the exception: it goes by day, oldest first, then the House before the Senate, then the older session, and then the lower number first.
 
@@ -85,9 +105,9 @@ Some queries still read the whole table. We measured these the same day, after t
 | `stageCounts` | Sequential scan and hash aggregate | 2.9 ms |
 | `stageCounts` for House bills | Sequential scan and hash aggregate | 2.1 ms |
 
-Each is fast enough without an index of its own. `homePage` took about 37 ms on the same database on 2026-12-31, the usual time of twelve calls, with the first at 54 ms. It reads the whole `bills` table several times. `bill_cosponsors` had 14,928 rows when we measured, with the detail of 2,911 bills stored, and will grow as the rest load. The times of the search queries are on [the page about search](search.md#speed).
+Each is fast enough without an index of its own. `homePage` reads the whole `bills` table several times. `bill_cosponsors` had 14,928 rows when we measured, with the detail of 2,911 bills stored, and will grow as the rest load. The times of the search queries are on [the page about search](search.md#speed).
 
-**Actions by day.** `bill_actions_date_bill_idx`, on the date and then the bill, serves the `moved` card and its list. That database had no action within the 60 days, so we also measured with 21,000 made-up bills and 168,000 actions, 13,088 of them in the window. Every query on a range of days read those actions by this index: 6.6 ms for the totals, 9.0 ms for the days, and 3.4 ms for the list's total. The first page of the list took 0.06 ms with the list's own index and the primary key of `bill_actions`. `homePage` took about 45 ms. While the home page counts two Congresses, these queries read both in the same pass, with `congress in (…)`. The condition is `id in (select …)` and not a correlated `exists`, so that the totals read each window's actions once and not once for every bill.
+**Actions by day.** `bill_actions_date_bill_idx`, on the date and then the bill, serves the chart of `moved` and its list. That database had no action within the 60 days, so we also measured with 21,000 made-up bills and 168,000 actions, 13,088 of them in the window. Every query on a range of days read those actions by this index: 6.6 ms for the totals, 9.0 ms for the days, and 3.4 ms for the list's total. The first page of the list took 0.06 ms with the list's own index and the primary key of `bill_actions`. `homePage` took about 45 ms. While the home page counts two Congresses, these queries read both in the same pass, with `congress in (…)`. The condition is `id in (select …)` and not a correlated `exists`, so that the totals read each window's actions once and not once for every bill.
 
 **Votes.** We measured the queries on 2026-12-31 against the local database with 1,744 votes. Each time is the median of nine calls after a first one, and includes opening the snapshot and the time of the last update:
 
@@ -111,13 +131,7 @@ The votes on the pages of a bill and a member were measured the same way:
 
 Each page makes one query more than before: 6 for a bill, or 9 if anyone is named on it, and 10 for a member. A member without votes in a new Congress takes one more, 11, for the link to those in the one before. `/votes` with `member` and no chamber also makes one more, for the chambers of that member, and took 5.2 ms for a member of the House and 4.4 ms for one of the Senate. `page-reads.db.test.ts` holds these numbers. `memberVotes` gets the rows and the counts from one query, with window functions that count before the limit applies. `votesFreshness` is one query as well. No new index is needed.
 
-The two cards on votes add one query to `homePage`, which then made 12 instead of 11. The president's documents and the two figures on money came later, and it makes 15 now. `voteDays` gets the votes of both windows by Congress, day, and chamber from the 153 rows of 60 days, in 0.5 ms. It adds up the totals stored on each vote, so it does not read the positions, of which there are about 426,000. The time of the last update is still one query. We measured `homePage` before and after on the same database, as the median of twenty calls after a first one:
-
-| Call | Before | With the votes |
-| --- | --- | --- |
-| December 31, 2026 | 48.1 ms | 49.8 ms |
-| January 10, 2027, counting two Congresses | 40.6 ms | 41.5 ms |
-| January 10, 2027, the 119th named | 48.3 ms | 49.4 ms |
+`homePage` makes 21 queries when everything is stored, which `page-reads.db.test.ts` holds. The nominations, the Supreme Court, and the money take one query each for what the page shows, and the nominations one more for the time and the gaps of their last run. The newest votes, the votes by kind, and the tallies of each chamber's members are four. The tallies read the positions of the whole Congress, about 426,000 rows, and are the slowest part. On 2027-01-01 the call took 79 ms on the local database, as the median of twenty after a first one of 109 ms. The page before the redesign took about 50 ms.
 
 The list reads the whole `votes` table and sorts it. The table is small, so an index in the list's order would save little, and we added none. A member's votes come from `vote_positions_bioguide_id_idx`, and the names in a vote from the primary key of `vote_positions`.
 

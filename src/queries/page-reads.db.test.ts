@@ -344,26 +344,41 @@ test("the home page shows one state of the database, whatever commits between it
     actionDays: ["2026-11-30"],
   });
   await addVote(1, "yea");
-  const request = { congress: 119, now: before, named: false };
+  // Without a vote of one chamber, or without a document, the page reads one less for each.
+  await addVote(1, "yea", "senate");
+  await addDocument(db, "2026-1");
+  const request = { now: before };
   const expected = await homePage(db, request);
   const changes = commitAfterEachRead(ingestMilestones);
   const page = await homePage(db, request);
-  // The totals, the days of the actions and of the other events, the votes, the stages, the two
-  // lists, four for the members, the update time, for the executive orders their number and update
-  // time, one for the Supreme Court, and one for the figures on money.
-  expect(changes()).toBe(16);
+  // The totals, the days of the actions, the stages, the newest laws, the newest votes, the votes by
+  // kind, the tallies of the members of each chamber, the topics, four for the members, two for the
+  // update times, the documents by president and by month, two for the nominations, one for the
+  // Supreme Court, and one for the figures on money.
+  expect(changes()).toBe(21);
   expect(page).toEqual(expected);
-  expect(page.cards.map(({ total }) => total)).toEqual([1, 0, 1, 0, 0, 1, 100]);
-  expect(sum(page.counts)).toBe(5);
-  expect(page.laws).toEqual([]);
-  expect(page.halfway).toHaveLength(1);
-  expect(page.loading).toEqual({
+  expect(page.activity).toMatchObject({
+    total: 1,
     notLoaded: 2,
-    undated: 2,
     awaitingUpdate: 1,
   });
+  expect(sum(page.counts)).toBe(5);
+  expect(page.laws).toEqual([]);
+  expect(page.votes).toHaveLength(2);
   expect(page.members.byChamber.house).toHaveLength(1);
   expect(page.lastUpdated).toEqual(before);
+});
+
+test("once a second Congress has begun, the home page takes one more read to choose between them, in the same state", async () => {
+  await addMembers();
+  await addVote(1, "yea");
+  await addVote(1, "yea", "senate");
+  await addDocument(db, "2026-1");
+  const request = { now: new Date("2027-01-10T12:00:00Z") };
+  const expected = await homePage(db, request);
+  const changes = commitAfterEachRead(ingestMilestones);
+  expect(await homePage(db, request)).toEqual(expected);
+  expect(changes()).toBe(22);
 });
 
 /** A new order is signed, and every stored document gets a new title. */

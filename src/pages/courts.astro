@@ -1,7 +1,6 @@
 ---
 import CourtsListing from "../components/CourtsListing.astro";
 import Sources from "../components/Sources.astro";
-import { currentCongress } from "../congress/congresses";
 import { db } from "../db/instance";
 import Base from "../layouts/Base.astro";
 import { parseTerm, termSentence, unheldSentence } from "../lib/courts";
@@ -9,6 +8,7 @@ import { afterCourts } from "../lib/next-pages";
 import { now } from "../lib/now";
 import { SITE_NAME } from "../lib/site";
 import { courtsPage } from "../queries/courts";
+import { shownCongresses } from "../queries/shown-congresses";
 import { argumentsUrl, opinionsUrl } from "../supreme-court/pages";
 import { currentTerm } from "../supreme-court/terms";
 
@@ -20,9 +20,10 @@ const asked = Astro.url.searchParams.get("term");
 const term = parseTerm(asked, time);
 const unheld = unheldSentence(asked, time);
 const listing = await courtsPage(db, term);
+const shown = await shownCongresses(db, null, time);
 ---
 
-<Base title={`Courts | ${SITE_NAME}`} lastUpdated={listing.updated} sources={["Supreme Court"]} {...(term === current ? {} : { trail: { current: `October Term ${term}` } })} next={afterCourts(currentCongress(time))}>
+<Base title={`Courts | ${SITE_NAME}`} lastUpdated={listing.updated} sources={["Supreme Court"]} {...(term === current ? {} : { trail: { current: `October Term ${term}` } })} next={afterCourts(shown)}>
   <h1 slot="head">Supreme Court</h1>
   {unheld && <p slot="head"><strong>{unheld}</strong></p>}
   <p slot="head">

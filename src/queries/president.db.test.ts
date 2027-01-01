@@ -130,9 +130,7 @@ test.each([
       gaps: { ...before.gaps, otherPresident: 1 },
     });
     const home = await homePage(db, {
-      congress: 119,
       now: new Date("2026-12-31T12:00:00Z"),
-      named: false,
     });
     expect(home.orders).toBe(4);
     expect(home.gaps.otherPresident).toBe(1);
@@ -197,6 +195,7 @@ test("documents of the term without a president are counted, and only if nobody 
   expect(await read()).toMatchObject({ president: null, unnamed: 2 });
   expect(await signedOrders(db)).toEqual({
     orders: null,
+    months: [],
     unnamed: 2,
     otherPresident: 0,
   });
@@ -204,6 +203,7 @@ test("documents of the term without a president are counted, and only if nobody 
   expect(await read()).toMatchObject({ president: "President B", unnamed: 0 });
   expect(await signedOrders(db)).toEqual({
     orders: 1,
+    months: [{ month: "2026-05", kind: "executive-order", count: 1 }],
     unnamed: 0,
     otherPresident: 0,
   });
@@ -350,9 +350,7 @@ test("the gaps are those of the last run that succeeded, also for the home page"
     .values([run(2, "succeeded", summary), run(3, "failed", {})]);
   expect((await read()).gaps).toEqual(gaps);
   const home = await homePage(db, {
-    congress: 119,
     now: new Date("2026-12-15T12:00:00Z"),
-    named: false,
   });
   expect(home.gaps).toEqual(gaps);
 });
@@ -380,9 +378,7 @@ test("with only the documents loaded, both pages have their time and name only t
     sources: ["Federal Register"],
   });
   const home = await homePage(db, {
-    congress: 119,
     now: new Date("2026-12-15T12:00:00Z"),
-    named: false,
   });
   expect(home).toMatchObject({
     lastUpdated: at,
@@ -402,9 +398,7 @@ test("with one of the other sources never loaded, the pages keep saying so and n
   );
   const home = () =>
     homePage(db, {
-      congress: 119,
       now: new Date("2026-12-15T12:00:00Z"),
-      named: false,
     });
   // Neither bills nor members.
   expect(await home()).toMatchObject({

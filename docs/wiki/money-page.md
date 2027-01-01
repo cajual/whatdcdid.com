@@ -57,7 +57,7 @@ The purposes are bars on one scale, in order of their amounts, and in Treasury's
 
 ## Where else the figures are
 
-The methodology page has a section on them with the id `money`, and the money page links to it. The home page has the debt and the deficit of the complete fiscal year ([the home page](home-page.md#money)).
+The methodology page has a section on them with the id `money`, and the money page links to it. [The home page](home-page.md) has the debt, the deficit of the complete fiscal year, and the chart of the debt by year with the same points.
 
 ## The definitions
 

@@ -161,24 +161,21 @@ test("the header, the home page, the president, and the budget topic lead to the
 test("the home page has the debt with its date and the last full year's deficit", async ({
   page,
 }) => {
-  await page.goto("/");
-  const section = page.locator('main section[data-section="money"]');
-  await expect(section.getByRole("heading")).toHaveText("Money");
-  for (const [label, value, hash] of [
-    ["National debt on December 14, 2026", "$40.81 trillion", "#debt"],
-    ["Deficit in fiscal year 2026", "$1.99 trillion", "#year"],
+  const section = page.locator("section#money");
+  for (const [name, text, hash] of [
+    ["$40.81 trillion", "National debt on December 14, 2026", "#debt"],
+    [
+      "$1.99 trillion Deficit in fiscal year 2026",
+      "$1.99 trillion Deficit in fiscal year 2026",
+      "#year",
+    ],
   ] as const) {
     await page.goto("/");
-    await expect(
-      section.locator(".figure").filter({ hasText: label }),
-    ).toContainText(value);
-    await section.getByRole("link", { name: label }).click();
+    await expect(section).toContainText(text);
+    await section.getByRole("link", { name, exact: true }).click();
     await expect(page).toHaveURL(`/money${hash}`);
     await expect(page.locator(hash)).toContainText(
-      hash === "#year" ? value : "December 14, 2026",
+      hash === "#year" ? "$1.99 trillion" : "December 14, 2026",
     );
   }
-  await page.goto("/");
-  await section.getByRole("link", { name: "Money page" }).click();
-  await expect(page).toHaveURL("/money");
 });

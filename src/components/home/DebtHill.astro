@@ -1,0 +1,111 @@
+---
+import { formatDate } from "../../lib/format";
+import { type DebtPoint, debtChart, formatMoney } from "../../lib/money";
+import ChartTips from "../ChartTips.astro";
+
+// The debt at the end of each year as a hill as wide as the page. The points are the ones of the
+// chart on the page on money.
+
+type Props = {
+  /** The last record of each calendar year, oldest first. */
+  records: DebtPoint[];
+};
+
+const { points, path, ticks } = debtChart(Astro.props.records);
+const top = ticks.at(-1) ?? 1;
+const [first, last] = [points[0], points.at(-1)];
+// Only as many as have room beside each other on a phone. The newest stands above its point.
+const step = Math.max(1, Math.ceil(points.length / 4));
+const named = points.filter(
+  (_, index) =>
+    index === points.length - 1 ||
+    (index % step === 0 && points.length - index > step / 2),
+);
+---
+
+{first && last && points.length > 1 && (
+  <div class="hill">
+    <svg class="chart" role="img" aria-label={`Area chart of the national debt on the last day on record of each year, from ${formatMoney(first.amount)} on ${formatDate(first.recordDate)} to ${formatMoney(last.amount)} on ${formatDate(last.recordDate)}. The table before this chart has every number. The scale goes from $0 to $${top} trillion.`}>
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%">
+        <path class="area" d={`${path}L100 100L0 100Z`} />
+        <path class="ridge" d={path} />
+      </svg>
+      {points.map(({ x, y }) => <circle cx={`${x}%`} cy={`${y}%`} r="4" />)}
+      {named.map(({ x, y, amount, recordDate }, index) => {
+        // The line rises to the right, so a label near its end stands to the left of its point.
+        const anchor = x < 8 ? "start" : x > 75 ? "end" : "middle";
+        return (
+          <>
+            <circle class="named" cx={`${x}%`} cy={`${y}%`} r="8" />
+            <text class:list={["amount", { second: index === 1 }]} x={`${x}%`} y={`${y}%`} dx={x < 8 ? "0.4em" : x > 92 ? "-0.4em" : 0} dy="-1.9rem" text-anchor={anchor}>{formatMoney(amount)}</text>
+            <text class:list={["year", { second: index === 1 }]} x={`${x}%`} y={`${y}%`} dx={x < 8 ? "0.5em" : x > 92 ? "-0.5em" : 0} dy="-0.9rem" text-anchor={anchor}>{recordDate.slice(0, 4)}</text>
+          </>
+        );
+      })}
+    </svg>
+    <ChartTips
+      name="National debt, by date"
+      edges
+      places={points.map(({ x }) => x)}
+      tips={points.map(({ recordDate, amount }) => ({ title: formatDate(recordDate), lines: [formatMoney(amount)] }))}
+    />
+  </div>
+)}
+
+<style>
+  .hill {
+    position: relative;
+    height: clamp(15rem, 30cqi, 42rem);
+    margin-top: 4.5rem;
+  }
+
+  .chart {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    forced-color-adjust: none;
+  }
+
+  .area {
+    fill: var(--fg);
+  }
+
+  .ridge {
+    fill: none;
+    stroke: var(--second);
+    stroke-width: 6;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+
+  circle {
+    fill: var(--slab);
+  }
+
+  .named {
+    fill: var(--surface);
+    stroke: var(--slab);
+    stroke-width: 5;
+  }
+
+  text {
+    fill: var(--fg);
+  }
+
+  .amount {
+    font: 900 clamp(0.95rem, 1.9cqi, 2.2rem) var(--head);
+    letter-spacing: -0.03em;
+  }
+
+  .year {
+    font: 650 0.9rem var(--head);
+  }
+
+  /* On a phone it would stand in the words of the first. */
+  @container (max-width: 699px) {
+    .second {
+      display: none;
+    }
+  }
+</style>

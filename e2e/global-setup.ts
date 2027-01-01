@@ -5,6 +5,7 @@ import { billsOfThe120th } from "./fixtures";
 import {
   databaseInThe120th,
   databaseName,
+  databaseWithoutRecords,
   requireE2eDatabase,
   requireE2eName,
   requireSeparateDatabase,
@@ -13,7 +14,7 @@ import {
 import { seedDatabase } from "./seed";
 import { votesAroundThe120th } from "./votes-fixtures";
 
-/** Runs once before the browser tests, to prepare their two databases. */
+/** Runs once before the browser tests, to prepare their three databases. */
 export default async function globalSetup() {
   // playwright.config.ts has checked that it is set.
   const url = process.env.E2E_DATABASE_URL ?? "";
@@ -25,10 +26,14 @@ export default async function globalSetup() {
     votes: votesAroundThe120th,
     stoppedBy: "deadline",
   });
+  await prepare(databaseWithoutRecords(url), null);
 }
 
-/** Creates the database if needed, migrates it, and seeds it. */
-async function prepare(url: string, more?: Parameters<typeof seedDatabase>[1]) {
+/** Creates the database if needed, migrates it, and seeds it. With null it stays without a record. */
+async function prepare(
+  url: string,
+  more?: Parameters<typeof seedDatabase>[1] | null,
+) {
   if ((await databaseName(url)) === null) await createDatabase(url);
   await requireSeparateDatabase(url, process.env.TEST_DATABASE_URL);
 
@@ -37,7 +42,7 @@ async function prepare(url: string, more?: Parameters<typeof seedDatabase>[1]) {
     // The seed checks this too, but the migrations come first.
     await requireE2eDatabase(db);
     await applyMigrations(url);
-    await seedDatabase(db, more);
+    if (more !== null) await seedDatabase(db, more);
   } finally {
     await close();
   }

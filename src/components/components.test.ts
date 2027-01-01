@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import { experimental_AstroContainer as AstroContainer } from "astro/container";
 import { describe, expect, test } from "vitest";
 import Base from "../layouts/Base.astro";
-import { icons } from "../lib/icons";
 import { lineStops } from "../lib/sections";
 import { securityHeaders } from "../lib/security-headers";
 import { stageLabel, stageSteps } from "../lib/stages";
@@ -12,10 +11,7 @@ import Banner from "./Banner.astro";
 import BillRows from "./BillRows.astro";
 import BillsListing from "./BillsListing.astro";
 import BillVotes from "./BillVotes.astro";
-import CongressColumn from "./CongressColumn.astro";
 import CongressSwitch from "./CongressSwitch.astro";
-import CourtsColumn from "./CourtsColumn.astro";
-import HomeActivity from "./HomeActivity.astro";
 import KeyFigures from "./KeyFigures.astro";
 import LastUpdated from "./LastUpdated.astro";
 import LineBadge from "./LineBadge.astro";
@@ -32,7 +28,6 @@ import Pagination from "./Pagination.astro";
 import PartyBillsListing from "./PartyBillsListing.astro";
 import PartySplit from "./PartySplit.astro";
 import PendingNote from "./PendingNote.astro";
-import PresidentColumn from "./PresidentColumn.astro";
 import PresidentListing from "./PresidentListing.astro";
 import ResultBar from "./ResultBar.astro";
 import SearchForm from "./SearchForm.astro";
@@ -46,7 +41,6 @@ import Sticker from "./Sticker.astro";
 import Stop from "./Stop.astro";
 import TopicCards from "./TopicCards.astro";
 import TopicListing from "./TopicListing.astro";
-import Trackers from "./Trackers.astro";
 import VoteBar from "./VoteBar.astro";
 import VoteMembers from "./VoteMembers.astro";
 import VotePartyTable from "./VotePartyTable.astro";
@@ -292,6 +286,16 @@ describe("a value far from the norm", () => {
       "A. Member Roll-call votes missed A. Member 1,312 Median for members of the House 14 The record does not say why.",
     );
     expect(linksIn(html)[0]?.href).toBe(props.href);
+  });
+
+  test("says who it is about, and leaves the reason to a group that says it once", async () => {
+    const html = await render(NormTrack, {
+      ...props,
+      about: "Independent, Oklahoma",
+      why: false,
+    });
+    expect(textOf(html)).toContain("A. Member Independent, Oklahoma Roll-call");
+    expect(textOf(html)).not.toContain("does not say why");
   });
 
   test("is drawn on a scale from zero to the end given", async () => {
@@ -1176,541 +1180,6 @@ test.each([
   },
 );
 
-const homeDays = Array.from({ length: 30 }, (_, index) => ({
-  date: new Date(Date.UTC(2026, 10, 16 + index)).toISOString().slice(0, 10),
-  house: 0,
-  senate: 0,
-}));
-
-const homeCards = [
-  "moved",
-  "introduced",
-  "passed",
-  "law",
-  "failed",
-  "votes",
-  "voting",
-].map((key, index) => ({
-  key,
-  total: index,
-  byCongress: [{ congress: 119, total: index }],
-  previous: 1000 * index,
-  days: homeDays,
-  trend: homeDays.map(() => 0),
-}));
-
-/** The card on members voting, with a share for the days given by their place in the window. */
-const votingCard = (
-  shares: Record<number, [number | null, number | null]>,
-  total: number | null = 95,
-) => ({
-  key: "voting",
-  total,
-  byCongress: [{ congress: 119, total: 61 }],
-  previous: total === null ? 94 : null,
-  days: homeDays.map(({ date }, index) => {
-    const [house = null, senate = null] = shares[index] ?? [];
-    return { date, house, senate };
-  }),
-  trend: homeDays.map((_, index) => shares[index]?.find(Boolean) ?? null),
-});
-
-function renderActivity(changes: Record<string, unknown> = {}) {
-  return render(HomeActivity, {
-    congress: 119,
-    counted: [119],
-    now: inThe119th,
-    show: "moved",
-    hasRecords: true,
-    behind: [],
-    window: { from: "2026-11-16", to: "2026-12-15" },
-    cards: homeCards,
-    loading: { notLoaded: 0, undated: 0, awaitingUpdate: 0 },
-    ...changes,
-  });
-}
-
-test("each real card is a link with its total and the one before, and only the chosen one is marked", async () => {
-  const html = await renderActivity({ show: "passed" });
-  expect(linksIn(html).slice(0, 7)).toEqual([
-    {
-      href: "/?show=moved#activity",
-      current: undefined,
-      text: "Bills with an action 0 0 in the 30 days before",
-    },
-    {
-      href: "/?show=introduced#activity",
-      current: undefined,
-      text: "Introduced 1 1,000 in the 30 days before",
-    },
-    {
-      href: "/?show=passed#activity",
-      current: "true",
-      text: "Passed a chamber 2 2,000 in the 30 days before",
-    },
-    {
-      href: "/?show=law#activity",
-      current: undefined,
-      text: "Became law 3 3,000 in the 30 days before",
-    },
-    {
-      href: "/?show=failed#activity",
-      current: undefined,
-      text: "Failed a vote 4 4,000 in the 30 days before",
-    },
-    {
-      href: "/?show=votes#activity",
-      current: undefined,
-      text: "Roll-call votes 5 5,000 in the 30 days before",
-    },
-    {
-      href: "/?show=voting#activity",
-      current: undefined,
-      text: "Members voting 6% 6000% in the 30 days before",
-    },
-  ]);
-  expect(textOf(html)).toMatch(
-    /^Last 30 days in Congress · November 16 to December 15, 2026 2 bills passed a chamber /,
-  );
-});
-
-test("the card without data says so, with no figure, link, or line", async () => {
-  const html = await renderActivity();
-  const cards = [...html.matchAll(/<li[^>]*>\s*<div[\s\S]*?<\/li>/g)].map(
-    ([card]) => card,
-  );
-  expect(cards.map(textOf)).toEqual(["Days in session Not built yet"]);
-  expect(cards.join()).not.toMatch(/<(a|svg)\b/);
-});
-
-test("the cards keep a Congress that the address names", async () => {
-  const html = await renderActivity({ named: true });
-  expect(linksIn(html)[1]?.href).toBe(
-    "/?show=introduced&congress=119#activity",
-  );
-});
-
-describe("on January 10, 2027, a week into the 120th Congress", () => {
-  const listLinks = (html: string) =>
-    linksIn(html).filter(({ href }) => href?.startsWith("/bills"));
-  const listOf = (congress: number) =>
-    `/bills?congress=${congress}&event=moved&from=2026-12-12&to=2027-01-10#list`;
-  const january = {
-    congress: 120,
-    now: new Date("2027-01-10T12:00:00Z"),
-    window: { from: "2026-12-12", to: "2027-01-10" },
-  };
-  const cardsWith = (...totals: [number, number][]) =>
-    homeCards.map((card) => ({
-      ...card,
-      total: totals.reduce((sum, [, total]) => sum + total, 0),
-      byCongress: totals.map(([congress, total]) => ({ congress, total })),
-    }));
-
-  test("the default page says that it counts two Congresses, and links to a list for each", async () => {
-    const html = await renderActivity({
-      ...january,
-      counted: [119, 120],
-      cards: cardsWith([119, 1150], [120, 48]),
-    });
-    const text = textOf(html);
-    expect(text).toMatch(
-      /^Last 30 days in Congress · December 12, 2026 to January 10, 2027 1,198 bills moved The cards count bills and votes from two Congresses: the 119th ended and the 120th began on January 3, 2027\. /,
-    );
-    expect(text).not.toContain("The cards compare");
-    expect(listLinks(html)).toEqual([
-      {
-        href: listOf(119),
-        current: undefined,
-        text: "List 1,150 bills from the 119th Congress",
-      },
-      {
-        href: listOf(120),
-        current: undefined,
-        text: "List 48 bills from the 120th Congress",
-      },
-    ]);
-  });
-
-  test("a Congress with nothing to list has its link too", async () => {
-    const html = await renderActivity({
-      ...january,
-      counted: [119, 120],
-      cards: cardsWith([119, 7], [120, 0]),
-    });
-    expect(listLinks(html).map(({ href, text }) => [href, text])).toEqual([
-      [listOf(119), "List 7 bills from the 119th Congress"],
-      [listOf(120), "List 0 bills from the 120th Congress"],
-    ]);
-  });
-
-  test("a Congress that the address names is counted alone, with the note on when it began", async () => {
-    const html = await renderActivity({
-      ...january,
-      counted: [120],
-      named: true,
-      cards: cardsWith([120, 48]),
-    });
-    expect(textOf(html)).toMatch(
-      /^Last 30 days in the 120th Congress · December 12, 2026 to January 10, 2027 48 bills moved The 120th Congress began on January 3, 2027\. The cards compare these 30 days with the 30 days before them, and the Congress existed on none of those\. /,
-    );
-    expect(textOf(html)).not.toContain("two Congresses");
-    expect(listLinks(html)).toEqual([
-      {
-        href: listOf(120),
-        current: undefined,
-        text: "List the bills in this chart",
-      },
-    ]);
-  });
-});
-
-const emptyChart =
-  "This site has no bill to count here on any of these 30 days.";
-
-test("a chart with a bill on one day is not called empty", async () => {
-  const cards = homeCards.map((card) => ({
-    ...card,
-    days: homeDays.with(3, { date: "2026-11-19", house: 0, senate: 1 }),
-  }));
-  expect(textOf(await renderActivity({ cards }))).not.toContain(emptyChart);
-});
-
-describe("the cards on votes", () => {
-  const withVoting = (card: ReturnType<typeof votingCard>) => ({
-    show: "voting",
-    cards: homeCards.map((each) => (each.key === "voting" ? card : each)),
-  });
-  const largeLines = (html: string) =>
-    [...html.matchAll(/<path class="(house|senate)"[^>]*\bd="([^"]*)"/g)].map(
-      ([, line, d]) => [line, d],
-    );
-  const bills = { notLoaded: 9, undated: 9, awaitingUpdate: 9 };
-
-  test("the number of votes has its own heading, lines, rule, and list", async () => {
-    const html = await renderActivity({ show: "votes", loading: bills });
-    const text = textOf(html);
-    expect(text).toMatch(/2026 5 roll-call votes Bills with an action /);
-    expect(text).toContain("House votes Senate votes Every day in numbers");
-    expect(text).toContain(
-      "This site has no roll-call vote to count here on any of these 30 days.",
-    );
-    expect(text).toContain("List the votes in this chart");
-    expect(text).toContain(
-      "Each roll-call vote counts once, on the day it was held.",
-    );
-    // The notes on bills say nothing about votes.
-    expect(text).not.toMatch(/still loading|update waiting|not filled in/);
-    expect(linksIn(html)).toContainEqual(
-      expect.objectContaining({
-        href: "/votes?congress=119&from=2026-11-16&to=2026-12-15#list",
-      }),
-    );
-  });
-
-  test("the share runs from 0% to 100%, with a gap for days without votes and a dot for one alone", async () => {
-    const html = await renderActivity({
-      ...withVoting(
-        votingCard({
-          0: [100, null],
-          1: [50, null],
-          3: [75, null],
-          4: [null, 80],
-        }),
-      ),
-      loading: bills,
-    });
-    const text = textOf(html);
-    expect(text).toMatch(/2026 95% of possible votes cast Bills/);
-    expect(text).toContain("Members voting 95% No votes in the 30 days before");
-    expect(text).toContain("0% 25% 50% 75% 100% Nov");
-    expect(largeLines(html)).toEqual([
-      ["house", "M0 0L3.45 50M10.34 25"],
-      ["senate", "M13.79 20"],
-    ]);
-    const dots = [
-      ...html.matchAll(/<circle class="(\w+)"[^>]*cx="([^"]*)" cy="([^"]*)"/g),
-    ];
-    expect(dots.map(([, line, , cy]) => [line, cy])).toEqual([
-      ["house", "25%"],
-      ["senate", "20%"],
-    ]);
-    expect(text).toContain(
-      "November 16, 2026 100% no votes November 17, 2026 50% no votes November 18, 2026 no votes no votes",
-    );
-    expect(text).toContain(
-      "Of all the votes members could have cast in roll-call votes in these days, the share in which they voted yes, no, or present.",
-    );
-    expect(text).toContain("List all roll-call votes in these days");
-    expect(text).not.toMatch(/still loading|update waiting|not filled in/);
-    expect(html).not.toMatch(/\sstyle=/);
-  });
-
-  test("without a vote there is no percentage", async () => {
-    const html = await renderActivity(withVoting(votingCard({}, null)));
-    const text = textOf(html);
-    expect(text).toMatch(/2026 No votes in these 30 days Bills/);
-    expect(text).toContain("Members voting No votes 94% in the 30 days before");
-    expect(text).toContain(
-      "This site has no vote to count here on any of these 30 days.",
-    );
-    expect(text).not.toMatch(/ 0% (?!25%)/);
-    // Neither line has a point.
-    expect(largeLines(html)).toEqual([]);
-    expect(html).not.toContain("<circle");
-  });
-
-  test.each(["votes", "voting"])(
-    "%s says when a chamber's votes may be behind, and a card on bills does not",
-    async (show) => {
-      const house = { chamber: "house", since: null };
-      // The footer says since when.
-      const senate = { chamber: "senate", since: inThe119th };
-      const notes = async (changes: Record<string, unknown>) =>
-        textOf(await renderActivity({ show, ...changes })).match(
-          /\w+ votes may be behind\.|1 \w+ vote could not be loaded\./g,
-        );
-      expect(await notes({ behind: [house, senate] })).toEqual([
-        "House votes may be behind.",
-        "Senate votes may be behind.",
-      ]);
-      expect(await notes({ behind: [house] })).toEqual([
-        "House votes may be behind.",
-      ]);
-      expect(await notes({ behind: [senate] })).toEqual([
-        "Senate votes may be behind.",
-      ]);
-      const incomplete = { chamber: "senate", pending: 1, rejected: 0 };
-      expect(await notes({ behind: [house, incomplete] })).toEqual([
-        "House votes may be behind.",
-        "1 Senate vote could not be loaded.",
-      ]);
-      expect(await notes({})).toBeNull();
-      expect(await notes({ show: "law", behind: [house, senate] })).toBeNull();
-    },
-  );
-});
-
-test("the chart draws an empty window as two lines at zero, and lists all 30 days", async () => {
-  const html = await renderActivity();
-  expect(html).toMatch(
-    /role="img" aria-label="[^"]* Both lines are at zero on every day\."/,
-  );
-  expect(textOf(html)).toContain(emptyChart);
-  // The seven small lines, then the two large ones. The cards' icons are paths too.
-  const drawn: string[] = Object.values(icons);
-  const paths = [...html.matchAll(/<path[^>]*\bd="([^"]*)"/g)]
-    .map(([, d = ""]) => d)
-    .filter((d) => !drawn.includes(d));
-  expect(paths).toHaveLength(9);
-  for (const path of paths) {
-    expect(path.match(/ 100(?=L|$)/g)).toHaveLength(30);
-  }
-  expect(html.match(/<th scope="row"/g)).toHaveLength(30);
-  expect(html).not.toMatch(/\sstyle=/);
-});
-
-test("a Congress without bills has a heading and one sentence, with no cards or chart", async () => {
-  const html = await renderActivity({
-    congress: 120,
-    counted: [120],
-    now: inThe120th,
-    hasRecords: false,
-  });
-  expect(textOf(html)).toBe(
-    "Last 30 days in the 120th Congress · November 16 to December 15, 2026 The 120th Congress began on January 3, 2027, and this site has no records from it yet.",
-  );
-  expect(html).not.toMatch(/<(a|ul|svg)\b/);
-});
-
-test("the trackers of a Congress without bills count none, and neither do orders before they are loaded", async () => {
-  const html = await render(Trackers, {
-    congress: 120,
-    courts: noCourts,
-    counts: [],
-    orders: null,
-    unnamed: 0,
-    gaps: noGaps,
-  });
-  expect(textOf(html)).toBe(
-    "Trackers Executive orders This site has none from the current term yet. Supreme Court opinions No number to show for the current term yet. Top jobs unfilled Not built yet. Posts vacant or held by an acting official.",
-  );
-  expect(html).not.toMatch(/<a\b/);
-});
-
-test("the trackers say which bills they leave out and which may be behind", async () => {
-  const html = await render(Trackers, {
-    courts: noCourts,
-    orders: null,
-    unnamed: 0,
-    gaps: noGaps,
-    congress: 119,
-    counts: [
-      { stage: "in-committee", count: 1500, awaitingUpdate: 3 },
-      { stage: "law", count: 4, awaitingUpdate: 0 },
-      { stage: "not-loaded", count: 2, awaitingUpdate: 0 },
-      { stage: "passed-senate", count: 6, awaitingUpdate: 2 },
-      { stage: "veto-overridden", count: 1, awaitingUpdate: 0 },
-    ],
-  });
-  expect(linksIn(html)).toEqual([
-    {
-      href: "/bills?congress=119&stage=became-law#list",
-      current: undefined,
-      text: "5 New laws Became law, including over a veto",
-    },
-    {
-      href: "/bills?congress=119&stage=passed-one-chamber#list",
-      current: undefined,
-      text: "6 Halfway there Passed one chamber, waiting on the other",
-    },
-    {
-      href: "/bills?congress=119&stage=not-loaded#list",
-      current: undefined,
-      text: "2 bills still loading",
-    },
-  ]);
-  const text = textOf(html);
-  expect(text).toContain("“New laws” and “Halfway there” cover the 119th");
-  // Only of the bills the two trackers count.
-  expect(text).toContain(
-    "2 of the bills and resolutions counted here have an update waiting, so their stage is as of their last full load.",
-  );
-});
-
-describe("the trackers once the Congress has ended", () => {
-  const died = { stage: "died", count: 1500, awaitingUpdate: 0 };
-  const house = { stage: "passed-house", count: 1, awaitingUpdate: 1 };
-  const senate = { stage: "passed-senate", count: 1200, awaitingUpdate: 1200 };
-  const houseLink = {
-    href: "/bills?congress=119&stage=passed-house#list",
-    text: "1 is still listed as “Passed the House”",
-  };
-  const senateLink = {
-    href: "/bills?congress=119&stage=passed-senate#list",
-    text: "1,200 are still listed as “Passed the Senate”",
-  };
-  const kept =
-    "Bills with an update waiting keep their stage until the update is loaded, so";
-
-  test.each([
-    ["none kept its stage", [], [], null],
-    ["one kept it", [house], [houseLink], `${kept} ${houseLink.text}`],
-    [
-      "some kept each of the two",
-      [house, senate],
-      [houseLink, senateLink],
-      `${kept} ${houseLink.text} and ${senateLink.text}`,
-    ],
-  ])("when %s", async (_, waiting, links, sentence) => {
-    const html = await render(Trackers, {
-      courts: noCourts,
-      orders: null,
-      unnamed: 0,
-      gaps: noGaps,
-      congress: 119,
-      counts: [died, ...waiting],
-    });
-    const text = textOf(html);
-    expect(text).toContain("1,500 Unfinished when it ended");
-    expect(text).not.toContain("Halfway there");
-    if (sentence) expect(text).toContain(sentence);
-    else expect(text).not.toContain("keep their stage");
-    expect(
-      linksIn(html)
-        .filter(({ href }) => href?.includes("stage=passed-"))
-        .map(({ href, text }) => ({ href, text })),
-    ).toEqual(links);
-  });
-});
-
-const homeBill = {
-  congress: 119,
-  type: "hconres",
-  number: 5,
-  title: "A <b>title</b>",
-  latestActionDate: "2025-06-05",
-  displayStage: "passed-house",
-  pending: true,
-  date: "2025-06-04",
-};
-
-test("the Congress column gives each bill's number, title, stage, and the day of the stage", async () => {
-  const props = { congress: 119, now: inThe119th, hasBills: true };
-  const html = await render(CongressColumn, {
-    ...props,
-    laws: [
-      {
-        ...homeBill,
-        displayStage: "law",
-        type: "hr",
-        date: null,
-        pending: false,
-      },
-    ],
-    halfway: [homeBill],
-  });
-  expect(stepsIn(html).map(({ text }) => text)).toEqual([
-    "H.R. 5 A &lt;b&gt;title&lt;/b&gt; Became law",
-    "H.Con.Res. 5 A &lt;b&gt;title&lt;/b&gt; Agreed to by the House June 4, 2025 as of the last full load",
-  ]);
-  const none = await render(CongressColumn, {
-    ...props,
-    laws: [],
-    halfway: [],
-  });
-  expect(textOf(none)).toBe(
-    "Congress makes the laws No bill loaded so far has become law or is waiting on the second chamber. Bills by topic Bills by party How the parties voted How each member voted All bills",
-  );
-  for (const column of [html, none]) {
-    expect(
-      linksIn(column)
-        .slice(-5)
-        .map(({ text, href }) => [text, href]),
-    ).toEqual([
-      ["Bills by topic", "/topics?congress=119"],
-      ["Bills by party", "/bills/parties?congress=119"],
-      ["How the parties voted", "/votes/parties?congress=119"],
-      ["How each member voted", "/votes/members?congress=119"],
-      ["All bills", "/bills?congress=119"],
-    ]);
-  }
-});
-
-test.each([
-  [
-    120,
-    inThe120th,
-    "The 120th Congress began on January 3, 2027, and this site has no bills from it yet.",
-  ],
-  [
-    119,
-    inThe120th,
-    "This site has no bills from the 119th Congress, which ended on January 3, 2027.",
-  ],
-])(
-  "without a bill of the %sth Congress the Congress column speaks of bills only, because votes may be loaded",
-  async (congress, now, sentence) => {
-    const html = await render(CongressColumn, {
-      congress,
-      now,
-      hasBills: false,
-      laws: [],
-      halfway: [],
-    });
-    expect(textOf(html)).toContain(sentence);
-    expect(textOf(html)).not.toContain("no records");
-    expect(
-      linksIn(html)
-        .slice(-2)
-        .map(({ href }) => href),
-    ).toEqual([
-      `/votes/members?congress=${congress}`,
-      `/bills?congress=${congress}`,
-    ]);
-  },
-);
-
 function renderSeats(changes: Record<string, unknown> = {}) {
   const independent = { letter: "I", name: "Independent" };
   const republican = { letter: "R", name: "Republican" };
@@ -2457,248 +1926,37 @@ test.each([
   );
 });
 
-const noCourts = {
-  term: 2026,
-  opinions: null,
-  arguments: null,
-  newest: [],
-  counts: null,
-  missing: [],
-  updated: null,
-};
-const courts = {
-  ...noCourts,
-  opinions: 2,
-  arguments: 21,
-  newest: [
-    {
-      rNumber: 2,
-      decidedOn: "2026-12-09",
-      caseName: "Salazar v. Paramount",
-      docketNumber: "25-459",
-      judgment: { result: "reversed", entryText: "Judgment REVERSED. VIDED." },
-    },
-    {
-      rNumber: 1,
-      decidedOn: "2026-10-14",
-      caseName: "FCC v. Brown",
-      docketNumber: "26A476",
-      judgment: { result: null, entryText: "Application granted." },
-    },
-  ],
-};
-const unread = { opinionsRejected: 1, argumentsRejected: 2 };
-
-test("the tracker of the Supreme Court's opinions says what it counts, or gives no number", async () => {
-  const tracker = (changes: object) =>
-    render(Trackers, {
-      congress: 119,
-      counts: [],
-      orders: null,
-      unnamed: 0,
-      gaps: noGaps,
-      courts: { ...courts, ...changes },
-    });
-  expect(linksIn(await tracker({}))).toEqual([
-    {
-      href: "/courts#opinions",
-      current: undefined,
-      text: "2 Supreme Court opinions Opinions listed by the Court this term, which began on October 5, 2026",
-    },
-  ]);
-  expect(textOf(await tracker({ counts: unread }))).toContain(
-    "list could not be read, so the number of opinions may be up to 1 too low.",
-  );
-  const none = await tracker(noCourts);
-  expect(linksIn(none)).toEqual([]);
-  expect(textOf(none)).toContain(
-    "Supreme Court opinions No number to show for the current term yet.",
-  );
-});
-
-test("the Courts column has the term's figures and its newest opinions", async () => {
-  const html = await render(CourtsColumn, { courts });
-  expect(linksIn(html).map(({ href, text }) => [href, text])).toEqual([
-    ["/courts#opinions", "Opinions listed by the Court this term"],
-    ["/courts#arguments", "Arguments this term with a transcript posted"],
-    ["/courts?term=2026#opinion-2026-2", "Salazar v. Paramount"],
-    ["/courts?term=2026#opinion-2026-1", "FCC v. Brown"],
-    ["/courts", "Courts page"],
-  ]);
-  const text = textOf(html);
-  expect(text).toContain(
-    "Salazar v. Paramount December 9, 2026 Reversed in No. 25-459 FCC v. Brown October 14, 2026 This is",
-  );
-  expect(text).not.toMatch(/vote|won|not built|could not be read/i);
-});
-
-test("the Courts column says what could not be read, also when that is everything", async () => {
-  for (const changes of [{}, { ...noCourts }]) {
-    const text = textOf(
-      await render(CourtsColumn, {
-        courts: { ...courts, ...changes, counts: unread },
-      }),
-    );
-    expect(text).toContain("so the number of opinions may be up to 1 too low.");
-    expect(text).toContain(
-      "so the number of arguments may be up to 2 too low.",
-    );
-  }
-});
-
-test("without the term, the Courts column says why and has no zero", async () => {
-  const text = textOf(await render(CourtsColumn, { courts: noCourts }));
-  expect(text).toContain("lists for October Term 2026 yet.");
-  expect(text).not.toMatch(/\b0\b|Newest/);
+test("the president's page says when its numbers may be off", async () => {
   expect(
-    textOf(
-      await render(CourtsColumn, {
-        courts: { ...noCourts, missing: ["opinions"] },
-      }),
-    ),
-  ).toContain("The Court had not posted its list of opinions");
-});
-
-test("the tracker of executive orders does not depend on the Congress", async () => {
-  const html = await render(Trackers, {
-    congress: 120,
-    courts: noCourts,
-    counts: [],
-    orders: 1298,
-    unnamed: 0,
-    gaps: noGaps,
-  });
-  expect(linksIn(html)).toEqual([
-    {
-      href: "/president?kind=executive-order#list",
-      current: undefined,
-      text: "1,298 Executive orders Signed since the president's term began on January 20, 2025, and published in the Federal Register",
-    },
-  ]);
-});
-
-test("the tracker and the president's page say when their numbers may be off", async () => {
-  const gaps = { ...noGaps, rejected: 2 };
-  const tracker = (changes: object) =>
-    render(Trackers, {
-      congress: 119,
-      courts: noCourts,
-      counts: [],
-      orders: 5,
-      unnamed: 0,
-      gaps,
-      ...changes,
-    });
-  expect(textOf(await tracker({}))).toContain(
-    "list could not be read, so the number of executive orders may be up to 2 too low.",
-  );
-  expect(textOf(await renderPresident({ gaps }))).toContain(
+    textOf(await renderPresident({ gaps: { ...noGaps, rejected: 2 } })),
+  ).toContain(
     "could not be read, so the numbers of documents may be up to 2 too low.",
   );
-  const other = { ...noGaps, otherPresident: 1 };
-  for (const html of [
-    await tracker({ gaps: other }),
-    await renderPresident({ gaps: other }),
-  ]) {
-    expect(textOf(html)).toContain(
-      "1 document from the current term names another president and is not counted, so the number",
-    );
-  }
-  expect(textOf(await tracker({ gaps: noGaps }))).not.toContain("may be");
+  expect(
+    textOf(await renderPresident({ gaps: { ...noGaps, otherPresident: 1 } })),
+  ).toContain(
+    "1 document from the current term names another president and is not counted, so the number",
+  );
   expect(textOf(await renderPresident())).not.toContain("may be");
 });
 
-test("the home page says what an unknown kind means for the number of executive orders", async () => {
-  const html = await render(Trackers, {
-    congress: 119,
-    courts: noCourts,
-    counts: [],
-    orders: 5,
-    unnamed: 0,
-    gaps: { ...noGaps, unknownSubtypes: 1 },
-  });
-  expect(textOf(html)).toContain(
-    "1 document has no kind, or one this site does not know, and is not counted as an executive order. If it is one, the number of executive orders may be 1 too low.",
-  );
-  expect(textOf(html)).not.toContain("Other documents");
-});
-
-test("without a president, both pages say why there is no number", async () => {
-  const reasons = {
+test("without a president, the page says why there is no number", async () => {
+  const pageOf = async (changes: object) =>
+    textOf(await renderPresident({ president: null, months: [], ...changes }));
+  const why = await pageOf({
     unnamed: 3,
     gaps: { ...noGaps, rejected: 2, withoutPresident: 3 },
-  };
-  const pages = async (changes: object) => [
-    textOf(
-      await render(Trackers, {
-        congress: 119,
-        courts: noCourts,
-        counts: [],
-        orders: null,
-        unnamed: 0,
-        ...changes,
-      }),
-    ),
-    textOf(await renderPresident({ president: null, months: [], ...changes })),
-  ];
-  for (const text of await pages(reasons)) {
-    expect(text).toContain(
-      "3 documents from the current term are stored here without the name of a president that this site could read, so they are not shown.",
-    );
-    expect(text).toContain(
-      "list could not be read, and some may be from the current term.",
-    );
-    expect(text).not.toMatch(/has (none|no presidential documents)|too low/);
-  }
-  for (const text of await pages({ unnamed: 0, gaps: noGaps })) {
-    expect(text).toMatch(/has (none|no presidential documents)/);
-    expect(text).not.toMatch(/stored here|could not be read/);
-  }
-});
-
-test.each([
-  [
-    { orders: 3, hasBills: true },
-    "The president's page lists the documents that the president has signed in this term and the Federal Register has published. It also counts the bills of one Congress that became law or were vetoed.",
-  ],
-  [
-    { orders: null, hasBills: true },
-    "The president's page will list the documents that the president has signed in this term and the Federal Register has published. This site has none to show yet. The page counts the bills of one Congress that became law or were vetoed.",
-  ],
-  [
-    { orders: null, hasBills: false },
-    "The president's page will list the documents that the president has signed in this term and the Federal Register has published. This site has none to show yet. The page will also count the bills of one Congress that became law or were vetoed.",
-  ],
-  [
-    { orders: 3, hasBills: false },
-    "has published. It will also count the bills of one Congress that became law or were vetoed.",
-  ],
-])(
-  "with %j the President column says only what its page has",
-  async (props, text) => {
-    const shown = textOf(await render(PresidentColumn, props));
-    expect(shown).toContain(text);
-    expect(shown).toContain(
-      "The president's travel and meetings with foreign leaders are not on this site yet.",
-    );
-  },
-);
-
-test("the President column gives the executive orders and leads to their list", async () => {
-  const html = await render(PresidentColumn, { orders: 1234, hasBills: true });
-  expect(textOf(html)).toContain(
-    "Executive orders signed in this term and published 1,234",
+  });
+  expect(why).toContain(
+    "3 documents from the current term are stored here without the name of a president that this site could read, so they are not shown.",
   );
-  expect(linksIn(html)[0]).toEqual({
-    href: "/president?kind=executive-order#list",
-    current: undefined,
-    text: "Executive orders signed in this term and published",
-  });
-  const without = await render(PresidentColumn, {
-    orders: null,
-    hasBills: true,
-  });
-  expect(textOf(without)).not.toContain("Executive orders");
+  expect(why).toContain(
+    "list could not be read, and some may be from the current term.",
+  );
+  expect(why).not.toMatch(/has (none|no presidential documents)|too low/);
+  const none = await pageOf({ unnamed: 0, gaps: noGaps });
+  expect(none).toMatch(/has (none|no presidential documents)/);
+  expect(none).not.toMatch(/stored here|could not be read/);
 });
 
 test("the switch keeps the kind and the page of the list of documents", async () => {

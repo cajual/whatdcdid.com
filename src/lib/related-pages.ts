@@ -1,5 +1,6 @@
 import type { BillsList } from "./bills-list";
 import { billsPath } from "./bills-list";
+import type { Congresses } from "./congress-param";
 import { type PageLink, pageLinks } from "./next-pages";
 import { partyBillsPath } from "./party-bills";
 import { uncountedKinds } from "./party-votes";
@@ -12,15 +13,11 @@ import { membersVotesPath, partyVotesPath, votesPath } from "./site";
 export type RelatedPage = PageLink;
 
 /** The pages about the bills of a Congress. Only the topics have no filter by type. */
-export function billPages({
-  congress,
-  type,
-}: Pick<BillsList, "congress" | "type">): [
-  list: RelatedPage,
-  topics: RelatedPage,
-  parties: RelatedPage,
-] {
-  const { bills, topics, partyBills } = pageLinks(congress);
+export function billPages(
+  { congress, type }: Pick<BillsList, "congress" | "type">,
+  shown: Congresses,
+): [list: RelatedPage, topics: RelatedPage, parties: RelatedPage] {
+  const { bills, topics, partyBills } = pageLinks(shown);
   return [
     { ...bills, label: "List of bills", href: billsPath({ congress, type }) },
     topics,

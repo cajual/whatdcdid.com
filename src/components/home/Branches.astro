@@ -1,0 +1,97 @@
+---
+import { branchOf, type TrunkLine, trunkSizes } from "../../lib/trunk";
+
+// Short branches that leave the chapter's line at 45 degrees and end at a station, whose name
+// leads to another page. They stand at the side of a leg that has the lines.
+
+type Props = {
+  line: TrunkLine;
+  side: "left" | "right";
+  /** What the list of them is called. */
+  label: string;
+  links: { label: string; href: string; line?: string | undefined }[];
+};
+
+const { line, side, label, links } = Astro.props;
+---
+
+<ul class:list={["branches", side]} role="list" aria-label={label}>
+  {
+    links.map(({ label: name, href, line: about }) => (
+      <li class="linked">
+        {trunkSizes.map((size) => {
+          const branch = branchOf(size, line, side);
+          return (
+            <svg class={size.name} viewBox={`0 0 ${branch.width} ${branch.height}`} aria-hidden="true">
+              <path class="casing" d={branch.edge} stroke-width={size.edge + 0.3} />
+              <path class="edge" d={branch.edge} stroke-width={size.edge} />
+              <path class={`line ${line}`} d={branch.colour} stroke-width={size.colour} />
+              <circle class="station" cx={branch.centre.x} cy={branch.centre.y} r={branch.radius * 0.8} stroke-width={size.edge * 0.3} />
+            </svg>
+          );
+        })}
+        <a class="cover" href={href}>{name}</a>
+        {about && <> <small>{about}</small></>}
+      </li>
+    ))
+  }
+</ul>
+
+<style>
+  ul {
+    display: grid;
+    gap: 0.4rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: max(3.4rem, 4.4cqi);
+    /* From the end of the lines to the end of the station, and a gap. */
+    padding-left: calc(var(--reach) - var(--rail) + 0.7rem);
+  }
+
+  svg {
+    position: absolute;
+    /* The station is in the middle of the row. */
+    bottom: calc(50% - var(--station));
+    left: calc(-1 * var(--rail));
+    width: var(--reach);
+    overflow: visible;
+  }
+
+  .right li {
+    padding-right: calc(var(--reach) - var(--rail) + 0.7rem);
+    padding-left: 0;
+    text-align: right;
+  }
+
+  .right svg {
+    right: calc(-1 * var(--rail));
+    left: auto;
+    scale: -1 1;
+  }
+
+  a {
+    font: 900 1.3rem / 1.05 var(--head);
+    letter-spacing: -0.02em;
+    text-decoration: none;
+    text-transform: uppercase;
+  }
+
+  li:hover a {
+    text-decoration: underline;
+    text-decoration-thickness: 3px;
+    text-underline-offset: 4px;
+  }
+
+  small {
+    margin-top: 0.2rem;
+    font: 500 0.95rem / 1.25 var(--sans);
+    text-wrap: balance;
+  }
+</style>

@@ -97,7 +97,7 @@ test("type and page grow with the window", async ({ page }) => {
     [2560, 23, 2300],
   ] as const) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/");
+    await page.goto("/bills");
     await expect(page.locator("html")).toHaveCSS("font-size", `${size}px`);
     const box = await page.locator("main > .wrap").boundingBox();
     expect(Math.round(box?.width ?? 0)).toBe(column);
@@ -161,7 +161,7 @@ test("links in figures and charts are underlined without a hover", async ({
   page,
 }) => {
   for (const [path, labels] of [
-    ["/", "main a .label"],
+    ["/", "main .stat a"],
     ["/bills", ".card a .label"],
   ] as const) {
     await page.goto(path);
@@ -195,7 +195,7 @@ test("the header, the content, and the footer share their left and right edges",
 }) => {
   for (const width of [390, 1280, 2560]) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/");
+    await page.goto("/bills");
     const edges = await page
       .locator("header > *, main > .wrap, footer > *")
       .evaluateAll((all) =>
@@ -244,7 +244,7 @@ test("the heading font comes from the site itself, and nothing from elsewhere", 
   // Named by their contents, so a browser keeps them and headings do not flash on each page.
   expect(caching).toEqual(["public, max-age=31536000, immutable"]);
   expect(requests.filter((url) => !url.startsWith(`${baseURL}/`))).toEqual([]);
-  await expect(page.locator("h1")).toHaveCSS(
+  await expect(page.locator("h2").first()).toHaveCSS(
     "font-family",
     '"Archivo Heading", "Arial Narrow", Arial, sans-serif',
   );
