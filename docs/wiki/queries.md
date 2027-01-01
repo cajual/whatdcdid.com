@@ -1,6 +1,6 @@
 # Queries for pages
 
-Each page about bills, members, votes, or the president calls a function in `src/queries/`, which reads the database and returns plain objects. `bills.ts`, `members.ts`, `home.ts`, `president.ts`, `search.ts`, `votes.ts`, and `topics.ts` hold the functions that pages call. `bill-rows.ts`, `as-of.ts`, `snapshot.ts`, and `bounds.ts` hold what those seven share. The functions leave dates as stored, and the page formats them.
+Each page about bills, members, votes, or the president calls a function in `src/queries/`, which reads the database and returns plain objects. `bills.ts`, `party-bills.ts`, `members.ts`, `home.ts`, `president.ts`, `search.ts`, `votes.ts`, and `topics.ts` hold the functions that pages call. `bill-rows.ts`, `as-of.ts`, `snapshot.ts`, and `bounds.ts` hold what those eight share. The functions leave dates as stored, and the page formats them.
 
 ## A member as of a Congress
 
@@ -15,6 +15,8 @@ A member can change party or move from the House to the Senate, and an old bill 
 
 The party is the last one that started before the year in which the next Congress starts. For the 119th Congress that means 2026 or earlier. Congress.gov gives only the year of a change, so a member who changed party on January 1 or 2, 2027, would still be shown in the 119th under the old party.
 
+`partiesDuring` applies this rule to every stored member at once, for [the page of bills by party](party-bills.md) and the party filter of the bills list. The rule exists only in TypeScript, so those queries are given its result.
+
 For terms and parties alike, "last" goes by the start year and not by the stored position, because Congress.gov does not keep to one order. It gives the party history of Kyrsten Sinema oldest first. For Jefferson Van Drew (`V000133`) and Kevin Kiley (`K000401`), the two stored members with more than one party on 2026-12-31, it gives the newest first. When different parties start in the newest year that counts, nothing we store says which came last, so the query returns no party and the page shows the member without one. `partyHistory` keeps such records in their stored order, which does not say which came first. On 2026-12-31 no stored member had two parties that started in one year.
 
 For two terms that start in the same year, the one with the later end year is the last, and a term with no end year comes after one that has it, because it is still open. If both years are the same and the terms are for different seats, the last term is unknown and the query returns no title, chamber, state, or seat. In `listMembers` such a member is still in the list of each chamber they served in, with the title and seat they had there. We have not seen such a record. The one stored member with two terms in a Congress, Kevin Hern (`H001082`), has a House term from 2025 to 2026 and then a Senate term from 2026 with no end year.
@@ -25,7 +27,7 @@ A member without a term in a Congress is left out of its list, because nothing e
 
 ## One snapshot for each call
 
-A function that reads more than once does so in one read-only transaction at the isolation level `repeatable read`, through `inSnapshot`. Every read then sees the database as it was at the first one. Without this, an ingest that commits between two reads could give a page the old row of a bill with its new actions. Each page makes one call, because two calls could see different states. `homePage`, `billsListPage`, `billPage`, `membersListPage`, `memberPage`, `searchPage`, `votesListPage`, `votePage`, `presidentPage`, `topicsPage`, and `topicPage` therefore gather everything their page shows, including the time of the last update in the footer. The functions they call use `inSnapshot` too, which joins a snapshot that is already open.
+A function that reads more than once does so in one read-only transaction at the isolation level `repeatable read`, through `inSnapshot`. Every read then sees the database as it was at the first one. Without this, an ingest that commits between two reads could give a page the old row of a bill with its new actions. Each page makes one call, because two calls could see different states. `homePage`, `billsListPage`, `partyBillsPage`, `billPage`, `membersListPage`, `memberPage`, `searchPage`, `votesListPage`, `votePage`, `presidentPage`, `topicsPage`, and `topicPage` therefore gather everything their page shows, including the time of the last update in the footer. The functions they call use `inSnapshot` too, which joins a snapshot that is already open.
 
 ## Values no row can have
 

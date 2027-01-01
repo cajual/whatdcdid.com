@@ -104,6 +104,21 @@ export function partyDuring(
   return latestParty(parties.filter(({ startYear }) => startYear < nextStart));
 }
 
+/** The party of every stored member during the Congress. One whose party is not known is left out. */
+export async function partiesDuring(
+  db: Db,
+  congress: number,
+): Promise<Map<string, Party>> {
+  const records = await db.select().from(memberParties);
+  const byMember = Map.groupBy(records, ({ bioguideId }) => bioguideId);
+  return new Map(
+    [...byMember].flatMap(([bioguideId, own]) => {
+      const record = partyDuring(own, congress);
+      return record ? [[bioguideId, toParty(record)] as const] : [];
+    }),
+  );
+}
+
 export function toParty(record: PartyRecord): Party {
   return {
     letter: partyLetter(record.partyAbbreviation),

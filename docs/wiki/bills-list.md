@@ -10,7 +10,7 @@ A link under the heading leads to [the topics](topics.md) of the same Congress, 
 
 **Order.** The stages follow a bill's path, in the order of `billStages`. "No stage determined" and "No actions recorded" come last, under a rule, because they are not stages. A stage without bills has no bar.
 
-**What it counts.** The chart follows the type filter and the [dates](#dates) and ignores the stage filter, so a reader can go from one stage to another and see each count against the rest. The sentence under it, which says how many bills are loaded, covers the same bills as the bars and names the type in force. When all of them are loaded there is no sentence, even if bills of other types are still waiting.
+**What it counts.** The chart follows the type filter, the party filter, and the [dates](#dates) and ignores the stage filter, so a reader can go from one stage to another and see each count against the rest. The sentence under it, which says how many bills are loaded, covers the same bills as the bars and names the type in force. When all of them are loaded there is no sentence, even if bills of other types are still waiting.
 
 **Bills waiting to be loaded** have no bar. They are not at a stage, and on 2026-12-31 the local database had 18,149 of them against 2,776 in committee, so their bar made the others hard to compare. The sentence under the chart gives their number instead and links to them. The link keeps the type filter. The bars therefore add up to the first number in the sentence, the bills that are loaded, and not to the total above the list.
 
@@ -34,6 +34,10 @@ With a type in force, the chart, the filter, and the count above the list use th
 
 The bars, the form, and the page links lead to `#list`, so that a reader who follows one sees the list and not the chart again.
 
+**Sponsor's party.** `party` takes `D`, `I`, or `R` and limits the list to bills whose sponsor was in that party in the Congress of the list. The laws on [the page of bills by party](party-bills.md) link to it. The filter leaves out every bill that is not loaded, because its sponsor is not known yet. The sentence under the chart therefore ignores the party and counts the bills of every party, and it says why. A loaded bill without a stored sponsor, or whose sponsor has no known party in that Congress, is left out too, and so is one whose sponsor is in a party without a filter. Two sentences beside the count say how many there are of each.
+
+A bill that no party's list has is in one sentence only. This matters for a list by a date. If the dates of a loaded bill are not current, it is in the sentence on dates when its sponsor is in the party of the list. When its sponsor is in no party with a filter, it is in one of the two sentences on parties instead, because loading its dates would not put it in the list. A bill that waits to be loaded lacks both its dates and its sponsor. It is in the sentence on dates or, for an event that goes by a date every bill has, in the one under the chart. A database test adds up the three parties' lists and these counts for every event and compares the sum with the list of all parties.
+
 ## Dates
 
 Three parameters limit the list to bills to which something happened in a range of days. The home page's cards link to such lists.
@@ -53,6 +57,7 @@ The other sentences say "within the dates of this list", because without that th
 | --- | --- |
 | The Congress has no bills at all | `emptyListSentence`, without a chart or filters |
 | No bill matches the filters | That this site has none, with the filters named |
+| A party is chosen with "Waiting to be loaded" | That such a bill has no sponsor yet, with a link that drops the party. The address keeps both, because dropping the party without a word would show a reader a list they did not ask for |
 | The page is past the end | Which page is the last, with a link to page 1 |
 
-`emptyListSentence` is not used for the last two, because it says that the site has no records from the Congress.
+`emptyListSentence` is used only for the first, because it says that the site has no records from the Congress.

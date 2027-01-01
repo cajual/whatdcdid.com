@@ -151,18 +151,33 @@ test("a document on two pages does not stand in for a missing one", async () => 
   expect(await stored()).toEqual([]);
 });
 
-test("neither does an unreadable one, with or without its number", async () => {
-  const unreadable = [
-    { ...order, document_number: "a", title: null },
-    { title: "b" },
-  ];
+test("neither does an unreadable one on two pages", async () => {
+  const unreadable = { ...order, document_number: "a", title: null };
   const { status, error } = await run([
-    answer([order, ...unreadable], { count: 5, next_page_url: nextPage }),
-    answer(unreadable, { count: 5 }),
+    answer([order, unreadable], { count: 3, next_page_url: nextPage }),
+    answer([unreadable], { count: 3 }),
   ]);
   expect(status).toBe("failed");
-  expect(error).toContain("the list has 3 of its 5 documents");
+  expect(error).toContain("the list has 2 of its 3 documents");
 });
+
+test.each([
+  ["missing", {}],
+  ["empty", { ...order, document_number: "" }],
+  ["null", { ...order, document_number: null }],
+  ["in something that is not a document", null],
+])(
+  "a number that is %s fails the run, because the document could be on another page too",
+  async (_, item) => {
+    const { status, error } = await run([
+      answer([item], { count: 2, next_page_url: nextPage }),
+      answer([order], { count: 2 }),
+    ]);
+    expect(status).toBe("failed");
+    expect(error).toContain("does not match the schema at results.0");
+    expect(await stored()).toEqual([]);
+  },
+);
 
 test("a document that is readable on one of two pages is stored and not rejected", async () => {
   const unreadable = { ...order, title: null };
@@ -263,7 +278,7 @@ test("a malformed document, a new subtype, and a missing president are counted",
 test.each([
   [
     "no usable document",
-    [answer([{}, { title: "b" }])],
+    [answer([{ document_number: "a" }, { document_number: "b" }])],
     "none of the 2 listed documents could be read",
   ],
   [

@@ -54,6 +54,11 @@ export const isKnownSubtype = (subtype: string | null): boolean =>
 // Postgres text cannot hold a NUL.
 const text = z.string().regex(/^[^\0]+$/);
 
+// Pages link to these addresses, so each may only be on the site that all 693 documents used on
+// 2026-12-31. The slash at the end keeps out hosts that only start with the same name.
+const pageSite = "https://www.federalregister.gov/";
+const pdfSite = "https://www.govinfo.gov/";
+
 /**
  * A field that a document can lack, which the API gives as null or as an empty text. A value that
  * is malformed is null too, but marked, so that it costs the field and not the document.
@@ -92,9 +97,8 @@ const presidentialDocument = z
     signing_date: optional(z.iso.date()),
     publication_date: z.iso.date(),
     president: optional(president),
-    // Pages link to these.
-    html_url: text.startsWith("https://www.federalregister.gov/"),
-    pdf_url: optional(text.startsWith("https://")),
+    html_url: text.startsWith(pageSite),
+    pdf_url: optional(text.startsWith(pdfSite)),
     disposition_notes: optional(text),
     // Only whether it has a value matters. Without the field a reprint would count as a second
     // document, so it has to be there.
@@ -130,23 +134,19 @@ const presidentialDocument = z
 export type PresidentialDocument = z.infer<typeof presidentialDocument>;
 
 /**
- * What tells one unreadable document from another: its number, or all of it if even that cannot
- * be read. Two that differ in nothing then count as one, which can fail a run but not hide a gap.
+ * A document that is malformed is null, so that it costs one document and not the list. One
+ * without a readable number fails the whole page: nothing else tells whether another page has it
+ * too, so the list could not be checked for gaps.
  */
-const rejectedKey = (item: unknown): string =>
-  z.object({ document_number: text }).safeParse(item).data?.document_number ??
-  JSON.stringify(item);
-
-/** A document that is malformed is null, so that it costs one document and not the list. */
 export const documentsPage = z
   .object({
     count: z.number().int(),
     // An empty list has none.
     results: z
       .array(
-        z.unknown().transform((item) => ({
+        z.looseObject({ document_number: text }).transform((item) => ({
           document: presidentialDocument.safeParse(item).data ?? null,
-          key: rejectedKey(item),
+          documentNumber: item.document_number,
         })),
       )
       .default([]),
@@ -154,8 +154,10 @@ export const documentsPage = z
   })
   .transform(({ count, results, next_page_url: next }) => ({
     items: results.map(({ document }) => document),
-    /** The key of each document that is null in `items`. */
-    rejected: results.flatMap(({ document, key }) => (document ? [] : key)),
+    /** The number of each document that is null in `items`. */
+    rejected: results.flatMap(({ document, documentNumber }) =>
+      document ? [] : documentNumber,
+    ),
     count,
     next,
   }));

@@ -20,6 +20,7 @@ Everything here was checked against the live API on 2026-12-31.
 - **A correction is a document of its own.** Executive Order 14388 was printed again as `R1-2026-03829`, with the same title, number, and signing date, and `correction_of` names the first one. We do not store such a document, because it would count one order twice. The first version's notes mention the reprint.
 - **The signing date can be missing.** One memorandum of the 693 (`2026-25681`) has none.
 - **A missing value can be null or an empty text.** `disposition_notes` was null on most documents without notes and `""` on one, Executive Order 14299. The first live run rejected that order. The schema now reads both as no value in every field that a document can lack. Notes have line breaks and some are very long.
+- **The PDF is on another site.** Every `html_url` is on `https://www.federalregister.gov/` and every `pdf_url` on `https://www.govinfo.gov/`, the site of the Government Publishing Office. The pages link to both, so the schema accepts no other address. A document whose page is elsewhere is rejected, and a PDF that is elsewhere counts as a malformed field. No other address is stored.
 - **Publication comes later.** The middle value was 5 days after the signing. Nine in ten were published within 9 days, and the longest gap was 48.
 
 The subtypes were Executive Order, Proclamation, Memorandum, Determination, Notice, Presidential Order, and Other. A subtype we do not know is stored as `other` and counted in the summary.
@@ -28,9 +29,9 @@ The subtypes were Executive Order, Proclamation, Memorandum, Determination, Noti
 
 A run fetches the whole list, then writes the documents that are new or changed. `fetched_at` moves only for those. A document that is no longer listed stays.
 
-A document counts once, even if two pages list it, because a repeated one could otherwise hide one that is missing. An unreadable document is told apart by its number, or by its whole content if it has no number we can read. If two of those had the same content they would count as one. The run could then fail without need, but it could not miss a gap.
+The run compares the number of different document numbers in the list, readable documents or not, with the `count` that its last page gives, and fails if there are fewer. A document on two pages counts once, because it could otherwise hide one that is missing. If any entry has no number we can read, the run fails, because nothing else tells whether another page has the same document. The check relies on `count` being right, so it cannot find a document that the Federal Register leaves out of both.
 
-The run fails, and writes nothing, if the list is empty, has fewer different documents than its own `count`, has more than 20 pages, has no document we can read, or is still incomplete at the [deadline](architecture.md#limits-on-a-run). A run that succeeds makes the pages look up to date, so a list with a gap must not succeed. The other sources succeed when they stop at the deadline, because they keep a list of what is waiting and go on from there. This one keeps none and starts at the first page each time, so the last pages might never be loaded.
+The run fails, and writes nothing, if the list is empty, has fewer different documents than its own `count`, has more than 20 pages, has an entry without a readable number, has no document we can read, or is still incomplete at the [deadline](architecture.md#limits-on-a-run). A run that succeeds makes the pages look up to date, so a list with a gap must not succeed. The other sources succeed when they stop at the deadline, because they keep a list of what is waiting and go on from there. This one keeps none and starts at the first page each time, so the last pages might never be loaded.
 
 A failed run leaves the stored documents as they are, and the time of the last update stays that of the last run that succeeded. One consequence is that runs fail for the first days after `TERM_START` is moved, until the new president's first document is published.
 
@@ -38,7 +39,7 @@ A failed run leaves the stored documents as they are, and the time of the last u
 | --- | --- |
 | `listed` | Documents in the list, each once, also those that could not be read |
 | `stored`, `unchanged` | Documents written, and those that were the same as before |
-| `rejected` | Documents left out because a field that every document needs could not be read: the number, the title, the publication date, the address, or whether it is a correction |
+| `rejected` | Documents left out because a field that every document needs could not be read: the title, the publication date, the address, or whether it is a correction |
 | `malformedFields` | Fields of stored documents that had a value we could not read. The field is stored as null, so a malformed signing date looks like a missing one, and a malformed president leaves the document out of the counts |
 | `corrections` | Corrections and reprints, which are not stored |
 | `unlisted` | Stored documents of the term that the list no longer has, or now calls a correction. They stay, and pages still count them |
