@@ -31,6 +31,11 @@ export const opinionId = (term: number, rNumber: number): string =>
 export const monthId = (term: number, month: string): string =>
   `opinions-${term}-${month}`;
 
+/** The address of an opinion or a month. It has the term, so that it holds when the next begins. */
+export const courtsPartPath = (term: number, id: string): string =>
+  `/courts?term=${term}#${id}`;
+
+/** The address of a term as a whole. */
 export function courtsPath(term: number, current: number): string {
   return term === current ? "/courts" : `/courts?term=${term}`;
 }
@@ -222,8 +227,9 @@ export function termMonths(
   });
 }
 
-/** What the last read does not cover, or null if it covers the term until now. */
+/** What the last read does not cover, or null if it covers the term until now or to its end. */
 export function lastReadSentence(
+  term: number,
   /** The months in the chart, if there is one. */
   months: TermMonth[],
   readAt: Date | null,
@@ -235,8 +241,11 @@ export function lastReadSentence(
       ? "This site cannot tell which months it has read, so a month without an opinion here has no number."
       : null;
   }
-  if (!hasUnread && !isOld(readAt, now)) return null;
-  return `The Court's list was last read on ${formatDate(dayInWashington(readAt))}, so ${hasUnread ? "the months after that have no number yet" : "a later opinion is not here yet"}.`;
+  const lastDay = dayInWashington(readAt);
+  if (!hasUnread && (!isOld(readAt, now) || lastDay > termEnd(term))) {
+    return null;
+  }
+  return `The Court's list was last read on ${formatDate(lastDay)}, so ${hasUnread ? "the months after that have no number yet" : "a later opinion is not here yet"}.`;
 }
 
 /** The month of a day, as 2026-12. */

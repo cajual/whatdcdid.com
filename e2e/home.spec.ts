@@ -540,7 +540,7 @@ test("the Courts column has the term's numbers and leads to its newest opinions"
     /Salazar v\. Paramount Global\s+December 9, 2026/,
   );
   await newest.first().getByRole("link").click();
-  await expect(page).toHaveURL("/courts#opinion-2026-3");
+  await expect(page).toHaveURL("/courts?term=2026#opinion-2026-3");
   await expect(page.locator("#opinion-2026-3")).toContainText(
     "Salazar v. Paramount Global",
   );

@@ -1,5 +1,5 @@
 ---
-import { monthId, type TermMonth } from "../lib/courts";
+import { courtsPartPath, monthId, type TermMonth } from "../lib/courts";
 import { formatCount, formatDate, formatShortDate } from "../lib/format";
 import { formatMonth } from "../lib/president";
 
@@ -30,7 +30,8 @@ const columns = months.map((month) => {
       unread: `${name}: not read yet`,
       read: `${name}: ${formatCount(total)} ${total === 1 ? "opinion" : "opinions"}${until}${total > 0 ? `, ${month.signed} signed and ${month.unsigned} unsigned` : ""}`,
     }[month.state],
-    href: total > 0 ? `#${monthId(term, month.month)}` : undefined,
+    href:
+      total > 0 ? courtsPartPath(term, monthId(term, month.month)) : undefined,
     top: 100 - (100 * total) / most,
     signedTop: 100 - (100 * month.signed) / most,
   };

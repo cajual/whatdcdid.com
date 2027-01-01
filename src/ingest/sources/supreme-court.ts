@@ -11,6 +11,7 @@ import {
   type SupremeCourtClient,
   SupremeCourtError,
 } from "../../supreme-court/client";
+import { docketsOf } from "../../supreme-court/dockets";
 import {
   type Argument,
   argumentsUrl,
@@ -222,10 +223,6 @@ function findMovedRevisions(
       });
   });
 }
-
-/** The docket numbers in one as printed, which can name several cases. The first one leads. */
-const docketsOf = (printed: string): string[] =>
-  printed.split(/[\s,;&]+|\band\b/).filter(Boolean);
 
 /** Whether two arguments can be one of which the Court corrected the day or the docket number. */
 function isCorrection(a: ArgumentKey, b: ArgumentKey): boolean {

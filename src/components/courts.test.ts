@@ -107,7 +107,7 @@ test("the figures are those of the lists they link to, and their parts add up", 
   expect(text).toContain(
     "3 Opinions listed by the Court 1 signed by a justice 2 unsigned (per curiam)",
   );
-  expect(html).toContain('href="#opinions-2026-2026-12"');
+  expect(html).toContain('href="/courts?term=2026#opinions-2026-2026-12"');
   expect(text).toContain("December 2026: 3 opinions, 1 signed and 2 unsigned");
   expect(html).toContain('id="opinions-2026-2026-12"');
   // A month without an opinion leads nowhere, and one to come is not called zero.
@@ -137,7 +137,7 @@ test("an argument links to its transcript and its opinion, or says that none is 
   expect(text).toContain(
     "October 14, 2026 No. 25-1 Salazar v. Paramount No opinion listed under this docket number Transcript (PDF)",
   );
-  expect(html).toContain('href="/courts#opinion-2026-3"');
+  expect(html).toContain('href="/courts?term=2026#opinion-2026-3"');
   const older = await render({
     term: 2025,
     arguments: [
@@ -151,7 +151,7 @@ test("an argument links to its transcript and its opinion, or says that none is 
     ],
   });
   expect(older.html).toContain('href="/courts?term=2025#opinion-2025-70"');
-  expect(older.html).toContain('href="/courts#opinion-2026-1"');
+  expect(older.html).toContain('href="/courts?term=2026#opinion-2026-1"');
 });
 
 test("the switch has both terms and marks the one shown", async () => {
@@ -287,6 +287,24 @@ test("the month of an old last read has its number only to that day", async () =
   expect(fresh.text).not.toContain("was last read");
   expect((await at("2026-12-19T11:59:59Z")).text).toContain(
     "December 2026: 0 opinions to December 19",
+  );
+});
+
+test("a term that was read after its end is complete", async () => {
+  const at = async (readAt: string) =>
+    (
+      await render({
+        term: 2025,
+        opinions: [{ ...opinion, decidedOn: "2026-06-30" }],
+        updated: new Date(readAt),
+        now: new Date("2026-12-20T12:00:00Z"),
+      })
+    ).text;
+  expect(await at("2026-12-01T12:00:00Z")).not.toContain("was last read");
+  // The term ended on October 4.
+  expect(await at("2026-10-05T12:00:00Z")).not.toContain("was last read");
+  expect(await at("2026-10-04T12:00:00Z")).toContain(
+    "The Court's list was last read on October 4, 2026, so a later opinion is not here yet.",
   );
 });
 

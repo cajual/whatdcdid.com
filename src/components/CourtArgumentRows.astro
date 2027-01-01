@@ -1,5 +1,5 @@
 ---
-import { courtsPath, opinionId } from "../lib/courts";
+import { courtsPartPath, opinionId } from "../lib/courts";
 import { formatDate } from "../lib/format";
 import type { ArgumentRow } from "../queries/courts";
 import ExternalLink from "./ExternalLink.astro";
@@ -7,13 +7,9 @@ import Icon from "./Icon.astro";
 
 // A case with one opinion on this site is a card that leads to it.
 
-type Props = {
-  arguments: ArgumentRow[];
-  /** The term in progress, which has the address without a term. */
-  current: number;
-};
+type Props = { arguments: ArgumentRow[] };
 
-const { arguments: argued, current } = Astro.props;
+const { arguments: argued } = Astro.props;
 ---
 
 <ul role="list" aria-label="Arguments">
@@ -27,7 +23,7 @@ const { arguments: argued, current } = Astro.props;
         <h3>{caseName}</h3>{" "}
         <div class="links">
           {opinions.map(({ term, rNumber, decidedOn }) => (
-            <a class:list={["opinion", { cover: opinions.length === 1 }]} href={`${courtsPath(term, current)}#${opinionId(term, rNumber)}`}>Opinion listed, {formatDate(decidedOn)} <Icon name="arrow" /></a>
+            <a class:list={["opinion", { cover: opinions.length === 1 }]} href={courtsPartPath(term, opinionId(term, rNumber))}>Opinion listed, {formatDate(decidedOn)} <Icon name="arrow" /></a>
           ))}{" "}
           {opinions.length === 0 && <span>No opinion listed under this docket number</span>}{" "}
           <ExternalLink href={transcriptUrl} label={`Transcript (PDF), ${caseName}, ${formatDate(arguedOn)}`}>Transcript (PDF)</ExternalLink>

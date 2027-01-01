@@ -59,6 +59,7 @@ const hasArguments =
 const readAt = counts ? updated : null;
 const months = termMonths(opinions, term, now, readAt);
 const lastRead = lastReadSentence(
+  term,
   opinions.length > 0 ? months : [],
   readAt,
   now,
@@ -162,7 +163,7 @@ const byMonth = Map.groupBy(opinions, ({ decidedOn }) => monthOf(decidedOn));
         ) : (
           <>
             <p class="note">The newest comes first.</p>
-            <CourtArgumentRows arguments={argued} current={current} />
+            <CourtArgumentRows arguments={argued} />
           </>
         )}
       </section>

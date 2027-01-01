@@ -172,6 +172,52 @@ test("an opinion has the arguments under its docket number from before it", asyn
   ]);
 });
 
+test("an argument and an opinion belong together if any of their docket numbers is the same", async () => {
+  await addArgument(db, 2026, "25-1 and 25-2", "2026-10-06");
+  await addArgument(db, 2026, "25-11", "2026-10-07");
+  await addArgument(db, 2026, "141, Orig.", "2026-10-08");
+  await addOpinion(db, 2026, 1, {
+    docketNumber: "25-2",
+    decidedOn: "2026-12-01",
+  });
+  await addOpinion(db, 2026, 2, {
+    docketNumber: "25-2, 25-3",
+    decidedOn: "2026-12-02",
+  });
+  // From before the argument.
+  await addOpinion(db, 2026, 3, {
+    docketNumber: "25-1",
+    decidedOn: "2026-10-05",
+  });
+  // Another case, although both are of the Court's original docket.
+  await addOpinion(db, 2026, 4, {
+    docketNumber: "142, Orig.",
+    decidedOn: "2026-12-03",
+  });
+  const page = await courtsPage(db, 2026);
+  expect(
+    page.arguments.map(({ docketNumber, opinions }) => [
+      docketNumber,
+      opinions.map(({ rNumber }) => rNumber),
+    ]),
+  ).toEqual([
+    ["141, Orig.", []],
+    ["25-11", []],
+    ["25-1 and 25-2", [1, 2]],
+  ]);
+  expect(
+    page.opinions.map(({ rNumber, arguments: argued }) => [
+      rNumber,
+      argued.map(({ arguedOn }) => arguedOn),
+    ]),
+  ).toEqual([
+    [4, []],
+    [2, ["2026-10-06"]],
+    [1, ["2026-10-06"]],
+    [3, []],
+  ]);
+});
+
 test("a term whose lists were not there is told from one that no run has read", async () => {
   await addRun(1, { listsMissing: ["opinions of 2027"] });
   expect(await courtsPage(db, 2027)).toMatchObject({

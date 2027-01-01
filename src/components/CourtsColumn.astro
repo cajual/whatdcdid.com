@@ -1,5 +1,6 @@
 ---
 import {
+  courtsPartPath,
   notLoadedSentence,
   opinionId,
   unreadArgumentSentences,
@@ -63,7 +64,7 @@ const figures = [
           <ul role="list" aria-labelledby="newest-opinions">
             {newest.map(({ rNumber, caseName, decidedOn }) => (
               <li class="linked lights">
-                <a class="cover" href={`/courts#${opinionId(term, rNumber)}`}>{caseName}</a>{" "}
+                <a class="cover" href={courtsPartPath(term, opinionId(term, rNumber))}>{caseName}</a>{" "}
                 <time datetime={decidedOn}>{formatDate(decidedOn)}</time>
               </li>
             ))}

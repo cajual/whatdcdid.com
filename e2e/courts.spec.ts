@@ -154,6 +154,6 @@ test("an argument leads to its opinion", async ({ page }) => {
     .filter({ hasText: "Salazar v. Paramount Global" })
     .getByRole("link", { name: "Opinion listed, December 9, 2026" })
     .click();
-  await expect(page).toHaveURL("/courts#opinion-2026-3");
+  await expect(page).toHaveURL("/courts?term=2026#opinion-2026-3");
   await expect(page.locator("#opinion-2026-3")).toBeInViewport();
 });

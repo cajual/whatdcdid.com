@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
 import {
   courtArguments,
@@ -8,6 +8,7 @@ import {
 } from "../db/schema";
 import { latestFinish, latestSummary } from "../ingest/freshness";
 import { knownCount } from "../lib/courts";
+import { shareDocket } from "../supreme-court/dockets";
 import {
   type CourtList,
   missingLists,
@@ -28,7 +29,7 @@ export interface OpinionRow {
   pdfUrl: string;
   /** Oldest first. */
   revisedOn: string[];
-  /** Those stored under its docket number from before it, oldest first. */
+  /** Those stored under one of its docket numbers from before it, oldest first. */
   arguments: { arguedOn: string; transcriptUrl: string }[];
 }
 
@@ -37,7 +38,7 @@ export interface ArgumentRow {
   arguedOn: string;
   caseName: string;
   transcriptUrl: string;
-  /** Those under its docket number in its term or a later one, and not from before it, oldest first. */
+  /** Those under one of its docket numbers in its term or a later one, and not from before it, oldest first. */
   opinions: { term: number; rNumber: number; decidedOn: string }[];
 }
 
@@ -153,6 +154,7 @@ export function courtsPage(db: Db, term: number): Promise<CourtsPage> {
       })
       .from(courtArguments)
       .where(eq(courtArguments.term, term));
+    // All of them, because a docket number as printed can name several cases. A term has under 100.
     const ofArguments = await snapshot
       .select({
         docketNumber: courtOpinions.docketNumber,
@@ -161,18 +163,7 @@ export function courtsPage(db: Db, term: number): Promise<CourtsPage> {
         decidedOn: courtOpinions.decidedOn,
       })
       .from(courtOpinions)
-      .where(
-        and(
-          gte(courtOpinions.term, term),
-          inArray(
-            courtOpinions.docketNumber,
-            snapshot
-              .select({ docketNumber: courtArguments.docketNumber })
-              .from(courtArguments)
-              .where(eq(courtArguments.term, term)),
-          ),
-        ),
-      )
+      .where(gte(courtOpinions.term, term))
       .orderBy(asc(courtOpinions.term), asc(courtOpinions.rNumber));
 
     const ofOpinions = await snapshot
@@ -182,18 +173,7 @@ export function courtsPage(db: Db, term: number): Promise<CourtsPage> {
         transcriptUrl: courtArguments.transcriptUrl,
       })
       .from(courtArguments)
-      .where(
-        and(
-          lte(courtArguments.term, term),
-          inArray(
-            courtArguments.docketNumber,
-            snapshot
-              .select({ docketNumber: courtOpinions.docketNumber })
-              .from(courtOpinions)
-              .where(eq(courtOpinions.term, term)),
-          ),
-        ),
-      )
+      .where(lte(courtArguments.term, term))
       .orderBy(asc(courtArguments.arguedOn));
 
     const counts = termCounts(run?.summary ?? null, term);
@@ -207,7 +187,7 @@ export function courtsPage(db: Db, term: number): Promise<CourtsPage> {
         arguments: ofOpinions
           .filter(
             ({ docketNumber, arguedOn }) =>
-              docketNumber === opinion.docketNumber &&
+              shareDocket(docketNumber, opinion.docketNumber) &&
               arguedOn <= opinion.decidedOn,
           )
           .map(({ docketNumber: _, ...argument }) => argument),
@@ -223,7 +203,7 @@ export function courtsPage(db: Db, term: number): Promise<CourtsPage> {
           opinions: ofArguments
             .filter(
               ({ docketNumber, decidedOn }) =>
-                docketNumber === argument.docketNumber &&
+                shareDocket(docketNumber, argument.docketNumber) &&
                 decidedOn >= argument.arguedOn,
             )
             .map(({ docketNumber: _, ...opinion }) => opinion),

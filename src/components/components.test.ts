@@ -2394,8 +2394,8 @@ test("the Courts column has the term's figures and its newest opinions", async (
   expect(linksIn(html).map(({ href, text }) => [href, text])).toEqual([
     ["/courts#opinions", "Opinions listed by the Court this term"],
     ["/courts#arguments", "Arguments this term with a transcript posted"],
-    ["/courts#opinion-2026-2", "Salazar v. Paramount"],
-    ["/courts#opinion-2026-1", "FCC v. Brown"],
+    ["/courts?term=2026#opinion-2026-2", "Salazar v. Paramount"],
+    ["/courts?term=2026#opinion-2026-1", "FCC v. Brown"],
     ["/courts", "Courts page"],
   ]);
   const text = textOf(html);
