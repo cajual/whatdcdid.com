@@ -44,7 +44,7 @@ Pages also read one part of it. When its count of actions is 0, the last full lo
 
 The last case arises when the detail has a latest action but no actions, or when it still answers with the old version after the list gave a new action. On 2026-12-31 the count in `detail_version` matched the number of stored actions for all 2,911 loaded bills in the local database, and the format has not changed since the first version of the ingest. If it changes, `displayStage` and `displayStageSql` have to change too; tests of the ingest and of the queries fail if they do not.
 
-`detail_failed_at` works for bills as it does for members. A bill that has it also has `needs_detail` set, and keeps the detail, actions, cosponsors, and summaries stored before the failure. Unlike a member, a bill that still needs its detail stays in the queue until it succeeds, whether or not the current run's list has it. `newer_detail_seen` says that a fetch got a detail other than the stored one and could not store it, so the stored actions are not all of them. Only [closing a bill](architecture.md#loading-bills) reads it.
+`detail_failed_at` works for bills as it does for members. A bill that has it also has `needs_detail` set, and keeps the detail, actions, cosponsors, and summaries stored before the failure. Unlike a member, a bill that still needs its detail stays in the queue until it succeeds, whether or not the current run's list has it.
 
 ## Rows are keyed by position
 

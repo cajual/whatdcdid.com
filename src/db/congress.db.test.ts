@@ -204,7 +204,6 @@ test("stores a member and a bill from their list fields alone", async () => {
       failedHouseOn: null,
       failedSenateOn: null,
       milestonesVersion: null,
-      newerDetailSeen: false,
       costEstimatesLoaded: false,
     },
   ]);

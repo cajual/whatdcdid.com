@@ -211,28 +211,20 @@ function versionOf(detail: BillDetail): string {
   return [updateDate, actionCount, cosponsorCount, summaryCount].join("|");
 }
 
-/**
- * The bill's answer, or null if it is for another bill. Calls `onOther` as soon as the detail is
- * not the stored one, because a later request can still fail.
- */
+/** The bill's answer, or null if it is for another bill. */
 async function fetchBill(
   client: CongressClient,
   candidate: Candidate,
-  onOther: () => void,
 ): Promise<BillAnswer | null> {
   const { congress, type, number, label, detailVersion } = candidate;
   const path = `/bill/${congress}/${type}/${number}`;
   const detail = await client.get(path, billDetail);
-  if (labelOf(detail) !== label) {
-    onOther();
-    return null;
-  }
+  if (labelOf(detail) !== label) return null;
   const version = versionOf(detail);
   if (version === detailVersion) {
     const { costEstimates, costEstimatesDropped } = detail;
     return { detail: null, costEstimates, costEstimatesDropped };
   }
-  onOther();
   // A list the detail counts as empty is not worth a request.
   return {
     detail,
@@ -324,7 +316,7 @@ async function storeUnchanged(tx: Tx, billId: number, bill: UnchangedBill) {
   await storeCostEstimates(tx, billId, bill);
   await tx
     .update(billsTable)
-    .set({ needsDetail: false, newerDetailSeen: false, detailFailedAt: null })
+    .set({ needsDetail: false, detailFailedAt: null })
     .where(eq(billsTable.id, billId));
 }
 
@@ -392,7 +384,6 @@ async function storeBill(
       milestonesVersion: MILESTONES_VERSION,
       detailVersion: version,
       needsDetail: false,
-      newerDetailSeen: false,
       detailFailedAt: null,
     })
     .where(eq(billsTable.id, billId));
@@ -476,13 +467,11 @@ async function fillMilestones({ db, clock, deadline }: SourceContext) {
 }
 
 /**
- * Whether nothing shows that a bill changed since its detail was stored: no fetch found another
- * detail, and what the list last gave is no newer. The list gives the day of a change and no time,
- * so a later change on the day of the detail shows only in the latest action. Null or false if no
- * detail is stored.
+ * Whether what the list last gave for a bill is no newer than its stored detail. The list gives the
+ * day of a change and no time, so a later change on the day of the detail shows only in the latest
+ * action. Null or false if no detail is stored.
  */
-const noChangeSeenSince = and(
-  eq(billsTable.newerDetailSeen, false),
+const noChangeListedSince = and(
   // The version starts with the detail's own update time. See `versionOf`.
   sql`left(${billsTable.listUpdateDate}, 10) <= left(${billsTable.detailVersion}, 10)`,
   sql`(${billsTable.latestActionDate} is null or exists (
@@ -496,7 +485,7 @@ const noChangeSeenSince = and(
 /**
  * Works out again the stage of each fetched bill that its Congress left unfinished, so that
  * it becomes "died" even if the API never lists the bill again. That includes a bill that still
- * needs its detail, if nothing has shown a change since the stored one. With a change it keeps
+ * needs its detail, if the list has shown no change since the stored one. With a change it keeps
  * its last stage until the detail is stored, and so does every bill of a Congress in `unread`,
  * whose list may have left out a change.
  */
@@ -518,7 +507,7 @@ async function closeEndedCongresses(tx: Tx, now: Date, unread: number[]) {
         inArray(billsTable.congress, ended),
         // The stored actions have to be all of them. A bill with a change waiting may have
         // passed since, and one that was only listed has no actions yet.
-        or(eq(billsTable.needsDetail, false), noChangeSeenSince),
+        or(eq(billsTable.needsDetail, false), noChangeListedSince),
         or(
           isNull(billsTable.stage),
           notInArray(billsTable.stage, stagesThatOutliveCongress),
@@ -570,13 +559,11 @@ export const bills: Source = {
     // is in flight.
     const { listed, shortLists } = await fetchLists(client, now, since);
     const candidates = await findCandidates(db, listed);
-    const seenOther: Candidate[] = [];
     const { fetched, failures, stoppedBy } = await fetchDetails(
       ctx,
       candidates,
       minRequestsPerBill,
-      (api, candidate) =>
-        fetchBill(api, candidate, () => seenOther.push(candidate)),
+      fetchBill,
     );
     const unchanged: Fetched<Candidate, UnchangedBill>[] = [];
     const changed: Fetched<Candidate, ChangedBill>[] = [];
@@ -587,11 +574,6 @@ export const bills: Source = {
 
     await upsertListed(tx, listed);
     const idOf = await loadIds(tx);
-    // Taken back below for each bill that is stored.
-    await tx
-      .update(billsTable)
-      .set({ newerDetailSeen: true })
-      .where(inArray(billsTable.id, seenOther.map(idOf)));
     const upToDate = await storeDetails(
       tx,
       unchanged,

@@ -442,7 +442,6 @@ test("a first run stores every listed bill in full", async () => {
     detailFailedAt: null,
     ...noMilestones,
     milestonesVersion: MILESTONES_VERSION,
-    newerDetailSeen: false,
     costEstimatesLoaded: true,
   });
   expect(await rowsOf(2)).toEqual({
@@ -1258,7 +1257,6 @@ test("a bill with an unknown cosponsor is skipped and keeps the rows stored befo
   expect(await storedBill(1)).toEqual({
     ...before,
     needsDetail: true,
-    newerDetailSeen: true,
     detailFailedAt: during119,
   });
   expect(await rowsOf(1)).toEqual(rows);
@@ -1454,101 +1452,6 @@ describe("after its Congress ends, a bill that still needs its detail", () => {
       }
     },
   );
-
-  // The list shows nothing of these changes: the day and the latest action stay as they were.
-  const changedLaterThatDay = "2026-12-01T20:00:00Z";
-  test.each<[string, (api: Api) => void, string, number?]>([
-    [
-      "cannot be stored",
-      (api) =>
-        addBill(api, 1, {
-          updateDate: changedLaterThatDay,
-          cosponsors: [cosponsor("Z999999")],
-        }),
-      "not stored (23503)",
-    ],
-    [
-      "has actions that cannot be fetched",
-      (api) => {
-        addBill(api, 1, { updateDate: changedLaterThatDay });
-        api[`${pathOf(1)}/actions`] = status(404);
-      },
-      "404",
-    ],
-    [
-      "is too large",
-      (api) => {
-        addBill(api, 1, { updateDate: changedLaterThatDay });
-        const actions = `${pathOf(1)}/actions`;
-        const next = `https://api.congress.gov${actions}&limit=250&format=json`;
-        api[actions] = {
-          actions: [referred],
-          pagination: { next: next.replace("actions&", "actions?offset=250&") },
-        };
-        api[`${actions}?offset=250`] = {
-          actions: [introduced],
-          pagination: {
-            next: next.replace("actions&", "actions?offset=500&"),
-          },
-        };
-        api[`${actions}?offset=500`] = { actions: [], pagination: {} };
-      },
-      "too large",
-      // The two lists, and four for the bill, which needs more.
-      6,
-    ],
-    [
-      "is for another bill",
-      (api) => {
-        api[pathOf(1)] = addBill({}, 7);
-      },
-      "mismatch",
-    ],
-  ])(
-    "keeps its stage while a changed detail %s, also when a later run cannot ask",
-    async (_, change, reason, budget) => {
-      const api = manyBills(1);
-      await runSource(setUp(api).deps, bills);
-      await db.update(billsTable).set({ needsDetail: true });
-      api[list119] = page([]);
-      const original = api[pathOf(1)];
-      change(api);
-      await runSource(setUp(api, { now: during120, budget }).deps, bills);
-      expect(await latestSummary()).toMatchObject({
-        failedIds: [`119 hr 1: ${reason}`],
-      });
-      expect((await storedBill(1)).stage).toBe("in-committee");
-
-      // Nothing is asked, so only what the run before stored can tell.
-      await runSource(setUp(api, { now: during120, budget: 2 }).deps, bills);
-      expect((await storedBill(1)).stage).toBe("in-committee");
-
-      // The detail is the stored one again, so the stored actions are all of them.
-      addBill(api, 1);
-      expect(api[pathOf(1)]).toEqual(original);
-      await runSource(setUp(api, { now: during120 }).deps, bills);
-      expect(await storedBill(1)).toMatchObject({
-        stage: "died",
-        needsDetail: false,
-      });
-    },
-  );
-
-  test("dies although the cost estimates of an otherwise unchanged detail cannot be stored", async () => {
-    const api = manyBills(1);
-    await runSource(setUp(api).deps, bills);
-    await db.update(billsTable).set({ needsDetail: true });
-    api[list119] = page([]);
-    addBill(api, 1).bill.cboCostEstimates = [
-      { ...costEstimate(1), pubDate: "0000-01-01T00:00:00Z" },
-    ];
-    await runSource(setUp(api, { now: during120 }).deps, bills);
-    expect(await storedBill(1)).toMatchObject({
-      stage: "died",
-      needsDetail: true,
-      detailFailedAt: during120,
-    });
-  });
 
   test("keeps having no stage if it was only ever listed", async () => {
     const api = manyBills(1);

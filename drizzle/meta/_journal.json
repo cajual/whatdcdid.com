@@ -127,13 +127,6 @@
       "when": 1798843482503,
       "tag": "0017_reload_cost_estimates",
       "breakpoints": true
-    },
-    {
-      "idx": 18,
-      "version": "7",
-      "when": 1798844536744,
-      "tag": "0018_newer_detail_seen",
-      "breakpoints": true
     }
   ]
 }
