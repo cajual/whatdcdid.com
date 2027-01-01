@@ -431,6 +431,16 @@ test("with a kind or on a later page those facts are left out, and so is their r
   expect(changes()).toBe(10);
 });
 
+test("without a document of the term only the president, the bills, and the update time are read", async () => {
+  const changes = commitAfterEachRead(async () => {});
+  const { president, facts } = await presidentPage(db, {
+    congress: 119,
+    page: 1,
+  });
+  expect(changes()).toBe(3);
+  expect([president, facts]).toEqual([null, null]);
+});
+
 test("the search page of a named bill shows one state of the database", async () => {
   const request = { q: "hr 2", congress: 119, now: before };
   const expected = await searchPage(db, request);

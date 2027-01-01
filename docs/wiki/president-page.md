@@ -46,6 +46,8 @@ The page is one stretch of the president's metro line in [the poster design](des
 
 **The bills** are those of the Congress in the address, or the newest with [a bill that became law](queries.md#which-congress-a-page-shows), because the bills data goes by Congress and not by a president's term. A fixed line beside the switch says that these are not the bills of the whole term. The numbers are the totals of the lists that the stage filters give. "Became law" includes laws without a signature and laws over a veto, so the page does not say that the president signed them. "Pocket vetoed" appears only if a bill has that stage, because the term still waits for its explainer. They are drawn as branches of the line, because each of them is what came of a bill that had reached the president. They stand after the list, and a link in the introduction leads to them.
 
+The introduction says that the page counts bills only if the site has a bill of that Congress. Congress.gov is named as a source once a run on bills has finished or a bill is stored, so the page names no source before anything is loaded.
+
 **"Keep going"** has Nominations, where the lines of Congress and Agencies meet this one, then Agencies, and then Courts, the next chapter of the home page. It replaced "Keep exploring", and with it the cards for the laws, for Money, and for the methodology page. The laws are a branch of the page, and the other two are in the header.
 
 Until the first run of `presidential-documents` has succeeded, the page says that it has no documents yet, and its footer covers only `bills`. If it is the other way round and only the documents were ever loaded, the footer has their time and names only the Federal Register. As soon as any other source of the page has run, but not all of them, the footer says that no data is loaded and names them all, as on the other pages. The home page does the same.
@@ -58,7 +60,7 @@ These are on the first page without a filter only, by `coversTerm`. Beside the d
 - **What gets signed** has the share of each kind and its definition.
 - **The stickers** name the month and the day with the most documents, unless two have as many, and count two things. The notices that continue a national emergency are those whose title begins with "Continuation of the National Emergency" or "Emergencies". The executive orders that revoke an earlier document are those with a note that begins with "Revokes" or "Revokes in part". Other words, such as "Supersedes" and "Rescinds", are not counted. Each of the two needs at least two documents.
 
-The month's sticker says that documents "are from" the month and not that they were signed in it, because one without a signing date counts in the month it was published. The day's sticker goes by signing dates alone.
+The month's sticker says that documents "are from" the month and not that they were signed in it, because one without a signing date counts in the month it was published. The day's sticker goes by signing dates alone. Both compare with the other months and days "on this page" and not "of this term", and the shares are of "the documents that this page counts", because a document of the term that names another president is not counted.
 
 ## When the numbers may be off
 

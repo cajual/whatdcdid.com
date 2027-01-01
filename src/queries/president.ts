@@ -243,10 +243,11 @@ export function presidentPage(
       hasOthers,
       gaps,
     } = await documentsFreshness(snapshot, ["bills"]);
+    const hasBills = othersUpdated !== null || billCounts.length > 0;
     // Until documents are first loaded, the page is as old as its bills.
     const freshness = {
       ...withDocuments(
-        { updated: othersUpdated, sources: ["Congress.gov"] },
+        { updated: othersUpdated, sources: hasBills ? ["Congress.gov"] : [] },
         { updated: documentsUpdated, hasOthers },
       ),
       gaps: { ...gaps, otherPresident },

@@ -303,6 +303,15 @@ test("the page is as old as the older of its sources, and names the documents' o
   });
 });
 
+test("before anything is loaded the page names no source, and bills are one without a finished run", async () => {
+  expect(await read()).toMatchObject({ updated: null, sources: [] });
+  await addBill(db, "hr", 1, { stage: "law" });
+  expect(await read()).toMatchObject({
+    updated: null,
+    sources: ["Congress.gov"],
+  });
+});
+
 test("the gaps are those of the last run that succeeded, also for the home page", async () => {
   const run = (
     day: number,

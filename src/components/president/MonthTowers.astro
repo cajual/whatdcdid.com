@@ -106,7 +106,7 @@ const initial = new Intl.DateTimeFormat("en-US", {
       }
     </svg>
     <ChartTips
-      name={kind ? `${kindWords[kind].many} signed, by month` : "Documents signed, by month"}
+      name={kind ? `${kindWords[kind].many} by month` : "Documents by month"}
       tips={towers.map(({ month, parts, count }) => ({
         title: formatMonth(month),
         lines: kind

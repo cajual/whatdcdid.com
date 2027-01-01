@@ -31,7 +31,7 @@ export function busiestMonthFact(months: ChartMonth[]): Fact | null {
   if (!first || first.total < 2 || first.total === second?.total) return null;
   return {
     figure: formatCount(first.total),
-    text: `documents are from ${formatMonth(first.month)}. No other month of this term has as many.`,
+    text: `documents are from ${formatMonth(first.month)}. No other month on this page has as many.`,
   };
 }
 
@@ -39,7 +39,7 @@ export function busiestDayFact({ busiestDay }: TermFacts): Fact | null {
   if (!busiestDay || busiestDay.count < 2) return null;
   return {
     figure: formatCount(busiestDay.count),
-    text: `documents were signed on ${formatDate(busiestDay.day)}. No other day of this term has as many.`,
+    text: `documents were signed on ${formatDate(busiestDay.day)}. No other day on this page has as many.`,
   };
 }
 

@@ -192,7 +192,7 @@ test("a kind changes the chart too, and its table keeps every kind", async ({
     page.getByRole("img", { name: /^Bar chart of the executive orders/ }),
   ).toBeVisible();
   await expect(
-    page.getByRole("slider", { name: "Executive orders signed, by month" }),
+    page.getByRole("slider", { name: "Executive orders by month" }),
   ).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Executive orders by month" }),
@@ -407,7 +407,7 @@ test("without a document the page says so, and has no number, chart, or filter",
 }) => {
   await withServer(
     page,
-    4,
+    6,
     {
       DATABASE_URL: databaseWithoutRecords(process.env.E2E_DATABASE_URL ?? ""),
       E2E_NOW: e2eNow,
@@ -424,6 +424,13 @@ test("without a document the page says so, and has no number, chart, or filter",
           page.locator(".orders, .sticker, .month-band, .port.into"),
         ).toHaveCount(0);
         await expect(kinds(page)).toHaveCount(0);
+        // Nothing here comes from a source yet.
+        await expect(
+          page.getByRole("heading", { name: "Sources" }),
+        ).toHaveCount(0);
+        await expect(page.getByRole("contentinfo")).not.toContainText(
+          "Congress.gov",
+        );
         await expect(
           page.getByRole("navigation", { name: "Keep going" }),
         ).toBeVisible();

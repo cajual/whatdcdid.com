@@ -81,7 +81,7 @@ test("the busiest month and day are left out in a tie, or with a single document
     busiestMonthFact(chartMonths(counted(totals), inMay));
   expect(factOf({ "2025-01": 68, "2025-02": 44 })).toEqual({
     figure: "68",
-    text: "documents are from January 2025. No other month of this term has as many.",
+    text: "documents are from January 2025. No other month on this page has as many.",
   });
   expect(factOf({ "2025-01": 4, "2025-02": 4 })).toBeNull();
   expect(factOf({ "2025-01": 1 })).toBeNull();
@@ -91,7 +91,7 @@ test("the busiest month and day are left out in a tie, or with a single document
     busiestDayFact({ ...none, busiestDay: { day: "2025-01-20", count } });
   expect(dayOf(1)).toBeNull();
   expect(dayOf(41)?.text).toBe(
-    "documents were signed on January 20, 2025. No other day of this term has as many.",
+    "documents were signed on January 20, 2025. No other day on this page has as many.",
   );
 });
 

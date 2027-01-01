@@ -43,7 +43,7 @@ const { one, many } = kindWords["executive-order"];
   {
     listing.president && (
       <p slot="head" class="what">
-        This page lists the documents that President {listing.president} has signed since the term began on {formatDate(TERM_START)} and that the Federal Register, the government's daily journal of official documents, has published. It also counts <a href="#bills">the bills of one Congress</a> that became law or were vetoed.
+        This page lists the documents that President {listing.president} has signed since the term began on {formatDate(TERM_START)} and that the Federal Register, the government's daily journal of official documents, has published.{listing.billCounts.length > 0 && <>{" "}It also counts <a href="#bills">the bills of one Congress</a> that became law or were vetoed.</>}
       </p>
     )
   }
