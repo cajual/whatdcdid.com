@@ -70,7 +70,46 @@ test.each([
       ).toBeGreaterThanOrEqual(4.5);
     }
   }
+  // The line on the result bar has an edge in the card's colour, which the accent is checked on
+  // above, because the accent alone is too near the ink of the yes votes in the dark theme.
+  expect(contrast(of("--surface"), of("--ink"))).toBeGreaterThanOrEqual(3);
   for (const text of ["--ink", "--muted"]) {
     expect(contrast(of(text), of("--highlight"))).toBeGreaterThanOrEqual(4.5);
+  }
+});
+
+/** The CIE76 distance between two colours such as "#0f766e", in CIELAB under D65. */
+function distance(first: string, second: string): number {
+  const lab = (hex: string) => {
+    const [r = 0, g = 0, b = 0] = [1, 3, 5]
+      .map((at) => Number.parseInt(hex.slice(at, at + 2), 16) / 255)
+      .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    const [x = 0, y = 0, z = 0] = [
+      (0.4124564 * r + 0.3575761 * g + 0.1804375 * b) / 0.95047,
+      0.2126729 * r + 0.7151522 * g + 0.072175 * b,
+      (0.0193339 * r + 0.119192 * g + 0.9503041 * b) / 1.08883,
+    ].map((t) =>
+      t > 216 / 24389 ? Math.cbrt(t) : ((24389 / 27) * t + 16) / 116,
+    );
+    return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+  };
+  const other = lab(second);
+  return Math.hypot(...lab(first).map((value, at) => value - (other[at] ?? 0)));
+}
+
+test.each([
+  ["light", root],
+  ["dark", dark],
+])("no section's colour is near a party's in the %s theme", (_, tokens) => {
+  const of = (name: string) => tokens.get(name) ?? "";
+  // A page outside every section has the brand's colour as its accent.
+  const accents = [...Object.keys(sections), "brand"];
+  for (const accent of accents) {
+    for (const party of ["--dem", "--rep"]) {
+      expect(
+        distance(of(`--${accent}`), of(party)),
+        `${accent} and ${party}`,
+      ).toBeGreaterThanOrEqual(40);
+    }
   }
 });

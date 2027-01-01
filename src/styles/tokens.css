@@ -29,11 +29,11 @@
   --rep: #b8322a;
   --ind: #666666;
 
-  /* One for each section of the site. None is near the colour of a party. */
+  /* One for each section of the site. Each is far from the colours of the parties. */
   --congress: #0f766e;
   --president: #6d28d9;
   --courts: #7d5a00;
-  --agencies: #a8480a;
+  --agencies: #64432b;
   --money: #4d6b10;
   /* Behind the thing that is chosen or pointed at. */
   --highlight: #f8eed5;
@@ -84,9 +84,9 @@
   --rep: #f2857b;
   --ind: #a3a3a3;
   --congress: #4fd1c0;
-  --president: #b9a2fb;
+  --president: #d98af0;
   --courts: #e6c04c;
-  --agencies: #f79a5e;
+  --agencies: #a58c50;
   --money: #b3cf5d;
   --highlight: #36301f;
 }

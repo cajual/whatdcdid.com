@@ -9,17 +9,33 @@ type Props = { groups: CastGroup[]; requirement: string | null };
 
 const { groups, requirement } = Astro.props;
 const scale: ResultScale | null = resultScale(groups, requirement);
+const voted = ["yea", "nay"];
+// Only a share of everybody leaves a gap between yes and no.
+const hasGap =
+  scale !== null &&
+  scale.yes + scale.no < 99.99 &&
+  groups.some(({ key, total }) => !voted.includes(key) && total > 0);
+const line = scale?.needed != null && {
+  x1: `${scale.needed}%`,
+  x2: `${scale.needed}%`,
+  y1: "-20%",
+  y2: "120%",
+};
 ---
 
 {
   scale && (
     <div class="result-bar" aria-hidden="true">
-      <p><span>Yes</span><span>No</span></p>
+      <p>
+        <span>Yes</span>
+        {hasGap && <span class="gap"><svg><rect class="rest" width="100%" height="100%" /></svg> Neither yes nor no</span>}
+        <span>No</span>
+      </p>
       <svg class="bar">
         <rect class="rest" width="100%" height="100%" />
         <rect class="no" x={`${100 - scale.no}%`} width={`${scale.no}%`} height="100%" />
         <rect class="yes" width={`${scale.yes}%`} height="100%" />
-        {scale.needed !== null && <line x1={`${scale.needed}%`} x2={`${scale.needed}%`} y1="-20%" y2="120%" />}
+        {line && <><line class="halo" {...line} /><line {...line} /></>}
       </svg>
       {scale.needed !== null && (
         <svg class="needed"><text x={`${scale.needed}%`} y="1em">Needed to pass</text></svg>
@@ -66,11 +82,32 @@ const scale: ResultScale | null = resultScale(groups, requirement);
   /* Those who did neither, when the share is one of everybody. */
   .rest {
     fill: var(--surface2);
+    stroke: var(--muted);
+  }
+
+  .gap {
+    display: flex;
+    gap: 0.4rem;
+    align-items: center;
+    color: var(--muted);
+    font-weight: 600;
+  }
+
+  .gap svg {
+    width: 1rem;
+    height: 1rem;
+    forced-color-adjust: none;
   }
 
   line {
     stroke: var(--accent);
     stroke-width: 4;
+  }
+
+  /* The accent is too near the ink in the dark theme, so the line stands on the card's colour. */
+  .halo {
+    stroke: var(--surface);
+    stroke-width: 12;
   }
 
   .needed {

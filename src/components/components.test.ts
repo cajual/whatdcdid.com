@@ -14,6 +14,7 @@ import BillVotes from "./BillVotes.astro";
 import CongressColumn from "./CongressColumn.astro";
 import CongressSwitch from "./CongressSwitch.astro";
 import HomeActivity from "./HomeActivity.astro";
+import KeyFigures from "./KeyFigures.astro";
 import LastUpdated from "./LastUpdated.astro";
 import MemberDetailNote from "./MemberDetailNote.astro";
 import MemberName from "./MemberName.astro";
@@ -27,6 +28,7 @@ import PendingNote from "./PendingNote.astro";
 import PresidentColumn from "./PresidentColumn.astro";
 import PresidentListing from "./PresidentListing.astro";
 import RelatedPages from "./RelatedPages.astro";
+import ResultBar from "./ResultBar.astro";
 import SearchForm from "./SearchForm.astro";
 import SearchResults from "./SearchResults.astro";
 import SeatCharts from "./SeatCharts.astro";
@@ -214,7 +216,10 @@ function stepsIn(html: string) {
   );
 }
 
-function renderTracker(stage: "passed-senate" | "vetoed", asOf?: string) {
+function renderTracker(
+  stage: "passed-senate" | "vetoed" | "pocket-vetoed" | "failed-house" | "law",
+  asOf?: string,
+) {
   return render(StageTracker, {
     asOf,
     bill: "H.R. 1",
@@ -234,6 +239,101 @@ test("the tracker draws each step from its own state, whatever its place", async
     { state: "todo", current: undefined, text: "President" },
     { state: "todo", current: undefined, text: "Law" },
   ]);
+});
+
+test.each([
+  ["law", ["whole", "whole", "whole", "whole", undefined]],
+  // Nothing leads on from the step where a bill was stopped.
+  ["vetoed", ["whole", "whole", "whole", undefined, undefined]],
+  ["pocket-vetoed", ["whole", "whole", "whole", undefined, undefined]],
+  ["failed-house", ["whole", undefined, undefined, undefined, undefined]],
+  // The House took back its passage, so neither line at its step is whole.
+  ["passed-senate", ["dotted", "dotted", "dotted", "dotted", undefined]],
+] as const)(
+  "the lines between the steps of a bill at %s",
+  async (stage, ways) => {
+    const html = await renderTracker(stage);
+    expect(
+      [...html.matchAll(/<li\b([^>]*)>/g)].map(
+        ([, attributes = ""]) => /\bdata-way="([^"]*)"/.exec(attributes)?.[1],
+      ),
+    ).toEqual(ways);
+  },
+);
+
+test("a figure's term and number stand directly in the one box of their group", async () => {
+  const html = await render(KeyFigures, {
+    figures: [
+      { label: "Votes", value: "7", icon: "vote", href: "/votes" },
+      { label: "Voted", value: "6", icon: "person" },
+    ],
+  });
+  const tags = html
+    .replace(/<(svg|style|script)\b[\s\S]*?<\/\1>/g, "")
+    .match(/<\/?(?:dl|div|dt|dd|a)\b/g);
+  const figure = (...inside: string[]) => [
+    "<div",
+    "<dt",
+    ...inside,
+    "</dt",
+    "<dd",
+    "</dd",
+    "</div",
+  ];
+  expect(tags).toEqual(["<dl", ...figure("<a", "</a"), ...figure(), "</dl"]);
+  expect(html).toMatch(/<dt[^>]*>\s*<svg/);
+});
+
+const castGroups = (yea: number, nay: number, absent: number) => [
+  { key: "yea", label: "Yes", total: yea, parties: [] },
+  { key: "nay", label: "No", total: nay, parties: [] },
+  { key: "present", label: "Present", total: 0, parties: [] },
+  { key: "not-voting", label: "Did not vote", total: absent, parties: [] },
+];
+
+test.each([
+  ["1/2", "50%", false],
+  ["2/3", "66.66666666666666%", false],
+  // Of all senators, so those who did neither leave a gap, which has a name.
+  ["3/5", "60%", true],
+])("the line of the result bar for %s", async (requirement, at, hasGap) => {
+  const html = await render(ResultBar, {
+    groups: castGroups(55, 40, 5),
+    requirement,
+  });
+  const lines = [...html.matchAll(/<line\b[^>]*>/g)].map(([line]) => line);
+  expect(lines).toHaveLength(2);
+  // The first is the edge in the card's colour, which the second is drawn on.
+  expect(lines[0]).toContain("halo");
+  for (const line of lines) {
+    expect(line).toContain(`x1="${at}"`);
+    expect(line).toContain(`x2="${at}"`);
+  }
+  expect(textOf(html)).toBe(
+    `Yes ${hasGap ? "Neither yes nor no " : ""}No Needed to pass`,
+  );
+});
+
+test("the result bar names no gap when every senator voted", async () => {
+  const html = await render(ResultBar, {
+    groups: castGroups(60, 40, 0),
+    requirement: "3/5",
+  });
+  expect(textOf(html)).not.toContain("Neither");
+});
+
+test.each([
+  ["an election", ["Mike Johnson", "Hakeem Jeffries"]],
+  ["an attendance call", ["present", "not-voting"]],
+])("there is no result bar for %s", async (_, keys) => {
+  const groups = keys.map((key) => ({
+    key,
+    label: key,
+    total: 9,
+    parties: [],
+  }));
+  const html = await render(ResultBar, { groups, requirement: "1/2" });
+  expect(html.trim()).toBe("");
 });
 
 test("the tracker names what happened at a step where a bill was stopped", async () => {
@@ -353,6 +453,7 @@ test("the stage chart follows a bill's path, then what has no stage, on one line
         ["introduced", undefined, "Introduced 30"],
         ["in-committee", undefined, "In committee 12,000"],
         ["passed-house", undefined, "Passed the House 600"],
+        // A stage without bills is on the way too, but has no list to lead to.
         ["law", "true", "Became law 3"],
         ["veto-overridden", "true", "Became law over a veto 12"],
         ["none", undefined, "No stage determined 60"],
@@ -377,6 +478,48 @@ test("the stage chart follows a bill's path, then what has no stage, on one line
   expect(html).not.toContain("style=");
 });
 
+test("the arrows of the stage chart join only stages that follow each other", async () => {
+  const html = await render(StageChart, {
+    counts: [
+      { stage: "introduced", count: 30 },
+      { stage: "passed-senate", count: 6 },
+      { stage: "law", count: 3 },
+    ],
+    selected: undefined,
+    hrefOf: () => "/bills",
+  });
+  const rows = [...html.matchAll(/<li\b([^>]*)>([\s\S]*?)<\/li>/g)].map(
+    ([, attributes = "", content = ""]) => [
+      textOf(content),
+      /class="on\b/.test(attributes),
+      (content.match(/<rect/g) ?? []).length,
+    ],
+  );
+  expect(rows).toEqual([
+    ["Introduced 30", true, 2],
+    ["In committee 0", true, 0],
+    // A bill can start in either chamber, so neither leads to the other.
+    ["Passed the House 0", false, 0],
+    ["Passed the Senate 6", true, 2],
+    ["Passed the House and the Senate 0", true, 0],
+    ["Sent to the president 0", true, 0],
+    ["Became law 3", false, 2],
+  ]);
+});
+
+test("the stage chart of a resolution has no way to becoming law", async () => {
+  const html = await render(StageChart, {
+    counts: [
+      { stage: "in-committee", count: 2 },
+      { stage: "agreed-to", count: 1 },
+    ],
+    selected: undefined,
+    type: "hres",
+    hrefOf: () => "/bills",
+  });
+  expect(textOf(html)).toBe("In committee 2 Agreed to 1");
+});
+
 test("the stage chart has the verb for the type it is given", async () => {
   const html = await render(StageChart, {
     counts: [{ stage: "passed-house", count: 1 }],
@@ -393,7 +536,7 @@ test("the stage chart has no group without a stage when every bill has one", asy
     selected: undefined,
     hrefOf: () => "/bills",
   });
-  expect(textOf(html)).toBe("Became law 1");
+  expect(textOf(html)).toMatch(/^Introduced 0 .* Became law 1$/);
 });
 
 test.each([
@@ -2315,6 +2458,23 @@ test.each([
     );
   },
 );
+
+test("the President column gives the executive orders and leads to their list", async () => {
+  const html = await render(PresidentColumn, { orders: 1234, hasBills: true });
+  expect(textOf(html)).toContain(
+    "Executive orders signed in this term and published 1,234",
+  );
+  expect(linksIn(html)[0]).toEqual({
+    href: "/president?kind=executive-order#list",
+    current: undefined,
+    text: "Executive orders signed in this term and published",
+  });
+  const without = await render(PresidentColumn, {
+    orders: null,
+    hasBills: true,
+  });
+  expect(textOf(without)).not.toContain("Executive orders");
+});
 
 test("the switch keeps the kind and the page of the list of documents", async () => {
   const links = linksIn(

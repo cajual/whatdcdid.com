@@ -26,7 +26,7 @@ export const pageLinks = (congress: number) =>
       label: "All bills",
       href: billsPath({ congress }),
       icon: "bill",
-      line: "Every bill and resolution, and how far it got.",
+      line: "Bills and resolutions, listed by their latest action.",
     },
     topics: {
       label: "Bills by topic",
@@ -62,7 +62,7 @@ export const pageLinks = (congress: number) =>
       label: "Members of Congress",
       href: membersPath({ congress }),
       icon: "people",
-      line: "Who is in the House and the Senate.",
+      line: "The members of the House and the Senate in this Congress.",
     },
     president: {
       label: "President",
@@ -108,7 +108,7 @@ export function afterBill({
       label: sponsor.name,
       href: memberPath(sponsor.bioguideId),
       icon: "person",
-      line: `The sponsor of ${label}: their bills and their votes.`,
+      line: `The sponsor of ${label}: who they are, and the bills they sponsored.`,
     });
   }
   if (topic) {
@@ -142,7 +142,7 @@ export function afterVote({
       label: "Votes on the same day",
       href: votesPath({ congress, window: { from: votedOn, to: votedOn } }),
       icon: "calendar",
-      line: "The roll-call votes of the House and the Senate that day.",
+      line: "The roll-call votes in Congress that day.",
     },
     { ...memberVotes, href: membersVotesPath({ congress, chamber }) },
     votes,
@@ -153,7 +153,7 @@ export function afterVote({
       label: billLabel(bill.type, bill.number),
       href: billPath(bill.congress, bill.type, bill.number),
       icon: "bill",
-      line: "The measure this vote names: its stage and its history.",
+      line: "The measure this vote names.",
     },
     ...links,
   ];
@@ -180,7 +180,7 @@ export function afterMember({
       label: `Votes of ${name}`,
       href: votesPath({ congress, member: bioguideId }),
       icon: "vote",
-      line: "Every roll-call vote that lists this member.",
+      line: "The roll-call votes of this Congress that list this member.",
     });
   }
   if (stateCode) {

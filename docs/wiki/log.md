@@ -549,3 +549,7 @@ Page frame says that the trail's first step keeps the Congress of the page.
 ## [2026-12-31] fix | Links that cover a row
 
 Design system says why a link never covers a table row, and why a title stays above the link that covers a card or row.
+
+## [2026-12-31] fix | Colours of the sections, and arrows that skip a step
+
+Design system has new colours for Agencies and for the president in the dark theme, with the measured distance from the parties' colours. It also says which steps a diagram draws and how a chart reacts to the keys. The bills list, votes pages, and page frame say what changed in the stage chart, the result bar, and the cards.

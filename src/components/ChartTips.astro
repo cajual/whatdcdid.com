@@ -5,7 +5,7 @@
 // the chart fills. The table under a chart has the same numbers.
 
 type Props = {
-  /** What the keys move through, such as "Day". */
+  /** What the chart shows, and by what, such as "Bills introduced, by day". */
   name: string;
   /** One for each point, from the left. */
   tips: { title: string; lines: string[] }[];
@@ -35,6 +35,11 @@ const { name, tips, edges = false } = Astro.props;
   for (const chart of document.querySelectorAll<HTMLElement>(".tips")) {
     const slots = [...chart.children];
     let at = slots.length - 1;
+    // Which input was used last, "keys" or "none" after Escape. Without it the pointer decides.
+    const by = (input?: "keys" | "none") => {
+      if (input) chart.dataset.by = input;
+      else delete chart.dataset.by;
+    };
     const show = (next: number) => {
       slots[at]?.classList.remove("shown");
       at = next;
@@ -60,6 +65,18 @@ const { name, tips, edges = false } = Astro.props;
       if (next === null) return;
       event.preventDefault();
       show(next);
+      by("keys");
+    });
+    chart.addEventListener("focus", () => {
+      if (chart.matches(":focus-visible")) by("keys");
+    });
+    chart.addEventListener("blur", () => by());
+    for (const pointer of ["pointermove", "pointerdown"] as const) {
+      chart.addEventListener(pointer, () => by());
+    }
+    // On the document, because the pointer shows a point of a chart without the focus too.
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && chart.matches(":hover, :focus")) by("none");
     });
   }
 </script>
@@ -144,10 +161,12 @@ const { name, tips, edges = false } = Astro.props;
     font: 700 0.95rem / 1.4 var(--head);
   }
 
-  .slot:hover::before,
-  .slot:hover .tip,
-  .tips:focus-visible:not(:hover) .shown::before,
-  .tips:focus-visible:not(:hover) .shown .tip {
+  .tips:not([data-by]) .slot:hover::before,
+  .tips:not([data-by]) .slot:hover .tip,
+  .tips:focus-visible:not([data-by], :hover) .shown::before,
+  .tips:focus-visible:not([data-by], :hover) .shown .tip,
+  .tips[data-by="keys"] .shown::before,
+  .tips[data-by="keys"] .shown .tip {
     visibility: visible;
   }
 </style>

@@ -12,6 +12,7 @@ import { now } from "../lib/now";
 import { parsePresidentParams } from "../lib/president";
 import { SITE_NAME, votesPath } from "../lib/site";
 import { voteSources } from "../lib/votes";
+import { stagesOf } from "../queries/bills";
 import { presidentPage } from "../queries/president";
 
 // What counts, and where the sentences on the kinds come from, is in docs/wiki/president-page.md.
@@ -26,10 +27,13 @@ const { updated, sources, ...listing } = await presidentPage(db, {
   congress,
 });
 const pages = pageLinks(congress);
+const hasLaws = listing.billCounts.some(
+  ({ stage, count }) => count > 0 && stagesOf("became-law").includes(stage),
+);
 ---
 
 <Base title={`President | ${SITE_NAME}`} lastUpdated={updated} sources={sources} next={[
-  { ...pages.bills, label: "Bills that became law", href: billsPath({ congress, stage: "became-law" }), icon: "law", line: "The newest laws of this Congress." },
+  ...(hasLaws ? [{ ...pages.bills, label: "Bills that became law", href: billsPath({ congress, stage: "became-law" }), icon: "law" as const, line: "The bills of this Congress listed as law." }] : []),
   { ...pages.votes, label: "Votes on nominations", href: votesPath({ congress, kind: "nomination" }), line: "Senate votes on the people the president chose." },
   pages.members,
   pages.method,

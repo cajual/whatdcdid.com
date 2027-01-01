@@ -47,7 +47,9 @@ test("a modifier key with an arrow is left to the browser while a chart has the 
   page,
 }) => {
   await page.goto("/president");
-  const chart = page.getByRole("slider", { name: "Month" });
+  const chart = page.getByRole("slider", {
+    name: "Documents signed, by month",
+  });
   await chart.focus();
   const before = await chart.getAttribute("aria-valuenow");
   const taken = await chart.evaluate((element) =>
@@ -66,9 +68,9 @@ test("a modifier key with an arrow is left to the browser while a chart has the 
 });
 
 for (const [path, name] of [
-  ["/", "Day"],
-  ["/votes/parties", "Month"],
-  ["/president", "Month"],
+  ["/", "Bills with an action, by day"],
+  ["/votes/parties", "Share of party-line votes, by month"],
+  ["/president", "Documents signed, by month"],
 ] as const) {
   test(`the chart on ${path} shows its numbers to the pointer and the keys`, async ({
     page,
@@ -103,6 +105,35 @@ for (const [path, name] of [
     await expect(shown).toHaveCount(1);
   });
 }
+
+test("the last input used decides which point a chart shows, and Escape hides it", async ({
+  page,
+}) => {
+  await page.goto("/president");
+  const chart = page.getByRole("slider", {
+    name: "Documents signed, by month",
+  });
+  const shown = chart.locator(".tip:visible");
+  const firstTip = chart.locator(".tip").first();
+  await chart.hover();
+  await expect(shown).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(shown).toHaveCount(0);
+
+  // The pointer still rests on the chart.
+  await chart.focus();
+  await page.keyboard.press("Home");
+  await expect(shown).toHaveCount(1);
+  await expect(firstTip).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(shown).toHaveCount(0);
+
+  const box = await chart.boundingBox();
+  if (!box) throw new Error("no chart");
+  await page.mouse.move(box.x + box.width - 3, box.y + 20);
+  await expect(shown).toHaveCount(1);
+  await expect(chart.locator(".tip").last()).toBeVisible();
+});
 
 test("a chart shows its numbers to the pointer without scripts", async ({
   browser,

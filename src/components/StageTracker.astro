@@ -20,13 +20,23 @@ const marks: Record<StageStep["state"], string> = {
   todo: "",
   ended: "M6 6l8 8M14 6l-8 8",
 };
+
+// How the line to the next step is drawn. Nothing leads on from where a bill was stopped, and a
+// line is dotted unless the bill reached the steps at both its ends.
+const end = steps.findIndex(({ state }) => state === "ended");
+const ways = steps.map(({ state }, index) => {
+  const next = steps[index + 1];
+  if (!next || (end !== -1 && index >= end)) return undefined;
+  return state === "todo" || next.state === "todo" ? "dotted" : "whole";
+});
 ---
 
 <ol class="card" role="list" aria-label={`Progress of ${bill}`}>
   {
-    steps.map(({ label, state }) => (
+    steps.map(({ label, state }, index) => (
       <li
         data-state={state}
+        data-way={ways[index]}
         aria-current={state === "current" || state === "ended" ? "step" : undefined}
       >
         <svg viewBox="0 0 20 20" aria-hidden="true">
@@ -71,7 +81,7 @@ const marks: Record<StageStep["state"], string> = {
   }
 
   /* The way to the next step, which ends in an arrow. */
-  li:not(:last-child)::before {
+  [data-way]::before {
     position: absolute;
     top: 2.2rem;
     bottom: 0.4rem;
@@ -80,7 +90,7 @@ const marks: Record<StageStep["state"], string> = {
     content: "";
   }
 
-  li:not(:last-child)::after {
+  [data-way]::after {
     position: absolute;
     bottom: 0.3rem;
     left: calc(1rem - 0.35rem);
@@ -92,12 +102,11 @@ const marks: Record<StageStep["state"], string> = {
     content: "";
   }
 
-  /* Dotted on the way to a step that is to come. */
-  li:has(+ [data-state="todo"])::before {
+  [data-way="dotted"]::before {
     border-left: 4px dotted var(--muted);
   }
 
-  li:has(+ [data-state="todo"])::after {
+  [data-way="dotted"]::after {
     border-color: var(--muted);
   }
 
@@ -185,8 +194,7 @@ const marks: Record<StageStep["state"], string> = {
       grid-column: 1;
     }
 
-    li:not(:last-child)::before,
-    li:has(+ [data-state="todo"])::before {
+    [data-way]::before {
       top: calc(1rem - 2px);
       right: 0.7rem;
       bottom: auto;
@@ -195,11 +203,12 @@ const marks: Record<StageStep["state"], string> = {
       border-left: 0;
     }
 
-    li:has(+ [data-state="todo"])::before {
+    [data-way="dotted"]::before {
       border-top: 4px dotted var(--muted);
+      border-left: 0;
     }
 
-    li:not(:last-child)::after {
+    [data-way]::after {
       top: calc(1rem - 0.35rem);
       right: 0.6rem;
       bottom: auto;

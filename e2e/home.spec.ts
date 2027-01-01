@@ -321,6 +321,19 @@ test("a week into a new Congress the default page counts both, with a list for e
       ).toHaveAttribute("href", "/bills?congress=120");
     }
 
+    // No bill of the 120th Congress is law yet, so no card leads to a list of them.
+    for (const [congress, cards] of [
+      [119, 1],
+      [120, 0],
+    ]) {
+      await page.goto(`${address}/president?congress=${congress}`);
+      await expect(
+        page
+          .getByRole("navigation", { name: "Keep exploring" })
+          .getByRole("link", { name: "Bills that became law" }),
+      ).toHaveCount(cards ?? 0);
+    }
+
     // The last run stopped before it had all of the House's votes.
     await page.goto(`${address}/bills/120/hr/90108`);
     await expect(

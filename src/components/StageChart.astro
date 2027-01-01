@@ -4,13 +4,14 @@ import { formatCount } from "../lib/format";
 import {
   type DisplayStage,
   displayStages,
+  isAgreedTo,
   stageLabel,
   withoutStage,
 } from "../lib/stages";
 import { type StageFilter, stagesOf } from "../queries/bills";
 
 type Props = {
-  /** In any order. A stage that is left out has no bar. */
+  /** In any order. A stage on the way to becoming law counts as zero when it is left out. */
   counts: { stage: DisplayStage; count: number }[];
   /** The type of every bill counted, when they have one type. */
   type?: BillType | undefined;
@@ -39,7 +40,18 @@ const along: Partial<Record<DisplayStage, number>> = {
   "to-president": 4,
   law: 5,
 };
-const onPath = bars.filter(({ stage }) => along[stage] !== undefined);
+// Every stage of the way, also one without bills, so that an arrow only joins neighbours. A
+// resolution that no president signs has no way to becoming law.
+const isLawPath = type === undefined || !isAgreedTo(type);
+const onPath = bars.some(({ stage }) => along[stage] !== undefined)
+  ? displayStages
+      .filter((stage) => along[stage] !== undefined)
+      .map(
+        (stage) =>
+          bars.find((bar) => bar.stage === stage) ?? { stage, count: 0 },
+      )
+      .filter(({ count }) => isLawPath || count > 0)
+  : [];
 const groups = [
   { isPath: onPath.length > 1, group: onPath },
   {
@@ -67,18 +79,26 @@ const selectedStages = selected ? stagesOf(selected) : [];
   {
     groups.map(({ isPath, group }) => (
       <ul class={isPath ? "path" : undefined} role="list">
-        {group.map(({ stage, count }, index) => (
+        {group.map(({ stage, count }, index) => {
+          // A stage without bills has no list to lead to.
+          const Row = count > 0 ? "a" : "div";
+          return (
           <li class={isPath && leadsOn(index) ? "on" : undefined}>
-            <a class="lights" href={hrefOf(stage)} aria-current={selectedStages.includes(stage) ? "true" : undefined}>
+            <Row class:list={["row", { lights: count > 0 }]} href={count > 0 ? hrefOf(stage) : undefined} aria-current={selectedStages.includes(stage) ? "true" : undefined}>
               <span class="label">{stageLabel(stage, type)}</span>{" "}
               <span class="count">{formatCount(count)}</span>
               <svg aria-hidden="true">
-                <rect width="2" height="100%" />
-                <rect width={`${(100 * count) / largest}%`} height="100%" />
+                {count > 0 && (
+                  <>
+                    <rect width="2" height="100%" />
+                    <rect width={`${(100 * count) / largest}%`} height="100%" />
+                  </>
+                )}
               </svg>
-            </a>
+            </Row>
           </li>
-        ))}
+          );
+        })}
       </ul>
     ))
   }
@@ -127,7 +147,7 @@ const selectedStages = selected ? stagesOf(selected) : [];
     border-left: 2px solid var(--accent);
   }
 
-  .path .on > a::after {
+  .path .on > .row::after {
     position: absolute;
     bottom: -0.4rem;
     left: -1.68rem;
@@ -139,7 +159,8 @@ const selectedStages = selected ? stagesOf(selected) : [];
     content: "";
   }
 
-  a {
+  .row {
+    position: relative;
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: var(--space-1) var(--space-3);
@@ -152,7 +173,7 @@ const selectedStages = selected ? stagesOf(selected) : [];
     font-weight: 700;
   }
 
-  .label {
+  a .label {
     text-decoration-line: underline;
     text-decoration-color: var(--brand);
     text-underline-offset: 0.2em;

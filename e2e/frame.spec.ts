@@ -457,7 +457,9 @@ test("every page below a section leads back to it, and every page leads on", asy
     expect(links.length, path).toBeGreaterThanOrEqual(2);
     expect(links.length, path).toBeLessThanOrEqual(4);
     expect(new Set(links).size, path).toBe(links.length);
-    expect(links, path).not.toContain(path);
+    const pathnameOf = (address: string) =>
+      new URL(address, "http://site.test").pathname;
+    expect(links.map(pathnameOf), path).not.toContain(pathnameOf(path));
   }
   for (const [path, trail] of [
     ["/bills/119/hr/1", ["Congress", "Bills", "H.R. 1"]],

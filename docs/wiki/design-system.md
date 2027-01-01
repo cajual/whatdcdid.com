@@ -7,12 +7,12 @@ Ryan asked on 2026-12-31 for colour, arrows, and drawings that break up the blac
 | Token | Section | Light | Dark |
 | --- | --- | --- | --- |
 | `--congress` | Bills, votes, members, and topics | `#0f766e` teal | `#4fd1c0` |
-| `--president` | The president's page | `#6d28d9` violet | `#b9a2fb` |
+| `--president` | The president's page | `#6d28d9` violet | `#d98af0` orchid |
 | `--courts` | Courts | `#7d5a00` gold | `#e6c04c` |
-| `--agencies` | Agencies | `#a8480a` orange | `#f79a5e` |
+| `--agencies` | Agencies | `#64432b` brown | `#a58c50` |
 | `--money` | Money, which has no page yet | `#4d6b10` olive | `#b3cf5d` |
 
-Each has a contrast of at least 4.5 to 1 on the page and on a card in its theme, which `src/styles/tokens.test.ts` checks. None is near the blue or the red of a party.
+Each has a contrast of at least 4.5 to 1 on the page and on a card in its theme, which `src/styles/tokens.test.ts` checks. Each is also at least 40 from the blue and the red of the parties in its theme, measured as the CIE76 distance in CIELAB, which the same test checks, and so is the brand's gold. That is why the president's violet turns to orchid in the dark theme, where a pale violet is near the pale blue of the Democrats. Agencies is brown because an orange is near the Republicans' red, and an amber far enough from that red is almost the gold of Courts.
 
 **How a page gets its colour.** `sectionOf` in `src/lib/sections.ts` finds the section from the address, and the layout puts it on `body` as `data-section`. The rules in `src/styles/base.css` turn that into `--accent` and the paler `--accent-tint`. A component uses only those two and never names a section. Outside every section, as on the methodology page, the accent is the brand's gold. Part of a page can belong to another section: put `data-section` on it, as each column of the home page does.
 
@@ -39,7 +39,7 @@ Each has a contrast of at least 4.5 to 1 on the page and on a card in its theme,
 
 ## Diagrams
 
-A diagram may show only numbers and steps that the page has as text, and adds no explanation. The stage tracker, [the stage chart](bills-list.md#the-stage-chart), [the result bar](votes-pages.md), and the branches from the president to "Became law" and "Vetoed" are the ones so far. Arrows between parts of a list are drawn in CSS, so the list stays a plain list for a screen reader. Give every step of a path an arrow only if the step really follows from the one before.
+A diagram may show only numbers and steps that the page has as text, and adds no explanation. The stage tracker, [the stage chart](bills-list.md#the-stage-chart), [the result bar](votes-pages.md), and the branches from the president to "Became law" and "Vetoed" are the ones so far. Arrows between parts of a list are drawn in CSS, so the list stays a plain list for a screen reader. Give every step of a path an arrow only if the step really follows from the one before. Draw a step without bills too, because an arrow over a missing step says that one led straight to the next. Nothing leads on from a step where a bill was stopped, and a line is dotted unless the bill reached the steps at both its ends.
 
 ## What answers the pointer and the keys
 
@@ -52,7 +52,7 @@ These classes are in `src/styles/base.css`.
 - `segments` is the track for the choices of a filter that are links, with the one in force filled. A filter that is a form is followed by `ActiveFilters`, which names each filter in force and takes it off.
 - Every change takes 0.15 seconds, and none for a reader who asks for less motion. Colours change at once, because a fade would show when the theme changes. Add a new one to the same rule.
 
-`ChartTips` shows the numbers of a chart at the point under the pointer. CSS does that, so it works without scripts. A script makes the chart one slider for the keyboard, because 30 stops for the Tab key would be a trap. The numbers must be ones that the table under the chart has too. Put it beside the drawing, in a box of the same size with `position: relative`.
+`ChartTips` shows the numbers of a chart at the point under the pointer. CSS does that, so it works without scripts. A script makes the chart one slider for the keyboard, because 30 stops for the Tab key would be a trap. The last input used, the pointer or the keys, decides which point shows, and Escape hides it. The name you pass says what the chart shows, such as "Documents signed, by month". The numbers must be ones that the table under the chart has too. Put it beside the drawing, in a box of the same size with `position: relative`.
 
 A number that is a total leads to the list it counts only if that list has exactly as many entries. The counts on `/bills/parties` of bills introduced do not, because the list also has reserved numbers. This site has no list of the bills a member cosponsored, or of the votes a member missed.
 
