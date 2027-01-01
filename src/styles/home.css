@@ -35,19 +35,19 @@
   display: none;
 }
 
-@container (max-width: 699px) {
+@container (width < 700px) {
   .home :is(.lane, .rail, .branches, .splits) svg.phone {
     display: block;
   }
 }
 
-@container (min-width: 700px) and (max-width: 1099px) {
+@container (700px <= width < 1100px) {
   .home :is(.lane, .rail, .branches, .splits) svg.tablet {
     display: block;
   }
 }
 
-@container (min-width: 1100px) {
+@container (width >= 1100px) {
   .home :is(.lane, .rail, .branches, .splits) svg.desktop {
     display: block;
   }
@@ -1289,7 +1289,7 @@
 }
 
 /* ---------- a phone ---------- */
-@container (max-width: 699px) {
+@container (width < 700px) {
   /* The rest is behind the link under each list. */
   .cards > :nth-child(n + 4),
   .tiles > :nth-child(n + 11):not(.all) {
@@ -1332,7 +1332,7 @@
 }
 
 /* ---------- the narrowest phones ---------- */
-@container (max-width: 359px) {
+@container (width < 360px) {
   /* The longest word of a topic has no room in half the width. */
   .chapter .tiles {
     grid-template-columns: 1fr;
@@ -1348,7 +1348,7 @@
 }
 
 /* ---------- a tablet and wider ---------- */
-@container (min-width: 700px) {
+@container (width >= 700px) {
   .record .cards {
     grid-template-columns: 1fr 1fr;
   }
@@ -1470,7 +1470,7 @@
 }
 
 /* ---------- a wide page ---------- */
-@container (min-width: 1100px) {
+@container (width >= 1100px) {
   .home .chapter h2 {
     font-size: 7.6cqi;
   }
@@ -1621,7 +1621,7 @@
   }
 }
 
-@container (min-width: 700px) and (max-width: 1099px) {
+@container (700px <= width < 1100px) {
   .opening h1 {
     font-size: 30cqi;
   }
@@ -1667,7 +1667,7 @@
 }
 
 /* On the chapters, because a container cannot ask for its own width. */
-@container (min-width: 700px) {
+@container (width >= 700px) {
   .home > * {
     --rail: 7.7cqi;
     --reach: 12cqi;
@@ -1678,7 +1678,7 @@
   }
 }
 
-@container (min-width: 1100px) {
+@container (width >= 1100px) {
   .home > * {
     --rail: 6.4cqi;
     --reach: 9.6cqi;

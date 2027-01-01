@@ -203,7 +203,7 @@ const section = Astro.routePattern === "/404" ? undefined : sectionOf(pathname);
   }
 
   /* On a narrower screen the button stands beside the name, and the links and the field get rows of their own below. */
-  @media (max-width: 74.99rem) {
+  @media (width < 75rem) {
     header :global(nav) {
       order: 1;
       width: 100%;

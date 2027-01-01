@@ -86,7 +86,7 @@ const initial = new Intl.DateTimeFormat("en-US", {
   }
 
   /* A month is narrower than a number on a phone, where the tips and the table have them all. */
-  @container (max-width: 699px) {
+  @container (width < 700px) {
     .count:not(.most) {
       display: none;
     }
