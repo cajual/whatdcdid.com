@@ -4,7 +4,10 @@ export type Env = {
   DATABASE_URL: string;
 };
 
-export type IngestEnv = Env & { CONGRESS_API_KEY: string };
+export type IngestEnv = Env & {
+  CONGRESS_API_KEY: string;
+  ANTHROPIC_API_KEY?: string | undefined;
+};
 
 export class EnvError extends Error {
   override name = "EnvError";
@@ -14,6 +17,9 @@ const databaseUrlError = "must be set to a postgres:// or postgresql:// URL";
 
 const congressApiKeyError =
   "must be set to a Congress.gov API key: letters, digits, - and _ only";
+
+const anthropicApiKeyError =
+  "must be unset, empty, or a Claude API key: letters, digits, - and _ only";
 
 const schema = z.object({
   // `abort` stops at the first failed check, so a bad value is reported once.
@@ -28,6 +34,13 @@ const ingestSchema = schema.extend({
   CONGRESS_API_KEY: z
     .string({ error: congressApiKeyError })
     .regex(/^[\w-]+$/, { error: congressApiKeyError }),
+  // Without it the ingest runs and writes no explainers. `.env.example` leaves it empty, which
+  // means the same. A bad value is an error for the reason given above.
+  ANTHROPIC_API_KEY: z
+    .string()
+    .regex(/^[\w-]*$/, { error: anthropicApiKeyError })
+    .transform((key) => key || undefined)
+    .optional(),
 });
 
 type EnvSource = Record<string, string | undefined>;

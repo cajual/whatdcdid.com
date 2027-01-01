@@ -1,5 +1,6 @@
 import type { CongressClient } from "../congress/client";
 import type { Db } from "../db/client";
+import type { ExplainerClient } from "../explainers/model";
 
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
@@ -30,8 +31,10 @@ export interface SourceContext {
   deadline: Date;
   /** How many records' details to fetch at once. The default is in details.ts. */
   detailConcurrency?: number | undefined;
-  /** How `votes` waits between two files of the Senate. A real wait if absent. */
+  /** How a source waits between two requests to one site. A real wait if absent. */
   delay?: ((ms: number) => Promise<void>) | undefined;
+  /** Asks the model for explanations. Null without an API key: then `explainers` writes none. */
+  explainerClient?: ExplainerClient | null | undefined;
 }
 
 /**

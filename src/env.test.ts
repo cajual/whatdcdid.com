@@ -67,3 +67,21 @@ test("the ingest environment still needs the database", () => {
 test("the web environment does not need the Congress.gov key", () => {
   expect(loadEnv(databaseOnly)).toEqual(databaseOnly);
 });
+
+const ingestOnly = { ...databaseOnly, CONGRESS_API_KEY: "abc123" };
+
+test.each([
+  ["missing", undefined, undefined],
+  ["empty", "", undefined],
+  ["set", "sk-ant-api03_x", "sk-ant-api03_x"],
+])("the Claude API key is optional: %s", (_case, key, expected) => {
+  const env = loadIngestEnv({ ...ingestOnly, ANTHROPIC_API_KEY: key });
+  expect(env.ANTHROPIC_API_KEY).toBe(expected);
+});
+
+test("a Claude API key with a line break is rejected by name", () => {
+  const load = () =>
+    loadIngestEnv({ ...ingestOnly, ANTHROPIC_API_KEY: "sk-secret\n" });
+  expect(load).toThrow(/ANTHROPIC_API_KEY/);
+  expect(load).not.toThrow(/sk-secret/);
+});
