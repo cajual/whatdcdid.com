@@ -54,6 +54,8 @@ const { name, tips, edges = false } = Astro.props;
     chart.setAttribute("aria-valuemax", String(slots.length));
     show(at);
     chart.addEventListener("keydown", (event) => {
+      // With one of these keys an arrow is the browser's: Alt and Left go back a page.
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
       const next = stepTo(event.key, at, slots.length);
       if (next === null) return;
       event.preventDefault();

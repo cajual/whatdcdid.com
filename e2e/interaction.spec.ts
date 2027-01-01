@@ -25,6 +25,28 @@ test("the whole row of a bill leads to it, and a second link in a row keeps its 
   await expect(page).toHaveURL(billPage ?? "");
 });
 
+test("a modifier key with an arrow is left to the browser while a chart has the focus", async ({
+  page,
+}) => {
+  await page.goto("/president");
+  const chart = page.getByRole("slider", { name: "Month" });
+  await chart.focus();
+  const before = await chart.getAttribute("aria-valuenow");
+  const taken = await chart.evaluate((element) =>
+    ["altKey", "ctrlKey", "metaKey"].filter((modifier) => {
+      const event = new KeyboardEvent("keydown", {
+        key: "ArrowLeft",
+        cancelable: true,
+        [modifier]: true,
+      });
+      element.dispatchEvent(event);
+      return event.defaultPrevented;
+    }),
+  );
+  expect(taken).toEqual([]);
+  await expect(chart).toHaveAttribute("aria-valuenow", before ?? "");
+});
+
 for (const [path, name] of [
   ["/", "Day"],
   ["/votes/parties", "Month"],
