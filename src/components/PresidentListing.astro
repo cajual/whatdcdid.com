@@ -256,6 +256,7 @@ const isFirstPage = documents.page <= 1;
   }
 
   nav .button {
+    --behind: var(--surface);
     gap: 0.4rem;
     min-height: 3rem;
     padding-inline: 0.7rem;
@@ -268,14 +269,14 @@ const isFirstPage = documents.page <= 1;
     height: 1.15em;
   }
 
-  /* On the dark chip the edge of a mark is light. */
-  nav .button[aria-current] :global(.kind-mark) {
-    stroke: var(--bg);
-    fill: var(--ink);
+  nav .button:hover {
+    --behind: var(--highlight);
   }
 
-  nav .button[aria-current] :global(.executive-order) {
-    fill: var(--bg);
+  /* On the dark chip the edge of a mark is light. */
+  nav .button[aria-current] {
+    --behind: var(--ink);
+    --edge: var(--bg);
   }
 
   small {

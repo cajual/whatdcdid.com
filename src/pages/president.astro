@@ -184,4 +184,14 @@ const { one, many } = kindWords["executive-order"];
       font-size: min(25vw, 26rem);
     }
   }
+
+  /* The ground that a browser puts behind text there is higher than these lines, and would cover
+     the sentence above the number. */
+  @media (forced-colors: active) {
+    .number {
+      color: LinkText;
+      forced-color-adjust: none;
+      -webkit-text-stroke-color: Canvas;
+    }
+  }
 </style>

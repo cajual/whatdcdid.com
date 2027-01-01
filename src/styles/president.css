@@ -17,6 +17,7 @@
 
 .votes-page .month-norm {
   --back: #ff9ccb;
+  --mark: var(--back);
   --up: 3cqi;
   --shape: polygon(0 3cqi, 100% 0, 100% calc(100% - 2cqi), 0 100%);
 }
@@ -27,6 +28,7 @@
 
 .votes-page .shares {
   --back: #ffb694;
+  --behind: var(--back);
   --fg: #4a1a50;
   --shape: polygon(0 3cqi, 46% 0, 54% 2cqi, 100% 0, 100% 100%, 0 100%);
   padding-block: calc(3cqi + 1.6rem) 2.6rem;

@@ -27,15 +27,26 @@ const shapes: Record<PresidentialDocumentKind, string> = {
   svg {
     flex: none;
     overflow: visible;
-    fill: var(--surface);
-    stroke: var(--ink);
+    /* A hollow one shows what is behind it, which a part on its own colour names. */
+    fill: var(--behind, var(--bg));
+    stroke: var(--edge, var(--ink));
     stroke-width: 6;
     stroke-linejoin: round;
-    /* Keeps the filled one filled when a forced-colours mode replaces the colours. */
-    forced-color-adjust: none;
   }
 
   .executive-order {
-    fill: var(--ink);
+    fill: var(--edge, var(--ink));
+  }
+
+  /* Forced colours do not reach the fill and the stroke of a drawing. */
+  @media (forced-colors: active) {
+    svg {
+      fill: Canvas;
+      stroke: CanvasText;
+    }
+
+    .executive-order {
+      fill: CanvasText;
+    }
   }
 </style>

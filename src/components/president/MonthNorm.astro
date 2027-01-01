@@ -157,8 +157,22 @@ const firstMonth = TERM_START.slice(0, 7);
   }
 
   @media (forced-colors: active) {
+    line {
+      stroke: CanvasText;
+    }
+
     circle {
-      forced-color-adjust: none;
+      stroke: CanvasText;
+    }
+
+    text,
+    rect,
+    circle {
+      fill: CanvasText;
+    }
+
+    .middle {
+      fill: Canvas;
     }
   }
 </style>

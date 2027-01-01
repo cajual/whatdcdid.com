@@ -96,7 +96,7 @@ const updates = updateWaitingSentence(
   }
 
   circle {
-    fill: var(--surface);
+    fill: var(--back);
     stroke: var(--ink);
     stroke-width: 1.4;
   }
@@ -130,5 +130,12 @@ const updates = updateWaitingSentence(
   .note {
     margin-top: 1rem;
     font-size: 0.95rem;
+  }
+
+  @media (forced-colors: active) {
+    circle {
+      fill: Canvas;
+      stroke: CanvasText;
+    }
   }
 </style>

@@ -451,3 +451,115 @@ test("each chapter has its own colour in the built site", async ({ page }) => {
     "rgb(220, 203, 244)",
   ]);
 });
+
+for (const colorScheme of ["light", "dark"] as const) {
+  // The system's colours do not follow the theme that the reader chose for the site.
+  for (const theme of ["light", "dark"] as const) {
+    test(`in ${colorScheme} forced colours with the ${theme} theme every drawing has the colours of the system`, async ({
+      page,
+    }) => {
+      await storeThemeChoice(page, theme);
+      await page.emulateMedia({ forcedColors: "active", colorScheme });
+      for (const path of ["/president", "/president?kind=proclamation"]) {
+        await page.goto(path);
+        const { ink, paper, drawn, strange } = await page.evaluate(() => {
+          const colourOf = (colour: string) => {
+            const probe = document.createElement("i");
+            probe.style.cssText = `forced-color-adjust: none; color: ${colour}`;
+            document.body.append(probe);
+            const { color } = getComputedStyle(probe);
+            probe.remove();
+            return color;
+          };
+          const ink = colourOf("CanvasText");
+          const paper = colourOf("Canvas");
+          // The mark of an outside link has the colour of the link.
+          const known = new Set(["none", ink, paper, colourOf("LinkText")]);
+          const shapes = [
+            ...document.querySelectorAll(
+              ".president-page :is(rect, circle, line, path, text)",
+            ),
+          ];
+          return {
+            ink,
+            paper,
+            drawn: shapes.length,
+            strange: [
+              ...new Set(
+                shapes.flatMap((shape) => {
+                  const { fill, stroke } = getComputedStyle(shape);
+                  return [fill, stroke]
+                    .filter(
+                      (colour) =>
+                        !known.has(colour) && !colour.startsWith("url("),
+                    )
+                    .map(
+                      (colour) =>
+                        `${shape.closest("section, nav, .month-band")?.className} ${shape.tagName}.${shape.parentElement?.getAttribute("class")} ${colour}`,
+                    );
+                }),
+              ),
+            ],
+          };
+        });
+        expect(ink).not.toBe(paper);
+        expect(drawn, path).toBeGreaterThan(70);
+        expect(strange, path).toEqual([]);
+        // The shape of an executive order is solid, and that of a proclamation is not.
+        const chips = kinds(page);
+        for (const [kind, fill] of [
+          ["executive-order", ink],
+          ["proclamation", paper],
+        ] as const) {
+          const shape = chips.locator(`.${kind} path`);
+          await expect(shape).toHaveCSS("fill", fill);
+          await expect(shape).toHaveCSS("stroke", ink);
+        }
+      }
+    });
+  }
+}
+
+for (const theme of ["light", "dark"] as const) {
+  test(`in the ${theme} theme what is hollow has the colour behind it`, async ({
+    page,
+  }) => {
+    await storeThemeChoice(page, theme);
+    await page.goto("/president?kind=proclamation");
+    const chip = kinds(page).locator("a[aria-current]");
+    const behind = await chip.evaluate(
+      (link) => getComputedStyle(link).backgroundColor,
+    );
+    await expect(chip.locator("path")).toHaveCSS("fill", behind);
+    await page.goto("/president");
+    const colours = await page.evaluate(() => {
+      const of = (selector: string, pseudo?: string) => {
+        const element = document.querySelector(selector);
+        if (!element) throw new Error(`The page has no ${selector}`);
+        return getComputedStyle(element, pseudo);
+      };
+      return {
+        page: of("body").backgroundColor,
+        row: of('ul[aria-label^="Documents"] .kind-mark.proclamation path')
+          .fill,
+        chip: of('nav[aria-label="Kind of document"] a:has(.proclamation)')
+          .backgroundColor,
+        inChip: of('nav[aria-label="Kind of document"] .proclamation path')
+          .fill,
+        shares: of(".shares", "::before").backgroundColor,
+        inShares: of(".shares .proclamation path").fill,
+        norm: of(".month-norm", "::before").backgroundColor,
+        middle: of(".month-norm circle.middle").fill,
+        key: of(".month-norm .median i").backgroundColor,
+        bills: of(".bills", "::before").backgroundColor,
+        branch: of(".bills li circle").fill,
+      };
+    });
+    expect(colours.row).toBe(colours.page);
+    expect(colours.inChip).toBe(colours.chip);
+    expect(colours.inShares).toBe(colours.shares);
+    expect(colours.middle).toBe(colours.norm);
+    expect(colours.key).toBe(colours.norm);
+    expect(colours.branch).toBe(colours.bills);
+  });
+}

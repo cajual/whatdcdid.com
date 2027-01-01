@@ -36,7 +36,7 @@ The page is one stretch of the president's metro line in [the poster design](des
 
 **The large number** in the title is that of the executive orders, whatever the filter, and leads to their list.
 
-**The kinds** are links that filter the list and the chart. Their counts cover every kind, whatever the filter. Each kind has a shape (`KindMark`), which stands beside its name in the links, in the rows, and in the shares. The definitions are in the shares when the page has them, and otherwise behind "What each kind is". With a filter, that kind's definition also stands over the chart.
+**The kinds** are links that filter the list and the chart. Their counts cover every kind, whatever the filter. Each kind has a shape (`KindMark`), which stands beside its name in the links, in the rows, and in the shares. A hollow shape shows what is behind it, which `--behind` names on a part with its own colour. The definitions are in the shares when the page has them, and otherwise behind "What each kind is". With a filter, that kind's definition also stands over the chart.
 
 **The address `#list`** leads to the kinds and the chart on the first page, so that a reader who chooses a kind sees the chart change. On a later page it leads to the rows, so that "Next page" does not lead to the same chart again.
 
