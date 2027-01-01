@@ -766,3 +766,38 @@ test("the look does not depend on whether the page's or the components' styles c
     }
   }
 });
+
+test("every month of a term has its place in the chart, and one without a number says why", async ({
+  page,
+}) => {
+  await page.goto("/courts?term=2025");
+  const months = page.getByRole("list", { name: "Opinions by month" });
+  await expect(months.getByRole("listitem")).toHaveCount(12);
+  await expect(months.locator("text")).toHaveText([
+    "0",
+    "2",
+    "1",
+    "8",
+    "5",
+    "8",
+    "6",
+    "10",
+    "28",
+    "0",
+    "2",
+    "3",
+  ]);
+  const key = page.getByRole("list", { name: "Key to the bars" });
+  await expect(key.getByRole("listitem")).toHaveCount(2);
+  await page.goto("/courts");
+  await expect(months.getByRole("listitem")).toHaveCount(12);
+  await expect(months.locator("text")).toHaveText(["1", "1", "1"]);
+  await expect(key).toContainText("Still to come");
+  // No month is over another.
+  const lefts = await months
+    .getByRole("listitem")
+    .evaluateAll((all) =>
+      all.map((each) => Math.round(each.getBoundingClientRect().left)),
+    );
+  expect(new Set(lefts).size).toBe(12);
+});

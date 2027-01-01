@@ -625,3 +625,7 @@ The home page explains a few words and votes in fixed sentences that Ryan approv
 ## [2027-01-01] fix | The courts page in forced colours and with few records
 
 The drawings of the courts page have the colours of the system in forced colours, and what is hollow in them has the colour behind it. The courts page says this, which queries are left out for an empty list, when a justice is left out of the shares, and which sources are shown.
+
+## [2027-01-01] fix | Months without a number, and styles that do not depend on their order
+
+The key of the chart by month on the courts page says why a month has no number. The courts page also says that its styles may not compete with those of the components.

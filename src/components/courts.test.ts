@@ -680,3 +680,37 @@ test("an explainer is text and never markup, right after its label", async () =>
     /<div class="label"[^>]*>(?:(?!<\/div>)[\s\S])*opinion is the record\.(?:(?!<\/div>)[\s\S])*<\/div>\s*<p class="lead"/,
   );
 });
+
+test("the key says why a month has no number, and only if one has none", async () => {
+  const keyOf = async (changes: Record<string, unknown>) =>
+    (await render(changes)).html
+      .match(/aria-label="Key to the bars"[\s\S]*?<\/ul>/)?.[0]
+      .match(/Not read yet, or still to come|Not read yet|Still to come/)?.[0];
+  const ofOctober = { opinions: [{ ...opinion, decidedOn: "2026-10-14" }] };
+  const readInNovember = new Date("2026-11-03T12:00:00Z");
+  const now = new Date("2027-10-10T12:00:00Z");
+  expect(await keyOf({})).toBe("Still to come");
+  expect(await keyOf({ ...ofOctober, readAt: readInNovember })).toBe(
+    "Not read yet, or still to come",
+  );
+  expect(await keyOf({ ...ofOctober, now, readAt: readInNovember })).toBe(
+    "Not read yet",
+  );
+  expect(
+    await keyOf({
+      ...ofOctober,
+      now,
+      readAt: new Date("2027-10-09T12:00:00Z"),
+    }),
+  ).toBeUndefined();
+});
+
+test("the chart of months says that an opinion could not be read", async () => {
+  const sentence =
+    "1 opinion in the Court's list could not be read, so the number of opinions may be up to 1 too low.";
+  const { text } = await render({
+    counts: { ...counts, opinionsListed: 4, opinionsRejected: 1 },
+  });
+  // Beside the large number, and beside the bars.
+  expect(text.split(sentence)).toHaveLength(3);
+});

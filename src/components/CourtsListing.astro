@@ -16,6 +16,7 @@ import {
   notLoadedSentence,
   positionsIn,
   termMonths,
+  unreadOpinionSentences,
 } from "../lib/courts";
 import {
   agreementCounts,
@@ -80,6 +81,14 @@ const lastRead = lastReadSentence(
   readAt,
   now,
 );
+// Why a month of the chart has a broken line and no number.
+const isAhead = months.some(({ state }) => state === "ahead");
+const isUnread = months.some(({ state }) => state === "unread");
+const empty = isUnread
+  ? isAhead
+    ? "Not read yet, or still to come"
+    : "Not read yet"
+  : isAhead && "Still to come";
 const splits = splitCounts(opinions);
 const { noneAgainst, narrow } = agreementCounts(splits);
 const splitFact = commonSplitFact(splits);
@@ -149,9 +158,11 @@ const hasResults = resultCounts(opinions).read > 0;
                   <p class="say">Each bar counts the opinions decided in a month, and leads to them.</p>
                   <ul class="key" role="list" aria-label="Key to the bars">
                     <li><svg class="signed" aria-hidden="true"><rect width="100%" height="100%" /></svg>{formatCount(signed)} signed by a justice</li>{" "}
-                    <li><svg aria-hidden="true"><rect width="100%" height="100%" /></svg>{formatCount(opinions.length - signed)} unsigned (per curiam)</li>
+                    <li><svg aria-hidden="true"><rect width="100%" height="100%" /></svg>{formatCount(opinions.length - signed)} unsigned (per curiam)</li>{" "}
+                    {empty && <li class="empty"><svg aria-hidden="true"><line x2="100%" y1="50%" y2="50%" /></svg>{empty}</li>}
                   </ul>
                   {lastRead && <p class="note">{lastRead}</p>}
+                  {unreadOpinionSentences(counts).map((sentence) => <p class="note">{sentence}</p>)}
                 </div>{" "}
                 {monthFact && <Sticker {...monthFact} />}
               </div>
@@ -367,6 +378,13 @@ const hasResults = resultCounts(opinions).read > 0;
     fill: var(--accent);
   }
 
+  /* As under the months of the chart. */
+  .key line {
+    stroke: var(--ink);
+    stroke-width: 4;
+    stroke-dasharray: 5 3;
+  }
+
   /* Forced colours do not reach the fill and the stroke of a drawing. */
   @media (forced-colors: active) {
     .key rect {
@@ -376,6 +394,10 @@ const hasResults = resultCounts(opinions).read > 0;
 
     .key .signed rect {
       fill: CanvasText;
+    }
+
+    .key line {
+      stroke: CanvasText;
     }
   }
 
