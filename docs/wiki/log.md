@@ -506,6 +506,10 @@ The president's page says how the current president is chosen, which doubts abou
 
 Data model has a section on eight tables that migration 0012 adds before their sources exist, so that three sources can be built side by side: what each holds, and why the courts tables have no votes and there is no table of agencies.
 
+## [2026-12-31] fix | A list that skips records fails the run
+
+The Congress.gov API page has a new section on lists that skip records: what was measured, that a run of `bills`, `members`, or `votes` now ends as failed when a list has fewer different records than its `count`, which work it still keeps, and what that check cannot find. It no longer says that the bill list comes newest first or that its default order cannot skip a bill. Architecture describes `IncompleteRun`, which commits what a source wrote and records the run as failed with a summary, and the page on roll-call votes says when a list fails a run.
+
 ## [2026-12-31] fix | Who is president, and what the pages say without one
 
 The president's page says that only signing dates in the term decide who is president and which case is left, that a date which is too early cannot be detected, and what both pages say when no stored document names a president. Federal Register says that a publication date in the future rejects the document. The source table no longer says that CRS report 98-611 explains what a determination is for.
