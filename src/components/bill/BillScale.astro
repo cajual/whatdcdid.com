@@ -9,6 +9,7 @@ import type { Topic } from "../../lib/topics";
 import type { ScaleCount } from "../../queries/bills";
 import BillChapter from "./BillChapter.astro";
 import DotField from "./DotField.astro";
+import TopicFact from "./TopicFact.astro";
 
 // The chapter that sets a bill against the others of its Congress. A chart as wide as the page
 // covers the line, which goes through a tunnel there.
@@ -40,12 +41,10 @@ const unlabeled = unlabeledSentence(congress, {
   labeled: sumOf("labeled"),
   waiting: counts.find((row) => row.stage === "not-loaded")?.count ?? 0,
 });
-const hasTopic = topic !== undefined && field.total > 0;
-// The number that the sentence starts with is shown large.
-const [topicFigure = "", ...topicWords] = hasTopic
-  ? topicCountSentence(topic, { congress }, field.total).split(" ")
-  : [];
-const topicText = topicWords.join(" ");
+const sentence =
+  topic && field.total > 0
+    ? topicCountSentence(topic, { congress }, field.total)
+    : null;
 const fillsRow = field.groups.reduce((sum, { dots }) => sum + dots, 0) >= 40;
 ---
 
@@ -62,6 +61,7 @@ const fillsRow = field.groups.reduce((sum, { dots }) => sum + dots, 0) >= 40;
   )}
   {loading && <p class="note">{loading.loaded} {loading.waiting}.</p>}
   {laws && <span class="port into" aria-hidden="true" />}
+  {!laws && sentence && <TopicFact sentence={sentence} field={field} fillsRow={fillsRow} />}
   <Fragment slot="after">
     {laws && (
       <svg class="tunnel laws-bar" aria-hidden="true">
@@ -69,19 +69,14 @@ const fillsRow = field.groups.reduce((sum, { dots }) => sum + dots, 0) >= 40;
         <rect class="of" width={`${laws.share}%`} height="100%" />
       </svg>
     )}
-    {(laws || hasTopic) && (
+    {laws && (
       <div class="leg out">
         <span class="port out" aria-hidden="true" />
-        {hasTopic && (
-          <div class="fact">
-            <p><b>{topicFigure}</b> <span>{topicText}</span></p>
-          </div>
-        )}
-        {hasTopic && (fillsRow ? <span class="port into" aria-hidden="true" /> : <DotField field={field} />)}
+        {sentence && <TopicFact sentence={sentence} field={field} fillsRow={fillsRow} />}
       </div>
     )}
-    {hasTopic && fillsRow && <DotField field={field} wide />}
-    {hasTopic && (
+    {sentence && fillsRow && <DotField field={field} wide />}
+    {sentence && (
       <div class:list={["leg", { out: fillsRow }]}>
         {fillsRow && <span class="port out" aria-hidden="true" />}
         <p class="note">{dotSentence(field.each, label)}</p>

@@ -1,0 +1,22 @@
+---
+import type { dotField } from "../../lib/bill-page";
+import DotField from "./DotField.astro";
+
+// How many bills have the topic, and then their dots, or the tunnel under dots that fill a row.
+
+type Props = {
+  /** The sentence, which starts with the number. */
+  sentence: string;
+  field: ReturnType<typeof dotField>;
+  fillsRow: boolean;
+};
+
+const { sentence, field, fillsRow } = Astro.props;
+// The number is shown large.
+const [figure = "", ...words] = sentence.split(" ");
+---
+
+<div class="fact">
+  <p><b>{figure}</b> <span>{words.join(" ")}</span></p>
+</div>
+{fillsRow ? <span class="port into" aria-hidden="true" /> : <DotField field={field} />}

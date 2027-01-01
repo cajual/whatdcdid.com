@@ -2,16 +2,17 @@ import { createHash } from "node:crypto";
 import { experimental_AstroContainer as AstroContainer } from "astro/container";
 import { describe, expect, test } from "vitest";
 import Base from "../layouts/Base.astro";
-import { journeySteps } from "../lib/bill-page";
+import { journeySteps, scaleFacts } from "../lib/bill-page";
 import { lineStops } from "../lib/sections";
 import { securityHeaders } from "../lib/security-headers";
 import { stageLabel, stageSteps } from "../lib/stages";
-import { findTopic } from "../lib/topics";
-import type { StepDates } from "../queries/bills";
+import { findTopic, topics } from "../lib/topics";
+import type { ScaleCount, StepDates } from "../queries/bills";
 import ActionText from "./ActionText.astro";
 import Banner from "./Banner.astro";
 import BillRows from "./BillRows.astro";
 import BillsListing from "./BillsListing.astro";
+import BillScale from "./bill/BillScale.astro";
 import BillVotes from "./bill/BillVotes.astro";
 import Journey from "./bill/Journey.astro";
 import CongressSwitch from "./CongressSwitch.astro";
@@ -2719,5 +2720,71 @@ describe("one vote on a bill's page", () => {
     });
     expect(textOf(html)).toContain("1 present");
     expect(html).not.toContain('class="bars');
+  });
+});
+
+describe("the chapter that sets a bill against the others", () => {
+  const draw = (counts: ScaleCount[]) => {
+    const bill = {
+      label: "H.R. 5",
+      congress: 120,
+      type: "hr",
+      stage: "introduced",
+    } as const;
+    return render(BillScale, {
+      name: "scale",
+      side: "left",
+      crosses: true,
+      bill,
+      facts: scaleFacts(bill.label, bill, counts),
+      topic: topics[0],
+      counts,
+    });
+  };
+  const introduced = (sameTopic: number): ScaleCount => ({
+    stage: "introduced",
+    count: 900,
+    labeled: 800,
+    sameTopic,
+  });
+  const notLoaded: ScaleCount = {
+    stage: "not-loaded",
+    count: 50,
+    labeled: 0,
+    sameTopic: 0,
+  };
+  const law: ScaleCount = { ...notLoaded, stage: "law" };
+  /** The parts of the line and the charts, in order. */
+  const wayOf = (html: string) =>
+    [
+      ...html.matchAll(/class="(port into|port out|[^"]*\btunnel\b[^"]*)"/g),
+    ].map(([, name = ""]) => (name.includes("tunnel") ? "chart" : name));
+  const through = ["port into", "chart", "port out"];
+
+  test.each([
+    // No count of laws is given while one may still be waiting to be loaded.
+    ["no count of laws and few dots", [introduced(3), notLoaded], []],
+    ["no count of laws and many dots", [introduced(300), notLoaded], through],
+    ["a count of laws and few dots", [introduced(3), law], through],
+    [
+      "a count of laws and many dots",
+      [introduced(300), law],
+      [...through, ...through],
+    ],
+    ["a count of laws and no topic", [introduced(0), law], through],
+  ])(
+    "with %s, the line leaves each tunnel that it enters",
+    async (_, counts, way) => {
+      const html = await draw(counts);
+      expect(wayOf(html)).toEqual(way);
+    },
+  );
+
+  test("the topic stands in the first part when there is no count of laws", async () => {
+    const html = await draw([introduced(3), notLoaded]);
+    const [, first = ""] = html.split('class="leg');
+    expect(textOf(first)).toContain("bills and resolutions in the 120th");
+    expect(first).toContain('class="dots"');
+    expect(textOf(html)).not.toContain("have become law");
   });
 });
