@@ -4,6 +4,7 @@ import { databaseWithoutRecords } from "./guard";
 import { lineAndWhatItTouches } from "./metro-line";
 import { sidewaysScroll, storeThemeChoice } from "./pages";
 import { withServer } from "./servers";
+import { stylesInTheOtherOrder } from "./stylesheet-order";
 
 // The seed has 11 recorded documents: 10 of the current president, of which 4 are executive
 // orders, and an order that the president before signed the day before the term began.
@@ -468,62 +469,10 @@ test("no style of the page depends on the order in which the built site loads it
     for (const theme of ["light", "dark"] as const) {
       await storeThemeChoice(page, theme);
       await page.goto("/president");
-      const { sheets, changed } = await page.evaluate(async () => {
-        const links = [
-          ...document.querySelectorAll<HTMLLinkElement>(
-            'link[rel="stylesheet"]',
-          ),
-        ];
-        const styles = () =>
-          [
-            ...document.querySelectorAll(
-              ".poster *, .president-page, .president-page *",
-            ),
-          ].flatMap((element) =>
-            [undefined, "::before", "::after"].map((pseudo) => {
-              const style = getComputedStyle(element, pseudo);
-              return {
-                name: `${element.tagName}.${element.getAttribute("class")}${pseudo ?? ""}`,
-                values: new Map(
-                  [...style].map((name) => [
-                    name,
-                    style.getPropertyValue(name),
-                  ]),
-                ),
-              };
-            }),
-          );
-        const before = styles();
-        // Moving a link would load it again, so the files are copied in the other order.
-        const texts = await Promise.all(
-          links.map(async ({ href }) => (await fetch(href)).text()),
-        );
-        for (const link of links) link.disabled = true;
-        document.adoptedStyleSheets = texts.toReversed().map((text) => {
-          const sheet = new CSSStyleSheet();
-          sheet.replaceSync(text);
-          return sheet;
-        });
-        const after = styles();
-        return {
-          sheets: links.length,
-          changed: [
-            ...new Set(
-              before.flatMap(({ name, values }, index) =>
-                [...values]
-                  .filter(
-                    ([property, value]) =>
-                      after[index]?.values.get(property) !== value,
-                  )
-                  .map(
-                    ([property, value]) =>
-                      `${name} ${property}: ${value} or ${after[index]?.values.get(property)}`,
-                  ),
-              ),
-            ),
-          ],
-        };
-      });
+      const { sheets, changed } = await stylesInTheOtherOrder(
+        page,
+        ".poster *, .president-page, .president-page *",
+      );
       expect(sheets).toBeGreaterThan(3);
       expect(changed, `${theme} at ${width}`).toEqual([]);
     }

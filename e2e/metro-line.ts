@@ -3,19 +3,24 @@ import type { Page } from "@playwright/test";
 /**
  * How many pieces the metro line of a page has, straight and drawn, and every text and chart that
  * one of them touches. `root` selects the body of the page, and `charts` what the line may not
- * cross besides text. A test also has to check that `pathsWithoutPoints` is 0, because a drawn
+ * cross besides text. `joint` is how many pixels the line may run into a chart from above or below,
+ * where it goes into the ground at the chart's edge and has to leave no gap. A test also has to check that `pathsWithoutPoints` is 0, because a drawn
  * piece that is not followed touches nothing.
  */
 export function lineAndWhatItTouches(
   page: Page,
-  { root: rootSelector, charts }: { root: string; charts: string },
+  {
+    root: rootSelector,
+    charts,
+    joint = 0,
+  }: { root: string; charts: string; joint?: number },
 ): Promise<{
   lines: [straight: number, drawn: number];
   pathsWithoutPoints: number;
   touched: string[];
 }> {
   return page.evaluate(
-    ({ rootSelector, charts }) => {
+    ({ rootSelector, charts, joint }) => {
       const isShown = (element: Element) =>
         element.getClientRects().length > 0 &&
         getComputedStyle(element).visibility !== "hidden";
@@ -91,7 +96,11 @@ export function lineAndWhatItTouches(
         }
       }
       for (const chart of root.querySelectorAll(charts)) {
-        things.push({ box: chart.getBoundingClientRect(), what: "a chart" });
+        const { x, y, width, height } = chart.getBoundingClientRect();
+        things.push({
+          box: new DOMRect(x, y + joint, width, height - 2 * joint),
+          what: "a chart",
+        });
       }
       return {
         lines: [straight, boxes.length - straight] as [number, number],
@@ -109,6 +118,6 @@ export function lineAndWhatItTouches(
           .map(({ what }) => what),
       };
     },
-    { rootSelector, charts },
+    { rootSelector, charts, joint },
   );
 }

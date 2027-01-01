@@ -1,8 +1,10 @@
 import { expect, type Page, test } from "@playwright/test";
 import { e2eNow } from "./fixtures";
 import { databaseWithoutRecords } from "./guard";
-import { sidewaysScroll } from "./pages";
+import { lineAndWhatItTouches } from "./metro-line";
+import { sidewaysScroll, storeThemeChoice } from "./pages";
 import { withServer } from "./servers";
+import { stylesInTheOtherOrder } from "./stylesheet-order";
 
 // The seed has the recorded lists: 3 opinions and 21 arguments of the term of 2026, and 73
 // opinions, a decree, and 58 arguments of the term of 2025.
@@ -319,105 +321,16 @@ for (const width of [320, 390, 820, 1280, 2560]) {
     for (const path of ["/courts", "/courts?term=2025"]) {
       await page.goto(path);
       expect(await sidewaysScroll(page), path).toBe(0);
-      const { empty, lines, touched } = await page.evaluate(() => {
-        const isShown = (element: Element) =>
-          element.getClientRects().length > 0 &&
-          getComputedStyle(element).visibility !== "hidden";
-        const root = document.querySelector(".courts-page") ?? document.body;
-        const boxes: {
-          left: number;
-          right: number;
-          top: number;
-          bottom: number;
-        }[] = [];
-        // The straight parts are drawn in CSS, before the content of their block.
-        for (const element of root.querySelectorAll(
-          ".metro, .keep-going li, .onward",
-        )) {
-          for (const pseudo of ["::before", "::after"]) {
-            const style = getComputedStyle(element, pseudo);
-            if (style.content === "none" || style.position !== "absolute")
-              continue;
-            const parent = (
-              element.matches(".onward") ? element.closest("li") : element
-            )?.getBoundingClientRect();
-            if (!parent) continue;
-            const left = parent.left + Number.parseFloat(style.left);
-            const top = parent.top + Number.parseFloat(style.top);
-            boxes.push({
-              left,
-              top,
-              right: left + Number.parseFloat(style.width),
-              bottom: top + Number.parseFloat(style.height),
-            });
-          }
-        }
-        for (const level of root.querySelectorAll(".metro-lane > span")) {
-          boxes.push(level.getBoundingClientRect());
-        }
-        const straight = boxes.length;
-        let empty = 0;
-        for (const path of root.querySelectorAll<SVGGeometryElement>(
-          "path.metro-colour",
-        )) {
-          const matrix = path.getScreenCTM();
-          if (!isShown(path) || !matrix) continue;
-          const length = path.getTotalLength();
-          // A curve can be mirrored or turned, which makes `a` alone negative.
-          const scale = Math.hypot(matrix.a, matrix.b);
-          const count = Math.ceil((length * scale) / 6);
-          if (!(count > 0)) empty++;
-          for (let index = 0; index <= count; index++) {
-            const at = path.getPointAtLength((length * index) / count);
-            const { x, y } = new DOMPoint(at.x, at.y).matrixTransform(matrix);
-            boxes.push({ left: x, right: x, top: y, bottom: y });
-          }
-        }
-        const things: { box: DOMRect; what: string }[] = [];
-        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-          const parent = node.parentElement;
-          if (!node.textContent?.trim() || !parent || !isShown(parent))
-            continue;
-          if (
-            parent.closest(
-              "details:not([open]) > :not(summary), .for-screen-readers, .month > .text",
-            )
-          )
-            continue;
-          const range = document.createRange();
-          range.selectNodeContents(node);
-          for (const box of range.getClientRects()) {
-            things.push({ box, what: node.textContent.trim().slice(0, 40) });
-          }
-        }
-        for (const chart of root.querySelectorAll(
-          ".splits, .band, a.month svg, .justices li svg, .justices ol svg, .opinion dd svg",
-        )) {
-          // The line goes into the ground at the edge, one pixel over it so that no gap shows.
-          const { x, y, width, height } = chart.getBoundingClientRect();
-          things.push({
-            box: new DOMRect(x, y + 1.5, width, height - 3),
-            what: "a chart",
-          });
-        }
-        return {
-          empty,
-          lines: [straight, boxes.length - straight],
-          touched: things
-            .filter(({ box }) =>
-              boxes.some(
-                (line) =>
-                  line.right > box.left &&
-                  line.left < box.right &&
-                  line.bottom > box.top &&
-                  line.top < box.bottom,
-              ),
-            )
-            .map(({ what }) => what),
-        };
-      });
-      expect(empty, path).toBe(0);
+      const { lines, pathsWithoutPoints, touched } = await lineAndWhatItTouches(
+        page,
+        {
+          root: ".courts-page",
+          charts:
+            ".splits, .band, a.month svg, .justices li svg, .justices ol svg, .opinion dd svg",
+          joint: 1.5,
+        },
+      );
+      expect(pathsWithoutPoints, path).toBe(0);
       expect(lines[0], path).toBeGreaterThan(8);
       expect(lines[1], path).toBeGreaterThan(50);
       expect(touched, path).toEqual([]);
@@ -863,5 +776,24 @@ test("every part of the built page has its own colour and shape in both themes",
         ["how", "justices", "argued"].includes(name),
       ]),
     );
+  }
+});
+
+test("no style of the page depends on the order in which the built site loads its stylesheets", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const theme of ["light", "dark"] as const) {
+      await storeThemeChoice(page, theme);
+      await page.goto("/courts");
+      const { sheets, changed } = await stylesInTheOtherOrder(
+        page,
+        ".poster *, .courts-page, .courts-page *",
+      );
+      expect(sheets).toBeGreaterThan(2);
+      expect(changed, `${theme} at ${width}`).toEqual([]);
+    }
   }
 });
