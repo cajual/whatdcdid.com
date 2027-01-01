@@ -390,7 +390,7 @@ test("a card without a count says nothing of one but why", async () => {
   });
   expect(card).not.toMatch(/\d to \d|voted for/);
   expect(card).toContain(
-    "This site gives no count, because at least one justice agreed only in part.",
+    "This site gives no count, because at least one justice agreed with only part of the Court's opinion or of the outcome.",
   );
   expect(card).toContain("Agreed in part Sotomayor");
 });
@@ -482,7 +482,9 @@ test("the term's results and votes each say of how many they are", async () => {
     "This is the 1 opinion with a count of the votes on this site, of 4 listed.",
   );
   expect(text).toContain("7 to 1 1 The other opinions can differ");
-  expect(text).toContain("Opinions here that sent a case back: 2.");
+  expect(text).toContain(
+    "which has to act on it in line with the Supreme Court's decision. That can mean ending the case. Opinions here that sent a case back: 2.",
+  );
   // Nothing is left out if the only opinion has a count.
   expect((await render({ opinions: [judged] })).text).not.toContain(
     "The other opinions",

@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { readJudgment } from "../supreme-court/judgment";
 import {
   lineup,
   lineupGap,
@@ -8,6 +9,7 @@ import {
   resultGap,
   resultLine,
   resultWord,
+  resultWords,
   splitCounts,
   splitSentence,
 } from "./court-results";
@@ -40,7 +42,11 @@ test.each([
   ["vacated", true, "Vacated, and sent back to the court below"],
   ["dismissed", false, "Dismissed"],
   ["mixed", false, "Mixed result"],
-  ["mixed", true, "Mixed result, with a case sent back to the court below"],
+  [
+    "mixed",
+    true,
+    "Mixed result, with at least part sent back to the court below",
+  ],
   ["affirmed", null, "Affirmed"],
 ] as const)("%s with remanded %j reads %j", (result, isRemanded, words) => {
   expect(resultLine(result, isRemanded)).toBe(words);
@@ -82,7 +88,7 @@ test.each([
   ],
   [
     "mixed",
-    "This site names no winner, because the Court gave more than one result.",
+    "This site names no winner, because no single result covers everything the Court decided here.",
   ],
   [
     "dismissed",
@@ -113,6 +119,41 @@ test("without a result nothing is said about a winner, only why it is missing", 
   expect(resultGap({ ...opinion, judgment: null })).toBe(
     "This site has not read the Court's docket entry for this opinion, so it shows no result and no votes.",
   );
+});
+
+test("the first docket number says whether an opinion is on an application", () => {
+  const both = {
+    ...judged({ result: null, majorityCount: null, dissentCount: null }),
+    docketNumber: "25-100 and 25A200",
+  };
+  expect(resultGap(both)).toBe(
+    "This site could not read the result in the Court's docket entry.",
+  );
+  expect(lineupGap(both)).toBe(
+    "This site could not read from the docket where every justice stood.",
+  );
+  expect(resultCounts([both])).toMatchObject({ applications: 0, unread: 1 });
+});
+
+test("a judgment reversed in part, with nothing else, is not said to have several results", () => {
+  const docketNumber = "24-5774";
+  const entryText =
+    "Adjudged to be REVERSED IN PART and case REMANDED. Jackson, J., delivered the opinion of the Court with respect to Parts I, II, III, IV-A, and IV-B, and an opinion with respect to Part IV-C, in which Roberts, C. J., and Sotomayor and Kagan, JJ., joined. Gorsuch, J., filed an opinion concurring in part.";
+  const { result, isRemanded, prevailingParty } = readJudgment(entryText, {
+    docketNumber,
+    decidedOn: "2026-01-14",
+    authorCode: "KJ",
+    filer: "petitioner",
+  });
+  expect(result).toBe("mixed");
+  const barrett = {
+    ...judged({ result, isRemanded, prevailingParty, entryText }),
+    docketNumber,
+  };
+  expect(resultLine("mixed", isRemanded)).not.toMatch(/a case/);
+  expect(resultWords.mixed.meaning).toMatch(/for only part of a judgment, or/);
+  expect(prevailing(barrett)?.sentence).not.toMatch(/more than one/);
+  expect(otherCasesSentence(barrett)).toBeNull();
 });
 
 test("the split names what it counts, and is missing if a count is", () => {
@@ -172,6 +213,19 @@ test("a result is given its docket number if the entry points to another case", 
   expect(resultWord(opinion)).toBe("Reversed");
   expect(resultWord(vided)).toBe("Reversed in No. 25-459");
   expect(resultWord({ ...opinion, judgment: null })).toBeNull();
+  // The mix is then between the cases, so it is not the result of one of them.
+  const mixed = {
+    ...judged({
+      result: "mixed",
+      entryText:
+        "Judgment REVERSED and case REMANDED. No. 25-567, adjudged to be affirmed. VIDED.",
+    }),
+    docketNumber: "25-406",
+  };
+  expect(otherCasesSentence(mixed)).toBe(
+    "This is from the docket of No. 25-406, whose entry can cover several cases decided together.",
+  );
+  expect(resultWord(mixed)).toBe("Mixed result");
 });
 
 test("the term's results and splits add up to what each has read", () => {

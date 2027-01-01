@@ -46,12 +46,12 @@ Everything here is from `court_judgments` and `court_justice_positions`. What is
 | `prevailing_party` | "Who won at the Supreme Court" with the name of the side, and what petitioner, respondent, appellant, or appellee means |
 | A result without `prevailing_party` | For vacated and mixed, why the site names no winner. For dismissed, that the Court did not decide for either side. For affirmed and reversed, that the docket does not tell which side it favours |
 | Both counts | "6 to 3", with the words "voted for the judgment" and "against it" |
-| Positions without counts | That at least one justice agreed only in part, which is the only reason for it |
+| Positions without counts | That at least one justice agreed with only part of the Court's opinion or of the outcome, which is the only reason for it |
 | No positions | One of three sentences, by what is stored: unsigned, an application, or not read |
 
 The heading says "at the Supreme Court" because most cases go back to the court below, where the other side can still win. The name is a part of `case_name`: the Court puts the side that brought the case there first, and the name is left out if it does not have exactly two sides. A name such as "Trump" can stand for an office, and the page does not explain that.
 
-If `namesOtherCases` is true of the entry, the card says which docket number the result is from, and the home page puts that number beside the word.
+If `namesOtherCases` is true of the entry, the card says which docket number the result is from, and the home page puts that number beside the word. A `mixed` result is different: the mix can be between the cases, so "Mixed result in No. 25-406" would be untrue. The card then says that the entry can cover several cases, and the home page gives the word alone. `mixed` also stands for a judgment reversed only in part, as in 24-5774, so no sentence may say that there were several results.
 
 ### When the Court's membership changes
 
@@ -74,7 +74,7 @@ The one without is *Little v. Hecox* (24-38), which was decided with 24-43. That
 - That anyone won a case that was vacated, dismissed, or had a mixed result, or an application. Nor what kind of justice or ruling it is.
 - How often justices agree with each other. Only the opinions that could be read have positions.
 - That the summary is the ruling. It is a quotation from the Court's website and labelled so, and the page does not say who wrote it, because the Court's page does not. The card heads it "Summary on the Court's website". It was "What the Court decided" at first, which claimed more than a summary by an unknown author supports. It is a block quotation without quotation marks around it, because many summaries have such marks inside.
-- That a ruling on an application decides the case, or that the application was an emergency. Every opinion whose docket number has an `A`, such as 26A560, is labelled "Ruling on an application", also if several numbers are printed. The list does not say what was applied for.
+- That a ruling on an application decides the case, or that the application was an emergency. Every opinion whose first docket number has an `A`, such as 26A560, is labelled "Ruling on an application". `isApplication` decides it here and in the loader. The list does not say what was applied for.
 - That the page has everything the Court did. It says that orders are left out and links to them.
 
 ## When something is missing

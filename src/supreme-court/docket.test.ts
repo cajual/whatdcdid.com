@@ -46,6 +46,10 @@ test.each(["", "soon", "../25-459", "25-459-1", "No. 25-459", "141"])(
 
 test("an application is known by its number", () => {
   expect(["26A560", "25-459"].map(isApplication)).toEqual([true, false]);
+  // The first number decides, as it does for the address.
+  expect(
+    ["25A312 and 25A810", "25-100 and 25A200", "141, Orig."].map(isApplication),
+  ).toEqual([true, false, false]);
 });
 
 test("the entry of the decision is read as printed, without the links after it", () => {

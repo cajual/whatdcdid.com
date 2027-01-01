@@ -1,4 +1,5 @@
 import type { OpinionRow } from "../queries/courts";
+import { isApplication } from "../supreme-court/docket";
 import { docketsOf } from "../supreme-court/dockets";
 import {
   judgmentVotes,
@@ -7,12 +8,7 @@ import {
   type Side,
 } from "../supreme-court/judgment";
 import { justices } from "../supreme-court/justices";
-import {
-  isOnApplication,
-  isSigned,
-  type Position,
-  positionWords,
-} from "./courts";
+import { isSigned, type Position, positionWords } from "./courts";
 
 // The fixed words for what the Court's docket says about an opinion. Each one claims only what
 // the stored record does: docs/wiki/courts-page.md has the reasons.
@@ -45,16 +41,16 @@ export const resultWords: Record<Result, { word: string; meaning: string }> = {
   mixed: {
     word: "Mixed result",
     meaning:
-      "The Court gave more than one result, for parts of one judgment or for several cases it decided together.",
+      "The Court's result was for only part of a judgment, or it gave different results for parts of a judgment or for several cases.",
   },
 };
 
 export function resultLine(result: Result, isRemanded: boolean | null): string {
   const { word } = resultWords[result];
   if (!isRemanded) return word;
-  // It can hold for only one of several cases.
+  // It can hold for only one of several cases, or for a part of the only one.
   return result === "mixed"
-    ? `${word}, with a case sent back to the court below`
+    ? `${word}, with at least part sent back to the court below`
     : `${word}, and sent back to the court below`;
 }
 
@@ -64,7 +60,7 @@ export function resultGap({ judgment, docketNumber }: Judged): string | null {
     return "This site has not read the Court's docket entry for this opinion, so it shows no result and no votes.";
   }
   if (judgment.result) return null;
-  return isOnApplication(docketNumber)
+  return isApplication(docketNumber)
     ? "An application asks for an order and not for a judgment, so this opinion has no result such as “affirmed” or “reversed”."
     : "This site could not read the result in the Court's docket entry.";
 }
@@ -95,7 +91,7 @@ const noSide: Record<Result, string> = {
   dismissed:
     "The Court did not decide this for either side, because it ended its review without ruling on the judgment.",
   mixed:
-    "This site names no winner, because the Court gave more than one result.",
+    "This site names no winner, because no single result covers everything the Court decided here.",
 };
 
 /** Who won, or why the site names nobody. Null without a result. */
@@ -128,9 +124,10 @@ export function otherCasesSentence({
 }: Judged): string | null {
   const docket =
     judgment?.result && ownDocket(docketNumber, judgment.entryText);
-  return docket
-    ? `This is from the docket of No. ${docket}. The result of another case decided with it can be different.`
-    : null;
+  if (!docket) return null;
+  return judgment.result === "mixed"
+    ? `This is from the docket of No. ${docket}, whose entry can cover several cases decided together.`
+    : `This is from the docket of No. ${docket}. The result of another case decided with it can be different.`;
 }
 
 /** The result for a list of opinions, or null without one. */
@@ -143,7 +140,11 @@ export function resultWord({
 }): string | null {
   if (!judgment?.result) return null;
   const { word } = resultWords[judgment.result];
-  const docket = ownDocket(docketNumber, judgment.entryText);
+  // A mixed result can be of several cases together and not of the one with this number.
+  const docket =
+    judgment.result === "mixed"
+      ? null
+      : ownDocket(docketNumber, judgment.entryText);
   return docket ? `${word} in No. ${docket}` : word;
 }
 
@@ -192,7 +193,7 @@ export function lineupGap({
   if (!isSigned(authorCode)) {
     return "The docket does not say where every justice stood on an unsigned opinion.";
   }
-  return isOnApplication(docketNumber)
+  return isApplication(docketNumber)
     ? "This site does not show where the justices stood on an application."
     : "This site could not read from the docket where every justice stood.";
 }
@@ -202,7 +203,7 @@ export function resultCounts(opinions: Judged[]) {
   const read = opinions.filter(({ judgment }) => judgment?.result);
   const applications = opinions.filter(
     ({ judgment, docketNumber }) =>
-      !judgment?.result && isOnApplication(docketNumber),
+      !judgment?.result && isApplication(docketNumber),
   ).length;
   return {
     read: read.length,

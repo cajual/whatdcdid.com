@@ -11,7 +11,6 @@ import {
 import {
   authorLine,
   hasDrawing,
-  isOnApplication,
   opinionId,
   positionWords,
   revisedLine,
@@ -19,6 +18,7 @@ import {
 } from "../lib/courts";
 import { formatDate } from "../lib/format";
 import type { OpinionRow } from "../queries/courts";
+import { isApplication } from "../supreme-court/docket";
 import { judgmentVotes } from "../supreme-court/judgment";
 import { justices } from "../supreme-court/justices";
 import ExternalLink from "./ExternalLink.astro";
@@ -53,7 +53,7 @@ const gap = lineupGap(opinion);
 
 <li class="card edged" id={opinionId(term, rNumber)}>
   <div class="case">
-    {isOnApplication(docketNumber) && <span class="chip">Ruling on an application</span>}{" "}
+    {isApplication(docketNumber) && <span class="chip">Ruling on an application</span>}{" "}
     <h4>{caseName}</h4>{" "}
     <time datetime={decidedOn}>{formatDate(decidedOn)}</time>
   </div>{" "}
@@ -96,7 +96,7 @@ const gap = lineupGap(opinion);
         ))}
       </dl>
     )}{" "}
-    {positions.length > 0 && !votes && <p class="gap">This site gives no count, because at least one justice agreed only in part.</p>}
+    {positions.length > 0 && !votes && <p class="gap">This site gives no count, because at least one justice agreed with only part of the Court's opinion or of the outcome.</p>}
     {gap && <p class="gap">{gap}</p>}
   </div>{" "}
   <div class="links">

@@ -653,7 +653,7 @@ export const courtJudgments = pgTable(
 /**
  * Where a justice stood on an opinion, read from the docket's entry. An opinion has rows only
  * when the rules could place every justice the entry names; otherwise it has none, and the
- * entry's own words are what the site shows.
+ * site links to the docket.
  */
 export const courtJusticePositions = pgTable(
   "court_justice_positions",

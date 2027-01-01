@@ -209,7 +209,11 @@ for (const width of [1280, 390]) {
       [4, "Vacated, and sent back", "This site names no winner"],
       [5, "Who won at the Supreme Court", "Bost", "7 to 2"],
       [8, "Affirmed", "could not tell from the docket which side"],
-      [18, "Mixed result", "This is from the docket of No. 24-1021."],
+      [
+        18,
+        "Mixed result",
+        "This is from the docket of No. 24-1021, whose entry can cover",
+      ],
       [25, "8 to 0", "Did not take part"],
       [35, "Dismissed", "did not decide this for either side"],
       [62, "Agreed in part", "This site gives no count"],
