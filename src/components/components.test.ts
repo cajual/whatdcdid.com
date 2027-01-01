@@ -2473,6 +2473,12 @@ test("without a document the page has no chart, list, or number of them", async 
   expect(text).not.toMatch(/Kinds of document|each month/);
 });
 
+test("a Congress without bills has none, which says nothing about its votes", async () => {
+  expect(textOf(await renderPresident({ billCounts: [] }))).toContain(
+    "this site has no bills from it yet.",
+  );
+});
+
 test("a page past the end of the list leads back to its first", async () => {
   const text = textOf(
     await renderPresident({

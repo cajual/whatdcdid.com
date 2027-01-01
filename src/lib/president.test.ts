@@ -133,11 +133,12 @@ test("months are named in full, and an axis names one in six or one in twelve", 
   ]);
   expect(labels(48).map(({ index }) => index)).toEqual([0, 12, 24, 36]);
   // A label at the right edge would leave the chart, so it waits for room.
-  expect(labels(25).at(-1)?.index).toBe(18);
-  expect(labels(28).at(-1)?.index).toBe(18);
-  expect(labels(29).at(-1)?.index).toBe(24);
-  expect(labels(41).at(-1)?.index).toBe(24);
-  expect(labels(42).at(-1)?.index).toBe(36);
+  expect(labels(22).at(-1)?.index).toBe(12);
+  expect(labels(23).at(-1)?.index).toBe(18);
+  // From here one in six would run together at 320 pixels.
+  expect(labels(25).map(({ index }) => index)).toEqual([0, 12]);
+  expect(labels(29).at(-1)?.index).toBe(12);
+  expect(labels(30).at(-1)?.index).toBe(24);
   expect(labels(1).map(({ index }) => index)).toEqual([0]);
 });
 

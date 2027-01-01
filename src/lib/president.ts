@@ -272,7 +272,7 @@ export function monthLabels(
   months: string[],
 ): { index: number; text: string }[] {
   // The months that a label needs at the right edge, on the narrowest phone.
-  const [step, room] = months.length > 30 ? [12, 6] : [6, 5];
+  const [step, room] = months.length > 24 ? [12, 6] : [6, 5];
   return months.flatMap((month, index) =>
     index % step === 0 && (index === 0 || months.length - index >= room)
       ? [{ index, text: shortMonthFormat.format(new Date(`${month}-01`)) }]

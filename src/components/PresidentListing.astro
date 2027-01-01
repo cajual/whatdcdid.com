@@ -124,7 +124,7 @@ const updates = updateWaitingSentence(
       <p class="note">These are the bills of one Congress, not of the president's whole term.</p>
       {
         billCounts.length === 0 ? (
-          <p>{emptyListSentence(congress, now)}</p>
+          <p>{emptyListSentence(congress, now, "bills")}</p>
         ) : (
           <>
             <div class="card">

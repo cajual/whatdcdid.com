@@ -486,6 +486,14 @@ test("the President column says what the president's page has and what is not bu
   await expect(column).toContainText(
     "The president's travel and meetings with foreign leaders are not on this site yet.",
   );
+  // The three branches start at one height where they stand side by side.
+  const tops = await page
+    .locator(".branches > section")
+    .evaluateAll((sections) =>
+      sections.map((section) => section.getBoundingClientRect().top),
+    );
+  expect(tops).toHaveLength(3);
+  expect(new Set(tops).size).toBe(1);
   await column.getByRole("link").click();
   await expect(page).toHaveURL("/president");
 });
