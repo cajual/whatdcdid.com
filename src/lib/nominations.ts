@@ -1,7 +1,6 @@
 import { z } from "zod";
 import {
   type NominationFilters,
-  type NominationGaps,
   type NominationPost,
   type NominationState,
   type NominationsPage,
@@ -56,7 +55,7 @@ export const stateWords: Record<
     one: "Waiting for an update",
     many: "Waiting for an update",
     sentence:
-      "Congress.gov has news of these that this site has not loaded yet, so it does not say what became of them.",
+      "This site has not loaded the current details of these, so it does not say what became of them.",
   },
 };
 
@@ -115,11 +114,13 @@ export function titlesOf(posts: NominationPost[]): string[] {
 }
 
 const groupDays = 30;
+// With fewer, a middle would say little.
+const fewestForMedian = 5;
 
 export interface ConfirmationTimes {
   total: number;
-  /** At least half took this many days or fewer. */
-  median: number;
+  /** At least half took this many days or fewer. Null for fewer than five. */
+  median: number | null;
   longest: number;
   /** Groups of 30 days from zero to the longest, with those that have none. */
   groups: { from: number; to: number; count: number }[];
@@ -134,9 +135,10 @@ export function confirmationTimes(
   const sum = (some: typeof days) =>
     some.reduce((total, { count }) => total + count, 0);
   const total = sum(days);
-  const median = days.find(
+  const middle = days.find(
     (_, index) => 2 * sum(days.slice(0, index + 1)) >= total,
   );
+  const median = total < fewestForMedian ? null : (middle?.days ?? longest);
   const groups = Array.from(
     { length: Math.floor(longest / groupDays) + 1 },
     (_, index) => {
@@ -146,7 +148,48 @@ export function confirmationTimes(
       return { from, to, count: sum(inGroup) };
     },
   );
-  return { total, median: median?.days ?? longest, longest, groups };
+  return { total, median, longest, groups };
+}
+
+/** Whose days are counted, and who is left out. All are of one organization if it is given. */
+export function confirmedSentence({
+  timed,
+  confirmed,
+  waiting,
+  organization,
+}: {
+  /** The confirmed ones whose dates are in order. */
+  timed: number;
+  confirmed: number;
+  waiting: number;
+  organization?: string | undefined;
+}): string {
+  const wrong = confirmed - timed;
+  const who = `${wrong > 0 ? `${formatCount(timed)} of ` : ""}the ${civilianHeading(confirmed)}${organization ? ` under ${organization}` : ""}`;
+  const alsoOut =
+    waiting > 0
+      ? `, nor ${waiting === 1 ? "is" : "are"} ${formatCount(waiting)} waiting for an update`
+      : "";
+  const undated =
+    wrong > 0
+      ? ` The dates of the other ${formatCount(wrong)} are in the wrong order in the record.`
+      : "";
+  return `Counts ${who} that this site has recorded as confirmed; lists of people are not in it${alsoOut}.${undated}`;
+}
+
+/** Whether one of them says "vice" before a name, which most readers do not know. */
+export function saysVice(rows: { description: string | null }[]): boolean {
+  return rows.some(({ description }) => /, vice [A-Z]/.test(description ?? ""));
+}
+
+const unread: NominationState[] = ["list", "waiting"];
+
+/** The states that say what became of a nomination, which the shares and the bar are of. */
+export function readCounts(stateCounts: NominationsPage["stateCounts"]) {
+  const parts = stateCounts.filter(
+    ({ state, count }) => count > 0 && !unread.includes(state),
+  );
+  return { total: parts.reduce((sum, { count }) => sum + count, 0), parts };
 }
 
 /** A part of the bar below this width, in percent, would vanish on a phone. */
@@ -202,78 +245,105 @@ export function daysText(days: number): string {
   return `${formatCount(days)} ${days === 1 ? "day" : "days"}`;
 }
 
-/** Every way in which the numbers of outcomes beside these sentences may be off. */
-export function nominationNotes(
-  {
-    stateCounts,
-    unknownActions,
-    withoutOrganization,
-    gaps,
-  }: Pick<
-    NominationsPage,
-    "stateCounts" | "unknownActions" | "withoutOrganization"
-  > & { gaps: NominationGaps },
-  organization: string | undefined,
+type Doubts = Pick<
+  NominationsPage,
+  | "stateCounts"
+  | "civilian"
+  | "military"
+  | "unknownActions"
+  | "withoutOrganization"
+  | "gaps"
+>;
+
+/** Collects a sentence for each count above zero. */
+function notesOf(
+  doubts: [count: number, write: (figure: string, isOne: boolean) => string][],
 ): string[] {
-  const notes: string[] = [];
+  return doubts.flatMap(([count, write]) =>
+    count > 0 ? write(formatCount(count), count === 1) : [],
+  );
+}
+
+/**
+ * Every way in which the numbers of outcomes beside these sentences may be off. The gaps are of
+ * every Congress the run read, so each is limited to what the page has that it can be about.
+ */
+export function nominationNotes({
+  stateCounts,
+  civilian,
+  military,
+  unknownActions,
+  gaps,
+}: Doubts): string[] {
+  const countOf = (...states: NominationState[]) =>
+    stateCounts
+      .filter(({ state }) => states.includes(state))
+      .reduce((sum, { count }) => sum + count, 0);
+  const waiting = countOf("waiting");
   const names = gaps.unlistedIds.join(", ");
+  const unlisted = Math.min(gaps.unlisted, civilian + military);
   const areAllNamed = gaps.unlistedIds.length === gaps.unlisted;
   const unlistedNames =
     names && ` (${areAllNamed ? "" : "among them "}${names})`;
-  const say = (
-    count: number,
-    write: (figure: string, isOne: boolean) => string,
-  ) => {
-    if (count > 0) notes.push(write(formatCount(count), count === 1));
-  };
-  const waiting =
-    stateCounts.find(({ state }) => state === "waiting")?.count ?? 0;
-  say(
-    waiting,
-    (n, isOne) =>
-      `${n} ${isOne ? "nomination waits" : "nominations wait"} for an update, so the number of any outcome, or of lists, may be up to ${n} too low.`,
-  );
-  say(
-    waiting > 0 ? gaps.lagging : 0,
-    (n, isOne) =>
-      `For ${n} ${isOne ? "nomination" : "nominations"}, Congress.gov's details were behind its own list when this site last looked. A nomination waits until they have caught up.`,
-  );
-  say(
-    unknownActions,
-    (n, isOne) =>
-      `${n} of those without a final action ${isOne ? "has" : "have"} an entry in the record of a kind this site does not know, so the number without a final action may be up to ${n} too high.`,
-  );
-  say(
-    gaps.outcomeOnlyInText,
-    (n) =>
-      `The latest action of up to ${n} of those without a final action reads like an outcome that the record does not mark as one.`,
-  );
-  say(
-    gaps.unknownAfterOutcome,
-    (n, isOne) =>
-      `Up to ${n} ${isOne ? "nomination" : "nominations"} with an outcome ${isOne ? "has" : "have"} a later entry in the record of a kind this site does not know, so that outcome may no longer hold.`,
-  );
-  say(
-    gaps.rejected,
-    (n, isOne) =>
-      `${n} ${isOne ? "entry" : "entries"} in Congress.gov's list could not be read, so the numbers on this page may be up to ${n} too low.`,
-  );
-  say(
-    gaps.unlisted,
-    (n, isOne) =>
-      `Congress.gov no longer lists ${n} ${isOne ? "nomination" : "nominations"} that this site still counts${unlistedNames}, so the numbers on this page may be up to ${n} too high.`,
-  );
-  if (organization !== undefined) {
-    say(
+  return notesOf([
+    [
+      waiting,
+      (n, isOne) =>
+        `${n} ${isOne ? "nomination waits" : "nominations wait"} for an update, so the number of any outcome, or of lists, may be up to ${n} too low.`,
+    ],
+    [
+      Math.min(gaps.lagging, waiting),
+      (n) =>
+        `For up to ${n} of those, Congress.gov's details were behind its own list when this site last looked. A nomination waits until they have caught up.`,
+    ],
+    [
+      unknownActions,
+      (n, isOne) =>
+        `${n} of those without a final action ${isOne ? "has" : "have"} an entry in the record of a kind this site does not know, so the number without a final action may be up to ${n} too high.`,
+    ],
+    [
+      Math.min(gaps.outcomeOnlyInText, countOf("no-final-action")),
+      (n) =>
+        `The latest action of up to ${n} of those without a final action reads like an outcome that the record does not mark as one.`,
+    ],
+    [
+      Math.min(
+        gaps.unknownAfterOutcome,
+        countOf("confirmed", "rejected", "withdrawn", "returned"),
+      ),
+      (n, isOne) =>
+        `Up to ${n} ${isOne ? "nomination" : "nominations"} with an outcome ${isOne ? "has" : "have"} a later entry in the record of a kind this site does not know, so that outcome may no longer hold.`,
+    ],
+    [
+      // These are not on the page, so nothing on it limits them.
+      gaps.rejected,
+      (n, isOne) =>
+        `Up to ${n} ${isOne ? "entry" : "entries"} in Congress.gov's list could not be read, counted over every Congress on this site, so the numbers on this page may be up to ${n} too low.`,
+    ],
+    [
+      unlisted,
+      (n, isOne) =>
+        `Congress.gov no longer lists up to ${n} ${isOne ? "nomination" : "nominations"} that this site still counts${unlistedNames}, so the numbers on this page may be up to ${n} too high.`,
+    ],
+  ]);
+}
+
+/** The ways in which the numbers of organizations may be off. */
+export function organizationNotes({
+  civilian,
+  withoutOrganization,
+  gaps,
+}: Doubts): string[] {
+  return notesOf([
+    [
       withoutOrganization,
       (n, isOne) =>
         `${n} civilian ${isOne ? "nomination has" : "nominations have"} no organization here and ${isOne ? "is" : "are"} in no organization's list.`,
-    );
-    say(
-      gaps.malformedOrganizations,
+    ],
+    [
+      Math.min(gaps.malformedOrganizations, civilian),
       (n, isOne) =>
-        `The organization of ${n} ${isOne ? "nomination" : "nominations"} could not be read, so the numbers for an organization may be off by up to ${n}.`,
-    );
-  }
-  return notes;
+        `The organization of up to ${n} ${isOne ? "nomination" : "nominations"} could not be read, so the numbers for an organization may be off by up to ${n}.`,
+    ],
+  ]);
 }

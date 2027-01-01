@@ -71,7 +71,7 @@ import {
   windowBills,
 } from "./fixtures";
 import { requireE2eDatabase } from "./guard";
-import { insertNominations } from "./nominations-fixtures";
+import { insertNominations, nominationsSummary } from "./nominations-fixtures";
 import { seedVotes } from "./votes-fixtures";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -216,7 +216,9 @@ export async function seedDatabase(
         summary:
           source === "votes"
             ? { stoppedBy: more.stoppedBy, senateStoppedBy: null }
-            : {},
+            : source === "nominations"
+              ? nominationsSummary
+              : {},
       })),
     );
   });

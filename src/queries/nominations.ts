@@ -32,7 +32,7 @@ import { inSnapshot } from "./snapshot";
 
 /**
  * What a page says became of a civilian nomination. Each is in exactly one state. `list` names a
- * list of people, whose actions are not loaded, and `waiting` has news that is not loaded.
+ * list of people, whose actions are not loaded, and `waiting` has no current detail.
  */
 export const nominationStates = [
   "confirmed",
@@ -92,12 +92,12 @@ export interface NominationGaps {
 }
 
 export interface NominationsPage {
-  /** Civilian nominations in each state that has any, whatever the filter on the state. */
+  /** Civilian nominations in each state that has any, and in the one that is chosen. */
   stateCounts: { state: NominationState; count: number }[];
   /** All of the Congress, whatever the filters. */
   civilian: number;
   military: number;
-  /** Those that have civilian nominations, by name. */
+  /** Those that have civilian nominations, and the one that is chosen, by name. */
   organizations: string[];
   /** Civilian nominations without an organization, which no organization's list has. */
   withoutOrganization: number;
@@ -225,7 +225,7 @@ export function nominationsPage(
         state: value,
         count: sum(ofOrganization.filter((group) => group.state === value)),
       }))
-      .filter((counted) => counted.count > 0);
+      .filter((counted) => counted.count > 0 || counted.state === only);
     const total = isFilter(only, nominationStates)
       ? stateCounts
           .filter((counted) => !only || counted.state === only)
@@ -233,7 +233,11 @@ export function nominationsPage(
       : 0;
 
     const organizations = [
-      ...new Set(civilian.flatMap((group) => group.organization ?? [])),
+      ...new Set(
+        [...civilian, { organization }].flatMap(
+          (group) => group.organization ?? [],
+        ),
+      ),
     ].sort((a, b) => a.localeCompare(b, "en-US"));
     const organizationCounts = organizations
       .map((name) => ({
@@ -245,7 +249,9 @@ export function nominationsPage(
           ),
         ),
       }))
-      .filter((counted) => counted.count > 0)
+      .filter(
+        (counted) => counted.count > 0 || counted.organization === organization,
+      )
       .sort((a, b) => b.count - a.count);
 
     const ofCivilians = and(

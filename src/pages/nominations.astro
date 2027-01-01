@@ -29,7 +29,7 @@ const sources = ["Congress.gov"];
 <Base title={`Nominations, ${congressName} | ${SITE_NAME}`} lastUpdated={updated} sources={sources} trail={{ congress, current: "Nominations" }} next={afterNominations(congress)}>
   <h1>Nominations in the {congressName}</h1>
   <p>
-    The people the president named for posts that need the Senate's approval, and what became of each nomination. The record does not say who holds a post now.
+    The nominations that the president sent to the Senate, and what became of those whose outcome this site has read. It has not read the outcome of lists of people or of military nominations. The record does not say who holds a post now.
   </p>
   <CongressSwitch current={congress} now={time} />
   <NominationsListing filters={filters} now={time} {...listing} />

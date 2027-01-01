@@ -4,12 +4,17 @@ import { formatCount } from "../lib/format";
 import {
   civilianHeading,
   confirmationTimes,
+  confirmedSentence,
+  daysText,
   nominationNotes,
   nominationsPath,
+  organizationNotes,
+  saysVice,
   stateWords,
 } from "../lib/nominations";
 import type {
   NominationFilters,
+  NominationState,
   NominationsPage,
 } from "../queries/nominations";
 import ActiveFilters from "./ActiveFilters.astro";
@@ -34,18 +39,16 @@ const { congress, state, organization } = filters;
 const listPath = (changes: Partial<NominationFilters> & { page?: number }) =>
   `${nominationsPath({ ...filters, ...changes })}#list`;
 
-const notes = nominationNotes(page, organization);
+const notes = nominationNotes(page);
 const times = confirmationTimes(confirmedDays);
-const confirmed =
-  stateCounts.find((counted) => counted.state === "confirmed")?.count ?? 0;
-const undated = confirmed - (times?.total ?? 0);
-const hasVice = list.items.some(({ description }) =>
-  / vice /.test(description ?? ""),
-);
+const countOf = (wanted: NominationState) =>
+  stateCounts.find((counted) => counted.state === wanted)?.count ?? 0;
 
+const mostShown = 8;
 // The largest ones, and the one that is chosen. The form has them all.
 const shown = organizationCounts.filter(
-  (counted, index) => index < 8 || counted.organization === organization,
+  (counted, index) =>
+    index < mostShown || counted.organization === organization,
 );
 const largest = Math.max(1, ...shown.map(({ count }) => count));
 
@@ -76,7 +79,7 @@ const outcomeOptions = [
       <div class="beside">
         <div>
           <section>
-            <h2>Where the posts are</h2>
+            <h2>Nominations by organization</h2>
             <nav class="card" aria-label="Organization">
               <ul role="list">
                 <li>
@@ -90,8 +93,12 @@ const outcomeOptions = [
                       <span class="label">{name}</span>{" "}
                       <span class="count">{formatCount(count)}</span>
                       <svg aria-hidden="true">
-                        <rect width="2" height="100%" />
-                        <rect width={`${(100 * count) / largest}%`} height="100%" />
+                        {count > 0 && (
+                          <>
+                            <rect width="2" height="100%" />
+                            <rect width={`${(100 * count) / largest}%`} height="100%" />
+                          </>
+                        )}
                       </svg>
                     </a>
                   </li>
@@ -113,15 +120,16 @@ const outcomeOptions = [
               </form>
             </nav>
             <p class="note">
-              {state ? `Only nominations under “${stateWords[state].many}”. ` : ""}Congress.gov files each nomination under one organization.
+              {organizationCounts.length > mostShown && `The eight with the most${shown.length > mostShown ? ", and the one you chose" : ""}. The form has all. `}{state && `Only nominations under “${stateWords[state].many}” are counted. `}A nomination is under the organization that Congress.gov's list gives for it.
             </p>
+            {organizationNotes(page).map((note) => <p class="note">{note}</p>)}
           </section>
           <section>
             <h2>Military nominations</h2>
             <div class="card edged">
               <p class="total">{formatCount(military)}</p>
               <p>
-                Kept apart, because Congress.gov records a military nomination as a list of officers, which can have one name or many. This site does not work out what became of them.
+                Kept apart. This site does not load their details, and does not work out what became of them.
               </p>
             </div>
           </section>
@@ -133,7 +141,7 @@ const outcomeOptions = [
               <h2>How long a confirmation took</h2>
               <ConfirmationChart times={times} />
               <p class="note">
-                Counts {times.total === 1 ? "the 1 nomination" : `the ${formatCount(times.total)} civilian nominations`} that the Senate confirmed{organization && `, under ${organization}`}, from the day it received each one to the day it confirmed it. Someone who was nominated again counts from the new nomination. Nominations without a confirmation are not in this chart.{undated > 0 && ` It leaves out ${formatCount(undated)} whose dates are in the wrong order in the record.`}
+                {times.total === 1 && `The one confirmation took ${daysText(times.longest)}. `}{confirmedSentence({ timed: times.total, confirmed: countOf("confirmed"), waiting: countOf("waiting"), organization })} The days run from the one on which the Senate received a nomination to the one on which it confirmed it. Someone who was nominated again counts from the new nomination.
               </p>
             </section>
           )}
@@ -160,7 +168,7 @@ const outcomeOptions = [
             {list.items.length > 0 && (
               <>
                 <p class="note">
-                  {list.total > 1 && "The one the Senate received last comes first. "}Titles and descriptions are Congress.gov's own.{hasVice && " In them, “vice” means “in place of”."}{list.items.some(({ vote }) => vote) && " One Senate vote can decide many nominations."}
+                  {list.total > 1 && "The one the Senate received last comes first. "}Titles and descriptions are Congress.gov's own.{saysVice(list.items) && " In them, “vice” before a name means “in place of”."}{list.items.some(({ vote }) => vote) && " One Senate vote can decide many nominations."}
                 </p>
                 <NominationRows nominations={list.items} filters={filters} />
                 <Pagination page={list.page} pages={list.pages} hrefOf={(page) => listPath({ page })} />

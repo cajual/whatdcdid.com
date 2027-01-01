@@ -259,6 +259,33 @@ test("counts the organizations as their lists do, the largest first", async () =
   ).toEqual([{ organization: "Peace Corps", count: 1 }]);
 });
 
+test("a chosen outcome and organization stay, also when nothing matches them", async () => {
+  await add(1, { organization: "Peace Corps" });
+  await add(2, confirmed);
+  const empty = await show({ state: "confirmed", organization: "Peace Corps" });
+  expect(empty.list.total).toBe(0);
+  expect(empty.stateCounts).toEqual([
+    { state: "confirmed", count: 0 },
+    { state: "no-final-action", count: 1 },
+  ]);
+  expect(empty.organizationCounts).toEqual([
+    { organization: "The Judiciary", count: 1 },
+    { organization: "Peace Corps", count: 0 },
+  ]);
+  // One that only another Congress has, or none.
+  const unknown = await show({ organization: "Navy" });
+  expect(unknown.organizations).toEqual([
+    "Navy",
+    "Peace Corps",
+    "The Judiciary",
+  ]);
+  expect(unknown.organizationCounts.at(-1)).toEqual({
+    organization: "Navy",
+    count: 0,
+  });
+  expect(unknown.stateCounts).toEqual([]);
+});
+
 test("an unknown filter or Congress gives an empty list and not everything", async () => {
   await add(1);
   expect((await show({ organization: "None" })).list.total).toBe(0);

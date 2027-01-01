@@ -12,13 +12,13 @@ test("the outcomes add up to all civilian nominations, and each leads to its lis
 }) => {
   await page.goto("/nominations");
   await expect(page).toHaveTitle("Nominations, 119th Congress | What DC Did");
-  await expect(figures(page).locator("dd").first()).toHaveText("58");
+  await expect(figures(page).locator("dd").first()).toHaveText("97");
   const parts = (
     await outcomes(page).locator(".count b").allTextContents()
   ).map(Number);
-  expect(parts).toEqual([1, 1, 1, 1, 51, 1, 2]);
-  expect(parts.reduce((sum, count) => sum + count, 0)).toBe(58);
-  await expect(list(page)).toContainText("58 civilian nominations");
+  expect(parts).toEqual([1, 1, 1, 1, 90, 1, 2]);
+  expect(parts.reduce((sum, count) => sum + count, 0)).toBe(97);
+  await expect(list(page)).toContainText("97 civilian nominations");
   for (const [index, count] of parts.entries()) {
     await outcomes(page).getByRole("link").nth(index).click();
     await expect(list(page)).toContainText(
@@ -80,24 +80,116 @@ test("says how many wait for their details", async ({ page }) => {
   }
 });
 
-test("leads with the figures, a bar of the outcomes, and the days a confirmation took", async ({
+test("leads with the figures and a bar of the outcomes that this site has read", async ({
   page,
 }) => {
   await page.goto("/nominations");
   await expect(
     page.getByRole("img", {
-      name: /^58 civilian nominations\. Confirmed: 1, /,
+      name: /^94 civilian nominations whose outcome this site has read\. Confirmed: 1, 1\.1%\./,
     }),
   ).toBeVisible();
-  const main = page.getByRole("main");
   await expect(figures(page)).toContainText(
-    "Confirmed by the Senate, 1.7% of them 1 ",
+    "Confirmed, 1.1% of the 94 whose outcome this site has read",
   );
-  // Nothing here is under 1.2%, so no part of the bar is wider than its share.
+  const main = page.getByRole("main");
+  await expect(main).toContainText(
+    "The whole bar is the 94 civilian nominations whose outcome this site has read. Not in it: 1 list of people and 2 waiting for an update.",
+  );
+  await expect(main).toContainText(
+    "In the bar, “Confirmed” (1.1%), “Rejected” (1.1%), “Withdrawn” (1.1%), and “Returned” (1.1%) are drawn wider than their shares",
+  );
+  // No share for those whose outcome this site does not state.
+  for (const name of ["Lists of people", "Waiting for an update"]) {
+    await expect(
+      outcomes(page).getByRole("listitem").filter({ hasText: name }),
+    ).not.toContainText("%");
+  }
+  await page.goto("/nominations?organization=Test+Bank");
   await expect(main).not.toContainText("drawn wider");
+  await expect(main).not.toContainText("Not in it");
+});
+
+test("says whose days the chart counts, without a middle for so few", async ({
+  page,
+}) => {
+  await page.goto("/nominations");
+  const days = page.locator("section").filter({
+    has: page.getByRole("heading", { name: "How long a confirmation took" }),
+  });
+  await expect(days).toContainText("The one confirmation took 192 days.");
+  await expect(days).toContainText(
+    "Counts the 1 civilian nomination that this site has recorded as confirmed; lists of people are not in it, nor are 2 waiting for an update.",
+  );
+  await expect(page.getByRole("main")).not.toContainText(/\bhalf\b/i);
+});
+
+test("says what the last run could not read, and no more than the page has", async ({
+  page,
+}) => {
+  await page.goto("/nominations");
+  const main = page.getByRole("main");
+  await expect(main).toContainText(
+    "Up to 1 entry in Congress.gov's list could not be read, counted over every Congress on this site",
+  );
+  await expect(main).toContainText(
+    "For up to 1 of those, Congress.gov's details were behind its own list",
+  );
+  // None of these waits.
+  await page.goto("/nominations?organization=Test+Bank");
+  await expect(main).not.toContainText("behind its own list");
+});
+
+test("keeps what was chosen when nothing matches it", async ({ page }) => {
+  await page.goto("/nominations?outcome=rejected&organization=Nobody");
+  await expect(list(page)).toContainText(
+    "This site has no civilian nominations that match these filters.",
+  );
+  await expect(outcomes(page).locator("[aria-current]")).toContainText(
+    "Rejected",
+  );
   await expect(
-    page.getByRole("img", { name: /^Confirmations by the days they took/ }),
-  ).toHaveAccessibleName(/Half of 1 took 192 days or less/);
+    page
+      .getByRole("navigation", { name: "Outcome", exact: true })
+      .locator("[aria-current]"),
+  ).toHaveText("Rejected");
+  await expect(
+    page
+      .getByRole("navigation", { name: "Organization" })
+      .locator("[aria-current]"),
+  ).toHaveText(/Nobody\s*0/);
+  await expect(
+    page.getByRole("combobox", { name: /^Organization/ }),
+  ).toHaveValue("Nobody");
+  await expect(page.getByRole("main")).not.toContainText(/null|undefined|NaN/);
+});
+
+for (const [from, name] of [
+  ["/agencies", "Nominations"],
+  ["/president", "Nominations"],
+  ["/", "Nominations"],
+  ["/votes?kind=nomination", "Nominations"],
+] as const) {
+  test(`${from} leads to the nominations`, async ({ page }) => {
+    await page.goto(from);
+    await page.getByRole("link", { name, exact: true }).click();
+    await expect(page).toHaveURL("/nominations?congress=119");
+  });
+}
+
+test("the page stands under Agencies, and other votes do not lead to it", async ({
+  page,
+}) => {
+  await page.goto("/nominations");
+  const steps = page.getByRole("navigation", { name: "Breadcrumb" });
+  await expect(steps.getByRole("listitem")).toHaveText([
+    "Agencies",
+    "Nominations",
+  ]);
+  await page.goto("/votes");
+  await expect(
+    page.getByRole("link", { name: "Nominations", exact: true }),
+  ).toHaveCount(0);
 });
 
 test("a row leads to others with its organization or its outcome", async ({
@@ -179,7 +271,7 @@ test("pages through the list, and says when there is no such page", async ({
   await page.goto("/nominations");
   await expect(rows(page)).toHaveCount(50);
   await page.getByRole("link", { name: "Next page" }).click();
-  await expect(rows(page)).toHaveCount(8);
+  await expect(rows(page)).toHaveCount(47);
   await page.goto("/nominations?page=9");
   await expect(list(page)).toContainText(
     "This list has no page 9. Its last page is page 2.",

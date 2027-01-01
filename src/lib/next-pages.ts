@@ -3,6 +3,7 @@ import { billsPath } from "./bills-list";
 import { billLabel, billPath, memberPath, placeName } from "./format";
 import type { IconName } from "./icons";
 import { membersPath } from "./members";
+import { nominationsPath } from "./nominations";
 import { partyBillsPath } from "./party-bills";
 import { membersVotesPath, partyVotesPath, votesPath } from "./site";
 import { topicPath, topicsPath } from "./topic-pages";
@@ -69,6 +70,12 @@ export const pageLinks = (congress: number) =>
       href: "/president",
       icon: "president",
       line: "The documents the president signed in this term, by month and kind.",
+    },
+    nominations: {
+      label: "Nominations",
+      href: nominationsPath({ congress }),
+      icon: "agencies",
+      line: "The president's nominations in this Congress, by outcome and by organization.",
     },
     method: {
       label: "How this works",

@@ -3,14 +3,17 @@ import { formatCount } from "../lib/format";
 import {
   barParts,
   type ConfirmationTimes,
+  civilianHeading,
   daysText,
   nominationsPath,
+  readCounts,
   stateWords,
   thinPartsSentence,
 } from "../lib/nominations";
 import { formatShare } from "../lib/party-bills";
 import type {
   NominationFilters,
+  NominationState,
   NominationsPage,
 } from "../queries/nominations";
 import KeyFigures from "./KeyFigures.astro";
@@ -27,20 +30,34 @@ type Props = Pick<NominationsPage, "stateCounts"> & {
 const { stateCounts, filters, times } = Astro.props;
 const { state: selected, organization } = filters;
 
+const countOf = (state: NominationState) =>
+  stateCounts.find((counted) => counted.state === state)?.count ?? 0;
 const total = stateCounts.reduce((sum, { count }) => sum + count, 0);
-const confirmed =
-  stateCounts.find(({ state }) => state === "confirmed")?.count ?? 0;
+const confirmed = countOf("confirmed");
+const read = readCounts(stateCounts);
+const whole = `${civilianHeading(read.total)} whose outcome this site has read`;
 const hrefOf = (state: NominationFilters["state"]) =>
   `${nominationsPath({ ...filters, state })}#list`;
-const shareOf = (count: number) => formatShare(count, total);
+const shareOf = (count: number) => formatShare(count, read.total);
+const isRead = (state: NominationState) =>
+  read.parts.some((part) => part.state === state);
 
-const description = `${formatCount(total)} civilian nominations. ${stateCounts
+const description = `${whole}. ${read.parts
   .map(
     ({ state, count }) =>
       `${stateWords[state].many}: ${formatCount(count)}, ${shareOf(count)}`,
   )
   .join(". ")}.`;
-const parts = barParts(stateCounts);
+const lists = countOf("list");
+const waiting = countOf("waiting");
+const outside = [
+  lists > 0 &&
+    `${formatCount(lists)} ${lists === 1 ? "list" : "lists"} of people`,
+  waiting > 0 && `${formatCount(waiting)} waiting for an update`,
+].filter(Boolean);
+const parts = barParts(read.parts);
+// Whether the chosen outcome is in the bar, which then shows the others paler.
+const isPicked = selected !== undefined && isRead(selected);
 const thinParts = thinPartsSentence(parts);
 // The ones with a whole colour, which the name can stand on.
 const solid = ["confirmed", "rejected"];
@@ -52,20 +69,20 @@ const solid = ["confirmed", "rejected"];
       {
         label: `Civilian ${total === 1 ? "nomination" : "nominations"} sent to the Senate${organization ? `, under ${organization}` : ""}`,
         value: formatCount(total),
-        icon: "person",
+        icon: "bill",
         href: hrefOf(undefined),
       },
       ...(confirmed > 0
         ? [{
-            label: `Confirmed by the Senate, ${shareOf(confirmed)} of them`,
+            label: `Confirmed, ${shareOf(confirmed)} of the ${formatCount(read.total)} whose outcome this site has read`,
             value: formatCount(confirmed),
             icon: "vote" as const,
             href: hrefOf("confirmed"),
           }]
         : []),
-      ...(times
+      ...(times?.median != null
         ? [{
-            label: "Half of the confirmations took this long or less",
+            label: "Half of those recorded as confirmed took this long or less",
             value: daysText(times.median),
             icon: "calendar" as const,
           }]
@@ -73,9 +90,9 @@ const solid = ["confirmed", "rejected"];
     ]}
   />
 
-  {total > 0 && (
-    <svg class="bar" role="img" aria-label={description}>
-      <defs>
+  {/* The marks in the cards and the rows use these too, so they are here without a bar. */}
+  <svg class="patterns" aria-hidden="true">
+    <defs>
         <pattern id="nomination-dots" width="5" height="5" patternUnits="userSpaceOnUse">
           <rect class="paper" width="5" height="5" />
           <circle class="ink" cx="2.5" cy="2.5" r="1.3" />
@@ -89,17 +106,24 @@ const solid = ["confirmed", "rejected"];
           <rect class="ink" width="4" height="1.2" />
         </pattern>
       </defs>
+  </svg>
+  {read.total > 0 && (
+    <svg class="bar" role="img" aria-label={description}>
       {parts.map(({ state, x, width, count }) => (
-        <g data-nomination={state} class:list={{ off: selected && selected !== state }}>
+        <g data-nomination={state} class:list={{ off: isPicked && selected !== state }}>
           <NominationMark state={state} part={{ x: `${x}%`, width: `${width}%` }} />
-          {width >= 30 && (!selected || selected === state) && solid.includes(state) && (
+          {width >= 30 && (!isPicked || selected === state) && solid.includes(state) && (
             <text x={`${x}%`} y="50%" dx="0.8em" dy="0.35em">{stateWords[state].many} {shareOf(count)}</text>
           )}
         </g>
       ))}
     </svg>
   )}
-  {thinParts && <p class="thin">{thinParts}</p>}
+  {read.total > 0 && (
+    <p class="key">
+      The whole bar is the {whole}.{outside.length > 0 && ` Not in it: ${outside.join(" and ")}.`}{thinParts && ` ${thinParts}`}
+    </p>
+  )}
 
   <nav aria-label="Outcomes in numbers">
     <ul role="list">
@@ -108,7 +132,7 @@ const solid = ["confirmed", "rejected"];
           <a class="cover" href={hrefOf(state)} data-nomination={state} aria-current={state === selected ? "true" : undefined}>
             <NominationMark state={state} /> {stateWords[state].many}
           </a>{" "}
-          <p class="count"><b>{formatCount(count)}</b> <span>{shareOf(count)}</span></p>{" "}
+          <p class="count"><b>{formatCount(count)}</b>{isRead(state) && <>{" "}<span>{shareOf(count)}</span></>}</p>{" "}
           <p class="meaning">{stateWords[state].sentence}</p>
         </li>
       ))}
@@ -117,6 +141,12 @@ const solid = ["confirmed", "rejected"];
 </div>
 
 <style>
+  .patterns {
+    position: absolute;
+    width: 0;
+    height: 0;
+  }
+
   .bar {
     display: block;
     width: 100%;
@@ -164,7 +194,7 @@ const solid = ["confirmed", "rejected"];
     opacity: 1;
   }
 
-  .thin {
+  .key {
     color: var(--muted);
     font: var(--text-sm) / 1.5 var(--sans);
   }

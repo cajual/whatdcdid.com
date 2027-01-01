@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { presidentialDocumentKinds } from "../src/db/schema";
+import { stateWords } from "../src/lib/nominations";
 import { kindDefinitions, kindWords } from "../src/lib/president";
 import { displayStages, stageLabel } from "../src/lib/stages";
 import { castLabels, voteKindLabels } from "../src/lib/votes";
@@ -76,6 +77,17 @@ test("it has a section for the president's documents, which defines every kind",
   }
 });
 
+test("it has a section for nominations, which defines every outcome", async ({
+  page,
+}) => {
+  await page.goto("/methodology");
+  const nominations = page.locator("#nominations");
+  await expect(nominations.getByRole("heading")).toHaveText("Nominations");
+  for (const { many } of Object.values(stateWords)) {
+    await expect(nominations, many).toContainText(`“${many}”`);
+  }
+});
+
 test("it has a section for topics, which says what is labeled so far", async ({
   page,
 }) => {
@@ -117,6 +129,7 @@ test("every link to a part of the page leads to a section", async ({
     "/votes/parties",
     "/votes/members",
     "/president",
+    "/nominations",
     "/topics",
   ]) {
     await page.goto(path);
@@ -135,6 +148,7 @@ test("every link to a part of the page leads to a section", async ({
   expect(targets).toContain("#party-bills");
   expect(targets).toContain("#party-votes");
   expect(targets).toContain("#president");
+  expect(targets).toContain("#nominations");
   expect(targets).toContain("#topics");
   await page.goto("/methodology");
   for (const hash of targets) {

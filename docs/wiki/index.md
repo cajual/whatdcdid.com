@@ -26,6 +26,8 @@
 - [The votes pages](votes-pages.md): what the list of votes and the page of one vote show, when a part is left out, the words for each kind, outcome, and cast, how the bars are drawn, and what the foot says when the Senate's votes may be behind.
 - [How the parties and members voted](party-votes.md): what counts as a party-line vote and what is left out, what the grid and the table of members show, why Independents have no share, and how long the queries take.
 - [The president's page](president-page.md): whose documents count and from which day, how the list is ordered, why the bills go by Congress, and the source of the sentence on each kind of document.
+- [Nominations](integration-nominations.md): the endpoints, how the whole list is read without a gap, when a detail is stored, which codes give an outcome, and what the run reports.
+- [The nominations page](nominations-page.md): what each outcome and share counts, what the drawings show, which notes say that a number may be off, and what the page must not say.
 - [Topics](topics.md): the labels a reader can look bills up by, which policy area each stands for, what an alias may be used for, and what the pages say about bills without a topic.
 - [Search](search.md): which bills and members a search covers, how a query is read, what counts as a match, and how long the queries take.
 - [Queries for pages](queries.md): which Congress a member is described as of, how the stage rule and the events by day are kept the same in SQL, how lists are ordered, what the counts leave out, why each call reads from one snapshot, what a query does with a value no row can have, and what the indexes are for.

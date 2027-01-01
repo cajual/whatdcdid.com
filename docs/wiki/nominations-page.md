@@ -17,22 +17,23 @@ Every civilian nomination is in exactly one state, so the numbers of the outcome
 
 “Current” is `outcomeIsCurrent` in `src/db/nominations.ts`. While an update waits, the page shows neither the stored outcome nor its date or vote, because any of them can be old. The latest action in the words of Congress.gov stays, because it comes from the list. After a bulk update of the list, many nominations can wait for a run or two.
 
-A state with no nomination has no card. With an organization chosen, the numbers are those of the organization.
+A state with no nomination has no card, unless it is the one that is chosen. The query returns the chosen outcome and the chosen organization with a count of 0, so that the cards, the track, the list of organizations, and the form still show what is in force when nothing matches. With an organization chosen, the numbers are those of the organization.
 
 Lists are a state of their own, and not "no final action", because most of them were confirmed and the site has not loaded that. The list shows their latest action in the words of Congress.gov.
 
-Military nominations are one number, 1,461, apart from the rest. Congress.gov marks each as a list: this held for all in two random samples of 30 and 100. In the second, 44 had one name, and the longest had 932. The page therefore does not say that they name many people.
+Military nominations are one number, 1,461, apart from the rest. Congress.gov marks each as a list: this held for all in two random samples of 30 and 100. In the second, 44 had one name, and the longest had 932. The site does not load the details of military nominations, so the page only says that.
 
-A nomination with part 0 is left out if the same number has parts, as [the source](integration-nominations.md#how-a-run-works) explains.
+A nomination with part 0 is left out if the same number has parts, as [the source](integration-nominations.md#how-a-run-works) explains. If Congress.gov ever took a split back, this would be wrong: the page would go on showing the old parts and hide the whole one. No column says which rows the latest list had, so the query cannot tell, and we do not guess. The parts would then be among the nominations that are no longer listed, which the page names. We have not seen this happen.
 
 ## The drawings
 
 Everything above the list comes from the same counts as the list, so no drawing can say something else.
 
-- **Three figures** (`KeyFigures`): all civilian nominations, the confirmed ones, and the number of days within which half of those were confirmed. The first two lead to the lists they count. The days have no list, so they have no link. There are no arrows between the three, because the days are not a step after the confirmations.
-- **The bar** has a part for each state, as wide as its share. A part below 1.2% is drawn at 1.2%, or the two rejected ones would not be seen on a phone. The others then share the rest. A sentence under the bar names each part that is wider than its share (`thinPartsSentence`), and there is none when no part is. Pointing at the card of an outcome picks out its part. The parts are in the ink, its greys, and patterns (`NominationMark.astro`), and not in the accent or in green and red, because [no colour may judge an outcome](design-system.md#a-colour-for-each-section).
-- **How long a confirmation took** counts the days from `received_on` to `outcome_on` of the confirmed nominations whose outcome is current, in groups of 30. It follows the organization, and not the outcome. The middle is the fewest days within which at least half were confirmed: 127 on 2026-12-31, when the longest took 350. A nomination confirmed before its receipt would be left out, and the page would say so; there was none. Nominations that are not confirmed are not in it, so it does not say how long a nomination takes.
-- **The organizations** are the eight with the most nominations, each with the number of its list. They follow the outcome that is chosen. The form below has all of them.
+- **Three figures** (`KeyFigures`): all civilian nominations, the confirmed ones, and the number of days within which half of those were confirmed, if there are at least five. The first two lead to the lists they count. The days have no list, so they have no link. There are no arrows between the three, because the days are not a step after the confirmations.
+- **The shares** are of the nominations whose outcome the site has read, 988 on 2026-12-31, and not of all 1,007. Lists and waiting nominations have no outcome here, so a share of all would count them as not confirmed, although most of the lists were. `readCounts` has the rule.
+- **The bar** is of the same 988, and the line under it says so and how many lists and waiting nominations are not in it. Each other state has a part as wide as its share. A part below 1.2% is drawn at 1.2%, or the two rejected ones would not be seen on a phone. The others then share the rest. A sentence under the bar names each part that is wider than its share (`thinPartsSentence`), and there is none when no part is. Pointing at the card of an outcome picks out its part. The parts are in the ink, its greys, and patterns (`NominationMark.astro`), and not in the accent or in green and red, because [no colour may judge an outcome](design-system.md#a-colour-for-each-section).
+- **How long a confirmation took** counts the days from `received_on` to `outcome_on` of the confirmed nominations whose outcome is current, in groups of 30. It follows the organization, and not the outcome. The middle is the fewest days within which at least half were confirmed: 127 on 2026-12-31, when the longest took 350. With fewer than five there is no middle, because it would say little. A nomination confirmed before its receipt would be left out, and the page would say so; there was none. Nominations that are not confirmed are not in it, so it does not say how long a nomination takes.
+- **The organizations** are the eight with the most nominations, each with the number of its list. They follow the outcome that is chosen. One that is chosen and not among the eight is added. The form below has all of them. They are numbers of nominations and not of posts.
 
 The page is in the section Agencies, so the rest of it has that accent. The outcome can be chosen on the cards, which explain each one, and again on the track above the list, for a reader who is already there. `ActiveFilters` takes each filter off. The numbers over the chart of days are those of the table under it.
 
@@ -48,7 +49,9 @@ The page does not link to Congress.gov's own page of a nomination. No response o
 
 ## When the numbers may be off
 
-`nominationNotes` gives one fixed sentence for each of these that is above zero: nominations that wait for an update, those among them whose details [lag](integration-nominations.md#how-a-run-works) behind the list, those without an outcome that have an action with a code we do not know, or a latest action that reads like an outcome, those with an unknown code after their outcome, entries of the list that could not be read, and nominations that are no longer listed, by name as far as the run names them. With an organization chosen, it also counts the nominations without one. The first and the third are counted in the tables. The others are from the summary of the last successful run, and cover every Congress that the run read, so the sentences say "up to".
+`nominationNotes` gives one fixed sentence for each of these that is above zero: nominations that wait for an update, those among them whose details [lag](integration-nominations.md#how-a-run-works) behind the list, those without an outcome that have an action with a code we do not know, or a latest action that reads like an outcome, those with an unknown code after their outcome, entries of the list that could not be read, and nominations that are no longer listed, by name as far as the run names them. `organizationNotes` adds the nominations without an organization and those whose organization could not be read, under the list of organizations.
+
+The first, the third, and the nominations without an organization are counted in the tables. The others are from the summary of the last successful run, which covers every Congress that the run read. So each says "up to", and is never more than the page has of what it is about: the lagging ones are at most those that wait, for example. At zero the sentence is left out. Entries that could not be read are not on the page, so nothing limits them, and that sentence says that it covers every Congress.
 
 The time in the footer is that of the last successful run. Every successful run has the whole list, so it holds for the list, and the sentences on waiting details say what it does not hold for.
 
@@ -58,20 +61,6 @@ The time in the footer is that of the last successful run. Every successful run 
 - "Rejected" for a nomination that was returned or withdrawn, or why it was.
 - "Pending", or that a committee has it. "No final action recorded" is what the record shows.
 
-## For the methodology page
+## Links to the page
 
-Section `#nominations`, with the heading "Nominations". The page already links to it.
-
-> The president nominates people for posts that need the Senate's approval. The nominations page has every nomination that Congress.gov lists for a Congress. It counts nominations, not people or posts: someone who is nominated again after a return counts each time, and a nomination for several posts counts once.
->
-> What became of a nomination comes from the Senate's own code for each action on it. If there is more than one final action, the latest counts. "Confirmed" means that the Senate approved the nomination, "rejected" that it voted against it, "withdrawn" that the president took it back, and "returned" that the Senate sent it back to the president without confirming or rejecting it. "No final action recorded" means that the record shows none of these.
->
-> When Congress.gov changes a nomination, it waits for an update until this site has loaded the change. Until then it has no outcome here.
->
-> The time a confirmation took runs from the day the Senate received the nomination to the day it confirmed it. Only confirmed nominations are in that count.
->
-> The Senate can decide many nominations in one vote, so a link to a Senate vote does not mean that the vote was on one person alone. The record gives the number of a vote but not its session. We take the session from the date, and link to a vote only if its date matches too.
->
-> Some nominations are lists of people, such as members of the Foreign Service, and Congress.gov records military nominations as lists of officers. The site counts both separately and does not work out what became of them.
->
-> The record does not say who holds a post now, whether a confirmed person took office, or whether a post is empty. This site therefore does not say so either.
+It has no link in the header, because it belongs to Agencies. `/agencies`, `/president`, and `/votes` with the filter on nominations have a card for it at the foot, and the home page a link under Agencies. [The methodology page](methodology-page.md) explains it under `#nominations`.

@@ -10,7 +10,7 @@ The page makes one call, `homePage(db, { congress, now, named })` in `src/querie
 | Top headlines | `NotBuilt` | None |
 | Trackers | `Trackers` | Real for three of the five |
 | Congress, President, Courts | `CongressColumn`, `PresidentColumn`, `BranchHeading`, `NotBuilt` | Real for Congress, and a fixed text for the president |
-| Agencies | `NotBuilt` | None |
+| Agencies | `NotBuilt` | None, with a link to [the nominations](nominations-page.md) of the Congress shown |
 | Who is in Congress | `SeatCharts`, `SeatChart` | Real |
 
 ## The last 30 days

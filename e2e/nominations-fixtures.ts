@@ -10,7 +10,8 @@ import {
 import type { Tx } from "../src/ingest/types";
 
 // Made-up nominations, whose titles say so. Each state of the page has one, and the civilian
-// ones without an outcome fill a second page.
+// ones without an outcome fill a second page. They are enough for the other outcomes to have a
+// share too small to see in the bar.
 
 type Seed = {
   number: number;
@@ -105,11 +106,37 @@ const seeds: Seed[] = [
   },
   { number: 90007, organization: "Air Force", isMilitary: true },
   { number: 90008, organization: "Navy", isMilitary: true },
-  ...Array.from({ length: 51 }, (_, index) => ({
+  ...Array.from({ length: 90 }, (_, index) => ({
     number: 90101 + index,
     description: officer(90101 + index),
   })),
 ];
+
+/** What the last run said: one entry it could not read, and a detail that was behind the list. */
+export const nominationsSummary = {
+  listed: seeds.length + 1,
+  military: 2,
+  fetched: 1,
+  failed: 0,
+  failedIds: [],
+  newFailures: 0,
+  lagging: 1,
+  laggingIds: ["119 PN90009 (without the latest action)"],
+  pending: 2,
+  rejected: 1,
+  malformedOrganizations: 0,
+  malformedDescriptions: 0,
+  malformedLatestActions: 0,
+  malformedPositionFields: 0,
+  outcomesRead: 94,
+  unknownAfterOutcome: 0,
+  outcomeOnlyInText: 0,
+  split: 0,
+  unlisted: 0,
+  unlistedIds: [],
+  requests: 4,
+  stoppedBy: null,
+};
 
 export async function insertNominations(tx: Tx) {
   for (const {

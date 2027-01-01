@@ -5,7 +5,7 @@ import { type ConfirmationTimes, daysText } from "../lib/nominations";
 import ChartTips from "./ChartTips.astro";
 
 // How many confirmations took how long, in groups of 30 days, with the day by which half were
-// done. Every position is a share of the drawing, so the text keeps its size on a phone.
+// done if there are enough. Every position is a share of the drawing, so the text keeps its size on a phone.
 
 type Props = { times: ConfirmationTimes };
 
@@ -16,13 +16,13 @@ const top = ticks.at(-1) ?? 1;
 const slot = 100 / groups.length;
 const yOf = (value: number) => 100 - (100 * value) / top;
 const days = groups.length * 30;
-const medianX = (100 * (median + 0.5)) / days;
+const medianX = median === null ? null : (100 * (median + 0.5)) / days;
 // So that the labels never touch, on a phone either.
 const step = Math.ceil(groups.length / 5);
 const labels = groups.flatMap(({ from }, index) =>
   index % step === 0 ? { from, x: slot * index } : [],
 );
-const description = `Confirmations by the days they took. Half of ${formatCount(total)} took ${daysText(median)} or less, and the longest took ${daysText(longest)}. The numbers are in the table below.`;
+const description = `Confirmations by the days they took. ${median === null ? "" : `Half of ${formatCount(total)} took ${daysText(median)} or less. `}${total === 1 ? "The one confirmation" : "The longest"} took ${daysText(longest)}. The numbers are in the table below.`;
 ---
 
 <div class="card">
@@ -42,11 +42,13 @@ const description = `Confirmations by the days they took. Half of ${formatCount(
       ))
     }
     {labels.map(({ from, x }) => <text x={`${x}%`} y="100%" dy="1.6em">{from}</text>)}
+    {medianX !== null && <>
     <line class="halo" x1={`${medianX}%`} x2={`${medianX}%`} y1="-8%" y2="100%" />
     <line class="half" x1={`${medianX}%`} x2={`${medianX}%`} y1="-8%" y2="100%" />
     <text class="half-label" x={`${medianX}%`} y="-8%" dx={medianX > 50 ? "-0.5em" : "0.5em"} dy="0.3em" text-anchor={medianX > 50 ? "end" : "start"}>
-      Half by day {formatCount(median)}
+      Half by day {formatCount(median ?? 0)}
     </text>
+    </>}
   </svg>
     <ChartTips
       name="Nominations confirmed, by the days it took"

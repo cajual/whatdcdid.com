@@ -553,3 +553,7 @@ Design system says why a link never covers a table row, and why a title stays ab
 ## [2026-12-31] fix | Colours of the sections, and arrows that skip a step
 
 Design system has new colours for Agencies and for the president in the dark theme, with the measured distance from the parties' colours. It also says which steps a diagram draws and how a chart reacts to the keys. The bills list, votes pages, and page frame say what changed in the stage chart, the result bar, and the cards.
+
+## [2026-12-31] feature | The nominations page
+
+New page on `/nominations`: what counts, what the shares are of, and when a number may be off. The methodology page has a section for it, and the home page a link under Agencies. The index now also lists the page on the nominations source.
