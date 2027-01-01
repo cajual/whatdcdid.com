@@ -694,3 +694,75 @@ test("at a width between two whole pixels one drawing of the splits is shown", a
     ).toHaveClass([new RegExp(name)]);
   }
 });
+
+test("the look does not depend on whether the page's or the components' styles come last", async ({
+  page,
+}) => {
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const path of ["/courts", "/courts?term=2025"]) {
+      await page.goto(path);
+      const { moved, differ } = await page.evaluate(() => {
+        // The sentence of a term without an argument, which the records here do not have.
+        const note = document.querySelector("#arguments .note");
+        const none = note?.cloneNode(true) as Element;
+        none.setAttribute("class", "say none");
+        note?.after(none);
+        const properties =
+          "color background-color display position z-index rotate margin-top margin-right margin-bottom margin-left padding-top padding-right padding-bottom padding-left border-top-width border-bottom-width border-left-width font-size font-weight font-family line-height letter-spacing text-transform text-decoration-line text-decoration-color".split(
+            " ",
+          );
+        const look = () =>
+          [...document.querySelectorAll("body *")].flatMap((element) =>
+            ["", "::before"].map((pseudo) => {
+              const style = getComputedStyle(element, pseudo);
+              return properties.map(
+                (name) => `${name}: ${style.getPropertyValue(name)}`,
+              );
+            }),
+          );
+        const ofPage = [...document.styleSheets].flatMap((sheet) =>
+          [...sheet.cssRules]
+            .map(({ cssText }) => cssText)
+            .filter((text) => /\.(votes|courts)-page/.test(text)),
+        );
+        // First as the last of all, and then as the first of all.
+        const sheet = new CSSStyleSheet();
+        sheet.replaceSync(ofPage.join("\n"));
+        document.adoptedStyleSheets = [sheet];
+        const last = look();
+        document.adoptedStyleSheets = [];
+        for (const sheet of document.styleSheets) {
+          for (let at = sheet.cssRules.length - 1; at >= 0; at--) {
+            if (/\.(votes|courts)-page/.test(sheet.cssRules[at]?.cssText ?? ""))
+              sheet.deleteRule(at);
+          }
+        }
+        const [top] = document.styleSheets;
+        for (const text of ofPage.toReversed()) top?.insertRule(text, 0);
+        const first = look();
+        const names = [...document.querySelectorAll("body *")].map(
+          (element) => `${element.tagName}.${element.getAttribute("class")}`,
+        );
+        return {
+          moved: ofPage.length,
+          differ: [
+            ...new Set(
+              last.flatMap((values, at) =>
+                values.flatMap((value, index) =>
+                  value === first[at]?.[index]
+                    ? []
+                    : [
+                        `${names[Math.floor(at / 2)]} ${value}, or ${first[at]?.[index]}`,
+                      ],
+                ),
+              ),
+            ),
+          ],
+        };
+      });
+      expect(moved).toBeGreaterThan(40);
+      expect(differ, path).toEqual([]);
+    }
+  }
+});

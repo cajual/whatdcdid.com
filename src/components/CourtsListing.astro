@@ -308,8 +308,9 @@ const hasResults = resultCounts(opinions).read > 0;
     margin-top: 1.5rem;
   }
 
+  /* With .say, whose own rule in votes.css would otherwise win or lose by the order of the files. */
   h2 + .say,
-  .none {
+  .say.none {
     margin-top: 1.2rem;
   }
 
