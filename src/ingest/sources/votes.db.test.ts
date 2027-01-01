@@ -359,11 +359,11 @@ test("votes run after the bills, and the short source before both", () => {
     "heartbeat",
     "members",
     "supreme-court",
+    "nominations",
     "bills",
     "votes",
     "presidential-documents",
     "treasury",
-    "nominations",
   ]);
   expect(votes.requestBudget).toBe(2000);
 });
