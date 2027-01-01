@@ -21,11 +21,13 @@ import {
   readArguments,
   readOpinions,
 } from "../../supreme-court/pages";
-import { summarizeTerm } from "../../supreme-court/summary";
+import {
+  type CourtList,
+  nameList,
+  summarizeTerm,
+} from "../../supreme-court/summary";
 import { currentTerm, dayInWashington } from "../../supreme-court/terms";
 import type { Source, Tx } from "../types";
-
-type List = "opinions" | "arguments";
 
 interface TermLists {
   term: number;
@@ -34,7 +36,7 @@ interface TermLists {
 }
 
 /** Names the list in the error of a page that cannot be used. */
-function read<T>(what: List, term: number, parse: () => T): T {
+function read<T>(what: CourtList, term: number, parse: () => T): T {
   try {
     return parse();
   } catch (cause) {
@@ -105,7 +107,7 @@ async function fetchTerms(client: SupremeCourtClient, now: Date) {
   const current = currentTerm(now);
   const today = dayInWashington(now);
   const terms: TermLists[] = [];
-  const missing: List[] = [];
+  const missing: CourtList[] = [];
   for (const term of [current - 1, current]) {
     const opinions = await fetchOpinions(client, term, today);
     const argued = await fetchArguments(client, term, today);
@@ -585,7 +587,7 @@ export const supremeCourt: Source = {
       revisionsStored: stored.revisions,
       argumentsStored: stored.arguments,
       requests: client.requests,
-      listsMissing: missing.map((what) => `${what} of ${current}`),
+      listsMissing: missing.map((what) => nameList(what, current)),
       ...summary,
     };
   },

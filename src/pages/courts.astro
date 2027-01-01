@@ -23,7 +23,7 @@ const { updated, ...listing } = await courtsPage(db, term);
   <p>
     The opinions of the Supreme Court and the cases argued before it, from the lists on the Court's own website. {termSentence(term, current)}
   </p>
-  <CourtsListing term={term} current={current} {...listing} />
+  <CourtsListing term={term} current={current} now={time} {...listing} />
   <Sources
     items={[
       { label: `Supreme Court: Opinions of the Court, ${term}`, href: opinionsUrl(term) },

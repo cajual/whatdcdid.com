@@ -3,14 +3,21 @@ import {
   argumentGapSentences,
   courtsPath,
   isSigned,
+  monthOf,
+  notLoadedSentence,
   opinionGapSentences,
+  termMonths,
 } from "../lib/courts";
 import { formatCount } from "../lib/format";
+import { formatMonth } from "../lib/president";
 import type { CourtsPage } from "../queries/courts";
 import { ordersUrl } from "../supreme-court/pages";
 import CourtArgumentRows from "./CourtArgumentRows.astro";
-import CourtOpinionRows from "./CourtOpinionRows.astro";
+import CourtLink from "./CourtLink.astro";
+import CourtMonths from "./CourtMonths.astro";
+import CourtOpinionCard from "./CourtOpinionCard.astro";
 import FilterLinks from "./FilterLinks.astro";
+import SignedByJustice from "./SignedByJustice.astro";
 
 // Everything on the page on the Supreme Court under its introduction. The page only runs the
 // query.
@@ -19,20 +26,25 @@ type Props = Omit<CourtsPage, "updated"> & {
   term: number;
   /** The term in progress. */
   current: number;
+  now: Date;
 };
 
 const {
   term,
   current,
+  now,
   opinions,
   arguments: argued,
   counts,
   unreadOpinions,
+  missing,
 } = Astro.props;
 
 const signed = opinions.filter(({ authorCode }) => isSigned(authorCode)).length;
 const withOpinion = argued.filter(({ opinions }) => opinions.length > 0).length;
 const isLoaded = counts !== null || opinions.length > 0 || argued.length > 0;
+const byMonth = Map.groupBy(opinions, ({ decidedOn }) => monthOf(decidedOn));
+const other = term === current ? current - 1 : current;
 ---
 
 <FilterLinks
@@ -49,102 +61,130 @@ const isLoaded = counts !== null || opinions.length > 0 || argued.length > 0;
     <>
       <div class="figures">
         <div class="card">
-          <a href="#opinions">
+          <a class="figure" href="#opinions">
             <b>{formatCount(opinions.length)}</b>{" "}
             <span class="label">{opinions.length === 1 ? "Opinion" : "Opinions"} listed by the Court</span>
           </a>{" "}
-          <ul role="list">
-            <li><strong>{formatCount(signed)}</strong> signed by a justice</li>{" "}
-            <li><strong>{formatCount(opinions.length - signed)}</strong> unsigned (per curiam)</li>
+          <ul class="key" role="list">
+            <li><svg class="signed" aria-hidden="true"><rect width="100%" height="100%" /></svg><strong>{formatCount(signed)}</strong> signed by a justice</li>{" "}
+            <li><svg aria-hidden="true"><rect width="100%" height="100%" /></svg><strong>{formatCount(opinions.length - signed)}</strong> unsigned (per curiam)</li>
           </ul>{" "}
+          {opinions.length > 0 && <CourtMonths months={termMonths(opinions, term, now)} />}{" "}
           {opinionGapSentences(counts).map((sentence) => <p class="note">{sentence}</p>)}
         </div>{" "}
         <div class="card">
-          <a href="#arguments">
+          <a class="figure" href="#arguments">
             <b>{formatCount(argued.length)}</b>{" "}
             <span class="label">{argued.length === 1 ? "Argument" : "Arguments"} with a transcript posted</span>
           </a>{" "}
-          <ul role="list">
-            <li><strong>{formatCount(withOpinion)}</strong> with an opinion listed under the docket number</li>{" "}
-            <li><strong>{formatCount(argued.length - withOpinion)}</strong> with no opinion listed under the docket number</li>
+          {argued.length > 0 && (
+            <svg class="progress" aria-hidden="true">
+              <rect class="track" width="100%" height="100%" />
+              <rect class="done" width={`${(100 * withOpinion) / argued.length}%`} height="100%" />
+            </svg>
+          )}{" "}
+          <ul class="key" role="list">
+            <li><svg class="signed" aria-hidden="true"><rect width="100%" height="100%" /></svg><strong>{formatCount(withOpinion)}</strong> with an opinion listed under the docket number</li>{" "}
+            <li><svg aria-hidden="true"><rect width="100%" height="100%" /></svg><strong>{formatCount(argued.length - withOpinion)}</strong> with no opinion listed under the docket number</li>
           </ul>{" "}
-          {argumentGapSentences(counts, unreadOpinions).map((sentence) => <p class="note">{sentence}</p>)}
-        </div>
+          {argumentGapSentences(counts, unreadOpinions).map((sentence) => <p class="note">{sentence}</p>)}{" "}
+          <p class="note">
+            A case without an opinion here is not always undecided: its opinion can be listed under the number of another case, or the case can end without one.
+          </p>
+        </div>{" "}
+        {signed > 0 && (
+          <section class="card wide">
+            <h2>Who signed the opinions</h2>
+            <SignedByJustice opinions={opinions} />
+          </section>
+        )}
       </div>
       <p class="note">
-        These lists leave out the Court's orders, so this page does not show everything the Court did. The Court publishes them as <a href={ordersUrl(term)}>Orders of the Court</a>.
+        These lists leave out the Court's orders, so this page does not show everything the Court did. The Court publishes them as <CourtLink href={ordersUrl(term)} text="Orders of the Court" about={`October Term ${term}`} />.
       </p>
-      <div class="lists">
-        <section id="opinions">
-          <h2>Opinions</h2>
-          {opinions.length === 0 ? (
-            <p>The Court's list had no opinion for October Term {term} when this site last read it.</p>
-          ) : (
-            <>
-              <p class="note">
-                The newest comes first. A summary is not the opinion itself, and the Court can still revise an opinion after posting it. One opinion can decide several cases, and the list gives one docket number for each opinion. A docket number is the number the Court gives a case.
-              </p>
-              <CourtOpinionRows opinions={opinions} />
-            </>
-          )}
-        </section>
-        <section id="arguments">
-          <h2>Argued cases</h2>
-          <p class="note">
-            The newest comes first. A case without an opinion here is not always undecided: its opinion can be listed under the number of another case, or the case can end without one.
-          </p>
-          <CourtArgumentRows arguments={argued} current={current} />
-        </section>
-      </div>
+      <section id="opinions">
+        <h2>Opinions</h2>
+        {opinions.length === 0 ? (
+          <p>The Court's list had no opinion for October Term {term} when this site last read it.</p>
+        ) : (
+          <>
+            <p class="note">
+              The newest comes first. A summary is not the opinion itself, and the Court can still revise an opinion after posting it. One opinion can decide several cases, and the list gives one docket number for each opinion. A docket number is the number the Court gives a case.
+            </p>
+            <div class="months">
+            {[...byMonth].map(([month, decided]) => (
+              <div class:list={["month", { two: decided.length === 2, many: decided.length > 2 }]} id={`month-${month}`}>
+                <h3>{formatMonth(month)} <span>{formatCount(decided.length)} {decided.length === 1 ? "opinion" : "opinions"}</span></h3>
+                <ul class="cards" role="list" aria-label={`Opinions of ${formatMonth(month)}`}>
+                  {decided.map((opinion) => <CourtOpinionCard opinion={opinion} />)}
+                </ul>
+              </div>
+            ))}
+            </div>
+          </>
+        )}
+      </section>
+      <section id="arguments">
+        <h2>Argued cases</h2>
+        <p class="note">The newest comes first.</p>
+        <CourtArgumentRows arguments={argued} current={current} />
+      </section>
     </>
   ) : (
-    <p class="empty">This site has not loaded the Court's lists for October Term {term} yet.</p>
+    <p class="empty">{notLoadedSentence(term, missing)}</p>
   )
 }
 
+<nav class="next" aria-label="Where to go next">
+  <ul role="list">
+    {
+      [
+        { href: courtsPath(other, current), text: `The Court in October Term ${other}` },
+        { href: "/votes", text: "How Congress voted" },
+        { href: "/president", text: "What the president signed" },
+      ].map(({ href, text }) => (
+        <li><a class="card" href={href}>{text}<span aria-hidden="true">→</span></a></li>
+      ))
+    }
+  </ul>
+</nav>
+
 <style>
-  .figures,
-  .lists {
+  .figures {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .figures {
     gap: var(--space-3) 2rem;
     margin-top: var(--space-4);
   }
 
-  .lists {
-    gap: var(--space-5) 2rem;
-    margin-top: var(--space-4);
-  }
-
-  .lists > section {
-    margin-top: 0;
-    min-width: 0;
-  }
-
-  /* The figures stand over the lists they count. */
   @media (min-width: 62rem) {
-    .figures,
-    .lists {
+    .figures {
       grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+    }
+
+    .wide {
+      grid-column: 1 / -1;
     }
   }
 
-  .figures a {
+  .figures section {
+    margin-top: 0;
+  }
+
+  .figure {
     display: flex;
-    gap: 0.75rem;
+    flex-wrap: wrap;
+    gap: 0 0.75rem;
     align-items: baseline;
     text-decoration: none;
   }
 
-  .figures b {
-    font: 700 1.9rem / 1.15 var(--head);
+  .figure b {
+    font: 700 3.6rem / 1 var(--head);
   }
 
   .label {
-    font-weight: 700;
+    font: 700 1.2rem / 1.3 var(--head);
     text-decoration-line: underline;
     text-decoration-color: var(--brand);
     text-underline-offset: 0.2em;
@@ -155,10 +195,51 @@ const isLoaded = counts !== null || opinions.length > 0 || argued.length > 0;
   }
 
   ul {
-    margin: var(--space-2) 0 0;
+    margin: 0;
     padding: 0;
     list-style: none;
+  }
+
+  .key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 1.4rem;
+    margin-top: var(--space-2);
     font: var(--text-sm) / 1.5 var(--sans);
+  }
+
+  .key li {
+    position: relative;
+    padding-left: 1.4rem;
+  }
+
+  .key svg {
+    position: absolute;
+    top: 0.25rem;
+    left: 0;
+    width: 0.9rem;
+    height: 0.9rem;
+    overflow: visible;
+  }
+
+  .key rect,
+  .track {
+    fill: var(--surface);
+    stroke: var(--brand);
+    stroke-width: 1.5;
+  }
+
+  .key .signed rect,
+  .done {
+    fill: var(--brand);
+  }
+
+  .progress {
+    display: block;
+    width: 100%;
+    height: 1.8rem;
+    margin-block: var(--space-3);
+    overflow: visible;
   }
 
   .note {
@@ -171,7 +252,99 @@ const isLoaded = counts !== null || opinions.length > 0 || argued.length > 0;
     margin-top: 0;
   }
 
+  /* Months with an opinion or two share a row. */
+  .months {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4) var(--space-3);
+    margin-top: var(--space-4);
+  }
+
+  .month {
+    flex: 1 1 min(100%, 24rem);
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    scroll-margin-top: var(--space-3);
+  }
+
+  .two {
+    flex: 2 1 min(100%, 49rem);
+  }
+
+  .many {
+    flex-basis: 100%;
+  }
+
+  .month h3 {
+    margin-bottom: var(--space-3);
+  }
+
+  .month h3 span {
+    margin-left: 0.5rem;
+    color: var(--muted);
+    font-size: 1rem;
+  }
+
+  .cards {
+    display: grid;
+    flex: 1;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+    gap: var(--space-3);
+  }
+
+  .next {
+    margin-top: var(--space-5);
+  }
+
+  .next ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: var(--space-3);
+  }
+
+  .next a {
+    display: flex;
+    gap: var(--space-3);
+    justify-content: space-between;
+    font: 700 1.2rem / 1.3 var(--head);
+    text-decoration: none;
+  }
+
+  .next span {
+    color: var(--brand);
+    transition: translate 0.15s;
+  }
+
+  .next a:hover {
+    border-color: var(--brand);
+  }
+
+  .next a:hover span {
+    translate: 0.3rem;
+  }
+
   .empty {
     margin-top: var(--space-4);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .next span {
+      transition: none;
+    }
+  }
+
+  /* Forced colours do not reach the fill and the stroke of a drawing. */
+  @media (forced-colors: active) {
+    .key rect,
+    .track {
+      fill: Canvas;
+      stroke: CanvasText;
+    }
+
+    .key .signed rect,
+    .done {
+      fill: CanvasText;
+    }
   }
 </style>

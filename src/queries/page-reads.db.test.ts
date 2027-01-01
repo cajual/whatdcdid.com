@@ -736,7 +736,7 @@ test("a member's page says it of the chambers of their terms in the Congress sho
   ]);
 });
 
-test("the page on the Supreme Court shows one state, in five reads", async () => {
+test("the page on the Supreme Court shows one state, in six reads", async () => {
   await db.execute("truncate table court_opinions, court_arguments cascade");
   const run = (finishedAt: Date) =>
     db.insert(ingestRuns).values({
@@ -760,6 +760,6 @@ test("the page on the Supreme Court shows one state, in five reads", async () =>
     next += 1;
   });
   expect(await courtsPage(db, 2026)).toEqual(expected);
-  expect(changes()).toBe(5);
+  expect(changes()).toBe(6);
   await db.execute("truncate table court_opinions, court_arguments cascade");
 });

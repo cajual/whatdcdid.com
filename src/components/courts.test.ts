@@ -1,6 +1,7 @@
 import { experimental_AstroContainer as AstroContainer } from "astro/container";
 import { expect, test } from "vitest";
 import CourtsListing from "./CourtsListing.astro";
+import JusticeBench from "./JusticeBench.astro";
 
 const container = await AstroContainer.create();
 
@@ -24,6 +25,13 @@ const opinion = {
   courtSummary: "A “consumer” & more.",
   pdfUrl: "https://www.supremecourt.gov/opinions/26pdf/a.pdf",
   revisedOn: ["2026-12-10"],
+  arguments: [
+    {
+      arguedOn: "2026-10-14",
+      transcriptUrl:
+        "https://www.supremecourt.gov/oral_arguments/argument_transcripts/2026/a.pdf",
+    },
+  ],
 };
 const unsigned = {
   ...opinion,
@@ -33,6 +41,7 @@ const unsigned = {
   authorCode: "PC",
   courtSummary: null,
   revisedOn: [],
+  arguments: [],
 };
 const argument = {
   docketNumber: "25-459",
@@ -53,6 +62,8 @@ async function render(changes: Record<string, unknown> = {}) {
       arguments: [argument, waiting, { ...waiting, docketNumber: "25-2" }],
       counts,
       unreadOpinions: 0,
+      missing: [],
+      now: new Date("2026-12-15T12:00:00Z"),
       ...changes,
     },
   });
@@ -64,11 +75,12 @@ async function render(changes: Record<string, unknown> = {}) {
   return { html, text };
 }
 
-test("an opinion has its day, number, name, author, summary, link, and revisions", async () => {
+test("an opinion has its parts in order, and no word about a result it does not have", async () => {
   const { html, text } = await render();
   expect(text).toContain(
-    "December 9, 2026 No. 25-459 Salazar v. Paramount Global Opinion by Justice Gorsuch Summary on the Court's website: A “consumer” &amp; more. Opinion (PDF) Revised December 10, 2026",
+    "Salazar v. Paramount Global December 9, 2026 What the Court decided A “consumer” &amp; more. Quoted from the Court's website Opinion by Justice Gorsuch Barrett Gorsuch Sotomayor Thomas Roberts Alito Kagan Kavanaugh Jackson Opinion (PDF) &nbsp;↗ Argument of October 14, 2026 (PDF) &nbsp;↗ No. 25-459 Revised December 10, 2026",
   );
+  expect(text).not.toMatch(/result|not loaded|unknown/i);
   expect(html).toMatch(
     /<blockquote[^>]*>A “consumer” &amp; more\.<\/blockquote>/,
   );
@@ -80,7 +92,7 @@ test("an opinion has its day, number, name, author, summary, link, and revisions
 test("a ruling on an emergency application is labelled, and no summary is made up", async () => {
   const { html, text } = await render({ opinions: [unsigned] });
   expect(text).toContain(
-    "December 9, 2026 No. 26A560 Ruling on an emergency application Mullin v. Friends Unsigned opinion (per curiam) Opinion (PDF)",
+    "Ruling on an emergency application Mullin v. Friends December 9, 2026 Unsigned opinion (per curiam)",
   );
   expect(html).not.toContain("<blockquote");
   expect((await render({ opinions: [opinion] })).text).not.toContain(
@@ -93,8 +105,18 @@ test("the figures are those of the lists they link to, and their parts add up", 
   expect(text).toContain(
     "3 Opinions listed by the Court 1 signed by a justice 2 unsigned (per curiam)",
   );
+  expect(html).toMatch(
+    /href="#month-2026-12"[^>]*title="December 2026: 3 opinions, 1 signed and 2 unsigned"/,
+  );
+  expect(html).toContain('id="month-2026-12"');
+  // A month without an opinion leads nowhere, and one to come is not called zero.
+  expect(text).toContain("November 2026: 0 opinions");
+  expect(text).toContain("January 2027: still to come");
+  expect(html).not.toContain("#month-2026-11");
+  expect(text).toMatch(/Who signed the opinions .*Gorsuch 1 .*Thomas 0/);
+  expect(text).toContain("3 Arguments with a transcript posted");
   expect(text).toContain(
-    "3 Arguments with a transcript posted 1 with an opinion listed under the docket number 2 with no opinion listed under the docket number",
+    "1 with an opinion listed under the docket number 2 with no opinion listed under the docket number",
   );
   expect(html).toContain('href="#opinions"');
   expect(html).toContain('href="#arguments"');
@@ -109,10 +131,10 @@ test("one opinion and one argument are in the singular", async () => {
 test("an argument links to its transcript and its opinion, or says that none is listed", async () => {
   const { html, text } = await render();
   expect(text).toContain(
-    "October 14, 2026 No. 25-459 Salazar v. Paramount Transcript (PDF) Opinion listed, December 9, 2026",
+    "October 14, 2026 No. 25-459 Salazar v. Paramount Opinion listed, December 9, 2026 &nbsp;→ Transcript (PDF)",
   );
   expect(text).toContain(
-    "October 14, 2026 No. 25-1 Salazar v. Paramount Transcript (PDF) No opinion listed under this docket number",
+    "October 14, 2026 No. 25-1 Salazar v. Paramount No opinion listed under this docket number Transcript (PDF)",
   );
   expect(html).toContain('href="/courts#opinion-3"');
   const older = await render({
@@ -152,6 +174,15 @@ test("a term whose list is empty is not one that was never loaded", async () => 
     "This site has not loaded the Court's lists for October Term 2026 yet.",
   );
   expect(unknown.text).not.toMatch(/\b0\b|no opinion|had no/i);
+  const early = await render({
+    opinions: [],
+    arguments: [],
+    counts: null,
+    missing: ["opinions"],
+  });
+  expect(early.text).toContain(
+    "The Court had not posted its list of opinions for October Term 2026",
+  );
   // The other term can still be opened.
   expect(unknown.html).toContain('href="/courts?term=2025"');
 });
@@ -162,7 +193,7 @@ test("what the last run left out stands beside the figure it concerns", async ()
     unreadOpinions: 1,
   });
   expect(text).toMatch(
-    /unsigned \(per curiam\) The Court's list also has 1 decree, which is not counted here\./,
+    /3 Opinions listed by the Court .*The Court's list also has 1 decree, which is not counted here\. 3 Arguments/,
   );
   expect(text).toMatch(
     /with no opinion listed under the docket number 2 arguments in the Court's list could not be read/,
@@ -176,4 +207,38 @@ test("the page claims no votes, no winner, and nothing about orders it does not 
     /unanimous|split|dissent|majority|\bwon\b|\blost\b|conservative|liberal|cases decided/i,
   );
   expect(text).toContain("These lists leave out the Court's orders");
+});
+
+test("every link to another site opens a new tab and says so, and no other does", async () => {
+  const { html } = await render();
+  const links = [...html.matchAll(/<a\s[^>]*>/g)].map(([tag]) => tag);
+  expect(links.some((tag) => tag.includes("https://"))).toBe(true);
+  for (const tag of links) {
+    const isOutside = tag.includes('href="https://');
+    expect(tag.includes('target="_blank"'), tag).toBe(isOutside);
+    expect(tag.includes("opens in a new tab"), tag).toBe(isOutside);
+  }
+});
+
+test("the seats mark the author, and a side only for a justice who has one", async () => {
+  const seatsOf = async (props: Record<string, unknown>) => {
+    const html = await container.renderToString(JusticeBench, { props });
+    return [
+      ...html.matchAll(/<g class="([^"]*)"[\s\S]*?<title[^>]*>([^<]*)/g),
+    ].map(([, classes, title]) => `${title} ${classes}`);
+  };
+  const author = await seatsOf({ authorCode: "NG" });
+  expect(author).toHaveLength(9);
+  expect(author[1]).toBe("Gorsuch seat author");
+  expect(author.filter((seat) => seat.includes("author"))).toHaveLength(1);
+  const unsigned = await seatsOf({ authorCode: "PC" });
+  expect(unsigned.every((seat) => seat.endsWith(" seat"))).toBe(true);
+  const sides = await seatsOf({
+    authorCode: "NG",
+    sides: { NG: "majority", KJ: "dissent", A: "no part" },
+  });
+  expect(sides[1]).toBe("Gorsuch: majority seat majority author");
+  expect(sides[8]).toBe("Jackson: dissent seat dissent");
+  expect(sides[5]).toBe("Alito: no part seat no-part");
+  expect(sides[4]).toBe("Roberts seat");
 });

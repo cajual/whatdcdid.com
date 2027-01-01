@@ -1,0 +1,95 @@
+---
+import { bench, benchDescription, type Sides } from "../lib/courts";
+import { justices } from "../supreme-court/justices";
+
+// The nine seats of the Court, with the author of an opinion marked. Once the site knows how the
+// justices voted, `sides` draws each one's side. A side is a shape and not only a colour: a
+// justice in the majority is solid, one in dissent is hollow and sits lower, and one who took no
+// part is a broken outline.
+
+type Props = {
+  /** The Court's code for the author, such as "NG", or "PC" for an unsigned opinion. */
+  authorCode: string;
+  /** Each justice's side by code. A justice who is left out is drawn without one. */
+  sides?: Sides | undefined;
+};
+
+const { authorCode, sides = {} } = Astro.props;
+const seats = bench.map((code, index) => {
+  const side = sides[code];
+  return {
+    code,
+    side,
+    isAuthor: code === authorCode,
+    x: 6 + index * 26,
+    // The bench is an arc, highest in the middle.
+    y: 9 + 0.55 * (index - 4) ** 2 + (side === "dissent" ? 7 : 0),
+    title: `${justices.get(code)?.name ?? code}${side ? `: ${side}` : ""}`,
+  };
+});
+---
+
+<svg viewBox="0 0 244 52" role="img" aria-label={benchDescription(authorCode, sides)}>
+  {
+    seats.map(({ side, isAuthor, x, y, title }) => (
+      <g class:list={["seat", side?.replace(" ", "-"), { author: isAuthor }]} transform={`translate(${x} ${y})`}>
+        <title>{title}</title>
+        {isAuthor && <path class="mark" d="M7.5 -8h9l-4.5 6z" />}
+        <circle cx="12" cy="6" r="4.6" />
+        <path class="robe" d="M3 23c0-7 3.5-10.5 9-10.5s9 3.5 9 10.5z" />
+      </g>
+    ))
+  }
+</svg>
+
+<style>
+  svg {
+    display: block;
+    width: 100%;
+    max-width: 17rem;
+    overflow: visible;
+  }
+
+  .seat {
+    fill: var(--surface2);
+    stroke: var(--muted);
+    stroke-width: 1.2;
+  }
+
+  .majority {
+    fill: var(--muted);
+  }
+
+  .dissent {
+    fill: var(--surface);
+  }
+
+  .no-part {
+    fill: none;
+    stroke-dasharray: 2 2;
+  }
+
+  .author {
+    fill: var(--brand);
+    stroke: var(--ink);
+  }
+
+  .mark {
+    fill: var(--ink);
+    stroke: none;
+  }
+
+  /* Forced colours do not reach the fill and the stroke of a drawing. */
+  @media (forced-colors: active) {
+    .seat {
+      fill: Canvas;
+      stroke: CanvasText;
+    }
+
+    .majority,
+    .author,
+    .mark {
+      fill: CanvasText;
+    }
+  }
+</style>

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { summarizeTerm, termCounts } from "./summary";
+import { missingLists, nameList, summarizeTerm, termCounts } from "./summary";
 
 const counts = {
   opinionsListed: 1,
@@ -27,4 +27,15 @@ test("a term that the run did not read has no counts", () => {
   expect(termCounts(summarizeTerm(2026, counts), 2027)).toBeNull();
   expect(termCounts({}, 2026)).toBeNull();
   expect(termCounts(null, 2026)).toBeNull();
+});
+
+test("the lists that were not there are read for their term only", () => {
+  const summary = {
+    listsMissing: [nameList("arguments", 2027), nameList("opinions", 2027)],
+  };
+  expect(summary.listsMissing).toContain("opinions of 2027");
+  expect(missingLists(summary, 2027)).toEqual(["opinions", "arguments"]);
+  expect(missingLists(summary, 2026)).toEqual([]);
+  expect(missingLists({}, 2027)).toEqual([]);
+  expect(missingLists(null, 2027)).toEqual([]);
 });

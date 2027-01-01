@@ -1,6 +1,11 @@
 import { justices, PER_CURIAM } from "../supreme-court/justices";
-import type { TermCounts } from "../supreme-court/summary";
-import { currentTerm, termEnd, termStart } from "../supreme-court/terms";
+import type { CourtList, TermCounts } from "../supreme-court/summary";
+import {
+  currentTerm,
+  dayInWashington,
+  termEnd,
+  termStart,
+} from "../supreme-court/terms";
 import { formatCount, formatDate } from "./format";
 
 // The address and the words of the page on the Supreme Court. What it must not say is in
@@ -33,6 +38,99 @@ export function authorLine(authorCode: string): string {
   return author
     ? `Opinion by ${author.title} ${author.name}`
     : `Opinion by the author with the Court's code ${authorCode}`;
+}
+
+const nameOf = (code: string): string => {
+  const justice = justices.get(code);
+  return justice ? `${justice.title} ${justice.name}` : code;
+};
+
+/**
+ * The justices as they sit, seen from the front. The Chief Justice has the middle, and the others
+ * sit by the time they have served, in turn to the left and the right of it. A test fails if a
+ * justice is added to `justices` and not here.
+ */
+export const bench = ["AB", "NG", "SS", "T", "R", "A", "EK", "BK", "KJ"];
+
+/** What a justice did in a case. */
+export type Side = "majority" | "dissent" | "no part";
+export type Sides = Readonly<Record<string, Side>>;
+
+/** The drawing of the bench in words. `sides` has the justices whose side is known. */
+export function benchDescription(
+  authorCode: string,
+  sides: Sides = {},
+): string {
+  const on = (side: Side) =>
+    bench.filter((code) => sides[code] === side).map(nameOf);
+  const say = (words: string, names: string[]) =>
+    names.length > 0 ? [`${words}: ${names.join(", ")}.`] : [];
+  return [
+    "The nine seats of the Court.",
+    isSigned(authorCode)
+      ? `${nameOf(authorCode)} wrote the opinion.`
+      : "The opinion names no author.",
+    ...say("In the majority", on("majority")),
+    ...say("In dissent", on("dissent")),
+    ...say("Took no part", on("no part")),
+  ].join(" ");
+}
+
+/** How many opinions each justice signed, in the order of the bench, and then any other author. */
+export function signedByJustice(
+  opinions: { authorCode: string }[],
+): { code: string; name: string; count: number }[] {
+  const byAuthor = Map.groupBy(opinions, ({ authorCode }) => authorCode);
+  const others = [...byAuthor.keys()].filter(
+    (code) => isSigned(code) && !bench.includes(code),
+  );
+  return [...bench, ...others].map((code) => ({
+    code,
+    name: justices.get(code)?.name ?? code,
+    count: byAuthor.get(code)?.length ?? 0,
+  }));
+}
+
+export interface TermMonth {
+  /** As 2026-10. */
+  month: string;
+  signed: number;
+  unsigned: number;
+  /** Whether it has not begun, so that its opinions are not zero but unknown. */
+  isAhead: boolean;
+}
+
+/** The twelve months from the October a term begins in, and the next October if it has an opinion. */
+export function termMonths(
+  opinions: { decidedOn: string; authorCode: string }[],
+  term: number,
+  now: Date,
+): TermMonth[] {
+  const thisMonth = dayInWashington(now).slice(0, 7);
+  const byMonth = Map.groupBy(opinions, ({ decidedOn }) => monthOf(decidedOn));
+  return Array.from({ length: 13 }, (_, index) =>
+    new Date(Date.UTC(term, 9 + index)).toISOString().slice(0, 7),
+  ).flatMap((month, index) => {
+    const decided = byMonth.get(month) ?? [];
+    if (index === 12 && decided.length === 0) return [];
+    const signed = decided.filter(({ authorCode }) => isSigned(authorCode));
+    return {
+      month,
+      signed: signed.length,
+      unsigned: decided.length - signed.length,
+      isAhead: month > thisMonth,
+    };
+  });
+}
+
+/** The month of a day, as 2026-12. */
+export const monthOf = (day: string): string => day.slice(0, 7);
+
+/** Why nothing is shown for a term. */
+export function notLoadedSentence(term: number, missing: CourtList[]): string {
+  return missing.length === 0
+    ? `This site has not loaded the Court's lists for October Term ${term} yet.`
+    : `The Court had not posted its ${missing.length === 1 ? "list" : "lists"} of ${missing.join(" and ")} for October Term ${term} when this site last looked. The term appears here once both of its lists are posted.`;
 }
 
 /** The Court gives an application, which is mostly for an emergency stay, a number such as 26A560. */

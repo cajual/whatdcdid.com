@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lte } from "drizzle-orm";
 import type { Db } from "../db/client";
 import {
   courtArguments,
@@ -6,7 +6,12 @@ import {
   courtOpinions,
   ingestRuns,
 } from "../db/schema";
-import { type TermCounts, termCounts } from "../supreme-court/summary";
+import {
+  type CourtList,
+  missingLists,
+  type TermCounts,
+  termCounts,
+} from "../supreme-court/summary";
 import { inSnapshot } from "./snapshot";
 
 // The rules are in docs/wiki/courts-page.md.
@@ -21,6 +26,8 @@ export interface OpinionRow {
   pdfUrl: string;
   /** Oldest first. */
   revisedOn: string[];
+  /** Those stored under its docket number from before it, oldest first. */
+  arguments: { arguedOn: string; transcriptUrl: string }[];
 }
 
 export interface ArgumentRow {
@@ -41,6 +48,8 @@ export interface CourtsPage {
   counts: TermCounts | null;
   /** How many opinions of this term and the next that run could not read. */
   unreadOpinions: number;
+  /** The lists of the term that the Court did not have yet when that run asked for them. */
+  missing: CourtList[];
   updated: Date | null;
 }
 
@@ -115,6 +124,27 @@ export function courtsPage(db: Db, term: number): Promise<CourtsPage> {
       )
       .orderBy(asc(courtOpinions.term), asc(courtOpinions.rNumber));
 
+    const ofOpinions = await snapshot
+      .select({
+        docketNumber: courtArguments.docketNumber,
+        arguedOn: courtArguments.arguedOn,
+        transcriptUrl: courtArguments.transcriptUrl,
+      })
+      .from(courtArguments)
+      .where(
+        and(
+          lte(courtArguments.term, term),
+          inArray(
+            courtArguments.docketNumber,
+            snapshot
+              .select({ docketNumber: courtOpinions.docketNumber })
+              .from(courtOpinions)
+              .where(eq(courtOpinions.term, term)),
+          ),
+        ),
+      )
+      .orderBy(asc(courtArguments.arguedOn));
+
     const counts = termCounts(run?.summary ?? null, term);
     const next = termCounts(run?.summary ?? null, term + 1);
     return {
@@ -123,6 +153,13 @@ export function courtsPage(db: Db, term: number): Promise<CourtsPage> {
         revisedOn: revisions
           .filter(({ rNumber }) => rNumber === opinion.rNumber)
           .map(({ revisedOn }) => revisedOn),
+        arguments: ofOpinions
+          .filter(
+            ({ docketNumber, arguedOn }) =>
+              docketNumber === opinion.docketNumber &&
+              arguedOn <= opinion.decidedOn,
+          )
+          .map(({ docketNumber: _, ...argument }) => argument),
       })),
       arguments: argued
         .toSorted(
@@ -141,6 +178,7 @@ export function courtsPage(db: Db, term: number): Promise<CourtsPage> {
       counts,
       unreadOpinions:
         (counts?.opinionsRejected ?? 0) + (next?.opinionsRejected ?? 0),
+      missing: missingLists(run?.summary ?? null, term),
       updated: run?.finishedAt ?? null,
     };
   });

@@ -4,7 +4,7 @@ import { expect, type Page, test } from "@playwright/test";
 // opinions, a decree, and 58 arguments of the term of 2025.
 
 const opinions = (page: Page) =>
-  page.getByRole("list", { name: "Opinions" }).getByRole("listitem");
+  page.getByRole("list", { name: /^Opinions of / }).getByRole("listitem");
 const argued = (page: Page) =>
   page.getByRole("list", { name: "Arguments" }).getByRole("listitem");
 
@@ -91,6 +91,39 @@ test("the switch leads to the term before, which also says that a decree is not 
   // A term that is not loaded shows the current one.
   await page.goto("/courts?term=1999");
   await expect(opinions(page)).toHaveCount(3);
+});
+
+test("the bar of a month leads to its opinions, and the bars add up", async ({
+  page,
+}) => {
+  await page.goto("/courts?term=2025");
+  const bars = page.getByRole("list", { name: "Opinions by month" });
+  await expect(bars.getByRole("listitem")).toHaveCount(12);
+  const values = await bars.locator("text").allTextContents();
+  expect(values.reduce((sum, value) => sum + Number(value), 0)).toBe(73);
+  const signed = page.getByRole("list", { name: "Signed opinions by justice" });
+  const counts = await signed.locator("b").allTextContents();
+  expect(counts).toHaveLength(9);
+  expect(counts.reduce((sum, value) => sum + Number(value), 0)).toBe(56);
+
+  const june = bars.getByRole("link", { name: /^June 2026: / });
+  const count = Number(await june.locator("text").textContent());
+  await june.click();
+  await expect(page).toHaveURL("/courts?term=2025#month-2026-06");
+  const month = page.locator("#month-2026-06");
+  await expect(month).toBeInViewport();
+  await expect(month.getByRole("listitem")).toHaveCount(count);
+});
+
+test("a link to the Court's website opens a new tab", async ({ page }) => {
+  await page.goto("/courts");
+  const links = opinions(page).first().locator('a[href^="https://"]');
+  // The opinion and the transcript of its argument.
+  await expect(links).toHaveCount(2);
+  for (const link of await links.all()) {
+    await expect(link).toHaveAttribute("target", "_blank");
+    await expect(link).toHaveAccessibleName(/opens in a new tab$/);
+  }
 });
 
 test("an argument leads to its opinion", async ({ page }) => {

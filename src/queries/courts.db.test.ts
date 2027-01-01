@@ -49,6 +49,7 @@ test("before the first run there is nothing, and no count that could read as non
     arguments: [],
     counts: null,
     unreadOpinions: 0,
+    missing: [],
     updated: null,
   });
 });
@@ -129,6 +130,37 @@ test("an argument has the opinions under its docket number in its term or a late
     ],
     ["24-3", "2025-11-09", []],
   ]);
+});
+
+test("an opinion has the arguments under its docket number from before it", async () => {
+  await addOpinion(db, 2026, 1, {
+    docketNumber: "24-1",
+    decidedOn: "2026-12-01",
+  });
+  await addOpinion(db, 2026, 2, { docketNumber: "24-2" });
+  await addArgument(db, 2026, "24-1", "2026-10-06");
+  await addArgument(db, 2025, "24-1", "2026-03-09");
+  // Argued again after this opinion.
+  await addArgument(db, 2026, "24-1", "2026-12-09");
+  const { opinions } = await courtsPage(db, 2026);
+  expect(
+    opinions.map(({ rNumber, arguments: argued }) => [
+      rNumber,
+      argued.map(({ arguedOn }) => arguedOn),
+    ]),
+  ).toEqual([
+    [2, []],
+    [1, ["2026-03-09", "2026-10-06"]],
+  ]);
+});
+
+test("a term whose lists were not there is told from one that no run has read", async () => {
+  await addRun(1, { listsMissing: ["opinions of 2027"] });
+  expect(await courtsPage(db, 2027)).toMatchObject({
+    counts: null,
+    missing: ["opinions"],
+  });
+  expect(await courtsPage(db, 2026)).toMatchObject({ missing: [] });
 });
 
 test("the counts and the time are those of the last run that succeeded", async () => {

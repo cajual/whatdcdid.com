@@ -2,6 +2,7 @@
 import { courtsPath } from "../lib/courts";
 import { formatDate } from "../lib/format";
 import type { ArgumentRow } from "../queries/courts";
+import CourtLink from "./CourtLink.astro";
 
 type Props = {
   arguments: ArgumentRow[];
@@ -15,19 +16,19 @@ const { arguments: argued, current } = Astro.props;
 <ul role="list" aria-label="Arguments">
   {
     argued.map(({ docketNumber, arguedOn, caseName, transcriptUrl, opinions }) => (
-      <li>
-        <p class="when">
+      <li class:list={["card", { listed: opinions.length > 0 }]}>
+        <div class="when">
           <time datetime={arguedOn}>{formatDate(arguedOn)}</time>{" "}
           <span>No. {docketNumber}</span>
-        </p>{" "}
+        </div>{" "}
         <h3>{caseName}</h3>{" "}
-        <p class="links">
-          <a href={transcriptUrl} aria-label={`Transcript of ${caseName}, ${formatDate(arguedOn)} (PDF)`}>Transcript (PDF)</a>{" "}
+        <div class="links">
           {opinions.map(({ term, rNumber, decidedOn }) => (
-            <a href={`${courtsPath(term, current)}#opinion-${rNumber}`}>Opinion listed, {formatDate(decidedOn)}</a>
+            <a href={`${courtsPath(term, current)}#opinion-${rNumber}`}>Opinion listed, {formatDate(decidedOn)}<span aria-hidden="true">&nbsp;→</span></a>
           ))}{" "}
-          {opinions.length === 0 && <span>No opinion listed under this docket number</span>}
-        </p>
+          {opinions.length === 0 && <span>No opinion listed under this docket number</span>}{" "}
+          <CourtLink href={transcriptUrl} text="Transcript (PDF)" about={`${caseName}, ${formatDate(arguedOn)}`} />
+        </div>
       </li>
     ))
   }
@@ -35,15 +36,24 @@ const { arguments: argued, current } = Astro.props;
 
 <style>
   ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+    gap: var(--space-3);
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
   li {
-    padding-block: var(--space-3);
-    border-top: 1px solid var(--rule);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    border-left: 4px dashed var(--dot);
     font: var(--text-sm) / 1.5 var(--sans);
+  }
+
+  .listed {
+    border-left: 4px solid var(--brand);
   }
 
   .when,
@@ -54,8 +64,12 @@ const { arguments: argued, current } = Astro.props;
   }
 
   .when,
-  .links span {
+  .links > span {
     color: var(--muted);
+  }
+
+  .links {
+    margin-top: auto;
   }
 
   h3 {
@@ -63,9 +77,5 @@ const { arguments: argued, current } = Astro.props;
     font-size: 1.2rem;
     line-height: 1.25;
     text-wrap: pretty;
-  }
-
-  p {
-    margin: 0;
   }
 </style>
