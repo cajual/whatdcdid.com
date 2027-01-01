@@ -35,7 +35,7 @@ const hasLaws = listing.billCounts.some(
 <Base title={`President | ${SITE_NAME}`} lastUpdated={updated} sources={sources} next={[
   ...(hasLaws ? [{ ...pages.bills, label: "Bills that became law", href: billsPath({ congress, stage: "became-law" }), icon: "law" as const, line: "The bills of this Congress listed as law." }] : []),
   { ...pages.votes, label: "Votes on nominations", href: votesPath({ congress, kind: "nomination" }), line: "Senate votes on the people the president chose." },
-  pages.members,
+  pages.money,
   pages.method,
 ]}>
   <h1>President</h1>

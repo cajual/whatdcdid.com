@@ -47,7 +47,7 @@ const {
   counts,
   unreadOpinions,
   missing,
-  updated,
+  readAt: lastRun,
 } = Astro.props;
 
 const signed = opinions.filter(({ authorCode }) => isSigned(authorCode)).length;
@@ -58,7 +58,7 @@ const hasOpinions =
 const hasArguments =
   knownCount(argued.length, counts?.argumentsListed) !== null;
 // A run that did not read the term says nothing about its months.
-const readAt = counts ? updated : null;
+const readAt = counts ? lastRun : null;
 const months = termMonths(opinions, term, now, readAt);
 const lastRead = lastReadSentence(
   term,

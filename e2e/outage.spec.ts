@@ -34,6 +34,7 @@ test("pages that read the database answer 503 when it is down", async ({
       "/search?q=tax",
       "/president",
       "/courts",
+      "/money",
     ]) {
       const response = await request.get(address + path);
       expect(response.status(), path).toBe(503);

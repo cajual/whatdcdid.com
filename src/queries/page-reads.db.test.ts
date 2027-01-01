@@ -10,9 +10,11 @@ import {
   listedOnly,
 } from "../../test/db/rows";
 import { addVote as addVoteOf, cast } from "../../test/db/votes";
+import { treasuryRecords } from "../../test/treasury";
 import { createDb } from "../db/client";
 import { ingestRuns } from "../db/schema";
 import { lastUpdated } from "../ingest/freshness";
+import { storeTreasury } from "../ingest/sources/treasury";
 import { storeVote } from "../ingest/sources/votes";
 import {
   billPage,
@@ -26,6 +28,7 @@ import { courtsPage } from "./courts";
 import { homePage } from "./home";
 import { membersVotesPage } from "./member-votes";
 import { memberPage, membersListPage } from "./members";
+import { moneyPage } from "./money";
 import { partyBillsPage } from "./party-bills";
 import { partyVotesPage } from "./party-votes";
 import { presidentPage } from "./president";
@@ -346,8 +349,8 @@ test("the home page shows one state of the database, whatever commits between it
   const page = await homePage(db, request);
   // The totals, the days of the actions and of the other events, the votes, the stages, the two
   // lists, four for the members, the update time, for the executive orders their number and update
-  // time, and one for the Supreme Court.
-  expect(changes()).toBe(15);
+  // time, one for the Supreme Court, and one for the figures on money.
+  expect(changes()).toBe(16);
   expect(page).toEqual(expected);
   expect(page.cards.map(({ total }) => total)).toEqual([1, 0, 1, 0, 0, 1, 100]);
   expect(sum(page.counts)).toBe(5);
@@ -764,4 +767,47 @@ test("the page on the Supreme Court shows one state, in six reads", async () => 
   expect(await courtsPage(db, 2026)).toEqual(expected);
   expect(changes()).toBe(6);
   await db.execute("truncate table court_opinions, court_arguments cascade");
+});
+
+test("the page on money shows one state of the database", async () => {
+  const load = (records = treasuryRecords()) =>
+    db.transaction((tx) => storeTreasury(tx, records, before));
+  const finish = (finishedAt: Date) =>
+    db.insert(ingestRuns).values({
+      source: "treasury",
+      status: "succeeded",
+      startedAt: finishedAt,
+      finishedAt,
+    });
+  await db.execute(
+    "truncate table treasury_debt, treasury_months, treasury_outlays_by_function",
+  );
+  await load();
+  await finish(before);
+  const expected = await moneyPage(db);
+  const changes = commitAfterEachRead(async () => {
+    const { days, months, lines } = treasuryRecords();
+    await load({
+      // Every total changes, and a day is new.
+      days: [...days, ...days.slice(-1)].map((day, index) => ({
+        ...day,
+        recordDate: index < days.length ? day.recordDate : "2026-12-15",
+        total: day.total + 100n,
+      })),
+      months: months.map((month) => ({
+        ...month,
+        receipts: month.receipts + 100n,
+        outlays: month.outlays + 100n,
+      })),
+      lines: lines.map((line) => ({ ...line, yearToDate: 0n })),
+    });
+    await finish(after);
+  });
+  const page = await moneyPage(db);
+  // The newest day, the one a year before, the last of each year, the months, the purposes, and
+  // the update time.
+  expect(changes()).toBe(6);
+  expect(page).toEqual(expected);
+  expect(page.debt?.newest.recordDate).toBe("2026-12-14");
+  expect(page.updated).toEqual(before);
 });

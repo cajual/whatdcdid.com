@@ -50,6 +50,7 @@ test("before the first run there is nothing, and no count that could read as non
     counts: null,
     unreadOpinions: 0,
     missing: [],
+    readAt: null,
     updated: null,
   });
 });
@@ -248,6 +249,29 @@ test("the counts and the time are those of the last run that succeeded", async (
   expect(await courtsPage(db, 2027)).toMatchObject({
     counts: null,
     unreadOpinions: 0,
+  });
+});
+
+test("a run that stored the lists and then failed still says what was read, and when", async () => {
+  const succeeded = await addRun(1, {
+    opinionsStored: 0,
+    ...summarizeTerm(2026, { ...none, decrees: 5 }),
+  });
+  const failed = await addRun(
+    2,
+    { opinionsStored: 1, ...summarizeTerm(2026, { ...none, decrees: 6 }) },
+    "failed",
+  );
+  // A run that failed before it stored anything has no such summary.
+  await addRun(3, {}, "failed");
+  expect(await courtsPage(db, 2026)).toMatchObject({
+    counts: { ...none, decrees: 6 },
+    readAt: failed,
+    updated: succeeded,
+  });
+  expect(await courtsSummary(db, 2026)).toMatchObject({
+    counts: { ...none, decrees: 6 },
+    updated: succeeded,
   });
 });
 

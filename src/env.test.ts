@@ -44,7 +44,7 @@ const databaseOnly = { DATABASE_URL: "postgres://u:p@h/db" };
 
 test("the ingest environment adds the Congress.gov key", () => {
   const source = { ...databaseOnly, CONGRESS_API_KEY: "abc-123_X" };
-  expect(loadIngestEnv(source)).toEqual(source);
+  expect(loadIngestEnv(source)).toEqual({ ...source, EXPLAINERS: false });
 });
 
 test.each([
@@ -67,3 +67,44 @@ test("the ingest environment still needs the database", () => {
 test("the web environment does not need the Congress.gov key", () => {
   expect(loadEnv(databaseOnly)).toEqual(databaseOnly);
 });
+
+const ingestOnly = { ...databaseOnly, CONGRESS_API_KEY: "abc123" };
+
+test.each([
+  ["missing", undefined, undefined],
+  ["empty", "", undefined],
+  ["set", "sk-ant-api03_x", "sk-ant-api03_x"],
+])("the Claude API key is optional: %s", (_case, key, expected) => {
+  const env = loadIngestEnv({
+    ...ingestOnly,
+    EXPLAINERS: "on",
+    ANTHROPIC_API_KEY: key,
+  });
+  expect(env).toMatchObject({ EXPLAINERS: true });
+  expect(env.ANTHROPIC_API_KEY).toBe(expected);
+});
+
+test("a Claude API key with a line break is rejected by name", () => {
+  const load = () =>
+    loadIngestEnv({
+      ...ingestOnly,
+      EXPLAINERS: "on",
+      ANTHROPIC_API_KEY: "sk-secret\n",
+    });
+  expect(load).toThrow(/ANTHROPIC_API_KEY/);
+  expect(load).not.toThrow(/sk-secret/);
+});
+
+test.each([undefined, "", "off", "ON", "true", "1"])(
+  "the Claude API key is not read while EXPLAINERS is %j",
+  (value) => {
+    // The shell can have a key for another tool, in whatever form.
+    const env = loadIngestEnv({
+      ...ingestOnly,
+      EXPLAINERS: value,
+      ANTHROPIC_API_KEY: "another tool's",
+    });
+    expect(env.EXPLAINERS).toBe(false);
+    expect(env.ANTHROPIC_API_KEY).toBeUndefined();
+  },
+);
