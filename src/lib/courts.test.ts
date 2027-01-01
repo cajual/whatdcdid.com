@@ -149,11 +149,13 @@ describe("the bench", () => {
       benchDescription("R", {
         R: "majority",
         T: "majority",
-        KJ: "dissent",
-        A: "no part",
+        KJ: "dissented",
+        A: "did-not-take-part",
+        EK: "concurred-in-judgment",
+        SS: "in-part",
       }),
     ).toBe(
-      "The nine seats of the Court. Chief Justice Roberts wrote the opinion. In the majority: Justice Thomas, Chief Justice Roberts. In dissent: Justice Jackson. Took no part: Justice Alito.",
+      "The nine seats of the Court. Chief Justice Roberts wrote the opinion. In the majority: Justice Thomas, Chief Justice Roberts. Concurred in the judgment: Justice Kagan. Agreed in part: Justice Sotomayor. Dissented: Justice Jackson. Did not take part: Justice Alito.",
     );
   });
 

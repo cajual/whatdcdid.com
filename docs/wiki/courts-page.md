@@ -13,7 +13,11 @@
 
 Each of the two large figures links to its list, which has as many cards and no further pages.
 
-The bars by month count the same opinions by the day they were decided, and each bar leads to the cards of its month. A month that has not begun has no number, because a 0 would say that the Court decided nothing in it. A term can end a few days into a second October, which gets a bar only if it has an opinion. The scale goes up to at least five, so that a single opinion does not fill the chart. The opinions by justice add up to the signed ones.
+The bars by month count the same opinions by the day they were decided, and each bar leads to the cards of its month. A month that has not begun has no number, because a 0 would say that the Court decided nothing in it. A term can end a few days into a second October, which gets a bar only if it has an opinion. The scale goes up to at least five, so that a single opinion does not fill the chart. The chart has no `ChartTips`, because those would lie over the bars, which are links. Each bar shows its own words to the pointer and the focus instead. The opinions by justice add up to the signed ones.
+
+The two figure cards use `Icon` and not `KeyFigures`, because the parts, the drawing, and the sentence on what was left out have to stand with the number they belong to. An argued case with one opinion on the site is a card that leads to it.
+
+The page of the earlier term has a breadcrumb back to the current one, and the current term has none because the section starts there.
 
 ## The card of an opinion
 
@@ -21,7 +25,7 @@ The parts always come in the same order: the case and its day, the result, "What
 
 The transcripts on a card are those stored under the opinion's docket number from its day or before. Only two terms are stored, so a case argued earlier shows no transcript, and the card does not say that there was no argument.
 
-`JusticeBench.astro` draws the nine seats and marks the author with a fill and a pointer. It can take each justice's side in `sides`, which nothing gives it yet. A side is a shape and not only a colour: solid, hollow and lower, or a broken outline. The order of the seats is `bench` in `src/lib/courts.ts`, and a test fails if it and the list of justices differ. An author who has left the Court has no seat, so that card has no drawing. The seats show no party and no president.
+`JusticeBench.astro` draws the nine seats and marks the author with a colour and a pointer. It can take each justice's position in `sides`, with the values that `court_justice_positions` stores, which nothing gives it yet. A position is a shape and not only a colour: `majority` is solid, `concurred-in-judgment` has only the head filled, `in-part` has the left half filled, `dissented` is hollow and lower, and `did-not-take-part` is a broken outline. The text for a screen reader and the title of each seat say the position in words, but a page that passes `sides` also needs a key to the shapes. The order of the seats is `bench` in `src/lib/courts.ts`, and a test fails if it and the list of justices differ. An author who has left the Court has no seat, so that card has no drawing. The seats show no party and no president.
 
 On 2026-12-31 the page showed:
 

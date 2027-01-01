@@ -3,7 +3,8 @@ import type { TermMonth } from "../lib/courts";
 import { formatCount } from "../lib/format";
 import { formatMonth } from "../lib/president";
 
-// The opinions of each month of a term as one bar, which leads to the month's opinions. A month
+// The opinions of each month of a term as one bar, which leads to the month's opinions. That is
+// why it has no ChartTips, which would lie over the links. A month
 // that has not begun has no number, because that could be read as a month without opinions.
 
 type Props = { months: TermMonth[] };
@@ -33,11 +34,11 @@ const columns = months.map((month) => {
 
 <ol role="list" aria-label="Opinions by month">
   {
-    columns.map(({ href, description, isAhead, total, short, top, signedTop, signed, unsigned }) => {
+    columns.map(({ href, description, isAhead, total, short, top, signedTop, signed, unsigned }, index) => {
       const Column = href ? "a" : "div";
       return (
         <li>
-          <Column class:list={["month", { ahead: isAhead }]} href={href} title={description}>
+          <Column class:list={["month", { ahead: isAhead, late: index >= columns.length / 2 }]} href={href}>
             <span class="text">{description}</span>
             <svg aria-hidden="true">
               {signed > 0 && <rect class="signed" y={`${signedTop}%`} width="100%" height={`${100 - signedTop}%`} />}
@@ -54,6 +55,7 @@ const columns = months.map((month) => {
 
 <style>
   ol {
+    position: relative;
     display: grid;
     grid-auto-columns: minmax(0, 1fr);
     grid-auto-flow: column;
@@ -65,19 +67,40 @@ const columns = months.map((month) => {
 
   .month {
     display: block;
-    position: relative;
     text-align: center;
     text-decoration: none;
   }
 
-  /* For a screen reader, which gets the month in words and not the drawing. */
-  .text {
+  /* A screen reader always gets the month in words. Others see them at the top of the chart, on
+     the side away from the bar, while the pointer or the focus is on the month. */
+  .text:not(:is(a, div):is(:hover, :focus-visible) > *) {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+
+  :is(:hover, :focus-visible) > .text {
+    position: absolute;
+    top: 0;
+    right: 0;
+    z-index: 1;
+    padding: 0.4rem 0.7rem;
+    border: 1px solid var(--rule);
+    border-left: 4px solid var(--accent);
+    border-radius: 6px;
+    background: var(--surface);
+    box-shadow: var(--shadow);
+    font: var(--text-xs) / 1.45 var(--sans);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  .late > .text {
+    right: auto;
+    left: 0;
   }
 
   svg {
@@ -93,12 +116,12 @@ const columns = months.map((month) => {
   }
 
   rect {
-    stroke: var(--brand);
+    stroke: var(--accent);
     stroke-width: 1.5;
   }
 
   .signed {
-    fill: var(--brand);
+    fill: var(--accent);
   }
 
   /* Hollow, so that no one has to tell two colours apart. */
@@ -122,7 +145,7 @@ const columns = months.map((month) => {
   a .name {
     color: var(--ink);
     text-decoration: underline;
-    text-decoration-color: var(--brand);
+    text-decoration-color: var(--accent);
     text-underline-offset: 0.2em;
   }
 
@@ -140,6 +163,10 @@ const columns = months.map((month) => {
 
   /* Forced colours do not reach the fill and the stroke of a drawing. */
   @media (forced-colors: active) {
+    .month svg {
+      border-color: CanvasText;
+    }
+
     rect {
       stroke: CanvasText;
     }

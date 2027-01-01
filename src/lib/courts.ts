@@ -52,27 +52,34 @@ const nameOf = (code: string): string => {
  */
 export const bench = ["AB", "NG", "SS", "T", "R", "A", "EK", "BK", "KJ"];
 
-/** What a justice did in a case. */
-export type Side = "majority" | "dissent" | "no part";
-export type Sides = Readonly<Record<string, Side>>;
+/** Where a justice stood, by the values of `court_justice_positions`, and its words in the drawing. */
+export const positionWords = {
+  majority: "In the majority",
+  "concurred-in-judgment": "Concurred in the judgment",
+  "in-part": "Agreed in part",
+  dissented: "Dissented",
+  "did-not-take-part": "Did not take part",
+} as const;
+
+export type Position = keyof typeof positionWords;
+export type Sides = Readonly<Record<string, Position>>;
 
 /** The drawing of the bench in words. `sides` has the justices whose side is known. */
 export function benchDescription(
   authorCode: string,
   sides: Sides = {},
 ): string {
-  const on = (side: Side) =>
-    bench.filter((code) => sides[code] === side).map(nameOf);
-  const say = (words: string, names: string[]) =>
-    names.length > 0 ? [`${words}: ${names.join(", ")}.`] : [];
   return [
     "The nine seats of the Court.",
     isSigned(authorCode)
       ? `${nameOf(authorCode)} wrote the opinion.`
       : "The opinion names no author.",
-    ...say("In the majority", on("majority")),
-    ...say("In dissent", on("dissent")),
-    ...say("Took no part", on("no part")),
+    ...Object.entries(positionWords).flatMap(([position, words]) => {
+      const names = bench
+        .filter((code) => sides[code] === position)
+        .map(nameOf);
+      return names.length > 0 ? `${words}: ${names.join(", ")}.` : [];
+    }),
   ].join(" ");
 }
 

@@ -45,14 +45,14 @@ const most = Math.max(1, ...justices.map(({ count }) => count));
     height: 3.5rem;
     margin-inline: auto;
     border-bottom: 2px solid var(--ink);
-    fill: var(--brand);
+    fill: var(--accent);
   }
 
   .seat {
     display: block;
     width: 2.4rem;
     margin: 0.4rem auto 0.2rem;
-    fill: var(--brand);
+    fill: var(--accent);
     stroke: var(--ink);
     stroke-width: 1;
     overflow: visible;
@@ -84,8 +84,13 @@ const most = Math.max(1, ...justices.map(({ count }) => count));
       stroke: CanvasText;
     }
 
+    .bar {
+      border-color: CanvasText;
+    }
+
     .none .seat {
       fill: Canvas;
+      stroke: CanvasText;
     }
   }
 </style>

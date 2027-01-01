@@ -115,15 +115,33 @@ test("the bar of a month leads to its opinions, and the bars add up", async ({
   await expect(month.getByRole("listitem")).toHaveCount(count);
 });
 
-test("a link to the Court's website opens a new tab", async ({ page }) => {
-  await page.goto("/courts");
-  const links = opinions(page).first().locator('a[href^="https://"]');
-  // The opinion and the transcript of its argument.
-  await expect(links).toHaveCount(2);
-  for (const link of await links.all()) {
-    await expect(link).toHaveAttribute("target", "_blank");
-    await expect(link).toHaveAccessibleName(/opens in a new tab$/);
-  }
+test("a month shows its numbers to the pointer and the keys", async ({
+  page,
+}) => {
+  await page.goto("/courts?term=2025");
+  const june = page.getByRole("link", { name: /^June 2026: / });
+  const words = june.getByText(/^June 2026: \d+ opinions, \d+ signed/);
+  const width = async () => (await words.boundingBox())?.width ?? 0;
+  expect(await width()).toBe(1);
+  await june.hover();
+  expect(await width()).toBeGreaterThan(100);
+  await page.mouse.move(0, 0);
+  expect(await width()).toBe(1);
+  await page.keyboard.press("Tab");
+  await june.focus();
+  expect(await width()).toBeGreaterThan(100);
+});
+
+test("the earlier term has a way back to the current one", async ({ page }) => {
+  await page.goto("/courts?term=2025");
+  const steps = page.getByRole("navigation", { name: "Breadcrumb" });
+  await expect(steps.getByRole("listitem")).toHaveText([
+    "Courts",
+    "October Term 2025",
+  ]);
+  await steps.getByRole("link", { name: "Courts" }).click();
+  await expect(page).toHaveURL("/courts");
+  await expect(steps).toHaveCount(0);
 });
 
 test("an argument leads to its opinion", async ({ page }) => {

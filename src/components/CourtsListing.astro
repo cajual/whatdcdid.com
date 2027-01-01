@@ -13,10 +13,11 @@ import { formatMonth } from "../lib/president";
 import type { CourtsPage } from "../queries/courts";
 import { ordersUrl } from "../supreme-court/pages";
 import CourtArgumentRows from "./CourtArgumentRows.astro";
-import CourtLink from "./CourtLink.astro";
 import CourtMonths from "./CourtMonths.astro";
 import CourtOpinionCard from "./CourtOpinionCard.astro";
+import ExternalLink from "./ExternalLink.astro";
 import FilterLinks from "./FilterLinks.astro";
+import Icon from "./Icon.astro";
 import SignedByJustice from "./SignedByJustice.astro";
 
 // Everything on the page on the Supreme Court under its introduction. The page only runs the
@@ -44,7 +45,6 @@ const signed = opinions.filter(({ authorCode }) => isSigned(authorCode)).length;
 const withOpinion = argued.filter(({ opinions }) => opinions.length > 0).length;
 const isLoaded = counts !== null || opinions.length > 0 || argued.length > 0;
 const byMonth = Map.groupBy(opinions, ({ decidedOn }) => monthOf(decidedOn));
-const other = term === current ? current - 1 : current;
 ---
 
 <FilterLinks
@@ -60,8 +60,9 @@ const other = term === current ? current - 1 : current;
   isLoaded ? (
     <>
       <div class="figures">
-        <div class="card">
+        <div class="card edged">
           <a class="figure" href="#opinions">
+            <Icon name="courts" tile />
             <b>{formatCount(opinions.length)}</b>{" "}
             <span class="label">{opinions.length === 1 ? "Opinion" : "Opinions"} listed by the Court</span>
           </a>{" "}
@@ -72,8 +73,9 @@ const other = term === current ? current - 1 : current;
           {opinions.length > 0 && <CourtMonths months={termMonths(opinions, term, now)} />}{" "}
           {opinionGapSentences(counts).map((sentence) => <p class="note">{sentence}</p>)}
         </div>{" "}
-        <div class="card">
+        <div class="card edged">
           <a class="figure" href="#arguments">
+            <Icon name="speech" tile />
             <b>{formatCount(argued.length)}</b>{" "}
             <span class="label">{argued.length === 1 ? "Argument" : "Arguments"} with a transcript posted</span>
           </a>{" "}
@@ -93,14 +95,14 @@ const other = term === current ? current - 1 : current;
           </p>
         </div>{" "}
         {signed > 0 && (
-          <section class="card wide">
+          <section class="card edged wide">
             <h2>Who signed the opinions</h2>
             <SignedByJustice opinions={opinions} />
           </section>
         )}
       </div>
       <p class="note">
-        These lists leave out the Court's orders, so this page does not show everything the Court did. The Court publishes them as <CourtLink href={ordersUrl(term)} text="Orders of the Court" about={`October Term ${term}`} />.
+        These lists leave out the Court's orders, so this page does not show everything the Court did. The Court publishes them as <ExternalLink href={ordersUrl(term)} showSite>Orders of the Court</ExternalLink>.
       </p>
       <section id="opinions">
         <h2>Opinions</h2>
@@ -135,20 +137,6 @@ const other = term === current ? current - 1 : current;
   )
 }
 
-<nav class="next" aria-label="Where to go next">
-  <ul role="list">
-    {
-      [
-        { href: courtsPath(other, current), text: `The Court in October Term ${other}` },
-        { href: "/votes", text: "How Congress voted" },
-        { href: "/president", text: "What the president signed" },
-      ].map(({ href, text }) => (
-        <li><a class="card" href={href}>{text}<span aria-hidden="true">→</span></a></li>
-      ))
-    }
-  </ul>
-</nav>
-
 <style>
   .figures {
     display: grid;
@@ -175,7 +163,7 @@ const other = term === current ? current - 1 : current;
     display: flex;
     flex-wrap: wrap;
     gap: 0 0.75rem;
-    align-items: baseline;
+    align-items: center;
     text-decoration: none;
   }
 
@@ -186,7 +174,7 @@ const other = term === current ? current - 1 : current;
   .label {
     font: 700 1.2rem / 1.3 var(--head);
     text-decoration-line: underline;
-    text-decoration-color: var(--brand);
+    text-decoration-color: var(--accent);
     text-underline-offset: 0.2em;
   }
 
@@ -225,13 +213,13 @@ const other = term === current ? current - 1 : current;
   .key rect,
   .track {
     fill: var(--surface);
-    stroke: var(--brand);
+    stroke: var(--accent);
     stroke-width: 1.5;
   }
 
   .key .signed rect,
   .done {
-    fill: var(--brand);
+    fill: var(--accent);
   }
 
   .progress {
@@ -293,45 +281,8 @@ const other = term === current ? current - 1 : current;
     gap: var(--space-3);
   }
 
-  .next {
-    margin-top: var(--space-5);
-  }
-
-  .next ul {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-    gap: var(--space-3);
-  }
-
-  .next a {
-    display: flex;
-    gap: var(--space-3);
-    justify-content: space-between;
-    font: 700 1.2rem / 1.3 var(--head);
-    text-decoration: none;
-  }
-
-  .next span {
-    color: var(--brand);
-    transition: translate 0.15s;
-  }
-
-  .next a:hover {
-    border-color: var(--brand);
-  }
-
-  .next a:hover span {
-    translate: 0.3rem;
-  }
-
   .empty {
     margin-top: var(--space-4);
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .next span {
-      transition: none;
-    }
   }
 
   /* Forced colours do not reach the fill and the stroke of a drawing. */

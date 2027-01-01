@@ -8,7 +8,7 @@ import {
 } from "../lib/courts";
 import { formatDate } from "../lib/format";
 import type { OpinionRow } from "../queries/courts";
-import CourtLink from "./CourtLink.astro";
+import ExternalLink from "./ExternalLink.astro";
 import JusticeBench from "./JusticeBench.astro";
 
 // One opinion. The parts always come in this order: the case, the result, what the Court decided,
@@ -32,7 +32,7 @@ const {
 const hasBench = !isSigned(authorCode) || bench.includes(authorCode);
 ---
 
-<li class="card" id={`opinion-${rNumber}`}>
+<li class="card edged" id={`opinion-${rNumber}`}>
   <div class="case">
     {isEmergencyRuling(docketNumber) && <span class="chip">Ruling on an emergency application</span>}{" "}
     <h4>{caseName}</h4>{" "}
@@ -50,9 +50,9 @@ const hasBench = !isSigned(authorCode) || bench.includes(authorCode);
     {hasBench && <JusticeBench authorCode={authorCode} />}
   </div>{" "}
   <div class="links">
-    <CourtLink href={pdfUrl} text="Opinion (PDF)" about={caseName} />{" "}
+    <ExternalLink href={pdfUrl} label={`Opinion (PDF), ${caseName}`}>Opinion (PDF)</ExternalLink>{" "}
     {argued.map(({ arguedOn, transcriptUrl }) => (
-      <CourtLink href={transcriptUrl} text={`Argument of ${formatDate(arguedOn)} (PDF)`} about={caseName} />
+      <ExternalLink href={transcriptUrl} label={`Argument of ${formatDate(arguedOn)} (PDF), ${caseName}`}>Argument of {formatDate(arguedOn)} (PDF)</ExternalLink>
     ))}{" "}
     <span>No. {docketNumber}</span>{" "}
     {revisedOn.length > 0 && <span>{revisedLine(revisedOn)}</span>}
@@ -64,14 +64,13 @@ const hasBench = !isSigned(authorCode) || bench.includes(authorCode);
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-    border-top: 4px solid var(--brand);
     font: var(--text-sm) / 1.5 var(--sans);
     scroll-margin-top: var(--space-3);
   }
 
   /* The opinion that a link led to. */
   li:target {
-    outline: 3px solid var(--brand);
+    outline: 3px solid var(--accent);
     outline-offset: 2px;
   }
 
@@ -95,7 +94,7 @@ const hasBench = !isSigned(authorCode) || bench.includes(authorCode);
   figure {
     margin: 0;
     padding: var(--space-2) var(--space-3);
-    border-left: 4px solid var(--brand);
+    border-left: 4px solid var(--accent);
     background: var(--bg);
   }
 

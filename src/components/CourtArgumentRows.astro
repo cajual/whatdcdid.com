@@ -2,7 +2,10 @@
 import { courtsPath } from "../lib/courts";
 import { formatDate } from "../lib/format";
 import type { ArgumentRow } from "../queries/courts";
-import CourtLink from "./CourtLink.astro";
+import ExternalLink from "./ExternalLink.astro";
+import Icon from "./Icon.astro";
+
+// A case with one opinion on this site is a card that leads to it.
 
 type Props = {
   arguments: ArgumentRow[];
@@ -16,7 +19,7 @@ const { arguments: argued, current } = Astro.props;
 <ul role="list" aria-label="Arguments">
   {
     argued.map(({ docketNumber, arguedOn, caseName, transcriptUrl, opinions }) => (
-      <li class:list={["card", { listed: opinions.length > 0 }]}>
+      <li class:list={["card", { listed: opinions.length > 0, "linked lifts": opinions.length === 1 }]}>
         <div class="when">
           <time datetime={arguedOn}>{formatDate(arguedOn)}</time>{" "}
           <span>No. {docketNumber}</span>
@@ -24,10 +27,10 @@ const { arguments: argued, current } = Astro.props;
         <h3>{caseName}</h3>{" "}
         <div class="links">
           {opinions.map(({ term, rNumber, decidedOn }) => (
-            <a href={`${courtsPath(term, current)}#opinion-${rNumber}`}>Opinion listed, {formatDate(decidedOn)}<span aria-hidden="true">&nbsp;→</span></a>
+            <a class:list={["opinion", { cover: opinions.length === 1 }]} href={`${courtsPath(term, current)}#opinion-${rNumber}`}>Opinion listed, {formatDate(decidedOn)} <Icon name="arrow" /></a>
           ))}{" "}
           {opinions.length === 0 && <span>No opinion listed under this docket number</span>}{" "}
-          <CourtLink href={transcriptUrl} text="Transcript (PDF)" about={`${caseName}, ${formatDate(arguedOn)}`} />
+          <ExternalLink href={transcriptUrl} label={`Transcript (PDF), ${caseName}, ${formatDate(arguedOn)}`}>Transcript (PDF)</ExternalLink>
         </div>
       </li>
     ))
@@ -53,7 +56,7 @@ const { arguments: argued, current } = Astro.props;
   }
 
   .listed {
-    border-left: 4px solid var(--brand);
+    border-left: 4px solid var(--accent);
   }
 
   .when,
@@ -70,6 +73,12 @@ const { arguments: argued, current } = Astro.props;
 
   .links {
     margin-top: auto;
+  }
+
+  .opinion {
+    display: inline-flex;
+    gap: 0.4rem;
+    align-items: center;
   }
 
   h3 {

@@ -1,9 +1,11 @@
 ---
 import CourtsListing from "../components/CourtsListing.astro";
 import Sources from "../components/Sources.astro";
+import { currentCongress } from "../congress/congresses";
 import { db } from "../db/instance";
 import Base from "../layouts/Base.astro";
 import { parseTerm, termSentence } from "../lib/courts";
+import { afterCourts } from "../lib/next-pages";
 import { now } from "../lib/now";
 import { SITE_NAME } from "../lib/site";
 import { courtsPage } from "../queries/courts";
@@ -18,7 +20,7 @@ const term = parseTerm(Astro.url.searchParams.get("term"), time);
 const { updated, ...listing } = await courtsPage(db, term);
 ---
 
-<Base title={`Courts | ${SITE_NAME}`} lastUpdated={updated} sources={["Supreme Court"]}>
+<Base title={`Courts | ${SITE_NAME}`} lastUpdated={updated} sources={["Supreme Court"]} {...(term === current ? {} : { trail: { current: `October Term ${term}` } })} next={afterCourts(currentCongress(time))}>
   <h1>Supreme Court</h1>
   <p>
     The opinions of the Supreme Court and the cases argued before it, from the lists on the Court's own website. {termSentence(term, current)}
