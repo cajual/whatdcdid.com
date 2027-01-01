@@ -4,15 +4,13 @@ import { RequestError, readBody, withTimeout } from "../ingest/fetch";
 // docs/wiki/integration-supreme-court.md describes the pages.
 
 // The only parts of the site we read. Its robots.txt closes /rss/, /images/, and /cdn/.
-const roots = [
-  "https://www.supremecourt.gov/opinions/slipopinion/",
-  "https://www.supremecourt.gov/oral_arguments/argument_transcript/",
-];
+const pages =
+  /^https:\/\/www\.supremecourt\.gov\/(?:opinions\/slipopinion\/|oral_arguments\/argument_transcript\/|docket\/docketfiles\/html\/public\/[a-z\d-]+\.html$)/;
 const userAgent = "records-reader/1.0";
 const timeoutMs = 20_000;
 // robots.txt asks for one second. A timer can end slightly early.
 const gapMs = 1_100;
-// The longest list recorded is 0.1 MB.
+// The longest list recorded is 0.1 MB, and the longest docket page seen is 0.3 MB.
 const maxBytes = 1_000_000;
 
 /** A request to supremecourt.gov that failed. The message never quotes the body. */
@@ -54,8 +52,8 @@ export function createSupremeCourtClient(options: {
   return {
     async get(address) {
       const url = URL.parse(address);
-      if (!url || !roots.some((root) => url.href.startsWith(root))) {
-        throw new TypeError(`"${address}" is not one of the lists we read`);
+      if (!url || !pages.test(url.href)) {
+        throw new TypeError(`"${address}" is not one of the pages we read`);
       }
       const label = `GET ${url.pathname}`;
       if (requests > 0) await delay(gapMs);

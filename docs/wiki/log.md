@@ -557,3 +557,7 @@ Design system has new colours for Agencies and for the president in the dark the
 ## [2026-12-31] add | The courts page
 
 The courts page is new: what it counts, what it must not say, how the bench is drawn, and what to change when the Court's membership changes. The home page describes the Courts column and the tracker of the Supreme Court's opinions, the methodology page lists its new section, and architecture gives the sources of both pages.
+
+## [2026-12-31] add | Who won and how the justices voted
+
+Supreme Court has a section on the Court's docket pages: what is stored, when a page is read, the values of the result and the positions, every reason for a null, the counts of a run, and how to confirm the roster of justices. Data model and Architecture say what changed for them. The index now has a line for Supreme Court.

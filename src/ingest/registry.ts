@@ -10,8 +10,8 @@ import type { Source } from "./types";
 
 /**
  * The sources `pnpm run ingest` runs, in this order. A source whose rows refer to members
- * goes after `members`. `supreme-court` sends four requests and `nominations` at most 500, so they go
- * before the sources that can work until the deadline.
+ * goes after `members`. `supreme-court` sends at most 24 requests and `nominations` at most 500, so they
+ * go before the sources that can work until the deadline.
  */
 export const sources: Source[] = [
   heartbeat,
