@@ -171,9 +171,10 @@ const sizeOf = (amount: bigint) => (amount < 0n ? -amount : amount);
 </section>
 
 {
-  years.length > 1 && (norm || yearFacts.length > 0) && (
+  // The line comes out below the chart, also when nothing stands beside it.
+  years.length > 1 && (
     <div class="stretch">
-      <div class="metro on-right beside-norm">
+      <div class:list={["metro", "on-right", norm || yearFacts.length > 0 ? "beside-norm" : "short"]}>
         <span class="port out" aria-hidden="true"></span>
         {norm && (
           <div>

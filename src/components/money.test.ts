@@ -356,3 +356,18 @@ test("with one complete year there is no chart of years and nothing to compare i
   expect(text).toContain("a deficit of $1.99 trillion");
   expect(text).not.toMatch(/Each fiscal year|largest deficit|Median|norm/);
 });
+
+test("the line that goes into the ground above the chart of years comes out below it, also without a callout", async () => {
+  const portsIn = async (months: MoneyPage["months"]) => {
+    const html = await htmlOf({ ...full, debt: null, months, outlays: null });
+    expect(html).toContain('class="years"');
+    return [...html.matchAll(/class="port (into|out)"/g)].map(
+      ([, kind]) => kind,
+    );
+  };
+  // Out of the title, into the ground above the chart, and out below it.
+  const ports = ["out", "into", "out"];
+  expect(await portsIn(yearsWith(1, 2))).toEqual(ports);
+  // Two equal deficits have no largest, and two years no middle one.
+  expect(await portsIn(yearsWith(1, 1))).toEqual(ports);
+});
