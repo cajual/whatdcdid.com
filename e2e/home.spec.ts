@@ -455,7 +455,8 @@ for (const width of [320, 390, 820, 1280, 2560]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
     expect(await sidewaysScroll(page)).toBe(0);
-    const { drawn, touched } = await page.evaluate(() => {
+    const { drawn, pathsWithoutPoints, touched } = await page.evaluate(() => {
+      let pathsWithoutPoints = 0;
       const isShown = (element: Element) =>
         element.getClientRects().length > 0 &&
         getComputedStyle(element).visibility !== "hidden";
@@ -471,7 +472,10 @@ for (const width of [320, 390, 820, 1280, 2560]) {
           if (!matrix) return [];
           const length = line.getTotalLength();
           // In screen pixels, a point for every 6 of them.
-          const count = Math.ceil((length * matrix.a) / 6);
+          // Not `matrix.a`, which is below zero in a mirrored or turned drawing.
+          const scale = Math.hypot(matrix.a, matrix.b);
+          const count = Math.ceil((length * scale) / 6);
+          if (!(count > 0)) pathsWithoutPoints++;
           return Array.from({ length: count + 1 }, (_, index) => {
             const at = line.getPointAtLength((length * index) / count);
             return new DOMPoint(at.x, at.y).matrixTransform(matrix);
@@ -499,6 +503,7 @@ for (const width of [320, 390, 820, 1280, 2560]) {
       }
       return {
         drawn: points.length,
+        pathsWithoutPoints,
         touched: texts
           .filter(({ box }) =>
             points.some(
@@ -510,6 +515,7 @@ for (const width of [320, 390, 820, 1280, 2560]) {
       };
     });
     expect(drawn).toBeGreaterThan(5000);
+    expect(pathsWithoutPoints).toBe(0);
     expect(touched).toEqual([]);
   });
 }

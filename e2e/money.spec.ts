@@ -387,13 +387,17 @@ const touchedByLine = (page: Page) =>
       boxes.push(level.getBoundingClientRect());
     }
     const straight = boxes.length;
+    let pathsWithoutPoints = 0;
     for (const path of root.querySelectorAll<SVGGeometryElement>(
       "path.metro-colour",
     )) {
       const matrix = path.getScreenCTM();
       if (!isShown(path) || !matrix) continue;
       const length = path.getTotalLength();
-      const count = Math.ceil((length * matrix.a) / 6);
+      // Not `matrix.a`, which is below zero in a mirrored or turned drawing.
+      const scale = Math.hypot(matrix.a, matrix.b);
+      const count = Math.ceil((length * scale) / 6);
+      if (!(count > 0)) pathsWithoutPoints++;
       for (let index = 0; index <= count; index++) {
         const at = path.getPointAtLength((length * index) / count);
         const { x, y } = new DOMPoint(at.x, at.y).matrixTransform(matrix);
@@ -420,6 +424,7 @@ const touchedByLine = (page: Page) =>
     }
     return {
       lines: [straight, boxes.length - straight] as const,
+      pathsWithoutPoints,
       touched: things
         .filter(({ box }) =>
           boxes.some(
@@ -447,9 +452,10 @@ for (const width of [320, 390, 820, 1280, 2560]) {
         }
       }
       expect(await sidewaysScroll(page)).toBe(0);
-      const { lines, touched } = await touchedByLine(page);
+      const { lines, pathsWithoutPoints, touched } = await touchedByLine(page);
       expect(lines[0]).toBeGreaterThan(8);
       expect(lines[1]).toBeGreaterThan(50);
+      expect(pathsWithoutPoints).toBe(0);
       expect(touched).toEqual([]);
     }
   });
