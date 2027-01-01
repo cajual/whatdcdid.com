@@ -78,7 +78,7 @@ test("the last page has no next, and the first session's list is read too", () =
 
 test("the list of a session that has not begun is empty and has no next page", () => {
   const list = fixture("house-vote-list.120.1.unbegun.json");
-  expect(houseVoteListPage.parse(list)).toEqual({ items: [] });
+  expect(houseVoteListPage.parse(list)).toEqual({ items: [], count: 0 });
 });
 
 test("a malformed entry of a list is null, and the others are kept", () => {

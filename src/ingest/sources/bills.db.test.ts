@@ -52,7 +52,7 @@ type Detail = {
     summaries?: { count: number };
   };
 };
-type List = { bills: unknown[]; pagination: { next?: string } };
+type List = { bills: unknown[]; pagination: { count: number; next?: string } };
 
 function fixture<T>(name: string): T {
   const file = new URL(
@@ -99,11 +99,16 @@ function listed(number: number, updateDate = "2026-12-01") {
   };
 }
 
-function page(items: unknown[], next?: string): List {
+/** A page of the list. Only the count of the first page is read. */
+function page(items: unknown[], next?: string, count = items.length): List {
   return {
     bills: items,
-    pagination:
-      next === undefined ? {} : { next: `https://api.congress.gov${next}` },
+    pagination: {
+      count,
+      ...(next === undefined
+        ? {}
+        : { next: `https://api.congress.gov${next}` }),
+    },
   };
 }
 
@@ -805,6 +810,10 @@ test("no table is locked while a request is in flight", async () => {
         await lockTables();
         return client.getAll(...args);
       },
+      getList: async (...args) => {
+        await lockTables();
+        return client.getList(...args);
+      },
       get remaining() {
         return client.remaining;
       },
@@ -887,13 +896,142 @@ test("a bill without a sponsor is stored with a null sponsor", async () => {
 test("a bill that two list pages carry is stored and fetched once", async () => {
   const api = manyBills(3);
   const secondPage = `${list119}?offset=250`;
-  api[list119] = page([listed(1), listed(2)], `${secondPage}&limit=250`);
+  api[list119] = page([listed(1), listed(2)], `${secondPage}&limit=250`, 3);
   api[secondPage] = page([listed(2), listed(3)]);
   const { deps, requests } = setUp(api);
   expect(await runSource(deps, bills)).toEqual(succeeded);
   expect(detailsIn(requests)).toEqual([1, 2, 3]);
   expect(await storedBills()).toHaveLength(3);
   expect(await latestSummary()).toMatchObject({ listed: 3, fetched: 3 });
+});
+
+test("a list with fewer different bills than its count fails the run, and the next run asks from the same time", async () => {
+  const at = (time: string) => ({ now: new Date(`2026-12-30T${time}:00Z`) });
+  const api = manyBills(4);
+  const whole = api[list119];
+  api[list119] = page([]);
+  expect(await runSource(setUp(api, at("10:00")).deps, bills)).toEqual(
+    succeeded,
+  );
+
+  // Bill 2 is on both pages and bill 4 on none.
+  const secondPage = `${list119}?offset=250`;
+  api[list119] = page([listed(1), listed(2)], secondPage, 4);
+  api[secondPage] = page([listed(2), listed(3)]);
+  const short = setUp(api, at("10:30"));
+  expect(await runSource(short.deps, bills)).toEqual({
+    source: "bills",
+    status: "failed",
+    error: "bills: the list /bill/119 has 3 of its 4 bills",
+    summary: expect.objectContaining({ listed: 0, fetched: 0 }),
+  });
+  expect(short.requests).toEqual([list119, secondPage]);
+  expect(await storedBills()).toEqual([]);
+
+  api[list119] = whole;
+  const { deps, urls } = setUp(api, at("11:00"));
+  expect(await runSource(deps, bills)).toEqual(succeeded);
+  expect(urls[0]?.searchParams.get("fromDateTime")).toBe(
+    "2026-12-30T09:00:00Z",
+  );
+  expect(await completeNumbers()).toEqual([1, 2, 3, 4]);
+});
+
+test("a short list leaves the other Congress's bills and the bills waiting for a detail to be stored", async () => {
+  const api = manyBills(9, { 9: status(500) });
+  api[list119] = page([listed(8), listed(9)]);
+  const first = setUp(api, { now: new Date("2027-01-02T10:00:00Z") });
+  expect(await runSource(first.deps, bills)).toEqual(succeeded);
+  const before = await storedBill(8);
+  expect(before.stage).not.toBe("died");
+  expect(await completeNumbers()).toEqual([8]);
+
+  addBill(api, 9);
+  const secondPage = `${list119}?offset=250`;
+  const whole = page([listed(1)]);
+  api[list119] = page([listed(1), listed(2)], secondPage, 4);
+  api[secondPage] = page([listed(2), listed(3)]);
+  const in120 = { ...listed(50), congress: 120 };
+  api[list120] = page([in120]);
+  api["/v3/bill/120/hr/50"] = {
+    bill: {
+      ...in120,
+      sponsors: [],
+      legislationUrl:
+        "https://www.congress.gov/bill/120th-congress/house-bill/50",
+    },
+  };
+  const short = setUp(api, { now: during120 });
+  expect(await runSource(short.deps, bills)).toEqual({
+    source: "bills",
+    status: "failed",
+    error: "bills: the list /bill/119 has 3 of its 4 bills",
+    summary: expect.objectContaining({ listed: 1, fetched: 2 }),
+  });
+  // None of the bills on the short list is stored.
+  expect(await completeNumbers()).toEqual([8, 9, 50]);
+  expect(await storedBills()).toHaveLength(3);
+  // The short list may have left out the action that settled the bill.
+  expect(await storedBill(8)).toEqual(before);
+
+  api[list119] = whole;
+  const { deps, urls } = setUp(api, { now: during120 });
+  expect(await runSource(deps, bills)).toEqual(succeeded);
+  expect(urls[0]?.searchParams.get("fromDateTime")).toBe(
+    "2027-01-02T09:00:00Z",
+  );
+  expect((await storedBill(8)).stage).toBe("died");
+});
+
+test.each([undefined, "2", -1])(
+  "a list whose count is %j is not used, and the other Congress's bills are stored",
+  async (count) => {
+    const api = manyBills(1);
+    const next = `https://api.congress.gov${list119}?offset=250`;
+    api[list119] = { bills: [listed(1)], pagination: { count, next } };
+    const in120 = { ...listed(50), congress: 120 };
+    api[list120] = page([in120]);
+    const { deps, requests } = setUp(api, { now: during120, budget: 3 });
+    expect(await runSource(deps, bills)).toEqual({
+      source: "bills",
+      status: "failed",
+      error: "bills: the list /bill/119 gave no count of its bills",
+      summary: expect.objectContaining({ listed: 1, pending: 1 }),
+    });
+    expect(requests).toEqual([list119, list120]);
+    expect(await storedBills()).toMatchObject([{ congress: 120, number: 50 }]);
+  },
+);
+
+test("every short list is named", async () => {
+  const short = page([listed(1)], undefined, 2);
+  const api = { [list119]: short, [list120]: short };
+  const { deps } = setUp(api, { now: during120 });
+  expect(await runSource(deps, bills)).toMatchObject({
+    status: "failed",
+    error:
+      "bills: the list /bill/119 has 1 of its 2 bills; bills: the list /bill/120 has 1 of its 2 bills",
+  });
+  expect(await storedBills()).toEqual([]);
+});
+
+test("a first list that is short is asked for in full again", async () => {
+  const api = manyBills(1);
+  api[list119] = page([listed(1)], undefined, 2);
+  expect((await runSource(setUp(api).deps, bills)).status).toBe("failed");
+  const { deps, urls } = setUp(api);
+  expect((await runSource(deps, bills)).status).toBe("failed");
+  expect(urls[0]?.searchParams.has("fromDateTime")).toBe(false);
+  expect(await storedBills()).toEqual([]);
+});
+
+test("a bill that arrives while the list is read does not fail the run", async () => {
+  const api = manyBills(3);
+  const secondPage = `${list119}?offset=250`;
+  api[list119] = page([listed(1), listed(2)], secondPage, 2);
+  api[secondPage] = page([listed(2), listed(3)]);
+  expect(await runSource(setUp(api).deps, bills)).toEqual(succeeded);
+  expect(await completeNumbers()).toEqual([1, 2, 3]);
 });
 
 test("a run that uses up its budget keeps what it fetched, and the next run fetches the rest", async () => {

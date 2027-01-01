@@ -12,7 +12,12 @@ import {
   runSource,
   sanitizeError,
 } from "./run";
-import type { Source, SourceContext, Tx } from "./types";
+import {
+  IncompleteRun,
+  type Source,
+  type SourceContext,
+  type Tx,
+} from "./types";
 
 // test/db/setup.ts has already checked that this is set and names a test database.
 const testDatabaseUrl = process.env.TEST_DATABASE_URL ?? "";
@@ -177,6 +182,34 @@ test("a source that throws rolls back its writes and records the failure", async
   expect((await latestRun("a")).error).toContain("bad response from feed");
 });
 
+test("a source that returns an IncompleteRun keeps its writes, and its run is failed and moves nothing on", async () => {
+  const seen: (Date | null)[] = [];
+  const incomplete: Source = {
+    id: "a",
+    async run({ tx, since }) {
+      seen.push(since);
+      await insertProbe(tx);
+      return new IncompleteRun(`no feed, ${apiKey}`, { written: 1 });
+    },
+  };
+  for (const _ of [1, 2]) {
+    expect(await runSource(deps, incomplete)).toEqual({
+      source: "a",
+      status: "failed",
+      error: "no feed, REDACTED",
+      summary: { written: 1 },
+    });
+  }
+  expect(await countRows("probe")).toBe(2);
+  expect(await latestRun("a")).toMatchObject({
+    status: "failed",
+    error: "no feed, REDACTED",
+    summary: { written: 1 },
+    finishedAt: expect.any(Date),
+  });
+  expect(seen).toEqual([null, null]);
+});
+
 test.each([
   [
     { status: "succeeded" as const, summary: { failed: 3 } },
@@ -189,6 +222,10 @@ test.each([
   [{ status: "succeeded" as const, summary: {} }, "a succeeded"],
   [{ status: "skipped" as const }, "a skipped"],
   [{ status: "failed" as const, error: "x\n  y" }, "a failed: x y"],
+  [
+    { status: "failed" as const, error: "x", summary: { failed: 3 } },
+    'a failed: x, 3 failed {"failed":3}',
+  ],
 ])("a result is described on one line: %j", (result, line) => {
   expect(describeResult({ source: "a", ...result })).toBe(line);
 });

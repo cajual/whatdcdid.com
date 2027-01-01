@@ -44,8 +44,11 @@ import {
   compareFailedAt,
   compareText,
   type DetailRecord,
+  endRun,
   type Fetched,
   fetchDetails,
+  isShort,
+  type ShortList,
   storeDetails,
   summarizeFailures,
 } from "../details";
@@ -106,12 +109,18 @@ function* inChunks<Item>(items: Item[]): Generator<Item[]> {
   }
 }
 
-/** The bills of every covered Congress that has started, each once. */
+/**
+ * The bills of every covered Congress that has started, each once. A short list adds none, so
+ * that no run takes it for the whole.
+ */
 async function fetchLists(
   client: CongressClient,
   now: Date,
   since: Date | null,
-): Promise<BillListItem[]> {
+): Promise<{
+  listed: BillListItem[];
+  shortLists: (ShortList & { congress: number })[];
+}> {
   const params: Record<string, string> = {};
   if (since !== null) {
     const from = new Date(since.getTime() - listOverlapMs);
@@ -119,19 +128,23 @@ async function fetchLists(
     params.fromDateTime = `${from.toISOString().slice(0, 19)}Z`;
   }
   // Keyed by bill, because one insert cannot write the same row twice and a bill can be on
-  // two pages when the list changes between them. The later answer wins. The API's default
-  // order, newest first, is kept because a scan in the other order skips bills.
+  // two pages when the list changes between them. The later answer wins. No `sort` is sent:
+  // with `updateDate desc`, a list of three days lost 5 of its 897 bills on 2026-12-31. The
+  // API's default order, which is not newest first, lost none.
   const listed = new Map<string, BillListItem>();
+  const shortLists: (ShortList & { congress: number })[] = [];
   for (const congress of coveredCongresses) {
     if (!congressStarted(congress, now)) continue;
-    const items = await client.getAll(
-      `/bill/${congress}`,
-      billListPage,
-      params,
-    );
+    const path = `/bill/${congress}`;
+    const { items, count } = await client.getList(path, billListPage, params);
+    const distinct = new Set(items.map(labelOf)).size;
+    if (isShort({ distinct, count })) {
+      shortLists.push({ congress, path, distinct, count });
+      continue;
+    }
     for (const item of items) listed.set(labelOf(item), item);
   }
-  return [...listed.values()];
+  return { listed: [...listed.values()], shortLists };
 }
 
 /**
@@ -394,11 +407,12 @@ async function fillMilestones({ db, clock, deadline }: SourceContext) {
 /**
  * Works out again the stage of each fetched bill that its Congress left unfinished, so that
  * it becomes "died" even if the API never lists the bill again. A bill whose detail always
- * fails keeps its last stage.
+ * fails keeps its last stage, and so does every bill of a Congress in `unread`, whose list may
+ * have left out a change.
  */
-async function closeEndedCongresses(tx: Tx, now: Date) {
-  const ended = coveredCongresses.filter((congress) =>
-    congressEnded(congress, now),
+async function closeEndedCongresses(tx: Tx, now: Date, unread: number[]) {
+  const ended = coveredCongresses.filter(
+    (congress) => congressEnded(congress, now) && !unread.includes(congress),
   );
   const unfinished = await tx
     .select({
@@ -464,7 +478,7 @@ export const bills: Source = {
 
     // Fetch everything before the first use of `tx`, so no table is locked while a request
     // is in flight.
-    const listed = await fetchLists(client, now, since);
+    const { listed, shortLists } = await fetchLists(client, now, since);
     const candidates = await findCandidates(db, listed);
     const { fetched, failures, stoppedBy } = await fetchDetails(
       ctx,
@@ -506,9 +520,13 @@ export const bills: Source = {
       failures,
       storedCount + unchanged.length,
     );
-    await closeEndedCongresses(tx, now);
+    await closeEndedCongresses(
+      tx,
+      now,
+      shortLists.map(({ congress }) => congress),
+    );
 
-    return {
+    return endRun("bills", shortLists, {
       listed: listed.length,
       fetched: storedCount,
       unchanged: unchanged.length,
@@ -516,6 +534,6 @@ export const bills: Source = {
       pending: await tx.$count(billsTable, eq(billsTable.needsDetail, true)),
       requests: budget - client.remaining,
       stoppedBy,
-    };
+    });
   },
 };
