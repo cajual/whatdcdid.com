@@ -803,6 +803,27 @@ test("an opinion whose link has an odd number of quotation marks is counted, and
   });
 });
 
+test("the only argument of a new term can be one that cannot be read", async () => {
+  const [session = "", rest = ""] = [
+    /[\s\S]*?<\/table>/.exec(pages.arguments2026)?.[0],
+    pages.arguments2026.split("</table>").at(-1),
+  ];
+  // The first session with one row, and no other session.
+  const only = change(
+    session + rest,
+    /<tr>\s*<td[\s\S]*<\/tr>/,
+    argumentRow.replace("10/05/26", "soon"),
+  );
+  const { error, summary } = await run({ arguments2026: only });
+  expect(error).toBeUndefined();
+  expect(summary).toMatchObject({
+    opinionsStored: 76,
+    argumentsStored: 58,
+    argumentsListed2026: 1,
+    argumentsRejected2026: 1,
+  });
+});
+
 test("the only opinion of a new term can be one that cannot be read", async () => {
   const { status, summary } = await run({
     opinions2026: change(

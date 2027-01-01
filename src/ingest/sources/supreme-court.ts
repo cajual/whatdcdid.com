@@ -88,7 +88,8 @@ async function fetchArguments(
   const argued = read("arguments", term, () =>
     readArguments(page, term, today),
   );
-  if (argued?.items.length === 0) {
+  // As for opinions, a list of one cannot show that the page has changed.
+  if (argued?.items.length === 0 && argued.rejected.length > 1) {
     throw new Error(
       `supreme-court: none of the ${argued.rejected.length} arguments of ${term} could be read`,
     );
