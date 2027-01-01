@@ -422,6 +422,27 @@ test("the cards in a row of related pages stay apart", async ({ page }) => {
   expect(Number.parseFloat(gap)).toBeGreaterThan(0);
 });
 
+// WebKit does not place anything against a table row, so a link that covers one would cover the
+// whole table there. The tests have only Chromium, which does not show it.
+test("no link covers a table row", async ({ page }) => {
+  for (const path of pagePaths) {
+    await page.goto(path);
+    const displays = await page.locator(".cover").evaluateAll((links) =>
+      links.map((link) => {
+        let box: Element | null = link;
+        while (box && getComputedStyle(box).position === "static")
+          box = box.parentElement;
+        return box ? getComputedStyle(box).display : "the page";
+      }),
+    );
+    for (const display of new Set(displays))
+      expect(
+        ["block", "flex", "grid", "list-item", "table-cell"],
+        path,
+      ).toContain(display);
+  }
+});
+
 test("every page below a section leads back to it, and every page leads on", async ({
   page,
 }) => {
@@ -451,10 +472,10 @@ test("every page below a section leads back to it, and every page leads on", asy
     await expect(steps.locator("[aria-current=page]")).toHaveText(
       trail.at(-1) ?? "",
     );
-  }
-});
     // The section keeps the Congress that the reader is looking at.
     await expect(steps.getByRole("link").first(), path).toHaveAttribute(
       "href",
       trail[0] === "Congress" ? "/bills?congress=119" : "/",
     );
+  }
+});

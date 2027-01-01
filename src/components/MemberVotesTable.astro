@@ -137,8 +137,8 @@ const numbersOf = (member: MemberVoteTally) => [
             </thead>
             <tbody role="rowgroup">
               {rows.map((member) => (
-                <tr role="row" class={member.isStored && member.bioguideId ? "linked" : undefined}>
-                  <th role="rowheader" scope="row">
+                <tr role="row">
+                  <th role="rowheader" scope="row" class={member.isStored && member.bioguideId ? "linked" : undefined}>
                     {member.isStored && member.bioguideId ? (
                       <a class="cover" href={memberPath(member.bioguideId)}>{member.name}</a>
                     ) : (
@@ -261,7 +261,7 @@ const numbersOf = (member: MemberVoteTally) => [
       text-align: right;
     }
 
-    tbody .linked:hover {
+    tbody tr:has(.cover:hover) {
       background: var(--highlight);
     }
   }

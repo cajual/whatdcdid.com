@@ -25,6 +25,24 @@ test("the whole row of a bill leads to it, and a second link in a row keeps its 
   await expect(page).toHaveURL(billPage ?? "");
 });
 
+for (const path of ["/votes/119/house/2/90002", "/votes/members"]) {
+  test(`a party's letter on ${path} still shows the party's name to the pointer`, async ({
+    page,
+  }) => {
+    await page.goto(path);
+    const letters = page.locator(":is(li, tr):has(.cover) abbr[title]");
+    expect(await letters.count()).toBeGreaterThan(0);
+    await letters.first().scrollIntoViewIfNeeded();
+    const isOnTop = await letters.first().evaluate((letter) => {
+      const { x, y, width, height } = letter.getBoundingClientRect();
+      return (
+        document.elementFromPoint(x + width / 2, y + height / 2) === letter
+      );
+    });
+    expect(isOnTop).toBe(true);
+  });
+}
+
 test("a modifier key with an arrow is left to the browser while a chart has the focus", async ({
   page,
 }) => {

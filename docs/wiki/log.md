@@ -545,3 +545,7 @@ The stage tracker and the stage chart have arrows, a vote's page has a bar with 
 ## [2026-12-31] fix | The trail keeps the Congress
 
 Page frame says that the trail's first step keeps the Congress of the page.
+
+## [2026-12-31] fix | Links that cover a row
+
+Design system says why a link never covers a table row, and why a title stays above the link that covers a card or row.

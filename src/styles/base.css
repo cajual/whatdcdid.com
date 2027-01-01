@@ -156,7 +156,8 @@ a:hover {
   }
 }
 
-/* A link that covers the card or the row it stands in, so that all of it can be clicked. */
+/* A link that covers the card or the row it stands in, so that all of it can be clicked. In a table
+   it covers only its own cell: WebKit does not place anything against a table row. */
 .linked {
   position: relative;
 }
@@ -177,8 +178,9 @@ a:hover {
   outline-offset: 2px;
 }
 
-/* A second link in the card or the row stays above the one that covers it. */
-.linked a:not(.cover) {
+/* A second link in the card or the row stays above the one that covers it, and so does a word that
+   shows its meaning to the pointer. */
+.linked :is(a:not(.cover), [title]) {
   position: relative;
   z-index: 1;
 }

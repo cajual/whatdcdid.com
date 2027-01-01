@@ -46,6 +46,8 @@ A diagram may show only numbers and steps that the page has as text, and adds no
 These classes are in `src/styles/base.css`.
 
 - `linked` on a card or a row, with `cover` on its one main link, makes all of it lead to that link. A second link inside stays above the first and keeps its own page. Never nest links or add a click handler for this.
+- Never put `linked` on a `<tr>`. WebKit does not place anything against a table row, so the link would cover the whole table in Safari. In a table it goes on the cell that holds the link, and the rest of the row stays plain text that can be selected. CI has only Chromium, which does not show the fault, so a test checks what each link is placed against.
+- A covered card or row keeps an element with a `title` above the link, so that the pointer still shows the title. The party letters need this.
 - `lifts` is for a card that leads somewhere: it rises, and its arrow moves. `lights` is for a row: `--highlight` appears behind it with a line in the accent, and stays there on the row in force. The light is a little wider than the text, so the text keeps the page's edges.
 - `segments` is the track for the choices of a filter that are links, with the one in force filled. A filter that is a form is followed by `ActiveFilters`, which names each filter in force and takes it off.
 - Every change takes 0.15 seconds, and none for a reader who asks for less motion. Colours change at once, because a fade would show when the theme changes. Add a new one to the same rule.
