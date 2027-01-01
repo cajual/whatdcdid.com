@@ -14,9 +14,9 @@ A run sends three, built in `src/treasury/schemas.ts`. All are under `https://ap
 | `v1/accounting/mts/mts_table_1` | Table 1 of the Monthly Treasury Statement: receipts, outlays, and deficit by month | 3,180, in 141 statements |
 | `v1/accounting/mts/mts_table_9` | Table 9: receipts by kind and outlays by purpose | 4,653, in 141 statements |
 
-- **Full read once a day.** Treasury can correct a record of any age, and the statement of a September is the only source of a whole fiscal year by purpose. The run therefore reads the full history if the last full read that succeeded started more than 24 hours ago, or if one of the three tables is empty. It finds that read in `ingest_runs`, by `"read": "full"` in the summary. A correction to an old record can take a day to arrive.
+- **Full read once a day.** Treasury can correct a record of any age, and the statement of a September is the only source of a whole fiscal year by purpose. The run therefore reads the full history if the last full read was tried more than 24 hours ago, or if one of the three tables is empty. It finds that read in the summaries in `ingest_runs`. A correction to an old record can take a day to arrive. [When a run fails](#when-a-run-fails) says what happens if a full read fails.
 - **Window in between.** The other runs ask for the debt from 60 days before the newest stored day, and for statements from 90 days before the newest stored one.
-- **One page.** A request asks for 10,000 rows, the most the API allows; 10,001 is answered with a 404. The full history of the debt grows by about 250 rows a year and will pass 10,000 around 2033. From then on every full read fails, because the run does not ask for a second page. The daily full read would therefore stop the source, so a second page has to be added before then.
+- **One page.** A request asks for 10,000 rows, the most the API allows; 10,001 is answered with a 404. The full history of the debt grows by about 250 rows a year and will pass 10,000 around 2033. From then on every full read fails, because the run does not ask for a second page. Corrections to old records would no longer arrive, and an empty database could not be filled, so a second page has to be added before then.
 - **No `fields` parameter.** Treasury's documentation says that leaving fields out can make the API add up rows that look the same without them.
 
 `src/treasury/client.ts` refuses any address outside the API, follows no redirect, gives up after 20 seconds, and stops reading at 10 MB. The largest answer was 2.8 MB. It does not retry, because the next scheduled run does.
@@ -36,7 +36,7 @@ A run sends three, built in `src/treasury/schemas.ts`. All are under `https://ap
 
 ## When a run fails
 
-All three answers have to be complete and add up, or the run fails and stores nothing. A run that succeeds makes the page look up to date. It fails if:
+All three answers have to be complete and add up, or the read fails and nothing of it is stored, because a run that succeeds makes the page look up to date. A read fails if:
 
 - an answer is empty, or the number of its different rows is not the `total-count` that the API gives;
 - an amount is neither a decimal nor `"null"`, or a line that needs an amount has none;
@@ -51,18 +51,35 @@ All three answers have to be complete and add up, or the run fails and stores no
 
 All of these held for the full history on 2026-12-31: for each of the 158 months in every one of the 141 statements. A failure therefore means that the source changed and somebody has to look.
 
-The last rule can fail every run until somebody acts. One withdrawn day of the debt also stops the months and the purposes, because the three tables are written together or not at all. We chose that because the page would otherwise show a figure Treasury no longer gives, under a fresh time.
+### If only the full read fails
+
+A full read can fail on something that the window does not have, such as an old record that breaks a rule or a large answer that arrives too slowly. New days and statements must not wait for that, so the same run then reads the window. If that works, the run succeeds with `"read": "window"`, and `fullReadTriedAt` and `fullReadProblem` in its summary say when the full read was tried and why it failed. The next full read is due 24 hours after that one was tried.
+
+**While full reads keep failing, corrections to records older than the window are not picked up.** The runs succeed all the same, and only the summary of one run a day shows it. This lists the failures:
+
+```sql
+select started_at, summary ->> 'fullReadProblem' as problem
+from ingest_runs
+where source = 'treasury' and summary ->> 'fullReadProblem' is not null
+order by started_at desc;
+```
+
+The run fails if the window cannot be read either. It then has no summary, so the next run tries the full read again. It also fails if a table is empty, because the window would leave a gap that looks like a full history, and if the error came from the database and not from Treasury's answer.
+
+### If a stored record is gone
+
+The last rule can fail every run until somebody acts, if the record is inside the window. One withdrawn day of the debt also stops the months and the purposes, because the three tables are written together or not at all. We chose that because the page would otherwise show a figure Treasury no longer gives, under a fresh time.
 
 ### If Treasury withdraws a record for good
 
-The error of the run names the day or the statement. Deleting stored data is the owner's decision.
+If the record is inside the window, the error of the run names the day or the statement. If it is older, the runs succeed, and `fullReadProblem` is "a stored record is no longer listed" without the day. To find it, compare the stored days and statements with the full lists of the API. Deleting stored data is the owner's decision.
 
 1. Ask the API for that `record_date` and make sure that it has no rows. Wait a day, because Treasury may be loading the record again.
 2. For a day of the debt: `delete from treasury_debt where record_date = '…';`
 3. For a statement, in one transaction: `delete from treasury_outlays_by_function where statement_date = '…';` and `delete from treasury_months where statement_date = '…';`. The months have to go too, because an older statement never replaces a month that came from a newer one.
-4. Run the ingest again. It fills in the months from the statements that are left.
+4. Run the ingest again. A full read fills in the months from the statements that are left.
 
-This does not help if the first record of the history is gone, if a statement between two others is, or if the debt is left with a gap of more than seven days. The run then fails on the rule for that, and the rule in `src/ingest/sources/treasury.ts` has to change.
+This does not help if the first record of the history is gone, if a statement between two others is, or if the debt is left with a gap of more than seven days. The full read then fails on the rule for that, and the rule in `src/ingest/sources/treasury.ts` has to change.
 
 An empty answer for the debt is a fault even after a long holiday, because the window always includes the newest stored day.
 
@@ -74,7 +91,8 @@ Amounts are text in the API and `numeric(20, 2)` in Postgres, which the database
 
 | Field | What it counts |
 | --- | --- |
-| `read` | `full` or `window`. The next runs look for the last `full` here |
+| `read` | `full` or `window`. What was stored came from this read |
+| `fullReadTriedAt`, `fullReadProblem` | Only if a full read failed and the window was read instead: when the run started, and why the full read failed, in one of a few fixed phrases |
 | `debtListed`, `debtStored` | Days of the debt in the answer, and those written because they were new or had changed |
 | `statements` | Monthly statements in the answer |
 | `monthsListed`, `monthsStored` | Different months in those statements, and those written |

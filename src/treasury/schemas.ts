@@ -195,8 +195,13 @@ const addsUp = <Key extends string>(
     (key) => sumOf(parts.map((part) => part[key])) === total[key],
   );
 
+/** Records from Treasury that arrived whole and failed a check of ours. */
+export class CheckError extends Error {
+  override name = "CheckError";
+}
+
 const failureOf = (table: number, statementDate: string) => (problem: string) =>
-  new Error(`treasury: table ${table} of ${statementDate} ${problem}`);
+  new CheckError(`treasury: table ${table} of ${statementDate} ${problem}`);
 
 export type StatementMonth = Amounts<"receipts" | "outlays" | "deficit"> & {
   monthEnd: string;

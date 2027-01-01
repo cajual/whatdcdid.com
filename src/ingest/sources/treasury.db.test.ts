@@ -77,7 +77,13 @@ function add(amount = "", cents = 0n): string {
   return `${sum / 100n}.${String(sum % 100n).padStart(2, "0")}`;
 }
 
-type Answers = { debt?: unknown; table1?: unknown; table9?: unknown };
+type Answers = {
+  debt?: unknown;
+  table1?: unknown;
+  table9?: unknown;
+  /** What a request for a full history gets instead of its answer. */
+  full?: () => Response;
+};
 
 /** What the API would answer: the rows that the filter in the address leaves. */
 function filtered(url: string, body: unknown): unknown {
@@ -94,16 +100,18 @@ async function run(
   answers: Answers = {},
   at = now,
   source: Source = shortHistory,
+  from = db,
 ) {
   const requests: string[] = [];
   const bodies = { debt, table1, table9, ...answers };
   const result = await runSource(
     {
-      db,
+      db: from,
       clock: () => at,
       fetch: async (input) => {
         const url = String(input);
         requests.push(url);
+        if (answers.full && !url.includes("filter")) return answers.full();
         const body = url.includes("debt_to_penny")
           ? bodies.debt
           : url.includes("mts_table_1")
@@ -322,12 +330,146 @@ test("the full history is read again when that was last done more than a day ago
   expect(await read("2027-01-02T12:00:00Z")).toBe("window");
 });
 
-test("a full read that failed does not count as one", async () => {
+test("when a full read is due and fails, the run reads the window", async () => {
+  await run({
+    debt: through(debt, "2026-12-29"),
+    table1: through(table1, "2026-10-31"),
+    table9: through(table9, "2026-10-31"),
+  });
+  const full = () => new Response("Please come back later", { status: 503 });
+  const { status, summary, requests } = await run({ full }, nextDay);
+  expect(status).toBe("succeeded");
+  expect(requests.map((url) => url.includes("filter"))).toEqual([
+    false,
+    true,
+    true,
+    true,
+  ]);
+  expect(summary).toMatchObject({
+    read: "window",
+    fullReadTriedAt: nextDay.toISOString(),
+    fullReadProblem: "status 503",
+    debtStored: 1,
+    linesStored: 20,
+    requests: 4,
+  });
+  const rows = await stored();
+  expect(rows.debt.at(-1)?.recordDate).toBe("2026-12-30");
+  expect(rows.months.at(-1)?.statementDate).toBe("2026-11-30");
+
+  // The next one is due a day after this one was tried, also if it would fail again.
+  const within = await run({ full }, new Date("2027-01-02T12:30:00Z"));
+  expect(within.requests).toHaveLength(3);
+  expect(within.summary).toMatchObject({ read: "window" });
+  expect(within.summary).not.toHaveProperty("fullReadProblem");
+  const after = await run({}, new Date("2027-01-02T12:30:01Z"));
+  expect(after.summary).toMatchObject({ read: "full" });
+  expect(after.summary).not.toHaveProperty("fullReadProblem");
+});
+
+test.each<[string, Answers, string]>([
+  [
+    "gets no response",
+    {
+      full: () => {
+        throw new TypeError("fetch failed");
+      },
+    },
+    "no response",
+  ],
+  [
+    "gets an answer that is no JSON",
+    { full: () => new Response("<p>Maintenance</p>") },
+    "an answer that cannot be used",
+  ],
+  [
+    "gets an answer that breaks off",
+    {
+      full: () =>
+        new Response(
+          new ReadableStream({
+            start: (controller) => controller.error(new Error("reset")),
+          }),
+        ),
+    },
+    "an answer that did not arrive",
+  ],
+  [
+    "finds an old day that is no longer listed",
+    { debt: withoutDay(debt, "2026-10-22") },
+    "a stored record is no longer listed",
+  ],
+  [
+    "finds an old month that does not add up",
+    {
+      table1: altered(table1, named("2026-08-31", "May"), () => ({
+        current_month_dfct_sur_amt: "1.00",
+      })),
+    },
+    "the records failed a check",
+  ],
+])(
+  "a full read that %s leaves what is stored and says why",
+  async (_, answers, problem) => {
+    await run();
+    const before = await stored();
+    const { status, summary } = await run(answers, nextDay);
+    expect(status).toBe("succeeded");
+    expect(summary).toMatchObject({ read: "window", fullReadProblem: problem });
+    expect(await stored()).toEqual(before);
+  },
+);
+
+test("a run fails when the window cannot be read either", async () => {
   await run();
-  const { status } = await run({ table9: null }, nextDay);
+  const before = await stored();
+  const { status, error, requests } = await run({ table9: null }, nextDay);
   expect(status).toBe("failed");
+  expect(error).toContain("mts_table_9: 404");
+  expect(requests).toHaveLength(6);
+  expect(await stored()).toEqual(before);
+  // It has no summary to say that the full read was tried, so the next run tries again.
   const { summary } = await run({}, new Date("2027-01-01T13:00:00Z"));
   expect(summary).toMatchObject({ read: "full" });
+});
+
+test.each([
+  ["the debt", treasuryDebt],
+  ["the months", treasuryMonths],
+  ["the purposes", treasuryOutlaysByFunction],
+])(
+  "a full read that fails while the table of %s is empty fails the run",
+  async (_, table) => {
+    await run();
+    await db.delete(table);
+    const before = await stored();
+    const full = () => new Response(null, { status: 503 });
+    const { status, error, requests } = await run({ full }, later);
+    expect(status).toBe("failed");
+    expect(error).toContain("debt_to_penny: 503");
+    expect(requests).toHaveLength(1);
+    expect(await stored()).toEqual(before);
+  },
+);
+
+test("an error of the database during a full read is not taken for one of Treasury", async () => {
+  await run();
+  const broken: typeof db = Object.create(db, {
+    selectDistinct: {
+      value: () => {
+        throw new Error("connection lost");
+      },
+    },
+  });
+  const { status, error, requests } = await run(
+    {},
+    nextDay,
+    shortHistory,
+    broken,
+  );
+  expect(status).toBe("failed");
+  expect(error).toContain("connection lost");
+  expect(requests).toHaveLength(3);
 });
 
 test("a correction from before the window arrives with the next full read", async () => {
@@ -639,12 +781,6 @@ test.each<[string, Answers, Date, string]>([
     { debt: withoutDay(debt, "2026-12-16") },
     later,
     "the debt by day no longer has 2026-12-16, which is stored",
-  ],
-  [
-    "a day from before the window",
-    { debt: withoutDay(debt, "2026-10-22") },
-    nextDay,
-    "the debt by day no longer has 2026-10-22, which is stored",
   ],
   [
     "the newest statement",

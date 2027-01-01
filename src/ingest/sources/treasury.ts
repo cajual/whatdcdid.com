@@ -18,8 +18,13 @@ import {
   treasuryOutlaysByFunction,
 } from "../../db/schema";
 import { fromCents, sumOf } from "../../treasury/cents";
-import { createTreasuryClient } from "../../treasury/client";
 import {
+  createTreasuryClient,
+  type TreasuryClient,
+  TreasuryError,
+} from "../../treasury/client";
+import {
+  CheckError,
   debtAnswer,
   debtUrl,
   fiscalYearOf,
@@ -61,11 +66,14 @@ const fullHistory: History = {
 // The full history is read once a day, because a correction can be to a record of any age.
 const fullReadEveryMs = 24 * 60 * 60 * 1000;
 
-/** The first days to ask for, or null for the full history of both. */
-async function windowOf(
-  db: SourceContext["db"],
-  now: Date,
-): Promise<{ debt: string; statement: string } | null> {
+/** The first day of the debt and the first statement to ask for. */
+interface Window {
+  debt: string;
+  statement: string;
+}
+
+/** The window before the newest stored records, or null if a table is empty. */
+async function windowOf(db: SourceContext["db"]): Promise<Window | null> {
   const [debt] = await db
     .select({ day: max(treasuryDebt.recordDate) })
     .from(treasuryDebt);
@@ -75,29 +83,49 @@ async function windowOf(
   const [outlay] = await db
     .select({ day: max(treasuryOutlaysByFunction.statementDate) })
     .from(treasuryOutlaysByFunction);
-  const [fullRead] = await db
-    .select({ at: max(ingestRuns.startedAt) })
-    .from(ingestRuns)
-    .where(
-      and(
-        eq(ingestRuns.source, sourceId),
-        eq(ingestRuns.status, "succeeded"),
-        sql`${ingestRuns.summary} ->> 'read' = 'full'`,
-      ),
-    );
-  if (
-    !debt?.day ||
-    !month?.day ||
-    !outlay?.day ||
-    !fullRead?.at ||
-    now.getTime() - fullRead.at.getTime() > fullReadEveryMs
-  ) {
-    return null;
-  }
+  if (!debt?.day || !month?.day || !outlay?.day) return null;
   return {
     debt: daysBefore(debt.day, debtWindowDays),
     statement: daysBefore(outlay.day, statementWindowDays),
   };
+}
+
+/**
+ * Whether the last full read was tried more than a day ago. One that failed counts too, if its
+ * run then read the window: trying again every half hour would only repeat the failure.
+ */
+async function isFullReadDue(
+  db: SourceContext["db"],
+  now: Date,
+): Promise<boolean> {
+  const { source, startedAt, summary } = ingestRuns;
+  const [last] = await db
+    .select({ at: max(startedAt) })
+    .from(ingestRuns)
+    .where(
+      and(
+        eq(source, sourceId),
+        sql`(${summary} ->> 'read' = 'full' or ${summary} ->> 'fullReadTriedAt' is not null)`,
+      ),
+    );
+  return !last?.at || now.getTime() - last.at.getTime() > fullReadEveryMs;
+}
+
+/**
+ * Why a full read failed, in fixed words for the summary, which never has the text of an error.
+ * Null if it was not Treasury's answer that failed it.
+ */
+function problemOf(error: unknown): string | null {
+  if (error instanceof LostRecordError) {
+    return "a stored record is no longer listed";
+  }
+  if (error instanceof CheckError) return "the records failed a check";
+  if (!(error instanceof TreasuryError)) return null;
+  if (error.status === null) return "no response";
+  if (error.status !== 200) return `status ${error.status}`;
+  return error.isTransient
+    ? "an answer that did not arrive"
+    : "an answer that cannot be used";
 }
 
 /**
@@ -112,7 +140,7 @@ function complete<Row>(
   now: Date,
 ): Row[] {
   const fail = (problem: string) =>
-    new Error(`treasury: the list of ${list} has ${problem}`);
+    new CheckError(`treasury: the list of ${list} has ${problem}`);
   if (rows.length === 0) throw fail("no rows");
   const different = new Set(rows.map(keyOf)).size;
   if (different < total) {
@@ -141,7 +169,7 @@ function requireDays(days: string[], first: string | undefined) {
   for (const [index, day] of inOrder.entries()) {
     const before = inOrder[index - 1];
     if (before && daysBefore(day, longestGapDays) > before) {
-      throw new Error(
+      throw new CheckError(
         `treasury: the list of the debt by day has nothing between ${before} and ${day}`,
       );
     }
@@ -159,7 +187,7 @@ function requireStatements(
     const before = inOrder[index - 1];
     const expected = before && monthEndAfter(before);
     if (expected && day !== expected) {
-      throw new Error(
+      throw new CheckError(
         `treasury: the list of statements has none of ${expected}`,
       );
     }
@@ -172,7 +200,7 @@ function requireStart(
   first: string | undefined,
 ) {
   if (first && start !== first) {
-    throw new Error(
+    throw new CheckError(
       `treasury: the list of ${list} starts on ${start} and not on ${first}`,
     );
   }
@@ -206,7 +234,7 @@ function requireSameOutlays(months: StatementMonth[], lines: OutlayLine[]) {
   );
   for (const day of new Set([...ofYear.keys(), ...totals.keys()])) {
     const fail = (period: string) =>
-      new Error(
+      new CheckError(
         `treasury: table 9 of ${day} does not have the outlays of table 1 for ${period}`,
       );
     const year = ofYear.get(day) ?? [];
@@ -219,10 +247,15 @@ function requireSameOutlays(months: StatementMonth[], lines: OutlayLine[]) {
   }
 }
 
+/** A stored record that Treasury no longer lists. */
+class LostRecordError extends CheckError {
+  override name = "LostRecordError";
+}
+
 /** Fails if a stored day or statement that the answer should have is no longer in it. */
 async function requireStored(
   db: SourceContext["db"],
-  window: { debt: string; statement: string } | null,
+  window: Window | null,
   days: { recordDate: string }[],
   lines: OutlayLine[],
 ) {
@@ -234,7 +267,7 @@ async function requireStored(
     .orderBy(treasuryDebt.recordDate);
   const lostDay = storedDays.find(({ day }) => !listed.has(day));
   if (lostDay) {
-    throw new Error(
+    throw new LostRecordError(
       `treasury: the debt by day no longer has ${lostDay.day}, which is stored`,
     );
   }
@@ -247,7 +280,7 @@ async function requireStored(
     .orderBy(statementDate);
   const lost = storedStatements.find(({ day }) => !statements.has(day));
   if (lost) {
-    throw new Error(
+    throw new LostRecordError(
       `treasury: the statement of ${lost.day}, which is stored, is no longer listed`,
     );
   }
@@ -386,60 +419,89 @@ export async function storeTreasury(
   };
 }
 
+/** Reads and checks all three lists, from the start of `window` or, without one, of `history`. */
+async function read(
+  { db, now }: Pick<SourceContext, "db" | "now">,
+  client: TreasuryClient,
+  window: Window | null,
+  history: History,
+): Promise<TreasuryRecords> {
+  const first = window ? undefined : history;
+  const days = complete(
+    "the debt by day",
+    await client.get(debtUrl(window?.debt ?? null), debtAnswer),
+    ({ recordDate }) => recordDate,
+    ({ recordDate }) => recordDate,
+    now,
+  );
+  requireDays(
+    days.map(({ recordDate }) => recordDate),
+    first?.firstDebtDay,
+  );
+  const lineKey = (row: { statementDate: string; line: number }) =>
+    `${row.statementDate} ${row.line}`;
+  const statementDay = (row: { statementDate: string }) => row.statementDate;
+  const from = window?.statement ?? null;
+  const months = monthsOf(
+    complete(
+      "table 1",
+      await client.get(table1Url(from), table1Answer),
+      lineKey,
+      statementDay,
+      now,
+    ),
+  );
+  const lines = outlaysOf(
+    complete(
+      "table 9",
+      await client.get(table9Url(from), table9Answer),
+      lineKey,
+      statementDay,
+      now,
+    ),
+  );
+  requireSameOutlays(months, lines);
+  // The same statements as those of table 9, which was just checked.
+  requireStatements(months.map(statementDay), first?.firstStatement);
+  await requireStored(db, window, days, lines);
+  return { days, months, lines };
+}
+
 /**
  * The national debt by day, and the months and purposes of the Monthly Treasury Statement, from
  * the Treasury's Fiscal Data API. Either all three are complete and add up, or nothing is stored.
  */
-export const createTreasury = (history: Partial<History> = {}): Source => ({
+export const createTreasury = (starts: Partial<History> = {}): Source => ({
   id: sourceId,
   async run({ db, tx, now, fetch }) {
     // Fetch everything before the first use of `tx`, so no table is locked while a request
     // is in flight.
-    const window = await windowOf(db, now);
-    const first = window ? undefined : { ...fullHistory, ...history };
     const client = createTreasuryClient(fetch);
-    const days = complete(
-      "the debt by day",
-      await client.get(debtUrl(window?.debt ?? null), debtAnswer),
-      ({ recordDate }) => recordDate,
-      ({ recordDate }) => recordDate,
-      now,
-    );
-    requireDays(
-      days.map(({ recordDate }) => recordDate),
-      first?.firstDebtDay,
-    );
-    const lineKey = (row: { statementDate: string; line: number }) =>
-      `${row.statementDate} ${row.line}`;
-    const statementDay = (row: { statementDate: string }) => row.statementDate;
-    const from = window?.statement ?? null;
-    const months = monthsOf(
-      complete(
-        "table 1",
-        await client.get(table1Url(from), table1Answer),
-        lineKey,
-        statementDay,
-        now,
-      ),
-    );
-    const lines = outlaysOf(
-      complete(
-        "table 9",
-        await client.get(table9Url(from), table9Answer),
-        lineKey,
-        statementDay,
-        now,
-      ),
-    );
-    requireSameOutlays(months, lines);
-    // The same statements as those of table 9, which was just checked.
-    requireStatements(months.map(statementDay), first?.firstStatement);
-    await requireStored(db, window, days, lines);
+    const history = { ...fullHistory, ...starts };
+    const readFrom = (window: Window | null) =>
+      read({ db, now }, client, window, history);
 
-    const counts = await storeTreasury(tx, { days, months, lines }, now);
+    const window = await windowOf(db);
+    const isFull = !window || (await isFullReadDue(db, now));
+    let records: TreasuryRecords;
+    let problem: string | null = null;
+    try {
+      records = await readFrom(isFull ? null : window);
+    } catch (error) {
+      // A fault in an old record must not keep the new ones out.
+      problem = isFull && window ? problemOf(error) : null;
+      if (problem === null) throw error;
+      records = await readFrom(window);
+    }
+
+    const counts = await storeTreasury(tx, records, now);
     return {
-      // `windowOf` looks for this in the runs before.
-      read: window ? "window" : "full",
+      // `isFullReadDue` looks for these in the runs before.
+      read: isFull && problem === null ? "full" : "window",
+      ...(problem !== null && {
+        fullReadTriedAt: now.toISOString(),
+        fullReadProblem: problem,
+      }),
       ...counts,
       requests: client.requests,
     };
