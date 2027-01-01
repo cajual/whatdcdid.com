@@ -1,5 +1,4 @@
 ---
-import type { BillType } from "../../db/schema";
 import { dotField, dotSentence, type scaleFacts } from "../../lib/bill-page";
 import { loadingSentence } from "../../lib/bills-list";
 import { formatCount } from "../../lib/format";
@@ -21,7 +20,6 @@ type Props = {
   bill: {
     label: string;
     congress: number;
-    type: BillType;
     stage: DisplayStage;
   };
   facts: NonNullable<ReturnType<typeof scaleFacts>>;
@@ -30,9 +28,9 @@ type Props = {
 };
 
 const { name, side, crosses, bill, facts, topic, counts } = Astro.props;
-const { label, congress, type, stage } = bill;
+const { label, congress, stage } = bill;
 const { atStage, laws } = facts;
-const field = dotField(stage, type, counts);
+const field = dotField(stage, counts);
 const loading = loadingSentence({ congress }, counts);
 const sumOf = (key: "count" | "labeled") =>
   counts.reduce((total, row) => total + row[key], 0);

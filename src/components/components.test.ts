@@ -2728,7 +2728,6 @@ describe("the chapter that sets a bill against the others", () => {
     const bill = {
       label: "H.R. 5",
       congress: 120,
-      type: "hr",
       stage: "introduced",
     } as const;
     return render(BillScale, {
@@ -2777,6 +2776,39 @@ describe("the chapter that sets a bill against the others", () => {
     async (_, counts, way) => {
       const html = await draw(counts);
       expect(wayOf(html)).toEqual(way);
+    },
+  );
+
+  test.each([
+    ["bill", "H.R. 5"],
+    ["concurrent resolution", "H.Con.Res. 5"],
+  ] as const)(
+    "the stage of a %s has the words that hold for all those counted",
+    async (_, label) => {
+      const bill = {
+        label,
+        congress: 119,
+        stage: "passed-house",
+      } as const;
+      const counts: ScaleCount[] = [
+        { stage: "passed-house", count: 30, labeled: 30, sameTopic: 4 },
+        { ...introduced(0), count: 20 },
+      ];
+      const html = await render(BillScale, {
+        name: "scale",
+        side: "left",
+        crosses: true,
+        bill,
+        facts: scaleFacts(label, bill, counts),
+        topic: topics[0],
+        counts,
+      });
+      const text = textOf(html);
+      expect(text).toContain(
+        `30 of the 50 bills and resolutions in the 119th Congress are at the stage “Passed the House”, and ${label} is one of them.`,
+      );
+      expect(text).toContain("Passed the House: 4");
+      expect(text).not.toContain("Agreed to");
     },
   );
 

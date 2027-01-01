@@ -274,21 +274,20 @@ function mostSentence(stage: DisplayStage, counts: ScaleCount[]): string {
     : ` Most, ${formatCount(most.count)}, are at the stage “${stageLabel(most.stage)}”.`;
 }
 
-/** How many bills are at the same stage. Null for a bill at no stage, or left unfinished. */
+/**
+ * How many bills are at the same stage. Null for a bill at no stage, or left unfinished. The count
+ * has measures of every type, so the stage has the label that the site uses for all of them.
+ */
 export function stageFact(
   label: string,
-  {
-    congress,
-    type,
-    stage,
-  }: { congress: number; type: BillType; stage: DisplayStage },
+  { congress, stage }: { congress: number; stage: DisplayStage },
   counts: ScaleCount[],
 ): Fact | null {
   const here = counts.find((each) => each.stage === stage);
   // How many became law is a fact of its own, below.
   if (!here || !isSetAgainstOthers(stage) || isLaw(stage)) return null;
   const where = `of the ${formatCount(sumOf(counts, "count"))} ${counted} in the ${ordinal(congress)} Congress`;
-  const at = `at the stage “${stageLabel(stage, type)}”`;
+  const at = `at the stage “${stageLabel(stage)}”`;
   const first =
     here.count === 1
       ? `${where} is ${at}: ${label}.`
@@ -322,7 +321,7 @@ export function lawsFact(
 /** What the page sets a bill against. Null when the chapter is left out. */
 export function scaleFacts(
   label: string,
-  bill: { congress: number; type: BillType; stage: DisplayStage },
+  bill: { congress: number; stage: DisplayStage },
   counts: ScaleCount[],
 ): {
   atStage: ReturnType<typeof stageFact>;
@@ -350,7 +349,6 @@ export type DotGroup = {
  */
 export function dotField(
   stage: DisplayStage,
-  type: BillType,
   counts: ScaleCount[],
 ): { each: 1 | 10; total: number; groups: DotGroup[] } {
   const total = sumOf(counts, "sameTopic");
@@ -372,7 +370,7 @@ export function dotField(
   const isInCommittee = (other: DisplayStage) =>
     isElsewhere(other) && other === "in-committee";
   const groups = [
-    group("here", stageLabel(stage, type), (other) => other === stage),
+    group("here", stageLabel(stage), (other) => other === stage),
     group("committee", stageLabel("in-committee"), isInCommittee),
     group(
       "other",

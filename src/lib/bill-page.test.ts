@@ -32,7 +32,7 @@ const at = (
   sameTopic = 0,
 ): ScaleCount => ({ stage, count, sameTopic, labeled: 0 });
 
-const here = { congress: 119, type: "hr", stage: "passed-house" } as const;
+const here = { congress: 119, stage: "passed-house" } as const;
 
 describe("the title", () => {
   test("has a width that the stylesheet has a rule for, whatever the type and number", () => {
@@ -181,7 +181,7 @@ describe("for scale", () => {
 
   test("a bill that was unfinished when its Congress ended is not set against the others", () => {
     const counts = [at("died", 900), at("law", 20), at("passed-house", 80)];
-    const died = { congress: 118, type: "hr", stage: "died" } as const;
+    const died = { congress: 118, stage: "died" } as const;
     expect(stageFact("H.R. 5", died, counts)).toBeNull();
     expect(scaleFacts("H.R. 5", died, counts)).toBeNull();
   });
@@ -223,7 +223,7 @@ describe("for scale", () => {
 
 describe("the dots of a topic", () => {
   test("are one for each bill up to 400, in groups that hold each bill once", () => {
-    const { each, total, groups } = dotField("passed-house", "hr", [
+    const { each, total, groups } = dotField("passed-house", [
       at("in-committee", 0, 300),
       at("passed-house", 0, 7),
       at("law", 0, 3),
@@ -240,7 +240,7 @@ describe("the dots of a topic", () => {
   });
 
   test("are one for each ten above 400, and no group that has a bill is without one", () => {
-    const { each, groups } = dotField("law", "hr", [
+    const { each, groups } = dotField("law", [
       at("in-committee", 0, 2995),
       at("law", 0, 4),
     ]);

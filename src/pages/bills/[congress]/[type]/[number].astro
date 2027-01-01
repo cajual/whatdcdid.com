@@ -87,7 +87,7 @@ const partyCounts = [...parties].map(([party, { length }]) => ({
 }));
 
 // For scale.
-const facts = scaleFacts(label, { congress, type, stage: displayStage }, scale);
+const facts = scaleFacts(label, { congress, stage: displayStage }, scale);
 
 // Each chapter that is shown, in order. The line changes sides at most of them.
 const hasSummary = summaryText != null && summaryText.kind !== "empty";
@@ -277,7 +277,7 @@ const isLong = bill.actions.length > 10;
       facts && (
         <BillScale
           {...place("scale")}
-          bill={{ label, congress, type, stage: displayStage }}
+          bill={{ label, congress, stage: displayStage }}
           facts={facts}
           topic={topic}
           counts={scale}
