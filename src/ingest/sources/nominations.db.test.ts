@@ -160,7 +160,11 @@ function setUp(
     if (!entry) return undefined;
     const own = actions[entry.citation] ?? [referred];
     if (url.pathname.endsWith("/actions")) {
-      return { actions: own, pagination: { count: own.length } };
+      const offset = Number(url.searchParams.get("offset") ?? 0);
+      return {
+        actions: own.slice(offset, offset + 250),
+        pagination: { count: own.length },
+      };
     }
     return {
       nomination: {
@@ -322,12 +326,45 @@ test("a run fails on a list that is out of order, or has another Congress", asyn
   }
 });
 
-test("a run fails if more nominations share one time than a page has", async () => {
+test("a run reads all nominations of one time, also if a page does not hold them", async () => {
+  const updateDate = "2026-12-01T10:05:00Z";
+  const tiedOnes = [11, 12, 13, 14, 15, 16, 17].map((number) =>
+    listed(number, { updateDate }),
+  );
+  const [older, newer] = [
+    [1, 2, 3, 4].map((number) => listed(number)),
+    listed(20),
+  ];
+  // At the end of the list, at its start, and with others on both sides.
+  for (const entries of [
+    tiedOnes,
+    [...tiedOnes, ...older],
+    [newer, ...tiedOnes, ...older],
+  ]) {
+    await db.execute("truncate table nominations cascade");
+    const result = await setUp(entries, { pageSize: 3 }).run();
+    expect(result).toMatchObject({
+      status: "succeeded",
+      summary: { listed: entries.length },
+    });
+    expect(await rows()).toHaveLength(entries.length);
+  }
+});
+
+test("a run fails if one time never gives all it counts", async () => {
   const updateDate = "2026-12-01T10:00:00Z";
-  const entries = [1, 2, 3].map((number) => listed(number, { updateDate }));
-  const result = await setUp(entries, { pageSize: 2 }).run();
+  const api = setUp([], {
+    overrides: {
+      "/v3/nomination/119": {
+        nominations: [3, 2, 1].map((number) => listed(number, { updateDate })),
+        pagination: { count: 4 },
+      },
+    },
+  });
+  const result = await api.run();
   expect(result.status).toBe("failed");
-  expect(result.error).toContain("does not reach past");
+  expect(result.error).toContain(updateDate);
+  expect(api.requests.length).toBeLessThan(20);
 });
 
 test("a run finds a nomination that changes while it reads the list", async () => {
@@ -404,6 +441,24 @@ test("a run fails on an empty list", async () => {
   await setUp([listed(1)]).run();
   expect((await setUp([]).run()).status).toBe("failed");
   expect(await rows()).toHaveLength(1);
+});
+
+test.each([
+  ["the recorded answer", () => fixture("nomination-list.120.empty")],
+  ["a 404", () => Response.json({ error: "Not found" }, { status: 404 })],
+])("a Congress without nominations can answer with %s", async (_, answer) => {
+  const old = listed(1);
+  const overrides = { "/v3/nomination/120": answer() };
+  const api = setUp([old], { at: in120th, overrides });
+  expect(await api.run()).toMatchObject({
+    status: "succeeded",
+    summary: { listed: 1 },
+  });
+  // Not once some are stored.
+  await setUp([old, listed(1, { congress: 120 })], { at: in120th }).run();
+  const result = await setUp([old], { at: in120th, overrides }).run();
+  expect(result.error).toContain("the list of 120 is empty");
+  expect(await rows()).toHaveLength(2);
 });
 
 test("a new Congress can have none, until some are stored", async () => {
@@ -623,7 +678,9 @@ test.each([
 );
 
 test("a nomination that becomes military keeps nothing of its detail", async () => {
-  await setUp([listed(1), listed(2)], { actions: { PN1: [confirmed] } }).run();
+  await setUp([listed(1), listed(2)], {
+    actions: { PN1: [confirmed, referred] },
+  }).run();
   const api = setUp([listed(1, { military: true }), listed(2)]);
   expect((await api.run()).summary).toMatchObject({
     military: 1,
@@ -660,20 +717,17 @@ test("counts what the rules may have read wrongly, where the outcome is current"
     listed(2, { latestAction: final }),
     listed(3),
     list,
+    // It waits, because its actions do not have the latest one yet.
     listed(5, { latestAction: final }),
   ];
-  const waiting = listed(5, { latestAction: final });
   const { summary } = await setUp(entries, {
     actions: {
-      PN1: [unknown, confirmed],
-      PN2: [unknown],
-      PN3: [confirmed, { ...unknown, actionDate: "2026-12-19" }],
+      PN1: [unknown, confirmed, referred],
+      PN2: [{ ...unknown, text: final.text }],
+      PN3: [confirmed, { ...unknown, actionDate: "2026-12-19" }, referred],
     },
     overrides: {
       [pathOf(list)]: { nomination: { ...list, isList: true } },
-      [pathOf(waiting)]: {
-        nomination: { ...waiting, updateDate: "2026-11-01T00:00:00Z" },
-      },
     },
   }).run();
   expect(summary).toMatchObject({
@@ -738,21 +792,23 @@ test.each([
   },
 );
 
-test("a detail that is behind the list waits, and is not a failure", async () => {
-  const [old, empty, good] = [listed(1), listed(2), listed(3)];
-  const overrides = {
-    [pathOf(old)]: {
-      nomination: { ...old, updateDate: "2026-11-01T00:00:00Z" },
-    },
-    [`${pathOf(empty)}/actions`]: { actions: [], pagination: { count: 0 } },
-  };
-  const entries = [old, empty, good];
-  const result = await setUp(entries, { overrides }).run();
+const news = { actionDate: "2026-12-20", text: "News." };
+const newsAction: Action = { ...confirmed, text: news.text };
+
+test("a detail without the action that the list has waits, and is not a failure", async () => {
+  const [old, empty, good] = [
+    listed(1, { latestAction: news }),
+    listed(2),
+    listed(3),
+  ];
+  const result = await setUp([old, empty, good], {
+    actions: { PN2: [] },
+  }).run();
   expect(result.summary).toMatchObject({
     fetched: 1,
     failed: 0,
     lagging: 2,
-    laggingIds: ["119 PN1: older than the list", "119 PN2: no actions"],
+    laggingIds: ["119 PN1: without the latest action", "119 PN2: no actions"],
     pending: 2,
   });
   for (const citation of ["PN1", "PN2"]) {
@@ -764,28 +820,64 @@ test("a detail that is behind the list waits, and is not a failure", async () =>
   }
   // They come after a nomination that changed, so that they cannot hold it up.
   const changed = listed(3, { updateDate: "2026-12-30T00:00:00Z" });
-  const next = setUp([old, empty, changed]);
+  const next = setUp([old, empty, changed], {
+    actions: { PN1: [newsAction, referred] },
+  });
   expect((await next.run()).summary).toMatchObject({ fetched: 3, lagging: 0 });
   expect(next.details()[0]).toBe("3");
 });
 
+test("stores a complete detail whose own update time is behind the list", async () => {
+  const before = listed(1);
+  await setUp([before]).run();
+  const moved = listed(1, {
+    updateDate: "2026-12-30T16:34:28Z",
+    latestAction: news,
+  });
+  const api = setUp([moved], {
+    actions: { PN1: [newsAction, referred] },
+    overrides: {
+      [pathOf(moved)]: { nomination: { ...before, actions: { count: 2 } } },
+    },
+  });
+  expect((await api.run()).summary).toMatchObject({
+    fetched: 1,
+    lagging: 0,
+    pending: 0,
+  });
+  expect(await row("PN1")).toMatchObject({
+    outcome: "confirmed",
+    listUpdateDate: "2026-12-30T16:34:28Z",
+  });
+  // It is not asked for again until the list moves.
+  await api.run();
+  expect(api.details()).toEqual(["1"]);
+});
+
+test("reads all actions of a nomination that has more than a page", async () => {
+  const many = Array.from({ length: 251 }, (_, index) => ({
+    ...referred,
+    text: index === 250 ? referred.text : `Words ${index}.`,
+  }));
+  const result = await setUp([listed(1)], { actions: { PN1: many } }).run();
+  expect(result.summary).toMatchObject({ fetched: 1, lagging: 0, requests: 4 });
+  expect((await actionsOf("PN1")).map(({ text }) => text)).toEqual(
+    many.map(({ text }) => text),
+  );
+});
+
 test("a bulk update that the details have not caught up with keeps the list", async () => {
   const before = Array.from({ length: 265 }, (_, index) =>
-    listed(index + 1, {
-      updateDate: "2026-12-01T10:00:00Z",
-    }),
+    listed(index + 1, { updateDate: "2026-12-01T10:00:00Z" }),
   );
-  await setUp(before, { pageSize: 300, budget: 1000 }).run();
+  const options = { pageSize: 300, budget: 1000 };
+  await setUp(before, options).run();
   const moved = before.map((entry) => ({
     ...entry,
     updateDate: "2026-12-30T16:34:28Z",
+    latestAction: news,
   }));
-  const api = setUp(moved, {
-    pageSize: 300,
-    overrides: Object.fromEntries(
-      before.map((entry) => [pathOf(entry), { nomination: entry }]),
-    ),
-  });
+  const api = setUp(moved, options);
   for (let run = 0; run < 2; run++) {
     expect(await api.run()).toMatchObject({
       status: "succeeded",
@@ -805,6 +897,23 @@ test("a bulk update that the details have not caught up with keeps the list", as
   );
   // What was loaded before stays.
   expect(stored.every(({ rulesVersion }) => rulesVersion !== null)).toBe(true);
+});
+
+test("ten failures among more details that lag do not fail the run", async () => {
+  const broken = Array.from({ length: 10 }, (_, index) => listed(index + 1));
+  const behind = Array.from({ length: 11 }, (_, index) =>
+    listed(index + 11, { latestAction: news }),
+  );
+  const result = await setUp([...broken, ...behind], {
+    overrides: Object.fromEntries(
+      broken.map((entry) => [pathOf(entry), { nomination: {} }]),
+    ),
+  }).run();
+  expect(result).toMatchObject({
+    status: "succeeded",
+    summary: { listed: 21, failed: 10, newFailures: 10, lagging: 11 },
+  });
+  expect(await rows()).toHaveLength(21);
 });
 
 test("an entry that cannot be read is counted, and leaves the stored one", async () => {
@@ -863,7 +972,7 @@ test("counts stored nominations that the list no longer has, those split apart",
 });
 
 test("a run reads stored outcomes again when the rules have changed", async () => {
-  await setUp([listed(1)], { actions: { PN1: [confirmed] } }).run();
+  await setUp([listed(1)], { actions: { PN1: [confirmed, referred] } }).run();
   await db
     .update(nominationsTable)
     .set({ outcome: "returned", rulesVersion: 0 });

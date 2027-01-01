@@ -1,5 +1,5 @@
 import { and, asc, eq, gte, inArray, isNotNull, ne, sql } from "drizzle-orm";
-import type { CongressClient } from "../../congress/client";
+import { CongressApiError, type CongressClient } from "../../congress/client";
 import { congressStarted, coveredCongresses } from "../../congress/congresses";
 import {
   hasUnknownActionAfterOutcome,
@@ -41,8 +41,10 @@ import type { Source, Tx } from "../types";
 // The list, the rules, and the limits are in docs/wiki/integration-nominations.md.
 
 // The most the API gives in one page.
-const pageSize = "250";
-// The detail and the actions, which fit on one page.
+const pageSize = 250;
+// How often the nominations of one second are read by offset before the run fails.
+const maxReadsOfSecond = 5;
+// The detail and the actions. No nomination that we saw has more actions than a page.
 const requestsPerNomination = 2;
 // Postgres takes at most 65,535 values in one statement.
 const rowsPerStatement = 1000;
@@ -56,14 +58,19 @@ type Entry = {
 
 type Stored = typeof nominationsTable.$inferSelect;
 
-type Candidate = NominationKey & DetailRecord & { listUpdateDate: string };
+type Candidate = NominationKey &
+  DetailRecord &
+  Pick<Row, "listUpdateDate" | "latestActionOn" | "latestActionText">;
 
 /** `actions` is null for a list of people, whose actions are not loaded. */
 type Answer = { detail: NominationDetail; actions: NominationAction[] | null };
 
 /** The answer has not caught up with the list. The reason is stored in the summary. */
 type Lagging = {
-  lagging: "older than the list" | "no actions" | "other number of actions";
+  lagging:
+    | "no actions"
+    | "other number of actions"
+    | "without the latest action";
 };
 
 /** The nomination's name in summaries, such as "119 PN937-3", which also serves as a map key. */
@@ -77,6 +84,10 @@ function compareKey(a: NominationKey, b: NominationKey): number {
     a.number - b.number ||
     a.partNumber - b.partNumber
   );
+}
+
+function secondBefore(time: string): string {
+  return new Date(Date.parse(time) - 1000).toISOString().replace(".000Z", "Z");
 }
 
 /**
@@ -93,7 +104,7 @@ async function fetchList(
     const page = await client.get(
       `/nomination/${congress}`,
       nominationListPage,
-      { limit: pageSize, ...params },
+      { limit: String(pageSize), ...params },
     );
     const labels = new Set(page.entries.map(({ key }) => labelOf(key)));
     if (labels.size < page.entries.length) {
@@ -124,33 +135,90 @@ async function fetchList(
     return page;
   };
 
-  /** Reads all there is from a time on, and returns its first page, which has the newest. */
-  const fetchFrom = async (from: Record<string, string>) => {
-    const first = await fetchPage(from);
+  /**
+   * Reads the nominations of one second by offset, for when a page does not hold them. That can
+   * lose some, and others with another size of the pages, so it goes on until all were seen.
+   */
+  const fetchSecond = async (second: string) => {
+    const seen = new Set<string>();
+    let count = 0;
+    for (let attempt = 0; attempt < maxReadsOfSecond; attempt++) {
+      let offset = 0;
+      let page: Awaited<ReturnType<typeof fetchPage>>;
+      do {
+        page = await fetchPage({
+          limit: String(pageSize - 25 * attempt),
+          fromDateTime: second,
+          toDateTime: second,
+          offset: String(offset),
+        });
+        if (page.count !== count) {
+          // One that was seen has changed and left, and would make up for one that was not.
+          seen.clear();
+          count = page.count;
+        }
+        for (const { key } of page.entries) seen.add(labelOf(key));
+        offset += page.entries.length;
+      } while (page.entries.length > 0 && offset < page.count);
+      if (seen.size >= count) return;
+    }
+    throw new Error(
+      `nominations: the list of ${congress} gave ${seen.size} of the ${count} nominations of ${second}`,
+    );
+  };
+
+  /** Reads all there is, from a time on if one is given, and returns its first page. */
+  const fetchFrom = async (from?: string) => {
+    const since: Record<string, string> =
+      from === undefined ? {} : { fromDateTime: from };
+    const first = await fetchPage(since);
     let page = first;
     let until: string | undefined;
     while (page.entries.length < page.count) {
       const oldest = page.entries.at(-1)?.key.updateDate;
-      if (oldest === undefined || oldest === until) {
+      if (oldest === undefined) {
         throw new Error(
-          `nominations: a page of the list of ${congress} does not reach past ${until ?? "its start"}`,
+          `nominations: a page of the list of ${congress} is empty, and counts ${page.count}`,
         );
       }
-      until = oldest;
-      page = await fetchPage({ ...from, toDateTime: until });
+      if (oldest === until) {
+        // The whole page is of one second, which has more.
+        await fetchSecond(until);
+        until = secondBefore(until);
+        if (from !== undefined && until < from) break;
+      } else {
+        until = oldest;
+      }
+      page = await fetchPage({ ...since, toDateTime: until });
     }
     return first;
   };
 
-  const first = await fetchFrom({});
-  let latest = first;
+  let first: Awaited<ReturnType<typeof fetchFrom>>;
+  try {
+    first = await fetchFrom();
+  } catch (error) {
+    // The API gives an empty list for a Congress without nominations. In case it ever says so
+    // in the other way, as it does for votes:
+    const isMissing = error instanceof CongressApiError && error.status === 404;
+    if (isMissing && entries.size === 0) return entries;
+    throw error;
+  }
   // A nomination that changes between two pages has left those that come after. So what changed
-  // is read as well, until that takes only one page. New ones could hide such a gap from the
-  // check below.
+  // is read as well, until that takes only one page or is what it was before. New ones could
+  // hide such a gap from the check below.
+  let latest = first;
+  let from: string | undefined;
   while (latest.entries.length < latest.count) {
     const newest = latest.entries[0]?.key.updateDate;
-    if (newest === undefined) break;
-    latest = await fetchFrom({ fromDateTime: newest });
+    const next = await fetchFrom(newest);
+    const isSame =
+      newest === from &&
+      next.entries[0]?.key.updateDate === newest &&
+      next.count === latest.count;
+    if (isSame) break;
+    from = newest;
+    latest = next;
   }
   // A succeeded run makes the pages look up to date, so a list with a gap must fail.
   if (entries.size < first.count) {
@@ -239,20 +307,32 @@ async function fetchNomination(
   const path = nominationPath(candidate);
   const detail = await client.get(path, nominationDetail);
   if (labelOf(detail) !== labelOf(candidate)) return null;
-  // An answer older than the list would be stored as up to date, and never be asked for again.
-  if (detail.updateDate < candidate.listUpdateDate) {
-    return { lagging: "older than the list" };
-  }
   if (detail.isList) return { detail, actions: null };
-  const { actions, count } = await client.get(
-    `${path}/actions`,
-    nominationActionsPage,
-    { limit: pageSize },
-  );
+  const fetchActions = (offset: number) =>
+    client.get(`${path}/actions`, nominationActionsPage, {
+      limit: String(pageSize),
+      ...(offset > 0 && { offset: String(offset) }),
+    });
+  let page = await fetchActions(0);
+  const actions = page.actions;
+  while (page.actions.length === pageSize && actions.length < page.count) {
+    page = await fetchActions(actions.length);
+    actions.push(...page.actions);
+  }
   // With an action missing, or none at all, a nomination could wrongly look unfinished.
   if (actions.length === 0) return { lagging: "no actions" };
-  if (actions.length !== count || actions.length !== detail.actionCount) {
+  if (actions.length !== page.count || actions.length !== detail.actionCount) {
     return { lagging: "other number of actions" };
+  }
+  // The detail's update time does not tell: after a bulk update it can stay behind for good.
+  const { latestActionOn, latestActionText } = candidate;
+  const hasLatest = actions.some(
+    ({ actedOn, text }) =>
+      actedOn === latestActionOn &&
+      (latestActionText === null || text === latestActionText),
+  );
+  if (latestActionOn !== null && !hasLatest) {
+    return { lagging: "without the latest action" };
   }
   return { detail, actions };
 }
@@ -441,17 +521,10 @@ export const nominations: Source = {
     const rows = items.map((item) => toRow(item, stored.get(labelOf(item))));
     const candidates = rows
       .filter(({ needsDetail }) => needsDetail)
-      .map(({ congress, number, partNumber, listUpdateDate }): Candidate => {
-        const label = labelOf({ congress, number, partNumber });
+      .map((row): Candidate => {
+        const label = labelOf(row);
         const failedAt = stored.get(label)?.detailFailedAt ?? null;
-        return {
-          congress,
-          number,
-          partNumber,
-          listUpdateDate,
-          label,
-          failedAt,
-        };
+        return { ...row, label, failedAt };
       })
       // The oldest change first, so that newer ones cannot hold it up, and those that failed or
       // lagged before after all others.
@@ -523,7 +596,8 @@ export const nominations: Source = {
     const failureSummary = summarizeFailures(
       "nominations",
       failures,
-      storedCount,
+      // A detail that lags was answered without a fault.
+      storedCount + lagging.length,
     );
     await applyNewRules(tx);
 
