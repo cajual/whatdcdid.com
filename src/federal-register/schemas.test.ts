@@ -164,9 +164,21 @@ test.each([
   },
 );
 
-test("any value in the field for corrections marks one, and only an empty one does not", () => {
+test("a text in the field for corrections marks one, and an empty one does not", () => {
+  expect(parsed({ correction_of: null })?.isCorrection).toBe(false);
   expect(parsed({ correction_of: "" })?.isCorrection).toBe(false);
-  expect(parsed({ correction_of: { url: "a" } })?.isCorrection).toBe(true);
+  expect(parsed({ correction_of: "2026-1" })?.isCorrection).toBe(true);
+});
+
+test.each([[[]], [{}], [{ url: "a" }], [false], [0]])(
+  "a field for corrections of another shape, %j, rejects the document",
+  (value) => {
+    // Read as a correction, every document of a list could be left out without a word.
+    expect(parsed({ correction_of: value })).toBeNull();
+  },
+);
+
+test("a document without the field for corrections is rejected", () => {
   // Without the field a reprint would count as a second document.
   expect(parsed({ correction_of: undefined })).toBeNull();
 });

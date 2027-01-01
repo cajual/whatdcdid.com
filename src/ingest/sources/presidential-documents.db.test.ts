@@ -213,6 +213,18 @@ test("a list of one page is complete, however late it is", async () => {
   expect(summary).toMatchObject({ stored: 11 });
 });
 
+test("a list in which every document is a correction fails the run", async () => {
+  await run([answer(all)]);
+  const before = await stored();
+  const { status, error } = await run(
+    [answer(all.map((each) => ({ ...each, correction_of: "2026-1" })))],
+    later,
+  );
+  expect(status).toBe("failed");
+  expect(error).toContain("every one of the");
+  expect(await stored()).toEqual(before);
+});
+
 test("a stored document that is now a correction is counted as unlisted, and an unreadable one is not", async () => {
   const [, second = {}, third = {}] = all;
   await run([answer([order, second, third])]);

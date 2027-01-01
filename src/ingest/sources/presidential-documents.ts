@@ -119,6 +119,12 @@ export const presidentialDocuments: Source = {
     // is in flight.
     const { documents, rejected, requests } = await fetchDocuments(ctx);
     const originals = documents.filter(({ isCorrection }) => !isCorrection);
+    if (originals.length === 0) {
+      // A succeeded run makes the pages look up to date, and this one would store nothing.
+      throw new Error(
+        `presidential-documents: every one of the ${documents.length} listed documents is marked as a correction`,
+      );
+    }
     // Read before the first write, and outside `tx`.
     const unlisted = await ctx.db.$count(
       documentsTable,
