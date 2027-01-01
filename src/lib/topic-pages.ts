@@ -11,6 +11,11 @@ export interface TopicList {
   stage?: StageFilter | undefined;
 }
 
+/** The address of the page with every topic. */
+export function topicsPath(congress: number): string {
+  return `/topics?congress=${congress}`;
+}
+
 /** The address of a page of a topic's bills. */
 export function topicPath(
   { slug }: Pick<Topic, "slug">,

@@ -83,7 +83,7 @@ test("only a query of more than 8 words is said to be cut", () => {
 
 test("the sentences name the Congress and the number found", () => {
   expect(searchableSentence(119)).toBe(
-    "You can search the bills and resolutions of the 119th Congress by number or title, and the members this site has loaded, from any Congress it covers, by name.",
+    "You can search the bills and resolutions of the 119th Congress by number or title, and the members this site has loaded, from any Congress it covers, by name. You can also search for a topic, such as “Taxes”.",
   );
   expect(firstOfSentence(20, 1234)).toBe(
     "This page shows the first 20 of 1,234.",

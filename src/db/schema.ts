@@ -564,7 +564,8 @@ export const courtOpinionRevisions = pgTable(
     term: integer().notNull(),
     rNumber: integer("r_number").notNull(),
     // The day tells two revisions of one opinion apart. The link does not, because the Court
-    // can rename a file.
+    // can rename a file. Two revisions made on one day are one row with the newer link: the
+    // site shows the days an opinion was revised, which stays true.
     revisedOn: date("revised_on").notNull(),
     // The Court's link to what changed.
     diffUrl: text("diff_url").notNull(),

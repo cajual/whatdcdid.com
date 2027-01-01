@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { experimental_AstroContainer as AstroContainer } from "astro/container";
 import { describe, expect, test } from "vitest";
 import Base from "../layouts/Base.astro";
+import { billPages } from "../lib/related-pages";
 import { securityHeaders } from "../lib/security-headers";
 import { stageLabel, stageSteps } from "../lib/stages";
 import { findTopic } from "../lib/topics";
@@ -22,6 +23,7 @@ import Pagination from "./Pagination.astro";
 import PartyBillsListing from "./PartyBillsListing.astro";
 import PartySplit from "./PartySplit.astro";
 import PendingNote from "./PendingNote.astro";
+import RelatedPages from "./RelatedPages.astro";
 import SearchForm from "./SearchForm.astro";
 import SearchResults from "./SearchResults.astro";
 import SeatCharts from "./SeatCharts.astro";
@@ -163,6 +165,28 @@ test("the navigation marks the home link on the home page only", async () => {
   });
   const elsewhere = await render(SiteNav, {}, "/bills");
   expect(linksIn(elsewhere)[0]?.current).toBeUndefined();
+});
+
+test("the row of related pages links to the others and has the one shown as text", async () => {
+  const links = billPages({ congress: 119, type: "hr" });
+  for (const address of ["/bills/parties?type=hr", "/bills/parties/"]) {
+    const html = await render(
+      RelatedPages,
+      { name: "Ways to see the bills", links },
+      address,
+    );
+    expect(html).toContain('aria-label="Ways to see the bills"');
+    expect(stepsIn(html).map(({ text }) => text)).toEqual([
+      "List of bills",
+      "Bills by topic",
+      "Bills by party",
+    ]);
+    expect(linksIn(html).map(({ text }) => text)).toEqual([
+      "List of bills",
+      "Bills by topic",
+    ]);
+    expect(html).toMatch(/<span aria-current="page"[^>]*>Bills by party</);
+  }
 });
 
 /** The state and the text of each list item. */
@@ -1343,9 +1367,50 @@ test("the Congress column gives each bill's number, title, stage, and the day of
     halfway: [],
   });
   expect(textOf(none)).toBe(
-    "Congress makes the laws All bills No bill loaded so far has become law or is waiting on the second chamber.",
+    "Congress makes the laws All bills No bill loaded so far has become law or is waiting on the second chamber. Bills by topic Bills by party How the parties voted How each member voted",
   );
+  for (const column of [html, none]) {
+    expect(
+      linksIn(column)
+        .slice(-4)
+        .map(({ text, href }) => [text, href]),
+    ).toEqual([
+      ["Bills by topic", "/topics?congress=119"],
+      ["Bills by party", "/bills/parties?congress=119"],
+      ["How the parties voted", "/votes/parties?congress=119"],
+      ["How each member voted", "/votes/members?congress=119"],
+    ]);
+  }
 });
+
+test.each([
+  [
+    120,
+    inThe120th,
+    "The 120th Congress began on January 3, 2027, and this site has no bills from it yet.",
+  ],
+  [
+    119,
+    inThe120th,
+    "This site has no bills from the 119th Congress, which ended on January 3, 2027.",
+  ],
+])(
+  "without a bill of the %sth Congress the Congress column speaks of bills only, because votes may be loaded",
+  async (congress, now, sentence) => {
+    const html = await render(CongressColumn, {
+      congress,
+      now,
+      hasBills: false,
+      laws: [],
+      halfway: [],
+    });
+    expect(textOf(html)).toContain(sentence);
+    expect(textOf(html)).not.toContain("no records");
+    expect(linksIn(html).at(-1)?.href).toBe(
+      `/votes/members?congress=${congress}`,
+    );
+  },
+);
 
 function renderSeats(changes: Record<string, unknown> = {}) {
   const independent = { letter: "I", name: "Independent" };
@@ -1496,7 +1561,7 @@ function renderResults(
 test("a search without results says so and what can be searched", async () => {
   const html = await renderResults(inThe119th);
   expect(textOf(html)).toBe(
-    "Nothing matched this search. You can search the bills and resolutions of the 119th Congress by number or title, and the members this site has loaded, from any Congress it covers, by name.",
+    "Nothing matched this search. You can search the bills and resolutions of the 119th Congress by number or title, and the members this site has loaded, from any Congress it covers, by name. You can also search for a topic, such as “Taxes”.",
   );
   expect(html).not.toMatch(/<h2\b/);
 });
