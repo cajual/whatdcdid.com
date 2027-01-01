@@ -1,6 +1,6 @@
 # Data model
 
-The tables for members of Congress, bills, and roll-call votes are defined in `src/db/schema.ts`. The `members` source fills `members`, `member_terms`, and `member_parties`. The `bills` source fills `bills`, `bill_actions`, `bill_cosponsors`, and `bill_summaries`. The `votes` source fills `votes`, `vote_party_totals`, and `vote_positions`. It also fills `senate_lis_ids`. All of them read the Congress.gov API, and `votes` also reads the Senate's own files.
+The tables for members of Congress, bills, roll-call votes, and the president's documents are defined in `src/db/schema.ts`. The `members` source fills `members`, `member_terms`, and `member_parties`. The `bills` source fills `bills`, `bill_actions`, `bill_cosponsors`, and `bill_summaries`. The `votes` source fills `votes`, `vote_party_totals`, and `vote_positions`. It also fills `senate_lis_ids`. These three read the Congress.gov API, and `votes` also reads the Senate's own files. The `presidential-documents` source fills `presidential_documents` from the [Federal Register](integration-federal-register.md).
 
 `ingest_runs`, the table that records each ingest run, is described in [Architecture](architecture.md).
 
@@ -198,3 +198,9 @@ A motion to refer or table a veto message is `procedural`, because it does not o
 `outcome` is `failed` if the result says that the vote was rejected, failed, was defeated, or has "not" directly before one of the words for `passed`, and `passed` if it says passed, agreed to, confirmed, overridden, sustained, or well taken. It is null for other wording, for every quorum call, and for every election, whose result is the winner's name.
 
 Raise `VOTE_RULES_VERSION` with every change that can give a stored vote another kind or outcome. The next run then [classifies the stored votes again](integration-votes.md#how-a-run-works).
+
+## presidential_documents
+
+One row for each document that the president signed and the Federal Register published since the current term began, with the Federal Register's document number as the key. Corrections and reprints [are not stored](integration-federal-register.md#what-the-documents-do-that-you-might-not-expect).
+
+`subtype` is the Federal Register's own word for the kind, and `kind` is the site's value for it. An unknown word gives `other`, so the row keeps the word. `executive_order_number` is null for every other kind, and for an order whose number cannot be read. `signed_on` can be null, and `president_id` too. The table can hold documents of the previous president, so a query that counts has to go by the president and the day.

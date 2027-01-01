@@ -2,7 +2,7 @@
 
 What DC Did is two processes that share one Postgres database. The web server renders pages from the database and never calls an official feed. The ingest command, `pnpm run ingest`, reads the feeds, writes to the database, and exits. A slow or broken feed therefore cannot slow down or break a page.
 
-This page describes the ingest framework and how a page fails when the database does. There are four sources so far. `heartbeat` fetches and writes nothing, and no page reads it. `members` loads the members of the Congresses the site covers, `bills` loads their bills with actions, cosponsors, and summaries, and `votes` loads the [roll-call votes](integration-votes.md) of both chambers. Railway runs the command every 30 minutes.
+This page describes the ingest framework and how a page fails when the database does. There are five sources so far. `heartbeat` fetches and writes nothing, and no page reads it. `members` loads the members of the Congresses the site covers, `bills` loads their bills with actions, cosponsors, and summaries, `votes` loads the [roll-call votes](integration-votes.md) of both chambers, and `presidential-documents` loads what the president signed from the [Federal Register](integration-federal-register.md). Railway runs the command every 30 minutes.
 
 ## One transaction per source
 
@@ -24,9 +24,9 @@ The framework keeps to the same rule and reads the last successful run outside t
 
 ## Limits on a run
 
-Two limits keep one run from going on too long. A source that stops at either one still succeeds: what it fetched is committed, and its next run continues from there.
+Two limits keep one run from going on too long. A source that stops at either one still succeeds: what it fetched is committed, and its next run continues from there. Only `presidential-documents` [fails instead](integration-federal-register.md#how-a-run-works), because it cannot continue.
 
-- **Requests:** a source's `requestBudget` is the most Congress.gov requests it may send in one run. A source that does not set one cannot send any. `members` has 500, which is fewer than the 557 members listed on 2026-12-30, so filling an empty database takes two runs. `bills` has 6,000; [Loading bills](#loading-bills) explains how it spends them. `votes` has 2,000 for the House. The Senate's files are not part of the API, and a run fetches at most 300 of them besides the lists.
+- **Requests:** a source's `requestBudget` is the most Congress.gov requests it may send in one run. A source that does not set one cannot send any. `members` has 500, which is fewer than the 557 members listed on 2026-12-30, so filling an empty database takes two runs. `bills` has 6,000; [Loading bills](#loading-bills) explains how it spends them. `votes` has 2,000 for the House. The Senate's files are not part of the API, and a run fetches at most 300 of them besides the lists. `presidential-documents` sends no request to that API and at most 20 to the Federal Register; so far it has needed one.
 - **Time:** `ctx.deadline` is 20 minutes after the command started, and every source gets the same one. Railway skips a scheduled run while the previous one is still going, so the limit leaves ten minutes for the work in progress to finish. A source has to compare the deadline with `ctx.clock()` itself, because nothing stops it from outside. `members`, `bills`, and `votes` check before each record's detail, but not while they read the lists.
 
 The rest of this section describes `members` and `bills`, which share the code for it in `src/ingest/details.ts`. A record here is a member or a bill, and a bill's detail includes its actions, cosponsors, and summaries.

@@ -1,9 +1,10 @@
 # Wiki index
 
 - [Architecture](architecture.md): the web server and the ingest command, how a source runs and fails, why it fetches before it writes, the limits on a run, why eight records are fetched at once, how bills are loaded, how "last updated" is computed, what a page does when the database fails, and how to add a source.
-- [Data model](data-model.md): what each table for members, bills, and votes holds and where it comes from, which columns stay empty until the detail is fetched, the rules for a bill's stage, for the dates of its milestones, and for the kind and outcome of a vote, and how the ingest decides what to fetch.
+- [Data model](data-model.md): what each table for members, bills, votes, and the president's documents holds and where it comes from, which columns stay empty until the detail is fetched, the rules for a bill's stage, for the dates of its milestones, and for the kind and outcome of a vote, and how the ingest decides what to fetch.
 - [Congress.gov API](integration-congress-api.md): the endpoints used, how the key is sent, the limits, what a failed request does, and how the responses differ from what you might expect.
 - [Roll-call votes](integration-votes.md): the endpoints for House votes and the Senate's XML files, what they do that you might not expect, how a run decides what to fetch, when a vote is rejected, how senators are linked to members, also after they have left, what a fault in the Senate's files does, and the known limits.
+- [Federal Register](integration-federal-register.md): the one request for the president's documents, what the documents do that you might not expect, such as reprints and missing dates, and when a run fails.
 - [Infrastructure](infrastructure.md): where the repo, domain, DNS, and hosting live and how they connect.
 - [Security headers](security-headers.md): the three headers and where they are set, how the hash of the theme script stays right, why nothing else may be inline, and why Astro's own setting was not used.
 - [Decision: hosting on Railway](decision-hosting.md): why Railway, and what was rejected.

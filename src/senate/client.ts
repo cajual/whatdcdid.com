@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { XMLParser } from "fast-xml-parser";
 import type { z } from "zod";
-import { RequestError, withTimeout } from "../ingest/fetch";
+import { RequestError, readBody, withTimeout } from "../ingest/fetch";
 
 // The Senate publishes files and no API, so the client is gentle with its web server.
 // docs/wiki/integration-votes.md describes the files.
@@ -74,24 +74,6 @@ function readXml(text: string): unknown {
   return parser.parse(text, true);
 }
 
-/** The body as text, or null if it is larger than `maxBytes`. Reading stops at the limit. */
-async function readBody(response: Response): Promise<string | null> {
-  if (Number(response.headers.get("content-length")) > maxBytes) {
-    await response.body?.cancel();
-    return null;
-  }
-  const decoder = new TextDecoder();
-  let text = "";
-  let bytes = 0;
-  // Leaving the loop early cancels the rest of the body.
-  for await (const chunk of response.body ?? []) {
-    bytes += chunk.byteLength;
-    if (bytes > maxBytes) return null;
-    text += decoder.decode(chunk, { stream: true });
-  }
-  return text + decoder.decode();
-}
-
 /** `delay` is replaced in tests, so that they do not wait. */
 export function createSenateClient(options: {
   fetch: typeof fetch;
@@ -153,7 +135,7 @@ export function createSenateClient(options: {
 
     let text: string | null;
     try {
-      text = await readBody(response);
+      text = await readBody(response, maxBytes);
     } catch (cause) {
       throw new SenateError(`${label}: 200, but the body did not arrive`, {
         status,

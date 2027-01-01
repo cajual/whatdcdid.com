@@ -477,3 +477,11 @@ The page on how the parties voted now also covers `/votes/members`: why Independ
 ## [2026-12-31] fix | The newest vote of a member
 
 The page on how the parties and members voted now says which of two votes on one day is the newer, that votes cast as an Independent are not in a share, that a share of nearly all votes is never shown as 100.0%, and that the page mentions rows of senators without an ID.
+
+## [2026-12-31] add | The Federal Register
+
+Federal Register is new: its API and the source `presidential-documents`, which loads what the president signed. The data model has the new table, and architecture the fifth source. The first complete load into the development database stored 692 documents.
+
+## [2026-12-31] fix | What a run of the Federal Register loader may claim
+
+Federal Register says that a run fails at the deadline and why the other sources do not, that the check for a gap counts each document once, which fields a document can lack, and what the new counts `malformedFields` and `unlisted` mean. Architecture names the exception to its rule on the deadline.
