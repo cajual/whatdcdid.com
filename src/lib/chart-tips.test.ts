@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { stepTo } from "./chart-tips";
+import { slotsOf, stepTo } from "./chart-tips";
 
 test("the keys of a slider move through the points and stop at the ends", () => {
   expect(stepTo("ArrowLeft", 5, 30)).toBe(4);
@@ -9,4 +9,22 @@ test("the keys of a slider move through the points and stop at the ends", () => 
   expect(stepTo("ArrowLeft", 0, 30)).toBe(0);
   expect(stepTo("ArrowRight", 29, 30)).toBe(29);
   expect(stepTo("Tab", 5, 30)).toBeNull();
+});
+
+test("a slot reaches half way to the points beside its own", () => {
+  const slots = slotsOf([0, 40, 90, 100]).map(({ width, at }) => ({
+    width,
+    at: Math.round(at),
+  }));
+  expect(slots).toEqual([
+    { width: 20, at: 0 },
+    { width: 45, at: 44 },
+    { width: 30, at: 83 },
+    { width: 5, at: 100 },
+  ]);
+});
+
+test("one point, or two in one place, have a slot too", () => {
+  expect(slotsOf([50])).toEqual([{ width: 100, at: 50 }]);
+  expect(slotsOf([0, 100, 100])[2]).toEqual({ width: 0, at: 0 });
 });

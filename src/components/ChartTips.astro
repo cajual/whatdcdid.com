@@ -11,12 +11,18 @@ type Props = {
   tips: { title: string; lines: string[] }[];
   /** Whether the first and the last point stand on the edges, as in a chart of lines. */
   edges?: boolean;
+  /**
+   * Where the points stand, from 0 to 100, if they are not evenly spaced. The script puts the
+   * slots there, because the security policy allows no style in the markup. Without it they are
+   * evenly spaced, and the line of a tip can miss its point.
+   */
+  places?: number[];
 };
 
-const { name, tips, edges = false } = Astro.props;
+const { name, tips, edges = false, places } = Astro.props;
 ---
 
-<div class:list={["tips", { edges: edges && tips.length > 1 }]} data-name={name} aria-hidden="true">
+<div class:list={["tips", { edges: edges && tips.length > 1 }]} data-name={name} data-places={places?.join(" ")} aria-hidden="true">
   {
     tips.map(({ title, lines }, index) => (
       <div class:list={["slot", { late: index >= tips.length / 2 }]}>
@@ -30,10 +36,18 @@ const { name, tips, edges = false } = Astro.props;
 </div>
 
 <script>
-  import { stepTo } from "../lib/chart-tips";
+  import { slotsOf, stepTo } from "../lib/chart-tips";
 
   for (const chart of document.querySelectorAll<HTMLElement>(".tips")) {
     const slots = [...chart.children];
+    const places = chart.dataset.places?.split(" ").map(Number) ?? [];
+    for (const [index, { width, at }] of slotsOf(places).entries()) {
+      const slot = slots[index];
+      if (!(slot instanceof HTMLElement)) continue;
+      slot.style.flex = `0 0 ${width}%`;
+      slot.style.setProperty("--at", `${at}%`);
+    }
+    chart.classList.toggle("placed", places.length > 0);
     let at = slots.length - 1;
     // Which input was used last, "keys" or "none" after Escape. Without it the pointer decides.
     const by = (input?: "keys" | "none") => {
@@ -108,6 +122,14 @@ const { name, tips, edges = false } = Astro.props;
     justify-content: end;
   }
 
+  .placed .slot {
+    justify-content: start;
+  }
+
+  .placed .slot::before {
+    margin-left: var(--at);
+  }
+
   /* The line through the point. */
   .slot::before {
     border-left: 1px solid var(--muted);
@@ -148,11 +170,11 @@ const { name, tips, edges = false } = Astro.props;
 
     .tip {
       right: auto;
-      left: calc(50% + 0.5rem);
+      left: calc(var(--at, 50%) + 0.5rem);
     }
 
     .late .tip {
-      right: calc(50% + 0.5rem);
+      right: calc(100% - var(--at, 50%) + 0.5rem);
       left: auto;
     }
   }

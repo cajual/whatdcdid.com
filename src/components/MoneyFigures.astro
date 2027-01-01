@@ -19,6 +19,7 @@ import Change from "./Change.astro";
 import DebtChart from "./DebtChart.astro";
 import DebtParts from "./DebtParts.astro";
 import ExactAmount from "./ExactAmount.astro";
+import Icon from "./Icon.astro";
 import PurposeBars from "./PurposeBars.astro";
 import YearComparison from "./YearComparison.astro";
 
@@ -45,6 +46,7 @@ const sizeOf = (amount: bigint) => (amount < 0n ? -amount : amount);
 const figures = [
   debt && {
     href: "#debt",
+    icon: "money" as const,
     label: "National debt",
     amount: total,
     when: `on ${formatDate(debt.newest.recordDate)}`,
@@ -52,6 +54,7 @@ const figures = [
   },
   year && {
     href: "#year",
+    icon: "calendar" as const,
     label: `${balanceLabel([year.deficit])} in fiscal year ${year.fiscalYear}`,
     amount: sizeOf(year.deficit),
     when: `from ${formatMonths(`${year.fiscalYear - 1}-10-31`, `${year.fiscalYear}-09-30`)}`,
@@ -59,6 +62,7 @@ const figures = [
   },
   soFar && {
     href: "#so-far",
+    icon: "calendar" as const,
     label: `${balanceLabel([soFar.now.deficit])} so far in fiscal year ${soFar.fiscalYear}`,
     amount: sizeOf(soFar.now.deficit),
     when: `${isOneMonth ? "in" : "from"} ${formatMonths(soFar.from, soFar.to)}`,
@@ -67,17 +71,20 @@ const figures = [
 ].filter((figure) => figure !== null);
 ---
 
-<div class="money">
+<div>
   {
     figures.length > 0 && (
       <nav aria-label="The main figures">
-        {figures.map(({ href, label, amount, when, next }) => (
-          <a class="card" href={href}>
-            <span class="label">{label}</span>{" "}
-            <span class="figure">{formatMoney(amount)}</span>{" "}
-            <span>{when}</span>{" "}
-            <span class="next">{next} <span aria-hidden="true">↓</span></span>
-          </a>
+        {figures.map(({ href, icon, label, amount, when, next }) => (
+          <div class="card edged linked lifts">
+            <Icon name={icon} tile />
+            <div>
+              <p class="label">{label}</p>{" "}
+              <p class="figure">{formatMoney(amount)}</p>{" "}
+              <p>{when}</p>{" "}
+              <a class="cover" href={href}>{next} <span aria-hidden="true">↓</span></a>
+            </div>
+          </div>
         ))}
       </nav>
     )
@@ -223,35 +230,20 @@ const figures = [
 </div>
 
 <style>
-  /* The colours of this page's drawings. They stand for no party and no stage of a bill. */
-  .money {
-    --money-in: #66701a;
-    --money-out: #a4511f;
-    --money-soft: #c3ca86;
-  }
-
-  :global([data-theme="dark"]) .money {
-    --money-in: #b9c55a;
-    --money-out: #e39a66;
-    --money-soft: #666e35;
-  }
-
   nav {
     display: grid;
     gap: var(--space-3);
     margin: var(--space-4) 0 var(--space-3);
   }
 
-  nav a {
-    display: grid;
-    align-content: start;
-    gap: var(--space-1);
-    border-top: 6px solid var(--money-in);
-    text-decoration: none;
+  nav .card {
+    display: flex;
+    gap: 0.9rem;
+    align-items: flex-start;
   }
 
-  nav a:hover {
-    border-color: var(--money-in);
+  nav p {
+    margin: 0;
   }
 
   .label {
@@ -259,16 +251,13 @@ const figures = [
   }
 
   .figure {
-    color: var(--money-in);
-    font: 700 3rem / 1.05 var(--head);
+    font: 700 2.8rem / 1.1 var(--head);
   }
 
-  .next {
+  nav a {
+    display: inline-block;
     margin-top: var(--space-2);
     font: 700 0.95rem / 1.4 var(--head);
-    text-decoration: underline;
-    text-decoration-color: var(--brand);
-    text-underline-offset: 0.2em;
   }
 
   @media (min-width: 48rem) {

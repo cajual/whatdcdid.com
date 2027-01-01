@@ -51,11 +51,11 @@ const parts = [
   }
 
   rect.public {
-    fill: var(--money-in);
+    fill: var(--accent);
   }
 
   rect.own {
-    fill: var(--money-soft);
+    fill: color-mix(in srgb, var(--accent) 40%, var(--surface));
   }
 
   line {
@@ -84,11 +84,11 @@ const parts = [
   }
 
   i.public {
-    background: var(--money-in);
+    background: var(--accent);
   }
 
   i.own {
-    background: var(--money-soft);
+    background: color-mix(in srgb, var(--accent) 40%, var(--surface));
   }
 
   dd {

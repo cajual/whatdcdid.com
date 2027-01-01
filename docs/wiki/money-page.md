@@ -15,7 +15,7 @@
 
 The outlays of the fiscal year and the total of the purposes can differ. Treasury restates months after September, and the months come from the newest statement, while the purposes stay as the September statement has them. For fiscal year 2026 it was $7.39 trillion and $7.40 trillion. The page says which statement each is from and how large the difference is.
 
-The page leads with three of these: the debt, the deficit of the complete fiscal year, and the deficit of the year so far. Each is a link to its section.
+The page leads with three of these: the debt, the deficit of the complete fiscal year, and the deficit of the year so far. Each is a link to its section. They are not `KeyFigures`, because each needs the date or the months it is for, and two of them side by side do not fit on a phone.
 
 There are two kinds of freshness, and the page has both: when a run last succeeded, under the three figures and in the footer, and the date of the newest record. The newest record can be several days old without anything being wrong.
 
@@ -42,7 +42,7 @@ A test of the page's text looks for the words that would break these rules.
 
 ## The drawings
 
-The chart of the debt starts at zero and has no second line. The note under it says that amounts are not adjusted for inflation, which makes earlier ones look smaller.
+The chart of the debt starts at zero and has no second line. Its axis has up to five steps and not four as the other charts, because with four it went to $60 trillion for a debt of $41 trillion. The note under it says that amounts are not adjusted for inflation, which makes earlier ones look smaller.
 
 The two parts of the debt are one bar. It is split by their share of their own sum, because on one day in 2011 that sum is not the total.
 
@@ -50,7 +50,7 @@ The complete fiscal year is two bars, money in and money out, on one scale. The 
 
 The year so far has a pair of bars for receipts, outlays, and the deficit, beside the same months a year earlier. All six are on one scale. If one of the two years has a surplus and the other a deficit, no difference is given, because one is not more or less of the other. An arrow beside a difference only says up or down. It has no colour of its own, because the page does not say which is good.
 
-The colours are in `MoneyFigures.astro`: olive for money in and the debt, rust for money out. No drawing depends on them, since every bar has its label and its amount.
+Money in and the debt are in the accent of the section, and money out is in `--line2`. An earlier rust for money out was too near the red of the Republicans. The [design system](design-system.md) has the rules. No drawing depends on them, since every bar has its label and its amount.
 
 The purposes are bars on one scale, in order of their amounts, and in Treasury's order where two are equal. A purpose below zero goes to the left of the line where the others start and is hollow. A pie chart could not show it, and without it the rest would not add up to the total.
 

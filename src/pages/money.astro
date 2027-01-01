@@ -1,7 +1,11 @@
 ---
 import MoneyFigures from "../components/MoneyFigures.astro";
+import Sources from "../components/Sources.astro";
 import { db } from "../db/instance";
 import Base from "../layouts/Base.astro";
+import { congressFromParam } from "../lib/congress-param";
+import { afterMoney } from "../lib/next-pages";
+import { now } from "../lib/now";
 import { SITE_NAME } from "../lib/site";
 import { moneyPage } from "../queries/money";
 
@@ -9,70 +13,20 @@ import { moneyPage } from "../queries/money";
 
 const page = await moneyPage(db);
 const datasets = "https://fiscaldata.treasury.gov/datasets";
-const sources = [
-  {
-    label: "Debt to the Penny, US Treasury",
-    href: `${datasets}/debt-to-the-penny/`,
-  },
-  {
-    label: "Monthly Treasury Statement, US Treasury",
-    href: `${datasets}/monthly-treasury-statement/`,
-  },
-];
 ---
 
 <Base
   title={`The federal government's money | ${SITE_NAME}`}
   lastUpdated={page.updated}
   sources={["US Treasury"]}
+  next={afterMoney(congressFromParam(null, now()))}
 >
   <h1>The federal government's money</h1>
   <MoneyFigures {...page} />
-  <section>
-    <h2>Sources</h2>
-    <p>The records behind these figures are on Treasury's own site. These two links leave this site.</p>
-    <ul role="list">
-      {
-        sources.map(({ label, href }) => (
-          <li>
-            <a class="card" href={href} target="_blank" rel="noopener">
-              <b>{label} <span aria-hidden="true">↗</span></b>
-              <span>fiscaldata.treasury.gov, opens in a new tab</span>
-            </a>
-          </li>
-        ))
-      }
-    </ul>
-  </section>
+  <Sources
+    items={[
+      { label: "Debt to the Penny, US Treasury", href: `${datasets}/debt-to-the-penny/` },
+      { label: "Monthly Treasury Statement, US Treasury", href: `${datasets}/monthly-treasury-statement/` },
+    ]}
+  />
 </Base>
-
-<style>
-  ul {
-    display: grid;
-    gap: var(--space-3);
-    padding: 0;
-    list-style: none;
-  }
-
-  @media (min-width: 48rem) {
-    ul {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-
-  a {
-    display: grid;
-    height: 100%;
-    text-decoration: none;
-  }
-
-  a b {
-    text-decoration: underline;
-    text-decoration-color: var(--brand);
-  }
-
-  a > span {
-    color: var(--muted);
-    font-size: var(--text-sm);
-  }
-</style>

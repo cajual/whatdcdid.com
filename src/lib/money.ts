@@ -219,7 +219,7 @@ export function debtChart(records: DebtPoint[]) {
   const amounts = records.map(({ total }) => toCents(total));
   const largest = amounts.toSorted(compare).at(-1) ?? 0n;
   // Rounded up, so that the line never leaves the chart.
-  const ticks = axisTicks(Number((largest + trillion - 1n) / trillion));
+  const ticks = axisTicks(Number((largest + trillion - 1n) / trillion), 5);
   const top = BigInt(ticks.at(-1) ?? 1) * trillion;
   const start = Date.parse(records[0]?.recordDate ?? "");
   const length = Date.parse(records.at(-1)?.recordDate ?? "") - start;

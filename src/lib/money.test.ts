@@ -165,8 +165,8 @@ test("the top of the chart is above an amount just over a step", () => {
     { recordDate: "2025-12-31", total: "38000000000000.00" },
     { recordDate: "2026-12-30", total: "40000000000000.01" },
   ]);
-  expect(ticks.at(-1)).toBe(60);
-  expect(points[1]?.y).toBeCloseTo(33.33, 1);
+  expect(ticks).toEqual([0, 10, 20, 30, 40, 50]);
+  expect(points[1]?.y).toBeCloseTo(20, 1);
 });
 
 test("one record is a point in the middle", () => {

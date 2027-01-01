@@ -47,19 +47,26 @@ test("the year so far has a bar for each figure and for each year", async ({
   expect(await widthOf(2)).toBeGreaterThan(await widthOf(0));
 });
 
-test("every link to Treasury says so and opens beside the site", async ({
+test("the line of each tip goes through the point that it tells of", async ({
   page,
 }) => {
   await page.goto("/money");
-  const links = page.getByRole("main").locator('a[href^="https:"]');
-  await expect(links).toHaveCount(2);
-  for (const link of await links.all()) {
-    await expect(link).toHaveAttribute("target", "_blank");
-    await expect(link).toHaveAttribute("rel", "noopener");
-    await expect(link).toHaveAccessibleName(
-      /fiscaldata\.treasury\.gov.*opens in a new tab/,
+  const offsets = await page.locator("#debt .box").evaluate((box) => {
+    const middle = (element?: Element) => {
+      const { left = 0, width = 0 } = element?.getBoundingClientRect() ?? {};
+      return left + width / 2;
+    };
+    const points = [...box.querySelectorAll("circle")];
+    return [...box.querySelectorAll<HTMLElement>(".slot")].map(
+      (slot, index) => {
+        const at = Number.parseFloat(slot.style.getPropertyValue("--at"));
+        const { left, width } = slot.getBoundingClientRect();
+        return Math.abs(left + (width * at) / 100 - middle(points[index]));
+      },
     );
-  }
+  });
+  expect(offsets).toHaveLength(34);
+  expect(Math.max(...offsets)).toBeLessThan(0.5);
 });
 
 test("the table under the chart has every point of it", async ({ page }) => {

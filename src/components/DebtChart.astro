@@ -1,6 +1,7 @@
 ---
 import { formatDate } from "../lib/format";
 import { type DebtPoint, debtChart, formatMoney } from "../lib/money";
+import ChartTips from "./ChartTips.astro";
 import ExactAmount from "./ExactAmount.astro";
 
 // The debt at the end of each year, each record at its own date, drawn as the other line charts
@@ -20,7 +21,8 @@ const [first, last] = [points[0], points.at(-1)];
   first && last && (
     <div class="card box">
       <h3>The debt over time</h3>
-      <svg class="chart" role="img" aria-label={`Line chart of the national debt on the last day on record of each year, from ${formatMoney(first.amount)} on ${formatDate(first.recordDate)} to ${formatMoney(last.amount)} on ${formatDate(last.recordDate)}. The table after this chart has every number.`}>
+      <div class="chart">
+      <svg role="img" aria-label={`Line chart of the national debt on the last day on record of each year, from ${formatMoney(first.amount)} on ${formatDate(first.recordDate)} to ${formatMoney(last.amount)} on ${formatDate(last.recordDate)}. The table after this chart has every number.`}>
         {
           ticks.map((tick) => {
             const y = `${100 - (100 * tick) / top}%`;
@@ -39,6 +41,13 @@ const [first, last] = [points[0], points.at(-1)];
         </svg>
         {points.map(({ x, y }) => <circle cx={`${x}%`} cy={`${y}%`} r="3" />)}
       </svg>
+      <ChartTips
+        name="National debt, by date"
+        edges
+        places={points.map(({ x }) => x)}
+        tips={points.map(({ recordDate, amount }) => ({ title: formatDate(recordDate), lines: [formatMoney(amount)] }))}
+      />
+      </div>
       <p>
         Each point is the last day on record of a calendar year, and the last point is the newest record. “tn” is short for trillion. Amounts are in the dollars of their time and are not adjusted for inflation, which makes earlier amounts look smaller.
       </p>
@@ -80,11 +89,17 @@ const [first, last] = [points[0], points.at(-1)];
 
   /* The amounts stand in the margin on the left and the years in the one below. */
   .chart {
-    display: block;
+    position: relative;
     width: calc(100% - 4.75rem);
     flex: 1 0 17rem;
     min-height: 17rem;
     margin: 1.5rem 1rem 2.5rem 3.75rem;
+  }
+
+  .chart > svg {
+    position: absolute;
+    width: 100%;
+    height: 100%;
     overflow: visible;
   }
 
@@ -113,19 +128,19 @@ const [first, last] = [points[0], points.at(-1)];
 
   path {
     fill: none;
-    stroke: var(--money-in);
+    stroke: var(--accent);
     stroke-width: 2.5;
     stroke-linejoin: round;
     vector-effect: non-scaling-stroke;
   }
 
   .area {
-    fill: color-mix(in srgb, var(--money-in) 18%, transparent);
+    fill: color-mix(in srgb, var(--accent) 18%, transparent);
     stroke: none;
   }
 
   circle {
-    fill: var(--money-in);
+    fill: var(--accent);
   }
 
   /* The browser does not change the colours of a drawing itself. */
