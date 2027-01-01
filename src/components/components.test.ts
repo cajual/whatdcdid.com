@@ -2356,8 +2356,20 @@ const courts = {
   opinions: 2,
   arguments: 21,
   newest: [
-    { rNumber: 2, decidedOn: "2026-12-09", caseName: "Salazar v. Paramount" },
-    { rNumber: 1, decidedOn: "2026-10-14", caseName: "FCC v. Brown" },
+    {
+      rNumber: 2,
+      decidedOn: "2026-12-09",
+      caseName: "Salazar v. Paramount",
+      docketNumber: "25-459",
+      judgment: { result: "reversed", entryText: "Judgment REVERSED. VIDED." },
+    },
+    {
+      rNumber: 1,
+      decidedOn: "2026-10-14",
+      caseName: "FCC v. Brown",
+      docketNumber: "26A476",
+      judgment: { result: null, entryText: "Application granted." },
+    },
   ],
 };
 const unread = { opinionsRejected: 1, argumentsRejected: 2 };
@@ -2399,7 +2411,9 @@ test("the Courts column has the term's figures and its newest opinions", async (
     ["/courts", "Courts page"],
   ]);
   const text = textOf(html);
-  expect(text).toContain("FCC v. Brown October 14, 2026");
+  expect(text).toContain(
+    "Salazar v. Paramount December 9, 2026 Reversed in No. 25-459 FCC v. Brown October 14, 2026 This is",
+  );
   expect(text).not.toMatch(/vote|won|not built|could not be read/i);
 });
 

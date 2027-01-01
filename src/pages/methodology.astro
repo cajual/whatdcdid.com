@@ -141,7 +141,7 @@ const pages = pageLinks(currentCongress(now()));
         The president's documents come from the Federal Register, the daily journal in which the government publishes official documents. Its site offers its data to other sites.
       </p>
       <p>
-        The opinions and arguments of the Supreme Court come from two lists on the Court's own website.
+        The opinions and arguments of the Supreme Court come from two lists on the Court's own website. What happened to each case, and how the justices voted, come from the Court's docket, which is its public record of a case.
       </p>
       <p>
         The figures on the government's money come from Fiscal Data, the site on which the US Treasury publishes its records.
@@ -159,7 +159,7 @@ const pages = pageLinks(currentCongress(now()));
         The site is set to ask Congress.gov, the Senate, the Federal Register, the Supreme Court, and the US Treasury for changes every 30 minutes. A check can fail, for example because Congress.gov does not answer, and one is skipped if the check before it is still running. The pages then keep showing what was loaded before.
       </p>
       <p>
-        The foot of a page that shows bills, members, votes, nominations, the president's documents, the Supreme Court's opinions and arguments, or the figures on money says when that data was last updated, which is when the last successful check finished. A check also counts as successful if it stopped before it had loaded every detail, so some bills and nominations can still be waiting after it. The checks of the president's documents and of the figures on money are different: one that stops early counts as failed, and nothing from it is stored. The same goes for a check that cannot read the Supreme Court's lists. Once it has stored the lists, that check reads the Court's pages on single cases. If it fails there, it counts as failed, but the lists stay stored, so the courts page can show an opinion that is newer than the time in its foot. All of these are checked separately, so a page that uses more than one shows the oldest of the times.
+        The foot of a page that shows bills, members, votes, nominations, the president's documents, the Supreme Court's opinions and arguments, or the figures on money says when that data was last updated, which is when the last successful check finished. A check also counts as successful if it stopped before it had loaded every detail, so some bills and nominations can still be waiting after it. The checks of the president's documents and of the figures on money are different: one that stops early counts as failed, and nothing from it is stored. The same goes for a check that cannot read the Supreme Court's lists. Once it has stored the lists, that check reads the Court's pages on single cases, and it can succeed although some of those pages could not be read. If none of them can be read in three checks in a row, the check counts as failed, but the lists stay stored, so the courts page can show an opinion that is newer than the time in its foot. All of these are checked separately, so a page that uses more than one shows the oldest of the times.
       </p>
       <p>
         A check loads the House's votes and the Senate's votes separately, and either part can end without every vote. There are two cases. If the last successful check stopped early for a chamber, because of a fault or a limit on how long a check runs or how much it loads, many of its votes may be missing. Every page that shows that chamber's votes, or would show them if there were any, then says when they were last loaded without a stop, or that they may be behind. That earlier check may have left a few votes out too. If the check did not stop, but could not load a few of the chamber's votes or read a few entries in its list of votes, only pages that show votes of that chamber say so, with the number. The time at the foot of a page is moved back only in the first case, and only on pages that show votes of that chamber.
@@ -417,13 +417,25 @@ const pages = pageLinks(currentCongress(now()));
         The Supreme Court publishes its opinions in a list called Opinions of the Court, and the transcripts of its arguments in a list called Argument Transcripts. The site reads both lists for the current October Term and the one before. A term begins on the first Monday of October and is named for the year it begins in.
       </p>
       <p>
-        An opinion counts once, whatever number of cases it decides. “Signed” means that the Court's list names a justice as the author. “Unsigned” means that the list marks the opinion as per curiam, which is Latin for “by the Court”. That does not say how any justice voted, and the site does not show how the justices voted. The same list can have decrees, which are not counted. The page says how many there are.
+        An opinion counts once, whatever number of cases it decides. “Signed” means that the Court's list names a justice as the author. “Unsigned” means that the list marks the opinion as per curiam, which is Latin for “by the Court”. That does not say how any justice voted. The same list can have decrees, which are not counted. The page says how many there are.
+      </p>
+      <p>
+        The result of a case, who won, and how the justices voted come from the entry that the Court's docket has for the day of the decision. The site reads an entry by fixed rules and leaves out whatever is in words that the rules do not know, so some opinions have all of this and some have only part. If the Court changes only a docket entry after the site has read it, the site does not notice.
+      </p>
+      <p>
+        The site names a winner only if the Court reversed or affirmed the whole judgment of the court below. Reversed means that the side that asked for the review won, and affirmed means that the other side did. The names of the sides are from the Court's name for the case, which has the side that brought it first. The site names no winner if the judgment was vacated, if no single result covers everything the Court decided, or if the case was dismissed. It also names none if a case was sent back to be dismissed because the courts have no power to decide it. An application asks for an order, so it has no such result.
+      </p>
+      <p>
+        The site shows where the justices stood only if the docket's entry places every justice who was on the Court that day. It does not do so for an unsigned opinion, where the entry does not name everyone, or for an application. It also does not if all the entry says about a justice is that they joined part of a separate opinion, such as a dissent, or if the entry is in other words that the rules cannot place. When an entry says “a unanimous Court”, the site fills in the justices from its own list of the members. It does that only for decisions up to the last day for which that list was compared with the Court's. A count such as “6 to 3” is of the justices who voted for the judgment and those who dissented. Those who agreed with the outcome but did not join the Court's opinion are counted for the judgment, and a justice who took no part is not counted. There is no count if a justice joined only part of the Court's opinion or agreed with only part of the outcome.
+      </p>
+      <p>
+        The charts of results and of votes each say how many opinions they are about. Opinions without a count are left out of the chart of votes and can differ from the others, so it does not say how often the justices agree.
       </p>
       <p>
         An argument counts once for each day on which a case was argued and for which the Court has posted a transcript. The site says that an opinion is listed for an argument if the Court's list has one under a docket number of that argument. A docket number is the number the Court gives a case, and one argument can cover several. The opinion has to be from the day of the argument or later. When one opinion decides several cases, the list gives one docket number, so another of those cases that was argued on its own is shown without an opinion.
       </p>
       <p>
-        An opinion with an A in its docket number, such as 26A560, is labeled a ruling on an application. The text under “Summary on the Court's website” is quoted from there. The Court's website does not say who wrote it. The Court's orders, and the opinions it lists separately as relating to orders, are not on this site.
+        An opinion with an A in its docket number, or in the first of several, such as 26A560, is labeled a ruling on an application. The text under “Summary on the Court's website” is quoted from there. The Court's website does not say who wrote it. The Court's orders, and the opinions it lists separately as relating to orders, are not on this site.
       </p>
       <p>
         If an opinion or an argument in the lists could not be read, the page leaves it out and says how many there were. The chart puts each opinion in the month in which it was decided. A month that has not begun, or that began after the lists were last read, has no number. The home page shows the numbers of opinions and arguments for the current term, whichever Congress you are looking at.
@@ -598,7 +610,7 @@ const pages = pageLinks(currentCongress(now()));
         Its bills and resolutions start with the {firstCongress}, and so do the terms on a member's page. A member's party history can start earlier, because it is shown as Congress.gov gives it. The site has three kinds of record of what the president does: the documents that the current president has signed in this term and the Federal Register has published, the president's actions on bills, and the nominations sent to the Senate. It does not say who holds a post.
       </p>
       <p>
-        Of the courts, the site covers only the Supreme Court, with the opinions and arguments in its lists for two terms. It does not say who won a case or how each justice voted, and it has nothing from lower courts. The site also does not include what federal agencies do. The figures on money are for the whole government, so the site does not have what a single agency spent.
+        Of the courts, the site covers only the Supreme Court, with the opinions and arguments in its lists for two terms. It says who won, and how each justice voted, only for the opinions where it could read that from the Court's docket. It never shows the votes on an unsigned opinion or an application. It has nothing from lower courts. The site also does not include what federal agencies do. The figures on money are for the whole government, so the site does not have what a single agency spent.
       </p>
     </div>
   </section>

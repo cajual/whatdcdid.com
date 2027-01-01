@@ -32,6 +32,7 @@ import { IncompleteRun, type Source, type Tx } from "../types";
 import {
   fetchEntries,
   type JudgedOpinion,
+  readStoredAgain,
   storeJudgments,
 } from "./supreme-court-judgments";
 
@@ -451,6 +452,8 @@ export async function storeArguments(
 export const supremeCourt: Source = {
   id: "supreme-court",
   async run(ctx) {
+    // It makes no request, so it is not held to the deadline.
+    const readAgainFirst = await readStoredAgain(ctx.db);
     // A run that read nothing must not succeed, because pages show when one last did. The four
     // requests are few enough to finish once they have begun.
     if (ctx.clock() >= ctx.deadline) {
@@ -613,6 +616,7 @@ export const supremeCourt: Source = {
       judged,
       dockets.entries,
       ctx.now,
+      readAgainFirst,
     );
     const result = {
       opinionsStored: stored.opinions,

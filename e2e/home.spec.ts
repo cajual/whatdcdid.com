@@ -537,7 +537,7 @@ test("the Courts column has the term's numbers and leads to its newest opinions"
     .getByRole("listitem");
   await expect(newest).toHaveCount(3);
   await expect(newest.first()).toHaveText(
-    /Salazar v\. Paramount Global\s+December 9, 2026/,
+    /Salazar v\. Paramount Global\s+December 9, 2026\s+Reversed$/,
   );
   await newest.first().getByRole("link").click();
   await expect(page).toHaveURL("/courts?term=2026#opinion-2026-3");

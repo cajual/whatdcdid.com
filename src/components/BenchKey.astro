@@ -1,5 +1,6 @@
 ---
-import { type Bench, marksIn, markWords } from "../lib/courts";
+import { positionMeanings } from "../lib/court-results";
+import { type Bench, type Mark, marksIn, markWords } from "../lib/courts";
 import JusticeSeat from "./JusticeSeat.astro";
 
 // The key to the drawings of the bench on a page or a card, with only the marks they use.
@@ -7,12 +8,13 @@ import JusticeSeat from "./JusticeSeat.astro";
 type Props = { drawings: Bench[] };
 
 const marks = marksIn(Astro.props.drawings);
+const meanings: Partial<Record<Mark, string>> = positionMeanings;
 ---
 
 <ul role="list" aria-label="Key to the seats">
   {
     marks.map((mark) => (
-      <li><svg viewBox="0 -9 24 33" aria-hidden="true"><JusticeSeat mark={mark} /></svg>{markWords[mark]}</li>
+      <li><svg viewBox="0 -9 24 33" aria-hidden="true"><JusticeSeat mark={mark} /></svg><span><b>{markWords[mark]}</b>{meanings[mark] && <>: {meanings[mark]}</>}</span></li>
     ))
   }
 </ul>

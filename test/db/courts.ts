@@ -1,9 +1,12 @@
 import type { Db } from "../../src/db/client";
 import {
   courtArguments,
+  courtJudgments,
+  courtJusticePositions,
   courtOpinionRevisions,
   courtOpinions,
 } from "../../src/db/schema";
+import { JUDGMENT_RULES_VERSION } from "../../src/supreme-court/judgment";
 
 // Hand-built rows of the Supreme Court's lists. A test gives only the fields it is about.
 
@@ -57,4 +60,36 @@ export async function addArgument(
     firstSeenAt: at,
     updatedAt: at,
   });
+}
+
+/** The judgment on an opinion that is stored, with the justices at each position. */
+export async function addJudgment(
+  db: Db,
+  term: number,
+  rNumber: number,
+  {
+    positions = {},
+    ...fields
+  }: Partial<typeof courtJudgments.$inferInsert> & {
+    positions?: Record<string, string>;
+  } = {},
+): Promise<void> {
+  await db.insert(courtJudgments).values({
+    term,
+    rNumber,
+    entryOn: `${term}-12-01`,
+    entryText: "Judgment REVERSED.",
+    docketUrl: `${site}/docket/docketfiles/html/public/${term}-${rNumber}.html`,
+    result: "reversed",
+    isRemanded: false,
+    prevailingParty: "petitioner",
+    rulesVersion: JUDGMENT_RULES_VERSION,
+    fetchedAt: at,
+    ...fields,
+  });
+  for (const [justiceCode, position] of Object.entries(positions)) {
+    await db
+      .insert(courtJusticePositions)
+      .values({ term, rNumber, justiceCode, position, isAuthor: false });
+  }
 }

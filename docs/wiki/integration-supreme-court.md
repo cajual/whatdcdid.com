@@ -128,7 +128,7 @@ The PDF of the opinion has the same sentence, but the text taken out of the edit
 
 Only the one entry is stored, in the Court's words, with each run of white space as one space and without the links to documents after it. The page also has the names, addresses, and telephone numbers of the lawyers. We never store those, and the fixtures do not have them.
 
-An opinion that decides several cases has the docket number of the first one in the list, so **everything we read is about the first case as printed**. If its entry names another case with another result, the result is `mixed`. If the other case is only marked "VIDED", its result is not known from this entry. On 2026-12-31 we looked at the four such cases (24-38, 24-110, 24-860, and 25-1084), and each had the same result as the first. `namesOtherCases` in `src/supreme-court/judgment.ts` says from the stored entry whether it points to another case. **When it is true, a page must name the docket number beside the result**, because the result is that case's and not necessarily the others'.
+An opinion that decides several cases has the docket number of the first one in the list, so **everything we read is about the first case as printed**. If its entry names another case with another result, the result is `mixed`. If it gives every case the same result, and sends all of them back or none, that is the result, and no winner is named: the side that brought one case can be the side brought to the Court in the next. No such entry had been seen by 2027-01-01. If the other case is only marked "VIDED", its result is not known from this entry. On 2026-12-31 we looked at the four such cases (24-38, 24-110, 24-860, and 25-1084), and each had the same result as the first. `namesOtherCases` in `src/supreme-court/judgment.ts` says from the stored entry whether it points to another case. **When it is true, a page must name the docket number beside the result**, because the result is that case's and not necessarily the others'.
 
 The address has the number in lower case for an application, such as `26a560`. An original case such as "141, Orig." is at `22o141`. No opinion has needed that one yet.
 
@@ -146,7 +146,7 @@ A run sends at most 20 of these requests, for the newest opinions first. Those t
 
 When a second request fails or finds no entry, the stored entry stays, and the page is asked for again like any other that failed.
 
-A change of the rules needs no request. Raise `JUDGMENT_RULES_VERSION`, and the next run reads every stored entry again, those of earlier terms too. So does going back to an older version. There is one limit: whether the docket calls the parties petitioner or appellant is on the page and not in the entry. It is known only from an earlier `prevailing_party`. If that is null, as for every vacated judgment, and newer rules give a result with a winner, the party stays null and is counted in `partyUnread`, until the row is deleted and read anew.
+A change of the rules needs no request. Raise `JUDGMENT_RULES_VERSION`, and the next run reads every stored entry again, those of earlier terms too. It does so first (`readStoredAgain`), before it asks the Court for anything and in a transaction of its own, because the pages show only what the current rules read: a run that then fails on the lists still leaves them with results. So does going back to an older version. There is one limit: whether the docket calls the parties petitioner or appellant is on the page and not in the entry. It is known only from an earlier `prevailing_party`. If that is null, as for every vacated judgment, and newer rules give a result with a winner, the party stays null and is counted in `partyUnread`, until the row is deleted and read anew.
 
 ### What can go wrong with a page
 
@@ -207,7 +207,7 @@ The whole judgment has to be in wording that the rules know, from the start of t
 
 | Column | Value |
 | --- | --- |
-| `result` | `affirmed`, `reversed`, or `vacated` if that holds for the whole case; `dismissed` for a writ "DISMISSED as improvidently granted"; `mixed` if the entry says "in part", or gives judgments in more than one case |
+| `result` | `affirmed`, `reversed`, or `vacated` if that holds for the whole case; `dismissed` for a writ "DISMISSED as improvidently granted"; `mixed` if the entry says "in part", or gives judgments in more than one case that differ in the result or in whether the case is sent back |
 | `is_remanded` | Whether the entry says "case REMANDED". With a `mixed` result it can hold for only one of the cases |
 | `prevailing_party` | `petitioner` for reversed, `respondent` for affirmed. In an appeal, such as *Louisiana v. Callais* (24-109), `appellant` and `appellee`, as the docket calls them |
 

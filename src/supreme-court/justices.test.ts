@@ -34,6 +34,7 @@ test("a justice sits from the day of the oath to the last day", () => {
 // entries would keep what the old roster gave.
 const rosters: Record<number, string> = {
   2: "23e11b7ad2fc924018d87a938aa081eb71ef6667d0346beaac969fd27f31be2e",
+  3: "23e11b7ad2fc924018d87a938aa081eb71ef6667d0346beaac969fd27f31be2e",
 };
 
 test("a change of the roster comes with a new version of the rules", () => {

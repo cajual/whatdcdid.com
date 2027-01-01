@@ -573,6 +573,7 @@ Explainers is new: the source that has a model explain each Supreme Court opinio
 ## [2026-12-31] update | The money page is part of the site
 
 The money page has a link in the navigation, a part of the home page, cards on the president's page and the budget topic, and a section on the methodology page. Its wiki page says where the definitions come from, when the chart leaves a record out, and why no fiscal year is called "so far". Page frame has the new spacing of the links, and design system the new dark value of `--line2`. The index now lists the money page and Treasury.
+
 ## [2026-12-31] add | The courts page
 
 The courts page is new: what it counts, what it must not say, how the bench is drawn, and what to change when the Court's membership changes. The home page describes the Courts column and the tracker of the Supreme Court's opinions, the methodology page lists its new section, and architecture gives the sources of both pages.
@@ -580,6 +581,19 @@ The courts page is new: what it counts, what it must not say, how the bench is d
 ## [2027-01-01] fix | The courts page and a run that failed after it stored the lists
 
 The courts page says which run its counts and its months go by, which is the last one that stored the lists, also if it then failed, and why the time in the foot stays that of the last success.
+
 ## [2026-12-31] feature | The nominations page
 
 New page on `/nominations`: what counts, what the shares are of, and when a number may be off. The methodology page has a section for it, and the home page a link under Agencies. The index now also lists the page on the nominations source.
+
+## [2027-01-01] update | Results and votes on the courts page
+
+The courts page says what a card shows for each thing the docket's entry does not give, why a winner is named only "at the Supreme Court", and why the chart of splits does not describe a whole term. The home page has the result of the newest opinions, and the methodology page its rules.
+
+## [2027-01-01] fix | Several cases with one result, and readings of older rules
+
+Supreme Court says that an entry which gives several cases the same result has that result and no winner, which is version 3 of the rules. The courts page says that it shows only what the rules of this release read.
+
+## [2027-01-01] fix | Two sentences on a card that did not hold in every case
+
+The courts page says which cases the sentence on a result without a winner covers, and that a card has no reading until the next run has read the stored entries again, which it does first. Supreme Court says why that step has a transaction of its own.

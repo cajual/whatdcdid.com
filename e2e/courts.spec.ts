@@ -157,3 +157,80 @@ test("an argument leads to its opinion", async ({ page }) => {
   await expect(page).toHaveURL("/courts?term=2026#opinion-2026-3");
   await expect(page.locator("#opinion-2026-3")).toBeInViewport();
 });
+
+test("the results and the splits of a term each add up to the number they name", async ({
+  page,
+}) => {
+  await page.goto("/courts?term=2025");
+  const results = page.locator("section", {
+    has: page.getByRole("heading", { name: "How the cases came out" }),
+  });
+  // Of the 73, 8 are on applications, and the seed has two without a result.
+  await expect(results).toContainText(
+    "These are the 63 opinions whose result this site has read, of 73 listed. 8 opinions on applications have no such result. The result of 2 more is not known to this site.",
+  );
+  await expect(results.locator("dd b")).toHaveText([
+    "18",
+    "29",
+    "11",
+    "1",
+    "4",
+  ]);
+  const splits = page.locator("section", {
+    has: page.getByRole("heading", { name: "How the justices split" }),
+  });
+  await expect(splits).toContainText(
+    "These are the 43 opinions with a count of the votes on this site, of 73 listed.",
+  );
+  await expect(splits.getByRole("listitem")).toHaveText([
+    /^\s*9 to 0\s+21\s*$/,
+    /^\s*8 to 0\s+1\s*$/,
+    /^\s*8 to 1\s+6\s*$/,
+    /^\s*7 to 2\s+2\s*$/,
+    /^\s*6 to 3\s+10\s*$/,
+    /^\s*5 to 4\s+3\s*$/,
+  ]);
+  // The cards say the same.
+  await expect(opinions(page).locator(".votes")).toHaveCount(43);
+  await expect(
+    opinions(page).getByText("Who won at the Supreme Court"),
+  ).toHaveCount(46);
+});
+
+for (const width of [1280, 390]) {
+  test(`at ${width} pixels, each kind of record has its own words on its card`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/courts?term=2025");
+    for (const [rNumber, ...words] of [
+      [
+        1,
+        "This site has no reading of the Court's docket entry for this opinion yet",
+      ],
+      [2, "This site could not read the result", "on an unsigned opinion"],
+      [4, "Vacated, and sent back", "This site names no winner"],
+      [5, "Who won at the Supreme Court", "Bost", "7 to 2"],
+      [8, "Affirmed", "cannot settle from the docket entry which side"],
+      [
+        18,
+        "Mixed result",
+        "This is from the docket of No. 24-1021, whose entry can cover",
+      ],
+      [25, "8 to 0", "Did not take part"],
+      [35, "Dismissed", "did not decide this for either side"],
+      [62, "Agreed in part", "This site gives no count"],
+      [63, "does not show where the justices stood on an application"],
+      [64, "could not read from the docket where every justice stood"],
+    ] as const) {
+      const card = page.locator(`#opinion-2025-${rNumber}`);
+      for (const text of words) await expect(card).toContainText(text);
+    }
+    const overflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth,
+    );
+    expect(overflow).toBe(0);
+  });
+}

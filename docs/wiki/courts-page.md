@@ -1,6 +1,6 @@
 # The courts page
 
-`/courts` shows the Supreme Court's opinions and argued cases of one October Term, from [the Court's own lists](integration-supreme-court.md). `/courts?term=2025` shows the term before the current one. Any other term in the address shows the current one, because no other is kept up to date, and the page says that it does not hold the term that was asked for. The ids of opinions and months have the term in them, as in `opinion-2026-3`, so that an old link never marks another term's opinion. A link to one of them always has `?term=`, also for the current term, because it would otherwise break when the next term begins. `courtsPage` in `src/queries/courts.ts` reads everything in one snapshot with six queries, and `src/lib/courts.ts` has the fixed words.
+`/courts` shows the Supreme Court's opinions and argued cases of one October Term, from [the Court's own lists](integration-supreme-court.md). `/courts?term=2025` shows the term before the current one. Any other term in the address shows the current one, because no other is kept up to date, and the page says that it does not hold the term that was asked for. The ids of opinions and months have the term in them, as in `opinion-2026-3`, so that an old link never marks another term's opinion. A link to one of them always has `?term=`, also for the current term, because it would otherwise break when the next term begins. `courtsPage` in `src/queries/courts.ts` reads everything in one snapshot with six queries, and `src/lib/courts.ts` has the fixed words. The judgment and the justices' positions come from [the docket pages](integration-supreme-court.md#docket-pages), in the same query as their opinion, so they add no read. `src/lib/court-results.ts` has the words for them.
 
 ## What each figure counts
 
@@ -15,17 +15,45 @@ Each of the two large figures links to its list, which has as many cards and no 
 
 The bars by month count the same opinions by the day they were decided, and each bar leads to the cards of its month. A month that has not begun has no number, because a 0 would say that the Court decided nothing in it. Neither has a month that began after the last run that stored the lists, or any month without an opinion if that run did not read the term. Its words are "not read yet", and a sentence under the chart gives the day of the last read. If that read is more than a day old, the sentence is there unless the term had ended by then, and the month it fell in has its number only "to December 1", because a bare 0 would stand for the whole month. A term can end a few days into a second October, which gets a bar only if it has an opinion. The scale goes up to at least five, so that a single opinion does not fill the chart. The chart has no `ChartTips`, because those would lie over the bars, which are links. Each bar shows its own words to the pointer and the focus instead. The opinions by justice add up to the signed ones.
 
+Two more cards count what the docket says (`CourtResults.astro`). They are about different opinions, so each one says how many it is about and how many the term has:
+
+- **How the cases came out** counts opinions with a `result`. It is also where each result is explained, once for the page, so all five rows are always there. It says how many of the others are on applications, which have no result, and how many are not known.
+- **How the justices split** counts opinions for which `judgmentVotes` gives both numbers. Opinions without them are left out, and those are not a random part: every unsigned opinion is among them, and so is each one in which a justice agreed only in part. So the card says that it does not describe the whole term, and the site must not say from it how often the justices agree.
+
+Neither card is there without an opinion to count. The bars have the colour of the section, because no result is good or bad.
+
 The two figure cards use `Icon` and not `KeyFigures`, because the parts, the drawing, and the sentence on what was left out have to stand with the number they belong to. An argued case with one opinion on the site is a card that leads to it.
 
 The page of the earlier term has a breadcrumb back to the current one, and the current term has none because the section starts there.
 
 ## The card of an opinion
 
-The parts always come in the same order: the case and its day, the result, "Summary on the Court's website", who wrote it, and the links. The Court's lists do not have the result, so the card leaves that part out without a word. An opinion without a summary does not have that part.
+The parts always come in the same order: the case and its day, the result with who won, "Summary on the Court's website", who wrote it with how the justices voted, and the links. An opinion without a summary does not have that part.
 
 The transcripts on a card are those stored under the opinion's docket number from its day or before. A docket number is stored as printed and can name several cases, as in "25-1 and 25-2", so an argument and an opinion match if they have any number in common (`shareDocket`). Only two terms are stored, so a case argued earlier shows no transcript, and the card does not say that there was no argument.
 
-`JusticeBench.astro` draws the nine seats and marks the author with a colour and a pointer. An unsigned opinion has no drawing until positions are known, because nine dots would say nothing. A sentence above the cards says that the drawing does not show how the justices voted. It can take each justice's position in `sides`, with the values that `court_justice_positions` stores, which nothing gives it yet. A position is a shape and not only a colour: `majority` is solid, `concurred-in-judgment` has only the head filled, `in-part` has the left half filled, `dissented` is hollow and lower, and `did-not-take-part` is a broken outline. A seat whose position is not known is a dot and not a figure, because a hollow figure is a dissent. The text for a screen reader and the title of each seat say the position in words. `BenchKey.astro` is the key. Give it the same drawings, and it lists only the marks they use. When the page gets positions, pass them to both, and change the sentence above the cards. The seats show no party and no president.
+`JusticeBench.astro` draws the nine seats and marks the author with a colour and a pointer. An unsigned opinion has no drawing, because nine dots would say nothing. It takes each justice's position in `sides`, with the values that `court_justice_positions` stores. The names stand under it by position. A position is a shape and not only a colour: `majority` is solid, `concurred-in-judgment` has only the head filled, `in-part` has the left half filled, `dissented` is hollow and lower, and `did-not-take-part` is a broken outline. A seat whose position is not known is a dot and not a figure, because a hollow figure is a dissent. The text for a screen reader and the title of each seat say the position in words. `BenchKey.astro` is the key. Give it the same drawings, and it lists only the marks they use. On the page it also says what each position means. The sentence above the cards depends on whether any opinion of the term has positions. The seats show no party and no president.
+
+### The result, the winner, and the votes
+
+Everything here is from `court_judgments` and `court_justice_positions`. What is null there gets a fixed sentence on the card or nothing, never a guess:
+
+| What is stored | What the card says |
+| --- | --- |
+| No entry | One sentence that the docket entry was not read, for the result and the votes together |
+| No `result`, on an application | That an application asks for an order and has no such result. Nothing about a winner |
+| No `result` otherwise | That the site could not read it. Nothing about a winner |
+| `prevailing_party` | "Who won at the Supreme Court" with the name of the side, and what petitioner, respondent, appellant, or appellee means |
+| A result without `prevailing_party` | For vacated and mixed, why the site names no winner. For dismissed, that the Court did not decide for either side. For affirmed and reversed, that the site's rules cannot settle which side it favours. That covers a docket that does not say who brought the case, a case sent back with instructions to dismiss, and several cases with one result, so the sentence must not blame the docket alone |
+| Both counts | "6 to 3", with the words "voted for the judgment" and "against it" |
+| Positions without counts | That at least one justice agreed with only part of the Court's opinion or of the outcome, which is the only reason for it |
+| No positions | One of three sentences, by what is stored: unsigned, an application, or not read |
+
+The heading says "at the Supreme Court" because most cases go back to the court below, where the other side can still win. The name is a part of `case_name`: the Court puts the side that brought the case there first, and the name is left out if it does not have exactly two sides. A name such as "Trump" can stand for an office, and the page does not explain that.
+
+The page shows a judgment only if the rules of this release read it (`rules_version`). After a change of the rules, every card says that the site has no reading yet, which holds for an entry that is not stored and for one that only older rules have read. That lasts until a run has read the stored entries again. The reading needs no request and is the first step of the next run, in a transaction of its own, so it does not wait for the Court's lists to be readable. What the old rules read can be the very thing the change corrects.
+
+If `namesOtherCases` is true of the entry, the card says which docket number the result is from, and the home page puts that number beside the word. A `mixed` result is different: the mix can be between the cases, so "Mixed result in No. 25-406" would be untrue. The card then says that the entry can cover several cases, and the home page gives the word alone. `mixed` also stands for a judgment reversed only in part, as in 24-5774, so no sentence may say that there were several results.
 
 ### When the Court's membership changes
 
@@ -44,10 +72,11 @@ The one without is *Little v. Hecox* (24-38), which was decided with 24-43. That
 
 ## What the page must not say
 
-- How many justices agreed, "unanimous", or "split". The lists do not say, and an unsigned opinion is not a unanimous one.
-- Who won, or what kind of justice or ruling it is.
+- How many justices agreed if the docket's entry does not place all of them. An unsigned opinion is not a unanimous one. Say "voted for the judgment" and never "a majority of 7", because a justice who voted for it may not have joined the opinion.
+- That anyone won a case that was vacated, dismissed, or had a mixed result, or an application. Nor what kind of justice or ruling it is.
+- How often justices agree with each other. Only the opinions that could be read have positions.
 - That the summary is the ruling. It is a quotation from the Court's website and labelled so, and the page does not say who wrote it, because the Court's page does not. The card heads it "Summary on the Court's website". It was "What the Court decided" at first, which claimed more than a summary by an unknown author supports. It is a block quotation without quotation marks around it, because many summaries have such marks inside.
-- That a ruling on an application decides the case, or that the application was an emergency. Every opinion whose docket number has an `A`, such as 26A560, is labelled "Ruling on an application", also if several numbers are printed. The list does not say what was applied for.
+- That a ruling on an application decides the case, or that the application was an emergency. Every opinion whose first docket number has an `A`, such as 26A560, is labelled "Ruling on an application". `isApplication` decides it here and in the loader. The list does not say what was applied for.
 - That the page has everything the Court did. It says that orders are left out and links to them.
 
 ## When something is missing
@@ -62,4 +91,4 @@ A revision is shown by its day and without a link, because the Court removes tho
 
 ## On other pages
 
-[The home page](home-page.md#the-courts-column) has the two large figures and the newest opinions. [The methodology page](methodology-page.md) has the definitions in its section `courts`, which this page links to. Change them together.
+[The home page](home-page.md#the-courts-column) has the two large figures and the newest opinions, with the result of each in a word if there is one. [The methodology page](methodology-page.md) has the definitions in its section `courts`, which this page links to. Change them together.

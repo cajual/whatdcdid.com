@@ -11,6 +11,7 @@ import {
   noneSentence,
   notLoadedSentence,
   opinionGapSentences,
+  sidesOf,
   termMonths,
 } from "../lib/courts";
 import { formatCount } from "../lib/format";
@@ -21,6 +22,7 @@ import BenchKey from "./BenchKey.astro";
 import CourtArgumentRows from "./CourtArgumentRows.astro";
 import CourtMonths from "./CourtMonths.astro";
 import CourtOpinionCard from "./CourtOpinionCard.astro";
+import CourtResults from "./CourtResults.astro";
 import ExternalLink from "./ExternalLink.astro";
 import FilterLinks from "./FilterLinks.astro";
 import Icon from "./Icon.astro";
@@ -65,7 +67,11 @@ const lastRead = lastReadSentence(
   now,
 );
 const drawings = opinions
-  .map(({ authorCode }) => ({ term, authorCode }))
+  .map(({ authorCode, positions }) => ({
+    term,
+    authorCode,
+    sides: sidesOf(positions),
+  }))
   .filter(hasDrawing);
 const byMonth = Map.groupBy(opinions, ({ decidedOn }) => monthOf(decidedOn));
 ---
@@ -118,6 +124,7 @@ const byMonth = Map.groupBy(opinions, ({ decidedOn }) => monthOf(decidedOn));
             A case without an opinion here is not always undecided: its opinion can be listed under the number of another case, or the case can end without one.
           </p>
         </div>}{" "}
+        <CourtResults opinions={opinions} />{" "}
         {signed > 0 && (
           <section class="card edged wide">
             <h2>Who signed the opinions</h2>
@@ -139,7 +146,13 @@ const byMonth = Map.groupBy(opinions, ({ decidedOn }) => monthOf(decidedOn));
             </p>
             {drawings.length > 0 && (
               <>
-                <p class="note">The drawing marks who wrote the opinion. It does not show how the justices voted.</p>
+                {opinions.some(({ positions }) => positions.length > 0) ? (
+                  <p class="note">
+                    The drawing shows where each justice stood if this site could read that from the Court's docket, which is the public record of a case. Otherwise it marks only who wrote the opinion. A count such as “6 to 3” is of the votes for the judgment and against it. The judgment is the outcome, so a justice counted for it may not have joined the Court's opinion.
+                  </p>
+                ) : (
+                  <p class="note">The drawing marks who wrote the opinion. It does not show how the justices voted.</p>
+                )}
                 <BenchKey drawings={drawings} />
               </>
             )}

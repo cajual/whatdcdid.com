@@ -26,7 +26,7 @@ const listing = await courtsPage(db, term);
   <h1>Supreme Court</h1>
   {unheld && <p><strong>{unheld}</strong></p>}
   <p>
-    The opinions of the Supreme Court and the cases argued before it, from the lists on the Court's own website. {termSentence(term, current)}
+    The opinions of the Supreme Court and the cases argued before it, from the Court's own website. {termSentence(term, current)}
   </p>
   <CourtsListing term={term} current={current} now={time} {...listing} />
   <Sources

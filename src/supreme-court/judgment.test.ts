@@ -226,6 +226,27 @@ test("the counts have those who concurred in the judgment in the majority, and n
   expect(counts("24-1260")).toEqual([null, null]);
 });
 
+test("several cases with one result have that result, and no winner", () => {
+  const read = (judgment: string) =>
+    readJudgment(`${judgment} ${sixToThree}`, judged);
+  expect(
+    read("Judgment in No. 25-1 is REVERSED; judgment in No. 25-2 is REVERSED."),
+  ).toMatchObject({
+    result: "reversed",
+    isRemanded: false,
+    prevailingParty: null,
+  });
+  // Only one of them is sent back, so "reversed, and sent back" would not hold for both.
+  expect(
+    read(
+      "Judgment in No. 25-1 is REVERSED; judgment in No. 25-2 is REVERSED and case REMANDED.",
+    ),
+  ).toMatchObject({ result: "mixed", prevailingParty: null });
+  expect(
+    read("Judgment in No. 25-1 is REVERSED; judgment in No. 25-2 is AFFIRMED."),
+  ).toMatchObject({ result: "mixed", prevailingParty: null });
+});
+
 test.each([
   ["Judgment AFFIRMED in part, REVERSED in part, and case REMANDED.", true],
   ["Judgment AFFIRMED in part and VACATED in part.", false],

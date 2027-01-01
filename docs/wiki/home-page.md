@@ -92,7 +92,7 @@ Under the list are links to the bills by topic and by party, and to how the part
 
 ## The Courts column
 
-It has two figures from the Supreme Court's current term, the opinions listed and the arguments with a transcript, and the three newest opinions. Each figure leads to the list it counts on [the courts page](courts-page.md), and each opinion to its card. A figure is left out if the site has none and the Court's list is not known to have none. Before the first successful run of a term, the column says why it is empty, with the same sentence as the courts page. It says nothing about who won or how the justices voted, and does not say that it will.
+It has two figures from the Supreme Court's current term, the opinions listed and the arguments with a transcript, and the three newest opinions. Each figure leads to the list it counts on [the courts page](courts-page.md), and each opinion to its card. An opinion with a result has it in a word, such as "Reversed", and with the docket number if the entry points to another case. A figure is left out if the site has none and the Court's list is not known to have none. Before the first successful run of a term, the column says why it is empty, with the same sentence as the courts page. It says nothing about who won or how the justices voted, which is on the card.
 
 ## Money
 

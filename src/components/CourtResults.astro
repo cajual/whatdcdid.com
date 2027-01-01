@@ -1,0 +1,188 @@
+---
+import { resultCounts, resultWords, splitCounts } from "../lib/court-results";
+import { formatCount } from "../lib/format";
+import type { OpinionRow } from "../queries/courts";
+
+// What happened to the judgments of a term, with what each result means, and how the justices
+// split. The two count different opinions, so each says how many it is about.
+
+type Props = { opinions: OpinionRow[] };
+
+const { opinions } = Astro.props;
+const results = resultCounts(opinions);
+const splits = splitCounts(opinions);
+const listed = formatCount(opinions.length);
+const share = (count: number, of: number) => `${(100 * count) / of}%`;
+---
+
+{results.read > 0 && (
+  <section class="card edged">
+    <h2>How the cases came out</h2>
+    <p class="note">
+      {results.read === 1
+        ? `This is the 1 opinion whose result this site has read, of ${listed} listed.`
+        : `These are the ${formatCount(results.read)} opinions whose result this site has read, of ${listed} listed.`}{" "}
+      {results.applications > 0 && `${formatCount(results.applications)} ${results.applications === 1 ? "opinion on an application has" : "opinions on applications have"} no such result.`}{" "}
+      {results.unread > 0 && `The result of ${formatCount(results.unread)} more is not known to this site.`}
+    </p>
+    <dl class="results">
+      {results.rows.map(({ result, count }) => (
+        <div class:list={{ none: count === 0 }}>
+          <dt>{resultWords[result].word}</dt>{" "}
+          <dd class="count">
+            <b>{formatCount(count)}</b>
+            <svg class="bar" aria-hidden="true"><rect class="track" width="100%" height="100%" />{count > 0 && <rect width={share(count, results.read)} height="100%" />}</svg>
+          </dd>{" "}
+          <dd class="meaning">{resultWords[result].meaning}</dd>
+        </div>
+      ))}
+    </dl>
+    <p class="note">
+      A judgment is a court's decision on the outcome of a case, and the court below is the one whose judgment the Supreme Court reviewed. “Sent back” means that the case returns to that court, which has to act on it in line with the Supreme Court's decision. That can mean ending the case. Opinions here that sent a case back: {formatCount(results.sentBack)}.
+    </p>
+  </section>
+)}{" "}
+{splits.read > 0 && (
+  <section class="card edged">
+    <h2>How the justices split</h2>
+    <p class="note">
+      {splits.read === 1
+        ? `This is the 1 opinion with a count of the votes on this site, of ${listed} listed.`
+        : `These are the ${formatCount(splits.read)} opinions with a count of the votes on this site, of ${listed} listed.`}{" "}
+      The first number is the votes for the judgment, and the second is those against it.
+    </p>
+    <ul class="splits" role="list" aria-label="Opinions by split">
+      {splits.rows.map(({ forJudgment, against, count }) => (
+        <li>
+          <span class="split">{forJudgment} to {against}</span>{" "}
+          <svg class="votes" viewBox="0 0 106 12" aria-hidden="true">
+            {Array.from({ length: forJudgment + against }, (_, index) => (
+              <circle class:list={{ against: index >= forJudgment }} cx={6 + index * 11.75} cy="6" r="4.6" />
+            ))}
+          </svg>
+          <svg class="bar" aria-hidden="true"><rect class="track" width="100%" height="100%" /><rect width={share(count, splits.read)} height="100%" /></svg>
+          <b>{formatCount(count)}</b>
+        </li>
+      ))}
+    </ul>
+    {splits.read < opinions.length && (
+      <p class="note">
+        The other opinions can differ from these, so this does not describe the whole term.
+      </p>
+    )}
+  </section>
+)}
+
+<style>
+  section {
+    margin-top: 0;
+  }
+
+  .note {
+    color: var(--muted);
+    font: var(--text-sm) / 1.5 var(--sans);
+  }
+
+  dl,
+  dd,
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .results {
+    display: grid;
+    gap: var(--space-2);
+    margin-block: var(--space-3);
+  }
+
+  .results div {
+    display: grid;
+    grid-template-columns: 7rem minmax(0, 1fr);
+    gap: 0 var(--space-3);
+    align-items: center;
+    padding-bottom: var(--space-2);
+    border-bottom: 1px solid var(--rule);
+  }
+
+  dt,
+  .split {
+    font: 700 1.15rem / 1.3 var(--head);
+  }
+
+  .count {
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+  }
+
+  b {
+    min-width: 2ch;
+    font: 700 1.5rem / 1.2 var(--head);
+  }
+
+  .none b {
+    color: var(--muted);
+  }
+
+  .meaning {
+    grid-column: 1 / -1;
+    color: var(--muted);
+    font: var(--text-sm) / 1.5 var(--sans);
+  }
+
+  @media (min-width: 40rem) {
+    .meaning {
+      grid-column: 2;
+    }
+  }
+
+  .bar {
+    flex: 1;
+    width: 100%;
+    height: 1.1rem;
+    fill: var(--accent);
+  }
+
+  .bar .track {
+    fill: var(--surface2);
+  }
+
+  .splits {
+    display: grid;
+    gap: var(--space-2);
+    margin-block: var(--space-3);
+  }
+
+  .splits li {
+    display: grid;
+    grid-template-columns: 3.5rem 6.6rem minmax(0, 1fr) 2rem;
+    gap: 0.75rem;
+    align-items: center;
+  }
+
+  .votes {
+    fill: var(--accent);
+    stroke: var(--accent);
+    stroke-width: 1.5;
+  }
+
+  .votes .against {
+    fill: var(--surface);
+  }
+
+  /* Forced colours do not reach the fill and the stroke of a drawing. */
+  @media (forced-colors: active) {
+    .bar,
+    .votes {
+      fill: CanvasText;
+      stroke: CanvasText;
+    }
+
+    .bar .track,
+    .votes .against {
+      fill: Canvas;
+    }
+  }
+</style>

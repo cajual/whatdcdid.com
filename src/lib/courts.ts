@@ -95,6 +95,14 @@ export const positionWords = {
 export type Position = keyof typeof positionWords;
 export type Sides = Readonly<Record<string, Position>>;
 
+/** The positions of an opinion as the drawing takes them. */
+export const sidesOf = (
+  positions: { justiceCode: string; position: Position }[],
+): Sides =>
+  Object.fromEntries(
+    positions.map(({ justiceCode, position }) => [justiceCode, position]),
+  );
+
 /** What a seat in the drawing can say, in the order of the key. */
 export const markWords = {
   author: "Wrote the opinion",
@@ -259,13 +267,6 @@ export function notLoadedSentence(term: number, missing: CourtList[]): string {
     ? `This site has not loaded the Court's lists for October Term ${term} yet.`
     : `The Court had not posted its ${missing.length === 1 ? "list" : "lists"} of ${missing.join(" and ")} for October Term ${term} when this site last looked. The term appears here once both of its lists are posted.`;
 }
-
-/**
- * The Court gives an application a number such as 26A560. What is printed can name several cases,
- * as in "25A312 and 25A810".
- */
-export const isOnApplication = (docketNumber: string): boolean =>
-  /\b\d+A\d+\b/.test(docketNumber);
 
 export function revisedLine(days: string[]): string | null {
   return days.length > 0 ? `Revised ${days.map(formatDate).join("; ")}` : null;

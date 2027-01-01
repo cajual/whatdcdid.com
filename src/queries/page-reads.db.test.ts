@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { PostgresJsPreparedQuery } from "drizzle-orm/postgres-js";
 import { afterAll, afterEach, beforeEach, expect, test, vi } from "vitest";
-import { addArgument, addOpinion } from "../../test/db/courts";
+import { addArgument, addJudgment, addOpinion } from "../../test/db/courts";
 import {
   addBill,
   addDocument,
@@ -773,6 +773,7 @@ test("the page of nominations shows one state of the database", async () => {
   expect(page).toMatchObject({ list: { total: 1 }, updated: before });
 });
 
+// The judgment and the positions come with their opinion, so they take no read of their own.
 test("the page on the Supreme Court shows one state, in six reads", async () => {
   await db.execute("truncate table court_opinions, court_arguments cascade");
   const run = (finishedAt: Date) =>
@@ -794,6 +795,7 @@ test("the page on the Supreme Court shows one state, in six reads", async () => 
       revisedOn: ["2026-12-02"],
     });
     await addArgument(db, 2026, `25-${next}`, "2026-11-01");
+    await addJudgment(db, 2026, next - 1, { positions: { NG: "majority" } });
     next += 1;
   });
   expect(await courtsPage(db, 2026)).toEqual(expected);

@@ -8,7 +8,6 @@ import {
   benchOf,
   courtsPath,
   hasDrawing,
-  isOnApplication,
   notLoadedSentence,
   opinionGapSentences,
   parseTerm,
@@ -53,16 +52,6 @@ test("the author is named with their title, and an unsigned opinion is called th
   expect(authorLine("NG")).toBe("Opinion by Justice Gorsuch");
   expect(authorLine("R")).toBe("Opinion by Chief Justice Roberts");
   expect(authorLine("PC")).toBe("Unsigned opinion (per curiam)");
-});
-
-test("an A in a docket number marks a ruling on an application", () => {
-  expect(isOnApplication("26A560")).toBe(true);
-  expect(isOnApplication("25A1314")).toBe(true);
-  expect(isOnApplication("25A312 and 25A810")).toBe(true);
-  expect(isOnApplication("25A312, 25A810")).toBe(true);
-  expect(isOnApplication("25-459")).toBe(false);
-  expect(isOnApplication("24-38 and 24-43")).toBe(false);
-  expect(isOnApplication("141, Orig.")).toBe(false);
 });
 
 test("an address with a term the site does not hold is told so", () => {

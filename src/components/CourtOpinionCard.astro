@@ -1,19 +1,32 @@
 ---
 import {
+  lineup,
+  lineupGap,
+  otherCasesSentence,
+  prevailing,
+  resultGap,
+  resultLine,
+  splitSentence,
+} from "../lib/court-results";
+import {
   authorLine,
   hasDrawing,
-  isOnApplication,
   opinionId,
+  positionWords,
   revisedLine,
+  sidesOf,
 } from "../lib/courts";
 import { formatDate } from "../lib/format";
 import type { OpinionRow } from "../queries/courts";
+import { isApplication } from "../supreme-court/docket";
+import { judgmentVotes } from "../supreme-court/judgment";
+import { justices } from "../supreme-court/justices";
 import ExternalLink from "./ExternalLink.astro";
 import JusticeBench from "./JusticeBench.astro";
 
 // One opinion. The parts always come in this order: the case, the result, the summary,
-// who wrote it, and where to go next. The site does not know the result yet, so that part is left
-// out and the card says nothing about it.
+// how the justices voted, and where to go next. Where the docket's entry does not give a part, one
+// fixed sentence says so.
 
 type Props = { opinion: OpinionRow; term: number };
 
@@ -27,16 +40,39 @@ const {
   pdfUrl,
   revisedOn,
   arguments: argued,
+  judgment,
+  positions,
 } = Astro.props.opinion;
-const { term } = Astro.props;
-const drawing = { term, authorCode };
+const { term, opinion } = Astro.props;
+const drawing = { term, authorCode, sides: sidesOf(positions) };
+const winner = prevailing(opinion);
+const otherCases = otherCasesSentence(opinion);
+const votes = judgment && judgmentVotes(judgment);
+const gap = lineupGap(opinion);
 ---
 
 <li class="card edged" id={opinionId(term, rNumber)}>
   <div class="case">
-    {isOnApplication(docketNumber) && <span class="chip">Ruling on an application</span>}{" "}
+    {isApplication(docketNumber) && <span class="chip">Ruling on an application</span>}{" "}
     <h4>{caseName}</h4>{" "}
     <time datetime={decidedOn}>{formatDate(decidedOn)}</time>
+  </div>{" "}
+  <div class="result">
+    {judgment?.result ? (
+      <>
+        <h5>Result</h5>{" "}
+        <p class="answer">{resultLine(judgment.result, judgment.isRemanded)}</p>
+      </>
+    ) : (
+      <p>{resultGap(opinion)}</p>
+    )}{" "}
+    {winner && (
+      <>
+        {winner.name && <><h5>Who won at the Supreme Court</h5>{" "}<p class="answer">{winner.name}</p></>}{" "}
+        <p>{winner.sentence}</p>
+      </>
+    )}{" "}
+    {otherCases && <p>{otherCases}</p>}
   </div>{" "}
   {courtSummary && (
     <figure>
@@ -46,10 +82,26 @@ const drawing = { term, authorCode };
   )}{" "}
   <div class="author">
     <p>{authorLine(authorCode)}</p>{" "}
-    {hasDrawing(drawing) && <JusticeBench {...drawing} />}
+    {votes && judgment && (
+      <p class="votes"><b>{votes.forJudgment} to {votes.against}</b>{" "}<span>{splitSentence(judgment)}</span></p>
+    )}{" "}
+    {hasDrawing(drawing) && <JusticeBench {...drawing} />}{" "}
+    {positions.length > 0 && (
+      <dl>
+        {lineup(positions).map(({ position, codes }) => (
+          <div>
+            <dt>{positionWords[position]}</dt>{" "}
+            <dd>{codes.map((code) => `${justices.get(code)?.name ?? code}${code === authorCode ? " (wrote the opinion)" : ""}`).join(", ")}</dd>
+          </div>
+        ))}
+      </dl>
+    )}{" "}
+    {positions.length > 0 && !votes && <p class="gap">This site gives no count, because at least one justice agreed with only part of the Court's opinion or of the outcome.</p>}
+    {gap && <p class="gap">{gap}</p>}
   </div>{" "}
   <div class="links">
     <ExternalLink href={pdfUrl} label={`Opinion (PDF), ${caseName}`}>Opinion (PDF)</ExternalLink>{" "}
+    {judgment && <ExternalLink href={judgment.docketUrl} label={`Docket, ${caseName}`}>Docket</ExternalLink>}{" "}
     {argued.map(({ arguedOn, transcriptUrl }) => (
       <ExternalLink href={transcriptUrl} label={`Argument of ${formatDate(arguedOn)} (PDF), ${caseName}`}>Argument of {formatDate(arguedOn)} (PDF)</ExternalLink>
     ))}{" "}
@@ -108,6 +160,16 @@ const drawing = { term, authorCode };
     font-size: var(--text-base);
   }
 
+  .result p {
+    margin: 0 0 var(--space-1);
+  }
+
+  .result .answer {
+    margin-bottom: var(--space-2);
+    font: 700 1.25rem / 1.25 var(--head);
+    text-wrap: pretty;
+  }
+
   /* At the foot of the card, so that the seats and the links of a row of cards line up. */
   .author {
     margin-top: auto;
@@ -116,6 +178,45 @@ const drawing = { term, authorCode };
   .author p {
     margin: 0 0 var(--space-3);
     font-weight: 700;
+  }
+
+  .author .votes {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    font-weight: 400;
+  }
+
+  .votes b {
+    flex: none;
+    color: var(--accent);
+    font: 700 2rem / 1 var(--head);
+  }
+
+  .author .gap {
+    margin: var(--space-2) 0 0;
+    color: var(--muted);
+    font-weight: 400;
+  }
+
+  dl {
+    display: grid;
+    gap: var(--space-1);
+    margin: var(--space-3) 0 0;
+  }
+
+  dl div {
+    display: grid;
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+    gap: 0 var(--space-2);
+  }
+
+  dt {
+    font-weight: 700;
+  }
+
+  dd {
+    margin: 0;
   }
 
   .links {
