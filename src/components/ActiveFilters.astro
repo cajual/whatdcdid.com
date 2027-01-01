@@ -1,0 +1,66 @@
+---
+// The filters in force on a list, each with a link that takes it off.
+
+type Props = {
+  filters: {
+    name: string;
+    value: string;
+    /** The list without this filter. */
+    without: string;
+  }[];
+};
+
+const { filters } = Astro.props;
+---
+
+{
+  filters.length > 0 && (
+    <ul role="list" aria-label="Filters in force">
+      {filters.map(({ name, value, without }) => (
+        <li>
+          <a href={without}>
+            <span class="for-screen-readers">Remove the filter </span>
+            <span class="name">{name}:</span>{" "}{value}
+            <span class="off" aria-hidden="true">×</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+<style>
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    padding: 0;
+    list-style: none;
+  }
+
+  a {
+    display: flex;
+    gap: 0.4rem;
+    align-items: center;
+    min-height: 2rem;
+    padding: 0.2rem 0.8rem;
+    border: 1px solid var(--accent);
+    border-radius: 2rem;
+    background: var(--accent-tint);
+    font: 600 1rem / 1.3 var(--head);
+    text-decoration: none;
+  }
+
+  a:hover {
+    background: var(--highlight);
+  }
+
+  .name {
+    color: var(--muted);
+  }
+
+  .off {
+    font-size: 1.3rem;
+    line-height: 1;
+  }
+</style>

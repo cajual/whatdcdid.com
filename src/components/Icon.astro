@@ -1,0 +1,42 @@
+---
+import { type IconName, icons } from "../lib/icons";
+
+// An icon beside words that already say what it shows, so it is hidden from a screen reader.
+
+type Props = {
+  name: IconName;
+  /** Puts it on a tile in a tint of the section's colour. */
+  tile?: boolean;
+};
+
+const { name, tile = false } = Astro.props;
+---
+
+<svg class:list={["icon", { tile, arrow: name === "arrow" }]} viewBox="0 0 24 24" aria-hidden="true"><path d={icons[name]} /></svg>
+
+<style>
+  svg {
+    flex: none;
+    width: 1.35rem;
+    height: 1.35rem;
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .tile {
+    width: 2.5rem;
+    height: 2.5rem;
+    padding: 0.5rem;
+    border-radius: 8px;
+    background: var(--accent-tint);
+  }
+
+  @media (forced-colors: active) {
+    svg {
+      stroke: CanvasText;
+    }
+  }
+</style>

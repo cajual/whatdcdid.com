@@ -7,9 +7,10 @@ import { db } from "../../db/instance";
 import Base from "../../layouts/Base.astro";
 import { congressFromParam } from "../../lib/congress-param";
 import { ordinal } from "../../lib/format";
+import { pageLinks } from "../../lib/next-pages";
 import { now } from "../../lib/now";
 import { votePages } from "../../lib/related-pages";
-import { SITE_NAME } from "../../lib/site";
+import { SITE_NAME, votesPath } from "../../lib/site";
 import { parseVotesParams } from "../../lib/vote-params";
 import { voteSources } from "../../lib/votes";
 import { partyVotesPage } from "../../queries/party-votes";
@@ -27,6 +28,7 @@ const { updated, sources, behind, ...figures } = await partyVotesPage(
   request,
 );
 
+const pages = pageLinks(congress);
 const congressName = `${ordinal(congress)} Congress`;
 ---
 
@@ -35,6 +37,8 @@ const congressName = `${ordinal(congress)} Congress`;
   lastUpdated={updated}
   sources={sources}
   behind={behind}
+  trail={{ congress, above: [{ label: "Votes", href: votesPath({ congress }) }], current: "How the parties voted" }}
+  next={[pages.partyBills, pages.members, pages.bills]}
 >
   <h1>How the parties voted in the {congressName}</h1>
   <p>

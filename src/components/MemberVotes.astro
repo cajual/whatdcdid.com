@@ -4,6 +4,7 @@ import { votesPath } from "../lib/site";
 import { titlesNote } from "../lib/votes";
 import type { MemberVotes } from "../queries/votes";
 import DelegatesNote from "./DelegatesNote.astro";
+import KeyFigures from "./KeyFigures.astro";
 import VoteRows from "./VoteRows.astro";
 
 // How a member voted, on their own page. The numbers are not turned into a share or set beside
@@ -21,10 +22,23 @@ const { bioguideId, name, votes, isDelegate } = Astro.props;
 const { congress, total, notVoting, items, earlier } = votes;
 const congressName = `the ${ordinal(congress)} Congress`;
 
-const numbers = [
-  { label: "Roll-call votes that list this member", value: total },
-  { label: "Voted", value: total - notVoting },
-  { label: "Did not vote", value: notVoting },
+const figures = [
+  {
+    label: "Roll-call votes that list this member",
+    value: formatCount(total),
+    icon: "vote" as const,
+    href: votesPath({ congress, member: bioguideId }),
+  },
+  {
+    label: "Voted",
+    value: formatCount(total - notVoting),
+    icon: "person" as const,
+  },
+  {
+    label: "Did not vote",
+    value: formatCount(notVoting),
+    icon: "absent" as const,
+  },
 ];
 ---
 
@@ -42,16 +56,7 @@ const numbers = [
       </div>
     ) : (
       <div>
-        <dl class="card">
-          {numbers.map(({ label, value }) => (
-            <>
-              <div>
-                <dt>{label}</dt>{" "}
-                <dd>{formatCount(value)}</dd>
-              </div>{" "}
-            </>
-          ))}
-        </dl>
+        <KeyFigures figures={figures} />
         {isDelegate && (
           <p class="note">
             <DelegatesNote />
@@ -76,29 +81,9 @@ const numbers = [
 </section>
 
 <style>
-  dl {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-3);
-    margin: 0 0 var(--space-3);
-  }
-
-  /* The number stands above its label, and at the top beside a label of more lines. */
-  dl > div {
-    display: flex;
-    flex-direction: column-reverse;
-    justify-content: flex-end;
-  }
-
-  dt,
   .note {
     color: var(--muted);
     font-size: var(--text-sm);
-  }
-
-  dd {
-    margin: 0;
-    font: 700 var(--text-xl) / 1.1 var(--head);
   }
 
   .note {

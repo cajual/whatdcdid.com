@@ -15,6 +15,8 @@ import {
 import type { HomeCard, HomeDay, MilestoneLoading } from "../queries/home";
 import { billsPath, stageFilterLabel } from "./bills-list";
 import { formatCount, formatDate, formatDateRange, ordinal } from "./format";
+import type { IconName } from "./icons";
+import type { Section } from "./sections";
 import { votesPath } from "./site";
 
 // The addresses and the words of the home page. See docs/wiki/home-page.md.
@@ -135,6 +137,17 @@ export function cardLists(
     href: cardListPath(congress, key, window),
   }));
 }
+
+/** What each card counts, as an icon. */
+export const cardIcons: Record<CardKey, IconName> = {
+  moved: "motion",
+  introduced: "add",
+  passed: "passed",
+  law: "law",
+  failed: "failed",
+  votes: "vote",
+  voting: "people",
+};
 
 type CardWords = {
   label: string;
@@ -394,7 +407,11 @@ export function trackers(congress: number, counts: Counts): Tracker[] {
 }
 
 /** The trackers that count what the site does not have. */
-export const trackersNotBuilt = [
+export const trackersNotBuilt: {
+  kind: Section;
+  label: string;
+  counts: string;
+}[] = [
   {
     kind: "courts",
     label: "Supreme Court rulings",

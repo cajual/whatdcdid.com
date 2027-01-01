@@ -1,4 +1,7 @@
 ---
+import { siteName } from "../lib/outside";
+import ExternalLink from "./ExternalLink.astro";
+
 type Props = { items: { label: string; href: string }[] };
 
 const { items } = Astro.props;
@@ -10,7 +13,7 @@ const { items } = Astro.props;
     {
       items.map(({ label, href }) => (
         <li>
-          <a href={href}>{label}</a>
+          <ExternalLink href={href} showSite={!label.toLowerCase().includes(siteName(href).toLowerCase())}>{label}</ExternalLink>
         </li>
       ))
     }

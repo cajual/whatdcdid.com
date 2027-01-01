@@ -521,3 +521,35 @@ The president's page says when the newest signing date decides who is president 
 ## [2026-12-31] fix | Undated documents that name another president
 
 The president's page says that such a document always gets the sentence on other presidents, also after a real change of president, and why.
+
+## [2026-12-31] update | Links that leave the site
+
+Page frame says how a page links to another host, and which test fails on a link that does not say it leaves the site.
+
+## [2026-12-31] add | Design system
+
+Design system is new: a colour for each section of the site, where colour may and may not be used, the icons, and the shared pieces. Page frame and the home page no longer describe black rules and a grey line for the Senate.
+
+## [2026-12-31] update | Where a page leads
+
+Page frame describes the breadcrumb, the cards under "Keep exploring", and how to choose them. The links between related pages are now cards.
+
+## [2026-12-31] update | What answers the pointer and the keys
+
+Design system says how cards, rows, filters, and charts react, and when a number may be a link.
+
+## [2026-12-31] update | Diagrams
+
+The stage tracker and the stage chart have arrows, a vote's page has a bar with the share that was needed, and the president's page draws the bills that became law or were vetoed as branches. The bills list, page words, votes pages, and design system say what each may show. The methodology page starts with links to its sections, and a test keeps them the same as its headings.
+
+## [2026-12-31] fix | The trail keeps the Congress
+
+Page frame says that the trail's first step keeps the Congress of the page.
+
+## [2026-12-31] fix | Links that cover a row
+
+Design system says why a link never covers a table row, and why a title stays above the link that covers a card or row.
+
+## [2026-12-31] fix | Colours of the sections, and arrows that skip a step
+
+Design system has new colours for Agencies and for the president in the dark theme, with the measured distance from the parties' colours. It also says which steps a diagram draws and how a chart reacts to the keys. The bills list, votes pages, and page frame say what changed in the stage chart, the result bar, and the cards.

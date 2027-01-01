@@ -1,16 +1,21 @@
 ---
+import { formatCount } from "../lib/format";
+import { presidentPath } from "../lib/president";
 import BranchHeading from "./BranchHeading.astro";
+import KeyFigures from "./KeyFigures.astro";
+import MoreLink from "./MoreLink.astro";
 
 // The president's part of the home page's three branches: what the president's page has.
 
 type Props = {
-  /** Whether the page has a list of documents to show. */
-  hasDocuments: boolean;
+  /** The executive orders of the term, or null without a list of documents to show. */
+  orders: number | null;
   /** Whether the site has bills of the Congress shown. */
   hasBills: boolean;
 };
 
-const { hasDocuments, hasBills } = Astro.props;
+const { orders, hasBills } = Astro.props;
+const hasDocuments = orders !== null;
 const counts = !hasBills
   ? "will also count"
   : hasDocuments
@@ -18,19 +23,31 @@ const counts = !hasBills
     : "counts";
 ---
 
-<section>
+<section data-section="president">
   <BranchHeading
     kind="president"
     name="President"
     does="carries them out"
-    link={{ label: "President page", href: "/president" }}
   />
+  {orders !== null && (
+    <KeyFigures
+      figures={[
+        {
+          label: "Executive orders signed in this term and published",
+          value: formatCount(orders),
+          icon: "president",
+          href: `${presidentPath({ kind: "executive-order" })}#list`,
+        },
+      ]}
+    />
+  )}
   <div class="card">
     <p>
       The president's page {hasDocuments ? "lists" : "will list"} the documents that the president has signed in this term and the Federal Register has published. {hasDocuments ? "It" : "This site has none to show yet. The page"} {counts} the bills of one Congress that became law or were vetoed.
     </p>
     <p>The president's travel and meetings with foreign leaders are not on this site yet.</p>
   </div>
+  <MoreLink label="President page" href="/president" />
 </section>
 
 <style>

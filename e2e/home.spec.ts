@@ -311,6 +311,29 @@ test("a week into a new Congress the default page counts both, with a list for e
     await expect(limit).toHaveCount(0);
     await expect(page.locator(".matching")).toHaveText(/^\s*1\s+vote\s*$/);
 
+    // The first step of the trail keeps the Congress of the page.
+    for (const path of ["/bills/120/hr/90108", "/votes/120/senate/1/90001"]) {
+      await page.goto(`${address}${path}`);
+      await expect(
+        page
+          .getByRole("navigation", { name: "Breadcrumb" })
+          .getByRole("link", { name: "Congress", exact: true }),
+      ).toHaveAttribute("href", "/bills?congress=120");
+    }
+
+    // No bill of the 120th Congress is law yet, so no card leads to a list of them.
+    for (const [congress, cards] of [
+      [119, 1],
+      [120, 0],
+    ]) {
+      await page.goto(`${address}/president?congress=${congress}`);
+      await expect(
+        page
+          .getByRole("navigation", { name: "Keep exploring" })
+          .getByRole("link", { name: "Bills that became law" }),
+      ).toHaveCount(cards ?? 0);
+    }
+
     // The last run stopped before it had all of the House's votes.
     await page.goto(`${address}/bills/120/hr/90108`);
     await expect(
@@ -494,7 +517,7 @@ test("the President column says what the president's page has and what is not bu
     );
   expect(tops).toHaveLength(3);
   expect(new Set(tops).size).toBe(1);
-  await column.getByRole("link").click();
+  await column.getByRole("link", { name: "President page" }).click();
   await expect(page).toHaveURL("/president");
 });
 

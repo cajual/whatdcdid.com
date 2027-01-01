@@ -66,7 +66,7 @@ const shown = groups.flatMap(({ key, label }) => {
       choices.map(({ name, filter, options }) => (
         <nav aria-label={name}>
           <span class="name" aria-hidden="true">{name}</span>
-          <ul role="list">
+          <ul class="segments" role="list">
             <li>
               <a class="button" href={hrefOf({ [filter]: undefined })} aria-current={filters[filter] ? undefined : "true"}>All</a>
             </li>
@@ -121,8 +121,8 @@ const shown = groups.flatMap(({ key, label }) => {
           {members.map((member) => {
             const word = sourceCast(member.cast, member.castText);
             return (
-              <li>
-                {member.memberId ? <a href={memberPath(member.memberId)}>{member.name}</a> : <span>{member.name}</span>}{" "}
+              <li class={member.memberId ? "linked lights" : undefined}>
+                {member.memberId ? <a class="cover" href={memberPath(member.memberId)}>{member.name}</a> : <span>{member.name}</span>}{" "}
                 <PartyMark letter={member.party} />{" "}
                 <span class="state">{placeName(member.state)}</span>
                 {word && !shared && <span class="state">{" "}· {word}</span>}
@@ -150,16 +150,10 @@ const shown = groups.flatMap(({ key, label }) => {
     text-transform: uppercase;
   }
 
-  ul {
+  .names {
     margin: 0;
     padding: 0;
     list-style: none;
-  }
-
-  nav ul {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
   }
 
   form {

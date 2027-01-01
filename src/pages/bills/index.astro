@@ -8,6 +8,7 @@ import Base from "../../layouts/Base.astro";
 import { parseBillsParams } from "../../lib/bills-list";
 import { congressFromParam } from "../../lib/congress-param";
 import { ordinal } from "../../lib/format";
+import { pageLinks } from "../../lib/next-pages";
 import { now } from "../../lib/now";
 import { billPages } from "../../lib/related-pages";
 import { SITE_NAME } from "../../lib/site";
@@ -23,6 +24,7 @@ const list = { congress, ...filters };
 
 const { updated, ...listing } = await billsListPage(db, { ...list, page });
 
+const pages = pageLinks(congress);
 const congressName = `${ordinal(congress)} Congress`;
 ---
 
@@ -30,6 +32,7 @@ const congressName = `${ordinal(congress)} Congress`;
   title={`Bills and resolutions, ${congressName} | ${SITE_NAME}`}
   lastUpdated={updated}
   sources={["Congress.gov"]}
+  next={[pages.votes, pages.members, pages.president, pages.method]}
 >
   <h1>Bills and resolutions in the {congressName}</h1>
   <RelatedPages name="Ways to see the bills" links={billPages(list)} />
