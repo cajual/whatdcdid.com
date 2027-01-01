@@ -494,7 +494,7 @@ test("the President column says what the president's page has and what is not bu
     );
   expect(tops).toHaveLength(3);
   expect(new Set(tops).size).toBe(1);
-  await column.getByRole("link").click();
+  await column.getByRole("link", { name: "President page" }).click();
   await expect(page).toHaveURL("/president");
 });
 

@@ -28,20 +28,47 @@ const largest = Math.max(...counts.map(({ count }) => count));
 const bars = displayStages.flatMap((stage) =>
   counts.filter((counted) => counted.stage === stage),
 );
+// How far along each stage is that a bill passes on its way to becoming law. The two chambers
+// share a place, because a bill can start in either. The others stop a bill or end elsewhere.
+const along: Partial<Record<DisplayStage, number>> = {
+  introduced: 0,
+  "in-committee": 1,
+  "passed-house": 2,
+  "passed-senate": 2,
+  "passed-both": 3,
+  "to-president": 4,
+  law: 5,
+};
+const onPath = bars.filter(({ stage }) => along[stage] !== undefined);
 const groups = [
-  bars.filter(({ stage }) => !withoutStage.includes(stage)),
-  bars.filter(({ stage }) => withoutStage.includes(stage)),
-].filter((group) => group.length > 0);
+  { isPath: onPath.length > 1, group: onPath },
+  {
+    isPath: false,
+    group: bars.filter(
+      ({ stage }) =>
+        along[stage] === undefined && !withoutStage.includes(stage),
+    ),
+  },
+  {
+    isPath: false,
+    group: bars.filter(({ stage }) => withoutStage.includes(stage)),
+  },
+].filter(({ group }) => group.length > 0);
+/** Whether the next stage drawn is further along, and not the other chamber's. */
+const leadsOn = (index: number) => {
+  const [at, next] = [onPath[index], onPath[index + 1]];
+  return at && next && along[at.stage] !== along[next.stage];
+};
 
 const selectedStages = selected ? stagesOf(selected) : [];
 ---
 
 <div class="card">
   {
-    groups.map((group) => (
-      <ul role="list">
-        {group.map(({ stage, count }) => (
-          <li>
+    groups.map(({ isPath, group }) => (
+      <ul class={isPath ? "path" : undefined} role="list">
+        {group.map(({ stage, count }, index) => (
+          <li class={isPath && leadsOn(index) ? "on" : undefined}>
             <a class="lights" href={hrefOf(stage)} aria-current={selectedStages.includes(stage) ? "true" : undefined}>
               <span class="label">{stageLabel(stage, type)}</span>{" "}
               <span class="count">{formatCount(count)}</span>
@@ -70,6 +97,46 @@ const selectedStages = selected ? stagesOf(selected) : [];
     margin-top: var(--space-2);
     padding-top: var(--space-2);
     border-top: 1px solid var(--rule);
+  }
+
+  /* A dot for each stage on the way, and an arrow to the next one. */
+  .path li {
+    position: relative;
+    padding-left: 1.9rem;
+  }
+
+  .path li::before,
+  .path li:not(:last-child)::after {
+    position: absolute;
+    content: "";
+  }
+
+  .path li::before {
+    top: 0.75rem;
+    left: 0;
+    width: 0.9rem;
+    height: 0.9rem;
+    border: 3px solid var(--accent);
+    border-radius: 50%;
+  }
+
+  .path li:not(:last-child)::after {
+    top: 1.9rem;
+    bottom: -0.5rem;
+    left: calc(0.45rem - 1px);
+    border-left: 2px solid var(--accent);
+  }
+
+  .path .on > a::after {
+    position: absolute;
+    bottom: -0.4rem;
+    left: -1.68rem;
+    width: 0.5rem;
+    height: 0.5rem;
+    border: solid var(--accent);
+    border-width: 0 2px 2px 0;
+    rotate: 45deg;
+    content: "";
   }
 
   a {

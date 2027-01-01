@@ -533,3 +533,7 @@ Page frame describes the breadcrumb, the cards under "Keep exploring", and how t
 ## [2026-12-31] update | What answers the pointer and the keys
 
 Design system says how cards, rows, filters, and charts react, and when a number may be a link.
+
+## [2026-12-31] update | Diagrams
+
+The stage tracker and the stage chart have arrows, a vote's page has a bar with the share that was needed, and the president's page draws the bills that became law or were vetoed as branches. The bills list, page words, votes pages, and design system say what each may show. The methodology page starts with links to its sections, and a test keeps them the same as its headings.

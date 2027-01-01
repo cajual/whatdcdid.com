@@ -37,6 +37,10 @@ Each has a contrast of at least 4.5 to 1 on the page and on a card in its theme,
 - `card edged` is a card with the accent along its top.
 - `ExternalLink` is for links that leave the site. [Page frame](page-frame.md#using-the-frame) says how it works.
 
+## Diagrams
+
+A diagram may show only numbers and steps that the page has as text, and adds no explanation. The stage tracker, [the stage chart](bills-list.md#the-stage-chart), [the result bar](votes-pages.md), and the branches from the president to "Became law" and "Vetoed" are the ones so far. Arrows between parts of a list are drawn in CSS, so the list stays a plain list for a screen reader. Give every step of a path an arrow only if the step really follows from the one before.
+
 ## What answers the pointer and the keys
 
 These classes are in `src/styles/base.css`.
@@ -44,7 +48,7 @@ These classes are in `src/styles/base.css`.
 - `linked` on a card or a row, with `cover` on its one main link, makes all of it lead to that link. A second link inside stays above the first and keeps its own page. Never nest links or add a click handler for this.
 - `lifts` is for a card that leads somewhere: it rises, and its arrow moves. `lights` is for a row: `--highlight` appears behind it with a line in the accent, and stays there on the row in force. The light is a little wider than the text, so the text keeps the page's edges.
 - `segments` is the track for the choices of a filter that are links, with the one in force filled. A filter that is a form is followed by `ActiveFilters`, which names each filter in force and takes it off.
-- Every change takes 0.15 seconds, and none for a reader who asks for less motion. Add a new one to the same rule.
+- Every change takes 0.15 seconds, and none for a reader who asks for less motion. Colours change at once, because a fade would show when the theme changes. Add a new one to the same rule.
 
 `ChartTips` shows the numbers of a chart at the point under the pointer. CSS does that, so it works without scripts. A script makes the chart one slider for the keyboard, because 30 stops for the Tab key would be a trap. The numbers must be ones that the table under the chart has too. Put it beside the drawing, in a box of the same size with `position: relative`.
 

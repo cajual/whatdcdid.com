@@ -76,7 +76,7 @@ const newHere = [
 
   <div class="row branches">
     <CongressColumn congress={congress} now={time} hasBills={counts.length > 0} laws={laws} halfway={halfway} />
-    <PresidentColumn hasDocuments={orders !== null} hasBills={counts.length > 0} />
+    <PresidentColumn orders={orders} hasBills={counts.length > 0} />
     <section data-section="courts">
       <BranchHeading
         kind="courts"

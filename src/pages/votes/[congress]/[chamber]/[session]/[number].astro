@@ -1,5 +1,6 @@
 ---
 import KeyFigures from "../../../../../components/KeyFigures.astro";
+import ResultBar from "../../../../../components/ResultBar.astro";
 import Sources from "../../../../../components/Sources.astro";
 import VoteBar from "../../../../../components/VoteBar.astro";
 import VoteMembers from "../../../../../components/VoteMembers.astro";
@@ -128,7 +129,10 @@ const figures = groups.map(({ key, label, total }) => ({
     <section>
       <h2>The count</h2>
       <KeyFigures figures={figures} />
-      <div class="card"><VoteBar groups={bars} /></div>
+      <div class="card">
+        {hasSides && <ResultBar groups={groups} requirement={vote.requirement} />}
+        <VoteBar groups={bars} />
+      </div>
       {hasSides && <VotePartyTable groups={groups} hrefOf={namesPath} />}
     </section>
 

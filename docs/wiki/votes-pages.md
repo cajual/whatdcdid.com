@@ -29,6 +29,8 @@
 
 **The bars** share one scale, so their lengths can be compared, and each is divided by party. Parties are in alphabetical order. Yes and no have no colours of their own, because green and red would say which is good. A party's colour always comes with its letter and count.
 
+**The result bar** above them sets yes against no, with a line at the share that was needed. Without a stored requirement it has no line. A requirement of `3/5` is a share of all senators, so the bar then stands for everyone in the vote's record, with a gap for those who did neither. `1/2` and `2/3` are shares of those voting yes or no. It is drawn in the ink and a grey, so that no colour judges a side, and only the line has the accent. Every number in it is in the cards above, and the sentence beside it says what was needed, so a screen reader skips it. `src/lib/result-bar.ts` works it out.
+
 **The numbers are counted from the names** and not read from `vote_party_totals`. The page needs the names anyway, the two cannot disagree, and the totals table does not hold who was named in an election.
 
 **Party and state** are those in the record of the vote and not the member's current ones. A letter that is not D, R, or I is shown as it stands in the record.

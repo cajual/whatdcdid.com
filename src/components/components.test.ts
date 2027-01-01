@@ -2290,19 +2290,19 @@ test("without a president, both pages say why there is no number", async () => {
 
 test.each([
   [
-    { hasDocuments: true, hasBills: true },
+    { orders: 3, hasBills: true },
     "The president's page lists the documents that the president has signed in this term and the Federal Register has published. It also counts the bills of one Congress that became law or were vetoed.",
   ],
   [
-    { hasDocuments: false, hasBills: true },
+    { orders: null, hasBills: true },
     "The president's page will list the documents that the president has signed in this term and the Federal Register has published. This site has none to show yet. The page counts the bills of one Congress that became law or were vetoed.",
   ],
   [
-    { hasDocuments: false, hasBills: false },
+    { orders: null, hasBills: false },
     "The president's page will list the documents that the president has signed in this term and the Federal Register has published. This site has none to show yet. The page will also count the bills of one Congress that became law or were vetoed.",
   ],
   [
-    { hasDocuments: true, hasBills: false },
+    { orders: 3, hasBills: false },
     "has published. It will also count the bills of one Congress that became law or were vetoed.",
   ],
 ])(

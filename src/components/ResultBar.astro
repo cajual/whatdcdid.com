@@ -1,0 +1,91 @@
+---
+import { type ResultScale, resultScale } from "../lib/result-bar";
+import type { CastGroup } from "../lib/votes";
+
+// The yes and no votes as one bar, with a line at the share that was needed. The cards and the
+// sentence beside it give all of this as text, so a screen reader does not get the drawing.
+
+type Props = { groups: CastGroup[]; requirement: string | null };
+
+const { groups, requirement } = Astro.props;
+const scale: ResultScale | null = resultScale(groups, requirement);
+---
+
+{
+  scale && (
+    <div class="result-bar" aria-hidden="true">
+      <p><span>Yes</span><span>No</span></p>
+      <svg class="bar">
+        <rect class="rest" width="100%" height="100%" />
+        <rect class="no" x={`${100 - scale.no}%`} width={`${scale.no}%`} height="100%" />
+        <rect class="yes" width={`${scale.yes}%`} height="100%" />
+        {scale.needed !== null && <line x1={`${scale.needed}%`} x2={`${scale.needed}%`} y1="-20%" y2="120%" />}
+      </svg>
+      {scale.needed !== null && (
+        <svg class="needed"><text x={`${scale.needed}%`} y="1em">Needed to pass</text></svg>
+      )}
+    </div>
+  )
+}
+
+<style>
+  .result-bar {
+    margin-bottom: var(--space-3);
+    padding-bottom: var(--space-3);
+    border-bottom: 1px solid var(--rule);
+    font: 700 0.95rem / 1.4 var(--head);
+  }
+
+  p {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: var(--space-2);
+  }
+
+  svg {
+    display: block;
+    width: 100%;
+    overflow: visible;
+  }
+
+  /* Yes from the left in the ink, no from the right, as in the rows of votes. */
+  .bar {
+    height: 1.9rem;
+    /* Keeps the bar when a forced-colours mode replaces the colours. */
+    forced-color-adjust: none;
+  }
+
+  .yes {
+    fill: var(--ink);
+  }
+
+  .no {
+    fill: var(--dot);
+  }
+
+  /* Those who did neither, when the share is one of everybody. */
+  .rest {
+    fill: var(--surface2);
+  }
+
+  line {
+    stroke: var(--accent);
+    stroke-width: 4;
+  }
+
+  .needed {
+    height: 1.4rem;
+    margin-top: 0.5rem;
+  }
+
+  text {
+    fill: var(--accent);
+    text-anchor: middle;
+  }
+
+  @media (forced-colors: active) {
+    text {
+      fill: CanvasText;
+    }
+  }
+</style>

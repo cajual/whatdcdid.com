@@ -142,7 +142,7 @@ export function afterVote({
       label: "Votes on the same day",
       href: votesPath({ congress, window: { from: votedOn, to: votedOn } }),
       icon: "calendar",
-      line: "What else the House and the Senate voted on.",
+      line: "The roll-call votes of the House and the Senate that day.",
     },
     { ...memberVotes, href: membersVotesPath({ congress, chamber }) },
     votes,
