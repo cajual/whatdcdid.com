@@ -67,7 +67,7 @@ const isCounted = and(
 );
 
 /** For every filter, because the page also says how many votes another kind would have. */
-function voteTallies(db: Db, congress: number): Promise<VoteTally[]> {
+export function voteTallies(db: Db, congress: number): Promise<VoteTally[]> {
   const month = sql<string>`to_char(${votes.votedOn}, 'YYYY-MM')`;
   // More than half of those who voted yes or no is more than voted the other way.
   const isPartyLine = sql`${isCounted} and (
