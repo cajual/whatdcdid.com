@@ -5,6 +5,7 @@ import {
   apiError,
   explanation,
   fakeExplainerClient,
+  timeOut,
 } from "../../../test/explainers";
 import { createCongressClient } from "../../congress/client";
 import { createDb } from "../../db/client";
@@ -58,7 +59,7 @@ const change = (
 interface Options {
   at?: Date;
   /** Answers the request about the case with this name. */
-  api?: (caseName: string) => Response;
+  api?: (caseName: string) => Response | Promise<Response>;
   /** Answers the request for a PDF. */
   court?: (address: string) => Response;
   /** The time, given how many requests to the model were sent. */
@@ -155,6 +156,7 @@ test("writes five in a run, the newest decision first, and the rest in the next"
       tooLarge: 0,
       pdfFailed: 0,
       unavailable: 0,
+      timedOut: 0,
       rejected: 0,
       unexpected: 0,
       requests: 5,
@@ -367,6 +369,64 @@ test("a failed opinion with a new address of the same file is not sent again", a
   });
 });
 
+test("a failed download does not make it forget what the API refused", async () => {
+  await addOpinions(1);
+  const same = () => new Response("%PDF-1.6 the same");
+  await run({ court: same, api: () => answer("", "refusal") });
+  await change(1, { pdfUrl: addressOf(99) });
+  const down = await run({
+    court: () => new Response("", { status: 503 }),
+    at: hoursLater(1),
+  });
+  expect(down.summary).toMatchObject({ pdfFailed: 1, requests: 0 });
+  const second = await run({ court: same, at: hoursLater(2) });
+  expect(second.fetched).toEqual([addressOf(99)]);
+  expect(second.summary).toMatchObject({ requests: 0, heldBack: 1 });
+  expect((await run({ court: same, at: hoursLater(3) })).fetched).toEqual([]);
+
+  // An address that is not there still waits for a day, and is then tried again.
+  await change(1, { pdfUrl: addressOf(98) });
+  const missing = () => new Response("", { status: 404 });
+  await run({ court: missing, at: hoursLater(4) });
+  expect((await run({ court: same, at: hoursLater(5) })).fetched).toEqual([]);
+  const last = await run({ court: same, at: hoursLater(28) });
+  expect(last.fetched).toEqual([addressOf(98)]);
+  expect(last.summary).toMatchObject({ requests: 0, heldBack: 1 });
+});
+
+test("an opinion that timed out twice is held back until it changes", async () => {
+  await addOpinions(2);
+  const api = (name: string) => (name === "Case 2" ? timeOut() : answer());
+  const first = await run({ api });
+  expect(first.status).toBe("succeeded");
+  expect(first.summary).toMatchObject({
+    written: 1,
+    timedOut: 1,
+    unavailable: 0,
+    requests: 2,
+  });
+  // Neither a failed download nor an overloaded API in between starts the count again.
+  await run({
+    court: () => new Response("", { status: 503 }),
+    at: hoursLater(1),
+  });
+  await run({
+    api: () => apiError(529, "overloaded_error"),
+    at: hoursLater(2),
+  });
+  const second = await run({ api, at: hoursLater(3) });
+  expect(second.summary).toMatchObject({ timedOut: 1, requests: 1 });
+  const third = await run({ api, at: hoursLater(72) });
+  expect(third.fetched).toEqual([]);
+  expect(third.summary).toMatchObject({ heldBack: 1, requests: 0 });
+  // Another file starts at none.
+  await change(2, { pdfUrl: addressOf(99) });
+  await run({ api, at: hoursLater(73) });
+  expect((await run({ at: hoursLater(74) })).summary).toMatchObject({
+    written: 1,
+  });
+});
+
 test("raising the version of the instructions ends the wait for all", async () => {
   await addOpinions(1);
   const { summary } = await run({ api: () => answer("", "refusal") });
@@ -457,7 +517,7 @@ test("a bad key stops and fails the run, and what was written before stays", asy
   });
   expect(status).toBe("failed");
   expect(error).toBe(
-    "explainers: the API refused the account: 401 authentication_error: words of the API",
+    "explainers: the API refused the account or the request: 401 authentication_error: words of the API",
   );
   expect(asked).toEqual(["Case 3", "Case 2"]);
   expect(summary).toMatchObject({
@@ -472,11 +532,12 @@ test("a bad key stops and fails the run, and what was written before stays", asy
 
 test("a document the API rejects is counted, the run succeeds, and it is not sent again", async () => {
   await addOpinions(3);
-  const words = "messages.0.content.0.pdf: The PDF is encrypted.";
+  const words = "The PDF could not be read.";
+  const code = "media_processing_failed";
   const first = await run({
     api: (name) =>
       name === "Case 3"
-        ? apiError(400, "invalid_request_error", words)
+        ? apiError(400, "invalid_request_error", words, code)
         : answer(),
   });
   expect(first.status).toBe("succeeded");
@@ -486,7 +547,7 @@ test("a document the API rejects is counted, the run succeeds, and it is not sen
     rejected: 1,
     waiting: 1,
     requests: 3,
-    firstRejection: `2026-3: 400 invalid_request_error: ${words}`,
+    firstRejection: `2026-3: 400 invalid_request_error ${code}: ${words}`,
   });
   const later = await run({ at: hoursLater(48) });
   expect(later.fetched).toEqual([]);
@@ -497,16 +558,109 @@ test("a document the API rejects is counted, the run succeeds, and it is not sen
   });
 });
 
+test("a 400 that does not name the document fails the run and leaves the opinions as they were", async () => {
+  await addOpinions(3);
+  const words = "Your credit balance is too low to access the Anthropic API.";
+  const { status, error, summary, asked } = await run({
+    api: () => apiError(400, "invalid_request_error", words),
+  });
+  expect(status).toBe("failed");
+  expect(error).toBe(
+    `explainers: the API refused the account or the request: 400 invalid_request_error: ${words}`,
+  );
+  expect(asked).toEqual(["Case 3"]);
+  expect(summary).toMatchObject({
+    rejected: 0,
+    waiting: 3,
+    stoppedBy: "account",
+    failures: [],
+  });
+  expect((await run({ at: hoursLater(0.5) })).summary).toMatchObject({
+    written: 3,
+  });
+});
+
+const rejection = () =>
+  apiError(400, "invalid_request_error", "words", "media_processing_failed");
+
+test("two rejected documents at the start of a run stop and fail it", async () => {
+  await addOpinions(4);
+  const first = await run({ api: rejection });
+  expect(first.status).toBe("failed");
+  expect(first.error).toBe(
+    "explainers: the API rejected the first two documents, so the fault is probably in the account or the request: 400 invalid_request_error media_processing_failed: words",
+  );
+  expect(first.asked).toEqual(["Case 4", "Case 3"]);
+  expect(first.summary).toMatchObject({
+    rejected: 2,
+    waiting: 4,
+    stoppedBy: "rejections",
+    failures: [expect.stringMatching(/^2026-4 rejected /)],
+  });
+  // Only the first is held back.
+  const second = await run({ at: hoursLater(0.5) });
+  expect(second.status).toBe("succeeded");
+  expect(second.asked).toEqual(["Case 3", "Case 2", "Case 1"]);
+});
+
+test("two rejected documents after one that was accepted are the documents' fault", async () => {
+  await addOpinions(3);
+  const { status, summary } = await run({
+    api: (name) => (name === "Case 3" ? answer() : rejection()),
+  });
+  expect(status).toBe("succeeded");
+  expect(summary).toMatchObject({ written: 1, rejected: 2, stoppedBy: null });
+});
+
+test("stores each answer before it asks for the next", async () => {
+  await addOpinions(3);
+  const stored: string[][] = [];
+  await run({
+    api: async () => {
+      stored.push(await storedKeys());
+      return answer();
+    },
+  });
+  expect(stored).toEqual([[], ["2026-3"], ["2026-2", "2026-3"]]);
+});
+
+test("an answer that cannot be stored fails the run, whose summary counts what was", async () => {
+  await addOpinions(3);
+  await db.execute(
+    "alter table explainers add constraint test_refuses check (subject_key <> '2026-2')",
+  );
+  try {
+    const { status, error, summary } = await run();
+    expect(status).toBe("failed");
+    expect(error).toMatch(
+      /^explainers: could not store 2026-2: .*test_refuses"$/,
+    );
+    expect(summary).toMatchObject({
+      written: 1,
+      unexpected: 1,
+      waiting: 2,
+      requests: 2,
+      outputTokens: 100,
+      stoppedBy: "error",
+    });
+    expect(await storedKeys()).toEqual(["2026-3"]);
+  } finally {
+    await db.execute("alter table explainers drop constraint test_refuses");
+  }
+  // It was paid for, so it waits for a day.
+  expect((await run({ at: hoursLater(1) })).asked).toEqual(["Case 1"]);
+});
+
 test("a fault in our own code fails the run, keeps its work, and waits a day", async () => {
   await addOpinions(2);
   const clock = { calls: 0 };
   const { client } = fakeExplainerClient(() => answer());
   const broken = {
     messages: {
-      parse: (...args: Parameters<typeof client.messages.parse>) => {
+      stream: (...args: Parameters<typeof client.messages.stream>) => {
         clock.calls += 1;
         if (clock.calls === 2) throw new TypeError("private words");
-        return client.messages.parse(...args);
+        return client.messages.stream(...args);
       },
     } as typeof client.messages,
   };
@@ -563,7 +717,7 @@ test("the summary holds no text of the documents or of the model", async () => {
   });
   expect(summary?.failures).toEqual([
     expect.stringMatching(
-      /^2026-2 invalid 2026-12-31T12:00:00\.000Z v1 [0-9a-f]{12} [0-9a-f]{12}$/,
+      /^2026-2 invalid 2026-12-31T12:00:00\.000Z v1 [0-9a-f]{12} [0-9a-f]{12} invalid$/,
     ),
   ]);
   expect(JSON.stringify(summary)).not.toMatch(/private|Case|Court/);

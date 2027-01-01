@@ -10,7 +10,8 @@ export interface SourceContext {
   /**
    * For reads before the write phase. It is outside the source's transaction, so it leaves
    * no table locked while the source waits on the network. All writes go through `tx`,
-   * except what `bills` and `votes` work out again from stored rows before their first request.
+   * except what `bills` and `votes` work out again from stored rows before their first request,
+   * and the answers that `explainers` pays for.
    */
   db: Db;
   /**

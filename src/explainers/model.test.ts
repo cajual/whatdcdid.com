@@ -2,8 +2,10 @@ import { afterEach, expect, test, vi } from "vitest";
 import {
   answer,
   apiError,
+  brokenAnswer,
   explanation,
   fakeExplainerClient,
+  timeOut,
 } from "../../test/explainers";
 import {
   classifyCallError,
@@ -47,6 +49,7 @@ test("sends the PDF, the facts, and the instructions, and returns the checked an
   expect(body).toMatchObject({
     model: "claude-opus-5-6",
     max_tokens: 16000,
+    stream: true,
     thinking: { type: "adaptive" },
     output_config: { effort: "medium", format: { type: "json_schema" } },
     system: [
@@ -95,7 +98,7 @@ test.each([
 );
 
 test.each([
-  [400, "invalid_request_error", "rejected"],
+  [400, "invalid_request_error", "account"],
   [401, "authentication_error", "account"],
   [402, "billing_error", "account"],
   [403, "permission_error", "account"],
@@ -103,6 +106,7 @@ test.each([
   [408, "timeout_error", "temporary"],
   [409, "conflict_error", "temporary"],
   [413, "request_too_large", "tooLarge"],
+  [422, "invalid_request_error", "account"],
   [429, "rate_limit_error", "temporary"],
   [500, "api_error", "temporary"],
   [504, "timeout_error", "temporary"],
@@ -112,6 +116,81 @@ test.each([
   const error = "error" in sent ? sent.error : null;
   expect(classifyCallError(error)).toBe(failure);
   expect(describeCallError(error)).toBe(`${status} ${type}: words of the API`);
+});
+
+test.each([
+  // The two codes that name the document.
+  ["media_processing_failed", "rejected"],
+  ["document_text_limit_exceeded", "rejected"],
+  ["organization_on_hold", "account"],
+])("a 400 with the code %s is %s", async (code, failure) => {
+  const sent = await explain(() =>
+    apiError(400, "invalid_request_error", "words", code),
+  );
+  const error = "error" in sent ? sent.error : null;
+  expect(classifyCallError(error)).toBe(failure);
+  expect(describeCallError(error)).toBe(
+    `400 invalid_request_error ${code}: words`,
+  );
+});
+
+test.each([
+  // The documented messages of account faults, and one that only sounds like the document.
+  "Your credit balance is too low to access the Anthropic API.",
+  "In order to access this model, your organization or workspace must have data retention enabled.",
+  "You have reached your specified API usage limits.",
+  "messages.0.content.0: a document in the request is not valid",
+])("a 400 without a code is never the document's: %s", async (words) => {
+  const sent = await explain(() =>
+    apiError(400, "invalid_request_error", words),
+  );
+  expect(classifyCallError("error" in sent ? sent.error : null)).toBe(
+    "account",
+  );
+});
+
+test.each([
+  ["overloaded_error", "temporary"],
+  ["api_error", "temporary"],
+  ["rate_limit_error", "temporary"],
+  ["timeout_error", "temporary"],
+  ["invalid_request_error", "account"],
+  [undefined, "temporary"],
+])("an answer that breaks off with %s is %s", async (type, failure) => {
+  const sent = await explain(() => brokenAnswer(type));
+  expect(classifyCallError("error" in sent ? sent.error : null)).toBe(failure);
+});
+
+test("a limit on time is told apart from a lost connection", async () => {
+  const sent = await explain(timeOut);
+  expect(classifyCallError("error" in sent ? sent.error : null)).toBe(
+    "timedOut",
+  );
+  // The limit on the whole request also ends an answer that has begun and still sends pings.
+  const limit = new AbortController();
+  let pings = 0;
+  const { client } = fakeExplainerClient(
+    () =>
+      new Response(
+        new ReadableStream({
+          pull(controller) {
+            pings += 1;
+            if (pings === 3) limit.abort();
+            controller.enqueue(
+              new TextEncoder().encode(
+                'event: ping\ndata: {"type":"ping"}\n\n',
+              ),
+            );
+          },
+        }),
+        { headers: { "content-type": "text/event-stream" } },
+      ),
+  );
+  const error = await explainOpinion(client, pdf, facts, limit.signal).catch(
+    (error: unknown) => error,
+  );
+  expect(pings).toBeGreaterThanOrEqual(3);
+  expect(classifyCallError(error)).toBe("timedOut");
 });
 
 test("no answer is temporary, and any other error is named without its message", async () => {

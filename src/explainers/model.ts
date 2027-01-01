@@ -10,7 +10,10 @@ import { describeOpinion, type OpinionFacts, systemPrompt } from "./prompt";
 const model = "claude-opus-5-6";
 // Thinking counts towards this too.
 const maxTokens = 16_000;
-const timeoutMs = 4 * 60_000;
+// For the whole answer. The SDK reckons with an hour for 128,000 tokens, which makes 7.5 minutes
+// for `maxTokens`. A run must also end within ten minutes of its deadline. The SDK itself gives
+// up earlier if nothing at all arrives for five minutes.
+const timeoutMs = 8 * 60_000;
 // The SDK would repeat a request that failed, which can be billed and which the limit on requests
 // in a day could not count. The next run is the retry.
 const maxRetries = 0;
@@ -23,7 +26,7 @@ const maxBytesUncounted = 600_000;
 const maxEncodedBytes = 32_000_000 - 100_000;
 
 /** The part of the SDK's client that the loader uses. */
-export type ExplainerClient = { messages: Pick<Anthropic.Messages, "parse"> };
+export type ExplainerClient = { messages: Pick<Anthropic.Messages, "stream"> };
 
 /** `options` is for tests, which answer requests themselves. */
 export function createExplainerClient(
@@ -32,7 +35,6 @@ export function createExplainerClient(
 ): ExplainerClient {
   return new Anthropic({
     apiKey,
-    timeout: timeoutMs,
     maxRetries,
     // At the level "debug", which ANTHROPIC_LOG can set, the SDK prints whole requests.
     logLevel: "off",
@@ -103,41 +105,49 @@ function discardReason(
   }
 }
 
-/** Asks the model to explain an opinion. Throws the SDK's typed errors. */
+/**
+ * Asks the model to explain an opinion. The answer is streamed, because a connection on which
+ * nothing arrives for minutes can be dropped. Throws the SDK's typed errors. Tests give `signal`.
+ */
 export async function explainOpinion(
   client: ExplainerClient,
   pdf: Buffer,
   facts: OpinionFacts,
+  signal: AbortSignal = AbortSignal.timeout(timeoutMs),
 ): Promise<Explanation> {
-  const message = await client.messages.parse({
-    model,
-    max_tokens: maxTokens,
-    thinking: { type: "adaptive" },
-    output_config: { effort: "medium", format: outputFormat() },
-    system: [
-      {
-        type: "text",
-        text: systemPrompt,
-        cache_control: { type: "ephemeral" },
-      },
-    ],
-    messages: [
-      {
-        role: "user",
-        content: [
-          {
-            type: "document",
-            source: {
-              type: "base64",
-              media_type: "application/pdf",
-              data: pdf.toString("base64"),
+  const stream = client.messages.stream(
+    {
+      model,
+      max_tokens: maxTokens,
+      thinking: { type: "adaptive" },
+      output_config: { effort: "medium", format: outputFormat() },
+      system: [
+        {
+          type: "text",
+          text: systemPrompt,
+          cache_control: { type: "ephemeral" },
+        },
+      ],
+      messages: [
+        {
+          role: "user",
+          content: [
+            {
+              type: "document",
+              source: {
+                type: "base64",
+                media_type: "application/pdf",
+                data: pdf.toString("base64"),
+              },
             },
-          },
-          { type: "text", text: describeOpinion(facts) },
-        ],
-      },
-    ],
-  });
+            { type: "text", text: describeOpinion(facts) },
+          ],
+        },
+      ],
+    },
+    { signal },
+  );
+  const message = await stream.finalMessage();
   const usage = {
     inputTokens:
       message.usage.input_tokens +
@@ -154,22 +164,42 @@ export async function explainOpinion(
 
 /**
  * What a failed request means for the run. `account`: every later request would fail too, as
- * with a bad key. `temporary`: the next run may succeed. `tooLarge` and `rejected`: the API does
+ * with a bad key or a request that is wrong whatever the document. `temporary`: the next run may
+ * succeed. `timedOut`: our own limit on time ended it. `tooLarge` and `rejected`: the API does
  * not accept this document. `unexpected`: not an error of the API, so a fault in our code.
  */
 export type CallFailure =
-  "account" | "temporary" | "tooLarge" | "rejected" | "unexpected";
+  "account" | "temporary" | "timedOut" | "tooLarge" | "rejected" | "unexpected";
+
+// The codes of a 400 that name the document: the file is corrupt or cannot be rendered, or the
+// PDFs hold too much text. A request has one document, so it is the one meant.
+const documentCodes: unknown[] = [
+  "media_processing_failed",
+  "document_text_limit_exceeded",
+];
+// An error that arrives after the answer began has no status, only a type.
+const temporaryTypes: unknown[] = [
+  "api_error",
+  "overloaded_error",
+  "rate_limit_error",
+  "timeout_error",
+];
 
 export function classifyCallError(error: unknown): CallFailure {
   if (
-    error instanceof Anthropic.AuthenticationError ||
-    error instanceof Anthropic.PaymentRequiredError ||
-    error instanceof Anthropic.PermissionDeniedError ||
-    // The model does not exist for this account.
-    error instanceof Anthropic.NotFoundError
+    error instanceof Anthropic.APIConnectionTimeoutError ||
+    // The signal in `explainOpinion`. Nothing else ends a request.
+    error instanceof Anthropic.APIUserAbortError
   ) {
-    return "account";
+    return "timedOut";
   }
+  if (!(error instanceof Anthropic.APIError)) {
+    // The SDK's base error is an answer that broke off.
+    return error instanceof Anthropic.AnthropicError
+      ? "temporary"
+      : "unexpected";
+  }
+  if (documentCodes.includes(error.errorCode)) return "rejected";
   if (error instanceof Anthropic.ContentTooLargeError) return "tooLarge";
   if (
     error instanceof Anthropic.RateLimitError ||
@@ -177,11 +207,14 @@ export function classifyCallError(error: unknown): CallFailure {
     error instanceof Anthropic.ConflictError ||
     error instanceof Anthropic.APIConnectionError ||
     // Includes an overloaded API (529).
-    error instanceof Anthropic.InternalServerError
+    error instanceof Anthropic.InternalServerError ||
+    (error.status === undefined && temporaryTypes.includes(error.type))
   ) {
     return "temporary";
   }
-  return error instanceof Anthropic.APIError ? "rejected" : "unexpected";
+  // Includes every other 400. An empty credit balance, a limit on spending, and a setting for
+  // data retention can all be answered with one, and only their words tell them apart.
+  return "account";
 }
 
 /**
@@ -192,7 +225,8 @@ export function describeCallError(error: unknown): string {
   if (!(error instanceof Anthropic.APIError)) {
     return error instanceof Error ? error.name : "unknown error";
   }
-  const { status, type, apiMessage } = error;
+  const { status, type, errorCode, apiMessage } = error;
+  const code = errorCode ? ` ${errorCode}` : "";
   const words = apiMessage ? `: ${apiMessage.slice(0, 300)}` : "";
-  return `${status ?? "no status"} ${type ?? "unknown error"}${words}`;
+  return `${status ?? "no status"} ${type ?? "unknown error"}${code}${words}`;
 }

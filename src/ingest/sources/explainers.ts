@@ -46,13 +46,19 @@ type Reason =
   | "pdfUnavailable"
   /** The API gave no answer, was overloaded, or limits our rate. */
   | "unavailable"
-  /** The API did not accept the document, as with a 400. */
+  /** Our limit on time ended the request. */
+  | "timedOut"
+  /** The API said that it cannot use the document. */
   | "rejected"
   /** A fault in our code. */
   | "unexpected";
 
-// Trying again costs nothing after these, and they can be over by the next run.
-const passing: string[] = ["pdfUnavailable", "unavailable"] satisfies Reason[];
+// These can be over by the next run.
+const passing: string[] = [
+  "pdfUnavailable",
+  "unavailable",
+  "timedOut",
+] satisfies Reason[];
 // These are tried again after a day. Every other failure lasts: the same document would fail
 // again and cost as much, so it is tried again only when what is sent changes.
 const retriedDaily: string[] = ["pdfFailed", "unexpected"] satisfies Reason[];
@@ -72,8 +78,13 @@ interface Failure {
   at: Date;
   /** The start of the candidate's `recordHash`. */
   record: string;
-  /** The start of the hash of what would be sent, or `-` if the PDF was not had. */
+  /**
+   * The last document that the API or our limits turned down, as the start of the hash of what
+   * would be sent, and why. A failure that says nothing about the document, such as a failed
+   * download, leaves both as they were. `-` if there is none.
+   */
   content: string;
+  verdict: string;
 }
 
 function sha256(...parts: (string | Buffer)[]): string {
@@ -181,22 +192,73 @@ async function readFailures(
   const keys = new Set(candidates.map(({ key }) => key));
   const failures = new Map<string, Failure>();
   for (const entry of Array.isArray(last?.failures) ? last.failures : []) {
-    const [key = "", reason = "", at = "", version, record = "", content = ""] =
+    const [key = "", reason = "", at = "", version, ...rest] =
       String(entry).split(" ");
+    const [record = "", content = "-", verdict = "-"] = rest;
     if (!keys.has(key) || version !== `v${EXPLAINER_PROMPT_VERSION}`) continue;
-    failures.set(key, { reason, at: new Date(at), record, content });
+    failures.set(key, { reason, at: new Date(at), record, content, verdict });
   }
   return failures;
 }
 
 const failureEntry = (
   key: string,
-  { reason, at, record, content }: Failure,
+  { reason, at, record, content, verdict }: Failure,
 ): string =>
-  `${key} ${reason} ${at.toISOString()} v${EXPLAINER_PROMPT_VERSION} ${record} ${content}`;
+  `${key} ${reason} ${at.toISOString()} v${EXPLAINER_PROMPT_VERSION} ${record} ${content} ${verdict}`;
 
-const isLasting = ({ reason }: Failure) =>
-  !passing.includes(reason) && !retriedDaily.includes(reason);
+/** Whether the same document would fail again. */
+const isLasting = (reason: string) =>
+  reason !== "-" && !passing.includes(reason) && !retriedDaily.includes(reason);
+
+/** The failure to remember when `reason` follows `previous`. */
+function nextFailure(
+  previous: Failure | undefined,
+  reason: Reason,
+  tried: { at: Date; record: string; content: string },
+): Failure {
+  // Without a hash there is no document that the verdict could be about.
+  const isVerdict =
+    tried.content !== "-" && (reason === "timedOut" || isLasting(reason));
+  if (!isVerdict) {
+    const { content = "-", verdict = "-" } = previous ?? {};
+    return { ...tried, reason, content, verdict };
+  }
+  const isSecondTimeout =
+    reason === "timedOut" &&
+    previous?.verdict === "timedOut" &&
+    previous.content === tried.content;
+  const verdict = isSecondTimeout ? "timedOutTwice" : reason;
+  return { ...tried, reason: verdict, verdict };
+}
+
+/** Stores one explainer, or its new hash, in a statement of its own. */
+async function store(db: Db, { key, sourceHash, explanation }: Written) {
+  if (explanation) {
+    const values = {
+      ...explanation,
+      promptVersion: EXPLAINER_PROMPT_VERSION,
+      sourceHash,
+    };
+    await db
+      .insert(explainersTable)
+      .values({ subjectKind: kind, subjectKey: key, ...values })
+      .onConflictDoUpdate({
+        target: [explainersTable.subjectKind, explainersTable.subjectKey],
+        set: values,
+      });
+    return;
+  }
+  await db
+    .update(explainersTable)
+    .set({ sourceHash })
+    .where(
+      and(
+        eq(explainersTable.subjectKind, kind),
+        eq(explainersTable.subjectKey, key),
+      ),
+    );
+}
 
 /**
  * The opinions to try, in order: those that have not failed, then the others, the oldest failure
@@ -270,10 +332,23 @@ type Outcome =
   | { kind: "failed"; reason: Reason; content: string }
   /** What would be sent is what failed before, although the record changed. */
   | { kind: "held"; failure: Failure }
-  | { kind: "account"; error: string };
+  /** The fault is not the document's, so the opinion stays as it was. */
+  | { kind: "stopped"; by: "account" | "rejections"; error: string };
 
 type StopReason =
-  "budget" | "daily cap" | "deadline" | "failures" | "account" | "error";
+  | "budget"
+  | "daily cap"
+  | "deadline"
+  | "failures"
+  | "account"
+  | "rejections"
+  | "error";
+
+/** Postgres's own reason. Drizzle's message holds the whole text. */
+function describeStoreError(error: unknown): string {
+  if (!(error instanceof Error)) return "unknown error";
+  return error.cause instanceof Error ? error.cause.message : error.name;
+}
 
 /** Writes explanations of the Supreme Court's opinions with a model. */
 export const explainers: Source = {
@@ -290,8 +365,6 @@ export const explainers: Source = {
     const requestsLeft =
       maxRequestsPerDay - (await countRecentRequests(ctx.db, ctx.now));
 
-    // Every request comes before the first use of `tx`, so no table is locked meanwhile.
-    const finished: Written[] = [];
     const counts: Record<Reason, number> = {
       refused: 0,
       cutOff: 0,
@@ -301,10 +374,13 @@ export const explainers: Source = {
       pdfFailed: 0,
       pdfUnavailable: 0,
       unavailable: 0,
+      timedOut: 0,
       rejected: 0,
       unexpected: 0,
     };
     const used = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0 };
+    let written = 0;
+    let unchanged = 0;
     let requests = 0;
     let tried = 0;
     let heldBack = candidates.length - queue.length;
@@ -326,7 +402,10 @@ export const explainers: Source = {
       try {
         pdf = await fetchOpinionPdf(ctx, candidate.pdfUrl);
       } catch (error) {
-        if (!(error instanceof OpinionPdfError)) throw error;
+        if (!(error instanceof OpinionPdfError)) {
+          runError = `explainers: unexpected ${describeCallError(error)} for ${key}`;
+          return failed("unexpected");
+        }
         return failed(error.isTransient ? "pdfUnavailable" : "pdfFailed");
       }
       if (!pdf) return failed("tooLarge");
@@ -342,7 +421,7 @@ export const explainers: Source = {
       }
       content = shorten(sourceHash);
       const failure = failures.get(key);
-      if (failure && isLasting(failure) && failure.content === content) {
+      if (failure?.content === content && isLasting(failure.verdict)) {
         return { kind: "held", failure };
       }
       if (isTooLarge(pdf)) return failed("tooLarge");
@@ -365,11 +444,25 @@ export const explainers: Source = {
         const failure = classifyCallError(error);
         switch (failure) {
           case "account":
-            return { kind: "account", error: described };
+            return {
+              kind: "stopped",
+              by: "account",
+              error: `the API refused the account or the request: ${described}`,
+            };
           case "temporary":
             return failed("unavailable");
+          case "timedOut":
+            return failed("timedOut");
           case "rejected":
             firstRejection ??= `${key}: ${described}`;
+            if (requests === 2 && counts.rejected === 1) {
+              counts.rejected += 1;
+              return {
+                kind: "stopped",
+                by: "rejections",
+                error: `the API rejected the first two documents, so the fault is probably in the account or the request: ${described}`,
+              };
+            }
             return failed("rejected");
           case "unexpected":
             runError = `explainers: unexpected ${described} for ${key}`;
@@ -392,29 +485,48 @@ export const explainers: Source = {
       stoppedBy = whyStop();
       if (stoppedBy) break;
       tried += 1;
-      const outcome = await explain(candidate);
+      let outcome = await explain(candidate);
       const record = shorten(candidate.recordHash);
-      if (outcome.kind === "account") {
-        runError = `explainers: the API refused the account: ${outcome.error}`;
-        stoppedBy = "account";
+      if (outcome.kind === "stopped") {
+        runError = `explainers: ${outcome.error}`;
+        stoppedBy = outcome.by;
         break;
       }
       if (outcome.kind === "finished") {
-        finished.push(outcome.written);
+        // At once and outside `tx`: the answer is paid for, so a run that is killed later must
+        // not lose it, and no table may stay locked during the next request.
+        try {
+          await store(ctx.db, outcome.written);
+        } catch (error) {
+          runError = `explainers: could not store ${candidate.key}: ${describeStoreError(error)}`;
+          const content = shorten(outcome.written.sourceHash);
+          outcome = { kind: "failed", reason: "unexpected", content };
+        }
+      }
+      if (outcome.kind === "finished") {
+        if (outcome.written.explanation) written += 1;
+        else unchanged += 1;
         failures.delete(candidate.key);
         failuresInARow = 0;
       } else if (outcome.kind === "held") {
         // With the new hash of the record, the next run does not download the PDF again.
-        failures.set(candidate.key, { ...outcome.failure, record });
+        const { verdict } = outcome.failure;
+        failures.set(candidate.key, {
+          ...outcome.failure,
+          reason: verdict,
+          record,
+        });
         heldBack += 1;
       } else {
         const { reason, content } = outcome;
-        failures.set(candidate.key, {
-          reason,
-          at: ctx.clock(),
-          record,
-          content,
-        });
+        failures.set(
+          candidate.key,
+          nextFailure(failures.get(candidate.key), reason, {
+            at: ctx.clock(),
+            record,
+            content,
+          }),
+        );
         counts[reason] += 1;
         failuresInARow += 1;
       }
@@ -422,40 +534,12 @@ export const explainers: Source = {
     // A fault at the last opinion leaves the loop without another look.
     if (counts.unexpected > 0) stoppedBy = "error";
 
-    for (const { key, sourceHash, explanation } of finished) {
-      if (explanation) {
-        const values = {
-          ...explanation,
-          promptVersion: EXPLAINER_PROMPT_VERSION,
-          sourceHash,
-        };
-        await ctx.tx
-          .insert(explainersTable)
-          .values({ subjectKind: kind, subjectKey: key, ...values })
-          .onConflictDoUpdate({
-            target: [explainersTable.subjectKind, explainersTable.subjectKey],
-            set: values,
-          });
-      } else {
-        await ctx.tx
-          .update(explainersTable)
-          .set({ sourceHash })
-          .where(
-            and(
-              eq(explainersTable.subjectKind, kind),
-              eq(explainersTable.subjectKey, key),
-            ),
-          );
-      }
-    }
-
-    const written = finished.filter(({ explanation }) => explanation).length;
     const { pdfUnavailable, pdfFailed, ...otherCounts } = counts;
     const summary = {
       candidates: candidates.length,
       written,
-      unchanged: finished.length - written,
-      waiting: candidates.length - finished.length,
+      unchanged,
+      waiting: candidates.length - written - unchanged,
       heldBack,
       ...otherCounts,
       pdfFailed: pdfFailed + pdfUnavailable,
