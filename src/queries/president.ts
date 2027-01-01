@@ -6,7 +6,11 @@ import {
   presidentialDocuments,
 } from "../db/schema";
 import { TERM_START } from "../federal-register/schemas";
-import { lastUpdated } from "../ingest/freshness";
+import {
+  type DocumentGaps,
+  documentsFreshness,
+  withDocuments,
+} from "../ingest/freshness";
 import { emptyPage, PAGE_SIZE, type Page } from "./bill-rows";
 import { type StageCount, stageCounts } from "./bills";
 import { clampPage, isFilter } from "./bounds";
@@ -77,23 +81,25 @@ export function presidentPage(
   billCounts: StageCount[];
   updated: Date | null;
   sources: string[];
+  gaps: DocumentGaps;
 }> {
   return inSnapshot(db, async (snapshot) => {
     const page = clampPage(requestedPage);
     const president = await currentPresident(snapshot);
     const billCounts = await stageCounts(snapshot, { congress });
-    const updated = await lastUpdated(snapshot, [
-      "bills",
-      "presidential-documents",
-    ]);
+    const {
+      updated: documentsUpdated,
+      othersUpdated,
+      gaps,
+    } = await documentsFreshness(snapshot, ["bills"]);
     // Until documents are first loaded, the page is as old as its bills.
-    const freshness =
-      updated === null
-        ? {
-            updated: await lastUpdated(snapshot, ["bills"]),
-            sources: ["Congress.gov"],
-          }
-        : { updated, sources: ["Congress.gov", "Federal Register"] };
+    const freshness = {
+      ...withDocuments(
+        { updated: othersUpdated, sources: ["Congress.gov"] },
+        documentsUpdated,
+      ),
+      gaps,
+    };
     if (!president) {
       return {
         president: null,

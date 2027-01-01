@@ -27,6 +27,7 @@ const named = searchParams.has("congress");
 const {
   counts,
   orders,
+  gaps,
   laws,
   halfway,
   members,
@@ -73,7 +74,7 @@ const newHere = [
       <h2>Top headlines</h2>
       <NotBuilt holds={notBuilt.headlines} />
     </section>
-    <Trackers congress={congress} counts={counts} orders={orders} />
+    <Trackers congress={congress} counts={counts} orders={orders} gaps={gaps} />
   </div>
 
   <div class="row branches">

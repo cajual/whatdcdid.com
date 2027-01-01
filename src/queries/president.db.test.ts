@@ -2,6 +2,7 @@ import { afterAll, beforeEach, expect, test } from "vitest";
 import { addBill, addDocument } from "../../test/db/rows";
 import { createDb } from "../db/client";
 import { ingestRuns } from "../db/schema";
+import { homePage } from "./home";
 import { presidentPage, signedOrders } from "./president";
 
 // test/db/setup.ts has already checked that this is set and names a test database.
@@ -141,4 +142,37 @@ test("the page is as old as the older of its sources, and names the documents' o
     updated: older,
     sources: ["Congress.gov", "Federal Register"],
   });
+});
+
+test("the gaps are those of the last run that succeeded, also for the home page", async () => {
+  const run = (
+    day: number,
+    status: "succeeded" | "failed",
+    summary: Record<string, number>,
+  ) => {
+    const at = new Date(Date.UTC(2026, 11, day));
+    return {
+      source: "presidential-documents",
+      status,
+      startedAt: at,
+      finishedAt: at,
+      summary,
+    };
+  };
+  const none = { rejected: 0, malformedFields: 0, unlisted: 0 };
+  expect((await read()).gaps).toEqual(none);
+  // A run from before the fields existed says nothing.
+  await db.insert(ingestRuns).values(run(1, "succeeded", { rejected: 4 }));
+  expect((await read()).gaps).toEqual({ ...none, rejected: 4 });
+  const gaps = { rejected: 1, malformedFields: 2, unlisted: 3 };
+  await db
+    .insert(ingestRuns)
+    .values([run(2, "succeeded", gaps), run(3, "failed", {})]);
+  expect((await read()).gaps).toEqual(gaps);
+  const home = await homePage(db, {
+    congress: 119,
+    now: new Date("2026-12-15T12:00:00Z"),
+    named: false,
+  });
+  expect(home.gaps).toEqual(gaps);
 });

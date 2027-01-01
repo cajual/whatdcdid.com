@@ -481,3 +481,7 @@ Federal Register says that a run fails at the deadline and why the other sources
 ## [2026-12-31] update | The president's page
 
 The president's page is new: `/president`, with what counts and the source of each definition. The home page has the tracker of executive orders, and architecture the sources of both pages. Of the 692 documents in the development database, 689 are the current president's. The wording rules now let the president's page give the president's name.
+
+## [2026-12-31] update | When the numbers of documents may be off
+
+The president's page says what the notes on unreadable and unlisted documents mean and why they stand beside the numbers. Queries for pages now also names `partyVotesPage` and its file.

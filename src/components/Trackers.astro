@@ -1,5 +1,6 @@
 ---
 import { TERM_START } from "../federal-register/schemas";
+import type { DocumentGaps } from "../ingest/freshness";
 import { updateWaitingSentence } from "../lib/bills-list";
 import { formatCount, formatDate, ordinal } from "../lib/format";
 import {
@@ -8,7 +9,7 @@ import {
   trackersLoading,
   trackersNotBuilt,
 } from "../lib/home";
-import { presidentPath } from "../lib/president";
+import { documentGapSentences, presidentPath } from "../lib/president";
 import { type StageCount, stagesOf } from "../queries/bills";
 
 type Props = {
@@ -17,9 +18,10 @@ type Props = {
   counts: StageCount[];
   /** The executive orders of the term, or null before any document of the president is loaded. */
   orders: number | null;
+  gaps: DocumentGaps;
 };
 
-const { congress, counts, orders } = Astro.props;
+const { congress, counts, orders, gaps } = Astro.props;
 // Without a bill there is nothing to count, and a zero would look like a record of none.
 const shown = counts.length > 0 ? trackers(congress, counts) : [];
 const loading = trackersLoading(congress, counts);
@@ -90,6 +92,12 @@ const kept = stillPassed(congress, counts);
         ))}.
       </p>
     )
+  }
+  {
+    orders !== null &&
+      documentGapSentences(gaps, "the number of executive orders").map((sentence) => (
+        <p class="note">{sentence}</p>
+      ))
   }
 </section>
 

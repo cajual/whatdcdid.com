@@ -4,6 +4,7 @@ import {
   presidentialDocumentKinds,
 } from "../db/schema";
 import { TERM_START } from "../federal-register/schemas";
+import type { DocumentGaps } from "../ingest/freshness";
 import { type StageCount, type StageFilter, stagesOf } from "../queries/bills";
 import type { MonthCount } from "../queries/president";
 import { billsPath } from "./bills-list";
@@ -123,6 +124,21 @@ export function documentsHeading(
     ? kindWords[kind]
     : { one: "document", many: "documents" };
   return `${formatCount(total)} ${(total === 1 ? one : many).toLowerCase()}`;
+}
+
+/** For a page with `numbers` of documents, when the last run left doubt about them. */
+export function documentGapSentences(
+  { rejected, malformedFields, unlisted }: DocumentGaps,
+  numbers: string,
+): string[] {
+  return [
+    rejected > 0 &&
+      `${formatCount(rejected)} ${rejected === 1 ? "document" : "documents"} in the Federal Register's list could not be read, so ${numbers} may be up to ${formatCount(rejected)} too low.`,
+    malformedFields > 0 &&
+      `${formatCount(malformedFields)} ${malformedFields === 1 ? "detail" : "details"} of the documents, such as a signing date or a link, could not be read, so ${numbers} may be off by ${malformedFields === 1 ? "1" : `up to ${formatCount(malformedFields)}`}.`,
+    unlisted > 0 &&
+      `The Federal Register no longer lists ${formatCount(unlisted)} ${unlisted === 1 ? "document stored here, or lists it as a correction of another" : "documents stored here, or lists them as corrections of others"}, so ${numbers} may be up to ${formatCount(unlisted)} too high.`,
+  ].filter((sentence) => sentence !== false);
 }
 
 /** The parts of a bar, from the bottom up. */

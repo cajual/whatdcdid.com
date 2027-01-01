@@ -34,6 +34,12 @@ On 2026-12-31 the page showed 689 documents of Donald Trump:
 
 Until the first run of `presidential-documents` has succeeded, the page says that it has no documents yet, and its footer covers only `bills`.
 
+## When the numbers may be off
+
+A run of the loader succeeds even if it could not read every document. `documentsFreshness` reads the counts of `rejected`, `malformedFields`, and `unlisted` from the last successful run, in the same query as the time of the last update. For each that is above zero there is one fixed sentence under the kinds and one under the home page's trackers, from `documentGapSentences`. They stand beside the numbers and not in the foot, because they qualify those numbers and not the age of the page.
+
+Each says "may be" and "up to", because the run does not know more. An unreadable document may already be stored from an earlier run, a malformed field may be only the link to the PDF, and a document that is no longer listed may be the previous president's. A document can have several malformed fields, so their number is the most documents that they can affect.
+
 ## Where the sentences on the kinds come from
 
 | Kind | Source |

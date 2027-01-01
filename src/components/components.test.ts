@@ -75,6 +75,8 @@ function linksIn(html: string) {
 const inThe119th = new Date("2026-12-15T12:00:00Z");
 const inThe120th = new Date("2027-01-03T17:00:00Z");
 
+const noGaps = { rejected: 0, malformedFields: 0, unlisted: 0 };
+
 test("the switch links to each started Congress, marks the one shown, and keeps the filter", async () => {
   const html = await render(
     CongressSwitch,
@@ -1227,6 +1229,7 @@ test("the trackers of a Congress without bills count none, and neither do orders
     congress: 120,
     counts: [],
     orders: null,
+    gaps: noGaps,
   });
   expect(textOf(html)).toBe(
     "Trackers Executive orders Not loaded yet. Supreme Court rulings Not built yet. Cases decided this term. Top jobs unfilled Not built yet. Posts vacant or held by an acting official.",
@@ -1237,6 +1240,7 @@ test("the trackers of a Congress without bills count none, and neither do orders
 test("the trackers say which bills they leave out and which may be behind", async () => {
   const html = await render(Trackers, {
     orders: null,
+    gaps: noGaps,
     congress: 119,
     counts: [
       { stage: "in-committee", count: 1500, awaitingUpdate: 3 },
@@ -1298,6 +1302,7 @@ describe("the trackers once the Congress has ended", () => {
   ])("when %s", async (_, waiting, links, sentence) => {
     const html = await render(Trackers, {
       orders: null,
+      gaps: noGaps,
       congress: 119,
       counts: [died, ...waiting],
     });
@@ -2101,6 +2106,7 @@ test("the tracker of executive orders does not depend on the Congress", async ()
     congress: 120,
     counts: [],
     orders: 1298,
+    gaps: noGaps,
   });
   expect(linksIn(html)).toEqual([
     {
@@ -2109,6 +2115,31 @@ test("the tracker of executive orders does not depend on the Congress", async ()
       text: "1,298 Executive orders Signed since the president's term began on January 20, 2025",
     },
   ]);
+});
+
+test("the tracker and the president's page say when their numbers may be off", async () => {
+  const gaps = { ...noGaps, rejected: 2 };
+  const tracker = (changes: object) =>
+    render(Trackers, {
+      congress: 119,
+      counts: [],
+      orders: 5,
+      gaps,
+      ...changes,
+    });
+  expect(textOf(await tracker({}))).toContain(
+    "list could not be read, so the number of executive orders may be up to 2 too low.",
+  );
+  expect(textOf(await renderPresident({ gaps }))).toContain(
+    "could not be read, so the numbers of documents may be up to 2 too low.",
+  );
+  // Without a number there is nothing that could be off.
+  expect(textOf(await tracker({ orders: null }))).not.toContain("too low");
+  expect(
+    textOf(await renderPresident({ gaps, president: null, months: [] })),
+  ).not.toContain("too low");
+  expect(textOf(await tracker({ gaps: noGaps }))).not.toContain("may be");
+  expect(textOf(await renderPresident())).not.toContain("may be");
 });
 
 const order = {
@@ -2130,6 +2161,7 @@ const renderPresident = (changes: Record<string, unknown> = {}) =>
     named: false,
     now: inThe119th,
     president: "Pat B",
+    gaps: noGaps,
     months: [
       { month: "2025-01", kind: "executive-order", count: 60 },
       { month: "2025-02", kind: "notice", count: 6 },

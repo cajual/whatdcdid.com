@@ -77,7 +77,7 @@ The rule has a known limit. An action can be dated after its Congress ended, suc
 
 **After a Congress ends**, the first successful ingest moves the bills at those two stages to `died`, except those with an update waiting, so "Halfway there" would fall to about zero and suggest that the chambers passed nothing. The page then shows "Unfinished when it ended" in its place. A bill with an update waiting keeps its stage until the update is loaded, because it may have gone further since. If any is still at one of the two stages, a note says how many and links to them (`stillPassed`). `isClosed` decides by whether any bill is at `died` and not by the clock. The Congress ends at noon, the ingest closes it some time later, and in between "Halfway there" is still right.
 
-"Executive orders" counts the orders that the current president has signed since the term began, whichever Congress the page shows. It is the total of [the list](president-page.md#what-counts) it links to. Before any document is loaded it says so and gives no number.
+"Executive orders" counts the orders that the current president has signed since the term began, whichever Congress the page shows. It is the total of [the list](president-page.md#what-counts) it links to. Before any document is loaded it says so and gives no number. A note under the trackers says when [the number may be off](president-page.md#when-the-numbers-may-be-off).
 
 The other two trackers have a name and one line on what they will count.
 

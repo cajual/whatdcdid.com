@@ -60,10 +60,8 @@ export interface VotesFreshness {
   behind: VotesBehind[];
 }
 
-const succeededVotes = and(
-  eq(ingestRuns.source, "votes"),
-  eq(ingestRuns.status, "succeeded"),
-);
+const succeeded = (source: string) =>
+  and(eq(ingestRuns.source, source), eq(ingestRuns.status, "succeeded"));
 
 /** What the summary of a run says about each half. A vote that failed is among the pending. */
 const halfFields = {
@@ -80,11 +78,11 @@ const halfFields = {
 } as const;
 
 /** The summary of the last successful run. */
-function latestSummary(db: Db) {
+function latestSummary(db: Db, source: string) {
   const latest = db
     .select({ summary: ingestRuns.summary })
     .from(ingestRuns)
-    .where(succeededVotes)
+    .where(succeeded(source))
     .orderBy(desc(ingestRuns.finishedAt))
     .limit(1);
   return sql<Record<string, unknown> | null>`${latest}`.mapWith(
@@ -103,7 +101,7 @@ function lastWithoutStop(db: Db, chamber: Chamber) {
     // A run from before the Senate's votes were loaded has no field for them, and says nothing.
     .where(
       and(
-        succeededVotes,
+        succeeded("votes"),
         sql`${ingestRuns.summary} -> ${halfFields[chamber].stop}::text = 'null'::jsonb`,
       ),
     )
@@ -149,7 +147,7 @@ export async function votesFreshness(
     .select({
       source: ingestRuns.source,
       finishedAt: max(ingestRuns.finishedAt),
-      summary: latestSummary(db),
+      summary: latestSummary(db, "votes"),
       houseSince: lastWithoutStop(db, "house"),
       senateSince: lastWithoutStop(db, "senate"),
     })
@@ -184,4 +182,67 @@ export async function votesFreshness(
     }
   }
   return { updated, sources, behind };
+}
+
+/**
+ * What the last successful run of `presidential-documents` could not settle:
+ * docs/wiki/integration-federal-register.md says what each field counts.
+ */
+export interface DocumentGaps {
+  rejected: number;
+  malformedFields: number;
+  unlisted: number;
+}
+
+/**
+ * When the president's documents were last updated, or null if they never were, and their gaps.
+ * `othersUpdated` is the same for the other sources, in the one query.
+ */
+export async function documentsFreshness(
+  db: Db,
+  otherIds: string[] = [],
+): Promise<{
+  updated: Date | null;
+  othersUpdated: Date | null;
+  gaps: DocumentGaps;
+}> {
+  const id = "presidential-documents";
+  const latest = await db
+    .select({
+      source: ingestRuns.source,
+      finishedAt: max(ingestRuns.finishedAt),
+      summary: latestSummary(db, id),
+    })
+    .from(ingestRuns)
+    .where(
+      and(
+        inArray(ingestRuns.source, [id, ...otherIds]),
+        eq(ingestRuns.status, "succeeded"),
+      ),
+    )
+    .groupBy(ingestRuns.source);
+  const summary = latest.find(({ source }) => source === id)?.summary;
+  const gap = (field: keyof DocumentGaps) => Number(summary?.[field] ?? 0);
+  return {
+    updated: oldestOf(latest, [id]),
+    othersUpdated: oldestOf(latest, otherIds),
+    gaps: {
+      rejected: gap("rejected"),
+      malformedFields: gap("malformedFields"),
+      unlisted: gap("unlisted"),
+    },
+  };
+}
+
+/** The age and the sources of a page that also shows the president's documents, once loaded. */
+export function withDocuments(
+  page: { updated: Date | null; sources: string[] },
+  documentsUpdated: Date | null,
+): { updated: Date | null; sources: string[] } {
+  if (!documentsUpdated) return page;
+  const isOlder = page.updated !== null && documentsUpdated < page.updated;
+  return {
+    updated: isOlder ? documentsUpdated : page.updated,
+    sources: [...page.sources, "Federal Register"],
+  };
 }

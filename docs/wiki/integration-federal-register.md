@@ -47,7 +47,7 @@ A failed run leaves the stored documents as they are, and the time of the last u
 | `withoutPresident` | Documents that name no president, which cannot be counted for one |
 | `requests` | Requests sent |
 
-A `rejected` above zero means that a count of the stored documents can be too low, and an `unlisted` above zero that it can be too high. Look at it when a number seems wrong.
+A `rejected` above zero means that a count of the stored documents can be too low, and an `unlisted` above zero that it can be too high. The home page and the president's page say so for these two and for `malformedFields`, with the number, as long as the last successful run has it: [what the page says](president-page.md#when-the-numbers-may-be-off).
 
 The first complete load, on 2026-12-31, stored 692 of 693 listed documents; the other was the reprint.
 

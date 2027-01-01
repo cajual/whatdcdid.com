@@ -12,9 +12,12 @@ import {
 import type { Db } from "../db/client";
 import { billActions, bills, type Chamber, chambers } from "../db/schema";
 import {
+  type DocumentGaps,
+  documentsFreshness,
   lastUpdated,
   type VotesFreshness,
   votesFreshness,
+  withDocuments,
 } from "../ingest/freshness";
 import type { Values } from "../lib/chart";
 import {
@@ -349,6 +352,7 @@ export function homePage(
   counts: StageCount[];
   /** The executive orders of the president's term, or null before any document is loaded. */
   orders: number | null;
+  gaps: DocumentGaps;
   laws: HomeBill[];
   /** Passed by one chamber and waiting on the other. */
   halfway: HomeBill[];
@@ -372,7 +376,7 @@ export function homePage(
       members,
       { updated, sources, behind },
       orders,
-      documentsUpdated,
+      { updated: documentsUpdated, gaps },
     ] = await Promise.all([
       readBillCards(snapshot, counted, now),
       readVoteCards(snapshot, counted, now),
@@ -394,18 +398,21 @@ export function homePage(
       membersListPage(snapshot, { congress }, now),
       votesFreshness(snapshot, { chambers, bills: true, members: true }),
       signedOrders(snapshot),
-      lastUpdated(snapshot, ["presidential-documents"]),
+      documentsFreshness(snapshot),
     ]);
     // Until votes are first loaded, the page is as old as the rest of it.
     const withoutVotes =
       updated === null
         ? await lastUpdated(snapshot, ["bills", "members"])
         : null;
-    const congressUpdated = updated ?? withoutVotes;
-    const congressSources = withoutVotes ? ["Congress.gov"] : sources;
     // The same goes for the president's documents.
-    const isOlder =
-      documentsUpdated && congressUpdated && documentsUpdated < congressUpdated;
+    const freshness = withDocuments(
+      {
+        updated: updated ?? withoutVotes,
+        sources: withoutVotes ? ["Congress.gov"] : sources,
+      },
+      documentsUpdated,
+    );
     return {
       window: homeWindow(now).window,
       counted,
@@ -415,13 +422,12 @@ export function homePage(
         hasBills || voteCards.some(({ total, previous }) => total || previous),
       counts,
       orders,
+      gaps,
       laws,
       halfway,
       members: { byChamber: members.byChamber, loading: members.loading },
-      lastUpdated: isOlder ? documentsUpdated : congressUpdated,
-      sources: documentsUpdated
-        ? [...congressSources, "Federal Register"]
-        : congressSources,
+      lastUpdated: freshness.updated,
+      sources: freshness.sources,
       behind,
     };
   });

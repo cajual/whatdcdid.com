@@ -9,6 +9,7 @@ import {
   billOutcomes,
   chartMonths,
   countOf,
+  documentGapSentences,
   documentsHeading,
   kindWords,
   presidentPath,
@@ -24,7 +25,7 @@ import Pagination from "./Pagination.astro";
 
 type Props = Pick<
   Awaited<ReturnType<typeof presidentPage>>,
-  "president" | "months" | "documents" | "billCounts"
+  "president" | "months" | "documents" | "billCounts" | "gaps"
 > & {
   kind: PresidentialDocumentKind | undefined;
   congress: number;
@@ -33,8 +34,17 @@ type Props = Pick<
   now: Date;
 };
 
-const { president, months, documents, billCounts, kind, congress, named, now } =
-  Astro.props;
+const {
+  president,
+  months,
+  documents,
+  billCounts,
+  kind,
+  congress,
+  named,
+  now,
+  gaps,
+} = Astro.props;
 
 const listPath = (changes: { kind?: typeof kind; page?: number }) =>
   `${presidentPath({ kind, congress: named ? congress : undefined, ...changes })}#list`;
@@ -92,6 +102,9 @@ const updates = updateWaitingSentence(
               ))}
             </ul>
           </nav>
+          {documentGapSentences(gaps, "the numbers of documents").map((sentence) => (
+            <p class="note">{sentence}</p>
+          ))}
         </section>
       )
     }

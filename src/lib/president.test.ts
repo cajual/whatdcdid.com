@@ -6,6 +6,7 @@ import {
   chartDescription,
   chartMonths,
   countOf,
+  documentGapSentences,
   documentLabel,
   documentsHeading,
   formatMonth,
@@ -145,4 +146,21 @@ test("a bill that became law over a veto counts as a law, and each count has its
   expect(
     billOutcomes(119, [{ stage: "pocket-vetoed", count: 1 }]).at(-1),
   ).toMatchObject({ label: "Pocket vetoed", count: 1 });
+});
+
+test("each way in which the numbers can be off has one sentence, and only if it happened", () => {
+  const none = { rejected: 0, malformedFields: 0, unlisted: 0 };
+  const say = (gaps: Partial<typeof none>) =>
+    documentGapSentences({ ...none, ...gaps }, "these numbers");
+  expect(say({})).toEqual([]);
+  expect(say({ rejected: 1, malformedFields: 1, unlisted: 1 })).toEqual([
+    "1 document in the Federal Register's list could not be read, so these numbers may be up to 1 too low.",
+    "1 detail of the documents, such as a signing date or a link, could not be read, so these numbers may be off by 1.",
+    "The Federal Register no longer lists 1 document stored here, or lists it as a correction of another, so these numbers may be up to 1 too high.",
+  ]);
+  expect(say({ rejected: 1200, malformedFields: 2, unlisted: 3 })).toEqual([
+    "1,200 documents in the Federal Register's list could not be read, so these numbers may be up to 1,200 too low.",
+    "2 details of the documents, such as a signing date or a link, could not be read, so these numbers may be off by up to 2.",
+    "The Federal Register no longer lists 3 documents stored here, or lists them as corrections of others, so these numbers may be up to 3 too high.",
+  ]);
 });
