@@ -565,3 +565,7 @@ Conventions says that `scripts/worktree.sh` now refuses a slot another worktree 
 ## [2027-01-01] fix | Docket pages that never give an entry
 
 Supreme Court says how long an opinion waits after each failed request for its docket page, when a run stops asking, and how it finds out whether the site or the pages are at fault. Architecture names that failure too.
+
+## [2027-01-01] add | Explainers
+
+Explainers is new: the source that has a model explain each Supreme Court opinion. It needs `EXPLAINERS=on` and a key, stores each paid answer as it arrives, fails the run for a fault of the account instead of marking opinions, and takes nothing for its API client from the environment. Architecture names it as the second source that writes outside the run's transaction, and infrastructure names its two variables.
