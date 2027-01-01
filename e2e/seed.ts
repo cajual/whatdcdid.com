@@ -29,8 +29,11 @@ import {
   memberParties,
   members,
   memberTerms,
+  presidentialDocuments,
   votes,
 } from "../src/db/schema";
+import { documentsPage } from "../src/federal-register/schemas";
+import { storeDocuments } from "../src/ingest/sources/presidential-documents";
 import { storeVote } from "../src/ingest/sources/votes";
 import {
   dataUpdatedAt,
@@ -157,6 +160,12 @@ const listedBills = billListPage
   .parse(recorded("bill-list.119.limit3.json"))
   .items.filter(({ type, number }) => type === "hr" && number === 647);
 
+/** The recorded documents of the president, stored as the ingest does, without the reprint. */
+const seedDocuments = documentsPage
+  .parse(recorded("../federal-register/documents.shortened.json"))
+  .items.filter((item) => item !== null)
+  .filter(({ isCorrection }) => !isCorrection);
+
 /** Kevin Hern, who moved from the House to the Senate in 2026. */
 const hern = memberDetail.parse(recorded("member.H001082.json"));
 
@@ -176,7 +185,7 @@ export async function seedDatabase(
     await requireE2eDatabase(tx);
     // `cascade` also empties the tables that refer to these.
     await tx.execute(
-      sql`truncate ${ingestRuns}, ${bills}, ${members}, ${votes} restart identity cascade`,
+      sql`truncate ${ingestRuns}, ${bills}, ${members}, ${votes}, ${presidentialDocuments} restart identity cascade`,
     );
     // Members first, because bills refer to them.
     for (const member of seedMembers) await insertSeedMember(tx, member);
@@ -187,17 +196,20 @@ export async function seedDatabase(
     }
     await insertListedBills(tx, listedBills);
     for (const vote of [...seedVotes, ...more.votes]) await storeVote(tx, vote);
+    await storeDocuments(tx, seedDocuments, dataUpdatedAt);
     await tx.insert(ingestRuns).values(
-      ["heartbeat", "members", "bills", "votes"].map((source) => ({
-        source,
-        status: "succeeded" as const,
-        startedAt: dataUpdatedAt,
-        finishedAt: dataUpdatedAt,
-        summary:
-          source === "votes"
-            ? { stoppedBy: more.stoppedBy, senateStoppedBy: null }
-            : {},
-      })),
+      ["heartbeat", "members", "bills", "votes", "presidential-documents"].map(
+        (source) => ({
+          source,
+          status: "succeeded" as const,
+          startedAt: dataUpdatedAt,
+          finishedAt: dataUpdatedAt,
+          summary:
+            source === "votes"
+              ? { stoppedBy: more.stoppedBy, senateStoppedBy: null }
+              : {},
+        }),
+      ),
     );
   });
 }

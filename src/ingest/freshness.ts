@@ -60,10 +60,8 @@ export interface VotesFreshness {
   behind: VotesBehind[];
 }
 
-const succeededVotes = and(
-  eq(ingestRuns.source, "votes"),
-  eq(ingestRuns.status, "succeeded"),
-);
+const succeeded = (source: string) =>
+  and(eq(ingestRuns.source, source), eq(ingestRuns.status, "succeeded"));
 
 /** What the summary of a run says about each half. A vote that failed is among the pending. */
 const halfFields = {
@@ -80,11 +78,11 @@ const halfFields = {
 } as const;
 
 /** The summary of the last successful run. */
-function latestSummary(db: Db) {
+function latestSummary(db: Db, source: string) {
   const latest = db
     .select({ summary: ingestRuns.summary })
     .from(ingestRuns)
-    .where(succeededVotes)
+    .where(succeeded(source))
     .orderBy(desc(ingestRuns.finishedAt))
     .limit(1);
   return sql<Record<string, unknown> | null>`${latest}`.mapWith(
@@ -103,7 +101,7 @@ function lastWithoutStop(db: Db, chamber: Chamber) {
     // A run from before the Senate's votes were loaded has no field for them, and says nothing.
     .where(
       and(
-        succeededVotes,
+        succeeded("votes"),
         sql`${ingestRuns.summary} -> ${halfFields[chamber].stop}::text = 'null'::jsonb`,
       ),
     )
@@ -149,7 +147,7 @@ export async function votesFreshness(
     .select({
       source: ingestRuns.source,
       finishedAt: max(ingestRuns.finishedAt),
-      summary: latestSummary(db),
+      summary: latestSummary(db, "votes"),
       houseSince: lastWithoutStop(db, "house"),
       senateSince: lastWithoutStop(db, "senate"),
     })
@@ -184,4 +182,88 @@ export async function votesFreshness(
     }
   }
   return { updated, sources, behind };
+}
+
+/**
+ * What leaves the numbers of documents in doubt. All but `otherPresident`, which the query on the
+ * documents counts, are what the last successful run of `presidential-documents` could not settle:
+ * docs/wiki/integration-federal-register.md says what each field counts.
+ */
+export interface DocumentGaps {
+  rejected: number;
+  /** The kinds, signing dates, and presidents that could not be read. Other fields change no number. */
+  malformed: number;
+  unlisted: number;
+  unknownSubtypes: number;
+  withoutPresident: number;
+  /** Documents of the term that name another president where that looks like a mistake. */
+  otherPresident: number;
+}
+
+/**
+ * When the president's documents were last updated, or null if they never were, and their gaps.
+ * `othersUpdated` is the same for the other sources, in the one query. It is null too if only some
+ * of them were ever updated, which `hasOthers` tells apart.
+ */
+export async function documentsFreshness(
+  db: Db,
+  otherIds: string[] = [],
+): Promise<{
+  updated: Date | null;
+  othersUpdated: Date | null;
+  hasOthers: boolean;
+  gaps: Omit<DocumentGaps, "otherPresident">;
+}> {
+  const id = "presidential-documents";
+  const latest = await db
+    .select({
+      source: ingestRuns.source,
+      finishedAt: max(ingestRuns.finishedAt),
+      summary: latestSummary(db, id),
+    })
+    .from(ingestRuns)
+    .where(
+      and(
+        inArray(ingestRuns.source, [id, ...otherIds]),
+        eq(ingestRuns.status, "succeeded"),
+      ),
+    )
+    .groupBy(ingestRuns.source);
+  const summary = latest.find(({ source }) => source === id)?.summary;
+  const gap = (field: string) => Number(summary?.[field] ?? 0);
+  return {
+    updated: oldestOf(latest, [id]),
+    othersUpdated: oldestOf(latest, otherIds),
+    hasOthers: latest.some(({ source }) => source !== id),
+    gaps: {
+      rejected: gap("rejected"),
+      malformed:
+        gap("malformedSubtypes") +
+        gap("malformedSigningDates") +
+        gap("malformedPresidents"),
+      unlisted: gap("unlisted"),
+      unknownSubtypes: gap("unknownSubtypes"),
+      withoutPresident: gap("withoutPresident"),
+    },
+  };
+}
+
+/** The age and the sources of a page that also shows the president's documents, once loaded. */
+export function withDocuments(
+  page: { updated: Date | null; sources: string[] },
+  documents: { updated: Date | null; hasOthers: boolean },
+): { updated: Date | null; sources: string[] } {
+  if (!documents.updated) return page;
+  // Nothing else was ever loaded, so the documents are all the data on the page.
+  if (!documents.hasOthers) {
+    return { updated: documents.updated, sources: ["Federal Register"] };
+  }
+  return {
+    // Without one of the other sources the page has no time, because some of its data is missing.
+    updated:
+      page.updated && documents.updated < page.updated
+        ? documents.updated
+        : page.updated,
+    sources: [...page.sources, "Federal Register"],
+  };
 }

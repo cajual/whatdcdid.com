@@ -105,6 +105,14 @@ const presidentialDocument = z
     // read as a correction, it could leave every document of a list out without a word.
     correction_of: z.union([z.null(), z.string()]),
   })
+  // Nothing is signed after it is published, so such a date is a mistake. Believed, it could put
+  // the document in a month to come, or make its president the one who signed last.
+  .transform((document) =>
+    document.signing_date.value !== null &&
+    document.signing_date.value > document.publication_date
+      ? { ...document, signing_date: { value: null, isMalformed: true } }
+      : document,
+  )
   .transform((document) => ({
     documentNumber: document.document_number,
     kind: kindsBySubtype.get(document.subtype.value) ?? "other",

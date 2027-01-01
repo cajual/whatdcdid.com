@@ -7,9 +7,15 @@ type Props = {
   /** The Congress that the page shows, or undefined for a page that counts several. */
   current: number | undefined;
   now: Date;
+  /** The address of the page for a Congress, if more stays than the filters. */
+  hrefOf?: (congress: number) => string;
 };
 
-const { current, now } = Astro.props;
+const {
+  current,
+  now,
+  hrefOf = (congress) => congressQuery(Astro.url.searchParams, congress),
+} = Astro.props;
 const congresses = startedCongresses(now);
 ---
 
@@ -21,7 +27,7 @@ const congresses = startedCongresses(now);
           <li>
             <a
               class="button"
-              href={congressQuery(Astro.url.searchParams, congress)}
+              href={hrefOf(congress)}
               aria-current={congress === current ? "page" : undefined}
             >
               {ordinal(congress)} Congress

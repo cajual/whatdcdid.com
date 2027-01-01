@@ -486,6 +486,18 @@ Federal Register is new: its API and the source `presidential-documents`, which 
 
 Federal Register says that a run fails at the deadline and why the other sources do not, that the check for a gap counts each document once, which fields a document can lack, and what the new counts `malformedFields` and `unlisted` mean. Architecture names the exception to its rule on the deadline.
 
+## [2026-12-31] update | The president's page
+
+The president's page is new: `/president`, with what counts and the source of each definition. The home page has the tracker of executive orders, and architecture the sources of both pages. Of the 692 documents in the development database, 689 are the current president's. The wording rules now let the president's page give the president's name.
+
+## [2026-12-31] update | When the numbers of documents may be off
+
+The president's page says what the notes on unreadable and unlisted documents mean and why they stand beside the numbers. Queries for pages now also names `partyVotesPage` and its file.
+
+## [2026-12-31] fix | What the president's page may claim
+
+The president's page says how the current president is chosen, which doubts about the numbers get a sentence, how the parts of the chart differ, and that the definitions of the kinds wait for Ryan's approval. Federal Register says what happens when the president changes, and corrects the claim that runs fail until the new president's first document. The home page's President column now says what the president's page has. Words and figures and the methodology page name the exception for the definitions.
+
 ## [2026-12-31] update | Links to the topic and party pages
 
 "Topics" is in the header, and the home page's Congress column links to the bills by topic and by party and to how the parties and each member voted. Page frame describes the line of links that the pages about bills and the pages about votes now share, and why the gaps in the header are smaller and its lower breakpoint moved from 1120px to 1200px. The wiki pages on the home page, the bills list, topics, and the party votes say where the links are, and the search page's text now names topics. The 404 page marks no navigation link, and the Congress column without a bill says that the site has no bills, not that it has no records.
@@ -494,3 +506,14 @@ Federal Register says that a run fails at the deadline and why the other sources
 
 Data model has a section on eight tables that migration 0012 adds before their sources exist, so that three sources can be built side by side: what each holds, and why the courts tables have no votes and there is no table of agencies.
 
+## [2026-12-31] fix | Who is president, and what the pages say without one
+
+The president's page says that only signing dates in the term decide who is president and which case is left, that a date which is too early cannot be detected, and what both pages say when no stored document names a president. Federal Register says that a publication date in the future rejects the document. The source table no longer says that CRS report 98-611 explains what a determination is for.
+
+## [2026-12-31] fix | One document cannot change the president
+
+The president's page says when the newest signing date decides who is president and when the number of documents does, why two documents are needed, and which mistakes are still not caught. Federal Register says when the pages change to a new president.
+
+## [2026-12-31] fix | Undated documents that name another president
+
+The president's page says that such a document always gets the sentence on other presidents, also after a real change of president, and why.
