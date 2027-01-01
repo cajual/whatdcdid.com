@@ -10,6 +10,7 @@ export const navLinks = [
   { label: "Congress", href: "/bills" },
   { label: "Votes", href: "/votes" },
   { label: "Members", href: "/members" },
+  { label: "Topics", href: "/topics" },
   { label: "President", href: "/president" },
   { label: "Courts", href: "/courts" },
   { label: "Agencies", href: "/agencies" },

@@ -1,6 +1,6 @@
 # How the parties and members voted
 
-`/votes/parties` adds up the roll-call votes of one Congress by party, and `/votes/members` by member. Ryan asked for both on 2026-12-31: the share of votes on party lines, a heatmap, and a way to find members who always vote one way or seldom vote. The first page is made by `party-votes.ts` and the second by `member-votes.ts`, each in `src/queries/` and `src/lib/`. [The votes pages](votes-pages.md) cover the list and the page of one vote.
+`/votes/parties` adds up the roll-call votes of one Congress by party, and `/votes/members` by member. Ryan asked for both on 2026-12-31: the share of votes on party lines, a heatmap, and a way to find members who always vote one way or seldom vote. The first page is made by `party-votes.ts` and the second by `member-votes.ts`, each in `src/queries/` and `src/lib/`. [The votes pages](votes-pages.md) cover the list and the page of one vote. The list and these two link to each other with [one line of links](page-frame.md#using-the-frame).
 
 ## What counts
 

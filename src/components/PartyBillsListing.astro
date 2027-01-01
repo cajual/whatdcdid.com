@@ -111,7 +111,6 @@ const undatedNote = undatedStepSentence(undated, type);
           </select>
         </label>
         <button type="submit">Apply filter</button>
-        <a class="button" href={billsPath(list)}>See the list of bills</a>
       </form>
 
       {total === 0 ? (
@@ -234,7 +233,7 @@ const undatedNote = undatedStepSentence(undated, type);
 
   @media (min-width: 48rem) {
     form {
-      grid-template-columns: minmax(0, 24rem) auto auto;
+      grid-template-columns: minmax(0, 24rem) auto;
       justify-content: start;
       align-items: end;
     }

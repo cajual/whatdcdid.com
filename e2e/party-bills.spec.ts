@@ -12,9 +12,7 @@ test("the bills list leads to the page, which counts the same bills", async ({
   page,
 }) => {
   await page.goto("/bills?type=hr");
-  await page
-    .getByRole("link", { name: "See these by the sponsor's party" })
-    .click();
+  await page.getByRole("link", { name: "Bills by party" }).click();
   await expect(page).toHaveURL("/bills/parties?congress=119&type=hr");
   await expect(page).toHaveTitle(
     "Bills by the sponsor's party, 119th Congress | What DC Did",
@@ -31,6 +29,9 @@ test("the bills list leads to the page, which counts the same bills", async ({
     .locator(".value")
     .allTextContents();
   expect(values.reduce((sum, value) => sum + Number(value), 0)).toBe(87);
+  await expect(
+    page.getByRole("main").getByRole("link", { name: /list of bills/i }),
+  ).toHaveCount(1);
   await expect(page.getByRole("contentinfo")).toContainText("Congress.gov");
   await expect(page.getByRole("main")).not.toContainText(/null|undefined|NaN/);
 });

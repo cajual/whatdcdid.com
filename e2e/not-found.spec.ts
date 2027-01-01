@@ -9,6 +9,9 @@ for (const path of [
   "/votes/119/x/2/90001",
   "/members/Z999999",
   "/members/A-1",
+  "/bills/nope",
+  "/votes/nope",
+  "/topics/nope",
 ]) {
   test(`${path} gets the site's own page for a missing address`, async ({
     page,
@@ -27,6 +30,10 @@ for (const path of [
     expect(links).toEqual(["/", "/bills", "/members"]);
 
     await expect(page.getByRole("banner")).toBeVisible();
+    // The page belongs to no part of the site, whatever its address starts with.
+    const nav = page.getByRole("navigation", { name: "Main" });
+    await expect(nav.getByRole("link").first()).toBeVisible();
+    await expect(nav.locator("[aria-current]")).toHaveCount(0);
     // It shows no data, so it says nothing about when the data was updated.
     await expect(page.getByRole("contentinfo")).toHaveCount(0);
     await expect(page.getByText("Astro")).toHaveCount(0);

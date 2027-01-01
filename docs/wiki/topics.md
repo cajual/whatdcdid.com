@@ -14,7 +14,7 @@ If the Library adds or renames an area, bills with it count as having no topic, 
 
 ## The pages
 
-`/topics` has a card for every topic, also one without bills, in alphabetical order. The bars share one scale. `/topics/<slug>` has the stage chart of [the bills list](bills-list.md) and the topic's bills, 50 to a page. `stage` in the address limits the list and not the chart. There is no topic filter on `/bills`, because it would be a second address for the same list.
+`/topics` is in the header's navigation, and its [line of links](page-frame.md#using-the-frame) leads to the bills list and the bills by party. It has a card for every topic, also one without bills, in alphabetical order. The bars share one scale. `/topics/<slug>` has the stage chart of [the bills list](bills-list.md) and the topic's bills, 50 to a page. `stage` in the address limits the list and not the chart. There is no topic filter on `/bills`, because it would be a second address for the same list.
 
 `topicsPage` and `topicPage` in `src/queries/topics.ts` read one snapshot each, with 2 and 5 queries. `listBills` and `stageCounts` take a `policyArea`, and one without a topic matches nothing.
 
