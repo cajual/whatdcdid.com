@@ -50,6 +50,8 @@ The transcripts on a card are those stored under the opinion's docket number fro
 
 A position is a shape and not only a colour: `majority` is solid, `concurred-in-judgment` has only the head filled, `in-part` has the left half filled, `dissented` is hollow, and `did-not-take-part` is a broken outline. `BenchKey.astro` is the key. It lists only the positions that the term's opinions use (`positionsIn`) and says what each one means. The seats show no party and no president.
 
+What is hollow in a drawing has the colour behind it, in both themes: the page's, or the one that the block sets as `--ground`. White would look like a third kind of mark. In forced colours every drawing has only the colours of the system, which `e2e/courts.spec.ts` checks for all of them.
+
 The result is a word in a box, and a shape on the line beside it (`OutcomeMark.astro`). Each result has a shape of its own, and an opinion without a result has a plain circle.
 
 If an [explainer](integration-explainers.md) is stored for the opinion, `Explainer.astro` stands before the links with its label. Only its first sentence is open, because a term has up to 73 cards and the whole text is longer than the rest of a card. Nothing is there if none is stored.

@@ -86,7 +86,6 @@ const medianAt = `${100 * median}%`;
     height: 1.3rem;
     overflow: visible;
     fill: var(--fg);
-    forced-color-adjust: none;
   }
 
   .track {
@@ -103,6 +102,22 @@ const medianAt = `${100 * median}%`;
   .halo {
     stroke: var(--mark-edge);
     stroke-width: 12;
+  }
+
+  /* Forced colours do not reach the fill and the stroke of a drawing. */
+  @media (forced-colors: active) {
+    svg {
+      fill: CanvasText;
+    }
+
+    .track,
+    .halo {
+      stroke: CanvasText;
+    }
+
+    line:not(.halo) {
+      stroke: Canvas;
+    }
   }
 
   @media (min-width: 48rem) {

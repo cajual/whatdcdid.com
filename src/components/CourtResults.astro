@@ -96,13 +96,13 @@ const lengthOf = (count: number) => Math.round((40_000 * count) / results.read);
   .band > div {
     --back: #f8f4ea;
     --fore: #1b1710;
+    --ground: var(--back);
     position: relative;
     flex: 0 1 auto;
     min-height: 0;
     overflow: hidden;
-    background: var(--back);
+    background: var(--ground);
     color: var(--fore);
-    forced-color-adjust: none;
   }
 
   .band > div:has(p) {
@@ -144,12 +144,12 @@ const lengthOf = (count: number) => Math.round((40_000 * count) / results.read);
   /* In the dark theme the colour moves from the ground to the type, as in the rest of the page. */
   :global([data-theme="dark"]) .band > div {
     --fore: var(--back);
-    background: #1e2023;
+    --ground: #1e2023;
     box-shadow: inset 0 0.35rem var(--back);
   }
 
   :global([data-theme="dark"]) .band > div:nth-child(even) {
-    background: #26292d;
+    --ground: #26292d;
   }
 
   :global([data-theme="dark"]) .band .reversed {
@@ -167,8 +167,7 @@ const lengthOf = (count: number) => Math.round((40_000 * count) / results.read);
   }
 
   .band :global(.mark) {
-    --ink: #1b1710;
-    --surface: #f8f4ea;
+    --ink: var(--fore);
     flex: none;
     width: 1.9rem;
   }
@@ -270,6 +269,13 @@ const lengthOf = (count: number) => Math.round((40_000 * count) / results.read);
 
     .band b {
       font-size: clamp(2rem, 4.6vw, 7rem);
+    }
+  }
+
+  /* Without their colours, an edge keeps the blocks apart. */
+  @media (forced-colors: active) {
+    .band > div {
+      border: 1px solid;
     }
   }
 </style>

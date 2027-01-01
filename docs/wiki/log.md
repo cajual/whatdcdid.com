@@ -621,3 +621,7 @@ The home page explains a few words and votes in fixed sentences that Ryan approv
 ## [2027-01-01] update | The courts page in the poster design
 
 `/courts` is rebuilt as a stretch of the line of the courts, with an opinion at each stop. The courts page says in which order its parts come, when each callout is shown, and how the justices stand in groups by position, which replaced the drawing of the bench. It now shows the explainers that are stored, so Explainers says that a text is public once it is stored. Queries has the new number of reads, 7, and Conventions the sixth server of the browser tests.
+
+## [2027-01-01] fix | The courts page in forced colours and with few records
+
+The drawings of the courts page have the colours of the system in forced colours, and what is hollow in them has the colour behind it. The courts page says this, which queries are left out for an empty list, when a justice is left out of the shares, and which sources are shown.

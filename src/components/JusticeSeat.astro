@@ -37,8 +37,9 @@ const filled = {
     stroke: var(--ink);
   }
 
+  /* Hollow: the colour behind it, which a block with a colour of its own sets. */
   .outline {
-    fill: var(--surface);
+    fill: var(--ground, var(--bg));
   }
 
   .full {

@@ -354,7 +354,6 @@ const hasResults = resultCounts(opinions).read > 0;
     width: 1.2rem;
     height: 1.2rem;
     overflow: visible;
-    forced-color-adjust: none;
   }
 
   .key rect {
@@ -365,6 +364,18 @@ const hasResults = resultCounts(opinions).read > 0;
 
   .key .signed rect {
     fill: var(--accent);
+  }
+
+  /* Forced colours do not reach the fill and the stroke of a drawing. */
+  @media (forced-colors: active) {
+    .key rect {
+      fill: Canvas;
+      stroke: CanvasText;
+    }
+
+    .key .signed rect {
+      fill: CanvasText;
+    }
   }
 
   .month {

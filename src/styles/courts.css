@@ -32,7 +32,7 @@
 
 .courts-page .chapter.how {
   --back: #ff7b2e;
-  --second: #fff6e4;
+  --second: var(--back);
   --up: 3cqi;
   --shape: polygon(0 3cqi, 50% 0, 100% 3cqi, 100% 100%, 0 100%);
 }
@@ -92,13 +92,12 @@
 .courts-page .chapter.justices {
   --accent: var(--fg);
   --muted: var(--fg);
-  --surface2: var(--mark);
+  --surface2: var(--back);
 }
 
 [data-theme="dark"] .courts-page .chapter.how {
   --back: #212327;
   --fg: #ff8418;
-  --second: #212327;
 }
 
 [data-theme="dark"] .courts-page .chapter.when {

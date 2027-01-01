@@ -2,7 +2,8 @@
 import type { Result } from "../../supreme-court/judgment";
 
 // The shape of a result, which always stands with its word. Each has a shape of its own, in ink
-// and white, so that no colour judges it: affirmed is a filled circle with two bars, reversed a
+// and the colour behind it, so that no colour judges it. `--ground` is that colour, if it is not
+// the page's: affirmed is a filled circle with two bars, reversed a
 // diamond with an arrow that turns back, vacated a broken circle, dismissed a square with a bar,
 // and mixed a circle of two halves. An opinion without a result is a small plain circle.
 
@@ -26,13 +27,11 @@ const { result } = Astro.props;
     fill: none;
     stroke: var(--ink);
     stroke-width: 6;
-    /* Keeps the filled parts filled when a forced-colours mode replaces the colours. */
-    forced-color-adjust: none;
   }
 
   .ground,
   .bare {
-    fill: var(--surface);
+    fill: var(--ground, var(--bg));
   }
 
   .bare {
@@ -44,6 +43,26 @@ const { result } = Astro.props;
   }
 
   .on-full {
-    stroke: var(--surface);
+    stroke: var(--ground, var(--bg));
+  }
+
+  /* Forced colours do not reach the fill and the stroke of a drawing. */
+  @media (forced-colors: active) {
+    .mark {
+      stroke: CanvasText;
+    }
+
+    .ground,
+    .bare {
+      fill: Canvas;
+    }
+
+    .full {
+      fill: CanvasText;
+    }
+
+    .on-full {
+      stroke: Canvas;
+    }
   }
 </style>

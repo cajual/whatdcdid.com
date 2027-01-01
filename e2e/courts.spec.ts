@@ -319,7 +319,7 @@ for (const width of [320, 390, 820, 1280, 2560]) {
     for (const path of ["/courts", "/courts?term=2025"]) {
       await page.goto(path);
       expect(await sidewaysScroll(page), path).toBe(0);
-      const { lines, touched } = await page.evaluate(() => {
+      const { empty, lines, touched } = await page.evaluate(() => {
         const isShown = (element: Element) =>
           element.getClientRects().length > 0 &&
           getComputedStyle(element).visibility !== "hidden";
@@ -356,13 +356,17 @@ for (const width of [320, 390, 820, 1280, 2560]) {
           boxes.push(level.getBoundingClientRect());
         }
         const straight = boxes.length;
+        let empty = 0;
         for (const path of root.querySelectorAll<SVGGeometryElement>(
           "path.metro-colour",
         )) {
           const matrix = path.getScreenCTM();
           if (!isShown(path) || !matrix) continue;
           const length = path.getTotalLength();
-          const count = Math.ceil((length * matrix.a) / 6);
+          // A curve can be mirrored or turned, which makes `a` alone negative.
+          const scale = Math.hypot(matrix.a, matrix.b);
+          const count = Math.ceil((length * scale) / 6);
+          if (!(count > 0)) empty++;
           for (let index = 0; index <= count; index++) {
             const at = path.getPointAtLength((length * index) / count);
             const { x, y } = new DOMPoint(at.x, at.y).matrixTransform(matrix);
@@ -398,6 +402,7 @@ for (const width of [320, 390, 820, 1280, 2560]) {
           });
         }
         return {
+          empty,
           lines: [straight, boxes.length - straight],
           touched: things
             .filter(({ box }) =>
@@ -412,6 +417,7 @@ for (const width of [320, 390, 820, 1280, 2560]) {
             .map(({ what }) => what),
         };
       });
+      expect(empty, path).toBe(0);
       expect(lines[0], path).toBeGreaterThan(8);
       expect(lines[1], path).toBeGreaterThan(50);
       expect(touched, path).toEqual([]);
@@ -519,4 +525,150 @@ test("without a record the page says so, and has no number", async ({
       }
     },
   );
+});
+
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`in ${colorScheme} forced colours every drawing has the colours of the page, and what is hollow stays hollow`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ forcedColors: "active", colorScheme });
+    for (const path of ["/courts", "/courts?term=2025"]) {
+      await page.goto(path);
+      const found = await page.evaluate(() => {
+        const colourOf = (colour: string) => {
+          const probe = document.createElement("i");
+          probe.style.cssText = `forced-color-adjust: none; color: ${colour}`;
+          document.body.append(probe);
+          const { color } = getComputedStyle(probe);
+          probe.remove();
+          return color;
+        };
+        const ink = colourOf("CanvasText");
+        const paper = colourOf("Canvas");
+        const known = new Set(["none", ink, paper, colourOf("LinkText")]);
+        const shapes = [
+          ...document.querySelectorAll(
+            ".courts-page :is(rect, circle, line, path, text)",
+          ),
+        ];
+        const nameOf = (element: Element) =>
+          `${element.closest("section, nav")?.className} ${element.closest("svg")?.getAttribute("class")} ${element.tagName}.${element.getAttribute("class")}`;
+        const ofAll = (selector: string) => [
+          ...new Set(
+            [...document.querySelectorAll(selector)].map((element) => {
+              const { fill, stroke } = getComputedStyle(element);
+              return `${fill === ink ? "ink" : fill === paper ? "paper" : fill} in ${stroke === ink ? "ink" : stroke}`;
+            }),
+          ),
+        ];
+        return {
+          differ: ink !== paper,
+          drawn: shapes.length,
+          strange: [
+            ...new Set([
+              ...shapes.flatMap((shape) => {
+                const { fill, stroke } = getComputedStyle(shape);
+                return [fill, stroke]
+                  .filter((colour) => !known.has(colour))
+                  .map((colour) => `${nameOf(shape)} ${colour}`);
+              }),
+              // The blocks of the band are boxes.
+              ...[...document.querySelectorAll(".band > div")]
+                .filter(
+                  (block) => getComputedStyle(block).backgroundColor !== paper,
+                )
+                .map((block) => `band ${block.className}`),
+            ]),
+          ],
+          solid: ofAll(".opinion .filled, .splits circle:not(.against)").filter(
+            (each) => !each.startsWith("ink in"),
+          ),
+          hollow: ofAll(
+            ".mark .ground, .opinion .outline, .splits .against, .month .unsigned",
+          ),
+          line: ofAll(".metro-ink"),
+        };
+      });
+      expect(found.differ).toBe(true);
+      expect(found.drawn, path).toBeGreaterThan(100);
+      expect(found.strange, path).toEqual([]);
+      expect(found.solid, path).toEqual([]);
+      expect(found.hollow, path).toEqual(["paper in ink"]);
+      expect(found.line, path).toEqual(["none in ink"]);
+    }
+  });
+}
+
+for (const theme of ["light", "dark"] as const) {
+  test(`in the ${theme} theme what is hollow has the colour behind it`, async ({
+    page,
+  }) => {
+    for (const path of ["/courts", "/courts?term=2025"]) {
+      await page.goto(path);
+      if (theme === "dark" && path === "/courts") {
+        await page.getByRole("button", { name: "Dark theme" }).click();
+      }
+      const dark = page.locator("html[data-theme=dark]");
+      await expect(dark).toHaveCount(theme === "dark" ? 1 : 0);
+      const { count, wrong } = await page.evaluate(() => {
+        const hollow = [
+          ...document.querySelectorAll(
+            ".mark :is(.ground, .bare), .seat .outline, .none .seat *, .splits .against, .month .unsigned, .key li + li rect",
+          ),
+        ];
+        const behind = (element: Element) => {
+          const block = element.closest(".band > div");
+          if (block) return getComputedStyle(block).backgroundColor;
+          const chapter = element.closest(".chapter");
+          return chapter
+            ? getComputedStyle(chapter, "::before").backgroundColor
+            : getComputedStyle(document.body).backgroundColor;
+        };
+        return {
+          count: hollow.length,
+          wrong: [
+            ...new Set(
+              hollow
+                .filter(
+                  (element) =>
+                    getComputedStyle(element).fill !== behind(element),
+                )
+                .map(
+                  (element) =>
+                    `${element.closest("section")?.className} ${element.closest("svg")?.getAttribute("class")} ${element.getAttribute("class")}`,
+                ),
+            ),
+          ],
+        };
+      });
+      expect(count, path).toBeGreaterThan(5);
+      expect(wrong, path).toEqual([]);
+    }
+  });
+}
+
+test("the longest explainer that can be stored stays inside its card", async ({
+  page,
+}) => {
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/courts");
+    await page.getByText("Read the whole summary").click();
+    const outside = await page.locator(".explainer").evaluate((explainer) => {
+      // One word each, as long as the longest text that the schema lets through.
+      for (const element of explainer.querySelectorAll(
+        ".lead, details p, details li, details dt, details dd",
+      )) {
+        element.textContent = "W".repeat(1600);
+      }
+      const { right } = explainer.getBoundingClientRect();
+      return [...explainer.querySelectorAll("*")].filter(
+        (element) =>
+          element.getBoundingClientRect().right > right + 1 ||
+          (element.scrollWidth > element.clientWidth + 1 &&
+            element.matches("p, li, dt, dd, section")),
+      ).length;
+    });
+    expect(outside, String(width)).toBe(0);
+  }
 });
