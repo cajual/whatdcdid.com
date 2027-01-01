@@ -53,15 +53,6 @@ test("a stored dark theme is there before the page is painted", async ({
 
 for (const { path, title, holds } of [
   {
-    path: "/courts",
-    title: "Courts",
-    holds: [
-      "Cases the Supreme Court agreed to hear",
-      "Decisions, and how each justice voted",
-      "Later, lower courts",
-    ],
-  },
-  {
     path: "/agencies",
     title: "Agencies",
     holds: [

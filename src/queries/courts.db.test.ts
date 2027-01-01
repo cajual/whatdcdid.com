@@ -1,0 +1,156 @@
+import { afterAll, beforeEach, expect, test } from "vitest";
+import { addArgument, addOpinion } from "../../test/db/courts";
+import { createDb } from "../db/client";
+import { ingestRuns } from "../db/schema";
+import { summarizeTerm } from "../supreme-court/summary";
+import { courtsPage } from "./courts";
+
+// test/db/setup.ts has already checked that this is set and names a test database.
+const { db, close } = createDb(process.env.TEST_DATABASE_URL ?? "");
+
+const none = {
+  opinionsListed: 0,
+  opinionsRejected: 0,
+  decrees: 0,
+  summariesMalformed: 0,
+  citationsMalformed: 0,
+  revisionsMalformed: 0,
+  argumentsListed: 0,
+  argumentsRejected: 0,
+};
+
+async function addRun(
+  day: number,
+  summary: Record<string, unknown>,
+  status: "succeeded" | "failed" = "succeeded",
+) {
+  const at = new Date(Date.UTC(2026, 11, day));
+  await db.insert(ingestRuns).values({
+    source: "supreme-court",
+    status,
+    startedAt: at,
+    finishedAt: at,
+    summary: summary as Record<string, number>,
+  });
+  return at;
+}
+
+beforeEach(async () => {
+  await db.execute(
+    "truncate table court_opinions, court_opinion_revisions, court_arguments, ingest_runs",
+  );
+});
+
+afterAll(close);
+
+test("before the first run there is nothing, and no count that could read as none", async () => {
+  expect(await courtsPage(db, 2026)).toEqual({
+    opinions: [],
+    arguments: [],
+    counts: null,
+    unreadOpinions: 0,
+    updated: null,
+  });
+});
+
+test("the opinions are those of the term, newest first, with the days they were revised", async () => {
+  await addOpinion(db, 2026, 1, { decidedOn: "2026-11-01" });
+  await addOpinion(db, 2026, 2, {
+    decidedOn: "2026-12-01",
+    revisedOn: ["2027-01-05", "2026-12-10"],
+  });
+  // Later in the Court's numbers on the same day.
+  await addOpinion(db, 2026, 10, { decidedOn: "2026-12-01" });
+  await addOpinion(db, 2025, 2, { revisedOn: ["2026-02-02"] });
+  const { opinions } = await courtsPage(db, 2026);
+  expect(
+    opinions.map(({ rNumber, revisedOn }) => [rNumber, revisedOn]),
+  ).toEqual([
+    [10, []],
+    [2, ["2026-12-10", "2027-01-05"]],
+    [1, []],
+  ]);
+  expect((await courtsPage(db, 2025)).opinions).toHaveLength(1);
+});
+
+test("the arguments are newest first, and those of one day go by docket number", async () => {
+  await addArgument(db, 2026, "25-1003", "2026-11-04");
+  await addArgument(db, 2026, "25-417", "2026-11-04");
+  await addArgument(db, 2026, "25-9", "2026-11-09");
+  await addArgument(db, 2025, "24-1", "2025-11-09");
+  const { arguments: argued } = await courtsPage(db, 2026);
+  expect(argued.map(({ docketNumber }) => docketNumber)).toEqual([
+    "25-9",
+    "25-417",
+    "25-1003",
+  ]);
+});
+
+test("an argument has the opinions under its docket number in its term or a later one", async () => {
+  await addArgument(db, 2025, "24-1", "2025-11-09");
+  await addArgument(db, 2025, "24-1", "2026-03-09");
+  await addArgument(db, 2025, "24-2", "2025-11-09");
+  await addArgument(db, 2025, "24-3", "2025-11-09");
+  await addOpinion(db, 2025, 1, {
+    docketNumber: "24-1",
+    decidedOn: "2026-05-01",
+  });
+  await addOpinion(db, 2026, 1, {
+    docketNumber: "24-2",
+    decidedOn: "2026-11-01",
+  });
+  // From before the argument's term.
+  await addOpinion(db, 2024, 1, {
+    docketNumber: "24-3",
+    decidedOn: "2025-05-01",
+  });
+  const { arguments: argued } = await courtsPage(db, 2025);
+  expect(
+    argued.map(({ docketNumber, arguedOn, opinions }) => [
+      docketNumber,
+      arguedOn,
+      opinions,
+    ]),
+  ).toEqual([
+    [
+      "24-1",
+      "2026-03-09",
+      [{ term: 2025, rNumber: 1, decidedOn: "2026-05-01" }],
+    ],
+    [
+      "24-1",
+      "2025-11-09",
+      [{ term: 2025, rNumber: 1, decidedOn: "2026-05-01" }],
+    ],
+    [
+      "24-2",
+      "2025-11-09",
+      [{ term: 2026, rNumber: 1, decidedOn: "2026-11-01" }],
+    ],
+    ["24-3", "2025-11-09", []],
+  ]);
+});
+
+test("the counts and the time are those of the last run that succeeded", async () => {
+  await addRun(1, summarizeTerm(2026, { ...none, decrees: 5 }));
+  const at = await addRun(2, {
+    ...summarizeTerm(2026, { ...none, opinionsRejected: 2 }),
+    ...summarizeTerm(2025, { ...none, opinionsRejected: 1, decrees: 1 }),
+  });
+  await addRun(3, {}, "failed");
+  expect(await courtsPage(db, 2026)).toMatchObject({
+    counts: { ...none, opinionsRejected: 2 },
+    unreadOpinions: 2,
+    updated: at,
+  });
+  // An opinion of the later term can belong to an argument of this one.
+  expect(await courtsPage(db, 2025)).toMatchObject({
+    counts: { ...none, opinionsRejected: 1, decrees: 1 },
+    unreadOpinions: 3,
+  });
+  // A term that has just begun, and that no run has read.
+  expect(await courtsPage(db, 2027)).toMatchObject({
+    counts: null,
+    unreadOpinions: 0,
+  });
+});

@@ -1,10 +1,33 @@
 ---
-import NotBuilt from "../components/NotBuilt.astro";
+import CourtsListing from "../components/CourtsListing.astro";
+import Sources from "../components/Sources.astro";
+import { db } from "../db/instance";
 import Base from "../layouts/Base.astro";
-import { notBuilt } from "../lib/not-built";
+import { parseTerm, termSentence } from "../lib/courts";
+import { now } from "../lib/now";
 import { SITE_NAME } from "../lib/site";
+import { courtsPage } from "../queries/courts";
+import { argumentsUrl, opinionsUrl } from "../supreme-court/pages";
+import { currentTerm } from "../supreme-court/terms";
+
+// What counts, and what the page must not say, is in docs/wiki/courts-page.md.
+
+const time = now();
+const current = currentTerm(time);
+const term = parseTerm(Astro.url.searchParams.get("term"), time);
+const { updated, ...listing } = await courtsPage(db, term);
 ---
 
-<Base title={`Courts | ${SITE_NAME}`} lastUpdated={undefined} sources={[]}>
-  <NotBuilt level={1} title="Courts" holds={notBuilt.courts} />
+<Base title={`Courts | ${SITE_NAME}`} lastUpdated={updated} sources={["Supreme Court"]}>
+  <h1>Supreme Court</h1>
+  <p>
+    The opinions of the Supreme Court and the cases argued before it, from the lists on the Court's own website. {termSentence(term, current)}
+  </p>
+  <CourtsListing term={term} current={current} {...listing} />
+  <Sources
+    items={[
+      { label: `Supreme Court: Opinions of the Court, ${term}`, href: opinionsUrl(term) },
+      { label: `Supreme Court: Argument Transcripts, ${term}`, href: argumentsUrl(term) },
+    ]}
+  />
 </Base>

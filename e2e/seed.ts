@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { sql } from "drizzle-orm";
 import {
   billMilestones,
@@ -25,6 +26,8 @@ import {
   billCosponsors,
   billSummaries,
   bills,
+  courtArguments,
+  courtOpinions,
   ingestRuns,
   memberParties,
   members,
@@ -34,7 +37,13 @@ import {
 } from "../src/db/schema";
 import { documentsPage } from "../src/federal-register/schemas";
 import { storeDocuments } from "../src/ingest/sources/presidential-documents";
+import {
+  storeArguments,
+  storeOpinions,
+} from "../src/ingest/sources/supreme-court";
 import { storeVote } from "../src/ingest/sources/votes";
+import { readArguments, readOpinions } from "../src/supreme-court/pages";
+import { summarizeTerm } from "../src/supreme-court/summary";
 import {
   dataUpdatedAt,
   e2eNow,
@@ -166,6 +175,28 @@ const seedDocuments = documentsPage
   .items.filter((item) => item !== null)
   .filter(({ isCorrection }) => !isCorrection);
 
+/** The recorded lists of the Supreme Court for both terms, read on the day of `e2eNow`. */
+const courtTerms = [2026, 2025].map((term) => {
+  const today = e2eNow.slice(0, 10);
+  const argued = readArguments(recordedText("arguments", term), term, today);
+  if (!argued) throw new Error(`the recorded arguments of ${term} are no list`);
+  return {
+    term,
+    opinions: readOpinions(recordedText("opinions", term), term, today),
+    argued,
+  };
+});
+
+function recordedText(list: string, term: number): string {
+  return readFileSync(
+    new URL(
+      `../test/fixtures/supreme-court/${list}.${term}.html`,
+      import.meta.url,
+    ),
+    "utf8",
+  );
+}
+
 /** Kevin Hern, who moved from the House to the Senate in 2026. */
 const hern = memberDetail.parse(recorded("member.H001082.json"));
 
@@ -185,7 +216,7 @@ export async function seedDatabase(
     await requireE2eDatabase(tx);
     // `cascade` also empties the tables that refer to these.
     await tx.execute(
-      sql`truncate ${ingestRuns}, ${bills}, ${members}, ${votes}, ${presidentialDocuments} restart identity cascade`,
+      sql`truncate ${ingestRuns}, ${bills}, ${members}, ${votes}, ${presidentialDocuments}, ${courtOpinions}, ${courtArguments} restart identity cascade`,
     );
     // Members first, because bills refer to them.
     for (const member of seedMembers) await insertSeedMember(tx, member);
@@ -197,6 +228,7 @@ export async function seedDatabase(
     await insertListedBills(tx, listedBills);
     for (const vote of [...seedVotes, ...more.votes]) await storeVote(tx, vote);
     await storeDocuments(tx, seedDocuments, dataUpdatedAt);
+    await seedCourts(tx);
     await tx.insert(ingestRuns).values(
       ["heartbeat", "members", "bills", "votes", "presidential-documents"].map(
         (source) => ({
@@ -211,6 +243,35 @@ export async function seedDatabase(
         }),
       ),
     );
+  });
+}
+
+async function seedCourts(tx: Tx) {
+  let summary = {};
+  for (const { term, opinions, argued } of courtTerms) {
+    const readable = opinions.items.flatMap(({ opinion }) => opinion ?? []);
+    await storeOpinions(tx, term, readable, dataUpdatedAt);
+    await storeArguments(tx, term, argued.items, dataUpdatedAt);
+    summary = {
+      ...summary,
+      ...summarizeTerm(term, {
+        opinionsListed: opinions.items.length,
+        opinionsRejected: 0,
+        decrees: opinions.decrees,
+        summariesMalformed: 0,
+        citationsMalformed: 0,
+        revisionsMalformed: 0,
+        argumentsListed: argued.items.length,
+        argumentsRejected: 0,
+      }),
+    };
+  }
+  await tx.insert(ingestRuns).values({
+    source: "supreme-court",
+    status: "succeeded",
+    startedAt: dataUpdatedAt,
+    finishedAt: dataUpdatedAt,
+    summary,
   });
 }
 

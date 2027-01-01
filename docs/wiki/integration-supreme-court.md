@@ -108,7 +108,7 @@ References to characters are read as a browser reads them: the numbers 128 to 15
 | `decrees2026` | Decrees in the list of opinions |
 | `summariesMalformed2026`, `citationsMalformed2026`, `revisionsMalformed2026` | Summaries, citations, and revisions that could not be read |
 
-The fields with a year are there for each term that was loaded. `src/supreme-court/summary.ts` writes them and reads them back for the page.
+The fields with a year are there for each term that was loaded. `src/supreme-court/summary.ts` writes them and reads them back for [the page](courts-page.md).
 
 The first load, on 2026-12-31, stored 76 opinions, one revision, and 79 arguments. A second run wrote nothing.
 

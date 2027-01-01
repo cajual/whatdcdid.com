@@ -1,0 +1,177 @@
+---
+import {
+  argumentGapSentences,
+  courtsPath,
+  isSigned,
+  opinionGapSentences,
+} from "../lib/courts";
+import { formatCount } from "../lib/format";
+import type { CourtsPage } from "../queries/courts";
+import { ordersUrl } from "../supreme-court/pages";
+import CourtArgumentRows from "./CourtArgumentRows.astro";
+import CourtOpinionRows from "./CourtOpinionRows.astro";
+import FilterLinks from "./FilterLinks.astro";
+
+// Everything on the page on the Supreme Court under its introduction. The page only runs the
+// query.
+
+type Props = Omit<CourtsPage, "updated"> & {
+  term: number;
+  /** The term in progress. */
+  current: number;
+};
+
+const {
+  term,
+  current,
+  opinions,
+  arguments: argued,
+  counts,
+  unreadOpinions,
+} = Astro.props;
+
+const signed = opinions.filter(({ authorCode }) => isSigned(authorCode)).length;
+const withOpinion = argued.filter(({ opinions }) => opinions.length > 0).length;
+const isLoaded = counts !== null || opinions.length > 0 || argued.length > 0;
+---
+
+<FilterLinks
+  name="October Term"
+  options={[current, current - 1].map((each) => ({
+    label: String(each),
+    href: courtsPath(each, current),
+    current: each === term,
+  }))}
+/>
+
+{
+  isLoaded ? (
+    <>
+      <div class="figures">
+        <div class="card">
+          <a href="#opinions">
+            <b>{formatCount(opinions.length)}</b>{" "}
+            <span class="label">{opinions.length === 1 ? "Opinion" : "Opinions"} listed by the Court</span>
+          </a>{" "}
+          <ul role="list">
+            <li><strong>{formatCount(signed)}</strong> signed by a justice</li>{" "}
+            <li><strong>{formatCount(opinions.length - signed)}</strong> unsigned (per curiam)</li>
+          </ul>{" "}
+          {opinionGapSentences(counts).map((sentence) => <p class="note">{sentence}</p>)}
+        </div>{" "}
+        <div class="card">
+          <a href="#arguments">
+            <b>{formatCount(argued.length)}</b>{" "}
+            <span class="label">{argued.length === 1 ? "Argument" : "Arguments"} with a transcript posted</span>
+          </a>{" "}
+          <ul role="list">
+            <li><strong>{formatCount(withOpinion)}</strong> with an opinion listed under the docket number</li>{" "}
+            <li><strong>{formatCount(argued.length - withOpinion)}</strong> with no opinion listed under the docket number</li>
+          </ul>{" "}
+          {argumentGapSentences(counts, unreadOpinions).map((sentence) => <p class="note">{sentence}</p>)}
+        </div>
+      </div>
+      <p class="note">
+        These lists leave out the Court's orders, so this page does not show everything the Court did. The Court publishes them as <a href={ordersUrl(term)}>Orders of the Court</a>.
+      </p>
+      <div class="lists">
+        <section id="opinions">
+          <h2>Opinions</h2>
+          {opinions.length === 0 ? (
+            <p>The Court's list had no opinion for October Term {term} when this site last read it.</p>
+          ) : (
+            <>
+              <p class="note">
+                The newest comes first. A summary is not the opinion itself, and the Court can still revise an opinion after posting it. One opinion can decide several cases, and the list gives one docket number for each opinion. A docket number is the number the Court gives a case.
+              </p>
+              <CourtOpinionRows opinions={opinions} />
+            </>
+          )}
+        </section>
+        <section id="arguments">
+          <h2>Argued cases</h2>
+          <p class="note">
+            The newest comes first. A case without an opinion here is not always undecided: its opinion can be listed under the number of another case, or the case can end without one.
+          </p>
+          <CourtArgumentRows arguments={argued} current={current} />
+        </section>
+      </div>
+    </>
+  ) : (
+    <p class="empty">This site has not loaded the Court's lists for October Term {term} yet.</p>
+  )
+}
+
+<style>
+  .figures,
+  .lists {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .figures {
+    gap: var(--space-3) 2rem;
+    margin-top: var(--space-4);
+  }
+
+  .lists {
+    gap: var(--space-5) 2rem;
+    margin-top: var(--space-4);
+  }
+
+  .lists > section {
+    margin-top: 0;
+    min-width: 0;
+  }
+
+  /* The figures stand over the lists they count. */
+  @media (min-width: 62rem) {
+    .figures,
+    .lists {
+      grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+    }
+  }
+
+  .figures a {
+    display: flex;
+    gap: 0.75rem;
+    align-items: baseline;
+    text-decoration: none;
+  }
+
+  .figures b {
+    font: 700 1.9rem / 1.15 var(--head);
+  }
+
+  .label {
+    font-weight: 700;
+    text-decoration-line: underline;
+    text-decoration-color: var(--brand);
+    text-underline-offset: 0.2em;
+  }
+
+  a:hover .label {
+    text-decoration-thickness: 2px;
+  }
+
+  ul {
+    margin: var(--space-2) 0 0;
+    padding: 0;
+    list-style: none;
+    font: var(--text-sm) / 1.5 var(--sans);
+  }
+
+  .note {
+    margin-top: var(--space-3);
+    color: var(--muted);
+    font: var(--text-sm) / 1.5 var(--sans);
+  }
+
+  h2 + .note {
+    margin-top: 0;
+  }
+
+  .empty {
+    margin-top: var(--space-4);
+  }
+</style>

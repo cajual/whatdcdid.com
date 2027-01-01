@@ -453,10 +453,7 @@ test("each part that is not built says so, what it will hold, and nothing else",
     expect(await section.textContent(), name).not.toMatch(/[\d—–]|example/i);
   }
   // The same lists as on their own pages.
-  for (const [name, path] of [
-    ["Courts", "/courts"],
-    ["Agencies", "/agencies"],
-  ] as const) {
+  for (const [name, path] of [["Agencies", "/agencies"]] as const) {
     await page.goto("/");
     const section = sections.filter({
       has: page.getByRole("heading", { name, exact: true }),

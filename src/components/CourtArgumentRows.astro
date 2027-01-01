@@ -1,0 +1,71 @@
+---
+import { courtsPath } from "../lib/courts";
+import { formatDate } from "../lib/format";
+import type { ArgumentRow } from "../queries/courts";
+
+type Props = {
+  arguments: ArgumentRow[];
+  /** The term in progress, which has the address without a term. */
+  current: number;
+};
+
+const { arguments: argued, current } = Astro.props;
+---
+
+<ul role="list" aria-label="Arguments">
+  {
+    argued.map(({ docketNumber, arguedOn, caseName, transcriptUrl, opinions }) => (
+      <li>
+        <p class="when">
+          <time datetime={arguedOn}>{formatDate(arguedOn)}</time>{" "}
+          <span>No. {docketNumber}</span>
+        </p>{" "}
+        <h3>{caseName}</h3>{" "}
+        <p class="links">
+          <a href={transcriptUrl} aria-label={`Transcript of ${caseName}, ${formatDate(arguedOn)} (PDF)`}>Transcript (PDF)</a>{" "}
+          {opinions.map(({ term, rNumber, decidedOn }) => (
+            <a href={`${courtsPath(term, current)}#opinion-${rNumber}`}>Opinion listed, {formatDate(decidedOn)}</a>
+          ))}{" "}
+          {opinions.length === 0 && <span>No opinion listed under this docket number</span>}
+        </p>
+      </li>
+    ))
+  }
+</ul>
+
+<style>
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    padding-block: var(--space-3);
+    border-top: 1px solid var(--rule);
+    font: var(--text-sm) / 1.5 var(--sans);
+  }
+
+  .when,
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1.25rem;
+  }
+
+  .when,
+  .links span {
+    color: var(--muted);
+  }
+
+  h3 {
+    margin: 0;
+    font-size: 1.2rem;
+    line-height: 1.25;
+    text-wrap: pretty;
+  }
+
+  p {
+    margin: 0;
+  }
+</style>

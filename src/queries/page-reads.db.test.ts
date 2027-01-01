@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { PostgresJsPreparedQuery } from "drizzle-orm/postgres-js";
 import { afterAll, afterEach, beforeEach, expect, test, vi } from "vitest";
+import { addArgument, addOpinion } from "../../test/db/courts";
 import {
   addBill,
   addDocument,
@@ -21,6 +22,7 @@ import {
   type StageCount,
   stageCounts,
 } from "./bills";
+import { courtsPage } from "./courts";
 import { homePage } from "./home";
 import { membersVotesPage } from "./member-votes";
 import { memberPage, membersListPage } from "./members";
@@ -732,4 +734,32 @@ test("a member's page says it of the chambers of their terms in the Congress sho
     ["Congress.gov"],
     [{ chamber: "house", pending: 1, rejected: 0 }],
   ]);
+});
+
+test("the page on the Supreme Court shows one state, in five reads", async () => {
+  await db.execute("truncate table court_opinions, court_arguments cascade");
+  const run = (finishedAt: Date) =>
+    db.insert(ingestRuns).values({
+      source: "supreme-court",
+      status: "succeeded",
+      startedAt: finishedAt,
+      finishedAt,
+    });
+  await run(before);
+  await addOpinion(db, 2026, 1, { docketNumber: "25-1" });
+  await addArgument(db, 2026, "25-1", "2026-11-01");
+  const expected = await courtsPage(db, 2026);
+  let next = 2;
+  const changes = commitAfterEachRead(async () => {
+    await run(after);
+    await addOpinion(db, 2026, next, {
+      docketNumber: "25-1",
+      revisedOn: ["2026-12-02"],
+    });
+    await addArgument(db, 2026, `25-${next}`, "2026-11-01");
+    next += 1;
+  });
+  expect(await courtsPage(db, 2026)).toEqual(expected);
+  expect(changes()).toBe(5);
+  await db.execute("truncate table court_opinions, court_arguments cascade");
 });

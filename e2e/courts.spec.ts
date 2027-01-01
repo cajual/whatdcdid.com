@@ -1,0 +1,104 @@
+import { expect, type Page, test } from "@playwright/test";
+
+// The seed has the recorded lists: 3 opinions and 21 arguments of the term of 2026, and 73
+// opinions, a decree, and 58 arguments of the term of 2025.
+
+const opinions = (page: Page) =>
+  page.getByRole("list", { name: "Opinions" }).getByRole("listitem");
+const argued = (page: Page) =>
+  page.getByRole("list", { name: "Arguments" }).getByRole("listitem");
+
+for (const width of [1280, 390]) {
+  test.describe(`at ${width} pixels`, () => {
+    test.use({ viewport: { width, height: 900 } });
+
+    test("the page has the current term's opinions and arguments, newest first", async ({
+      page,
+    }) => {
+      const response = await page.goto("/courts");
+      expect(response?.status()).toBe(200);
+      await expect(page).toHaveTitle("Courts | What DC Did");
+      await expect(page.getByRole("main")).toContainText(
+        "October Term 2026 is the Court's year that began on October 5, 2026.",
+      );
+      await expect(
+        page.getByRole("navigation").getByRole("link", { name: "Courts" }),
+      ).toHaveAttribute("aria-current", "page");
+      await expect(opinions(page)).toHaveCount(3);
+      await expect(opinions(page).first()).toContainText(
+        "Opinion by Justice Gorsuch",
+      );
+      await expect(opinions(page).first()).toContainText(
+        "Revised December 10, 2026",
+      );
+      await expect(opinions(page).nth(1)).toContainText(
+        "Ruling on an emergency application",
+      );
+      await expect(argued(page)).toHaveCount(21);
+      await expect(argued(page).first()).toContainText("December 9, 2026");
+      await expect(page.getByRole("contentinfo")).toContainText(
+        "Source: Supreme Court",
+      );
+    });
+  });
+}
+
+test("the figures of both terms are the lengths of their lists, and their parts add up", async ({
+  page,
+}) => {
+  for (const [path, total, heard] of [
+    ["/courts", 3, 21],
+    ["/courts?term=2025", 73, 58],
+  ] as const) {
+    await page.goto(path);
+    for (const [href, rows, count] of [
+      ["#opinions", opinions(page), total],
+      ["#arguments", argued(page), heard],
+    ] as const) {
+      const card = page.locator(".card", {
+        has: page.locator(`a[href="${href}"]`),
+      });
+      await expect(card.locator("b")).toHaveText(String(count));
+      await expect(rows).toHaveCount(count);
+      const parts = await card.locator("strong").allTextContents();
+      expect(parts.reduce((sum, part) => sum + Number(part), 0)).toBe(count);
+    }
+    const without = argued(page).filter({
+      hasText: "No opinion listed under this docket number",
+    });
+    await expect(
+      page.locator('.card:has(a[href="#arguments"]) strong').last(),
+    ).toHaveText(String(await without.count()));
+  }
+});
+
+test("the switch leads to the term before, which also says that a decree is not counted", async ({
+  page,
+}) => {
+  await page.goto("/courts");
+  await page.getByRole("link", { name: "2025", exact: true }).click();
+  await expect(page).toHaveURL("/courts?term=2025");
+  await expect(
+    page.getByRole("link", { name: "2025", exact: true }),
+  ).toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("main")).toContainText(
+    "The Court's list also has 1 decree, which is not counted here.",
+  );
+  // Argued on its own, and decided under the number of another case.
+  await expect(
+    argued(page).filter({ hasText: "Little v. Hecox" }),
+  ).toContainText("No opinion listed under this docket number");
+  // A term that is not loaded shows the current one.
+  await page.goto("/courts?term=1999");
+  await expect(opinions(page)).toHaveCount(3);
+});
+
+test("an argument leads to its opinion", async ({ page }) => {
+  await page.goto("/courts");
+  await argued(page)
+    .filter({ hasText: "Salazar v. Paramount Global" })
+    .getByRole("link", { name: "Opinion listed, December 9, 2026" })
+    .click();
+  await expect(page).toHaveURL("/courts#opinion-3");
+  await expect(page.locator("#opinion-3")).toBeInViewport();
+});

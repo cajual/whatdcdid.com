@@ -37,6 +37,7 @@ export const pagePaths = [
   "/president",
   "/president?kind=executive-order",
   "/courts",
+  "/courts?term=2025",
   "/agencies",
   "/methodology",
   "/search",
