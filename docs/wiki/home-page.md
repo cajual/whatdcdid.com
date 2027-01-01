@@ -1,8 +1,8 @@
 # The home page
 
-`src/pages/index.astro` is the front page for the three branches of government. Congress is drawn from stored data. The President column has the number of executive orders that the tracker also shows, and a fixed text on what the president's page holds. The Courts column has the Supreme Court's current term. Every other section is in its place and says that it is not built yet. The layout follows [mockup G](../superpowers/specs/2026-12-31-home-mockup-g.html), third version, which Ryan approved on 2026-12-31.
+`src/pages/index.astro` is the front page for the three branches of government. Congress is drawn from stored data. The Money part has two figures from the US Treasury. The President column has the number of executive orders that the tracker also shows, and a fixed text on what the president's page holds. The Courts column has the Supreme Court's current term. Every other section is in its place and says that it is not built yet. The layout follows [mockup G](../superpowers/specs/2026-12-31-home-mockup-g.html), third version, which Ryan approved on 2026-12-31.
 
-The page makes one call, `homePage(db, { congress, now, named })` in `src/queries/home.ts`, which reads everything in one snapshot. `src/lib/home.ts` has the fixed words and the addresses. The footer's time covers `bills`, `members`, and `votes`, because the page shows all three. Until a run of `votes` has succeeded, it covers the other two and names only Congress.gov, so that a site with bills and members does not say that no data is loaded. That takes one more query. It comes from `votesFreshness`, so the footer names Senate.gov too and says when the House's or the Senate's half of the last run stopped. The president's documents are treated in the same way: once their source has succeeded, the footer names the Federal Register, and its time is the older of the two. So are the Supreme Court's lists, which take one query for everything the page shows of them.
+The page makes one call, `homePage(db, { congress, now, named })` in `src/queries/home.ts`, which reads everything in one snapshot. `src/lib/home.ts` has the fixed words and the addresses. The footer's time covers `bills`, `members`, and `votes`, because the page shows all three. Until a run of `votes` has succeeded, it covers the other two and names only Congress.gov, so that a site with bills and members does not say that no data is loaded. That takes one more query. It comes from `votesFreshness`, so the footer names Senate.gov too and says when the House's or the Senate's half of the last run stopped. The president's documents are treated in the same way: once their source has succeeded, the footer names the Federal Register, and its time is the older of the two. So are the Supreme Court's lists, which take one query for everything the page shows of them. The US Treasury is treated in the same way, for the part on money.
 
 | Part | Component | Data |
 | --- | --- | --- |
@@ -10,6 +10,7 @@ The page makes one call, `homePage(db, { congress, now, named })` in `src/querie
 | Top headlines | `NotBuilt` | None |
 | Trackers | `Trackers` | Real for four of the five |
 | Congress, President, Courts | `CongressColumn`, `PresidentColumn`, `CourtsColumn`, `BranchHeading` | Real for Congress and the courts, and one number with a fixed text for the president |
+| Money | `MoneyPart`, `KeyFigures` | Real |
 | Agencies | `NotBuilt` | None |
 | Who is in Congress | `SeatCharts`, `SeatChart` | Real |
 
@@ -92,6 +93,12 @@ Under the list are links to the bills by topic and by party, and to how the part
 ## The Courts column
 
 It has two figures from the Supreme Court's current term, the opinions listed and the arguments with a transcript, and the three newest opinions. Each figure leads to the list it counts on [the courts page](courts-page.md), and each opinion to its card. A figure is left out if the site has none and the Court's list is not known to have none. Before the first successful run of a term, the column says why it is empty, with the same sentence as the courts page. It says nothing about who won or how the justices voted, and does not say that it will.
+
+## Money
+
+It shows the national debt with the day of its newest record, and the deficit or the surplus of the newest fiscal year that has all twelve months. Each links to its section of [the money page](money-page.md). `moneySummary` reads both, and the time of the last run of `treasury`, in one query. Before anything is loaded the part shows no number and says so.
+
+It is not a tracker. Those count things that Congress or the president did, and the column for their numbers is too narrow for "$40.81 trillion". It stands below the three branches, because the money is not the work of one of them.
 
 ## The seats
 

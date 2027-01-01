@@ -41,7 +41,7 @@ const congressName = `${ordinal(congress)} Congress`;
   lastUpdated={updated}
   sources={["Congress.gov"]}
   trail={{ congress, above: [{ label: "Topics", href: topicsPath(congress) }], current: topic.label }}
-  next={[pages.topics, pages.bills, pages.votes]}
+  next={[pages.topics, pages.bills, pages.votes, ...(topic.slug === "budget-and-the-economy" ? [pages.money] : [])]}
 >
   <h1>{topic.label}</h1>
   <p>

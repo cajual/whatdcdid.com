@@ -23,6 +23,7 @@ export type RunDeps = {
   detailConcurrency?: number | undefined;
   /** Set by tests, so that they do not wait. */
   delay?: SourceContext["delay"];
+  explainerClient?: SourceContext["explainerClient"];
 };
 
 const maxErrorLength = 2000;
@@ -159,6 +160,7 @@ function runInTransaction(
     deadline,
     detailConcurrency,
     delay,
+    explainerClient,
   }: RunDeps,
   source: Source,
   now: Date,
@@ -212,6 +214,7 @@ function runInTransaction(
       deadline,
       detailConcurrency,
       delay,
+      explainerClient,
     });
   });
 }

@@ -8,3 +8,4 @@ Recorded from the Fiscal Data API, `https://api.fiscaldata.treasury.gov/services
 - `debt.none.json` is the same dataset with a filter on a day in June 2027, which matches nothing.
 - `table-1.json` and `table-9.json` are `v1/accounting/mts/mts_table_1` and `mts_table_9` for the statements of September and November 2026. Both have the month of September 2026, with different outlays.
 - `table-1.august-and-october.json` and `table-9.august-and-october.json` are the same two datasets for the statements of August and October 2026. With the two files above they make four statements in a row.
+- `debt.by-year.json` is the debt on the last day on record of each year from 1993 to 2025, and on December 12, 2025 and December 11 and 14, 2026. The clock of the browser tests is at December 15, 2026.

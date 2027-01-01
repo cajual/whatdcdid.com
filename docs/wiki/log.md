@@ -554,6 +554,25 @@ Design system says why a link never covers a table row, and why a title stays ab
 
 Design system has new colours for Agencies and for the president in the dark theme, with the measured distance from the parties' colours. It also says which steps a diagram draws and how a chart reacts to the keys. The bills list, votes pages, and page frame say what changed in the stage chart, the result bar, and the cards.
 
+## [2026-12-31] add | Who won and how the justices voted
+
+Supreme Court has a section on the Court's docket pages: what is stored, when a page is read, the values of the result and the positions, every reason for a null, the counts of a run, and how to confirm the roster of justices. Data model and Architecture say what changed for them. The index now has a line for Supreme Court.
+
+## [2026-12-31] fix | A worktree slot can be taken only once
+
+Conventions says that `scripts/worktree.sh` now refuses a slot another worktree has, and why.
+
+## [2027-01-01] fix | Docket pages that never give an entry
+
+Supreme Court says how long an opinion waits after each failed request for its docket page, when a run stops asking, and how it finds out whether the site or the pages are at fault. Architecture names that failure too.
+
+## [2027-01-01] add | Explainers
+
+Explainers is new: the source that has a model explain each Supreme Court opinion. It needs `EXPLAINERS=on` and a key, stores each paid answer as it arrives, fails the run for a fault of the account instead of marking opinions, and takes nothing for its API client from the environment. Architecture names it as the second source that writes outside the run's transaction, and infrastructure names its two variables.
+
+## [2026-12-31] update | The money page is part of the site
+
+The money page has a link in the navigation, a part of the home page, cards on the president's page and the budget topic, and a section on the methodology page. Its wiki page says where the definitions come from, when the chart leaves a record out, and why no fiscal year is called "so far". Page frame has the new spacing of the links, and design system the new dark value of `--line2`. The index now lists the money page and Treasury.
 ## [2026-12-31] add | The courts page
 
 The courts page is new: what it counts, what it must not say, how the bench is drawn, and what to change when the Court's membership changes. The home page describes the Courts column and the tracker of the Supreme Court's opinions, the methodology page lists its new section, and architecture gives the sources of both pages.

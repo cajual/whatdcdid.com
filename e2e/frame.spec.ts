@@ -306,6 +306,7 @@ test("the navigation marks the part of the site that a page belongs to", async (
     ["/bills/parties", "Congress", "true"],
     ["/votes/parties", "Votes", "true"],
     ["/votes/members", "Votes", "true"],
+    ["/money", "Money", "page"],
   ] as const) {
     await page.goto(path);
     const marked = page

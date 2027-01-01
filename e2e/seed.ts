@@ -33,6 +33,9 @@ import {
   members,
   memberTerms,
   presidentialDocuments,
+  treasuryDebt,
+  treasuryMonths,
+  treasuryOutlaysByFunction,
   votes,
 } from "../src/db/schema";
 import { documentsPage } from "../src/federal-register/schemas";
@@ -41,9 +44,11 @@ import {
   storeArguments,
   storeOpinions,
 } from "../src/ingest/sources/supreme-court";
+import { storeTreasury } from "../src/ingest/sources/treasury";
 import { storeVote } from "../src/ingest/sources/votes";
 import { readArguments, readOpinions } from "../src/supreme-court/pages";
 import { summarizeTerm } from "../src/supreme-court/summary";
+import { treasuryRecords } from "../test/treasury";
 import {
   dataUpdatedAt,
   e2eNow,
@@ -216,7 +221,7 @@ export async function seedDatabase(
     await requireE2eDatabase(tx);
     // `cascade` also empties the tables that refer to these.
     await tx.execute(
-      sql`truncate ${ingestRuns}, ${bills}, ${members}, ${votes}, ${presidentialDocuments}, ${courtOpinions}, ${courtArguments} restart identity cascade`,
+      sql`truncate ${ingestRuns}, ${bills}, ${members}, ${votes}, ${presidentialDocuments}, ${courtOpinions}, ${courtArguments}, ${treasuryDebt}, ${treasuryMonths}, ${treasuryOutlaysByFunction} restart identity cascade`,
     );
     // Members first, because bills refer to them.
     for (const member of seedMembers) await insertSeedMember(tx, member);
@@ -229,19 +234,25 @@ export async function seedDatabase(
     for (const vote of [...seedVotes, ...more.votes]) await storeVote(tx, vote);
     await storeDocuments(tx, seedDocuments, dataUpdatedAt);
     await seedCourts(tx);
+    await storeTreasury(tx, treasuryRecords(), dataUpdatedAt);
     await tx.insert(ingestRuns).values(
-      ["heartbeat", "members", "bills", "votes", "presidential-documents"].map(
-        (source) => ({
-          source,
-          status: "succeeded" as const,
-          startedAt: dataUpdatedAt,
-          finishedAt: dataUpdatedAt,
-          summary:
-            source === "votes"
-              ? { stoppedBy: more.stoppedBy, senateStoppedBy: null }
-              : {},
-        }),
-      ),
+      [
+        "heartbeat",
+        "members",
+        "bills",
+        "votes",
+        "presidential-documents",
+        "treasury",
+      ].map((source) => ({
+        source,
+        status: "succeeded" as const,
+        startedAt: dataUpdatedAt,
+        finishedAt: dataUpdatedAt,
+        summary:
+          source === "votes"
+            ? { stoppedBy: more.stoppedBy, senateStoppedBy: null }
+            : {},
+      })),
     );
   });
 }

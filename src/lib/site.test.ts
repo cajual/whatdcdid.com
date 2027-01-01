@@ -33,6 +33,7 @@ test("the navigation covers each branch, in order", () => {
     ["President", "/president"],
     ["Courts", "/courts"],
     ["Agencies", "/agencies"],
+    ["Money", "/money"],
     ["How this works", "/methodology"],
   ]);
 });

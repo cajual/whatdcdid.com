@@ -1,0 +1,115 @@
+---
+import { budgetBars, formatMoney, type Totals } from "../lib/money";
+
+// Money in above money out on one scale. The hollow part is what one has less than the other.
+
+type Props = { totals: Totals };
+
+const { totals } = Astro.props;
+const { receipts, outlays, gap } = budgetBars(totals);
+const isSurplus = totals.deficit < 0n;
+const size = isSurplus ? -totals.deficit : totals.deficit;
+const rows = [
+  {
+    kind: "in",
+    label: "Money in",
+    term: "receipts",
+    amount: totals.receipts,
+    width: receipts,
+    hasGap: !isSurplus,
+  },
+  {
+    kind: "out",
+    label: "Money out",
+    term: "outlays",
+    amount: totals.outlays,
+    width: outlays,
+    hasGap: isSurplus,
+  },
+];
+---
+
+<ul role="list">
+  {
+    rows.map(({ kind, label, term, amount, width, hasGap }) => (
+      <li>
+        <span class="name">{label} <small>({term})</small></span>{" "}
+        <span class="value">{formatMoney(amount)}</span>
+        <svg aria-hidden="true">
+          {/* Inset by half the width of its line, so that the line is inside the drawing. */}
+          {hasGap && gap.width > 0 && <rect class="gap" x={`${gap.x}%`} width={`${gap.width}%`} />}
+          <rect class={kind} width={`${width}%`} height="100%" />
+        </svg>
+        {hasGap && size > 0n && (
+          <span class="balance">
+            <span aria-hidden="true">↑</span> {isSurplus ? "Surplus" : "Deficit"}: <b>{formatMoney(size)}</b>
+          </span>
+        )}
+      </li>
+    ))
+  }
+</ul>
+
+<style>
+  ul {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0 0 var(--space-3);
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-1) var(--space-3);
+    align-items: baseline;
+  }
+
+  .name {
+    font: 700 1.1rem / 1.3 var(--head);
+  }
+
+  small {
+    color: var(--muted);
+    font-weight: 600;
+  }
+
+  .value {
+    font: 700 1.6rem / 1.1 var(--head);
+  }
+
+  svg {
+    grid-column: 1 / -1;
+    display: block;
+    width: 100%;
+    height: 3rem;
+    overflow: visible;
+    /* Keeps the bars when a forced-colours mode replaces the colours. */
+    forced-color-adjust: none;
+  }
+
+  .in {
+    fill: var(--accent);
+  }
+
+  .out {
+    fill: var(--line2);
+  }
+
+  /* Here and not in the markup: as an attribute, only Chromium reads calc(). */
+  .gap {
+    y: 1px;
+    height: calc(100% - 2px);
+    fill: var(--surface);
+    stroke: var(--line2);
+    stroke-width: 2;
+    stroke-dasharray: 6 4;
+  }
+
+  .balance {
+    grid-column: 1 / -1;
+    font-size: var(--text-lg);
+    text-align: right;
+  }
+</style>

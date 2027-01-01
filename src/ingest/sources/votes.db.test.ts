@@ -354,12 +354,13 @@ beforeEach(async () => {
 
 afterAll(close);
 
-test("votes run after the bills, and the short source before both", () => {
+test("votes run after the bills, and the short sources before both", () => {
   expect(sources.map(({ id }) => id)).toEqual([
     "heartbeat",
     "members",
     "supreme-court",
     "nominations",
+    "explainers",
     "bills",
     "votes",
     "presidential-documents",
