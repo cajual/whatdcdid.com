@@ -64,7 +64,8 @@ interface Options {
   court?: (address: string) => Response;
   /** The time, given how many requests to the model were sent. */
   clock?: (requests: number) => Date;
-  hasKey?: boolean;
+  /** Why there is no client. */
+  skipped?: "off" | "no key";
   /** In place of the client that `api` answers. */
   client?: ExplainerClient;
 }
@@ -74,7 +75,7 @@ async function run({
   api = () => answer(),
   court = (address) => new Response(`%PDF-1.6 ${address} </Type/Page>`),
   clock = () => at,
-  hasKey = true,
+  skipped,
   client: otherClient,
 }: Options = {}) {
   const fetched: string[] = [];
@@ -95,7 +96,7 @@ async function run({
       },
       createCongressClient: (budget) =>
         createCongressClient({ fetch, apiKey: "unused", budget }),
-      explainerClient: hasKey ? (otherClient ?? client) : null,
+      explainerClient: skipped ?? otherClient ?? client,
       secrets: [],
       deadline: new Date(at.getTime() + 20 * 60_000),
     },
@@ -127,14 +128,17 @@ beforeEach(async () => {
 
 afterAll(close);
 
-test("without a key it asks nobody, succeeds, and says how many wait", async () => {
-  await addOpinions(2);
-  const { status, summary, fetched, requests } = await run({ hasKey: false });
-  expect(status).toBe("succeeded");
-  expect(summary).toEqual({ skipped: "no key", waiting: 2 });
-  expect([...fetched, ...requests]).toEqual([]);
-  expect(await storedKeys()).toEqual([]);
-});
+test.each(["off", "no key"] as const)(
+  "when it is skipped (%s) it asks nobody, succeeds, and says how many wait",
+  async (skipped) => {
+    await addOpinions(2);
+    const { status, summary, fetched, requests } = await run({ skipped });
+    expect(status).toBe("succeeded");
+    expect(summary).toEqual({ skipped, waiting: 2 });
+    expect([...fetched, ...requests]).toEqual([]);
+    expect(await storedKeys()).toEqual([]);
+  },
+);
 
 test("writes five in a run, the newest decision first, and the rest in the next", async () => {
   await addOpinions(7);
@@ -158,12 +162,14 @@ test("writes five in a run, the newest decision first, and the rest in the next"
       unavailable: 0,
       timedOut: 0,
       rejected: 0,
+      rejectedInferred: 0,
       unexpected: 0,
       requests: 5,
       inputTokens: 5500,
       outputTokens: 250,
       cacheReadTokens: 50,
       stoppedBy: "budget",
+      stoppedAt: null,
       firstRejection: null,
       failures: [],
     },
@@ -327,6 +333,15 @@ test("an answer that cannot be used is counted by reason, not stored, and not pa
   });
   expect(await storedKeys()).toEqual(["2026-3"]);
 
+  // All but the refusal can be chance, so each is tried once more.
+  const second = await run({ api, at: hoursLater(0.5) });
+  expect(second.asked.toSorted()).toEqual(["Case 1", "Case 2", "Case 4"]);
+  expect(second.summary).toMatchObject({
+    cutOff: 1,
+    schemaFailed: 1,
+    invalid: 1,
+  });
+
   for (const hours of [1, 24, 24 * 60]) {
     const later = await run({ at: hoursLater(hours) });
     expect(later.fetched).toEqual([]);
@@ -392,6 +407,20 @@ test("a failed download does not make it forget what the API refused", async () 
   const last = await run({ court: same, at: hoursLater(28) });
   expect(last.fetched).toEqual([addressOf(98)]);
   expect(last.summary).toMatchObject({ requests: 0, heldBack: 1 });
+});
+
+test("a second failure by chance of another kind holds the opinion back too", async () => {
+  await addOpinions(1);
+  await run({ api: () => answer('{"cut', "max_tokens") });
+  await run({ api: timeOut, at: hoursLater(1) });
+  expect((await run({ at: hoursLater(2) })).asked).toEqual([]);
+});
+
+test("a second try can succeed", async () => {
+  await addOpinions(1);
+  await run({ api: () => answer("{}") });
+  const second = await run({ at: hoursLater(0.5) });
+  expect(second.summary).toMatchObject({ written: 1, failures: [] });
 });
 
 test("an opinion that timed out twice is held back until it changes", async () => {
@@ -500,7 +529,7 @@ test("a run that left no summary counts as five requests", async () => {
 test("a run that failed or had no key does not forget what was held back", async () => {
   await addOpinions(1);
   await run({ api: () => answer("", "refusal") });
-  await run({ hasKey: false, at: hoursLater(1) });
+  await run({ skipped: "off", at: hoursLater(1) });
   await db.insert(ingestRuns).values({
     source: "explainers",
     status: "failed",
@@ -573,11 +602,108 @@ test("a 400 that does not name the document fails the run and leaves the opinion
     rejected: 0,
     waiting: 3,
     stoppedBy: "account",
+    // Without the API's words.
+    stoppedAt: "2026-3 v1 400 invalid_request_error -",
     failures: [],
   });
   expect((await run({ at: hoursLater(0.5) })).summary).toMatchObject({
     written: 3,
+    stoppedAt: null,
   });
+});
+
+const plain400 = () => apiError(400, "invalid_request_error", "words");
+
+test("a 400 twice at the same opinion is the opinion's fault, and the run goes on", async () => {
+  await addOpinions(3);
+  const api = (name: string) => (name === "Case 3" ? plain400() : answer());
+  expect((await run({ api })).status).toBe("failed");
+  // A run that does not get to it in between changes nothing.
+  await run({ skipped: "off", at: hoursLater(0.2) });
+  await run({
+    court: () => new Response("", { status: 503 }),
+    at: hoursLater(0.3),
+  });
+  await run({ api: timeOut, at: hoursLater(0.4) });
+  const second = await run({ api, at: hoursLater(0.5) });
+  expect(second.status).toBe("succeeded");
+  expect(second.summary).toMatchObject({
+    written: 2,
+    rejected: 1,
+    rejectedInferred: 1,
+    waiting: 1,
+    stoppedAt: null,
+    firstRejection: "2026-3: 400 invalid_request_error: words",
+    failures: [expect.stringMatching(/^2026-3 rejected .* inferred$/)],
+  });
+  const later = await run({ at: hoursLater(48) });
+  expect(later.fetched).toEqual([]);
+  expect(later.summary).toMatchObject({ heldBack: 1 });
+});
+
+test("a 400 twice at the only opinion asked about proves nothing, so each run fails", async () => {
+  await addOpinions(1);
+  await run({ api: plain400 });
+  const second = await run({ api: plain400, at: hoursLater(0.5) });
+  expect(second.status).toBe("failed");
+  expect(second.error).toBe(
+    "explainers: the API refused the account or the request: 400 invalid_request_error: words",
+  );
+  expect(second.summary).toMatchObject({
+    rejected: 0,
+    rejectedInferred: 0,
+    stoppedBy: "account",
+    stoppedAt: "2026-1 v1 400 invalid_request_error -",
+    firstRejection: null,
+    failures: [],
+  });
+  expect((await run({ at: hoursLater(1) })).summary).toMatchObject({
+    written: 1,
+  });
+});
+
+test("another answer at the same opinion is not a second stop", async () => {
+  await addOpinions(1);
+  await run({ api: plain400 });
+  const second = await run({
+    api: () =>
+      apiError(400, "invalid_request_error", "words", "organization_on_hold"),
+    at: hoursLater(0.5),
+  });
+  expect(second.status).toBe("failed");
+  expect(second.summary).toMatchObject({ rejected: 0, failures: [] });
+  // A bad key is never the document's fault, however often it stops a run.
+  const badKey = () => apiError(401, "authentication_error");
+  await run({ api: badKey, at: hoursLater(1) });
+  const fourth = await run({ api: badKey, at: hoursLater(1.5) });
+  expect(fourth.status).toBe("failed");
+  expect(fourth.summary).toMatchObject({ rejected: 0, failures: [] });
+});
+
+test("a 400 for every opinion still fails each run, and what it marked is tried again once it is over", async () => {
+  await addOpinions(4);
+  await run({ api: plain400 });
+  const second = await run({ api: plain400, at: hoursLater(0.5) });
+  expect(second.status).toBe("failed");
+  expect(second.error).toMatch(/rejected the first two documents/);
+  expect(second.asked).toEqual(["Case 4", "Case 3"]);
+  expect(second.summary).toMatchObject({
+    stoppedBy: "rejections",
+    stoppedAt: "2026-3 v1 400 invalid_request_error -",
+    failures: [expect.stringMatching(/^2026-4 rejected /)],
+  });
+  const third = await run({ api: plain400, at: hoursLater(1) });
+  expect(third.status).toBe("failed");
+  expect(third.asked).toEqual(["Case 3", "Case 2"]);
+  // The opinion it stopped at is accepted now, so the fault was never in the documents.
+  const fixed = await run({ at: hoursLater(1.5) });
+  expect(fixed.status).toBe("succeeded");
+  expect(fixed.asked).toEqual(["Case 2", "Case 1"]);
+  expect(fixed.summary).toMatchObject({ waiting: 2, failures: [] });
+  expect((await run({ at: hoursLater(2) })).asked).toEqual([
+    "Case 4",
+    "Case 3",
+  ]);
 });
 
 const rejection = () =>

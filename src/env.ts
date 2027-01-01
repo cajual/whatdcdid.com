@@ -6,6 +6,8 @@ export type Env = {
 
 export type IngestEnv = Env & {
   CONGRESS_API_KEY: string;
+  /** Whether the ingest may pay for explainers. */
+  EXPLAINERS: boolean;
   ANTHROPIC_API_KEY?: string | undefined;
 };
 
@@ -34,6 +36,10 @@ const ingestSchema = schema.extend({
   CONGRESS_API_KEY: z
     .string({ error: congressApiKeyError })
     .regex(/^[\w-]+$/, { error: congressApiKeyError }),
+  EXPLAINERS: z
+    .string()
+    .optional()
+    .transform((value) => value === "on"),
   // Without it the ingest runs and writes no explainers. `.env.example` leaves it empty, which
   // means the same. A bad value is an error for the reason given above.
   ANTHROPIC_API_KEY: z
@@ -50,9 +56,13 @@ export function loadEnv(source: EnvSource): Env {
   return parse(schema, source);
 }
 
-/** What the ingest command needs. */
+/**
+ * What the ingest command needs. A shell can have a Claude API key for another tool, so the key is
+ * not even read unless EXPLAINERS is `on`.
+ */
 export function loadIngestEnv(source: EnvSource): IngestEnv {
-  return parse(ingestSchema, source);
+  const { ANTHROPIC_API_KEY, ...rest } = source;
+  return parse(ingestSchema, rest.EXPLAINERS === "on" ? source : rest);
 }
 
 function parse<T>(envSchema: z.ZodType<T>, source: EnvSource): T {

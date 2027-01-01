@@ -7,7 +7,9 @@ import {
   fakeExplainerClient,
   timeOut,
 } from "../../test/explainers";
+import { loadIngestEnv } from "../env";
 import {
+  chooseExplainerClient,
   classifyCallError,
   createExplainerClient,
   describeCallError,
@@ -98,7 +100,7 @@ test.each([
 );
 
 test.each([
-  [400, "invalid_request_error", "account"],
+  [400, "invalid_request_error", "request"],
   [401, "authentication_error", "account"],
   [402, "billing_error", "account"],
   [403, "permission_error", "account"],
@@ -106,7 +108,7 @@ test.each([
   [408, "timeout_error", "temporary"],
   [409, "conflict_error", "temporary"],
   [413, "request_too_large", "tooLarge"],
-  [422, "invalid_request_error", "account"],
+  [422, "invalid_request_error", "request"],
   [429, "rate_limit_error", "temporary"],
   [500, "api_error", "temporary"],
   [504, "timeout_error", "temporary"],
@@ -122,7 +124,7 @@ test.each([
   // The two codes that name the document.
   ["media_processing_failed", "rejected"],
   ["document_text_limit_exceeded", "rejected"],
-  ["organization_on_hold", "account"],
+  ["organization_on_hold", "request"],
 ])("a 400 with the code %s is %s", async (code, failure) => {
   const sent = await explain(() =>
     apiError(400, "invalid_request_error", "words", code),
@@ -145,7 +147,7 @@ test.each([
     apiError(400, "invalid_request_error", words),
   );
   expect(classifyCallError("error" in sent ? sent.error : null)).toBe(
-    "account",
+    "request",
   );
 });
 
@@ -154,7 +156,8 @@ test.each([
   ["api_error", "temporary"],
   ["rate_limit_error", "temporary"],
   ["timeout_error", "temporary"],
-  ["invalid_request_error", "account"],
+  ["invalid_request_error", "request"],
+  ["billing_error", "account"],
   [undefined, "temporary"],
 ])("an answer that breaks off with %s is %s", async (type, failure) => {
   const sent = await explain(() => brokenAnswer(type));
@@ -227,14 +230,52 @@ test("prints nothing, even if the environment asks the SDK for its debug log", a
   for (const spy of printed) expect(spy).not.toHaveBeenCalled();
 });
 
-test("a file is too large by its encoded size or its pages", () => {
+test("a file is too large by its pages or its bytes", () => {
+  const file = (pages: number, bytes: number) =>
+    Buffer.concat([Buffer.from("/Type/Page ".repeat(pages))], bytes);
   expect(isTooLarge(pdf)).toBe(false);
-  expect(isTooLarge(Buffer.from("/Type/Page ".repeat(120)))).toBe(false);
-  expect(isTooLarge(Buffer.from("/Type/Page ".repeat(121)))).toBe(true);
-  const padded = (size: number) => Buffer.concat([pdf, Buffer.alloc(size)]);
-  expect(isTooLarge(padded(23_900_000))).toBe(false);
-  expect(isTooLarge(padded(24_000_000))).toBe(true);
-  // Without a page that can be counted, the size stands for the number of pages.
-  expect(isTooLarge(Buffer.alloc(600_000))).toBe(false);
-  expect(isTooLarge(Buffer.alloc(600_001))).toBe(true);
+  expect(isTooLarge(file(120, 900_000))).toBe(false);
+  expect(isTooLarge(file(121, 900_000))).toBe(true);
+  // Whatever the count says.
+  expect(isTooLarge(file(60, 1_250_000))).toBe(false);
+  expect(isTooLarge(file(60, 1_250_001))).toBe(true);
+  // A count too low for the size, because some of the pages are compressed.
+  expect(isTooLarge(file(15, 900_000))).toBe(false);
+  expect(isTooLarge(file(14, 900_000))).toBe(true);
+  // A file this small cannot have 120 pages, so its count does not matter.
+  expect(isTooLarge(file(0, 600_000))).toBe(false);
+  expect(isTooLarge(file(0, 600_001))).toBe(true);
+});
+
+test.each([
+  // The stored opinions of 2026-12-31 with the most bytes, pages, and bytes for a page.
+  ["R-4", 60, 1_208_669, false],
+  ["R-9", 26, 936_957, false],
+  ["R-19", 17, 854_953, false],
+  ["R-62", 108, 625_546, false],
+  ["R-12", 164, 856_735, true],
+  ["R-66", 192, 1_549_488, true],
+])(
+  "%s of 2025, with %i pages and %i bytes: %s",
+  (_r, pages, bytes, expected) => {
+    const pageObjects = Buffer.from("/Type/Page ".repeat(pages));
+    expect(isTooLarge(Buffer.concat([pageObjects], bytes))).toBe(expected);
+  },
+);
+
+test.each([
+  ["on", "sk-ant-x", "client"],
+  ["on", "", "no key"],
+  ["", "sk-ant-x", "off"],
+  ["", "", "off"],
+])("EXPLAINERS=%j with the key %j gives: %s", (EXPLAINERS, key, expected) => {
+  const choice = chooseExplainerClient(
+    loadIngestEnv({
+      DATABASE_URL: "postgres://u:p@h/db",
+      CONGRESS_API_KEY: "abc",
+      EXPLAINERS,
+      ANTHROPIC_API_KEY: key,
+    }),
+  );
+  expect(typeof choice === "string" ? choice : "client").toBe(expected);
 });

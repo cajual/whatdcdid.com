@@ -1,7 +1,7 @@
 import { createCongressClient } from "../congress/client";
 import { createDb } from "../db/client";
 import { loadIngestEnv } from "../env";
-import { createExplainerClient } from "../explainers/model";
+import { chooseExplainerClient } from "../explainers/model";
 import { withTimeout } from "./fetch";
 import { sources } from "./registry";
 import {
@@ -27,8 +27,7 @@ async function ingest(): Promise<boolean> {
   const deadline = new Date(clock().getTime() + timeLimitMs);
   const env = loadIngestEnv(process.env);
   secrets.push(env.CONGRESS_API_KEY);
-  const anthropicKey = env.ANTHROPIC_API_KEY;
-  if (anthropicKey) secrets.push(anthropicKey);
+  if (env.ANTHROPIC_API_KEY) secrets.push(env.ANTHROPIC_API_KEY);
   const { db, close } = createDb(env.DATABASE_URL);
   try {
     const timedFetch = withTimeout(fetch, fetchTimeoutMs);
@@ -42,9 +41,7 @@ async function ingest(): Promise<boolean> {
           apiKey: env.CONGRESS_API_KEY,
           budget,
         }),
-      explainerClient: anthropicKey
-        ? createExplainerClient(anthropicKey)
-        : null,
+      explainerClient: chooseExplainerClient(env),
       secrets,
       deadline,
     };

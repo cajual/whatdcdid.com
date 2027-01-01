@@ -18,9 +18,15 @@ A reader can rely on the label, the link, and the shape of the text. That a sent
 
 One request for each opinion holds our instructions, the Court's PDF, and the case name, docket number, date, and summary from the Court's list. The docket's entry on the judgment is left out on purpose. It can arrive after the explainer was written, and each opinion would then be paid for twice. The page can show it beside the explainer. All of what is sent is published by the Court. Nothing about readers is sent, and the site has nothing of that kind to send.
 
-The PDF comes from the address stored with the opinion. `src/explainers/opinion-pdf.ts` accepts only a PDF under `https://www.supremecourt.gov/opinions/`, follows no redirect, waits 1.1 seconds before each request, and stops reading at 25 MB. A PDF is never shortened. One of more than 120 pages is not sent, because the number of pages decides what a request costs. Neither is one that would make the request larger than the API's 32 MB. The pages are counted by their page objects, which the Court's files leave uncompressed. That count was the file's own number of pages in all 76 opinions on 2026-12-31. If no page can be counted, a file over 600,000 bytes counts as too large. The Court's files of 50 pages and more had at least 5,200 bytes a page, so that is at most about 115 pages.
+The PDF comes from the address stored with the opinion. `src/explainers/opinion-pdf.ts` accepts only a PDF under `https://www.supremecourt.gov/opinions/`, follows no redirect, waits 1.1 seconds before each request, and stops reading at 25 MB. A PDF is never shortened. One with too many pages is not sent, because the number of pages decides what a request costs. A file is too large if any of these is true:
 
-Two of the 76 opinions have more than 120 pages and get no explainer: R-66 of 2025, with 192, and R-12 of 2025, with 164.
+- **More than 120 pages are counted.** The loader counts the page objects that it can read in the file. The Court's files leave them uncompressed, and the count was the file's own number of pages in all 76 opinions on 2026-12-31. Another file could compress some of them, which makes the count too low, or keep old copies of changed pages, which makes it too high.
+- **It has more than 1,250,000 bytes**, whatever the count says. The API allows 32 MB and 600 pages in a request, which is far more than we want to pay for, so this limit comes from the Court's files. The largest one with up to 120 pages had 1,208,669 bytes.
+- **It has more than 600,000 bytes and more than 60,000 for each page counted.** Then pages are missing from the count. The Court's files had between 5,223 and 50,292 bytes a page. A file of up to 600,000 bytes has at most about 115 pages at the lowest of these, so its count does not matter.
+
+These figures are from the 76 files of 2026-12-31. A file can still have up to about 240 pages if its count is too low but not so low that the last rule notices. An opinion with much artwork could be over the limit of bytes with few pages, and would get no explainer.
+
+Two of the 76 opinions have more than 120 pages and get no explainer: R-66 of 2025, with 192 and 1,549,488 bytes, and R-12 of 2025, with 164 and 856,735 bytes. The limits on bytes exclude no other.
 
 The model is `claude-opus-5-6`. It is available only to an account with 30-day data retention, so Anthropic keeps the requests and the answers for that time. With a shorter setting every request is answered with a 400, which [fails the run](#when-a-run-fails).
 
@@ -31,6 +37,14 @@ The API can have a second model answer when the first one refuses. That needs th
 On 2026-12-31, 75 of the 76 stored opinions were preliminary prints. We looked at two of them: they open without a password, but are encrypted to forbid changes. The other 73 carry the same encryption entry. The API's documentation asks for PDFs without "passwords/encryption". Whether it accepts these files is not known. If it does not, each one is answered with a 400. The first run then [fails](#when-a-run-fails), and no explainer is written.
 
 The fallback to build then is to send the text of the opinion in place of the PDF. The files allow their text to be copied, so a library can extract it. That needs a new dependency and a check that footnotes, page headings, and separate opinions stay apart in the text. It has not been built.
+
+## Turning it on
+
+The source does nothing unless two variables are set where the ingest runs: `EXPLAINERS=on` and `ANTHROPIC_API_KEY`. In production, set both on the `ingest` service with `railway variable set`. The next scheduled run then starts to write. To turn it off, remove `EXPLAINERS` or set it to anything else. The explainers already stored stay.
+
+The key alone is not enough, because a shell often has one for another tool, and a local run would then spend money. Without `EXPLAINERS=on` the key is not even read.
+
+**The limit of 30 requests a day is for each database.** It is counted from `ingest_runs`, so a local database and production can each send 30. Turn the source on in one place only.
 
 ## How a run works
 
@@ -51,9 +65,9 @@ What happens after a failure depends on its kind:
 | Failure | Tried again |
 | --- | --- |
 | `unavailable`, or a PDF that the Court's site could not deliver for the moment | In the next run, after all others |
-| `timedOut`, the first time | In the next run, after all others |
+| `timedOut`, `cutOff`, `schemaFailed`, or `invalid`, the first time. Another try can end differently | In the next run, after all others |
 | A PDF that is not there or is not a PDF, or a fault in our code | After a day |
-| `refused`, `cutOff`, `schemaFailed`, `invalid`, `tooLarge`, `rejected`, and `timedOut` for the second time with the same PDF and facts | Only when the PDF or the facts change, or the version of the instructions is raised |
+| `refused`, `tooLarge`, `rejected`, or a second failure of the kinds above with the same PDF and facts. Its reason then ends in `Twice` | Only when the PDF or the facts change, or the version of the instructions is raised |
 
 The last kind would fail again and cost as much. The table has no column for failures, so the summary of a run carries them to the next, in `failures`. Each entry has the version and the start of both hashes, so a new address for the same file costs a download and no request. An entry also keeps the last reason that was about the document itself, with the hash it was about. A failed download or an API that is down does not replace those, so the same document is not paid for again afterwards.
 
@@ -74,7 +88,7 @@ The API answers with a 400 both when it cannot use a document and when something
 - `media_processing_failed`: a document "is corrupt, is not the kind of file that the block takes, or cannot be rendered", in the words of the SDK's types.
 - `document_text_limit_exceeded`: the PDFs in the request hold too much text.
 
-A request has one document, so it is the one that the code is about. The run goes on with the others, and `firstRejection` gives the API's words. Every other 400 fails the run. This is what the documentation said on 2026-12-31:
+A request has one document, so it is the one that the code is about. The run goes on with the others, and `firstRejection` gives the API's words. Every other 400 fails the run, and [what happens next](#a-400-without-a-code) depends on the run after it. This is what the documentation said on 2026-12-31:
 
 | Cause | Answer | Source |
 | --- | --- | --- |
@@ -83,7 +97,19 @@ A request has one document, so it is the one that the code is about. The run goe
 | "An issue with your billing or payment information" | 402 `billing_error` | [Errors](https://platform.claude.com/docs/en/api/errors#http-errors) |
 | An empty credit balance | `Your credit balance is too low to access the Anthropic API`. The page does not give the status | [API credits](https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers#when-credits-run-out) |
 
-Two things are assumptions until a real request shows them. An empty credit balance fails the run whether it comes as a 400 or a 402, unless it carries one of the two codes, which nothing suggests. And we expect an encrypted PDF that the API cannot read to have the code `media_processing_failed`. If it has no code, the run fails at that opinion, and so does every later run until someone looks, because the opinion stays first in line.
+Two things are assumptions until a real request shows them. An empty credit balance fails the run whether it comes as a 400 or a 402, unless it carries one of the two codes, which nothing suggests. And we expect an encrypted PDF that the API cannot read to have the code `media_processing_failed`. If it has no code, the next section applies.
+
+### A 400 without a code
+
+Such a 400 can be about the account, the request, or the document. The summary keeps where the run stopped in `stoppedAt`: the opinion, the version, and the answer's status, type, and code. If the next run that asks about this opinion gets the same answer, the opinion gets the blame, and the run goes on:
+
+- If the API then accepts another opinion, or has accepted one before in the run, the opinion is held back as `rejected`, and `rejectedInferred` is 1.
+- If the next opinion is refused too, the run fails with `rejections`. The first is held back and the second is not.
+- If no other opinion gets a clear answer, for example because it is the only one that waits, nothing is held back and the run fails as before.
+
+A fault in the account that lasts therefore holds back one more opinion in most runs. This is undone: once the API accepts the opinion at which the last run stopped, the fault was not in the documents, and all opinions that were held back in this way are tried again.
+
+The answers 401, 402, 403, and 404 are always about the account and never hold an opinion back.
 
 An API that is down or limits our rate does not fail a run. It shows only in `unavailable`. That includes an account that has reached its monthly limit of spending.
 
@@ -91,7 +117,7 @@ An API that is down or limits our rate does not fail a run. It shows only in `un
 
 | Field | What it counts |
 | --- | --- |
-| `skipped` | `no key` if `ANTHROPIC_API_KEY` is not set. Then the only other field is `waiting` |
+| `skipped` | `off` if `EXPLAINERS` is not `on`, or `no key` if only the key is missing. Then the only other field is `waiting` |
 | `candidates` | Opinions that needed an explainer when the run began |
 | `written` | Explainers stored |
 | `unchanged` | Candidates whose PDF and facts turned out to be the same |
@@ -105,11 +131,13 @@ An API that is down or limits our rate does not fail a run. It shows only in `un
 | `pdfFailed` | The PDF could not be downloaded, or its stored address is not allowed |
 | `unavailable` | No answer from the API, an answer that broke off, a server error, or a rate limit |
 | `timedOut` | Requests that we gave up after our own limit on time. They can be billed, and their tokens are in no count |
-| `rejected` | The API said that it cannot use the document |
+| `rejected` | The API said that it cannot use the document, or two runs stopped at it |
+| `rejectedInferred` | How many of `rejected` are of the second kind |
 | `unexpected` | A fault in our code, or an explainer that could not be stored |
 | `requests` | Requests to the model. The SDK's own retries are off, so this is all of them |
 | `inputTokens`, `outputTokens`, `cacheReadTokens` | What the answers report, discarded ones included. Input read from the cache is only in the last |
 | `stoppedBy` | `budget` (five were tried), `daily cap`, `deadline`, `failures`, `account` (or a fault in the request), `rejections`, `error` (counted in `unexpected`), or null |
+| `stoppedAt` | The opinion at which this run or an earlier one stopped with a [400 without a code](#a-400-without-a-code), and the answer without its words, or null |
 | `firstRejection` | The first rejected opinion of the run, with the API's words, or null |
 | `failures` | Each candidate's last failure: its key, the reason, the time, the version, the start of the record's hash, and the hash and the reason of the last document that was turned down |
 
@@ -123,11 +151,11 @@ The price of `claude-opus-5-6` on 2026-12-31 was $4 for a million input tokens a
 | Longest that is sent | 120 | $1.47 to $2.19 |
 | The 74 opinions of up to 120 pages | 2,418 | $30 to $44 |
 
-An opinion costs one request, unless its PDF or its facts change. The edited version that replaces the first one is such a change, so most opinions are paid for twice in the end.
+An opinion costs one request, or two if the first failed in a way that can be chance, unless its PDF or its facts change. The edited version that replaces the first one is such a change, so most opinions are paid for twice in the end.
 
-**The most that a day can cost is about $76**: 30 requests of 120 pages with the longest answer, at $2.52 each. A run can cost at most about $13. If a page held far more text than the documentation says, a request could fill the model's context of a million tokens and cost $4.32, which would make $130 a day. An ordinary day without a backlog costs what its new opinions cost. The first load of the 74 takes three days.
+**The most that a day can cost is about $76**: 30 requests of 120 pages with the longest answer, at $2.52 each. A run can cost at most about $13. If a page held far more text than the documentation says, or a file had many more pages than were counted, a request could fill the model's context of a million tokens and cost $4.32, which would make $130 a day. An ordinary day without a backlog costs what its new opinions cost. The first load of the 74 takes three days.
 
-The limits are on requests and pages, and not on dollars. A monthly limit on the workspace in the Claude Console is still worth setting.
+The limits are on requests, pages, and bytes, and not on dollars. A monthly limit on the workspace in the Claude Console is still worth setting.
 
 ## Writing them again
 

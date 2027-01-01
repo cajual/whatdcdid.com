@@ -14,6 +14,7 @@ import {
   type ExplainerClient,
   explainOpinion,
   isTooLarge,
+  summarizeCallError,
 } from "../../explainers/model";
 import { fetchOpinionPdf, OpinionPdfError } from "../../explainers/opinion-pdf";
 import type { OpinionFacts } from "../../explainers/prompt";
@@ -54,10 +55,14 @@ type Reason =
   | "unexpected";
 
 // These can be over by the next run.
-const passing: string[] = [
-  "pdfUnavailable",
-  "unavailable",
+const passing: string[] = ["pdfUnavailable", "unavailable"] satisfies Reason[];
+// Another try with the same document can end differently, so it gets one. After a second failure
+// of these kinds the reason ends in `Twice`, and it lasts.
+const byChance: string[] = [
   "timedOut",
+  "cutOff",
+  "schemaFailed",
+  "invalid",
 ] satisfies Reason[];
 // These are tried again after a day. Every other failure lasts: the same document would fail
 // again and cost as much, so it is tried again only when what is sent changes.
@@ -81,7 +86,8 @@ interface Failure {
   /**
    * The last document that the API or our limits turned down, as the start of the hash of what
    * would be sent, and why. A failure that says nothing about the document, such as a failed
-   * download, leaves both as they were. `-` if there is none.
+   * download, leaves both as they were. `-` if there is none. The verdict `inferred` is a
+   * `rejected` that the API did not say: two runs stopped at the opinion with the same answer.
    */
   content: string;
   verdict: string;
@@ -170,16 +176,17 @@ async function findCandidates(db: Db): Promise<Candidate[]> {
 }
 
 /**
- * The last failure of each candidate under these instructions. The table has no column for them,
- * so the summary of a run in `ingest_runs` carries them to the next, as in `votes`. Runs without
- * a key or a summary are passed over.
+ * What the last run left for this one: the last failure of each candidate under these
+ * instructions, and the opinion at which the run stopped, as `stopEntry` gives it. The table has
+ * no column for them, so the summary of a run in `ingest_runs` carries them to the next, as in
+ * `votes`. Runs that were skipped or left no summary are passed over.
  */
-async function readFailures(
+async function readLastRun(
   db: Db,
   candidates: Candidate[],
-): Promise<Map<string, Failure>> {
+): Promise<{ failures: Map<string, Failure>; stoppedAt: string | null }> {
   const [last] = await db
-    .select({ failures: sql<unknown>`${ingestRuns.summary} -> 'failures'` })
+    .select({ summary: ingestRuns.summary })
     .from(ingestRuns)
     .where(
       and(
@@ -191,15 +198,22 @@ async function readFailures(
     .limit(1);
   const keys = new Set(candidates.map(({ key }) => key));
   const failures = new Map<string, Failure>();
-  for (const entry of Array.isArray(last?.failures) ? last.failures : []) {
+  const stored = last?.summary.failures;
+  for (const entry of Array.isArray(stored) ? stored : []) {
     const [key = "", reason = "", at = "", version, ...rest] =
       String(entry).split(" ");
     const [record = "", content = "-", verdict = "-"] = rest;
     if (!keys.has(key) || version !== `v${EXPLAINER_PROMPT_VERSION}`) continue;
     failures.set(key, { reason, at: new Date(at), record, content, verdict });
   }
-  return failures;
+  const stoppedAt = String(last?.summary.stoppedAt ?? "");
+  const isCandidate = keys.has(stoppedAt.split(" ")[0] ?? "");
+  return { failures, stoppedAt: isCandidate ? stoppedAt : null };
 }
+
+/** An opinion at which a run stopped, and the API's answer without its words. */
+const stopEntry = (key: string, error: unknown) =>
+  `${key} v${EXPLAINER_PROMPT_VERSION} ${summarizeCallError(error)}`;
 
 const failureEntry = (
   key: string,
@@ -209,7 +223,8 @@ const failureEntry = (
 
 /** Whether the same document would fail again. */
 const isLasting = (reason: string) =>
-  reason !== "-" && !passing.includes(reason) && !retriedDaily.includes(reason);
+  reason !== "-" &&
+  ![...passing, ...byChance, ...retriedDaily].includes(reason);
 
 /** The failure to remember when `reason` follows `previous`. */
 function nextFailure(
@@ -217,18 +232,18 @@ function nextFailure(
   reason: Reason,
   tried: { at: Date; record: string; content: string },
 ): Failure {
+  const isChance = byChance.includes(reason);
   // Without a hash there is no document that the verdict could be about.
-  const isVerdict =
-    tried.content !== "-" && (reason === "timedOut" || isLasting(reason));
+  const isVerdict = tried.content !== "-" && (isChance || isLasting(reason));
   if (!isVerdict) {
     const { content = "-", verdict = "-" } = previous ?? {};
     return { ...tried, reason, content, verdict };
   }
-  const isSecondTimeout =
-    reason === "timedOut" &&
-    previous?.verdict === "timedOut" &&
-    previous.content === tried.content;
-  const verdict = isSecondTimeout ? "timedOutTwice" : reason;
+  const isSecond =
+    isChance &&
+    previous?.content === tried.content &&
+    byChance.includes(previous.verdict);
+  const verdict = isSecond ? `${reason}Twice` : reason;
   return { ...tried, reason: verdict, verdict };
 }
 
@@ -279,7 +294,9 @@ function orderCandidates(
   return candidates
     .filter((candidate) => {
       const failure = failureOf(candidate);
-      if (!failure || passing.includes(failure.reason)) return true;
+      if (!failure || [...passing, ...byChance].includes(failure.reason)) {
+        return true;
+      }
       return (
         retriedDaily.includes(failure.reason) &&
         now.getTime() - failure.at.getTime() >= dayMs
@@ -332,6 +349,8 @@ type Outcome =
   | { kind: "failed"; reason: Reason; content: string }
   /** What would be sent is what failed before, although the record changed. */
   | { kind: "held"; failure: Failure }
+  /** Two runs stopped at it with the answer that `stop` names, so it gets the blame. */
+  | { kind: "inferred"; content: string; stop: string; error: string }
   /** The fault is not the document's, so the opinion stays as it was. */
   | { kind: "stopped"; by: "account" | "rejections"; error: string };
 
@@ -355,12 +374,18 @@ export const explainers: Source = {
   id,
   async run(ctx) {
     const candidates = await findCandidates(ctx.db);
-    if (!ctx.explainerClient) {
-      return { skipped: "no key", waiting: candidates.length };
+    const choice = ctx.explainerClient ?? "off";
+    if (typeof choice === "string") {
+      return { skipped: choice, waiting: candidates.length };
     }
-    const client: ExplainerClient = ctx.explainerClient;
+    const client: ExplainerClient = choice;
 
-    const failures = await readFailures(ctx.db, candidates);
+    const lastRun = await readLastRun(ctx.db, candidates);
+    const { failures } = lastRun;
+    // Kept until the API says something else about that opinion, in this run or a later one.
+    let { stoppedAt } = lastRun;
+    const isStoppedAt = (key: string) =>
+      stoppedAt?.startsWith(`${key} `) ?? false;
     const queue = orderCandidates(candidates, failures, ctx.now);
     const requestsLeft =
       maxRequestsPerDay - (await countRecentRequests(ctx.db, ctx.now));
@@ -389,6 +414,23 @@ export const explainers: Source = {
     // Fails the run. What is written by then is kept, because it has been paid for.
     let runError: string | null = null;
     let firstRejection: string | null = null;
+    let inferred:
+      | (Extract<Outcome, { kind: "inferred" }> & {
+          key: string;
+          failure: Failure;
+        })
+      | null = null;
+    // Whether the API took any request, or said that only the document was at fault.
+    let isAccountFine = false;
+
+    function rejectedTwice(described: string): Outcome {
+      counts.rejected += 1;
+      return {
+        kind: "stopped",
+        by: "rejections",
+        error: `the API rejected the first two documents, so the fault is probably in the account or the request: ${described}`,
+      };
+    }
 
     async function explain(candidate: Candidate): Promise<Outcome> {
       const { key, facts, stored } = candidate;
@@ -432,6 +474,15 @@ export const explainers: Source = {
         used.inputTokens += result.usage.inputTokens;
         used.outputTokens += result.usage.outputTokens;
         used.cacheReadTokens += result.usage.cacheReadTokens;
+        isAccountFine = true;
+        if (isStoppedAt(key)) {
+          // The API takes the document that it refused before, so the fault was in the account or
+          // the request. Then it was not in the opinions that such answers marked either.
+          stoppedAt = null;
+          for (const [other, { verdict }] of failures) {
+            if (verdict === "inferred") failures.delete(other);
+          }
+        }
         if (result.kind === "discarded") return failed(result.reason);
         const { body, model } = result;
         const explanation = { body, model, generatedAt: ctx.clock() };
@@ -449,19 +500,31 @@ export const explainers: Source = {
               by: "account",
               error: `the API refused the account or the request: ${described}`,
             };
+          case "request": {
+            const stop = stopEntry(key, error);
+            const isSecondStop = stoppedAt === stop;
+            stoppedAt = stop;
+            if (requests === 2 && counts.rejected === 1) {
+              return rejectedTwice(described);
+            }
+            const refusal = `the API refused the account or the request: ${described}`;
+            if (!isSecondStop) {
+              return { kind: "stopped", by: "account", error: refusal };
+            }
+            stoppedAt = null;
+            firstRejection ??= `${key}: ${described}`;
+            return { kind: "inferred", content, stop, error: refusal };
+          }
           case "temporary":
             return failed("unavailable");
           case "timedOut":
             return failed("timedOut");
           case "rejected":
             firstRejection ??= `${key}: ${described}`;
+            isAccountFine = true;
+            if (isStoppedAt(key)) stoppedAt = null;
             if (requests === 2 && counts.rejected === 1) {
-              counts.rejected += 1;
-              return {
-                kind: "stopped",
-                by: "rejections",
-                error: `the API rejected the first two documents, so the fault is probably in the account or the request: ${described}`,
-              };
+              return rejectedTwice(described);
             }
             return failed("rejected");
           case "unexpected":
@@ -517,6 +580,21 @@ export const explainers: Source = {
           record,
         });
         heldBack += 1;
+      } else if (outcome.kind === "inferred") {
+        const { content } = outcome;
+        inferred = {
+          ...outcome,
+          key: candidate.key,
+          failure: {
+            reason: "rejected",
+            at: ctx.clock(),
+            record,
+            content,
+            verdict: "inferred",
+          },
+        };
+        counts.rejected += 1;
+        failuresInARow += 1;
       } else {
         const { reason, content } = outcome;
         failures.set(
@@ -534,6 +612,18 @@ export const explainers: Source = {
     // A fault at the last opinion leaves the loop without another look.
     if (counts.unexpected > 0) stoppedBy = "error";
 
+    if (inferred && (isAccountFine || stoppedBy === "rejections")) {
+      failures.set(inferred.key, inferred.failure);
+    } else if (inferred) {
+      // No other opinion got a clear answer, so the account can still be at fault. Then the run
+      // fails as the last one did. That holds up nothing, because no other opinion got through.
+      counts.rejected -= 1;
+      firstRejection = null;
+      stoppedAt = inferred.stop;
+      runError ??= `explainers: ${inferred.error}`;
+      if (stoppedBy !== "error") stoppedBy = "account";
+    }
+
     const { pdfUnavailable, pdfFailed, ...otherCounts } = counts;
     const summary = {
       candidates: candidates.length,
@@ -545,7 +635,10 @@ export const explainers: Source = {
       pdfFailed: pdfFailed + pdfUnavailable,
       requests,
       ...used,
+      rejectedInferred:
+        inferred && failures.get(inferred.key) === inferred.failure ? 1 : 0,
       stoppedBy,
+      stoppedAt,
       firstRejection,
       failures: [...failures].map(([key, failure]) =>
         failureEntry(key, failure),

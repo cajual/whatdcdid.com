@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import type { IngestEnv } from "../env";
 import { type ExplainerBody, explainerSchema } from "../lib/explainers";
 import { countPages } from "./opinion-pdf";
 import { describeOpinion, type OpinionFacts, systemPrompt } from "./prompt";
@@ -19,11 +20,15 @@ const timeoutMs = 8 * 60_000;
 const maxRetries = 0;
 // Bounds what one request can cost. The API itself takes 600 pages.
 const maxPages = 120;
-// For a file whose pages cannot be counted. The Court's files of 50 pages and more had at least
-// 5,200 bytes a page on 2026-12-31, so this is at most about 115 pages.
+// The count of pages can be wrong, so the size is limited too. The largest of the Court's files
+// with up to 120 pages had 1,208,669 bytes on 2026-12-31. The API takes 32 MB.
+const maxBytes = 1_250_000;
+// The Court's files had at least 5,223 bytes a page, so one of this size has at most about 115
+// pages, whatever the count says.
 const maxBytesUncounted = 600_000;
-// The API takes a request of 32 MB. The rest of it needs far less than the 100 KB left here.
-const maxEncodedBytes = 32_000_000 - 100_000;
+// A larger file with more than this for each page counted must have pages that were not counted.
+// The Court's files had at most 50,292.
+const maxBytesPerPage = 60_000;
 
 /** The part of the SDK's client that the loader uses. */
 export type ExplainerClient = { messages: Pick<Anthropic.Messages, "stream"> };
@@ -42,6 +47,18 @@ export function createExplainerClient(
   });
 }
 
+/** Why the source may not use the model. */
+export type ExplainersSkipped = "off" | "no key";
+
+/** The client, if EXPLAINERS turns the source on and there is a key. */
+export function chooseExplainerClient(
+  env: IngestEnv,
+): ExplainerClient | ExplainersSkipped {
+  if (!env.EXPLAINERS) return "off";
+  if (!env.ANTHROPIC_API_KEY) return "no key";
+  return createExplainerClient(env.ANTHROPIC_API_KEY);
+}
+
 export interface Usage {
   /** Input at the full price or written to the cache. */
   inputTokens: number;
@@ -58,14 +75,14 @@ export type Explanation = { usage: Usage } & (
   | { kind: "discarded"; reason: Discarded }
 );
 
-/** Whether the file is over our limit on pages or the API's on size. */
+/** Whether the file has too many pages, by their count or by its size. */
 export function isTooLarge(pdf: Buffer): boolean {
-  const encodedBytes = Math.ceil(pdf.byteLength / 3) * 4;
+  const bytes = pdf.byteLength;
   const pages = countPages(pdf);
   return (
-    encodedBytes > maxEncodedBytes ||
     pages > maxPages ||
-    (pages === 0 && pdf.byteLength > maxBytesUncounted)
+    bytes > maxBytes ||
+    (bytes > maxBytesUncounted && bytes > pages * maxBytesPerPage)
   );
 }
 
@@ -164,12 +181,19 @@ export async function explainOpinion(
 
 /**
  * What a failed request means for the run. `account`: every later request would fail too, as
- * with a bad key or a request that is wrong whatever the document. `temporary`: the next run may
+ * with a bad key. `request`: the API refused the request and did not say that the document is at
+ * fault, so it can be the account, the request, or the document. `temporary`: the next run may
  * succeed. `timedOut`: our own limit on time ended it. `tooLarge` and `rejected`: the API does
  * not accept this document. `unexpected`: not an error of the API, so a fault in our code.
  */
 export type CallFailure =
-  "account" | "temporary" | "timedOut" | "tooLarge" | "rejected" | "unexpected";
+  | "account"
+  | "request"
+  | "temporary"
+  | "timedOut"
+  | "tooLarge"
+  | "rejected"
+  | "unexpected";
 
 // The codes of a 400 that name the document: the file is corrupt or cannot be rendered, or the
 // PDFs hold too much text. A request has one document, so it is the one meant.
@@ -212,9 +236,20 @@ export function classifyCallError(error: unknown): CallFailure {
   ) {
     return "temporary";
   }
-  // Includes every other 400. An empty credit balance, a limit on spending, and a setting for
-  // data retention can all be answered with one, and only their words tell them apart.
-  return "account";
+  // Every other 400, and a 422. An empty credit balance, a limit on spending, and a setting for
+  // data retention can all be answered with a 400, and only their words tell them apart.
+  const isRefusal =
+    error.status === undefined || [400, 422].includes(error.status);
+  return isRefusal && error.type === "invalid_request_error"
+    ? "request"
+    : "account";
+}
+
+/** The API's answer without its words, to compare two answers by. */
+export function summarizeCallError(error: unknown): string {
+  if (!(error instanceof Anthropic.APIError)) return "- - -";
+  const { status, type, errorCode } = error;
+  return `${status ?? "-"} ${type ?? "-"} ${errorCode ?? "-"}`;
 }
 
 /**
