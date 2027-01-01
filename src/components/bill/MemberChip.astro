@@ -1,0 +1,20 @@
+---
+import { memberPath, placeName } from "../../lib/format";
+import { partyClass } from "../../lib/parties";
+import type { BillMember } from "../../queries/as-of";
+
+// A member's name as a button to their page, with the letter of their party beside a dot in its
+// colour. Either is left out when the stored records do not settle it.
+
+type Props = { member: BillMember };
+
+const { member } = Astro.props;
+const { party, stateCode } = member;
+---
+
+<span class="chip-row linked">
+  <a class="cover" href={memberPath(member.bioguideId)}>{member.name}</a>{" "}
+  <span class="from">
+    {party && <><i class:list={["dot", partyClass(party.name)]} aria-hidden="true"></i><abbr title={party.name}>{party.letter}</abbr></>}{party && stateCode && ", "}{stateCode && placeName(stateCode)}
+  </span>
+</span>

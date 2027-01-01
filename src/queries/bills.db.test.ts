@@ -8,10 +8,13 @@ import {
   republican,
   reserved,
 } from "../../test/db/rows";
+import { addVote, cast } from "../../test/db/votes";
+import { MILESTONES_VERSION } from "../congress/bill-stage";
 import { createDb } from "../db/client";
 import {
   billActions,
   billCosponsors,
+  billCostEstimates,
   billStages,
   billSummaries,
   bills,
@@ -21,6 +24,7 @@ import { type DisplayStage, displayStage } from "../lib/stages";
 import { displayStageSql } from "./bill-rows";
 import {
   billEvents,
+  billPage,
   billsListPage,
   getBill,
   listBills,
@@ -32,7 +36,7 @@ import {
 const { db, close } = createDb(process.env.TEST_DATABASE_URL ?? "");
 
 beforeEach(async () => {
-  await db.execute("truncate table members, bills cascade");
+  await db.execute("truncate table members, bills, votes cascade");
 });
 
 afterAll(close);
@@ -190,6 +194,17 @@ describe("getBill", () => {
         actionDesc: "Introduced in House",
         textHtml: "<p>Text</p>",
       },
+      dates: {
+        passedHouseOn: null,
+        passedSenateOn: null,
+        failedHouseOn: null,
+        failedSenateOn: null,
+        becameLawOn: null,
+        sentToPresidentOn: null,
+        vetoedOn: null,
+      },
+      costEstimates: [],
+      hasAllCostEstimates: false,
     });
   });
 
@@ -501,6 +516,144 @@ describe("getBill", () => {
       .insert(billSummaries)
       .values(summary(2, "2025-05-22", "2025-05-23T00:00:00Z"));
     expect((await getBill(db, hr1))?.summary?.actionDesc).toBe("Summary 2");
+  });
+});
+
+describe("the steps of a bill", () => {
+  test("have the stored dates, and those with the president from the actions", async () => {
+    const billId = await addBill(db, "hr", 1, {
+      stage: "vetoed",
+      passedHouseOn: "2025-02-01",
+      passedSenateOn: "2025-03-01",
+      milestonesVersion: MILESTONES_VERSION,
+    });
+    await db.insert(billActions).values(
+      [
+        ["31000", "2025-03-20", "Vetoed by President."],
+        ["28000", "2025-03-10", "Presented to President."],
+        ["8000", "2025-02-01", "Passed House"],
+      ].map(([actionCode, actionDate = "", text], position) => ({
+        billId,
+        position,
+        actionDate,
+        actionCode,
+        text,
+      })),
+    );
+    expect((await getBill(db, hr1))?.dates).toEqual({
+      passedHouseOn: "2025-02-01",
+      passedSenateOn: "2025-03-01",
+      failedHouseOn: null,
+      failedSenateOn: null,
+      becameLawOn: null,
+      sentToPresidentOn: "2025-03-10",
+      vetoedOn: "2025-03-20",
+    });
+  });
+
+  test("have no date that older rules filled", async () => {
+    await addBill(db, "hr", 1, {
+      passedHouseOn: "2025-02-01",
+      milestonesVersion: MILESTONES_VERSION - 1,
+    });
+    expect((await getBill(db, hr1))?.dates.passedHouseOn).toBeNull();
+  });
+});
+
+describe("the cost estimates of a bill", () => {
+  const estimate = (id: number, day: string) => ({
+    title: `Estimate ${id}`,
+    description: null,
+    publishedAt: new Date(`${day}T14:00:00Z`),
+    url: `https://www.cbo.gov/publication/${id}`,
+  });
+
+  test("are newest first, and those of one time in the order of the record", async () => {
+    const billId = await addBill(db, "hr", 1, { costEstimatesLoaded: true });
+    const [old, first, second] = [
+      estimate(1, "2025-02-01"),
+      estimate(2, "2025-03-01"),
+      estimate(3, "2025-03-01"),
+    ];
+    await db.insert(billCostEstimates).values(
+      [old, first, second].map((each, position) => ({
+        ...each,
+        billId,
+        position,
+      })),
+    );
+    expect((await getBill(db, hr1))?.costEstimates).toEqual([
+      first,
+      second,
+      old,
+    ]);
+  });
+
+  test("say whether they are all that the detail lists", async () => {
+    await addBill(db, "hr", 1, { costEstimatesLoaded: true });
+    expect(await getBill(db, hr1)).toMatchObject({
+      costEstimates: [],
+      hasAllCostEstimates: true,
+    });
+    // One of them could not be read.
+    const billId = await addBill(db, "hr", 2);
+    const read = estimate(1, "2025-02-01");
+    await db.insert(billCostEstimates).values({ ...read, billId, position: 0 });
+    expect(await getBill(db, { ...hr1, number: 2 })).toMatchObject({
+      costEstimates: [read],
+      hasAllCostEstimates: false,
+    });
+  });
+});
+
+describe("billPage", () => {
+  test("gives each vote the parties of its own record", async () => {
+    await addBill(db, "hr", 1);
+    const bill = hr1;
+    await addVote(db, 7, [...cast("D", 2, "yea"), ...cast("R", 1, "nay")], {
+      bill,
+    });
+    await addVote(db, 7, [...cast("R", 3, "yea"), ...cast("I", 1, "present")], {
+      bill,
+      chamber: "senate",
+    });
+    await addVote(db, 8, cast("D", 5, "yea"));
+    const page = await billPage(db, hr1);
+    expect(
+      page?.votes.map(({ chamber, parties }) => [chamber, parties]),
+    ).toEqual([
+      [
+        "house",
+        [
+          { party: "D", yeas: 2, nays: 0 },
+          { party: "R", yeas: 0, nays: 1 },
+        ],
+      ],
+      [
+        "senate",
+        [
+          { party: "I", yeas: 0, nays: 0 },
+          { party: "R", yeas: 3, nays: 0 },
+        ],
+      ],
+    ]);
+  });
+
+  test("counts the bills of the same Congress by stage, and those with the same topic", async () => {
+    await addBill(db, "hr", 1, { policyArea: "Taxation" });
+    await addBill(db, "hr", 2, { policyArea: "Taxation", stage: "law" });
+    await addBill(db, "hr", 3, { policyArea: "Health" });
+    await addBill(db, "hr", 4);
+    await addBill(db, "hr", 5, listedOnly);
+    await addBill(db, "hr", 6, { policyArea: "Taxation", congress: 118 });
+    expect((await billPage(db, hr1))?.scale).toEqual([
+      { stage: "in-committee", count: 3, labeled: 2, sameTopic: 1 },
+      { stage: "law", count: 1, labeled: 1, sameTopic: 1 },
+      { stage: "not-loaded", count: 1, labeled: 0, sameTopic: 0 },
+    ]);
+    // Without a topic, no bill shares it, and the others without one are not counted as if they did.
+    const page = await billPage(db, { ...hr1, number: 4 });
+    expect(page?.scale.map(({ sameTopic }) => sameTopic)).toEqual([0, 0, 0]);
   });
 });
 

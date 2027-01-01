@@ -1,0 +1,109 @@
+---
+import { partyShares } from "../../lib/bill-page";
+import { formatCount, formatDate } from "../../lib/format";
+import { letterLabel, partyClass, partyOfLetter } from "../../lib/parties";
+import { resultScale } from "../../lib/result-bar";
+import { votePath } from "../../lib/site";
+import {
+  castLabels,
+  outcomeLabel,
+  requirementLine,
+  tieLine,
+  voteHeadline,
+  voteKindLabels,
+  voteShortName,
+} from "../../lib/votes";
+import type { BillVote } from "../../queries/bills";
+
+// One roll-call vote on the page of its bill: yes and no as large figures over a bar, with a line
+// at the share that was needed and the parties along the same bar. A screen reader gets the
+// figures and the sentences and not the drawing.
+
+type Props = { vote: BillVote; lead?: boolean };
+
+const { vote, lead = false } = Astro.props;
+const { kind, yeas, nays, present, notVoting, requirement } = vote;
+const outcome = outcomeLabel(vote);
+const hasSides = kind !== "quorum" && kind !== "election" && yeas + nays > 0;
+const scale = hasSides
+  ? resultScale(
+      [
+        { key: "yea", total: yeas },
+        { key: "nay", total: nays },
+        { key: "present", total: present },
+        { key: "not-voting", total: notVoting },
+      ],
+      requirement,
+    )
+  : null;
+const shares = scale ? partyShares(vote.parties, vote, scale) : [];
+const sides = (["yes", "no"] as const)
+  .map((cast) => ({
+    cast,
+    parties: shares.filter((share) => share.cast === cast),
+  }))
+  .filter(({ parties }) => parties.length > 0);
+const needed = requirementLine(requirement);
+const tie = tieLine(vote);
+// The Senate's title names the amendment itself.
+const about = vote.subject ?? vote.amendment;
+---
+
+<li class:list={["vote", { lead }]}>
+  <p class="when">
+    <time datetime={vote.votedOn}>{formatDate(vote.votedOn)}</time>{" "}
+    <span class="kind">{voteKindLabels[kind]}</span>
+  </p>
+  <h3>{voteHeadline(vote).headline}</h3>
+  {about && <p class="about">{about}</p>}{" "}
+  {outcome && (
+    <p class:list={["result", vote.outcome]}>
+      {vote.outcome && (
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d={vote.outcome === "passed" ? "M2 8.500l4 4L14 3.500" : "M3 3l10 10M13 3L3 13"} />
+        </svg>
+      )}
+      {outcome}
+    </p>
+  )}
+  {kind === "quorum" ? (
+    <p class="tally"><span><b>{formatCount(present)}</b> present</span></p>
+  ) : kind !== "election" && (
+    <p class="tally">
+      <span><b>{formatCount(yeas)}</b> yes</span>{" "}
+      <span><b>{formatCount(nays)}</b> no</span>
+    </p>
+  )}
+  {scale && (
+    <div class="bars" aria-hidden="true">
+      <svg class="sides">
+        <rect class="rest" width="100%" height="100%" />
+        <rect class="no" x={`${100 - scale.no}%`} width={`${scale.no}%`} height="100%" />
+        <rect class="yes" width={`${scale.yes}%`} height="100%" />
+        {scale.needed !== null && <line x1={`${scale.needed}%`} x2={`${scale.needed}%`} y1="-25%" y2="125%" />}
+      </svg>
+      {shares.length > 0 && (
+        <svg class="parties">
+          {shares.map(({ letter, x, width }) => (
+            <rect class={partyClass(partyOfLetter(letter))} x={`${x}%`} width={`${width}%`} height="100%" />
+          ))}
+        </svg>
+      )}
+    </div>
+  )}
+  {needed && <p class:list={["need", { marked: scale?.needed != null }]}>{needed}</p>}
+  {tie && <p class="need">{tie}</p>}
+  {sides.map(({ cast, parties }) => (
+    <p class="split">
+      <span class="cast">Voted {cast}:</span>{" "}
+      {parties.map(({ letter, count }) => (
+        <span class="party"><i class:list={["dot", partyClass(partyOfLetter(letter))]} aria-hidden="true"></i>{formatCount(count)} {letterLabel(letter, count)}</span>
+      )).flatMap((party) => [party, " "])}
+    </p>
+  ))}
+  <p class="absent">
+    {present > 0 && kind !== "quorum" && <span>{castLabels.present}: <b>{formatCount(present)}</b></span>}{" "}
+    <span>{castLabels["not-voting"]}: <b>{formatCount(notVoting)}</b></span>
+  </p>
+  <p class="to-vote"><a class="go" href={votePath(vote)}>{voteShortName(vote)}</a></p>
+</li>

@@ -37,6 +37,7 @@ import {
   type BillStage,
   billActions,
   billCosponsors,
+  billCostEstimates,
   billSummaries,
   bills as billsTable,
 } from "../../db/schema";
@@ -48,6 +49,7 @@ import {
   type Fetched,
   fetchDetails,
   isShort,
+  maxFailedIds,
   type ShortList,
   storeDetails,
   summarizeFailures,
@@ -86,8 +88,12 @@ type Candidate = BillKey &
     detailVersion: string | null;
   };
 
-/** A bill's detail and lists, or "unchanged" if the stored ones are up to date. */
-type BillAnswer = ChangedBill | "unchanged";
+/** A bill's detail and lists, or only its cost estimates if the stored ones are up to date. */
+type BillAnswer = ChangedBill | UnchangedBill;
+
+type CostEstimates = Pick<BillDetail, "costEstimates" | "costEstimatesDropped">;
+
+type UnchangedBill = { detail: null } & CostEstimates;
 
 type ChangedBill = {
   detail: BillDetail;
@@ -215,7 +221,10 @@ async function fetchBill(
   const detail = await client.get(path, billDetail);
   if (labelOf(detail) !== label) return null;
   const version = versionOf(detail);
-  if (version === detailVersion) return "unchanged";
+  if (version === detailVersion) {
+    const { costEstimates, costEstimatesDropped } = detail;
+    return { detail: null, costEstimates, costEstimatesDropped };
+  }
   // A list the detail counts as empty is not worth a request.
   return {
     detail,
@@ -275,6 +284,58 @@ async function loadIds(tx: Tx): Promise<(candidate: Candidate) => number> {
   };
 }
 
+/**
+ * Replaces a bill's cost estimates. Nothing in a detail's version shows that an estimate was added,
+ * so this also runs for a bill that is otherwise unchanged. A bill with one that could not be read
+ * does not count as loaded, so that its page does not call the list complete.
+ */
+async function storeCostEstimates(
+  tx: Tx,
+  billId: number,
+  { costEstimates, costEstimatesDropped }: CostEstimates,
+) {
+  await tx
+    .delete(billCostEstimates)
+    .where(eq(billCostEstimates.billId, billId));
+  const rows = costEstimates.map((estimate, position) => ({
+    ...estimate,
+    billId,
+    position,
+  }));
+  for (const chunk of inChunks(rows)) {
+    await tx.insert(billCostEstimates).values(chunk);
+  }
+  await tx
+    .update(billsTable)
+    .set({ costEstimatesLoaded: costEstimatesDropped === 0 })
+    .where(eq(billsTable.id, billId));
+}
+
+/** Stores the estimates of a bill whose detail is otherwise the stored one. */
+async function storeUnchanged(tx: Tx, billId: number, bill: UnchangedBill) {
+  await storeCostEstimates(tx, billId, bill);
+  await tx
+    .update(billsTable)
+    .set({ needsDetail: false, detailFailedAt: null })
+    .where(eq(billsTable.id, billId));
+}
+
+/** The summary's fields about estimates that could not be read, with the first bills that had one. */
+function summarizeDroppedEstimates(fetched: Fetched<Candidate, BillAnswer>[]) {
+  const dropped = fetched
+    .map(({ record, detail: answer }) => ({
+      label: record.label,
+      count: (answer.detail ?? answer).costEstimatesDropped,
+    }))
+    .filter(({ count }) => count > 0);
+  return {
+    droppedEstimates: dropped.reduce((total, { count }) => total + count, 0),
+    droppedEstimateIds: dropped
+      .slice(0, maxFailedIds)
+      .map(({ label, count }) => `${label}: ${count}`),
+  };
+}
+
 async function storeBill(
   tx: Tx,
   billId: number,
@@ -298,6 +359,7 @@ async function storeBill(
   for (const rows of inChunks(summaries.map(toRow))) {
     await tx.insert(billSummaries).values(rows);
   }
+  await storeCostEstimates(tx, billId, detail);
 
   const { type, title, laws } = detail;
   await tx
@@ -486,26 +548,28 @@ export const bills: Source = {
       minRequestsPerBill,
       fetchBill,
     );
-    const unchanged: Candidate[] = [];
+    const unchanged: Fetched<Candidate, UnchangedBill>[] = [];
     const changed: Fetched<Candidate, ChangedBill>[] = [];
-    for (const { record, detail } of fetched) {
-      if (detail === "unchanged") unchanged.push(record);
-      else changed.push({ record, detail });
+    for (const { record, detail: answer } of fetched) {
+      if (answer.detail === null) unchanged.push({ record, detail: answer });
+      else changed.push({ record, detail: answer });
     }
 
     await upsertListed(tx, listed);
     const idOf = await loadIds(tx);
-    await tx
-      .update(billsTable)
-      .set({ needsDetail: false, detailFailedAt: null })
-      .where(inArray(billsTable.id, unchanged.map(idOf)));
+    const upToDate = await storeDetails(
+      tx,
+      unchanged,
+      (savepoint, candidate, bill) =>
+        storeUnchanged(savepoint, idOf(candidate), bill),
+    );
     const { storedCount, rejected } = await storeDetails(
       tx,
       changed,
       (savepoint, candidate, bill) =>
         storeBill(savepoint, idOf(candidate), bill, now),
     );
-    failures.push(...rejected);
+    failures.push(...upToDate.rejected, ...rejected);
     await tx
       .update(billsTable)
       .set({ detailFailedAt: now })
@@ -518,7 +582,7 @@ export const bills: Source = {
     const failureSummary = summarizeFailures(
       "bills",
       failures,
-      storedCount + unchanged.length,
+      storedCount + upToDate.storedCount,
     );
     await closeEndedCongresses(
       tx,
@@ -529,8 +593,9 @@ export const bills: Source = {
     return endRun("bills", shortLists, {
       listed: listed.length,
       fetched: storedCount,
-      unchanged: unchanged.length,
+      unchanged: upToDate.storedCount,
       ...failureSummary,
+      ...summarizeDroppedEstimates(fetched),
       pending: await tx.$count(billsTable, eq(billsTable.needsDetail, true)),
       requests: budget - client.remaining,
       stoppedBy,

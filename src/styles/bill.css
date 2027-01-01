@@ -1,0 +1,1605 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: the rules stand in the order of the page, so a later part can have a simpler selector than an earlier one. */
+/*
+ * The page of one bill: chapters as wide as the page, each in flat colours, with the Congress line
+ * running down them from one side to the other. What each shows is in docs/wiki/bill-page.md.
+ *
+ * Every size that follows the page is in cqi, a share of .bill-page and not of the window, so that a
+ * scrollbar changes nothing. The line is measured in --u, as in metro.css: the colour is 4 wide and
+ * the edge in ink 1 on each side. It is rounded to whole pixels, so that boxes and drawings meet.
+ */
+.bill-page {
+  container-type: inline-size;
+  overflow-x: clip;
+  --line-ink: #1b1710;
+  --casing: #f8f4ea;
+}
+
+[data-theme="dark"] .bill-page {
+  --casing: #5c6068;
+}
+
+.bill-page > * {
+  --u: 2px;
+  /* From the side of the page to the middle of the line, and to the text beside it. */
+  --lx: 4.8cqi;
+  --pad: 10.5cqi;
+  --far: 5cqi;
+  --big: 13.5cqi;
+}
+
+@container (min-width: 700px) {
+  .bill-page > * {
+    --u: 3px;
+    --lx: 3.4cqi;
+    --pad: 8cqi;
+    --far: 4cqi;
+    --big: 10cqi;
+  }
+}
+
+@container (min-width: 1100px) {
+  .bill-page > * {
+    --u: 0.25cqi;
+    --lx: 2.9cqi;
+    --pad: 7.5cqi;
+    --big: 7.6cqi;
+  }
+}
+
+@supports (width: round(1px, 1px)) {
+  @container (min-width: 1100px) {
+    .bill-page > * {
+      --u: round(0.25cqi, 1px);
+      --lx: round(2.9cqi, 1px);
+    }
+  }
+}
+
+/* ---------- the line ---------- */
+.bill-page :is(.crossing, .journey) svg {
+  fill: none;
+  pointer-events: none;
+}
+
+.bill-page .casing {
+  stroke: var(--casing);
+  stroke-width: 6.7;
+}
+
+.bill-page .edge {
+  stroke: var(--line-ink);
+  stroke-width: 6;
+}
+
+.bill-page .fill {
+  stroke: var(--run, var(--congress-line));
+  stroke-width: 4;
+}
+
+/* A straight piece. Its casing is one pixel on each side. */
+.leg::before,
+.crossing .level,
+.journey li::before,
+.journey li::after,
+.journey .president-line::before {
+  --w: calc(6 * var(--u) + 2px);
+  position: absolute;
+  background: linear-gradient(
+    var(--way, 90deg),
+    var(--casing) 1px,
+    var(--line-ink) 1px calc(1px + var(--u)),
+    var(--run, var(--congress-line)) calc(1px + var(--u))
+      calc(1px + 5 * var(--u)),
+    var(--line-ink) calc(1px + 5 * var(--u)) calc(1px + 6 * var(--u)),
+    var(--casing) calc(1px + 6 * var(--u))
+  );
+  content: "";
+  forced-color-adjust: none;
+}
+
+/* One pixel over each end, so that no gap shows where two pieces meet. */
+.leg::before {
+  z-index: 1;
+  inset: -1px auto -1px calc(var(--lx) - var(--w) / 2);
+  width: var(--w);
+}
+
+.right > .leg::before {
+  right: calc(var(--lx) - var(--w) / 2);
+  left: auto;
+}
+
+.crossing {
+  position: relative;
+  z-index: 1;
+  height: calc(58 * var(--u));
+  pointer-events: none;
+}
+
+.crossing svg {
+  position: absolute;
+  top: 0;
+  left: calc(var(--lx) - 5 * var(--u));
+  width: calc(45 * var(--u));
+  height: calc(33 * var(--u));
+}
+
+.crossing svg + svg {
+  top: auto;
+  right: calc(var(--lx) - 5 * var(--u));
+  bottom: 0;
+  left: auto;
+  rotate: 180deg;
+}
+
+.crossing .level {
+  --way: 180deg;
+  top: calc(29 * var(--u) - var(--w) / 2);
+  right: calc(var(--lx) + 39 * var(--u));
+  left: calc(var(--lx) + 39 * var(--u));
+  height: var(--w);
+}
+
+/* The drawing is from the left to the right, and turned over for the way back. */
+.crossing.to-left {
+  scale: -1 1;
+}
+
+/* A stop is on the level part above the title, or beside the title. */
+.stop {
+  position: absolute;
+  z-index: 3;
+  width: calc(10 * var(--u));
+  height: calc(10 * var(--u));
+  border: calc(1.7 * var(--u)) solid var(--line-ink);
+  border-radius: 50%;
+  background: #f8f4ea;
+  translate: -50% -50%;
+}
+
+.crossing .stop {
+  top: calc(29 * var(--u));
+  left: calc(var(--lx) + 46 * var(--u));
+}
+
+.crossing.to-left .stop {
+  right: calc(var(--lx) + 46 * var(--u));
+  left: auto;
+  translate: 50% -50%;
+}
+
+.stop.beside-title {
+  top: calc(var(--top) + 0.42 * var(--big));
+  left: var(--lx);
+}
+
+.right .stop.beside-title {
+  right: var(--lx);
+  left: auto;
+  translate: 50% -50%;
+}
+
+/* Where a chart is as wide as the page, the line goes through a tunnel. */
+.port {
+  position: absolute;
+  z-index: 2;
+  left: calc(var(--lx) - 5.5 * var(--u));
+  width: calc(11 * var(--u));
+  height: calc(7 * var(--u));
+  border: 2px solid var(--casing);
+  background: var(--line-ink);
+}
+
+.right .port {
+  right: calc(var(--lx) - 5.5 * var(--u));
+  left: auto;
+}
+
+.port.into {
+  bottom: 0;
+  border-bottom: 0;
+  border-radius: 99em 99em 0 0;
+}
+
+.port.out {
+  top: 0;
+  border-top: 0;
+  border-radius: 0 0 99em 99em;
+}
+
+/* ---------- chapters ---------- */
+/* The next chapter's colour starts above its content, behind the end of this one. */
+.bill-page .chapter {
+  --fg: var(--ink);
+  --back: var(--bg);
+  --up: 4cqi;
+  position: relative;
+  display: flow-root;
+  margin: 0;
+  color: var(--fg);
+}
+
+.chapter::before {
+  position: absolute;
+  z-index: 0;
+  inset: calc(-1 * var(--up)) 0 -2px;
+  background: var(--back);
+  clip-path: var(--shape, none);
+  content: "";
+}
+
+.leg {
+  --top: max(1rem, 1.6cqi);
+  position: relative;
+  display: flow-root;
+  padding: var(--top) var(--far) 1.6rem var(--pad);
+}
+
+.right > .leg {
+  padding-right: var(--pad);
+  padding-left: var(--far);
+}
+
+.chapter > .leg:last-child {
+  padding-bottom: 8cqi;
+}
+
+.leg > * {
+  position: relative;
+  z-index: 2;
+}
+
+.leg > :is(.stop, .port) {
+  position: absolute;
+}
+
+.bill-page .does {
+  --back: #ffb694;
+  --shape: polygon(0 4cqi, 100% 0, 100% 100%, 0 100%);
+}
+
+.bill-page .votes {
+  --back: #f7b917;
+}
+
+.votes::before {
+  border-radius: 100% 0 0 0 / 4cqi 0 0 0;
+}
+
+.bill-page .cost {
+  --back: #0e4b35;
+  --fg: #f6efcf;
+  --shape: polygon(
+    0 4cqi,
+    7% 1cqi,
+    15% 3cqi,
+    24% 0.6cqi,
+    35% 3.4cqi,
+    47% 1.2cqi,
+    58% 3.6cqi,
+    70% 0.8cqi,
+    81% 2.6cqi,
+    92% 0,
+    100% 2cqi,
+    100% 100%,
+    0 100%
+  );
+}
+
+.bill-page .who {
+  --back: var(--bg);
+  --shape: polygon(0 0, 100% 4cqi, 100% 100%, 0 100%);
+}
+
+.bill-page .scale {
+  --back: #1b1710;
+  --fg: #f8f4ea;
+  --shape: polygon(0 4cqi, 100% 0, 100% 100%, 0 100%);
+}
+
+.scale h2,
+.scale .fact b {
+  color: #f7b917;
+}
+
+.bill-page .history {
+  --back: #f6efcf;
+  --shape: polygon(
+    0 4cqi,
+    20% 4cqi,
+    20% 3cqi,
+    40% 3cqi,
+    40% 2cqi,
+    60% 2cqi,
+    60% 1cqi,
+    80% 1cqi,
+    80% 0,
+    100% 0,
+    100% 100%,
+    0 100%
+  );
+}
+
+.bill-page .onward {
+  --back: #dccbf4;
+  --shape: polygon(0 0, 100% 4cqi, 100% 100%, 0 100%);
+}
+
+/* In the dark theme the colours and the page change places: grey behind, and the colour in the type. */
+[data-theme="dark"] .bill-page .chapter {
+  --back: #1e2023;
+}
+
+[data-theme="dark"] .bill-page :is(.way, .who) {
+  --back: #141517;
+}
+
+[data-theme="dark"] .bill-page :is(.votes, .scale) {
+  --back: #0c0d0e;
+}
+
+[data-theme="dark"] .bill-page .cost {
+  --back: #26292d;
+}
+
+[data-theme="dark"] .bill-page .history {
+  --back: #1b1d20;
+}
+
+[data-theme="dark"] .does h2 {
+  color: #ffb694;
+}
+
+[data-theme="dark"] :is(.votes, .way) h2,
+[data-theme="dark"] .votes .tally b {
+  color: #f7b917;
+}
+
+[data-theme="dark"] .cost h2 {
+  color: #3fb08a;
+}
+
+[data-theme="dark"] .onward h2 {
+  color: #dccbf4;
+}
+
+/* ---------- type ---------- */
+.bill-page h2 {
+  max-width: 9.5em;
+  margin: 0 0 1.4rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 900 var(--big) / 0.86 var(--head);
+  letter-spacing: -0.04em;
+  word-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.bill-page h3 {
+  margin-bottom: 0.5rem;
+  font-size: 1.4rem;
+  word-spacing: 0.06em;
+}
+
+.bill-page .note,
+.bill-page .member-note {
+  max-width: 60rem;
+  margin-bottom: 0.7rem;
+  color: inherit;
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+
+.bill-page .leg a {
+  text-decoration-color: currentcolor;
+}
+
+.bill-page .leg :focus-visible {
+  outline-color: var(--fg);
+}
+
+.bill-page .say {
+  max-width: 36rem;
+  font: 700 1.35rem / 1.25 var(--head);
+  word-spacing: 0.06em;
+}
+
+.bill-page summary {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  min-height: 2.75rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.bill-page .go {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0.45em 1.1em 0.5em;
+  background: var(--fg);
+  color: var(--back);
+  font: 800 1.1rem / 1.1 var(--head);
+  text-decoration: none;
+}
+
+.bill-page .go::after {
+  margin-left: 0.6em;
+  content: "→" / "";
+}
+
+.bill-page .go:hover {
+  rotate: -1.5deg;
+}
+
+.bill-page .dot {
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  border-radius: 50%;
+  background: var(--ind);
+  forced-color-adjust: none;
+}
+
+.bill-page .dot.democrat {
+  background: var(--dem);
+}
+
+.bill-page .dot.republican {
+  background: var(--rep);
+}
+
+/* ---------- the head ---------- */
+.bill-page .head {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 1rem;
+  padding: 1.6rem var(--far) 9cqi;
+  background: #f7b917;
+  color: #1b1710;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 5cqi), 0 100%);
+}
+
+[data-theme="dark"] .bill-page .head {
+  background: var(--surface);
+  color: #f7b917;
+}
+
+/* The letters of the title are taller than its line, and would take the clicks. */
+.head .tags {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  margin: 0;
+}
+
+.head .topic {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0.2rem 1rem;
+  border-radius: 99em;
+  background: var(--line-ink);
+  color: #f8f4ea;
+  font: 800 1rem / 1.1 var(--head);
+  text-decoration: none;
+}
+
+[data-theme="dark"] .head .topic {
+  background: #f8f4ea;
+  color: #1b1710;
+}
+
+.head .topic:hover {
+  text-decoration: underline;
+}
+
+/* As wide as the page allows. `titleWidths` gives the width of each name in parts of its size. */
+.bill-page h1 {
+  margin: 1rem 0 1.2rem -0.04em;
+  font: 900 min(calc(88cqi / var(--one)), 44cqi) / 0.84 var(--sans);
+  letter-spacing: -0.05em;
+}
+
+[data-phone="2"] {
+  --one: 2;
+}
+[data-phone="2.5"] {
+  --one: 2.5;
+}
+[data-phone="3"] {
+  --one: 3;
+}
+[data-phone="3.5"] {
+  --one: 3.5;
+}
+[data-phone="4"] {
+  --one: 4;
+}
+[data-phone="4.5"] {
+  --one: 4.5;
+}
+[data-phone="5"] {
+  --one: 5;
+}
+[data-phone="5.5"] {
+  --one: 5.5;
+}
+[data-phone="6"] {
+  --one: 6;
+}
+
+@container (min-width: 700px) {
+  .bill-page h1 {
+    font-size: min(calc(90cqi / var(--one)), 27cqi);
+  }
+
+  [data-wide="2"] {
+    --one: 2;
+  }
+  [data-wide="2.5"] {
+    --one: 2.5;
+  }
+  [data-wide="3"] {
+    --one: 3;
+  }
+  [data-wide="3.5"] {
+    --one: 3.5;
+  }
+  [data-wide="4"] {
+    --one: 4;
+  }
+  [data-wide="4.5"] {
+    --one: 4.5;
+  }
+  [data-wide="5"] {
+    --one: 5;
+  }
+  [data-wide="5.5"] {
+    --one: 5.5;
+  }
+  [data-wide="6"] {
+    --one: 6;
+  }
+  [data-wide="6.5"] {
+    --one: 6.5;
+  }
+  [data-wide="7"] {
+    --one: 7;
+  }
+  [data-wide="7.5"] {
+    --one: 7.5;
+  }
+  [data-wide="8"] {
+    --one: 8;
+  }
+  [data-wide="8.5"] {
+    --one: 8.5;
+  }
+  [data-wide="9"] {
+    --one: 9;
+  }
+  [data-wide="9.5"] {
+    --one: 9.5;
+  }
+  [data-wide="10"] {
+    --one: 10;
+  }
+}
+
+.head .status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  align-items: center;
+  font-weight: 600;
+}
+
+.head .stage {
+  background: #1b1710;
+  color: #f7b917;
+}
+
+[data-theme="dark"] .head .stage {
+  background: #f7b917;
+  color: #1b1710;
+}
+
+.head a.stage {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+.head .title cite {
+  display: block;
+  max-width: 22em;
+  font: 800 1.7rem / 1.1 var(--head);
+  text-wrap: pretty;
+}
+
+.head .title cite.long {
+  font-size: 1.3rem;
+  line-height: 1.2;
+}
+
+.head .sentence {
+  max-width: 30rem;
+  margin-bottom: 0;
+  font: 700 1.35rem / 1.25 var(--head);
+  word-spacing: 0.06em;
+}
+
+.head .pending {
+  max-width: 46rem;
+  margin-top: 1.2rem;
+}
+
+.head .pending p {
+  margin: 0;
+  border-color: currentcolor;
+}
+
+.head .sun {
+  display: none;
+}
+
+@container (min-width: 1100px) {
+  .bill-page .head {
+    grid-template-columns: minmax(0, 1fr) 34cqi;
+    column-gap: 3cqi;
+    padding-left: var(--pad);
+  }
+
+  .head > :is(.tags, h1) {
+    grid-column: 1 / -1;
+  }
+
+  .head .title cite {
+    font-size: 2.3rem;
+  }
+
+  .head .title cite.long {
+    font-size: 1.6rem;
+  }
+
+  .head .sun {
+    display: block;
+    align-self: start;
+    width: 34cqi;
+    margin-bottom: -4cqi;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    overflow: hidden;
+  }
+
+  .head .sun img {
+    display: block;
+    width: 200%;
+    height: auto;
+    margin: -12% 0 0 -32%;
+  }
+}
+
+/* ---------- where the bill is ---------- */
+/* Narrow: each station is on the page's line, and the line is drawn by the steps themselves. */
+.journey {
+  --at: 1.1rem;
+  margin-bottom: 1.6rem;
+}
+
+.journey .leaves,
+.journey .climb {
+  display: none;
+}
+
+.journey ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.journey li {
+  position: relative;
+  min-height: calc(var(--at) + 3.4rem);
+  padding: calc(var(--at) - 0.8rem) 0 1.4rem;
+  line-height: 1.35;
+}
+
+/* The line from above to the station, and from the station on. */
+.journey li::before,
+.journey li::after {
+  left: calc(var(--lx) - var(--pad) - var(--w) / 2);
+  width: var(--w);
+}
+
+.journey li::before {
+  top: 0;
+  height: var(--at);
+}
+
+.journey li::after {
+  top: var(--at);
+  bottom: -1px;
+}
+
+.journey li[data-from="empty"]::before,
+.journey li[data-onward="empty"]::after,
+.journey li[data-onward="empty"] .climb {
+  --run: var(--back);
+}
+
+/* The ink of an empty piece would not show on the dark page. */
+[data-theme="dark"] .journey li[data-from="empty"]::before,
+[data-theme="dark"] .journey li[data-onward="empty"]::after,
+[data-theme="dark"] .journey li[data-onward="empty"] .climb,
+[data-theme="dark"] .journey li[data-state="todo"] .station {
+  --line-ink: #747982;
+}
+
+[data-theme="dark"] .journey li:last-child::after {
+  --line-ink: #1b1710;
+}
+
+/* After the last station the line goes on down the page. */
+.journey li:last-child::after {
+  --run: var(--congress-line);
+}
+
+.journey .station {
+  position: absolute;
+  z-index: 2;
+  top: var(--at);
+  left: calc(var(--lx) - var(--pad));
+  display: grid;
+  place-items: center;
+  width: calc(12 * var(--u));
+  height: calc(12 * var(--u));
+  border: calc(2 * var(--u)) solid var(--line-ink);
+  border-radius: 99em;
+  outline: 1px solid var(--casing);
+  background: #f8f4ea;
+  translate: -50% -50%;
+}
+
+/* A step that was reached has a full middle, and one that was not is empty. */
+.journey [data-state="done"] .station {
+  background: radial-gradient(var(--line-ink) 42%, #f8f4ea 46%);
+}
+
+.journey [aria-current] .station {
+  width: calc(16 * var(--u));
+  height: calc(16 * var(--u));
+  border-width: calc(2.6 * var(--u));
+  background: radial-gradient(var(--line-ink) 34%, var(--pink) 38%);
+}
+
+.journey [data-state="ended"] .station {
+  background: #f8f4ea;
+}
+
+.journey [data-state="todo"] .station {
+  background: var(--back);
+}
+
+.journey .station svg {
+  width: 90%;
+  stroke: var(--line-ink);
+  stroke-width: 4;
+}
+
+.journey li > :is(.name, .what, time, .latest) {
+  display: block;
+}
+
+.journey .name {
+  font: 900 1.7rem / 1 var(--head);
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+}
+
+.journey .what {
+  margin-top: 0.3rem;
+  font-weight: 700;
+}
+
+.journey time {
+  font-weight: 500;
+}
+
+.journey .latest {
+  width: fit-content;
+  margin-top: 0.5rem;
+  padding: 0.25em 0.6em 0.3em;
+  background: var(--pink);
+  color: var(--on-pink);
+  font: 800 1rem / 1.15 var(--head);
+  rotate: -1.5deg;
+}
+
+/* The president's line comes from the right side of the page, in a free band above the name. */
+.journey .meets {
+  --at: calc(17 * var(--u) + 0.4rem);
+  padding-top: calc(25 * var(--u));
+}
+
+.journey .meets .station {
+  height: calc(20 * var(--u));
+}
+
+.president-line {
+  --run: var(--president-line);
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--at) - 17 * var(--u));
+  right: calc(-1 * var(--far));
+  left: calc(var(--lx) - var(--pad) - 5 * var(--u));
+  height: calc(21 * var(--u));
+}
+
+.president-line svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(25 * var(--u));
+  height: calc(21 * var(--u));
+}
+
+.journey .president-line::before {
+  --way: 180deg;
+  top: calc(3 * var(--u) - var(--w) / 2);
+  right: 0;
+  left: calc(24 * var(--u));
+  height: var(--w);
+}
+
+/* Wide: the bill's way leaves the page's line, and climbs to the right at 45 degrees. */
+@container (min-width: 1100px) {
+  .journey {
+    --rise: calc(20 * var(--u));
+    /* Of the lowest stations, from the top. */
+    --low: calc(var(--peak) + var(--steps) * var(--rise));
+    --steps: 0;
+    --peak: calc(10 * var(--u));
+    position: relative;
+    margin-bottom: 3rem;
+  }
+
+  .journey[data-top="1"] {
+    --steps: 1;
+  }
+
+  .journey[data-top="2"] {
+    --steps: 2;
+  }
+
+  .journey:has(.meets) {
+    --peak: calc(26 * var(--u));
+  }
+
+  .journey .leaves {
+    position: absolute;
+    display: block;
+    top: calc(var(--low) - 15 * var(--u));
+    left: calc(var(--lx) - var(--pad) - 3 * var(--u));
+    width: calc(24 * var(--u));
+    height: calc(21 * var(--u));
+  }
+
+  .journey ol {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+  }
+
+  .journey li {
+    --at: var(--low);
+    min-height: 0;
+    padding: calc(var(--at) + 11 * var(--u)) 1.2rem 0 0;
+  }
+
+  .journey li[data-level="1"] {
+    --at: calc(var(--low) - var(--rise));
+  }
+
+  .journey li[data-level="2"] {
+    --at: calc(var(--low) - 2 * var(--rise));
+  }
+
+  .journey li.meets {
+    padding-top: calc(var(--at) + 11 * var(--u));
+  }
+
+  .journey li::before {
+    content: none;
+  }
+
+  .journey li::after {
+    --way: 180deg;
+    top: calc(var(--at) - var(--w) / 2);
+    right: -1px;
+    bottom: auto;
+    left: 0;
+    width: auto;
+    height: var(--w);
+  }
+
+  .journey li.climbs::after {
+    right: calc(26 * var(--u) - 1px);
+  }
+
+  .journey li.stops::after {
+    content: none;
+  }
+
+  .journey .climb {
+    position: absolute;
+    display: block;
+    top: calc(var(--at) - 23 * var(--u));
+    right: 0;
+    width: calc(26 * var(--u));
+    height: calc(26 * var(--u));
+  }
+
+  .journey .station {
+    left: calc(8 * var(--u));
+  }
+
+  .journey .meets .station {
+    height: calc(20 * var(--u));
+  }
+
+  .president-line {
+    right: calc(-100% - var(--far));
+    left: calc(3 * var(--u));
+  }
+
+  .journey .name {
+    font-size: min(1.9rem, 2.35cqi);
+  }
+
+  /* "Introduced" fits in a sixth of the page. */
+  .journey li:first-child:nth-last-child(n + 6) ~ li .name,
+  .journey li:first-child:nth-last-child(n + 6) .name {
+    font-size: min(1.9rem, 2.1cqi);
+  }
+
+  .journey li:first-child:nth-last-child(n + 6) ~ li,
+  .journey li:first-child:nth-last-child(n + 6) {
+    padding-right: 0.5rem;
+  }
+}
+
+.newest-action {
+  max-width: 50rem;
+  font-size: 1.1rem;
+}
+
+.newest-action h3 {
+  font-size: 1.2rem;
+}
+
+.newest-action time {
+  font-weight: 700;
+}
+
+.newest-action p {
+  margin: 0;
+}
+
+/* ---------- what it does ---------- */
+.summary-text {
+  max-width: 46rem;
+  font-size: 1.15rem;
+  line-height: 1.5;
+}
+
+.summary-text:last-child > :last-child {
+  margin-bottom: 0;
+}
+
+.summary-text :is(ul, ol) {
+  padding-left: 1.25em;
+}
+
+/* ---------- how they voted ---------- */
+.votes-on {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3rem 4cqi;
+  margin: 0 0 1.6rem;
+  padding: 0;
+  list-style: none;
+}
+
+.bill-page .vote {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.vote p {
+  margin-bottom: 0.5rem;
+}
+
+.vote .when {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  font-weight: 600;
+}
+
+.bill-page .vote h3 {
+  font-size: 1.5rem;
+  text-wrap: pretty;
+}
+
+.vote .about {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+/* Filled with a check, or an outline with a cross. */
+.vote .result {
+  display: inline-flex;
+  gap: 0.4em;
+  align-items: center;
+  align-self: flex-start;
+  padding: 0.3em 0.5em;
+  border: 3px solid var(--fg);
+  font: 900 1.1rem / 1 var(--head);
+  text-transform: uppercase;
+  rotate: -2deg;
+}
+
+.vote .result.passed {
+  background: var(--fg);
+  color: var(--back);
+}
+
+.vote .result svg {
+  width: 0.9em;
+  height: 0.9em;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 3.5;
+}
+
+.vote .tally {
+  display: flex;
+  gap: 1rem 5cqi;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-top: 0.4rem;
+  font: 800 1.3rem / 1 var(--head);
+}
+
+.vote .tally span + span {
+  text-align: right;
+}
+
+.vote .tally b {
+  display: block;
+  margin-bottom: 0.06em;
+  font: 900 var(--tall, 17cqi) / 0.78 var(--sans);
+  letter-spacing: -0.06em;
+}
+
+.vote.lead {
+  --tall: 22cqi;
+}
+
+.vote .bars {
+  margin-block: 0.5rem 0.9rem;
+}
+
+.vote .bars svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  forced-color-adjust: none;
+}
+
+.vote .sides {
+  height: 1.7rem;
+  outline: 3px solid var(--fg);
+  outline-offset: -1px;
+}
+
+.vote .yes {
+  fill: var(--fg);
+}
+
+.vote .no,
+.vote .rest {
+  fill: var(--back);
+}
+
+/* Those who did neither, when the share is one of everybody. */
+.vote .rest {
+  fill: color-mix(in srgb, var(--fg) 35%, var(--back));
+}
+
+.vote line {
+  stroke: #ff5fa8;
+  stroke-width: 5;
+}
+
+.vote .parties {
+  height: 0.7rem;
+  margin-top: 0.8rem;
+}
+
+.vote .parties rect {
+  fill: var(--ind);
+  stroke: var(--back);
+  stroke-width: 2;
+}
+
+.vote .parties .democrat {
+  fill: var(--dem);
+}
+
+.vote .parties .republican {
+  fill: var(--rep);
+}
+
+.vote .need {
+  font-weight: 700;
+}
+
+/* The same mark as the line on the bar. */
+.vote .marked::before {
+  display: inline-block;
+  width: 5px;
+  height: 1em;
+  margin-right: 0.5em;
+  background: #ff5fa8;
+  content: "";
+  vertical-align: -0.1em;
+  forced-color-adjust: none;
+}
+
+.vote .split {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem 1.1rem;
+}
+
+.vote .cast {
+  font-weight: 700;
+}
+
+.vote .party {
+  display: inline-flex;
+  gap: 0.4em;
+  align-items: center;
+}
+
+.vote .party .dot {
+  outline: 2px solid var(--casing);
+}
+
+.vote .absent span {
+  margin-right: 1rem;
+}
+
+.vote .to-vote {
+  margin: auto 0 0;
+  padding-top: 0.5rem;
+}
+
+@container (min-width: 700px) {
+  .votes-on {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .vote.lead {
+    --tall: 20cqi;
+    grid-column: 1 / -1;
+  }
+
+  .bill-page .vote.lead h3 {
+    font-size: 2.2rem;
+  }
+
+  .bill-page .vote:not(.lead) {
+    --tall: 9cqi;
+  }
+
+  .vote.lead .tally {
+    justify-content: flex-start;
+    gap: 6cqi;
+  }
+
+  .vote.lead .tally span + span {
+    padding-left: 3cqi;
+    border-left: calc(0.35cqi + 1px) solid;
+    text-align: left;
+  }
+}
+
+@container (min-width: 1100px) {
+  .votes-on {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .bill-page .vote:not(.lead) {
+    --tall: 5.6cqi;
+  }
+}
+
+/* ---------- what it would cost ---------- */
+.estimate p {
+  margin-bottom: 0.3rem;
+}
+
+.estimate.newest {
+  max-width: 60rem;
+  margin-block: 1.4rem 1rem;
+  padding: 1.2rem 1.3rem 1.1rem;
+  background: var(--fg);
+  color: var(--back);
+}
+
+.estimate.newest h3 {
+  font-size: 1.7rem;
+  text-wrap: pretty;
+}
+
+.estimate .when {
+  font-weight: 700;
+}
+
+.bill-page .estimate .site {
+  color: inherit;
+  font-size: 0.9rem;
+  letter-spacing: 0;
+}
+
+.estimates {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.2rem 4cqi;
+  max-width: 80rem;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.estimates li {
+  padding-top: 0.7rem;
+  border-top: 3px solid;
+}
+
+.estimate a {
+  display: inline-block;
+  padding-block: 0.3rem;
+}
+
+@container (min-width: 700px) {
+  .estimates {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ---------- who is behind it ---------- */
+.sponsor {
+  margin-bottom: 2.4rem;
+}
+
+.plate {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0;
+  padding: 1rem 1.6rem 1.1rem;
+  border: 4px solid var(--fg);
+  border-radius: 1.6rem;
+  background: var(--surface);
+}
+
+.bill-page .plate .name {
+  font: 900 min(9cqi, 4.6rem) / 0.95 var(--head);
+  letter-spacing: -0.03em;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.bill-page .plate:hover .name {
+  text-decoration: underline;
+  text-decoration-thickness: 0.06em;
+}
+
+.bill-page .plate .known {
+  margin-top: 0.4rem;
+  color: inherit;
+  font-size: 1.05rem;
+}
+
+.cosponsors .count {
+  margin-bottom: 0.8rem;
+  font: 800 1.5rem / 1 var(--head);
+}
+
+.cosponsors .count b {
+  margin-right: 0.06em;
+  font: 900 min(18cqi, 7rem) / 0.8 var(--sans);
+  letter-spacing: -0.05em;
+}
+
+.cosponsors > ul {
+  max-width: 50rem;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip-row {
+  display: flex;
+  width: fit-content;
+  flex-wrap: wrap;
+  gap: 0 0.7rem;
+  align-items: baseline;
+  min-height: 2.75rem;
+  padding: 0.5rem 1.1rem 0.55rem;
+  border: 3px solid var(--fg);
+  border-radius: 1.5rem;
+  background: var(--surface);
+}
+
+.chip-row a {
+  font: 800 1.2rem / 1.2 var(--head);
+  text-decoration: none;
+}
+
+.chip-row:hover a {
+  text-decoration: underline;
+}
+
+.chip-row abbr {
+  text-decoration: none;
+}
+
+.chip-row .dot {
+  margin-right: 0.35em;
+}
+
+.withdrew {
+  display: block;
+  margin: 0.2rem 0 0 1.1rem;
+  font-size: 0.9rem;
+}
+
+/* ---------- for scale ---------- */
+.fact p {
+  display: grid;
+  gap: 0.7rem 4cqi;
+  margin: 0 0 2.2rem;
+}
+
+.fact b {
+  font: 900 min(15cqi, 9rem) / 0.84 var(--sans);
+  letter-spacing: -0.055em;
+  word-spacing: 0.1em;
+}
+
+.fact span {
+  max-width: 34rem;
+  font: 700 1.3rem / 1.25 var(--head);
+  word-spacing: 0.06em;
+}
+
+@container (min-width: 700px) {
+  .fact p {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: end;
+  }
+
+  .fact b {
+    font-size: min(8cqi, 9rem);
+  }
+}
+
+.scale .leg.into,
+.scale .leg:has(> .port.into) {
+  padding-bottom: 2.4rem;
+}
+
+.scale .leg.out {
+  padding-top: 2.4rem;
+}
+
+.tunnel {
+  position: relative;
+  z-index: 2;
+}
+
+.laws-bar {
+  display: block;
+  width: 100%;
+  height: 4.4rem;
+  forced-color-adjust: none;
+}
+
+.laws-bar .all {
+  fill: #5e574a;
+}
+
+.laws-bar .of {
+  fill: #f7b917;
+}
+
+.dots {
+  --size: 3.6cqi;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.1cqi;
+  padding: 0.6rem 3.3cqi;
+}
+
+@container (min-width: 700px) {
+  .dots {
+    --size: 1.75cqi;
+    gap: 0.6cqi;
+    padding-inline: 3.2cqi;
+  }
+}
+
+.dots i,
+.key i {
+  flex: none;
+  width: var(--size, 1.1rem);
+  height: var(--size, 1.1rem);
+  border-radius: 50%;
+  forced-color-adjust: none;
+}
+
+.scale i.committee {
+  background: #857c6b;
+}
+
+.scale i.here {
+  background: #ff9ccb;
+}
+
+.scale i.law {
+  background: #f7b917;
+}
+
+.scale i.other {
+  border: max(2px, calc(var(--size, 1.1rem) * 0.18)) solid #f8f4ea;
+}
+
+/* Fewer than fill a row stand beside the line, which then needs no tunnel. */
+.leg > .dots {
+  margin-bottom: 1.4rem;
+  padding-inline: 0;
+}
+
+.dots .ring {
+  outline: max(2px, 0.28cqi) solid #f8f4ea;
+  outline-offset: max(1px, 0.12cqi);
+}
+
+.scale .key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.6rem;
+  margin: 0 0 0.8rem;
+  padding: 0;
+  list-style: none;
+  font-weight: 700;
+}
+
+.scale .key li {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+/* ---------- history ---------- */
+.entries {
+  max-width: 70rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.entries li {
+  display: grid;
+  gap: 0.2rem 2cqi;
+  padding-block: 0.7rem;
+  border-top: 2px solid;
+}
+
+.entries time {
+  font: 800 1.05rem / 1.4 var(--head);
+}
+
+.bill-page .entries .note {
+  margin: 0;
+}
+
+@container (min-width: 700px) {
+  .entries li {
+    grid-template-columns: 11rem minmax(0, 1fr);
+  }
+}
+
+/* ---------- keep going ---------- */
+.ways {
+  margin: 0 0 2rem;
+  padding: 0;
+  list-style: none;
+}
+
+.ways li {
+  display: grid;
+  gap: 0.3rem 4cqi;
+  align-items: center;
+  padding-block: 1rem;
+  border-top: 3px solid;
+}
+
+.ways li:last-child {
+  border-bottom: 3px solid;
+}
+
+.ways a {
+  font: 900 min(8.5cqi, 3.4rem) / 0.95 var(--head);
+  letter-spacing: -0.03em;
+  word-spacing: 0.06em;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.ways li:hover a {
+  text-decoration: underline;
+  text-decoration-thickness: 0.06em;
+}
+
+@container (min-width: 700px) {
+  .ways a {
+    font-size: min(5cqi, 3.4rem);
+  }
+
+  .ways li {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+}
+
+.sources {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sources a {
+  display: inline-block;
+  padding-block: 0.65rem;
+}
+
+/* The line ends at the last chapter's links. */
+.bill-page .ends > .leg::before {
+  bottom: auto;
+  height: calc(var(--top) + 0.42 * var(--big));
+}

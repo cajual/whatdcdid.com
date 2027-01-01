@@ -24,6 +24,7 @@ import type { Db } from "../src/db/client";
 import {
   billActions,
   billCosponsors,
+  billCostEstimates,
   billSummaries,
   bills,
   courtArguments,
@@ -420,8 +421,15 @@ async function insertListedBills(tx: Tx, listed: BillListItem[]) {
 
 async function insertFetchedBill(tx: Tx, bill: FetchedBill) {
   const { detail, actions = [], cosponsors = [], summaries = [] } = bill;
-  const { updateDate, actionCount, cosponsorCount, summaryCount, ...fields } =
-    detail;
+  const {
+    updateDate,
+    actionCount,
+    cosponsorCount,
+    summaryCount,
+    costEstimates,
+    costEstimatesDropped,
+    ...fields
+  } = detail;
   const [row] = await tx
     .insert(bills)
     .values({
@@ -435,6 +443,7 @@ async function insertFetchedBill(tx: Tx, bill: FetchedBill) {
       }),
       ...billMilestones({ ...fields, actions }),
       milestonesVersion: MILESTONES_VERSION,
+      costEstimatesLoaded: costEstimatesDropped === 0,
       ...bill.listedSince,
       needsDetail: bill.listedSince !== undefined,
       detailVersion: [
@@ -469,5 +478,8 @@ async function insertFetchedBill(tx: Tx, bill: FetchedBill) {
   }
   if (summaries.length > 0) {
     await tx.insert(billSummaries).values(summaries.map(toRow));
+  }
+  if (costEstimates.length > 0) {
+    await tx.insert(billCostEstimates).values(costEstimates.map(toRow));
   }
 }
