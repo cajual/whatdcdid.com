@@ -1,6 +1,14 @@
 import { readFileSync } from "node:fs";
 import { asc, desc, eq, type SQL } from "drizzle-orm";
-import { afterAll, afterEach, beforeEach, expect, test, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from "vitest";
 import { MILESTONES_VERSION } from "../../congress/bill-stage";
 import { createCongressClient } from "../../congress/client";
 import { createDb } from "../../db/client";
@@ -1338,6 +1346,7 @@ test("a bill with a change waiting keeps its stage after its Congress ends", asy
   const { stage } = await storedBill(1);
   expect(stage).toBe("in-committee");
 
+  api[list119] = page([listed(1, "2027-01-02")]);
   api[pathOf(1)] = status(404);
   await runSource(setUp(api, { now: during120 }).deps, bills);
   expect(await storedBill(1)).toMatchObject({ stage, needsDetail: true });
@@ -1347,6 +1356,102 @@ test("a bill with a change waiting keeps its stage after its Congress ends", asy
   expect(await storedBill(1)).toMatchObject({
     stage: "died",
     needsDetail: false,
+  });
+});
+
+describe("after its Congress ends, a bill whose detail fails on every run", () => {
+  test("dies if the list has shown no change since its detail was stored", async () => {
+    const api = manyBills(1);
+    await runSource(setUp(api).deps, bills);
+    // As a migration does to have a stored bill loaded once more.
+    await db.update(billsTable).set({ needsDetail: true });
+    api[list119] = page([]);
+    api[pathOf(1)] = status(404);
+    // The allowance is enough for the lists only. A bill that was not asked for has not failed.
+    await runSource(setUp(api, { now: during120, budget: 2 }).deps, bills);
+    expect(await storedBill(1)).toMatchObject({
+      stage: "in-committee",
+      detailFailedAt: null,
+    });
+
+    expect(await runSource(setUp(api, { now: during120 }).deps, bills)).toEqual(
+      succeeded,
+    );
+    expect(await storedBill(1)).toMatchObject({
+      stage: "died",
+      needsDetail: true,
+      detailFailedAt: during120,
+    });
+    expect((await rowsOf(1)).actions).toHaveLength(2);
+
+    // It is still asked for, and a detail that turns out to have changed corrects the stage.
+    addBill(api, 1, {
+      updateDate: "2027-01-02T08:00:00Z",
+      actions: [
+        {
+          actionDate: "2027-01-02",
+          text: "Presented to President.",
+          type: "President",
+          actionCode: "28000",
+          sourceSystem: { code: 9, name: "Library of Congress" },
+        },
+        referred,
+        introduced,
+      ],
+    });
+    await runSource(setUp(api, { now: during120 }).deps, bills);
+    expect(await storedBill(1)).toMatchObject({
+      stage: "to-president",
+      needsDetail: false,
+    });
+  });
+
+  test.each([
+    ["on a later day", "2026-12-02", {}],
+    [
+      // The list gives no time, so only the action shows the change.
+      "later on the day of the stored detail",
+      "2026-12-01",
+      {
+        latestAction: {
+          actionDate: "2026-12-01",
+          text: "Passed/agreed to in House.",
+        },
+      },
+    ],
+  ])(
+    "keeps its stage if the list has shown a change %s",
+    async (_, day, change) => {
+      const api = manyBills(1);
+      await runSource(setUp(api).deps, bills);
+      api[list119] = page([{ ...listed(1, day), ...change }]);
+      api[pathOf(1)] = status(404);
+      await runSource(setUp(api).deps, bills);
+
+      // The change may have been a passage, and no later list repeats it.
+      api[list119] = page([]);
+      for (let run = 0; run < 2; run += 1) {
+        await runSource(setUp(api, { now: during120 }).deps, bills);
+        expect(await storedBill(1)).toMatchObject({
+          stage: "in-committee",
+          needsDetail: true,
+          detailFailedAt: during120,
+        });
+      }
+    },
+  );
+
+  test("keeps having no stage if it was only ever listed", async () => {
+    const api = manyBills(1);
+    api[pathOf(1)] = status(404);
+    await runSource(setUp(api).deps, bills);
+    api[list119] = page([]);
+    await runSource(setUp(api, { now: during120 }).deps, bills);
+    expect(await storedBill(1)).toMatchObject({
+      stage: null,
+      detailVersion: null,
+      detailFailedAt: during120,
+    });
   });
 });
 

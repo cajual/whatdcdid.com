@@ -633,3 +633,7 @@ A cost estimate in an unexpected form no longer keeps its bill from loading, and
 ## [2027-01-01] update | One reload of bill details for cost estimates
 
 Migration `0017_reload_cost_estimates` marks every bill loaded before cost estimates were stored to have its details loaded once more, because a bill that Congress.gov never lists as changed again would otherwise never get its estimates. Ryan approved the reload on 2027-01-01. Until a bill is loaded again, its page has the note that an update is waiting, and an unfinished bill of an ended Congress keeps its last stage.
+
+## [2027-01-01] fix | Closing a bill whose detail fails to load
+
+The reload for cost estimates marked every settled bill as needing its detail, and a marked bill that fails on every run would never have read as died. Architecture now says when such a bill is closed from its stored actions, and why one with a change waiting is not.
