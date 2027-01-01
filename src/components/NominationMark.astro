@@ -1,71 +1,87 @@
 ---
 import type { NominationState } from "../queries/nominations";
 
-// The colour and the pattern of a state, as in the bar of outcomes. The words always stand
-// beside it. The colours are none of the parties'.
+// The pattern of a state, as in the bar of outcomes. The words always stand beside it. All are in
+// the ink and its greys, so that none says that an outcome is good or bad, or whose it is.
 
-type Props = { state: NominationState };
+type Props = {
+  state: NominationState;
+  /** Where the part stands in the bar. Without it, this is the small mark beside the words. */
+  part?: { x: string; width: string };
+};
 
-const { state } = Astro.props;
+const { state, part } = Astro.props;
+// NominationOutcomes.astro has the patterns. A reference to one has to be in the markup.
+const patterns: Partial<Record<NominationState, string>> = {
+  withdrawn: "url(#nomination-dots)",
+  returned: "url(#nomination-stripes)",
+  waiting: "url(#nomination-lines)",
+};
+const fill = patterns[state];
 ---
 
-<svg viewBox="0 0 14 14" data-nomination={state} aria-hidden="true">
-  {
-    state === "no-final-action" ? (
-      <>
-        <rect x="1" y="1" width="12" height="12" rx="2" />
-        <path d="M2 12 12 2M2 7 7 2M7 12l5-5" />
-      </>
-    ) : (
-      <rect class="solid" width="14" height="14" rx="2" />
-    )
-  }
-</svg>
+{
+  part ? (
+    <rect class="nomination-tone" data-nomination={state} fill={fill} height="100%" {...part} />
+  ) : (
+    <svg class="mark" viewBox="0 0 14 14" aria-hidden="true">
+      <rect class="nomination-tone" data-nomination={state} fill={fill} x="0.5" y="0.5" width="13" height="13" />
+    </svg>
+  )
+}
 
 <style is:global>
-  [data-nomination="confirmed"] {
-    --tone: var(--law);
+  .nomination-tone[data-nomination="confirmed"] {
+    fill: var(--ink);
   }
 
-  [data-nomination="rejected"] {
-    --tone: var(--ink);
+  .nomination-tone[data-nomination="rejected"] {
+    fill: var(--muted);
   }
 
-  [data-nomination="withdrawn"] {
-    --tone: var(--t2t);
+  .nomination-tone[data-nomination="list"] {
+    fill: var(--dot);
   }
 
-  [data-nomination="returned"] {
-    --tone: var(--half);
+  .nomination-tone[data-nomination="no-final-action"] {
+    fill: var(--surface);
   }
 
-  [data-nomination="no-final-action"] {
-    --tone: var(--line2);
-  }
+  /* Forced colours do not reach the fill of a drawing. The system's grey can be a green or a red. */
+  @media (forced-colors: active) {
+    .nomination-tone:is([data-nomination="confirmed"], [data-nomination="rejected"], [data-nomination="list"]) {
+      fill: CanvasText;
+    }
 
-  [data-nomination="list"] {
-    --tone: var(--t1t);
-  }
+    .nomination-tone[data-nomination="rejected"] {
+      fill-opacity: 0.6;
+    }
 
-  [data-nomination="waiting"] {
-    --tone: var(--dot);
+    .nomination-tone[data-nomination="list"] {
+      fill-opacity: 0.25;
+    }
+
+    .nomination-tone[data-nomination="no-final-action"] {
+      fill: Canvas;
+    }
   }
 </style>
 
 <style>
-  svg {
+  .mark {
     flex: none;
-    width: 0.9rem;
-    height: 0.9rem;
-    fill: none;
-    stroke: var(--tone);
-    stroke-width: 1.5;
-    /* Keeps the colours when a forced-colours mode replaces them, so that it matches the bar. */
-    forced-color-adjust: none;
+    width: 1rem;
+    height: 1rem;
   }
 
-  .solid {
-    fill: var(--tone);
-    stroke: none;
+  .mark rect {
+    stroke: var(--ink);
+    stroke-width: 1;
+  }
+
+  @media (forced-colors: active) {
+    .mark rect {
+      stroke: CanvasText;
+    }
   }
 </style>

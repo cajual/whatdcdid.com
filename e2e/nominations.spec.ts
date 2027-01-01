@@ -4,26 +4,23 @@ const list = (page: Page) => page.locator("#list");
 const rows = (page: Page) =>
   list(page).getByRole("list", { name: "Nominations" }).locator(":scope > li");
 const outcomes = (page: Page) =>
-  page.getByRole("navigation", { name: "Outcome" });
+  page.getByRole("navigation", { name: "Outcomes in numbers" });
+const figures = (page: Page) => page.locator("dl.numbers");
 
 test("the outcomes add up to all civilian nominations, and each leads to its list", async ({
   page,
 }) => {
   await page.goto("/nominations");
   await expect(page).toHaveTitle("Nominations, 119th Congress | What DC Did");
-  const counts = (await outcomes(page).locator(".count").allTextContents()).map(
-    Number,
-  );
-  const [all, ...parts] = counts;
-  expect(all).toBe(58);
+  await expect(figures(page).locator("dd").first()).toHaveText("58");
+  const parts = (
+    await outcomes(page).locator(".count b").allTextContents()
+  ).map(Number);
   expect(parts).toEqual([1, 1, 1, 1, 51, 1, 2]);
-  expect(parts.reduce((sum, count) => sum + count, 0)).toBe(all);
+  expect(parts.reduce((sum, count) => sum + count, 0)).toBe(58);
   await expect(list(page)).toContainText("58 civilian nominations");
   for (const [index, count] of parts.entries()) {
-    await outcomes(page)
-      .getByRole("link")
-      .nth(index + 1)
-      .click();
+    await outcomes(page).getByRole("link").nth(index).click();
     await expect(list(page)).toContainText(
       `${count} civilian ${count === 1 ? "nomination" : "nominations"}`,
     );
@@ -93,9 +90,11 @@ test("leads with the figures, a bar of the outcomes, and the days a confirmation
     }),
   ).toBeVisible();
   const main = page.getByRole("main");
-  await expect(main).toContainText("1 confirmed by the Senate, 1.7% of them");
-  await main.getByRole("link", { name: "See how long it took" }).click();
-  await expect(page).toHaveURL("/nominations#days");
+  await expect(figures(page)).toContainText(
+    "Confirmed by the Senate, 1.7% of them 1 ",
+  );
+  // Nothing here is under 1.2%, so no part of the bar is wider than its share.
+  await expect(main).not.toContainText("drawn wider");
   await expect(
     page.getByRole("img", { name: /^Confirmations by the days they took/ }),
   ).toHaveAccessibleName(/Half of 1 took 192 days or less/);
@@ -110,7 +109,7 @@ test("a row leads to others with its organization or its outcome", async ({
     "/nominations?congress=119&outcome=returned&organization=Test+Bank#list",
   );
   await page
-    .getByRole("link", { name: /^Returned.*remove this limit$/ })
+    .getByRole("link", { name: "Remove the filter Outcome: Returned" })
     .click();
   await expect(page).toHaveURL(
     "/nominations?congress=119&organization=Test+Bank#list",
@@ -138,7 +137,40 @@ test("the filter on the organization keeps the outcome", async ({ page }) => {
     "/nominations?congress=119&outcome=returned&organization=Test+Bank#list",
   );
   await expect(rows(page)).toHaveCount(1);
-  await expect(outcomes(page).locator(".count")).toHaveText(["1", "1"]);
+  await expect(outcomes(page).locator(".count b")).toHaveText(["1"]);
+});
+
+test("the choices above the list change the outcome and keep the organization", async ({
+  page,
+}) => {
+  await page.goto("/nominations?organization=Test+Bank");
+  const choices = page.getByRole("navigation", {
+    name: "Outcome",
+    exact: true,
+  });
+  await expect(choices.locator("[aria-current]")).toHaveText("All");
+  await choices.getByRole("link", { name: "Returned" }).click();
+  await expect(page).toHaveURL(
+    "/nominations?congress=119&outcome=returned&organization=Test+Bank#list",
+  );
+  await expect(choices.locator("[aria-current]")).toHaveText("Returned");
+});
+
+test("the keys move through the days of the chart", async ({ page }) => {
+  await page.goto("/nominations");
+  const chart = page.getByRole("slider", {
+    name: "Nominations confirmed, by the days it took",
+  });
+  await chart.focus();
+  await expect(chart).toHaveAttribute(
+    "aria-valuetext",
+    "180 to 209 days, Confirmed: 1",
+  );
+  await page.keyboard.press("ArrowLeft");
+  await expect(chart).toHaveAttribute(
+    "aria-valuetext",
+    "150 to 179 days, Confirmed: 0",
+  );
 });
 
 test("pages through the list, and says when there is no such page", async ({

@@ -2,6 +2,7 @@
 import { axisTicks } from "../lib/chart";
 import { formatCount } from "../lib/format";
 import { type ConfirmationTimes, daysText } from "../lib/nominations";
+import ChartTips from "./ChartTips.astro";
 
 // How many confirmations took how long, in groups of 30 days, with the day by which half were
 // done. Every position is a share of the drawing, so the text keeps its size on a phone.
@@ -25,6 +26,7 @@ const description = `Confirmations by the days they took. Half of ${formatCount(
 ---
 
 <div class="card">
+  <div class="plot">
   <svg class="chart" role="img" aria-label={description}>
     {
       ticks.map((tick) => (
@@ -40,11 +42,20 @@ const description = `Confirmations by the days they took. Half of ${formatCount(
       ))
     }
     {labels.map(({ from, x }) => <text x={`${x}%`} y="100%" dy="1.6em">{from}</text>)}
+    <line class="halo" x1={`${medianX}%`} x2={`${medianX}%`} y1="-8%" y2="100%" />
     <line class="half" x1={`${medianX}%`} x2={`${medianX}%`} y1="-8%" y2="100%" />
     <text class="half-label" x={`${medianX}%`} y="-8%" dx={medianX > 50 ? "-0.5em" : "0.5em"} dy="0.3em" text-anchor={medianX > 50 ? "end" : "start"}>
       Half by day {formatCount(median)}
     </text>
   </svg>
+    <ChartTips
+      name="Nominations confirmed, by the days it took"
+      tips={groups.map(({ from, to, count }) => ({
+        title: `${from} to ${to} days`,
+        lines: [`Confirmed: ${formatCount(count)}`],
+      }))}
+    />
+  </div>
   <p class="axis">Days from the day the Senate received the nomination</p>
   <details>
     <summary>Every group in numbers</summary>
@@ -68,20 +79,21 @@ const description = `Confirmations by the days they took. Half of ${formatCount(
 </div>
 
 <style>
-  .chart {
-    display: block;
-    width: calc(100% - 2.25rem);
+  .plot {
+    position: relative;
     height: clamp(11rem, 20vw, 16rem);
     margin: 2.2rem 0 2rem 2.25rem;
+  }
+
+  .chart {
+    display: block;
+    width: 100%;
+    height: 100%;
     overflow: visible;
   }
 
   rect {
-    fill: var(--law);
-  }
-
-  rect:hover {
-    fill: var(--ink);
+    fill: var(--accent);
   }
 
   line {
@@ -100,8 +112,14 @@ const description = `Confirmations by the days they took. Half of ${formatCount(
   }
 
   .half {
-    stroke: var(--brand);
+    stroke: var(--ink);
     stroke-width: 3;
+  }
+
+  /* Keeps the line apart from the bar behind it. */
+  .halo {
+    stroke: var(--surface);
+    stroke-width: 8;
   }
 
   .half-label {
@@ -156,7 +174,12 @@ const description = `Confirmations by the days they took. Half of ${formatCount(
       stroke: Highlight;
     }
 
+    .halo {
+      stroke: Canvas;
+    }
+
     text,
+    .half-label,
     rect {
       fill: CanvasText;
     }

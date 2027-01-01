@@ -6,6 +6,7 @@ import { db } from "../db/instance";
 import Base from "../layouts/Base.astro";
 import { congressFromParam } from "../lib/congress-param";
 import { ordinal } from "../lib/format";
+import { afterNominations } from "../lib/next-pages";
 import { parseNominationParams } from "../lib/nominations";
 import { now } from "../lib/now";
 import { SITE_NAME } from "../lib/site";
@@ -25,7 +26,7 @@ const congressName = `${ordinal(congress)} Congress`;
 const sources = ["Congress.gov"];
 ---
 
-<Base title={`Nominations, ${congressName} | ${SITE_NAME}`} lastUpdated={updated} sources={sources}>
+<Base title={`Nominations, ${congressName} | ${SITE_NAME}`} lastUpdated={updated} sources={sources} trail={{ congress, current: "Nominations" }} next={afterNominations(congress)}>
   <h1>Nominations in the {congressName}</h1>
   <p>
     The people the president named for posts that need the Senate's approval, and what became of each nomination. The record does not say who holds a post now.

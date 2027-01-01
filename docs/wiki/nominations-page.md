@@ -29,12 +29,14 @@ A nomination with part 0 is left out if the same number has parts, as [the sourc
 
 Everything above the list comes from the same counts as the list, so no drawing can say something else.
 
-- **Three figures**: all civilian nominations, the confirmed ones, and the number of days within which half of those were confirmed.
-- **The bar** has a part for each state, as wide as its share. A part below 1.2% is drawn at 1.2%, or the two rejected ones would not be seen on a phone. Pointing at the card of an outcome picks out its part. The colours are in `NominationMark.astro`. They are not those of the parties, and the words always stand beside them.
+- **Three figures** (`KeyFigures`): all civilian nominations, the confirmed ones, and the number of days within which half of those were confirmed. The first two lead to the lists they count. The days have no list, so they have no link. There are no arrows between the three, because the days are not a step after the confirmations.
+- **The bar** has a part for each state, as wide as its share. A part below 1.2% is drawn at 1.2%, or the two rejected ones would not be seen on a phone. The others then share the rest. A sentence under the bar names each part that is wider than its share (`thinPartsSentence`), and there is none when no part is. Pointing at the card of an outcome picks out its part. The parts are in the ink, its greys, and patterns (`NominationMark.astro`), and not in the accent or in green and red, because [no colour may judge an outcome](design-system.md#a-colour-for-each-section).
 - **How long a confirmation took** counts the days from `received_on` to `outcome_on` of the confirmed nominations whose outcome is current, in groups of 30. It follows the organization, and not the outcome. The middle is the fewest days within which at least half were confirmed: 127 on 2026-12-31, when the longest took 350. A nomination confirmed before its receipt would be left out, and the page would say so; there was none. Nominations that are not confirmed are not in it, so it does not say how long a nomination takes.
 - **The organizations** are the eight with the most nominations, each with the number of its list. They follow the outcome that is chosen. The form below has all of them.
 
-The outcome and the organization of a row lead to the others that have the same.
+The page is in the section Agencies, so the rest of it has that accent. The outcome can be chosen on the cards, which explain each one, and again on the track above the list, for a reader who is already there. `ActiveFilters` takes each filter off. The numbers over the chart of days are those of the table under it.
+
+The outcome and the organization of a row lead to the others that have the same. A row has several links and no page of its own, so the whole row is not a link. The cards at the foot come from `afterNominations` in `src/lib/next-pages.ts`.
 
 ## What a row shows
 

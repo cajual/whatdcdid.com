@@ -159,6 +159,26 @@ export function afterVote({
   ];
 }
 
+/** From the nominations: the Senate's votes on them, its members, and who sent them. */
+export function afterNominations(congress: number): PageLink[] {
+  const { votes, memberVotes, president, method } = pageLinks(congress);
+  return [
+    {
+      ...votes,
+      label: "Senate votes on nominations",
+      href: votesPath({ congress, chamber: "senate", kind: "nomination" }),
+    },
+    {
+      ...memberVotes,
+      label: "How each senator voted",
+      href: membersVotesPath({ congress, chamber: "senate" }),
+      line: "Each senator's votes, counted in one table.",
+    },
+    president,
+    method,
+  ];
+}
+
 /** From a member: their votes, the members of the same state, and every member. */
 export function afterMember({
   bioguideId,

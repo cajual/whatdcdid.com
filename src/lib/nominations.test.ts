@@ -8,6 +8,7 @@ import {
   nominationsPath,
   parseNominationParams,
   peopleOf,
+  thinPartsSentence,
   titlesOf,
 } from "./nominations";
 
@@ -162,18 +163,50 @@ test("takes the lower of the two in the middle, so half took at most that long",
   expect(median(5, 9, 11)).toBe(9);
 });
 
-test("the parts of the bar fill it, and a tiny one can still be seen", () => {
+test("the parts of the bar fill it, each as wide as its share", () => {
   const parts = barParts([
-    { state: "confirmed", count: 9998 },
-    { state: "rejected", count: 2 },
+    { state: "confirmed", count: 3 },
+    { state: "returned", count: 1 },
   ]);
-  expect(parts.map(({ state }) => state)).toEqual(["confirmed", "rejected"]);
-  const [first, second] = parts;
-  expect(first?.x).toBe(0);
+  expect(parts).toEqual([
+    { state: "confirmed", count: 3, x: 0, width: 75, isWidened: false },
+    { state: "returned", count: 1, x: 75, width: 25, isWidened: false },
+  ]);
+  expect(thinPartsSentence(parts)).toBeNull();
+});
+
+test("a part too thin to see is drawn wider, and the page says so", () => {
+  const parts = barParts([
+    { state: "confirmed", count: 9800 },
+    { state: "rejected", count: 20 },
+    { state: "returned", count: 61 },
+    { state: "list", count: 119 },
+  ]);
+  const thin = parts.filter(({ isWidened }) => isWidened);
+  expect(thin.map(({ state }) => state)).toEqual([
+    "rejected",
+    "returned",
+    "list",
+  ]);
+  // Wider than the share of each, also of the one just below the limit.
+  for (const { width } of thin) expect(width).toBe(1.2);
   // On a phone, more than the gap of 2 pixels around it.
-  expect((360 * (second?.width ?? 0)) / 100).toBeGreaterThan(4);
-  expect((first?.width ?? 0) + (second?.width ?? 0)).toBeCloseTo(100);
-  expect(second?.x).toBeCloseTo(first?.width ?? 0);
+  expect((360 * 1.2) / 100).toBeGreaterThan(4);
+  const last = parts.at(-1);
+  expect((last?.x ?? 0) + (last?.width ?? 0)).toBeCloseTo(100);
+  expect(thinPartsSentence(parts)).toBe(
+    "In the bar, “Rejected” (0.2%), “Returned” (0.6%), and “Lists of people” (1.2%) are drawn wider than their shares so that they can be seen, and the other parts are a little narrower.",
+  );
+  expect(
+    thinPartsSentence(
+      barParts([
+        { state: "confirmed", count: 998 },
+        { state: "rejected", count: 2 },
+      ]),
+    ),
+  ).toBe(
+    "In the bar, “Rejected” (0.2%) is drawn wider than its share so that it can be seen, and the other parts are a little narrower.",
+  );
 });
 
 test("counts the days between two dates", () => {

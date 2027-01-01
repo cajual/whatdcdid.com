@@ -9,6 +9,7 @@ import {
 } from "../queries/nominations";
 import { formatCount } from "./format";
 import { pageParam } from "./page-param";
+import { formatShare } from "./party-bills";
 
 // The addresses and the words of the page of nominations. See docs/wiki/nominations-page.md.
 
@@ -148,22 +149,47 @@ export function confirmationTimes(
   return { total, median: median?.days ?? longest, longest, groups };
 }
 
+/** A part of the bar below this width, in percent, would vanish on a phone. */
+const thinnest = 1.2;
+
 /**
- * Where each part of the proportional bar starts and how wide it is, in percent. None is thinner
- * than 1.2 percent before they are fitted, so that two of a thousand can be seen on a phone too.
+ * Where each part of the proportional bar starts and how wide it is, in percent. A part that would
+ * be too thin to see is widened, and the others share the rest. `thinPartsSentence` says which.
  */
 export function barParts(stateCounts: NominationsPage["stateCounts"]) {
   const total = stateCounts.reduce((sum, { count }) => sum + count, 0);
-  const shares = stateCounts.map(({ count }) =>
-    Math.max(1.2, (100 * count) / total),
-  );
-  const all = shares.reduce((sum, share) => sum + share, 0);
+  const isThin = (count: number) => (100 * count) / total < thinnest;
+  const thin = stateCounts.filter(({ count }) => isThin(count));
+  const inThin = thin.reduce((sum, { count }) => sum + count, 0);
+  const rest = 100 - thinnest * thin.length;
   let x = 0;
-  return stateCounts.map(({ state }, index) => {
-    const part = { state, x, width: (100 * (shares[index] ?? 0)) / all };
-    x += part.width;
+  return stateCounts.map(({ state, count }) => {
+    const isWidened = isThin(count);
+    const width = isWidened ? thinnest : (rest * count) / (total - inThin);
+    const part = { state, count, x, width, isWidened };
+    x += width;
     return part;
   });
+}
+
+/** Which parts of the bar are wider than their share, or null if none is. */
+export function thinPartsSentence(
+  parts: ReturnType<typeof barParts>,
+): string | null {
+  const total = parts.reduce((sum, { count }) => sum + count, 0);
+  const names = parts
+    .filter(({ isWidened }) => isWidened)
+    .map(
+      ({ state, count }) =>
+        `“${stateWords[state].many}” (${formatShare(count, total)})`,
+    );
+  if (names.length === 0) return null;
+  const list = new Intl.ListFormat("en-US").format(names);
+  const drawn =
+    names.length === 1
+      ? "is drawn wider than its share so that it"
+      : "are drawn wider than their shares so that they";
+  return `In the bar, ${list} ${drawn} can be seen, and the other parts are a little narrower.`;
 }
 
 /** Whole days from one date to another. */
