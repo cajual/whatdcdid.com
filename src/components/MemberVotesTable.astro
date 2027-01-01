@@ -195,7 +195,7 @@ const numbersOf = (member: MemberVoteTally) => [
   }
 
   /* A phone has no room for nine columns: the heads are a row of links, and each member a block. */
-  @media (max-width: 47.99rem) {
+  @media (width < 48rem) {
     table,
     thead,
     tbody {
@@ -237,7 +237,7 @@ const numbersOf = (member: MemberVoteTally) => [
     }
   }
 
-  @media (min-width: 48rem) {
+  @media (width >= 48rem) {
     th,
     td {
       padding: var(--space-2) var(--space-2);

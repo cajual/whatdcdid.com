@@ -211,7 +211,7 @@ const change = stops.findIndex((stop) => stop.section !== section);
   }
 
   /* Each name stays whole in a narrow place, in narrower letters. */
-  @media (max-width: 74.99rem) {
+  @media (width < 75rem) {
     .long a {
       padding-inline: 0.1rem;
       font-stretch: 70%;
@@ -225,7 +225,7 @@ const change = stops.findIndex((stop) => stop.section !== section);
   }
 
   /* Where the stations do not all fit: a fade and an arrow say that there are more. */
-  @media (max-width: 49.99rem) {
+  @media (width < 50rem) {
     .long .cue {
       position: absolute;
       top: 0;
