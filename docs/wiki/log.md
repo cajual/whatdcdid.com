@@ -478,6 +478,14 @@ The page on how the parties voted now also covers `/votes/members`: why Independ
 
 The page on how the parties and members voted now says which of two votes on one day is the newer, that votes cast as an Independent are not in a share, that a share of nearly all votes is never shown as 100.0%, and that the page mentions rows of senators without an ID.
 
+## [2026-12-31] add | The Federal Register
+
+Federal Register is new: its API and the source `presidential-documents`, which loads what the president signed. The data model has the new table, and architecture the fifth source. The first complete load into the development database stored 692 documents.
+
+## [2026-12-31] fix | What a run of the Federal Register loader may claim
+
+Federal Register says that a run fails at the deadline and why the other sources do not, that the check for a gap counts each document once, which fields a document can lack, and what the new counts `malformedFields` and `unlisted` mean. Architecture names the exception to its rule on the deadline.
+
 ## [2026-12-31] update | Links to the topic and party pages
 
 "Topics" is in the header, and the home page's Congress column links to the bills by topic and by party and to how the parties and each member voted. Page frame describes the line of links that the pages about bills and the pages about votes now share, and why the gaps in the header are smaller and its lower breakpoint moved from 1120px to 1200px. The wiki pages on the home page, the bills list, topics, and the party votes say where the links are, and the search page's text now names topics.

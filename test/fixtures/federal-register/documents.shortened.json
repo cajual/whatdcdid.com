@@ -1,0 +1,199 @@
+{
+  "description": "Documents published on or after 01/20/2025 and of type Presidential Document",
+  "count": 12,
+  "total_pages": 1,
+  "results": [
+    {
+      "document_number": "2026-25792",
+      "title": "Providing for the Closing of Executive Departments and Agencies of the Federal Government on December 24, 2026",
+      "subtype": "Executive Order",
+      "executive_order_number": "14444",
+      "signing_date": "2026-12-11",
+      "publication_date": "2026-12-17",
+      "president": {
+        "identifier": "donald-trump",
+        "name": "Donald Trump"
+      },
+      "html_url": "https://www.federalregister.gov/documents/2026/12/17/2026-25792/providing-for-the-closing-of-executive-departments-and-agencies-of-the-federal-government-on",
+      "pdf_url": "https://www.govinfo.gov/content/pkg/FR-2026-12-17/pdf/2026-25792.pdf",
+      "disposition_notes": null,
+      "correction_of": null
+    },
+    {
+      "document_number": "2026-25681",
+      "title": "Authorizing the General Services Administration To Construct, Maintain, and Operate the Douglas Commercial Land Port of Entry",
+      "subtype": "Memorandum",
+      "executive_order_number": null,
+      "signing_date": null,
+      "publication_date": "2026-12-16",
+      "president": {
+        "identifier": "donald-trump",
+        "name": "Donald Trump"
+      },
+      "html_url": "https://www.federalregister.gov/documents/2026/12/16/2026-25681/authorizing-the-general-services-administration-to-construct-maintain-and-operate-the-douglas",
+      "pdf_url": "https://www.govinfo.gov/content/pkg/FR-2026-12-16/pdf/2026-25681.pdf",
+      "disposition_notes": null,
+      "correction_of": null
+    },
+    {
+      "document_number": "2026-25041",
+      "title": "National Pearl Harbor Remembrance Day, 2026",
+      "subtype": "Proclamation",
+      "executive_order_number": null,
+      "signing_date": "2026-12-04",
+      "publication_date": "2026-12-09",
+      "president": {
+        "identifier": "donald-trump",
+        "name": "Donald Trump"
+      },
+      "html_url": "https://www.federalregister.gov/documents/2026/12/09/2026-25041/national-pearl-harbor-remembrance-day-2026",
+      "pdf_url": "https://www.govinfo.gov/content/pkg/FR-2026-12-09/pdf/2026-25041.pdf",
+      "disposition_notes": null,
+      "correction_of": null
+    },
+    {
+      "document_number": "2026-24970",
+      "title": "Presidential Determination Pursuant to Section 907 of the FREEDOM Support Act",
+      "subtype": "Determination",
+      "executive_order_number": null,
+      "signing_date": "2026-12-01",
+      "publication_date": "2026-12-08",
+      "president": {
+        "identifier": "donald-trump",
+        "name": "Donald Trump"
+      },
+      "html_url": "https://www.federalregister.gov/documents/2026/12/08/2026-24970/presidential-determination-pursuant-to-section-907-of-the-freedom-support-act",
+      "pdf_url": "https://www.govinfo.gov/content/pkg/FR-2026-12-08/pdf/2026-24970.pdf",
+      "disposition_notes": null,
+      "correction_of": null
+    },
+    {
+      "document_number": "2026-24615",
+      "title": "Continuation of the National Emergency With Respect to the Global Illicit Drug Trade",
+      "subtype": "Notice",
+      "executive_order_number": null,
+      "signing_date": "2026-11-30",
+      "publication_date": "2026-12-03",
+      "president": {
+        "identifier": "donald-trump",
+        "name": "Donald Trump"
+      },
+      "html_url": "https://www.federalregister.gov/documents/2026/12/03/2026-24615/continuation-of-the-national-emergency-with-respect-to-the-global-illicit-drug-trade",
+      "pdf_url": "https://www.govinfo.gov/content/pkg/FR-2026-12-03/pdf/2026-24615.pdf",
+      "disposition_notes": null,
+      "correction_of": null
+    },
+    {
+      "document_number": "2026-17372",
+      "title": "The National Space Transportation Policy",
+      "subtype": "Other",
+      "executive_order_number": null,
+      "signing_date": "2026-08-20",
+      "publication_date": "2026-08-25",
+      "president": {
+        "identifier": "donald-trump",
+        "name": "Donald Trump"
+      },
+      "html_url": "https://www.federalregister.gov/documents/2026/08/25/2026-17372/the-national-space-transportation-policy",
+      "pdf_url": "https://www.govinfo.gov/content/pkg/FR-2026-08-25/pdf/2026-17372.pdf",
+      "disposition_notes": null,
+      "correction_of": null
+    },
+    {
+      "document_number": "R1-2026-03829",
+      "title": "Continuing the Suspension of Duty-Free De Minimis Treatment for All Countries",
+      "subtype": "Executive Order",
+      "executive_order_number": "14388",
+      "signing_date": "2026-02-20",
+      "publication_date": "2026-04-09",
+      "president": {
+        "identifier": "donald-trump",
+        "name": "Donald Trump"
+      },
+      "html_url": "https://www.federalregister.gov/documents/2026/04/09/R1-2026-03829/continuing-the-suspension-of-duty-free-de-minimis-treatment-for-all-countries",
+      "pdf_url": "https://www.govinfo.gov/content/pkg/FR-2026-04-09/pdf/R1-2026-03829.pdf",
+      "disposition_notes": null,
+      "correction_of": "https://www.federalregister.gov/api/v1/documents/2026-03829"
+    },
+    {
+      "document_number": "2026-06962",
+      "title": "Sequestration Order for Fiscal Year 2027 Pursuant to Section 251A of the Balanced Budget and Emergency Deficit Control Act, as Amended",
+      "subtype": "Presidential Order",
+      "executive_order_number": null,
+      "signing_date": "2026-04-03",
+      "publication_date": "2026-04-09",
+      "president": {
+        "identifier": "donald-trump",
+        "name": "Donald Trump"
+      },
+      "html_url": "https://www.federalregister.gov/documents/2026/04/09/2026-06962/sequestration-order-for-fiscal-year-2027-pursuant-to-section-251a-of-the-balanced-budget-and",
+      "pdf_url": "https://www.govinfo.gov/content/pkg/FR-2026-04-09/pdf/2026-06962.pdf",
+      "disposition_notes": null,
+      "correction_of": null
+    },
+    {
+      "document_number": "2026-03829",
+      "title": "Continuing the Suspension of Duty-Free De Minimis Treatment for All Countries",
+      "subtype": "Executive Order",
+      "executive_order_number": "14388",
+      "signing_date": "2026-02-20",
+      "publication_date": "2026-02-25",
+      "president": {
+        "identifier": "donald-trump",
+        "name": "Donald Trump"
+      },
+      "html_url": "https://www.federalregister.gov/documents/2026/02/25/2026-03829/continuing-the-suspension-of-duty-free-de-minimis-treatment-for-all-countries",
+      "pdf_url": "https://www.govinfo.gov/content/pkg/FR-2026-02-25/pdf/2026-03829.pdf",
+      "disposition_notes": "See: EO 14193, February 1, 2025; EO 14194, February 1, 2025; EO 14195, February 1, 2025; EO 14257, April 2, 2025; EO 14389, February 20, 2026\r\nAmends: EO 14324, July 30, 2025\r\nRepublished at: 91 FR 17839, April 9, 2026",
+      "correction_of": null
+    },
+    {
+      "document_number": "2025-09796",
+      "title": "Deploying Advanced Nuclear Reactor Technologies for National Security",
+      "subtype": "Executive Order",
+      "executive_order_number": "14299",
+      "signing_date": "2025-05-23",
+      "publication_date": "2025-05-29",
+      "president": {
+        "identifier": "donald-trump",
+        "name": "Donald Trump"
+      },
+      "html_url": "https://www.federalregister.gov/documents/2025/05/29/2025-09796/deploying-advanced-nuclear-reactor-technologies-for-national-security",
+      "pdf_url": "https://www.govinfo.gov/content/pkg/FR-2025-05-29/pdf/2025-09796.pdf",
+      "disposition_notes": "",
+      "correction_of": null
+    },
+    {
+      "document_number": "2025-01901",
+      "title": "Initial Rescissions of Harmful Executive Orders and Actions",
+      "subtype": "Executive Order",
+      "executive_order_number": "14148",
+      "signing_date": "2025-01-20",
+      "publication_date": "2025-01-28",
+      "president": {
+        "identifier": "donald-trump",
+        "name": "Donald Trump"
+      },
+      "html_url": "https://www.federalregister.gov/documents/2025/01/28/2025-01901/initial-rescissions-of-harmful-executive-orders-and-actions",
+      "pdf_url": "https://www.govinfo.gov/content/pkg/FR-2025-01-28/pdf/2025-01901.pdf",
+      "disposition_notes": "Revokes: EO 13985, January 20, 2021; EO 13986, January 20, 2021; EO 13987, January 20, 2021; EO 13988, January 20, 2021; EO 13989, January 20, 2021; EO 13990, January 20, 2021; EO 13992, January 20, 2021; EO 13993, January 20, 2021; EO 13995, January 21, 2021; EO 13996, January 21, 2021; EO 13997, January 21, 2021; EO 13999, January 21, 2021; EO 14000, January 21, 2021; EO 14002, January 22, 2021; EO 14003, January 22, 2021; EO 14004, January 25, 2021; EO 14006, January 26, 2021; EO 14007, January 27, 2021; EO 14008, January 27, 2021; EO 14009, January 28, 2021; EO 14010, February 2, 2021; EO 14011, February 2, 2021; EO 14012, February 2, 2021; EO 14013, February 4, 2021; EO 14015, February 14, 2021; EO 14018, February 24, 2021; EO 14019, March 7, 2021; EO 14020, March 8, 2021; EO 14021, March 8, 2021; EO 14022, April 1, 2021; EO 14023, April 9, 2021; EO 14027, May 7, 2021; EO 14029, May 14, 2021; EO 14030, May 20, 2021; EO 14031, May 28, 2021; EO 14035, June 25, 2021; EO 14037, August 5, 2021; EO 14044; EO 14045, September 13, 2021; EO 14049, October 11, 2021; EO 14050, October 19, 2021; EO 14052, November 15, 2021; EO 14055, November 18, 2021; EO 14057, December 8, 2021; EO 14060, December 15, 2021; EO 14069, March 15, 2022; EO 14070, April 5, 2022; EO 14074, May 25, 2022; EO 14075, June 15, 2022; EO 14082, September 12, 2022; EO 14084, September 30, 2022; EO 14087, October 14, 2022; EO 14089, December 13, 2022; EO 14091, February 16, 2023; Memo. of March 13, 2023; EO 14094, April 6, 2023; EO 14096, April 21, 2023; EO 14099, May 9, 2023; EO 14110, October 30, 2023; EO 14115, February 1, 2024; EO 14124, July 17, 2024; EO 14134, January 3, 2025; EO 14135, January 3, 2025; EO 14136, January 3, 2025; EO 14137, January 3, 2025; EO 14138, January 3, 2025; EO 14139, January 3, 2025; Memo. of January 3, 2025; Memo. of January 3, 2025; Memo. of January 3, 2025; Memo. of January 3, 2025; Memo. of January 3, 2025; Memo. of January 3, 2025; Memo. of January 6, 2025; Memo. of January 6, 2025; Memo. of January 14, 2025; Memo. of January 14, 2025; EO 14143, January 16, 2025\r\nSee: EO 14183, January 27, 2025; EO 14248, March 25, 2025; Memo of July 15, 2025; Notice of March 24, 2026 (91 FR 15511)",
+      "correction_of": null
+    },
+    {
+      "document_number": "2025-01759",
+      "title": "Partial Revocation of Executive Order 13961",
+      "subtype": "Executive Order",
+      "executive_order_number": "14146",
+      "signing_date": "2025-01-19",
+      "publication_date": "2025-01-24",
+      "president": {
+        "identifier": "joe-biden",
+        "name": "Joseph R. Biden Jr."
+      },
+      "html_url": "https://www.federalregister.gov/documents/2025/01/24/2025-01759/partial-revocation-of-executive-order-13961",
+      "pdf_url": "https://www.govinfo.gov/content/pkg/FR-2025-01-24/pdf/2025-01759.pdf",
+      "disposition_notes": "Revokes in part: EO 13961, December 7, 2020\r\nSee: EO 14239, March 18, 2025",
+      "correction_of": null
+    }
+  ]
+}

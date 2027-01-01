@@ -30,3 +30,24 @@ export function withTimeout(
     return fetchFn(input, { ...init, signal: AbortSignal.any(signals) });
   };
 }
+
+/** The body as text, or null if it is larger than `maxBytes`. Reading stops at the limit. */
+export async function readBody(
+  response: Response,
+  maxBytes: number,
+): Promise<string | null> {
+  if (Number(response.headers.get("content-length")) > maxBytes) {
+    await response.body?.cancel();
+    return null;
+  }
+  const decoder = new TextDecoder();
+  let text = "";
+  let bytes = 0;
+  // Leaving the loop early cancels the rest of the body.
+  for await (const chunk of response.body ?? []) {
+    bytes += chunk.byteLength;
+    if (bytes > maxBytes) return null;
+    text += decoder.decode(chunk, { stream: true });
+  }
+  return text + decoder.decode();
+}

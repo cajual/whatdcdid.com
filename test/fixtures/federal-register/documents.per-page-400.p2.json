@@ -1,0 +1,40 @@
+{
+  "description": "Documents published on or after 01/20/2025 and of type Presidential Document",
+  "count": 693,
+  "total_pages": 2,
+  "previous_page_url": "https://www.federalregister.gov/api/v1/documents?conditions%5Bpublication_date%5D%5Bgte%5D=2025-01-20&conditions%5Btype%5D%5B%5D=PRESDOCU&fields%5B%5D=document_number&fields%5B%5D=title&fields%5B%5D=subtype&fields%5B%5D=executive_order_number&fields%5B%5D=signing_date&fields%5B%5D=publication_date&fields%5B%5D=president&fields%5B%5D=html_url&fields%5B%5D=pdf_url&fields%5B%5D=disposition_notes&fields%5B%5D=correction_of&format=json&order=newest&page=1&per_page=400&search_after_cursor=WzE3NTIxMDU2MDAwMDAsIjIwMjUtMTI5NjIiXQ",
+  "results": [
+    {
+      "document_number": "2025-12961",
+      "title": "Ending Market Distorting Subsidies for Unreliable, Foreign-Controlled Energy Sources",
+      "subtype": "Executive Order",
+      "executive_order_number": "14315",
+      "signing_date": "2025-07-07",
+      "publication_date": "2025-07-10",
+      "president": {
+        "identifier": "donald-trump",
+        "name": "Donald Trump"
+      },
+      "html_url": "https://www.federalregister.gov/documents/2025/07/10/2025-12961/ending-market-distorting-subsidies-for-unreliable-foreign-controlled-energy-sources",
+      "pdf_url": "https://www.govinfo.gov/content/pkg/FR-2025-07-10/pdf/2025-12961.pdf",
+      "disposition_notes": null,
+      "correction_of": null
+    },
+    {
+      "document_number": "2025-12775",
+      "title": "Making America Beautiful Again by Improving Our National Parks",
+      "subtype": "Executive Order",
+      "executive_order_number": "14314",
+      "signing_date": "2025-07-03",
+      "publication_date": "2025-07-09",
+      "president": {
+        "identifier": "donald-trump",
+        "name": "Donald Trump"
+      },
+      "html_url": "https://www.federalregister.gov/documents/2025/07/09/2025-12775/making-america-beautiful-again-by-improving-our-national-parks",
+      "pdf_url": "https://www.govinfo.gov/content/pkg/FR-2025-07-09/pdf/2025-12775.pdf",
+      "disposition_notes": "Revokes: Memo. of January 12, 2017",
+      "correction_of": null
+    }
+  ]
+}
