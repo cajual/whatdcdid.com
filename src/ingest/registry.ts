@@ -2,6 +2,7 @@ import { bills } from "./sources/bills";
 import { heartbeat } from "./sources/heartbeat";
 import { members } from "./sources/members";
 import { presidentialDocuments } from "./sources/presidential-documents";
+import { supremeCourt } from "./sources/supreme-court";
 import { votes } from "./sources/votes";
 import type { Source } from "./types";
 
@@ -15,4 +16,5 @@ export const sources: Source[] = [
   bills,
   votes,
   presidentialDocuments,
+  supremeCourt,
 ];

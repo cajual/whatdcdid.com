@@ -356,6 +356,7 @@ test("votes run after the bills", () => {
     "bills",
     "votes",
     "presidential-documents",
+    "supreme-court",
   ]);
   expect(votes.requestBudget).toBe(2000);
 });
