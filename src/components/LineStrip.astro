@@ -63,7 +63,8 @@ const change = stops.findIndex((stop) => stop.section !== section);
         "at-end",
         track.scrollLeft + track.clientWidth > track.scrollWidth - 8,
       );
-    mark();
+    // It also runs once at the start.
+    new ResizeObserver(mark).observe(track);
     track.addEventListener("scroll", mark, { passive: true });
   }
 </script>

@@ -408,6 +408,17 @@ test("on a phone a long line opens at the current station, and its arrow goes at
   }
 });
 
+test("the arrow of a long line comes back when the window gets narrower", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto("/bills");
+  const arrow = page.locator(".strip .cue");
+  await expect(arrow).toBeHidden();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(arrow).toBeVisible();
+});
+
 test("without scripts a long line can still be moved, and the arrow says so", async ({
   browser,
 }) => {
