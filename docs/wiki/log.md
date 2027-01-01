@@ -561,3 +561,7 @@ Supreme Court has a section on the Court's docket pages: what is stored, when a 
 ## [2026-12-31] fix | A worktree slot can be taken only once
 
 Conventions says that `scripts/worktree.sh` now refuses a slot another worktree has, and why.
+
+## [2027-01-01] fix | Docket pages that never give an entry
+
+Supreme Court says how long an opinion waits after each failed request for its docket page, when a run stops asking, and how it finds out whether the site or the pages are at fault. Architecture names that failure too.

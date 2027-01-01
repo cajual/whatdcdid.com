@@ -23,7 +23,7 @@ import {
 } from "../../supreme-court/pages";
 import { summarizeTerm } from "../../supreme-court/summary";
 import { currentTerm, dayInWashington } from "../../supreme-court/terms";
-import type { Source, Tx } from "../types";
+import { IncompleteRun, type Source, type Tx } from "../types";
 import {
   fetchEntries,
   type JudgedOpinion,
@@ -615,7 +615,7 @@ export const supremeCourt: Source = {
       dockets.entries,
       ctx.now,
     );
-    return {
+    const result = {
       opinionsStored: stored.opinions,
       revisionsStored: stored.revisions,
       argumentsStored: stored.arguments,
@@ -625,5 +625,8 @@ export const supremeCourt: Source = {
       ...dockets.summary,
       ...judgments,
     };
+    // What the lists gave is kept. Pages show when a run last succeeded, so they say that the
+    // data is getting old.
+    return dockets.error ? new IncompleteRun(dockets.error, result) : result;
   },
 };
