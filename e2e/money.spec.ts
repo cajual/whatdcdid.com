@@ -104,6 +104,55 @@ test("in forced colours the deficit and the line at zero have the colour of text
   await expect(page.locator("#purposes line").first()).toHaveCSS("stroke", ink);
 });
 
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`in ${colorScheme} forced colours the text and the marks of both wide charts have the colours of the page`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ forcedColors: "active", colorScheme });
+    await page.goto("/money");
+    const { ink, paper } = await page.evaluate(() => {
+      const probe = document.createElement("i");
+      probe.style.cssText = "color: CanvasText; background: Canvas";
+      document.body.append(probe);
+      const { color, backgroundColor } = getComputedStyle(probe);
+      probe.remove();
+      return { ink: color, paper: backgroundColor };
+    });
+    expect(ink).not.toBe(paper);
+    const colours = (selector: string, property: "fill" | "stroke") =>
+      page
+        .locator(selector)
+        .evaluateAll(
+          (all, name) => [
+            ...new Set(all.map((element) => getComputedStyle(element)[name])),
+          ],
+          property,
+        );
+    // Chapters lose their colour there, so the text stands on the colour of the page.
+    for (const selector of [
+      "#debt .chart svg text",
+      "#debt .chart circle:not(.named)",
+      ".years svg text",
+      ".years rect.in",
+      ".years rect.deficit",
+    ]) {
+      expect(await colours(selector, "fill"), selector).toEqual([ink]);
+    }
+    for (const selector of [
+      "#debt .chart .ridge",
+      "#debt .chart circle.named",
+      ".years rect.out",
+      ".years .zero",
+    ]) {
+      expect(await colours(selector, "stroke"), selector).toEqual([ink]);
+    }
+    expect(await colours("#debt .chart .label text", "stroke")).toEqual([
+      paper,
+    ]);
+    expect(await colours(".years rect.out", "fill")).not.toContain(paper);
+  });
+}
+
 test("the table under the chart has every point of it", async ({ page }) => {
   await page.goto("/money");
   const chart = page.getByRole("img", {

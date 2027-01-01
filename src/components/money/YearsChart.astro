@@ -240,4 +240,44 @@ const at = (index: number) => ({
       display: block;
     }
   }
+
+  /* The chapter loses its colour there, and the browser does not change those of the drawing. */
+  @media (forced-colors: active) {
+    .in,
+    .deficit {
+      --of: CanvasText;
+    }
+
+    .out {
+      --of: color-mix(in srgb, CanvasText 45%, Canvas);
+    }
+
+    .key .surplus::before {
+      border-color: CanvasText;
+      background: Canvas;
+    }
+
+    rect.out {
+      stroke: CanvasText;
+      stroke-width: 1;
+    }
+
+    rect.surplus {
+      fill: Canvas;
+      stroke: CanvasText;
+    }
+
+    line {
+      stroke: CanvasText;
+    }
+
+    .tick {
+      stroke: GrayText;
+      stroke-opacity: 1;
+    }
+
+    text {
+      fill: CanvasText;
+    }
+  }
 </style>

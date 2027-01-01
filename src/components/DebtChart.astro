@@ -189,4 +189,33 @@ const isNamed = (index: number, most: number) =>
       stroke-width: 5;
     }
   }
+
+  /* The chapter loses its colour there, and the browser does not change those of the drawing. */
+  @media (forced-colors: active) {
+    line {
+      stroke: GrayText;
+      stroke-opacity: 1;
+    }
+
+    text,
+    circle {
+      fill: CanvasText;
+    }
+
+    .label {
+      stroke: Canvas;
+    }
+
+    .area {
+      fill: none;
+    }
+
+    .ridge {
+      stroke: CanvasText;
+    }
+
+    circle:is(.named, .on-phone) {
+      stroke: CanvasText;
+    }
+  }
 </style>
