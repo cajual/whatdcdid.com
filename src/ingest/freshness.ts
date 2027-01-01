@@ -248,15 +248,16 @@ export async function documentsFreshness(
   };
 }
 
-/** The age and the sources of a page that also shows the president's documents, once loaded. */
+/** The age and the sources of a page that also shows another source, by default the president's documents, once loaded. */
 export function withDocuments(
   page: { updated: Date | null; sources: string[] },
   documents: { updated: Date | null; hasOthers: boolean },
+  name = "Federal Register",
 ): { updated: Date | null; sources: string[] } {
   if (!documents.updated) return page;
   // Nothing else was ever loaded, so the documents are all the data on the page.
   if (!documents.hasOthers) {
-    return { updated: documents.updated, sources: ["Federal Register"] };
+    return { updated: documents.updated, sources: [name] };
   }
   return {
     // Without one of the other sources the page has no time, because some of its data is missing.
@@ -264,6 +265,6 @@ export function withDocuments(
       page.updated && documents.updated < page.updated
         ? documents.updated
         : page.updated,
-    sources: [...page.sources, "Federal Register"],
+    sources: [...page.sources, name],
   };
 }

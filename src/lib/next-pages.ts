@@ -70,6 +70,12 @@ export const pageLinks = (congress: number) =>
       icon: "president",
       line: "The documents the president signed in this term, by month and kind.",
     },
+    money: {
+      label: "Money",
+      href: "/money",
+      icon: "money",
+      line: "The national debt, and what the government took in and paid out.",
+    },
     method: {
       label: "How this works",
       href: "/methodology",

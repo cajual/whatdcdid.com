@@ -346,9 +346,9 @@ test("the home page shows one state of the database, whatever commits between it
   const changes = commitAfterEachRead(ingestMilestones);
   const page = await homePage(db, request);
   // The totals, the days of the actions and of the other events, the votes, the stages, the two
-  // lists, four for the members, the update time, and for the executive orders their number and
-  // update time.
-  expect(changes()).toBe(14);
+  // lists, four for the members, the update time, for the executive orders their number and
+  // update time, and one for the figures on money.
+  expect(changes()).toBe(15);
   expect(page).toEqual(expected);
   expect(page.cards.map(({ total }) => total)).toEqual([1, 0, 1, 0, 0, 1, 100]);
   expect(sum(page.counts)).toBe(5);

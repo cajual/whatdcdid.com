@@ -553,3 +553,7 @@ Design system says why a link never covers a table row, and why a title stays ab
 ## [2026-12-31] fix | Colours of the sections, and arrows that skip a step
 
 Design system has new colours for Agencies and for the president in the dark theme, with the measured distance from the parties' colours. It also says which steps a diagram draws and how a chart reacts to the keys. The bills list, votes pages, and page frame say what changed in the stage chart, the result bar, and the cards.
+
+## [2026-12-31] update | The money page is part of the site
+
+The money page has a link in the navigation, a part of the home page, cards on the president's page and the budget topic, and a section on the methodology page. Its wiki page says where the definitions come from, when the chart leaves a record out, and why no fiscal year is called "so far". Page frame has the new spacing of the links, and design system the new dark value of `--line2`. The index now lists the money page and Treasury.

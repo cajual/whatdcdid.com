@@ -5,6 +5,7 @@
 - [Congress.gov API](integration-congress-api.md): the endpoints used, how the key is sent, the limits, what a failed request does, and how the responses differ from what you might expect.
 - [Roll-call votes](integration-votes.md): the endpoints for House votes and the Senate's XML files, what they do that you might not expect, how a run decides what to fetch, when a vote is rejected, how senators are linked to members, also after they have left, what a fault in the Senate's files does, and the known limits.
 - [Federal Register](integration-federal-register.md): the one request for the president's documents, what the documents do that you might not expect, such as reprints and missing dates, and when a run fails.
+- [Treasury](integration-treasury.md): the three requests for the debt and the monthly statement, what the data does that you might not expect, such as restated months and the text "null", and when a run fails.
 - [Infrastructure](infrastructure.md): where the repo, domain, DNS, and hosting live and how they connect.
 - [Security headers](security-headers.md): the three headers and where they are set, how the hash of the theme script stays right, why nothing else may be inline, and why Astro's own setting was not used.
 - [Decision: hosting on Railway](decision-hosting.md): why Railway, and what was rejected.
@@ -26,6 +27,7 @@
 - [The votes pages](votes-pages.md): what the list of votes and the page of one vote show, when a part is left out, the words for each kind, outcome, and cast, how the bars are drawn, and what the foot says when the Senate's votes may be behind.
 - [How the parties and members voted](party-votes.md): what counts as a party-line vote and what is left out, what the grid and the table of members show, why Independents have no share, and how long the queries take.
 - [The president's page](president-page.md): whose documents count and from which day, how the list is ordered, why the bills go by Congress, and the source of the sentence on each kind of document.
+- [The money page](money-page.md): what each figure counts, how large amounts are written, what the page must not say, how the drawings work, and where the definitions come from.
 - [Topics](topics.md): the labels a reader can look bills up by, which policy area each stands for, what an alias may be used for, and what the pages say about bills without a topic.
 - [Search](search.md): which bills and members a search covers, how a query is read, what counts as a match, and how long the queries take.
 - [Queries for pages](queries.md): which Congress a member is described as of, how the stage rule and the events by day are kept the same in SQL, how lists are ordered, what the counts leave out, why each call reads from one snapshot, what a query does with a value no row can have, and what the indexes are for.

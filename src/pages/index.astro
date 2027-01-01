@@ -4,6 +4,7 @@ import CongressColumn from "../components/CongressColumn.astro";
 import CongressSwitch from "../components/CongressSwitch.astro";
 import HomeActivity from "../components/HomeActivity.astro";
 import Icon from "../components/Icon.astro";
+import MoneyPart from "../components/MoneyPart.astro";
 import MoreLink from "../components/MoreLink.astro";
 import NotBuilt from "../components/NotBuilt.astro";
 import PageCards from "../components/PageCards.astro";
@@ -34,6 +35,7 @@ const {
   orders,
   unnamed,
   gaps,
+  money,
   laws,
   halfway,
   members,
@@ -90,6 +92,13 @@ const newHere = [
 
   <div class="row below">
     <div>
+      <section data-section="money">
+        <div class="head">
+          <h2><Icon name="money" tile /> Money</h2>
+        </div>
+        <MoneyPart {...money} />
+        <MoreLink label="Money page" href="/money" />
+      </section>
       <section data-section="agencies">
         <div class="head">
           <h2><Icon name="agencies" tile /> Agencies</h2>

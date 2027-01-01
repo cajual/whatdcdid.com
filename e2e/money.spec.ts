@@ -140,3 +140,45 @@ test("every purpose has a bar inside the card, and one below zero ends where the
     (list?.x ?? 0) + (list?.width ?? 0),
   );
 });
+
+test("the header, the home page, the president, and the budget topic lead to the page", async ({
+  page,
+}) => {
+  for (const [path, where] of [
+    ["/votes", page.getByRole("navigation", { name: "Main" })],
+    ["/president", page.getByRole("navigation", { name: "Keep exploring" })],
+    [
+      "/topics/budget-and-the-economy",
+      page.getByRole("navigation", { name: "Keep exploring" }),
+    ],
+  ] as const) {
+    await page.goto(path);
+    await where.getByRole("link", { name: "Money", exact: true }).click();
+    await expect(page, path).toHaveURL("/money");
+  }
+});
+
+test("the home page has the debt with its date and the last full year's deficit", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const section = page.locator('main section[data-section="money"]');
+  await expect(section.getByRole("heading")).toHaveText("Money");
+  for (const [label, value, hash] of [
+    ["National debt on December 14, 2026", "$40.81 trillion", "#debt"],
+    ["Deficit in fiscal year 2026", "$1.99 trillion", "#year"],
+  ] as const) {
+    await page.goto("/");
+    await expect(
+      section.locator(".figure").filter({ hasText: label }),
+    ).toContainText(value);
+    await section.getByRole("link", { name: label }).click();
+    await expect(page).toHaveURL(`/money${hash}`);
+    await expect(page.locator(hash)).toContainText(
+      hash === "#year" ? value : "December 14, 2026",
+    );
+  }
+  await page.goto("/");
+  await section.getByRole("link", { name: "Money page" }).click();
+  await expect(page).toHaveURL("/money");
+});

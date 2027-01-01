@@ -2,7 +2,7 @@
 
 What DC Did is two processes that share one Postgres database. The web server renders pages from the database and never calls an official feed. The ingest command, `pnpm run ingest`, reads the feeds, writes to the database, and exits. A slow or broken feed therefore cannot slow down or break a page.
 
-This page describes the ingest framework and how a page fails when the database does. There are six sources so far. `heartbeat` fetches and writes nothing, and no page reads it. `members` loads the members of the Congresses the site covers, `bills` loads their bills with actions, cosponsors, and summaries, `votes` loads the [roll-call votes](integration-votes.md) of both chambers, `presidential-documents` loads what the president signed from the [Federal Register](integration-federal-register.md), and `supreme-court` loads the [Court's opinions and argued cases](integration-supreme-court.md). Railway runs the command every 30 minutes.
+This page describes the ingest framework and how a page fails when the database does. There are seven sources so far. `heartbeat` fetches and writes nothing, and no page reads it. `members` loads the members of the Congresses the site covers, `bills` loads their bills with actions, cosponsors, and summaries, `votes` loads the [roll-call votes](integration-votes.md) of both chambers, `presidential-documents` loads what the president signed from the [Federal Register](integration-federal-register.md), `supreme-court` loads the [Court's opinions and argued cases](integration-supreme-court.md), and `treasury` loads [the national debt and the monthly statements](integration-treasury.md). Railway runs the command every 30 minutes.
 
 ## One transaction per source
 
@@ -111,13 +111,14 @@ A page names exactly the sources whose data it shows. One source too many makes 
 
 | Page | Sources |
 | --- | --- |
-| Home | `bills`, `members` for the seats, `votes` for two of the cards once it has been loaded, and `presidential-documents` for a tracker once it has been loaded |
+| Home | `bills`, `members` for the seats, `votes` for two of the cards once it has been loaded, `presidential-documents` for a tracker once it has been loaded, and `treasury` for the part on money once it has been loaded |
 | Bills list | `bills` |
 | Members list | `members` |
 | Bill | `bills`, `members` for the sponsor and the cosponsors, and `votes` if the bill has any |
 | Member | `members`, `bills` for the bills sponsored and cosponsored, and `votes` if the member has any |
 | Search | `bills` for a named bill, which is shown alone. Otherwise `members` and `bills`, even when only one group has results, because what the page shows, including the absence of the other group, depends on both |
 | President | `bills`, and `presidential-documents` once it has been loaded |
+| Money | `treasury` |
 | Methodology, Courts, Agencies, 404, search without a query | none, because they show no data |
 
 ## When a page cannot be rendered

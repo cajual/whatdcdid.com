@@ -1,6 +1,7 @@
-import { asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, max, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
 import {
+  ingestRuns,
   treasuryDebt,
   treasuryMonths,
   treasuryOutlaysByFunction,
@@ -62,6 +63,57 @@ async function debtOf(db: Db): Promise<MoneyPage["debt"]> {
     .from(treasuryDebt)
     .orderBy(year, desc(treasuryDebt.recordDate));
   return { newest, yearBefore: yearBefore ?? null, byYear };
+}
+
+/** The two figures on money that the home page has. */
+export interface MoneySummary {
+  debt: DebtPoint | null;
+  /** The newest fiscal year of which all twelve months are stored. */
+  year: { fiscalYear: number; deficit: string } | null;
+}
+
+/** They and the last successful run of `treasury`, in one query for the home page. */
+export async function moneySummary(
+  db: Db,
+): Promise<MoneySummary & { updated: Date | null }> {
+  // Always one row, also before anything is loaded.
+  const run = db
+    .select({ finishedAt: max(ingestRuns.finishedAt).as("finished_at") })
+    .from(ingestRuns)
+    .where(
+      and(
+        eq(ingestRuns.source, "treasury"),
+        eq(ingestRuns.status, "succeeded"),
+      ),
+    )
+    .as("run");
+  const debt = db
+    .select(point)
+    .from(treasuryDebt)
+    .orderBy(desc(treasuryDebt.recordDate))
+    .limit(1)
+    .as("debt");
+  const year = db
+    .select({
+      fiscalYear: treasuryMonths.fiscalYear,
+      deficit: sql<string>`sum(${treasuryMonths.deficit})`.as("year_deficit"),
+    })
+    .from(treasuryMonths)
+    .groupBy(treasuryMonths.fiscalYear)
+    .having(sql`count(*) = 12`)
+    .orderBy(desc(treasuryMonths.fiscalYear))
+    .limit(1)
+    .as("year");
+  const [row] = await db
+    .select({
+      updated: run.finishedAt,
+      debt: { recordDate: debt.recordDate, total: debt.total },
+      year: { fiscalYear: year.fiscalYear, deficit: year.deficit },
+    })
+    .from(run)
+    .leftJoin(debt, sql`true`)
+    .leftJoin(year, sql`true`);
+  return row ?? { updated: null, debt: null, year: null };
 }
 
 /** What the page on money shows, in one snapshot. */

@@ -50,6 +50,7 @@ import {
 } from "./bills";
 import { isStorable } from "./bounds";
 import { membersListPage } from "./members";
+import { type MoneySummary, moneySummary } from "./money";
 import { signedOrders } from "./president";
 import { inSnapshot } from "./snapshot";
 import { type VoteDay, voteDays } from "./votes";
@@ -355,6 +356,7 @@ export function homePage(
   /** Without a president, how many documents of the term name none. */
   unnamed: number;
   gaps: DocumentGaps;
+  money: MoneySummary;
   laws: HomeBill[];
   /** Passed by one chamber and waiting on the other. */
   halfway: HomeBill[];
@@ -379,6 +381,7 @@ export function homePage(
       { updated, sources, behind },
       { orders, unnamed, otherPresident },
       { updated: documentsUpdated, hasOthers, gaps },
+      { updated: moneyUpdated, ...money },
     ] = await Promise.all([
       readBillCards(snapshot, counted, now),
       readVoteCards(snapshot, counted, now),
@@ -401,19 +404,27 @@ export function homePage(
       votesFreshness(snapshot, { chambers, bills: true, members: true }),
       signedOrders(snapshot),
       documentsFreshness(snapshot, ["bills", "members", "votes"]),
+      moneySummary(snapshot),
     ]);
     // Until votes are first loaded, the page is as old as the rest of it.
     const withoutVotes =
       updated === null
         ? await lastUpdated(snapshot, ["bills", "members"])
         : null;
-    // The same goes for the president's documents.
+    // The same goes for the president's documents and the figures on money.
     const freshness = withDocuments(
+      withDocuments(
+        {
+          updated: updated ?? withoutVotes,
+          sources: withoutVotes ? ["Congress.gov"] : sources,
+        },
+        { updated: documentsUpdated, hasOthers },
+      ),
       {
-        updated: updated ?? withoutVotes,
-        sources: withoutVotes ? ["Congress.gov"] : sources,
+        updated: moneyUpdated,
+        hasOthers: hasOthers || documentsUpdated !== null,
       },
-      { updated: documentsUpdated, hasOthers },
+      "US Treasury",
     );
     return {
       window: homeWindow(now).window,
@@ -426,6 +437,7 @@ export function homePage(
       orders,
       unnamed,
       gaps: { ...gaps, otherPresident },
+      money,
       laws,
       halfway,
       members: { byChamber: members.byChamber, loading: members.loading },
