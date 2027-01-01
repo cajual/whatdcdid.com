@@ -365,6 +365,25 @@ test("a list with fewer different members than its count fails the run, and none
   expect(await storedMembers()).toEqual([]);
 });
 
+test("a list without a count is not used, and the other Congress's members are stored", async () => {
+  const next = `https://api.congress.gov${list120}?offset=250`;
+  const { members: unused } = manyMembers(1)[list119] as List;
+  const api = {
+    ...recordedApi(),
+    [list120]: { members: unused, pagination: { next } },
+  };
+  const { deps, requests } = setUp(api);
+  expect(await runSource(deps, members)).toEqual({
+    source: "members",
+    status: "failed",
+    error:
+      "members: the list /member/congress/120 gave no count of its members",
+    summary: expect.objectContaining({ listed: 2, fetched: 2 }),
+  });
+  expect(requests).toEqual([list119, list120, hern, tedford]);
+  expect(await completeIds()).toEqual(["H001082", "T000493"]);
+});
+
 test("a short list leaves the other Congress's members and those waiting for a detail to be stored", async () => {
   // The first list has all four, which must not hide that the second is short.
   const api = overlappingPages(list120, 4);

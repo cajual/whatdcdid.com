@@ -19,6 +19,7 @@ import {
   type DetailRecord,
   endRun,
   fetchDetails,
+  isShort,
   type ShortList,
   storeDetails,
   summarizeFailures,
@@ -103,7 +104,7 @@ async function fetchLists(
     const path = `/member/congress/${congress}`;
     const { items, count } = await client.getList(path, memberListPage);
     const distinct = new Set(items.map(({ bioguideId }) => bioguideId)).size;
-    if (distinct < count) {
+    if (isShort({ distinct, count })) {
       shortLists.push({ path, distinct, count });
       continue;
     }

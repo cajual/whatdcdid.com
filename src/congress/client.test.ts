@@ -113,19 +113,17 @@ test("getList accepts a count of 0", async () => {
   });
 });
 
-test("getList throws when the first page has no count", async () => {
+test("getList stops at a first page without a count and gives no items", async () => {
   const next = "https://api.congress.gov/v3/bill/119?offset=250";
-  const { client } = setUp([
+  const { client, requests } = setUp([
     json({ things: ["a"], pagination: { next } }),
     json({ things: ["b"], pagination: { count: 2 } }),
   ]);
-  const error = await errorFrom(client.getList("/bill/119", page));
-  expect(error).toMatchObject({
-    name: "CongressApiError",
-    status: 200,
-    isTransient: false,
+  expect(await client.getList("/bill/119", page)).toEqual({
+    items: [],
+    count: null,
   });
-  expect(error.message).toContain("/bill/119");
+  expect(requests).toHaveLength(1);
 });
 
 test("every request counts, and none is sent once the budget is spent", async () => {

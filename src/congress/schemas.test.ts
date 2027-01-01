@@ -50,18 +50,24 @@ test.each([
   },
 );
 
-test("a page passes on its count, and leaves it out if the API does", () => {
+test("a page passes on its count, and leaves out one that is missing or not a whole number from 0", () => {
   const list = fixture("bill-list.119.limit3.json");
   expect(billListPage.parse(list).count).toBe(3808);
-  for (const count of [null, undefined]) {
+  for (const count of [null, undefined, -1, 1.5, "3808"]) {
     list.pagination.count = count;
     expect(billListPage.parse(list)).not.toHaveProperty("count");
   }
-  for (const count of [-1, 1.5, "3"]) {
-    list.pagination.count = count;
-    expect(billListPage.safeParse(list).success).toBe(false);
-  }
 });
+
+test.each(["312", -1])(
+  "a page of actions with the count %j still parses",
+  (count) => {
+    const body = fixture("bill.119.hr.1.actions.json");
+    const { items } = billActionsPage.parse(body);
+    body.pagination.count = count;
+    expect(billActionsPage.parse(body)).toStrictEqual({ items });
+  },
+);
 
 test.each(["A000001?x", "A000001/x", "..", ""])(
   "the Bioguide ID %j is rejected in the list and in the detail",

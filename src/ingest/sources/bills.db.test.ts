@@ -983,6 +983,26 @@ test("a short list leaves the other Congress's bills and the bills waiting for a
   expect((await storedBill(8)).stage).toBe("died");
 });
 
+test.each([undefined, "2", -1])(
+  "a list whose count is %j is not used, and the other Congress's bills are stored",
+  async (count) => {
+    const api = manyBills(1);
+    const next = `https://api.congress.gov${list119}?offset=250`;
+    api[list119] = { bills: [listed(1)], pagination: { count, next } };
+    const in120 = { ...listed(50), congress: 120 };
+    api[list120] = page([in120]);
+    const { deps, requests } = setUp(api, { now: during120, budget: 3 });
+    expect(await runSource(deps, bills)).toEqual({
+      source: "bills",
+      status: "failed",
+      error: "bills: the list /bill/119 gave no count of its bills",
+      summary: expect.objectContaining({ listed: 1, pending: 1 }),
+    });
+    expect(requests).toEqual([list119, list120]);
+    expect(await storedBills()).toMatchObject([{ congress: 120, number: 50 }]);
+  },
+);
+
 test("every short list is named", async () => {
   const short = page([listed(1)], undefined, 2);
   const api = { [list119]: short, [list120]: short };

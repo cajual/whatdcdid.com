@@ -71,8 +71,19 @@ function badValueCode(error: unknown): string | null {
   return /^2[23]/.test(cause.code) ? cause.code : null;
 }
 
-/** A list that gave `distinct` different records, fewer than the API counts in it. */
-export type ShortList = { path: string; distinct: number; count: number };
+/**
+ * A list that gave `distinct` different records, fewer than the API counts in it, or one
+ * without a count, which nothing shows to be whole.
+ */
+export type ShortList = {
+  path: string;
+  distinct: number;
+  count: number | null;
+};
+
+export function isShort({ distinct, count }: Omit<ShortList, "path">): boolean {
+  return count === null || distinct < count;
+}
 
 /**
  * What a run returns. One with short lists must not succeed, because that would hide the
@@ -86,9 +97,10 @@ export function endRun(
   if (shortLists.length === 0) return summary;
   return new IncompleteRun(
     shortLists
-      .map(
-        ({ path, distinct, count }) =>
-          `${source}: the list ${path} has ${distinct} of its ${count} ${source}`,
+      .map(({ path, distinct, count }) =>
+        count === null
+          ? `${source}: the list ${path} gave no count of its ${source}`
+          : `${source}: the list ${path} has ${distinct} of its ${count} ${source}`,
       )
       .join("; "),
     summary,

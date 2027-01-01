@@ -1099,6 +1099,38 @@ test.each([3, 2])(
   },
 );
 
+test("a list without a count is not taken for a missing session, and the other votes are stored", async () => {
+  const api = overlappingPages(4);
+  const next = `https://api.congress.gov${session2}?offset=250`;
+  api[session2] = {
+    houseRollCallVotes: [addVote(api, 1)],
+    pagination: { next },
+  };
+  api[session1] = page([addVote(api, 9, { session: 1 })]);
+  const { deps, requests } = setUp(api, { site: senateSite([1]) });
+  expect(await runSource(deps, votes)).toEqual({
+    source: "votes",
+    status: "failed",
+    error: "votes: the list /house-vote/119/2 gave no count of its votes",
+    summary: expect.objectContaining({
+      listed: 1,
+      fetched: 1,
+      senateFetched: 1,
+    }),
+  });
+  expect(requests).toEqual([
+    session1,
+    session2,
+    pathOf(9, 1),
+    `${pathOf(9, 1)}/members`,
+  ]);
+  const stored = await storedVotes();
+  expect(stored.map(({ chamber, number }) => [chamber, number])).toEqual([
+    ["house", 9],
+    ["senate", 1],
+  ]);
+});
+
 const shortRun = expect.objectContaining({
   status: "failed",
   error: "votes: the list /house-vote/119/2 has 3 of its 4 votes",

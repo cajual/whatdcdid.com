@@ -47,6 +47,7 @@ import {
   endRun,
   type Fetched,
   fetchDetails,
+  isShort,
   type ShortList,
   storeDetails,
   summarizeFailures,
@@ -137,7 +138,7 @@ async function fetchLists(
     const path = `/bill/${congress}`;
     const { items, count } = await client.getList(path, billListPage, params);
     const distinct = new Set(items.map(labelOf)).size;
-    if (distinct < count) {
+    if (isShort({ distinct, count })) {
       shortLists.push({ congress, path, distinct, count });
       continue;
     }

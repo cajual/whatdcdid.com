@@ -43,7 +43,8 @@ export const billNumber = z
 // already uses both forms for one field, a reserved bill's latest action, and one null
 // would otherwise fail a whole response.
 export const pagination = z.object({
-  count: z.int().nonnegative().nullish(),
+  // Read only on the first page of some lists, so a bad one must not fail the other pages.
+  count: z.int().nonnegative().nullish().catch(undefined),
   next: z.string().nullish(),
 });
 
@@ -54,7 +55,7 @@ export type Page<Item> = {
   next?: string;
 };
 
-/** Leaves out a `count` or `next` that the API does not give, so that "absent" has one form. */
+/** Leaves out a `count` or `next` that the page does not have, so that "absent" has one form. */
 export function toPage<Item>(
   items: Item[],
   { count, next }: z.infer<typeof pagination>,

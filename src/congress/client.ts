@@ -42,14 +42,15 @@ export interface CongressClient {
   ): Promise<Item[]>;
   /**
    * The list as `getAll` reads it, and how many results the first page says it has. The pages
-   * can repeat some results and skip others, so compare the two. Throws if there is no count.
+   * can repeat some results and skip others, so compare the two. If the first page has no
+   * count, it stops there and gives no items and a null.
    */
   getList<Item>(
     path: string,
     pageSchema: z.ZodType<Page<Item>>,
     params?: Record<string, string>,
     onRequest?: () => void,
-  ): Promise<{ items: Item[]; count: number }>;
+  ): Promise<{ items: Item[]; count: number | null }>;
   readonly remaining: number;
 }
 
@@ -160,12 +161,14 @@ export function createCongressClient(options: {
     pageSchema: z.ZodType<Page<Item>>,
     params: Record<string, string> = {},
     onRequest?: () => void,
+    needsCount = false,
   ): Promise<Page<Item>[]> {
     const pages: Page<Item>[] = [];
     let url = firstUrl(path, { ...params, limit: pageSize });
     while (true) {
       const page = await request(url, pageSchema, onRequest);
       pages.push(page);
+      if (needsCount && pages[0]?.count === undefined) return pages;
       if (page.next === undefined) return pages;
       const next = URL.parse(page.next);
       // The key goes with every request, so it must not follow a link off the API.
@@ -189,14 +192,9 @@ export function createCongressClient(options: {
     },
 
     async getList(path, pageSchema, params, onRequest) {
-      const pages = await fetchPages(path, pageSchema, params, onRequest);
+      const pages = await fetchPages(path, pageSchema, params, onRequest, true);
       const count = pages[0]?.count;
-      if (count === undefined) {
-        throw new CongressApiError(`GET ${path}: the list has no count`, {
-          status: 200,
-          isTransient: false,
-        });
-      }
+      if (count === undefined) return { items: [], count: null };
       return { items: pages.flatMap(({ items }) => items), count };
     },
 

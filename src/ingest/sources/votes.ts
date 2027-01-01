@@ -61,6 +61,7 @@ import {
   fetchDetails,
   fetchRecords,
   isLastingFault,
+  isShort,
   nameFailures,
   type ShortList,
   storeDetails,
@@ -179,7 +180,7 @@ async function fetchLists(client: CongressClient, now: Date) {
   let listRejected = 0;
   for (const { congress, session } of possibleSessions(now)) {
     const { items, ...list } = await fetchSession(client, congress, session);
-    if (list.distinct < list.count) {
+    if (isShort(list)) {
       shortLists.push({ ...list, congress, session });
       continue;
     }
