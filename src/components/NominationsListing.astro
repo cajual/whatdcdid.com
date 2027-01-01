@@ -139,12 +139,12 @@ const outcomeOptions = [
         </div>
 
         <div>
-          {times && (
+          {(times || countOf("confirmed") > 0) && (
             <section>
               <h2>How long a confirmation took</h2>
-              <ConfirmationChart times={times} />
+              {times && <ConfirmationChart times={times} />}
               <p class="note">
-                {times.total === 1 && `The one confirmation took ${daysText(times.longest)}. `}{confirmedSentence({ timed: times.total, confirmed: countOf("confirmed"), waiting: countOf("waiting"), unlisted: countOf("unlisted"), organization })} The days run from the one on which the Senate received a nomination to the one on which it confirmed it. Someone who was nominated again counts from the new nomination.
+                {times?.total === 1 && `The one confirmation took ${daysText(times.longest)}. `}{confirmedSentence({ timed: times?.total ?? 0, confirmed: countOf("confirmed"), waiting: countOf("waiting"), unlisted: countOf("unlisted"), organization })}{times && " The days run from the one on which the Senate received a nomination to the one on which it confirmed it. Someone who was nominated again counts from the new nomination."}
               </p>
             </section>
           )}

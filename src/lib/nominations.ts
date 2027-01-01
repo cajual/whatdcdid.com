@@ -196,6 +196,9 @@ export function confirmedSentence({
   unlisted: number;
   organization?: string | undefined;
 }): string {
+  if (timed === 0) {
+    return `Counts none of the ${civilianHeading(confirmed)}${organization ? ` under ${organization}` : ""} that this site has recorded as confirmed, because the dates are in the wrong order in the record.`;
+  }
   const wrong = confirmed - timed;
   const who = `${wrong > 0 ? `${formatCount(timed)} of ` : ""}the ${civilianHeading(confirmed)}${organization ? ` under ${organization}` : ""}`;
   const others = behindWords(waiting, unlisted);

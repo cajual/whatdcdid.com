@@ -54,8 +54,6 @@ const parts = barParts(read.parts);
 // Whether the chosen outcome is in the bar, which then shows the others paler.
 const isPicked = selected !== undefined && isRead(selected);
 const thinParts = thinPartsSentence(parts);
-// The ones with a whole colour, which the name can stand on.
-const solid = ["confirmed", "rejected"];
 ---
 
 <div class="outcomes">
@@ -108,12 +106,9 @@ const solid = ["confirmed", "rejected"];
   </svg>
   {read.total > 0 && (
     <svg class="bar" role="img" aria-label={description}>
-      {parts.map(({ state, x, width, count }) => (
+      {parts.map(({ state, x, width }) => (
         <g data-nomination={state} class:list={{ off: isPicked && selected !== state }}>
           <NominationMark state={state} part={{ x: `${x}%`, width: `${width}%` }} />
-          {width >= 30 && (!isPicked || selected === state) && solid.includes(state) && (
-            <text x={`${x}%`} y="50%" dx="0.8em" dy="0.35em">{stateWords[state].many} {shareOf(count)}</text>
-          )}
         </g>
       ))}
     </svg>
@@ -166,12 +161,6 @@ const solid = ["confirmed", "rejected"];
 
   .ink {
     fill: var(--ink);
-  }
-
-  text {
-    fill: var(--surface);
-    font: 700 1.2rem var(--head);
-    letter-spacing: 0.03em;
   }
 
   .off {
@@ -260,8 +249,7 @@ const solid = ["confirmed", "rejected"];
       stroke-width: 1;
     }
 
-    .paper,
-    text {
+    .paper {
       fill: Canvas;
     }
 
