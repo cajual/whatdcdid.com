@@ -485,3 +485,8 @@ Federal Register is new: its API and the source `presidential-documents`, which 
 ## [2026-12-31] fix | What a run of the Federal Register loader may claim
 
 Federal Register says that a run fails at the deadline and why the other sources do not, that the check for a gap counts each document once, which fields a document can lack, and what the new counts `malformedFields` and `unlisted` mean. Architecture names the exception to its rule on the deadline.
+
+## [2026-12-31] add | Tables for money, courts, and nominations
+
+Data model has a section on eight tables that migration 0012 adds before their sources exist, so that three sources can be built side by side: what each holds, and why the courts tables have no votes and there is no table of agencies.
+

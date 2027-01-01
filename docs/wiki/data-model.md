@@ -204,3 +204,24 @@ Raise `VOTE_RULES_VERSION` with every change that can give a stored vote another
 One row for each document that the president signed and the Federal Register published since the current term began, with the Federal Register's document number as the key. Corrections and reprints [are not stored](integration-federal-register.md#what-the-documents-do-that-you-might-not-expect).
 
 `subtype` is the Federal Register's own word for the kind, and `kind` is the site's value for it. An unknown word gives `other`, so the row keeps the word. `executive_order_number` is null for every other kind, and for an order whose number cannot be read. `signed_on` can be null, and `president_id` too. The table can hold documents of the previous president, so a query that counts has to go by the president and the day.
+
+## Tables that no source fills yet
+
+Migration `0012_next_tables` adds the tables for three parts of the site before their sources exist, so that the three can be built side by side without each writing a migration. Until a source is merged its tables are empty and no page reads them. Each source's own wiki page will say how it fills them; this section says what the tables are meant to hold and why they have this shape.
+
+### treasury_debt, treasury_months, treasury_outlays_by_function
+
+From the Treasury's Fiscal Data API. `treasury_debt` has one row for each business day with a published figure: the total public debt outstanding and its two parts, which are null together for most days before April 2005. `treasury_months` has one row for each calendar month from the Monthly Treasury Statement's table 1. Treasury restates months in later statements, so a row holds the figures of the newest statement that contains the month and `statement_date` names that statement; what a month was first reported as is not kept. `deficit` is outlays less receipts, so a surplus is negative, and a check constraint holds the three together. `treasury_outlays_by_function` has one row for each line of a statement's table 9, with Treasury's line number and wording. Amounts are `numeric(20, 2)`, dollars to the cent, and never a float.
+
+### court_opinions, court_opinion_revisions, court_arguments
+
+From the Supreme Court's own lists for an October Term. The key of an opinion is the term and the Court's "R-" number. `author_code` is the Court's code as given; the names of the justices live in code, and an unknown code should fail a run instead of guessing a name. `docket_number` is text as printed, and a list entry gives only the lead docket number of consolidated cases. `court_summary` is the Court's own sentence, not the site's. A revision stays after the Court removes its link. An argument's key includes the day, because a case can be argued again.
+
+The tables hold no votes. How the justices voted is a separate decision, because the sources with votes carry licences that forbid commercial use.
+
+### nominations, nomination_actions
+
+From the Congress.gov API. A nomination is known by its Congress, number and part; `part_number` is 0 when the Senate has not split it. One nomination can name a list of people, mostly military, which `is_list` and `nominee_count` record once the detail is loaded. `outcome` is read from the codes of the actions and is null while a nomination is pending; `outcome_on` is null exactly then. `outcome_vote_number` is the roll call the record names and is not a foreign key, because the vote may not be stored. `list_update_date` is Congress.gov's time of the last change. `needs_detail` marks a nomination whose detail has to be loaded again, `detail_failed_at` one whose detail could not be, and `rules_version` the version of the rules that read its outcome.
+
+There is no table of agencies or of who holds a post. No official source found so far says who holds a post today.
+
