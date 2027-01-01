@@ -557,3 +557,7 @@ Design system has new colours for Agencies and for the president in the dark the
 ## [2026-12-31] add | Who won and how the justices voted
 
 Supreme Court has a section on the Court's docket pages: what is stored, when a page is read, the values of the result and the positions, every reason for a null, the counts of a run, and how to confirm the roster of justices. Data model and Architecture say what changed for them. The index now has a line for Supreme Court.
+
+## [2026-12-31] fix | A worktree slot can be taken only once
+
+Conventions says that `scripts/worktree.sh` now refuses a slot another worktree has, and why.

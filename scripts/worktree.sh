@@ -6,7 +6,7 @@
 # It creates .claude/worktrees/<name> on a new branch <branch> from origin/main, installs
 # the dependencies there, and writes that worktree's .env: a copy of this checkout's, with
 # test databases and browser-test ports of its own. <slot> is a number from 1 to 9 that no
-# other worktree in use has; it names the databases (whatdcdid_w<slot>_test and
+# other worktree has (the script refuses a taken one); it names the databases (whatdcdid_w<slot>_test and
 # whatdcdid_w<slot>_e2e_test) and sets the ports (4329 + 10 x slot, and the two above it).
 # The tests create those databases when they first run. The development database is shared;
 # start and stop it (`pnpm run db:up`, `pnpm run db:down`) only in the main checkout.
@@ -25,6 +25,26 @@ root=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
 target="$root/.claude/worktrees/$name"
 if [[ ! -f "$root/.env" ]]; then
   echo "$root/.env is missing. Copy .env.example to .env first." >&2
+  exit 1
+fi
+
+# Two worktrees with one slot share their test databases, and each then fails tests at random
+# while the other runs. The slot of a worktree is read from the port in its .env.
+taken=$(git -C "$root" worktree list --porcelain | sed -n 's/^worktree //p' | node -e '
+const { readFileSync } = require("node:fs");
+const { parseEnv } = require("node:util");
+const port = String(4329 + 10 * Number(process.argv[1]));
+for (const path of readFileSync(0, "utf8").split("\n").filter(Boolean)) {
+  let text;
+  try {
+    text = readFileSync(`${path}/.env`, "utf8");
+  } catch {
+    continue;
+  }
+  if (parseEnv(text).E2E_PORT === port) console.log(path);
+}' "$slot")
+if [[ -n $taken ]]; then
+  echo "Slot $slot is taken by $taken. Nothing was created." >&2
   exit 1
 fi
 
