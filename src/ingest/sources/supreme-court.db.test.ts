@@ -1708,6 +1708,11 @@ test("an entry that older rules read is read again although the Court's lists ca
   const { status } = await runWith(docketPage, later, { opinions2026: null });
   expect(status).toBe("failed");
   expect(await judgments()).toEqual(before);
+  // Also in a run that starts after the deadline.
+  await db.update(courtJudgments).set({ rulesVersion: 99 });
+  const late = await run({}, later, () => minutesAfter(later, minutesLeft));
+  expect(late.error).toContain("the deadline had passed");
+  expect(await judgments()).toEqual(before);
 });
 
 test("a corrected author takes the earlier positions away, also when the page cannot be read", async () => {
