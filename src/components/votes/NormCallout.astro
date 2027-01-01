@@ -1,0 +1,256 @@
+---
+import type { Chamber } from "../../db/schema";
+import {
+  chamberNames,
+  formatCount,
+  memberPath,
+  ordinal,
+  placeName,
+} from "../../lib/format";
+import type { NormGroup, NormMeasure } from "../../lib/norms";
+import { partyClass, partyOfLetter } from "../../lib/parties";
+import { shareText } from "../../lib/party-votes";
+import { membersVotesPath } from "../../lib/site";
+
+// "Far from the norm" between the rows of the list of votes: the members of each chamber who are
+// furthest from its median on one measure. The page's line runs down its right side.
+
+type Props = {
+  congress: number;
+  /** The one that the list is limited to. */
+  chamber?: Chamber | undefined;
+  measure: NormMeasure;
+  /** One for each chamber that has any. */
+  groups: NormGroup[];
+};
+
+const { congress, chamber, measure, groups } = Astro.props;
+const words = {
+  missed: {
+    title: "Votes missed",
+    what: null,
+    show: formatCount,
+    unit: "votes missed",
+    sort: { column: "not-voting", descending: true },
+  },
+  "with-party": {
+    title: "Votes with own party",
+    what: "“With own party” is the share of the member's yes and no votes cast the same way as more than half of their party's yes and no votes in that vote.",
+    show: (share: number) => shareText({ part: share, whole: 1 }),
+    unit: "of votes with own party",
+    sort: { column: "with-party", descending: false },
+  },
+} as const;
+const { title, what, show, unit, sort } = words[measure];
+
+const charts = groups.map((group) => {
+  const values = [group.median, ...group.members.map(({ value }) => value)];
+  const [least, most] = [Math.min(...values), Math.max(...values)];
+  // A number stands beside its mark, on the side away from the median, and needs room there.
+  const [start, end] = [
+    least < group.median ? 42 : 5,
+    most > group.median ? 70 : 95,
+  ];
+  const at = (value: number) =>
+    start + ((value - least) / (most - least)) * (end - start);
+  return { ...group, at, medianAt: at(group.median) };
+});
+---
+
+<section class:list={["stretch", "chapter", measure]} aria-labelledby={`norm-${measure}`}>
+  <div class="metro on-right">
+    <p class="slab">Far from the norm</p>
+    <h2 id={`norm-${measure}`}>{title}</h2>
+    <div class="about">
+      <p class="say">The members furthest from the median {chamber ? `in the ${chamberNames[chamber]}` : "in each chamber"}, of those listed in every vote of their chamber in the {ordinal(congress)} Congress.</p>
+      <p>The median is the middle member when all of them are put in order. {what}</p>
+    </div>
+    <div class="pair">
+      {
+        charts.map(({ chamber: each, held, median, members, others, at, medianAt }) => (
+          <div class="group">
+            <h3>{chamberNames[each]}</h3>
+            {measure === "missed" && <p>Of {formatCount(held)} votes.</p>}
+            <p class="median"><i aria-hidden="true"></i>Median for the {chamberNames[each]} <b>{show(median)}</b></p>
+            <ul role="list" aria-label={`${chamberNames[each]}, furthest first`}>
+              {members.map(({ member, value }) => {
+                const x = at(value);
+                const isAbove = value > median;
+                const party = partyOfLetter(member.party);
+                return (
+                  <li>
+                    <p>
+                      {member.bioguideId && member.isStored ? <a href={memberPath(member.bioguideId)}>{member.name}</a> : <strong>{member.name}</strong>}{" "}
+                      <span>{party}, {placeName(member.state)}</span>{" "}
+                      <span class="for-screen-readers">{show(value)} {unit}</span>
+                    </p>
+                    <svg aria-hidden="true">
+                      <line x1={`${medianAt}%`} x2={`${medianAt}%`} y1="0" y2="100%" />
+                      <rect x={`${Math.min(x, medianAt)}%`} y="50%" width={`${Math.abs(x - medianAt)}%`} height="12" transform="translate(0 -6)" />
+                      <circle class="middle" cx={`${medianAt}%`} cy="50%" r="8" />
+                      <circle class={partyClass(party)} cx={`${x}%`} cy="50%" r="16" />
+                      <text class="letter" x={`${x}%`} y="50%" dy="0.36em">{member.party}</text>
+                      <text class={isAbove ? "value" : "value below"} x={`${x}%`} y="50%" dx={isAbove ? 24 : -24} dy="0.36em">{show(value)}</text>
+                    </svg>
+                  </li>
+                );
+              })}
+            </ul>
+            {others > 0 && <p>{formatCount(others)} {others === 1 ? "other is" : "others are"} as far from the median as the last of these.</p>}
+          </div>
+        ))
+      }
+    </div>
+    <div class="end">
+      <p class="say">The record does not say why.</p>
+      <a class="go" href={membersVotesPath({ congress, chamber, sort })}>How each member voted</a>
+    </div>
+  </div>
+</section>
+
+<style>
+  .about {
+    display: grid;
+    gap: 0.8rem 4rem;
+    margin-top: 1rem;
+  }
+
+  .pair {
+    display: grid;
+    gap: 2rem 4rem;
+    margin-top: 1.8rem;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  h3 {
+    margin: 0;
+    font-weight: 900;
+    font-size: 2rem;
+  }
+
+  .median {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.5rem;
+    align-items: center;
+    margin: 0.5rem 0 0.3rem;
+    font-weight: 700;
+  }
+
+  .median b {
+    font: 900 1.7rem / 1 var(--sans);
+    letter-spacing: -0.04em;
+  }
+
+  /* The mark that the median has in the chart. */
+  i {
+    width: 1.1rem;
+    height: 1.1rem;
+    border: 4px solid var(--mark-edge);
+    border-radius: 50%;
+    background: var(--mark);
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li p {
+    line-height: 1.25;
+  }
+
+  li a,
+  strong {
+    font-weight: 800;
+  }
+
+  li a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+  }
+
+  svg {
+    display: block;
+    width: 100%;
+    height: 2.9rem;
+    overflow: visible;
+  }
+
+  line {
+    stroke: var(--fg);
+    stroke-width: 4;
+  }
+
+  rect {
+    fill: var(--fg);
+  }
+
+  circle {
+    fill: var(--ind);
+    stroke: var(--mark-edge);
+    stroke-width: 4;
+  }
+
+  .middle {
+    fill: var(--mark);
+  }
+
+  .democrat {
+    fill: var(--dem);
+  }
+
+  .republican {
+    fill: var(--rep);
+  }
+
+  text {
+    fill: var(--fg);
+  }
+
+  .letter {
+    fill: var(--surface);
+    font: 900 15px var(--sans);
+    text-anchor: middle;
+  }
+
+  .value {
+    font: 900 1.4rem var(--sans);
+    letter-spacing: -0.045em;
+  }
+
+  .below {
+    text-anchor: end;
+  }
+
+  .end {
+    margin-top: 1.6rem;
+  }
+
+  @media (min-width: 48rem) {
+    .pair {
+      grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+    }
+  }
+
+  @media (min-width: 62rem) {
+    .value {
+      font-size: 1.9rem;
+    }
+
+    .about {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  @media (forced-colors: active) {
+    circle {
+      forced-color-adjust: none;
+    }
+  }
+</style>

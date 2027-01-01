@@ -1,0 +1,323 @@
+---
+import { type Chamber, chambers } from "../../db/schema";
+import { chamberNames, formatCount, ordinal } from "../../lib/format";
+import {
+  monthLabel,
+  monthsShown,
+  partyLineFigure,
+  shadeLabels,
+  shadeOf,
+  sharesByMonth,
+  sumOf,
+  tallied,
+} from "../../lib/party-votes";
+import { partyVotesPath } from "../../lib/site";
+import { monthRows } from "../../lib/votes-overview";
+import type { VoteTally } from "../../queries/party-votes";
+
+// The share of party-line votes in each month, as a strip as wide as the page with a row for each
+// chamber. The line of the page goes into the ground above it and comes out below. The shades are
+// of the section's colour, which is no party's, and every number is in the table below too.
+
+type Props = {
+  congress: number;
+  /** The one that the list is limited to. */
+  chamber?: Chamber | undefined;
+  tallies: VoteTally[];
+  now: Date;
+};
+
+const { congress, chamber: only, tallies, now } = Astro.props;
+const months = monthsShown(congress, now, tallies);
+const shown = chambers
+  .filter((chamber) => !only || chamber === only)
+  .map((chamber) => {
+    const own = tallied(tallies, { chamber });
+    const shares = sharesByMonth(months, own);
+    return {
+      chamber,
+      byMonth: new Map(
+        months.map((month, index) => [
+          month,
+          {
+            share: shares[index] ?? null,
+            sum: sumOf(own.filter((tally) => tally.month === month)),
+          },
+        ]),
+      ),
+    };
+  });
+const figureOf = ({ byMonth }: (typeof shown)[number], month: string) =>
+  byMonth.get(month) ?? { share: null, sum: sumOf([]) };
+const shortMonth = (month: string) => monthLabel(month, "short").slice(0, 3);
+---
+
+<section class="chapter heat" aria-labelledby="party-line">
+  <div class="stretch">
+    <div class="metro">
+      <h2 id="party-line">Party-line votes</h2>
+      <div class="about">
+        <p class="say">A party-line vote is one in which more than half of the Democrats who voted yes or no voted one way and more than half of the Republicans who voted yes or no voted the other way.</p>
+        <p>The share of party-line votes in each month of the {ordinal(congress)} Congress. Votes in which either party cast no yes or no votes, attendance calls, and elections are left out. <a href="/methodology#party-votes">How this is counted</a></p>
+      </div>
+      <ul class="key" role="list" aria-label="Shades">
+        {shadeLabels.map((label, shade) => <li class={`shade-${shade}`}>{label}</li>)}
+        <li class="none">No votes counted</li>
+      </ul>
+      <span class="port into" aria-hidden="true"></span>
+    </div>
+  </div>
+  <div class="strip-of-months" aria-hidden="true">
+    {
+      monthRows(months).map((row) => (
+        <div class:list={["year", { longer: row.length > 12 }]}>
+          {shown.map((each, index) => (
+            <>
+              {index === 1 && (
+                <p class="months">{row.map((month) => <span>{shortMonth(month)}</span>)}</p>
+              )}
+              <p class:list={["name", { after: index === 1 }]}><b>{chamberNames[each.chamber]}</b> {row[0]?.slice(0, 4)}</p>
+              <p class="cells">
+                {row.map((month) => {
+                  const { share, sum } = figureOf(each, month);
+                  return share === null ? (
+                    <span class="none"></span>
+                  ) : (
+                    <span class={`shade-${shadeOf(share)}`}><b>{share}<i>%</i></b> <small>{formatCount(sum.partyLine)} of {formatCount(sum.counted)}</small></span>
+                  );
+                })}
+              </p>
+              {shown.length === 1 && (
+                <p class="months">{row.map((month) => <span>{shortMonth(month)}</span>)}</p>
+              )}
+            </>
+          ))}
+        </div>
+      ))
+    }
+  </div>
+  <div class="stretch">
+    <div class="metro">
+      <span class="port out" aria-hidden="true"></span>
+      <div class="end">
+        <details>
+          <summary>Every month in numbers</summary>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Month</th>
+                {shown.map(({ chamber }) => <th scope="col">{chamberNames[chamber]}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {months.map((month) => (
+                <tr>
+                  <th scope="row">{monthLabel(month)}</th>
+                  {shown.map((each) => <td>{partyLineFigure(figureOf(each, month).sum)}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+        <a class="go" href={partyVotesPath({ congress, chamber: only })}>How the parties voted</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .about {
+    display: grid;
+    gap: 0.8rem 4rem;
+    margin-top: 1rem;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  .key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    margin: 1.4rem 0 0;
+    padding: 0;
+    list-style: none;
+    font: 700 0.9rem / 1 var(--head);
+  }
+
+  .key li {
+    padding: 0.45rem 0.7rem;
+  }
+
+  .strip-of-months {
+    display: grid;
+    gap: 1.4rem 2px;
+    padding-block: 0.8rem;
+  }
+
+  .year {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .name {
+    padding: 0 var(--pad) 0.4rem;
+    font: 500 1.5rem / 1.1 var(--sans);
+    letter-spacing: -0.02em;
+  }
+
+  .name.after {
+    order: 1;
+    padding-block: 0.4rem 0;
+  }
+
+  .name b {
+    font-weight: 900;
+  }
+
+  .cells,
+  .months {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 2px;
+  }
+
+  .longer :is(.cells, .months) {
+    grid-template-columns: repeat(13, minmax(0, 1fr));
+  }
+
+  .months {
+    padding-block: 0.3rem;
+    font: 650 0.85rem / 1.2 var(--head);
+    font-stretch: 72%;
+    text-align: center;
+  }
+
+  .cells > span {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    align-items: center;
+    justify-content: center;
+    height: 3.6rem;
+    font: 850 min(0.95rem, 3.6vw) / 1 var(--head);
+    forced-color-adjust: none;
+  }
+
+  i {
+    display: none;
+    font-style: normal;
+  }
+
+  small {
+    display: none;
+    font: 600 0.8rem / 1 var(--head);
+    font-stretch: 66%;
+    white-space: nowrap;
+  }
+
+  .none {
+    background: repeating-linear-gradient(
+      45deg,
+      #6b6455 0 2px,
+      transparent 2px 8px
+    );
+  }
+
+  /* On the hatching, a word needs a ground of its own. */
+  .key .none {
+    background: none;
+    border: 2px dashed #b0a78f;
+  }
+
+  /* As in the grid of months, no shade is one on which neither text colour can be read. */
+  .shade-0 {
+    background: #332914;
+    color: #f8f4ea;
+  }
+
+  .shade-1 {
+    background: #564318;
+    color: #f8f4ea;
+  }
+
+  .shade-2 {
+    background: #7a5800;
+    color: #ffffff;
+  }
+
+  .shade-3 {
+    background: #c79514;
+    color: #1b1710;
+  }
+
+  .shade-4 {
+    background: #f7b917;
+    color: #1b1710;
+  }
+
+  table {
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+  }
+
+  th,
+  td {
+    padding: 0.25rem 0.6rem 0.25rem 0;
+    border-top: 1px solid currentcolor;
+    text-align: left;
+  }
+
+  summary {
+    display: flex;
+    align-items: center;
+    width: fit-content;
+    min-height: 2.75rem;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+
+  @media (min-width: 48rem) {
+    th,
+    td {
+      padding-right: 2rem;
+    }
+  }
+
+  @media (min-width: 62rem) {
+    .about {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .strip-of-months {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    /* A strip of one year stays as wide as the page. */
+    .year:only-child {
+      grid-column: 1 / -1;
+    }
+
+    .year + .year .name {
+      padding-left: 0.6rem;
+    }
+
+    .cells > span {
+      height: clamp(5rem, 7.2vw, 11rem);
+      font-size: clamp(1rem, 1.7vw, 2.4rem);
+    }
+
+    i {
+      display: inline;
+      font-size: 0.6em;
+    }
+
+    small {
+      display: block;
+      font-size: clamp(0.72rem, 0.85vw, 1.2rem);
+    }
+  }
+</style>

@@ -4,7 +4,13 @@
 
 ## The list
 
-- **The chart of kinds is also the filter.** Each bar's label is a link. The counts follow every filter except the kind, so they say what a click would show.
+The page is one stretch of the metro line of Congress, with each vote as a stop. Its parts are in `src/components/votes/`, and `src/styles/votes.css` has the colours of the parts and the openings where the line goes under a chart.
+
+- **The number in the title's colour is that of the list**, so it follows every filter.
+- **The band of kinds is also a filter.** Each block is a link. Its counts follow every filter except the kind, so they say what a click would show, and they do not add up to the number above while a kind is chosen. A kind with less than a tenth of the votes has no room for its name. Those kinds share the last block, and the line under the band names them with links.
+- **On a phone the kinds are behind one control**, a `details` element, so it works without scripts. The list of links stands after the element and not in it, because a wide page always shows the list and a closed `details` cannot.
+- **A stop has its outcome as a shape and as a word.** Passed is a filled circle with a tick, and failed is a hollow diamond with a cross. Neither has a colour that judges it.
+- **The bar of a row is the result bar** of [the page of a vote](#the-page-of-a-vote), with its rules for the line at the share needed and for the gap.
 - **A row has a line on what the vote was about.** Without it, nearly all of the 251 votes on nominations of the 119th Congress would read "The Senate confirmed a nomination" or "did not confirm". The line is cut to fit, and the vote's page has all of it. For a House vote and a vote to pass it is the bill's title on Congress.gov, and for any other Senate vote the Senate's own title. The note above the rows, from `titlesNote`, says which of the two the rows show.
 - **A House vote on an amendment names the amendment.** The question is the same for all of them, so several on one bill would otherwise read alike. In the Senate, the title names it.
 - **Rows show no parties.** The split needs numbers and labels to be read fairly, and there is no room for them in a row.
@@ -13,7 +19,19 @@
 
 - **With `member`, each row also says what that member cast**, as "Voted yes", "Did not vote", or "Voted for" and a name. Beside the outcome, a bare "No" could be read as the result. `castSentence` has the words, for a member's page too.
 
-`VoteRows` draws the rows, also on [a member's page](members-pages.md#a-members-page), which leaves out what it already says. [A bill's page](bill-page.md) draws its votes larger, with a component of its own. It lays itself out by the width it is given and not by the window, so it also fits in a column.
+`VoteStops` draws the rows here. `VoteRows` draws those on [a member's page](members-pages.md#a-members-page), which leaves out what it already says. [A bill's page](bill-page.md) draws its votes larger, with a component of its own. It lays itself out by the width it is given and not by the window, so it also fits in a column.
+
+### The parts about the whole Congress
+
+Two callouts, two stickers, and the months of party-line votes count every vote of a chamber. Beside a list of nominations or of one member's votes, a reader would take them to be about those votes. `coversCongress` therefore shows them only on the first page and with no filter but the chamber. With a chamber, the callouts and the months show that chamber alone, and the stickers still count both, as their sentences say. A list without votes has none of them, such as that of a chamber that has not voted yet in a new Congress: a sticker that counts the other chamber's votes would contradict the sentence that there are none. The queries for them are then not run, and the foot goes by the chamber of the list. Nothing from the Congress before takes their place.
+
+- **Far from the norm** names up to four members of each chamber who are furthest from its median, for votes missed and for votes with their own party. `furthestGroup` in `src/lib/norms.ts` picks them by the rules of [the home page](home-page.md#far-from-the-norm), which takes the first of each group. When others are as far away as the last one named, the callout says how many. The scale runs from the median to the furthest member, and every number stands beside its mark.
+- **The stickers** give the votes on nominations and the month with the most votes. Two months with equally many give no sticker. Each stands beside a stretch of rows, and both beside the same one if there is no callout to divide the list.
+- **Party-line votes by month** have the counts and shades of [the page on the parties](party-votes.md). On a wide page each square has its share and its counts, and on a phone its share. All of them are also in a table under the chart. The days of January at the end of a Congress are a thirteenth month in the second row.
+
+The callouts stand after the fifth and the twelfth row. On a shorter list they come after its last row.
+
+"Keep going" replaces "Keep exploring" on this page. It has the next two stations of the line and the one where it meets the line of Agencies, as the strip at the top does.
 
 ## The page of a vote
 
@@ -54,4 +72,4 @@ All of them are in `src/lib/votes.ts`.
 
 ## The foot
 
-The foot names Congress.gov, Senate.gov, or both, depending on what the page shows. The list goes by the chambers its filters allow and not by the votes it found, because votes that are missing may be the reason why it is empty. Votes on nominations and on ending debate are only held in the Senate. A list of one member's votes goes by the chambers in which the site has any vote of theirs in that Congress, so that the list of a House member does not name Senate.gov. If it has none, it goes by both. It names Congress.gov for the sake of a bill only if a row shows the bill's title. [Architecture](architecture.md#how-last-updated-is-computed) says how the time is found when the House's or the Senate's half of a run stopped.
+The foot names Congress.gov, Senate.gov, or both, depending on what the page shows. The list goes by the chambers its filters allow and not by the votes it found, because votes that are missing may be the reason why it is empty. Votes on nominations and on ending debate are only held in the Senate. A list of one member's votes goes by the chambers in which the site has any vote of theirs in that Congress, so that the list of a House member does not name Senate.gov. If it has none, it goes by both. A list of one chamber goes by both as well while it shows [the parts about the whole Congress](#the-parts-about-the-whole-congress), because the stickers count the votes of both. It names Congress.gov for the sake of a bill only if a row shows the bill's title. [Architecture](architecture.md#how-last-updated-is-computed) says how the time is found when the House's or the Senate's half of a run stopped.

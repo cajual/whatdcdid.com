@@ -1,9 +1,8 @@
-import { spawn } from "node:child_process";
 import { expect, type Page, test } from "@playwright/test";
 import { dataUpdatedAt, e2eNow, e2eNowInThe120th } from "./fixtures";
 import { databaseInThe120th, databaseWithoutRecords } from "./guard";
 import { sidewaysScroll, storeThemeChoice } from "./pages";
-import { e2ePort } from "./ports";
+import { withServer } from "./servers";
 
 const heading = (page: Page) => page.getByRole("heading", { level: 1 });
 
@@ -12,29 +11,6 @@ const chapter = (page: Page, id: string) => page.locator(`section#${id}`);
 
 /** The sentence above the rows of a list that says how many there are. */
 const listTotal = (page: Page) => page.locator("#list .total");
-
-/** Runs the test against another copy of the built server, with its own database and clock. */
-async function withServer(
-  page: Page,
-  offset: number,
-  env: { DATABASE_URL: string; E2E_NOW: string },
-  run: (address: string) => Promise<void>,
-) {
-  const port = e2ePort(offset);
-  const address = `http://127.0.0.1:${port}`;
-  const server = spawn("node", ["dist/server/entry.mjs"], {
-    env: { ...process.env, ...env, HOST: "127.0.0.1", PORT: String(port) },
-    stdio: "ignore",
-  });
-  try {
-    await expect(async () => {
-      expect((await page.request.get(`${address}/healthz`)).status()).toBe(200);
-    }).toPass();
-    await run(address);
-  } finally {
-    server.kill();
-  }
-}
 
 test("the home page has its parts in order and says when the data was last updated", async ({
   page,

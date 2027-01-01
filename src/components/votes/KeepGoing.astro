@@ -1,0 +1,231 @@
+---
+import type { PageLink } from "../../lib/next-pages";
+
+// Where the page's metro line leads: two more of its stations, and the one where it meets the line
+// of Agencies, as on the strip at the top of the page. On a phone the line goes on down, and on a
+// wide page it turns and runs level.
+
+type Props = {
+  /** The stations, in the order of the line. The last one is where the lines meet. */
+  stations: PageLink[];
+};
+
+const { stations } = Astro.props;
+// As in MetroLane: from straight down, through 45 degrees, to level.
+const bend = "M3 0V2.500Q3 5 4.800 6.800L13.200 15.200Q15 17 17.500 17H24";
+// As in LineStrip: the other line climbs away at 45 degrees.
+const onward =
+  "M0 10H2.500Q4.500 10 5.900 8.600L10.100 4.400Q11.500 3 13.500 3H16";
+---
+
+<nav class="stretch chapter keep-going" aria-labelledby="keep-going">
+  <div class="metro"><h2 id="keep-going">Keep going</h2></div>
+  <div class="way">
+    <svg class="turn" viewBox="0 0 24 20" aria-hidden="true">
+      <path class="metro-ink" d={bend} /><path class="metro-colour" d={bend} />
+    </svg>
+    <ul role="list">
+      {
+        stations.map(({ label, href, line }, index) => {
+          const isLast = index === stations.length - 1;
+          return (
+            <li class:list={["linked", { change: isLast }]}>
+              {isLast && (
+                <span class="onward" data-section="agencies" aria-hidden="true">
+                  <svg viewBox="0 0 16 13"><path class="metro-ink" d={onward} /><path class="metro-colour" d={onward} /></svg>
+                </span>
+              )}
+              {!isLast && (
+                <svg class="branch" viewBox="0 0 20 18" aria-hidden="true">
+                  <svg x="5" width="15" height="18" viewBox="5 0 15 18"><path class="metro-ink" d="M3 1L15 13" /></svg>
+                  <path class="metro-colour" d="M3 1L15 13" />
+                </svg>
+              )}
+              <span class:list={["metro-station", { interchange: isLast }]} aria-hidden="true"></span>
+              <h3><a class="cover" href={href}>{label}</a></h3>
+              <p>{line}</p>
+            </li>
+          );
+        })
+      }
+    </ul>
+  </div>
+</nav>
+
+<style>
+  .way {
+    --unit: var(--line-edge);
+    --line-x: calc(5 * var(--unit));
+    position: relative;
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* On a phone each stretch of the line belongs to the stop that it leads to. */
+  li {
+    position: relative;
+    padding: calc(8 * var(--unit)) 0 1.4rem calc(27 * var(--unit));
+  }
+
+  li::before,
+  .onward::after {
+    position: absolute;
+    z-index: 1;
+    top: -1px;
+    bottom: 0;
+    left: calc(var(--line-x) - 3 * var(--unit));
+    width: calc(6 * var(--unit));
+    border: solid var(--ink);
+    border-width: 0 var(--unit);
+    background: var(--line);
+    content: "";
+  }
+
+  .branch {
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    left: calc(var(--line-x) - 3 * var(--unit));
+    width: calc(20 * var(--unit));
+    height: calc(18 * var(--unit));
+    overflow: hidden;
+  }
+
+  .metro-station {
+    position: absolute;
+    z-index: 2;
+    top: calc(13 * var(--unit));
+    left: calc(var(--line-x) + 12 * var(--unit));
+    translate: -50% -50%;
+  }
+
+  .change .metro-station {
+    left: var(--line-x);
+    width: 1.8rem;
+    height: 3rem;
+  }
+
+  .change::before {
+    bottom: auto;
+    height: calc(13 * var(--unit));
+  }
+
+  .change .onward::after {
+    top: calc(13 * var(--unit));
+    /* To the end of the part, whose padding is this high. */
+    bottom: -3rem;
+  }
+
+  .onward svg,
+  .turn {
+    display: none;
+  }
+
+  h3 {
+    margin: 0;
+    font: 900 1.7rem / 1.05 var(--head);
+    text-transform: uppercase;
+  }
+
+  a {
+    text-decoration: none;
+  }
+
+  li:hover a {
+    text-decoration: underline;
+    text-decoration-thickness: 3px;
+  }
+
+  p {
+    max-width: 24rem;
+    margin: 0.4rem 0 0;
+    font-weight: 500;
+  }
+
+  @media (min-width: 62rem) {
+    .way {
+      --level: calc(17 * var(--unit));
+    }
+
+    .turn {
+      position: absolute;
+      z-index: 1;
+      top: -1px;
+      left: calc(var(--line-x) - 3 * var(--unit));
+      display: block;
+      width: calc(24 * var(--unit));
+      height: calc(20 * var(--unit));
+    }
+
+    ul {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      margin-left: calc(26 * var(--unit) - 1px);
+    }
+
+    li {
+      padding: calc(var(--level) + 2.4rem) 2rem 0 0;
+    }
+
+    li::before {
+      top: calc(var(--level) - 3 * var(--unit) - 1px);
+      right: -1px;
+      bottom: auto;
+      left: 0;
+      width: auto;
+      height: calc(6 * var(--unit));
+      border-width: var(--unit) 0;
+    }
+
+    /* The line ends where it meets the other, which climbs away to the edge of the page. */
+    li.change::before {
+      right: auto;
+      width: 1.5rem;
+      height: calc(6 * var(--unit));
+    }
+
+    .branch {
+      display: none;
+    }
+
+    .metro-station,
+    .change .metro-station {
+      top: calc(var(--level) - 1px);
+      left: 1.5rem;
+      width: 2rem;
+      height: 2rem;
+    }
+
+    .change .metro-station {
+      width: 3.4rem;
+    }
+
+    .onward svg {
+      position: absolute;
+      z-index: 1;
+      top: calc(var(--level) - 10 * var(--unit) - 1px);
+      left: 2rem;
+      display: block;
+      width: calc(16 * var(--unit));
+      height: calc(13 * var(--unit));
+    }
+
+    .change .onward::after {
+      top: calc(var(--level) - 10 * var(--unit) - 1px);
+      right: calc(-1 * var(--pad));
+      bottom: auto;
+      left: calc(2rem + 16 * var(--unit) - 1px);
+      width: auto;
+      height: calc(6 * var(--unit));
+      border-width: var(--unit) 0;
+    }
+
+    h3 {
+      font-size: 2.2rem;
+    }
+  }
+</style>

@@ -1,0 +1,378 @@
+---
+import {
+  billLabel,
+  billPath,
+  chamberNames,
+  formatCount,
+  formatDate,
+} from "../../lib/format";
+import { resultScale } from "../../lib/result-bar";
+import { votePath } from "../../lib/site";
+import {
+  castSentence,
+  outcomeLabel,
+  requirementLine,
+  tieLine,
+  voteHeadline,
+  voteKindLabels,
+  voteTitle,
+} from "../../lib/votes";
+import type { ListedVote } from "../../queries/votes";
+
+// The votes as stops of the page's metro line, for the list of votes. It stands in a block with the
+// class `metro`, whose line it is on.
+
+type Props = {
+  votes: ListedVote[];
+  /** What the list is called for a reader who cannot see the heading. */
+  label: string;
+};
+
+const { votes, label } = Astro.props;
+
+const rows = votes.map((vote) => {
+  const { kind, yeas, nays, present, notVoting, requirement } = vote;
+  // An election has no yes and no, and an attendance call only counts who is present.
+  const hasSides = kind !== "election" && kind !== "quorum";
+  const scale = hasSides
+    ? resultScale(
+        [
+          { key: "yea", total: yeas },
+          { key: "nay", total: nays },
+          { key: "present", total: present },
+          { key: "not-voting", total: notVoting },
+        ],
+        requirement,
+      )
+    : null;
+  return {
+    vote,
+    headline: voteHeadline(vote).headline,
+    outcome: outcomeLabel(vote),
+    // What was voted on. The Senate's title names the amendment itself.
+    amendment: vote.subject ? null : vote.amendment,
+    title: voteTitle(vote)?.text,
+    hasSides,
+    scale,
+    // Only a share of everybody leaves a part of the bar between yes and no.
+    hasGap: scale !== null && scale.yes + scale.no < 99.99,
+    needed: hasSides ? requirementLine(requirement) : null,
+    tie: tieLine(vote),
+  };
+});
+---
+
+<ul role="list" aria-label={label}>
+  {
+    rows.map(({ vote, headline, outcome, amendment, title, hasSides, scale, hasGap, needed, tie }) => (
+      <li class="linked">
+        {vote.outcome ? (
+          <svg class:list={["mark", vote.outcome]} viewBox="0 0 48 48" aria-hidden="true">
+            {vote.outcome === "passed" ? (
+              <><circle cx="24" cy="24" r="21" /><path d="M13 25l8 8 15-17" /></>
+            ) : (
+              <><path class="shape" d="M24 2L46 24 24 46 2 24z" /><path d="M17 17l14 14M31 17L17 31" /></>
+            )}
+          </svg>
+        ) : (
+          <svg class="mark" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="16" /></svg>
+        )}
+        <div class="what">
+          <p class="meta">
+            {outcome && <span class:list={["outcome", vote.outcome]}>{outcome}</span>}{" "}
+            <time datetime={vote.votedOn}>{formatDate(vote.votedOn)}</time>{" "}
+            <span>{chamberNames[vote.chamber]}</span>{" "}
+            <span>{voteKindLabels[vote.kind]}</span>
+          </p>{" "}
+          <a class="headline cover" href={votePath(vote)}>{headline}</a>{" "}
+          {(amendment || vote.bill) && (
+            <p class="on">
+              {amendment}{amendment && vote.bill && ", "}
+              {vote.bill && (vote.bill.title === null ? (
+                <span>{billLabel(vote.bill.type, vote.bill.number)}</span>
+              ) : (
+                <a href={billPath(vote.bill.congress, vote.bill.type, vote.bill.number)}>{billLabel(vote.bill.type, vote.bill.number)}</a>
+              ))}
+            </p>
+          )}{" "}
+          {title && <p class="title">{title}</p>}
+          {vote.memberCast && <p class="cast">{castSentence(vote.memberCast.cast, vote.memberCast.castText)}</p>}
+        </div>{" "}
+        <div class="tally">
+          {vote.kind === "quorum" && <p class="numbers"><span><b>{formatCount(vote.present)}</b> present</span></p>}
+          {hasSides && (
+            <p class="numbers">
+              <span><b>{formatCount(vote.yeas)}</b> yes<span class="for-screen-readers">,</span></span>{" "}
+              <span><b>{formatCount(vote.nays)}</b> no</span>
+            </p>
+          )}
+          {scale && (
+            <svg class="bar" aria-hidden="true">
+              <rect class="rest" width="100%" height="100%" />
+              <rect class="no" x={`${100 - scale.no}%`} width={`${scale.no}%`} height="100%" />
+              <rect class="yes" width={`${scale.yes}%`} height="100%" />
+              {scale.needed !== null && (
+                <>
+                  <line class="halo" x1={`${scale.needed}%`} x2={`${scale.needed}%`} y1="-25%" y2="125%" />
+                  <line x1={`${scale.needed}%`} x2={`${scale.needed}%`} y1="-20%" y2="120%" />
+                </>
+              )}
+            </svg>
+          )}
+          {needed && <p class="needed">{needed}</p>}
+          {hasGap && <p class="gap"><svg aria-hidden="true"><rect class="rest" width="100%" height="100%" /></svg> Neither yes nor no</p>}
+          {tie && <p class="tie">{tie}</p>}
+        </div>
+      </li>
+    ))
+  }
+</ul>
+
+<style>
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem 3rem;
+    padding-block: 0.7rem;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  /* On the middle of the line, which is to the left of the block's content. */
+  .mark {
+    --size: 2.3rem;
+    position: absolute;
+    z-index: 2;
+    top: 0.45rem;
+    left: calc(var(--line-x) - var(--beside));
+    width: var(--size);
+    height: var(--size);
+    overflow: visible;
+    fill: var(--surface);
+    stroke: var(--ink);
+    stroke-width: 6;
+    translate: -50% 0;
+    /* Keeps the filled one filled when a forced-colours mode replaces the colours. */
+    forced-color-adjust: none;
+  }
+
+  .mark.passed {
+    fill: var(--ink);
+  }
+
+  .mark.passed path {
+    stroke: var(--surface);
+  }
+
+  .mark path:not(.shape) {
+    fill: none;
+  }
+
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 0.5rem;
+    align-items: center;
+    font: 650 0.85rem / 1.2 var(--head);
+  }
+
+  .outcome {
+    padding: 0.25em 0.5em;
+    border: 3px solid var(--ink);
+    background: var(--surface);
+    font-weight: 900;
+    text-transform: uppercase;
+  }
+
+  .outcome.passed {
+    background: var(--ink);
+    color: var(--surface);
+  }
+
+  .headline {
+    display: inline-block;
+    margin-top: 0.5rem;
+    font: 800 1.3rem / 1.14 var(--head);
+    letter-spacing: -0.01em;
+    word-spacing: 0.06em;
+    text-decoration: none;
+    text-wrap: pretty;
+  }
+
+  li:hover .headline {
+    text-decoration: underline;
+    text-decoration-thickness: 3px;
+  }
+
+  .on {
+    margin-top: 0.2rem;
+    font-weight: 700;
+  }
+
+  .on a {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  /* Titles run to hundreds of characters. The vote's own page has them whole. */
+  .title {
+    display: -webkit-box;
+    overflow: hidden;
+    line-height: 1.35;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    text-wrap: pretty;
+  }
+
+  .cast {
+    margin-top: 0.3rem;
+    font-weight: 800;
+  }
+
+  .numbers {
+    display: flex;
+    justify-content: space-between;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .numbers b {
+    font: 900 2.3rem / 0.85 var(--sans);
+    letter-spacing: -0.05em;
+  }
+
+  /* Yes from the left in the ink, no from the right. Neither has a colour that judges it. */
+  .bar {
+    display: block;
+    width: 100%;
+    height: 1.7rem;
+    margin-top: 0.4rem;
+    border: 3px solid var(--ink);
+    /* So that no light hairline shows between the edge and the parts. */
+    background: var(--ink);
+    overflow: visible;
+    /* Keeps the bar when a forced-colours mode replaces the colours. */
+    forced-color-adjust: none;
+  }
+
+  .yes {
+    fill: var(--ink);
+  }
+
+  .no {
+    fill: var(--surface);
+  }
+
+  .rest {
+    fill: var(--dot);
+  }
+
+  /* The share that was needed, on an edge that stands out from the ink in either theme. */
+  line {
+    stroke: var(--pink);
+    stroke-width: 6;
+  }
+
+  .halo {
+    stroke: #1b1710;
+    stroke-width: 12;
+  }
+
+  .needed,
+  .gap,
+  .tie {
+    margin-top: 0.5rem;
+    font-weight: 600;
+    font-size: 0.85rem;
+    line-height: 1.25;
+  }
+
+  .gap {
+    display: flex;
+    gap: 0.4rem;
+    align-items: center;
+    margin-top: 0.2rem;
+  }
+
+  .gap svg {
+    width: 1rem;
+    height: 1rem;
+    border: 2px solid var(--ink);
+    forced-color-adjust: none;
+  }
+
+  /* A target for a finger. */
+  @media (pointer: coarse), (max-width: 47.99rem) {
+    .on a {
+      min-height: 2.75rem;
+    }
+  }
+
+  @media (min-width: 48rem) {
+    li {
+      grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+      padding-block: 1.3rem;
+    }
+
+    .mark {
+      --size: 2.7rem;
+      top: 0.95rem;
+    }
+
+    .meta {
+      gap: 0.3rem 0.8rem;
+      font-size: 0.95rem;
+    }
+
+    .headline {
+      font-size: 1.55rem;
+    }
+
+    .needed,
+    .gap,
+    .tie {
+      font-size: 0.95rem;
+    }
+
+    .numbers b {
+      font-size: 3rem;
+    }
+
+    .bar {
+      height: 2.2rem;
+    }
+  }
+
+  /* On a narrower page the line wraps, and a dot could start a new one. */
+  @media (min-width: 62rem) {
+    .meta > * + *:not(.outcome + *)::before {
+      display: inline-block;
+      width: 0.35em;
+      height: 0.35em;
+      margin-right: 0.8rem;
+      border-radius: 50%;
+      background: currentcolor;
+      content: "";
+      vertical-align: 0.15em;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .mark {
+      transition: scale 0.15s ease-out;
+    }
+
+    li:hover .mark {
+      scale: 1.2;
+    }
+  }
+</style>

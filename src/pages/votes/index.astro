@@ -1,10 +1,12 @@
 ---
 import CongressSwitch from "../../components/CongressSwitch.astro";
+import Photo from "../../components/home/Photo.astro";
 import Sources from "../../components/Sources.astro";
 import VotesListing from "../../components/VotesListing.astro";
+import KeepGoing from "../../components/votes/KeepGoing.astro";
 import { db } from "../../db/instance";
 import Base from "../../layouts/Base.astro";
-import { ordinal } from "../../lib/format";
+import { formatCount, ordinal } from "../../lib/format";
 import { pageLinks } from "../../lib/next-pages";
 import { now } from "../../lib/now";
 import { votePages } from "../../lib/related-pages";
@@ -12,7 +14,8 @@ import { SITE_NAME } from "../../lib/site";
 import { congressOfVotes, parseVotesParams } from "../../lib/vote-params";
 import { voteSources } from "../../lib/votes";
 import { shownCongresses } from "../../queries/shown-congresses";
-import { votesListPage } from "../../queries/votes";
+import { votesPage } from "../../queries/votes-page";
+import "../../styles/votes.css";
 
 // How the filters and the counts work is in docs/wiki/votes-pages.md.
 
@@ -27,14 +30,16 @@ const congress = shown.votes;
 const { page, ...filters } = parseVotesParams(searchParams, time);
 const list = { congress, ...filters };
 
-const { updated, sources, behind, ...listing } = await votesListPage(
+const { updated, sources, behind, ...listing } = await votesPage(
   db,
   { ...list, page },
   time,
 );
 
-const pages = pageLinks(shown);
+const views = votePages(list);
+const [, parties, members] = views;
 const congressName = `${ordinal(congress)} Congress`;
+const { total } = listing.votes;
 ---
 
 <Base
@@ -44,14 +49,104 @@ const congressName = `${ordinal(congress)} Congress`;
   sources={sources}
   behind={behind}
   trail={{ congress, current: "Votes" }}
-  views={votePages(list)}
-  next={[list.kind === "nomination" ? pages.nominations : pages.bills, pages.members, pages.president, pages.method]}
+  views={views}
+  credit="Photographs: Carol M. Highsmith Archive, Library of Congress"
 >
   <h1 slot="head">Roll-call votes <span class="slab">in the {congressName}</span></h1>
-  <p slot="head">
+  <p slot="head" class="what">
     A roll-call vote is one for which the record says how each member voted. <a href="/methodology#votes">How votes are recorded</a>
   </p>
-  <CongressSwitch current={congress} now={time} kind="votes" shown={shown} />
-  <VotesListing list={list} {...listing} />
-  {sources.length > 0 && <Sources items={voteSources(sources)} />}
+  <div slot="head" class="count">
+    <div class="dome"><Photo name="dome-cut" sizes="(min-width: 700px) 32vw, 52vw" eager /></div>
+    {listing.hasVotes && <p class="matching"><span class="number">{formatCount(total)}</span> {total === 1 ? "vote" : "votes"}</p>}
+  </div>
+  <div slot="wide" class="votes-page">
+    <VotesListing list={list} now={time} {...listing}>
+      <CongressSwitch slot="switch" current={congress} now={time} kind="votes" shown={shown} />
+    </VotesListing>
+    <KeepGoing stations={[parties, members, pageLinks(shown).nominations]} />
+    {sources.length > 0 && <div class="stretch sources"><Sources items={voteSources(sources)} /></div>}
+  </div>
 </Base>
+
+<style>
+  .what {
+    max-width: 34rem;
+  }
+
+  .count {
+    position: relative;
+    min-height: 50vw;
+    margin-top: 1.5rem;
+  }
+
+  /* It stands on the lower edge of the title's colour, which is this far below. */
+  .dome {
+    --below: clamp(1.75rem, 1rem + 2vw, 3.5rem);
+    position: absolute;
+    right: calc(-1 * var(--gutter));
+    bottom: calc(-1 * var(--below));
+    width: 40vw;
+    filter: drop-shadow(-0.5rem 0.4rem 0 #ff7b2e);
+  }
+
+  .dome :global(img) {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  :global([data-theme="dark"]) .dome {
+    filter: brightness(0.82) drop-shadow(-0.5rem 0.4rem 0 #7a5800);
+  }
+
+  .matching {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1rem;
+    align-items: baseline;
+    margin: 0;
+    font: 800 1.5rem / 1 var(--head);
+  }
+
+  .number {
+    font: 900 min(28vw, 24rem) / 0.8 var(--sans);
+    letter-spacing: -0.055em;
+    /* Keeps the digits apart from the picture behind them. */
+    -webkit-text-stroke: 0.05em var(--head-bg);
+    paint-order: stroke fill;
+  }
+
+  .sources {
+    padding-block: 2rem;
+  }
+
+  .sources :global(h2) {
+    font-size: 1.6rem;
+    line-height: 1.2;
+  }
+
+  /* A target for a finger. */
+  @media (pointer: coarse), (max-width: 47.99rem) {
+    .sources :global(a) {
+      display: inline-block;
+      padding-block: 0.75rem;
+    }
+  }
+
+  @media (min-width: 43.75rem) {
+    .count {
+      min-height: 14vw;
+    }
+
+    .dome {
+      right: 0;
+      width: 30vw;
+    }
+
+    .number {
+      font-size: min(19.5vw, 24rem);
+    }
+  }
+</style>

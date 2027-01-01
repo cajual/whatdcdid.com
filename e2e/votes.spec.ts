@@ -22,6 +22,12 @@ const filter = (page: Page, name: string, option: string) =>
 const names = (page: Page, group: string) =>
   page.getByRole("list", { name: group, exact: true }).getByRole("listitem");
 
+/** On a phone the kinds of vote are behind a control. */
+async function showKinds(page: Page) {
+  const control = page.locator(".kinds summary");
+  if (await control.isVisible()) await control.click();
+}
+
 for (const width of [1280, 390]) {
   test.describe(`at ${width} pixels`, () => {
     test.use({ viewport: { width, height: 900 } });
@@ -44,7 +50,7 @@ for (const width of [1280, 390]) {
         "senate/2/90004",
       ]);
       await expect(rows(page).first()).toHaveText(
-        /December 10, 2026\s+House\s+The House passed H\.R\. 90103\s+H\.R\. 90103\s+.*test data.*\s+Passed\s+Vote to pass\s+7 yes, 3 no/i,
+        /Passed\s+December 10, 2026\s+House\s+Vote to pass\s+The House passed H\.R\. 90103\s+H\.R\. 90103\s+.*test data.*\s+7 yes, 3 no/i,
       );
       await expect(rows(page).nth(2)).toContainText(
         "H.Amdt. 90001, H.R. 90105",
@@ -67,6 +73,7 @@ for (const width of [1280, 390]) {
       await filter(page, "Chamber", "Senate").click();
       await expect(rows(page)).toHaveCount(4);
       await expect(page.locator(".matching")).toHaveText(/^\s*4\s+votes\s*$/);
+      await showKinds(page);
       await filter(page, "Kind of vote", "Nomination 2").click();
       await expect(rows(page)).toHaveCount(2);
       await expect(filter(page, "Chamber", "Senate")).toHaveAttribute(
@@ -80,6 +87,7 @@ for (const width of [1280, 390]) {
       await expect(page.getByRole("main")).toContainText(
         "This site has no votes in the 119th Congress that match these filters.",
       );
+      await showKinds(page);
       await filter(page, "Kind of vote", "All kinds 1").click();
       expect(await addresses(page)).toEqual(["senate/2/90002"]);
     });

@@ -614,6 +614,10 @@ On January 3, 2027 most pages would have said that the site has no records. Each
 
 The home page explains a few words and votes in fixed sentences that Ryan approved. [The home page](home-page.md#explanations) says when each is shown, and why the mockup's sticker on 60 votes is left out.
 
+## [2027-01-01] update | The list of votes in the poster design
+
+`/votes` is rebuilt as a stretch of the line of Congress. The votes pages say how the band, the phone's control for the kinds, and the stops work, and when the callouts, the stickers, and the months of party-line votes are shown. Queries has the new number of reads, 6, and the time. Conventions counts the servers that the browser tests start.
+
 ## [2027-01-01] update | Cost estimates of bills
 
 The `bills` source stores the Congressional Budget Office's estimates that Congress.gov lists on a bill, in the new table `bill_cost_estimates`. [Data model](data-model.md#bill_cost_estimates) says why a bill also records whether the list was read.

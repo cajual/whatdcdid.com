@@ -1,0 +1,251 @@
+/*
+ * The list of votes: stretches of the page as wide as the window, each on a flat colour, with the
+ * metro line of Congress down one side. What each part shows is in docs/wiki/votes-pages.md, and
+ * the line is that of metro.css.
+ */
+.votes-page {
+  container-type: inline-size;
+  overflow-x: clip;
+}
+
+/* From the edge of the window to the content, which keeps the edges of the header. */
+.votes-page > * {
+  --pad: max(
+    var(--gutter),
+    calc((100cqi - var(--page-width)) / 2 + var(--gutter))
+  );
+}
+
+.votes-page .stretch {
+  padding-inline: var(--pad);
+}
+
+.votes-page section {
+  margin: 0;
+}
+
+.votes-page .metro {
+  padding-block: 1.5rem;
+}
+
+/* One pixel over each end, so that no gap shows where two stretches meet. Above the colour of the
+   next stretch, which starts behind the end of this one. */
+.votes-page .metro::before {
+  z-index: 1;
+  top: -1px;
+  bottom: -1px;
+}
+
+.votes-page .metro-lane {
+  z-index: 1;
+}
+
+/* Where the line goes into the ground before a chart as wide as the page, and comes out after it. */
+.votes-page .port {
+  position: absolute;
+  z-index: 2;
+  left: calc(var(--line-x) - 4.5 * var(--unit));
+  width: calc(9 * var(--unit));
+  height: calc(5 * var(--unit));
+  border: 2px solid var(--bg);
+  background: #1b1710;
+}
+
+.votes-page .port.out {
+  top: 0;
+  border-top: 0;
+  border-radius: 0 0 99em 99em;
+}
+
+.votes-page .port.into {
+  bottom: 0;
+  border-bottom: 0;
+  border-radius: 99em 99em 0 0;
+}
+
+/* ---------- a part on its own colour ---------- */
+.votes-page .chapter {
+  --back: var(--bg);
+  --fg: var(--ink);
+  --mark: #ffffff;
+  --mark-edge: #1b1710;
+  --up: 0px;
+  position: relative;
+  color: var(--fg);
+}
+
+.votes-page .chapter::before {
+  position: absolute;
+  z-index: 0;
+  inset: calc(-1 * var(--up)) 0 -1px;
+  background: var(--back);
+  clip-path: var(--shape, none);
+  content: "";
+}
+
+.votes-page .chapter > * {
+  position: relative;
+}
+
+/* Text stands over the colour, and the line between the two. */
+.votes-page .chapter .metro > *:not(.port) {
+  position: relative;
+  z-index: 2;
+}
+
+.votes-page .missed {
+  --back: #ff9ccb;
+  --up: 3cqi;
+  --shape: polygon(0 3cqi, 100% 0, 100% calc(100% - 2cqi), 0 100%);
+}
+
+.votes-page .with-party {
+  --back: #8fdcc4;
+  --up: 3cqi;
+  --shape: polygon(0 0, 100% 3cqi, 100% 100%, 0 calc(100% - 2cqi));
+}
+
+.votes-page :is(.missed, .with-party) .metro {
+  padding-block: 2rem calc(2cqi + 1.5rem);
+}
+
+.votes-page .heat {
+  --back: #1b1710;
+  --fg: #f8f4ea;
+  --up: 3cqi;
+  --shape: polygon(
+    0 3cqi,
+    16% 3cqi,
+    16% 2.4cqi,
+    32% 2.4cqi,
+    32% 1.8cqi,
+    48% 1.8cqi,
+    48% 1.2cqi,
+    64% 1.2cqi,
+    64% 0.6cqi,
+    80% 0.6cqi,
+    80% 0,
+    100% 0,
+    100% 100%,
+    0 100%
+  );
+}
+
+.votes-page .heat .port {
+  border-color: #f8f4ea;
+}
+
+.votes-page .keep-going {
+  --back: #dccbf4;
+  padding-bottom: 3rem;
+}
+
+.votes-page .keep-going .metro {
+  padding-block: 2rem 1rem;
+}
+
+[data-theme="dark"] .votes-page .chapter {
+  --back: #1e2023;
+  --mark: #1e2023;
+  --mark-edge: var(--ink);
+}
+
+[data-theme="dark"] .votes-page .missed {
+  --fg: #ff9ccb;
+}
+
+[data-theme="dark"] .votes-page .with-party {
+  --fg: #8fdcc4;
+}
+
+[data-theme="dark"] .votes-page .heat {
+  --back: #0c0d0e;
+  --fg: #f3f1ea;
+}
+
+[data-theme="dark"] .votes-page .keep-going {
+  --back: #26292d;
+  --fg: #dccbf4;
+}
+
+/* ---------- type ---------- */
+.votes-page h2 {
+  margin: 0;
+  padding: 0;
+  background: none;
+  font: 900 clamp(2.7rem, 7cqi, 9rem) / 0.86 var(--head);
+  letter-spacing: -0.035em;
+  word-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.votes-page .heat h2 {
+  color: #f7b917;
+}
+
+.votes-page .slab {
+  width: fit-content;
+  margin: 0 0 1rem;
+  padding: 0.28em 0.45em 0.32em;
+  background: var(--fg);
+  color: var(--back);
+  font: 800 clamp(1.2rem, 1.8cqi, 2.2rem) / 1 var(--head);
+  word-spacing: 0.07em;
+  rotate: -2.5deg;
+  transform-origin: 0 50%;
+}
+
+.votes-page .say {
+  margin: 0;
+  font: 700 1.35rem / 1.22 var(--head);
+  word-spacing: 0.06em;
+  text-wrap: pretty;
+}
+
+.votes-page .go {
+  display: inline-flex;
+  align-items: center;
+  min-height: 3.2rem;
+  padding: 0.5em 1.2em 0.55em;
+  background: var(--fg, var(--ink));
+  color: var(--back, var(--bg));
+  font: 800 1.15rem / 1.1 var(--head);
+  word-spacing: 0.07em;
+  text-decoration: none;
+  rotate: -1.5deg;
+}
+
+.votes-page .go::after {
+  margin-left: 0.6em;
+  content: "→" / "";
+}
+
+.votes-page .go:hover {
+  rotate: 1deg;
+}
+
+.votes-page .end {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 2rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.votes-page .chapter :focus-visible {
+  outline-color: var(--fg);
+}
+
+.votes-page .chapter a {
+  text-decoration-color: currentcolor;
+}
+
+@media (forced-colors: active) {
+  .votes-page h2 {
+    border: 0;
+  }
+
+  .votes-page :is(.slab, .go) {
+    border: 2px solid;
+  }
+}
