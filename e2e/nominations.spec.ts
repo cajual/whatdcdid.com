@@ -202,7 +202,7 @@ for (const [from, name, to = "/nominations?congress=119"] of [
   ["/agencies", "Keep exploring", "/nominations"],
   ["/president", "Keep exploring"],
   ["/", undefined],
-  ["/votes?kind=nomination", "Keep exploring"],
+  ["/votes?kind=nomination", "Keep going"],
   ["/members?congress=119", "Congress line"],
 ] as const) {
   test(`${from} leads to the nominations`, async ({ page }) => {
@@ -213,7 +213,7 @@ for (const [from, name, to = "/nominations?congress=119"] of [
   });
 }
 
-test("the page stands under Agencies, and the cards of other votes do not lead to it", async ({
+test("the page stands under Agencies, and the cards of the party votes do not lead to it", async ({
   page,
 }) => {
   await page.goto("/nominations");
@@ -222,7 +222,7 @@ test("the page stands under Agencies, and the cards of other votes do not lead t
     "Agencies",
     "Nominations",
   ]);
-  await page.goto("/votes");
+  await page.goto("/votes/parties");
   const cards = page.getByRole("navigation", { name: "Keep exploring" });
   await expect(cards.getByRole("link").first()).toBeVisible();
   await expect(

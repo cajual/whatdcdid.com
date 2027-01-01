@@ -1,0 +1,241 @@
+---
+import { formatCount } from "../../lib/format";
+import { votesPath } from "../../lib/site";
+import { voteKindLabels } from "../../lib/votes";
+import { kindBand } from "../../lib/votes-overview";
+import type { VoteFilters, VoteKindCount } from "../../queries/votes";
+
+// The votes by kind as one band as wide as the page, or as slabs on top of each other on a phone.
+// Each part is the link that the filter has for its kind, and its size is its share of the votes.
+
+type Props = { list: VoteFilters; counts: VoteKindCount[] };
+
+const { list, counts } = Astro.props;
+const { named, rest, restCount } = kindBand(counts);
+const total = counts.reduce((sum, { count }) => sum + count, 0);
+// Each part asks for a length far beyond the page, and all are shrunk in proportion to it. That
+// gives every share its size without a style attribute, which the Content-Security-Policy forbids.
+const lengthOf = (count: number) => Math.round((40_000 * count) / total);
+---
+
+{
+  total > 0 && (
+    <div class="band">
+      <ul role="list" aria-label="By kind">
+        {named.map(({ kind, count }) => (
+          <li class={kind}>
+            <svg width={lengthOf(count)} height={lengthOf(count)} aria-hidden="true" />
+            <a href={votesPath({ ...list, kind })} aria-current={kind === list.kind ? "true" : undefined}>
+              <b>{formatCount(count)}</b>{" "}<span>{voteKindLabels[kind]}</span>
+            </a>
+          </li>
+        ))}
+        {restCount > 0 && (
+          <li class="rest" aria-hidden="true">
+            <svg width={lengthOf(restCount)} height={lengthOf(restCount)} />
+          </li>
+        )}
+      </ul>
+      {restCount > 0 && (
+        <p class="note">
+          The last block is the other {formatCount(restCount)} {restCount === 1 ? "vote" : "votes"}:{" "}
+          {rest.map(({ kind, count }, index) => (
+            <>{index > 0 && ", "}<a href={votesPath({ ...list, kind })} aria-current={kind === list.kind ? "true" : undefined}>{voteKindLabels[kind]} {formatCount(count)}</a></>
+          ))}.
+        </p>
+      )}
+    </div>
+  )
+}
+
+<style>
+  ul {
+    display: flex;
+    flex-direction: column;
+    height: 34rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    --back: var(--surface);
+    --fore: #1b1710;
+    position: relative;
+    flex: 0 1 auto;
+    min-height: 2.75rem;
+    overflow: hidden;
+    background: var(--back);
+    color: var(--fore);
+  }
+
+  .rest {
+    min-height: 0;
+  }
+
+  svg {
+    display: block;
+  }
+
+  @media (max-width: 43.74rem) {
+    svg {
+      width: 1px;
+    }
+  }
+
+  .passage,
+  .rest {
+    --back: #1b1710;
+    --fore: #f8f4ea;
+  }
+
+  .procedural {
+    --back: #f8f4ea;
+  }
+
+  .cloture {
+    --back: #ff9ccb;
+  }
+
+  .nomination {
+    --back: #dccbf4;
+  }
+
+  .amendment {
+    --back: #8fdcc4;
+  }
+
+  .other {
+    --back: #f6efcf;
+  }
+
+  .veto-override {
+    --back: #ffb694;
+  }
+
+  .election {
+    --back: #fde59a;
+  }
+
+  .quorum {
+    --back: #cfc6b0;
+  }
+
+  /* In the dark theme the colour moves from the ground to the type, as in the rest of the page. */
+  :global([data-theme="dark"]) li {
+    --fore: var(--back);
+    background: #1e2023;
+    box-shadow: inset 0 0.35rem var(--back);
+  }
+
+  :global([data-theme="dark"]) li:nth-child(even) {
+    background: #26292d;
+  }
+
+  :global([data-theme="dark"]) :is(.passage, .rest) {
+    --back: #f3f1ea;
+  }
+
+  a {
+    text-underline-offset: 0.2em;
+  }
+
+  li a {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    gap: 0.6rem;
+    align-items: center;
+    padding-inline: var(--pad);
+    text-decoration: none;
+  }
+
+  li a:hover span,
+  [aria-current] {
+    text-decoration: underline;
+    text-decoration-thickness: 3px;
+  }
+
+  li a:focus-visible {
+    outline-color: var(--fore);
+    outline-offset: -5px;
+  }
+
+  /* The one in force has the mark that the line gives to the place the reader is at. */
+  li [aria-current]::after {
+    flex: none;
+    width: 1.5rem;
+    height: 1.5rem;
+    border: 0.35rem solid #1b1710;
+    border-radius: 50%;
+    background: #ff9ccb;
+    box-shadow: 0 0 0 2px #f8f4ea;
+    content: "";
+  }
+
+  b {
+    font: 900 2.6rem / 0.8 var(--sans);
+    letter-spacing: -0.05em;
+  }
+
+  li span {
+    font: 800 1.1rem / 1.05 var(--head);
+  }
+
+  .note {
+    margin: 0;
+    padding: 0.8rem var(--pad) 0;
+    font-size: 0.95rem;
+  }
+
+  @media (min-width: 43.75rem) {
+    ul {
+      flex-direction: row;
+      height: clamp(8rem, 14.5vw, 22rem);
+    }
+
+    li {
+      min-width: 0;
+      min-height: 0;
+    }
+
+    svg {
+      height: 1px;
+    }
+
+    li a {
+      flex-direction: column;
+      gap: 0.5rem;
+      align-items: flex-start;
+      justify-content: flex-end;
+      padding: 0 0.2rem 1rem 1vw;
+    }
+
+    li:first-child a {
+      padding-left: var(--pad);
+    }
+
+    li [aria-current]::after {
+      position: absolute;
+      top: 1rem;
+      left: 1vw;
+    }
+
+    li:first-child [aria-current]::after {
+      left: var(--pad);
+    }
+
+    b {
+      font-size: clamp(2rem, 4.6vw, 7rem);
+    }
+
+    li span {
+      font-size: clamp(0.9rem, 1.35vw, 1.5rem);
+      font-stretch: 72%;
+    }
+
+    .note {
+      text-align: right;
+    }
+  }
+</style>

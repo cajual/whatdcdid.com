@@ -1488,7 +1488,7 @@ test("the list says whose titles its rows show", async () => {
       }),
     );
   expect(await listing([voteRow])).toContain(
-    "Votes Titles of bills are the ones on Congress.gov. February",
+    "Votes Titles of bills are the ones on Congress.gov. Passed February",
   );
   expect(
     await listing([
@@ -1501,11 +1501,91 @@ test("the list says whose titles its rows show", async () => {
       },
     ]),
   ).toContain(
-    "Votes The text under a Senate vote is the Senate&#39;s own title for it. February",
+    "Votes The text under a Senate vote is the Senate&#39;s own title for it. Passed February",
   );
   expect(await listing([{ ...voteRow, bill: null }])).toContain(
-    "Votes February",
+    "Votes Passed February",
   );
+});
+
+test("the list has both callouts between its rows, with each number beside its member", async () => {
+  const member = (name: string, fields: object = {}) => ({
+    bioguideId: name,
+    isStored: true,
+    name,
+    party: "D",
+    state: "OH",
+    ...fields,
+  });
+  const group = { chamber: "house", held: 20, others: 0 };
+  const html = await render(VotesListing, {
+    list: { congress: 119 },
+    votes: {
+      items: Array.from({ length: 14 }, (_, index) => ({
+        ...voteRow,
+        number: index + 1,
+      })),
+      total: 14,
+      page: 1,
+      pages: 1,
+    },
+    kindCounts: [{ kind: "passage", count: 14 }],
+    hasVotes: true,
+    memberName: null,
+    now: new Date("2026-03-01T12:00:00Z"),
+    overview: {
+      tallies: [
+        {
+          month: "2026-02",
+          chamber: "house",
+          kind: "passage",
+          votes: 14,
+          counted: 10,
+          partyLine: 5,
+        },
+      ],
+      norms: {
+        missed: [
+          {
+            ...group,
+            measure: "missed",
+            median: 1,
+            others: 2,
+            members: [
+              { member: member("Much, Ann"), value: 9 },
+              { member: member("Gone, Bo", { isStored: false }), value: 5 },
+            ],
+          },
+        ],
+        "with-party": [
+          {
+            ...group,
+            measure: "with-party",
+            median: 0.9,
+            members: [{ member: member("Own, Cy"), value: 0.25 }],
+          },
+        ],
+      },
+    },
+  });
+  const text = textOf(html);
+  const places = [
+    "Votes The newest vote",
+    "Votes missed",
+    "Votes with own party",
+    "Party-line votes",
+  ].map((part) => text.indexOf(part));
+  expect(places).toEqual(places.toSorted((a, b) => a - b));
+  expect(places[0]).toBeGreaterThan(-1);
+  expect(text).toContain("Much, Ann Democrat, Ohio 9 votes missed");
+  expect(text).toContain(
+    "Own, Cy Democrat, Ohio 25.0% of votes with own party",
+  );
+  expect(text).toContain(
+    "2 others are as far from the median as the last of these.",
+  );
+  expect(html).not.toContain('href="/members/Gone');
+  expect(html.match(/class="headline/g)).toHaveLength(14);
 });
 
 test("a row names a bill that is not stored without a link", async () => {
