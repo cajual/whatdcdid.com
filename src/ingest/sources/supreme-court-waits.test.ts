@@ -29,14 +29,21 @@ test("the wait grows with each failure, up to seven days", () => {
   ]);
 });
 
-test("a wait can have a lower limit", () => {
-  const before = { label: "2026-3", reason: "403", count: 7, notBefore: now };
-  const day = 24 * 60 * 60 * 1000;
-  expect(afterFailure("2026-3", "403", before, now, day)).toEqual({
-    ...before,
-    count: 8,
-    notBefore: hours(24),
-  });
+test("a temporary failure is tried again at once twice, and then waits as others do", () => {
+  let failed: Failed | undefined;
+  const times = [];
+  for (let count = 0; count < 6; count += 1) {
+    failed = afterFailure("2026-3", "500", failed, now, { isTemporary: true });
+    times.push(failed.notBefore);
+  }
+  expect(times).toEqual([
+    now,
+    now,
+    hours(3),
+    hours(24),
+    hours(168),
+    hours(168),
+  ]);
 });
 
 test("a line is read as it was written", () => {

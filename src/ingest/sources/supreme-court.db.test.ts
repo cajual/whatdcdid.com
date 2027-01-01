@@ -196,8 +196,10 @@ test("a run stores both terms with four requests and asks for 20 docket pages, e
     judgmentsPending: 56,
     judgmentsWaiting: 0,
     docketFailedRuns: 0,
+    docketKnownPage: "none stored",
     judgmentsStoppedBy: "budget",
     judgmentsUnresolved: expect.any(Array),
+    judgmentsUnresolvedDropped: 0,
     judgmentsOnApplications: 0,
     positionsPlaced: 0,
     positionsRefused: 0,
@@ -1157,7 +1159,7 @@ test("a page that gives no entry is counted by its reason, named, and tried last
     "2026-2: unreadable page; 1; 2026-12-31T12:00:00.000Z",
     "2025-73: no entry; 1; 2026-12-31T12:00:00.000Z",
     "2026-3: 404; 1; 2026-12-31T12:00:00.000Z",
-    "2026-1: 403; 1; 2026-12-31T12:00:00.000Z",
+    "2026-1: 403; 0; 2026-12-31T12:00:00.000Z",
   ];
   expect(summary).toMatchObject({
     judgmentsStored: 16,
@@ -1236,17 +1238,18 @@ const hoursAfter = (time: Date, hours: number) =>
 test("a page that never gives an entry is asked for less and less often", async () => {
   // Its first failure is in the first of four runs, and its second in the last of them.
   const answer = await loadAllBut(["25-459"], 404);
+  // A request for it is followed by one for the page of a stored entry.
   const asked = async (at: Date) => {
     const { summary, events } = await runWith(answer, at);
     return [askedFor(events).length, summary?.judgmentsWaiting];
   };
   expect(await asked(hoursAfter(now, 2.5))).toEqual([0, 1]);
-  expect(await asked(hoursAfter(now, 3))).toEqual([1, 0]);
+  expect(await asked(hoursAfter(now, 3))).toEqual([2, 0]);
   expect(await asked(hoursAfter(now, 26.5))).toEqual([0, 1]);
-  expect(await asked(hoursAfter(now, 27))).toEqual([1, 0]);
+  expect(await asked(hoursAfter(now, 27))).toEqual([2, 0]);
   expect(await asked(hoursAfter(now, 27 + 167.5))).toEqual([0, 1]);
   const week = await runWith(answer, hoursAfter(now, 27 + 168));
-  expect(askedFor(week.events)).toEqual(["25-459"]);
+  expect(askedFor(week.events)).toEqual(["25-459", "26a560"]);
   expect(week.status).toBe("succeeded");
   expect(week.summary).toMatchObject({
     judgmentsNotFound: 1,
@@ -1265,7 +1268,7 @@ test("a correction of the opinion ends its wait", async () => {
     opinions2026: change(pages.opinions2026, "25-459_new", "25-459_b"),
   };
   const corrected = await runWith(answer, later, changes);
-  expect(askedFor(corrected.events)).toEqual(["25-459"]);
+  expect(askedFor(corrected.events)).toEqual(["25-459", "26a560"]);
   expect(corrected.summary).toMatchObject({
     judgmentsUnresolved: ["2026-3: 404; 1; 2026-12-31T12:30:00.000Z"],
   });
@@ -1284,19 +1287,34 @@ test("a correction ends the wait also if the run has no time to ask", async () =
     judgmentsUnresolved: [],
   });
   const next = await runWith(answer, minutesAfter(later, 30), changes);
-  expect(askedFor(next.events)).toEqual(["25-459"]);
+  expect(askedFor(next.events)).toEqual(["25-459", "26a560"]);
 });
 
-test("a temporary failure does not make an opinion wait", async () => {
-  const answer = await loadAllBut(["25-459"], 503);
-  for (const minutes of [30, 60, 90]) {
-    const { events, summary } = await runWith(
+test("a page that always answers with 500 is asked for twice more at once, and then waits", async () => {
+  // Its first two failures are in the four runs.
+  const answer = await loadAllBut(["25-459"], 500);
+  const results = [];
+  for (const hours of [0.5, 3, 3.5, 27, 27.5, 195, 195.5]) {
+    const { status, events, summary } = await runWith(
       answer,
-      minutesAfter(now, minutes),
+      hoursAfter(now, hours),
     );
-    expect(askedFor(events)).toEqual(["25-459"]);
-    expect(summary).toMatchObject({ judgmentsWaiting: 0 });
+    expect(status).toBe("succeeded");
+    results.push([askedFor(events).length, summary?.judgmentsUnresolved]);
   }
+  const line = (count: number, hours: number) => [
+    `2026-3: 500; ${count}; ${hoursAfter(now, hours).toISOString()}`,
+  ];
+  // The second request is for the page of a stored entry.
+  expect(results).toEqual([
+    [2, line(3, 3.5)],
+    [0, line(3, 3.5)],
+    [2, line(4, 27.5)],
+    [0, line(4, 27.5)],
+    [2, line(5, 195.5)],
+    [0, line(5, 195.5)],
+    [2, line(6, 363.5)],
+  ]);
 });
 
 test.each([401, 403, 429])(
@@ -1323,101 +1341,189 @@ test.each([401, 403, 429])(
   },
 );
 
-test("three runs in a row whose docket pages are all refused end in a failed run with its writes, until one gives an entry", async () => {
-  const refuse = () => new Response("", { status: 403 });
-  const at = (runs: number) => minutesAfter(now, 30 * runs);
-  for (const runs of [0, 1]) {
-    const { status, summary } = await runWith(refuse, at(runs));
-    expect(status).toBe("succeeded");
-    expect(summary).toMatchObject({
-      docketRequests: 3,
-      docketFailedRuns: runs + 1,
-    });
-  }
-  const third = await runWith(refuse, at(2), newLink);
-  expect(third.status).toBe("failed");
-  expect(third.error).toBe(
-    "supreme-court: the site refused or failed every docket page, or none could be read, in 3 runs that asked for at least 3",
-  );
-  expect(third.summary).toMatchObject({
-    opinionsStored: 1,
-    docketFailedRuns: 3,
-  });
-  expect((await stored()).opinions[2]?.pdfUrl).toContain("610us1r01_b");
-  expect(await lastUpdated(db, ["supreme-court"])).toEqual(at(1));
-
-  const mended = await runWith(docketPage, at(3), newLink);
-  expect(mended.status).toBe("succeeded");
-  expect(mended.summary).toMatchObject({ docketFailedRuns: 0 });
-});
-
-/** The three newest opinions. */
-const newest = ["25-459", "26a560", "26a476"];
 const otherPage = "<html>another page</html>";
+const withStatus = (status: number) => () => new Response("", { status });
 const withoutEntry = (name: string) => {
   const entry = entryOf(name);
   return entry
     ? docketPage(name, { ...entry, entry: "Application referred." })
     : docketPage(name);
 };
+/** The two newest opinions, and the newest after them. */
+const due = ["25-459", "26a560"];
+const knownPage = "26a476";
+/** Loads every entry but those of `due`, which have no failure that counts. */
+const loadAllButDue = () => loadAllBut(due, 403);
+
+test("refusals count for no opinion, and fail the third run with its writes kept, until a page can be read", async () => {
+  await loadAllButDue();
+  const at = (runs: number) => minutesAfter(now, 30 * runs);
+  const line = (label: string, time: Date) =>
+    `${label}: 403; 0; ${time.toISOString()}`;
+  for (const runs of [1, 2]) {
+    const result = await runWith(withStatus(403), at(runs));
+    expect(result.status).toBe("succeeded");
+    expect(askedFor(result.events)).toEqual([...due, knownPage]);
+    expect(result.summary).toMatchObject({
+      docketRequests: 3,
+      docketFailedRuns: runs,
+      docketKnownPage: "403",
+      judgmentsUnresolved: [line("2026-3", at(runs)), line("2026-2", at(runs))],
+    });
+  }
+  const third = await runWith(withStatus(403), at(3), newLink);
+  expect(third.status).toBe("failed");
+  expect(third.error).toBe(
+    "supreme-court: no docket page could be read in 3 runs, nor one that could be read before",
+  );
+  expect(third.summary).toMatchObject({
+    opinionsStored: 1,
+    docketFailedRuns: 3,
+  });
+  expect((await stored()).opinions[2]?.pdfUrl).toContain("610us1r01_b");
+  expect(await lastUpdated(db, ["supreme-court"])).toEqual(at(2));
+
+  const mended = await runWith(docketPage, at(4), newLink);
+  expect(mended.status).toBe("succeeded");
+  expect(mended.summary).toMatchObject({
+    docketFailedRuns: 0,
+    docketKnownPage: null,
+  });
+});
 
 test.each([
-  ["403", () => new Response("", { status: 403 }), true],
-  ["429", () => new Response("", { status: 429 }), true],
-  ["503", () => new Response("", { status: 503 }), true],
-  ["a page that is no docket page", () => new Response(otherPage), true],
-  ["404", () => new Response("", { status: 404 }), false],
-  ["a docket page without the entry", withoutEntry, false],
+  ["401", withStatus(401)],
+  ["429", withStatus(429)],
+  ["503", withStatus(503)],
+  ["404", withStatus(404)],
+  ["a redirect", withStatus(302)],
+  ["a page that is no docket page", () => new Response(otherPage)],
+])("if every page answers with %s, the third run fails", async (_, answer) => {
+  await loadAllButDue();
+  const statuses = [];
+  for (const hours of [0.5, 1, 4]) {
+    const { status } = await runWith(answer, hoursAfter(now, hours));
+    statuses.push(status);
+  }
+  expect(statuses).toEqual(["succeeded", "succeeded", "failed"]);
+});
+
+test.each([
+  ["404", withStatus(404), "read"],
+  ["403", withStatus(403), "read"],
+  ["a page that is no docket page", () => new Response(otherPage), "read"],
+  // Such a page is itself the proof that the site works.
+  ["a docket page without the entry", withoutEntry, null],
 ])(
-  "three pages that always answer with %s, and nothing else due",
-  async (_, answer, fails) => {
-    await loadAllBut(newest, 503);
-    const results = [];
-    for (const hours of [0.5, 1, 4, 28, 196, 364]) {
-      const { status, events } = await runWith(answer, hoursAfter(now, hours));
-      results.push([askedFor(events).length, status]);
+  "three pages that always answer with %s never fail a run while the site works",
+  async (_, faulty, known) => {
+    const names = [...due, knownPage];
+    await loadAllBut(names, 503);
+    const before = await judgments();
+    const answer = (name: string) =>
+      names.includes(name) ? faulty(name) : docketPage(name);
+    for (const hours of [3, 27, 195, 363, 531]) {
+      const { status, events, summary } = await runWith(
+        answer,
+        hoursAfter(now, hours),
+      );
+      expect(status).toBe("succeeded");
+      expect(askedFor(events)).toEqual(known ? [...names, "26a388"] : names);
+      expect(summary).toMatchObject({
+        docketFailedRuns: 0,
+        docketKnownPage: known,
+        judgmentsStored: 0,
+      });
     }
-    const later = [3, fails ? "failed" : "succeeded"];
-    expect(results).toEqual([
-      [3, "succeeded"],
-      [3, "succeeded"],
-      later,
-      later,
-      later,
-      later,
-    ]);
+    // The page of the stored entry is only looked at.
+    expect(await judgments()).toEqual(before);
   },
 );
 
-test("one page that says the site works keeps the run from counting, and ends the count", async () => {
-  await loadAllBut(newest, 503);
-  const refuse = () => new Response("", { status: 503 });
-  const mixed = (name: string) =>
-    name === "25-459" ? new Response("", { status: 404 }) : refuse();
-  const counts = [];
-  for (const [minutes, answer] of [
-    [30, refuse],
-    [60, refuse],
-    [90, mixed],
-    [120, refuse],
-  ] as const) {
-    const { summary } = await runWith(answer, minutesAfter(now, minutes));
-    counts.push(summary?.docketFailedRuns);
-  }
-  expect(counts).toEqual([1, 2, 0, 1]);
+test("the page of a stored entry counts as read if its entry is gone", async () => {
+  await loadAllButDue();
+  const { summary } = await runWith(
+    (name) => (name === knownPage ? withoutEntry(name) : withStatus(404)()),
+    later,
+  );
+  expect(summary).toMatchObject({
+    docketKnownPage: "read",
+    docketFailedRuns: 0,
+  });
 });
 
-test("a run stays failed while the pages wait, and they are asked for again within a day", async () => {
-  const answer = await loadAllBut(newest, otherPage);
-  // The four runs gave entries of other opinions, so the count starts after them.
+test("without a stored entry no run is judged", async () => {
+  for (const hours of [0, 1, 2, 3]) {
+    const { status, summary } = await runWith(
+      withStatus(403),
+      hoursAfter(now, hours),
+    );
+    expect(status).toBe("succeeded");
+    expect(summary).toMatchObject({
+      docketRequests: 3,
+      docketFailedRuns: 0,
+      docketKnownPage: "none stored",
+    });
+  }
+});
+
+test("the page to compare with is not that of an opinion that is due itself", async () => {
+  await loadAll();
+  const changes = {
+    opinions2026: change(pages.opinions2026, "25-459_new", "25-459_b"),
+  };
+  const { events, summary } = await runWith(
+    (name) => (name === "25-459" ? withStatus(404)() : docketPage(name)),
+    later,
+    changes,
+  );
+  expect(askedFor(events)).toEqual(["25-459", "26a560"]);
+  expect(summary).toMatchObject({ docketKnownPage: "read" });
+});
+
+test("the page to compare with is one of the 20 requests", async () => {
+  // One entry is stored, and no other page answers.
+  await runWith((name) =>
+    name === "25-459" ? docketPage(name) : withStatus(404)(),
+  );
+  const { events, summary } = await runWith(withStatus(404), later);
+  expect(askedFor(events)).toHaveLength(20);
+  expect(askedFor(events).at(-1)).toBe("25-459");
+  expect(summary).toMatchObject({
+    docketRequests: 20,
+    docketKnownPage: "404",
+    judgmentsStoppedBy: "budget",
+  });
+});
+
+test("a run without time for the page to compare with is not judged", async () => {
+  await loadAllButDue();
+  await runWith(withStatus(403), later);
+  const { summary } = await runWith(
+    withStatus(403),
+    minutesAfter(later, 30),
+    {},
+    (requests) => minutesAfter(later, 30 + (requests >= 5 ? minutesLeft : 0)),
+  );
+  expect(summary).toMatchObject({
+    docketRequests: 1,
+    docketKnownPage: "deadline",
+    docketFailedRuns: 1,
+  });
+});
+
+test("runs stay failed while the pages wait, and no page then waits for more than a day", async () => {
+  await loadAllButDue();
+  const answer = () => new Response(otherPage);
   for (const [hours, status, asked] of [
-    [3, "succeeded", 3],
-    [27, "succeeded", 3],
-    [28, "succeeded", 0],
-    [195, "failed", 3],
-    [196, "failed", 0],
-    [218.5, "failed", 0],
-    [219, "failed", 3],
+    [0.5, "succeeded", 3],
+    [1, "succeeded", 3],
+    [3.5, "succeeded", 0],
+    [4, "failed", 3],
+    [5, "failed", 0],
+    [28, "failed", 3],
+    [51.5, "failed", 0],
+    [52, "failed", 3],
   ] as const) {
     const result = await runWith(answer, hoursAfter(now, hours));
     expect([hours, result.status, askedFor(result.events).length]).toEqual([
@@ -1426,21 +1532,31 @@ test("a run stays failed while the pages wait, and they are asked for again with
       asked,
     ]);
   }
-  const mended = await runWith(docketPage, hoursAfter(now, 243));
+  const mended = await runWith(docketPage, hoursAfter(now, 76));
   expect(mended.status).toBe("succeeded");
-  expect(mended.summary).toMatchObject({ judgmentsStored: 3 });
+  expect(mended.summary).toMatchObject({ judgmentsStored: 2 });
 });
 
-test("fewer than three opinions without an entry never fail a run", async () => {
-  const answer = await loadAllBut(["25-459", "26a560"], 404);
-  for (const days of [1, 2, 10, 20, 30]) {
-    const { status, summary } = await runWith(
-      answer,
-      hoursAfter(now, 24 * days),
-    );
-    expect(status).toBe("succeeded");
-    expect(summary).toMatchObject({ docketFailedRuns: 0 });
+test("a wait from before the runs failed is shortened to a day", async () => {
+  const healthy = (name: string) => {
+    if (name === "25-459") return withStatus(404)();
+    return name === "26a560" ? withStatus(403)() : docketPage(name);
+  };
+  for (const hours of [0, 0, 0, 0, 3, 27]) {
+    await runWith(healthy, hoursAfter(now, hours));
   }
+  const waitOf = (summary: Awaited<ReturnType<typeof run>>["summary"]) =>
+    [summary?.judgmentsUnresolved]
+      .flat()
+      .find((line) => /^2026-3:/.test(String(line)));
+  const second = [];
+  for (const hours of [28, 28.5, 29]) {
+    const { summary } = await runWith(withStatus(403), hoursAfter(now, hours));
+    second.push(waitOf(summary));
+  }
+  const line = (hours: number) =>
+    `2026-3: 404; 4; ${hoursAfter(now, hours).toISOString()}`;
+  expect(second).toEqual([line(195), line(195), line(53)]);
 });
 
 const newLink = {
@@ -1459,7 +1575,8 @@ test("an opinion that changed is read again, also by a later run if the first co
   const unavailable = () => new Response("", { status: 503 });
   const before = await judgments();
   const failed = await runWith(unavailable, later, newLink);
-  expect(askedFor(failed.events)).toEqual(["26a476"]);
+  // The second one is for the page of the newest stored entry.
+  expect(askedFor(failed.events)).toEqual(["26a476", "25-459"]);
   expect(failed.summary).toMatchObject({ judgmentsFailed: 1 });
   // The stored entry stays meanwhile.
   expect(await judgments()).toEqual(before);

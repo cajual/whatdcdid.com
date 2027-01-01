@@ -3,7 +3,10 @@
 
 const hour = 60 * 60 * 1000;
 export const day = 24 * hour;
-/** After the first failure, the second, and so on. The last one holds for all that follow. */
+/**
+ * After the first failure, the second, and so on. The last one holds for all that follow. After a
+ * temporary failure it is the one before, so that there are two requests without a wait.
+ */
 const waits = [0, 3 * hour, day, 7 * day];
 /** The most lines kept. Two terms have about 150 opinions. */
 export const maxFailed = 200;
@@ -13,26 +16,27 @@ export interface Failed {
   label: string;
   /** One of our own words or an HTTP status, never text of a page. */
   reason: string;
-  /** How often in a row. Temporary failures are left out. */
+  /** How often in a row. A refusal is not counted, so this can be 0. */
   count: number;
   notBefore: Date;
 }
 
-/** One more failure that is not temporary. */
+/** One more failure to get or read the page. */
 export function afterFailure(
   label: string,
   reason: string,
   before: Failed | undefined,
   now: Date,
-  longest = Number.POSITIVE_INFINITY,
+  { isTemporary = false } = {},
 ): Failed {
   const count = (before?.count ?? 0) + 1;
-  const wait = waits[Math.min(count, waits.length) - 1] ?? 0;
+  const step = isTemporary ? count - 1 : count;
+  const wait = waits[Math.min(step, waits.length) - 1] ?? 0;
   return {
     label,
     reason,
     count,
-    notBefore: new Date(now.getTime() + Math.min(wait, longest)),
+    notBefore: new Date(now.getTime() + wait),
   };
 }
 
