@@ -427,6 +427,7 @@ async function insertFetchedBill(tx: Tx, bill: FetchedBill) {
     cosponsorCount,
     summaryCount,
     costEstimates,
+    costEstimatesDropped,
     ...fields
   } = detail;
   const [row] = await tx
@@ -442,7 +443,7 @@ async function insertFetchedBill(tx: Tx, bill: FetchedBill) {
       }),
       ...billMilestones({ ...fields, actions }),
       milestonesVersion: MILESTONES_VERSION,
-      costEstimatesLoaded: true,
+      costEstimatesLoaded: costEstimatesDropped === 0,
       ...bill.listedSince,
       needsDetail: bill.listedSince !== undefined,
       detailVersion: [

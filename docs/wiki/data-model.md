@@ -138,7 +138,9 @@ One row per cost estimate of the Congressional Budget Office that the bill's det
 
 The rows of a bill are replaced as a set each time its detail is fetched, even when `detail_version` is the same. The version has no count of estimates, and nobody has shown that the update time moves when one is added.
 
-`bills.cost_estimates_loaded` is false until a fetch has stored the list. The table came after about 2,900 bills were stored, and a bill's page must not say that the office has no estimate when this site has not looked. Such a bill gets its estimates when Congress.gov next lists it as changed. A bill that never changes again needs its `needs_detail` set once by hand, which costs one request for each bill.
+`bills.cost_estimates_loaded` is true only after a fetch has stored the whole list. The table came after about 2,900 bills were stored, and a bill's page must not say that the office has no estimate when this site has not looked. Such a bill gets its estimates when Congress.gov next lists it as changed. A bill that never changes again needs its `needs_detail` set once by hand, which costs one request for each bill.
+
+An estimate in a form that the schema does not accept is left out, and the column is then false. The bill's other estimates are stored, and a page shows them and says that there are others. The column does not tell this case from a list that was never read, so the sentence for a bill without a stored estimate is true of both.
 
 ## Milestone dates
 

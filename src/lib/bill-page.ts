@@ -224,13 +224,20 @@ export const estimateDay = (publishedAt: Date): string =>
 export const amountSentence =
   "This site does not show the amount, which is in the estimate itself.";
 
-/** For a bill without an estimate, or one whose estimates this site has not read. */
+/** To follow the estimates of a bill when one that Congress.gov lists could not be read. */
+export const missingEstimatesSentence =
+  "Congress.gov lists others that this site could not load.";
+
+/**
+ * For a bill without a stored estimate. `isComplete` is false when this site has not read the list,
+ * or could not read all of it.
+ */
 export function noEstimateSentence(
   label: string,
-  { isRead, asOf }: { isRead: boolean; asOf?: string | undefined },
+  { isComplete, asOf }: { isComplete: boolean; asOf?: string | undefined },
 ): string {
-  if (!isRead) {
-    return `This site has not yet loaded whether Congress.gov lists a cost estimate for ${label}.`;
+  if (!isComplete) {
+    return `This site has not loaded every cost estimate that Congress.gov may list for ${label}.`;
   }
   return asOf
     ? `Congress.gov listed no cost estimate for ${label} ${asOf}.`

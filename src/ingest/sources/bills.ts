@@ -49,6 +49,7 @@ import {
   type Fetched,
   fetchDetails,
   isShort,
+  maxFailedIds,
   type ShortList,
   storeDetails,
   summarizeFailures,
@@ -90,10 +91,9 @@ type Candidate = BillKey &
 /** A bill's detail and lists, or only its cost estimates if the stored ones are up to date. */
 type BillAnswer = ChangedBill | UnchangedBill;
 
-type UnchangedBill = {
-  detail: null;
-  costEstimates: BillDetail["costEstimates"];
-};
+type CostEstimates = Pick<BillDetail, "costEstimates" | "costEstimatesDropped">;
+
+type UnchangedBill = { detail: null } & CostEstimates;
 
 type ChangedBill = {
   detail: BillDetail;
@@ -222,7 +222,8 @@ async function fetchBill(
   if (labelOf(detail) !== label) return null;
   const version = versionOf(detail);
   if (version === detailVersion) {
-    return { detail: null, costEstimates: detail.costEstimates };
+    const { costEstimates, costEstimatesDropped } = detail;
+    return { detail: null, costEstimates, costEstimatesDropped };
   }
   // A list the detail counts as empty is not worth a request.
   return {
@@ -285,11 +286,12 @@ async function loadIds(tx: Tx): Promise<(candidate: Candidate) => number> {
 
 /**
  * Replaces the cost estimates of each bill. Nothing in a detail's version shows that an estimate
- * was added, so this also runs for a bill that is otherwise unchanged.
+ * was added, so this also runs for a bill that is otherwise unchanged. A bill with one that could
+ * not be read does not count as loaded, so that its page does not call the list complete.
  */
 async function storeCostEstimates(
   tx: Tx,
-  bills: { billId: number; costEstimates: BillDetail["costEstimates"] }[],
+  bills: ({ billId: number } & CostEstimates)[],
 ) {
   for (const chunk of inChunks(bills)) {
     const ids = chunk.map(({ billId }) => billId);
@@ -306,11 +308,37 @@ async function storeCostEstimates(
     for (const rows of inChunks(estimates)) {
       await tx.insert(billCostEstimates).values(rows);
     }
-    await tx
-      .update(billsTable)
-      .set({ costEstimatesLoaded: true })
-      .where(inArray(billsTable.id, ids));
+    for (const [isLoaded, same] of Map.groupBy(
+      chunk,
+      ({ costEstimatesDropped }) => costEstimatesDropped === 0,
+    )) {
+      await tx
+        .update(billsTable)
+        .set({ costEstimatesLoaded: isLoaded })
+        .where(
+          inArray(
+            billsTable.id,
+            same.map(({ billId }) => billId),
+          ),
+        );
+    }
   }
+}
+
+/** The summary's fields about estimates that could not be read, with the first bills that had one. */
+function summarizeDroppedEstimates(fetched: Fetched<Candidate, BillAnswer>[]) {
+  const dropped = fetched
+    .map(({ record, detail: answer }) => ({
+      label: record.label,
+      count: (answer.detail ?? answer).costEstimatesDropped,
+    }))
+    .filter(({ count }) => count > 0);
+  return {
+    droppedEstimates: dropped.reduce((total, { count }) => total + count, 0),
+    droppedEstimateIds: dropped
+      .slice(0, maxFailedIds)
+      .map(({ label, count }) => `${label}: ${count}`),
+  };
 }
 
 async function storeBill(
@@ -336,8 +364,9 @@ async function storeBill(
   for (const rows of inChunks(summaries.map(toRow))) {
     await tx.insert(billSummaries).values(rows);
   }
+  const { costEstimates, costEstimatesDropped } = detail;
   await storeCostEstimates(tx, [
-    { billId, costEstimates: detail.costEstimates },
+    { billId, costEstimates, costEstimatesDropped },
   ]);
 
   const { type, title, laws } = detail;
@@ -550,6 +579,7 @@ export const bills: Source = {
       unchanged.map(({ record, detail }) => ({
         billId: idOf(record),
         costEstimates: detail.costEstimates,
+        costEstimatesDropped: detail.costEstimatesDropped,
       })),
     );
     const { storedCount, rejected } = await storeDetails(
@@ -584,6 +614,7 @@ export const bills: Source = {
       fetched: storedCount,
       unchanged: unchanged.length,
       ...failureSummary,
+      ...summarizeDroppedEstimates(fetched),
       pending: await tx.$count(billsTable, eq(billsTable.needsDetail, true)),
       requests: budget - client.remaining,
       stoppedBy,

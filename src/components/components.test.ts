@@ -14,6 +14,7 @@ import BillRows from "./BillRows.astro";
 import BillsListing from "./BillsListing.astro";
 import BillScale from "./bill/BillScale.astro";
 import BillVotes from "./bill/BillVotes.astro";
+import CostEstimates from "./bill/CostEstimates.astro";
 import Journey from "./bill/Journey.astro";
 import CongressSwitch from "./CongressSwitch.astro";
 import KeyFigures from "./KeyFigures.astro";
@@ -2819,4 +2820,29 @@ describe("the chapter that sets a bill against the others", () => {
     expect(first).toContain('class="dots"');
     expect(textOf(html)).not.toContain("have become law");
   });
+});
+
+test("cost estimates of which one could not be read are not shown as all of them", async () => {
+  const estimates = [3, 2, 1].map((id) => ({
+    title: `Estimate ${id}`,
+    description: null,
+    publishedAt: new Date(`2025-0${id}-03T17:00:00Z`),
+    url: `https://www.cbo.gov/publication/${id}`,
+  }));
+  const draw = async (isComplete: boolean) =>
+    textOf(
+      await render(CostEstimates, { bill: "H.R. 5", estimates, isComplete }),
+    );
+  const all = await draw(true);
+  expect(all).toContain("Newest estimate, March 3, 2025");
+  expect(all).toContain("Other estimates: 2");
+  expect(all).not.toContain("could not load");
+  const some = await draw(false);
+  expect(some).toContain("Estimate 3");
+  expect(some).toContain("March 3, 2025");
+  expect(some).toContain(
+    "Congress.gov lists others that this site could not load.",
+  );
+  expect(some).toContain("Other estimates on this site: 2");
+  expect(some).not.toContain("Newest");
 });

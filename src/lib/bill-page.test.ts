@@ -128,19 +128,19 @@ describe("cost estimates", () => {
   });
 
   test("none is not said of a bill that nobody looked at", () => {
-    expect(noEstimateSentence("H.R. 5", { isRead: true })).toBe(
+    expect(noEstimateSentence("H.R. 5", { isComplete: true })).toBe(
       "Congress.gov lists no cost estimate for H.R. 5.",
     );
     expect(
       noEstimateSentence("H.R. 5", {
-        isRead: true,
+        isComplete: true,
         asOf: "as of the last full load",
       }),
     ).toBe(
       "Congress.gov listed no cost estimate for H.R. 5 as of the last full load.",
     );
-    expect(noEstimateSentence("H.R. 5", { isRead: false })).toBe(
-      "This site has not yet loaded whether Congress.gov lists a cost estimate for H.R. 5.",
+    expect(noEstimateSentence("H.R. 5", { isComplete: false })).toBe(
+      "This site has not loaded every cost estimate that Congress.gov may list for H.R. 5.",
     );
   });
 });

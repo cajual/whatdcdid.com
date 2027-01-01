@@ -189,6 +189,7 @@ test("a bill detail keeps the fields the bills table stores and the counts", () 
     cosponsorCount: 0,
     summaryCount: 5,
     costEstimates: expect.any(Array),
+    costEstimatesDropped: 0,
   });
 });
 
@@ -210,7 +211,10 @@ test.each([
 ])("a bill whose cost estimates are %s has none", (_case, estimates) => {
   const body = fixture("bill.119.hr.1.json");
   body.bill.cboCostEstimates = estimates;
-  expect(billDetail.parse(body).costEstimates).toEqual([]);
+  expect(billDetail.parse(body)).toMatchObject({
+    costEstimates: [],
+    costEstimatesDropped: 0,
+  });
 });
 
 test("a cost estimate without a description has a null one", () => {
@@ -227,10 +231,36 @@ test.each([
   ["url", "https://elsewhere.example/publication/62597"],
   ["pubDate", "July 23, 2026"],
   ["title", null],
-])("a cost estimate whose %s is %s is rejected", (field, value) => {
-  const body = fixture("bill.119.hjres.1.json");
-  body.bill.cboCostEstimates[0][field] = value;
-  expect(() => billDetail.parse(body)).toThrow();
+  // Postgres text cannot hold a NUL.
+  ["title", "An estimate\u0000"],
+  ["description", "As introduced\u0000"],
+])(
+  "a cost estimate whose %s is %j is left out and counted, and the others stay",
+  (field, value) => {
+    const body = fixture("bill.119.hr.1.json");
+    body.bill.cboCostEstimates[3][field] = value;
+    const { title, actionCount, costEstimates, costEstimatesDropped } =
+      billDetail.parse(body);
+    expect({ title, actionCount }).toEqual({
+      title: body.bill.title,
+      actionCount: body.bill.actions.count,
+    });
+    expect(costEstimates.map(({ url }) => url)).toEqual(
+      body.bill.cboCostEstimates
+        .toSpliced(3, 1)
+        .map(({ url }: { url: string }) => url),
+    );
+    expect(costEstimatesDropped).toBe(1);
+  },
+);
+
+test("cost estimates that are not a list count as one that was left out", () => {
+  const body = fixture("bill.119.hr.1.json");
+  body.bill.cboCostEstimates = { count: 9, url: "https://api.congress.gov/" };
+  expect(billDetail.parse(body)).toMatchObject({
+    costEstimates: [],
+    costEstimatesDropped: 1,
+  });
 });
 
 test("a bill's cosponsor count includes those who withdrew", () => {

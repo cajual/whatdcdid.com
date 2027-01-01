@@ -202,7 +202,7 @@ const isLong = bill.actions.length > 10;
     {
       shown.includes("cost") && (
         <BillChapter {...place("cost")} title="What it would cost">
-          <CostEstimates bill={label} estimates={costEstimates} asOf={asOf} />
+          <CostEstimates bill={label} estimates={costEstimates} isComplete={bill.hasAllCostEstimates} asOf={asOf} />
         </BillChapter>
       )
     }

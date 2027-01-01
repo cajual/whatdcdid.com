@@ -183,6 +183,36 @@ export type BillListItem = z.infer<typeof billListPage>["items"][number];
 
 const listCount = z.object({ count: z.int() });
 
+// Postgres text cannot hold a NUL.
+const estimateText = z.string().regex(/^[^\0]*$/);
+
+const costEstimate = z
+  .object({
+    title: estimateText,
+    description: estimateText.nullish(),
+    pubDate: z.iso.datetime({ offset: true }),
+    url: webAddress(/^www\.cbo\.gov$/),
+  })
+  .transform(({ title, description, pubDate, url }) => ({
+    title,
+    description: description ?? null,
+    publishedAt: new Date(pubDate),
+    url,
+  }));
+
+// One in an unexpected form is left out and counted, because it must not keep a bill's stage and
+// actions from loading. Nothing else on the page depends on it.
+const costEstimates = z
+  .unknown()
+  .optional()
+  .transform((list) => {
+    const results = (
+      Array.isArray(list) ? list : list == null ? [] : [list]
+    ).map((item) => costEstimate.safeParse(item));
+    const read = results.flatMap(({ data }) => (data ? [data] : []));
+    return { read, dropped: results.length - read.length };
+  });
+
 export const billDetail = z
   .object({
     bill: z.object({
@@ -201,23 +231,7 @@ export const billDetail = z
         .nullish(),
       summaries: listCount.nullish(),
       // The estimates themselves, and not a count and a link like the three lists above.
-      cboCostEstimates: orEmpty(
-        z.array(
-          z
-            .object({
-              title: z.string(),
-              description: z.string().nullish(),
-              pubDate: z.iso.datetime({ offset: true }),
-              url: webAddress(/^www\.cbo\.gov$/),
-            })
-            .transform(({ title, description, pubDate, url }) => ({
-              title,
-              description: description ?? null,
-              publishedAt: new Date(pubDate),
-              url,
-            })),
-        ),
-      ),
+      cboCostEstimates: costEstimates,
     }),
   })
   .transform(
@@ -244,7 +258,9 @@ export const billDetail = z
       /** Includes cosponsors who withdrew, because the cosponsor list does too. */
       cosponsorCount: cosponsors?.countIncludingWithdrawnCosponsors ?? 0,
       summaryCount: summaries?.count ?? 0,
-      costEstimates: cboCostEstimates,
+      costEstimates: cboCostEstimates.read,
+      /** How many the API sent in a form that the site cannot read. They are not stored. */
+      costEstimatesDropped: cboCostEstimates.dropped,
     }),
   );
 

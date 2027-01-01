@@ -203,7 +203,8 @@ describe("getBill", () => {
         sentToPresidentOn: null,
         vetoedOn: null,
       },
-      costEstimates: null,
+      costEstimates: [],
+      hasAllCostEstimates: false,
     });
   });
 
@@ -588,13 +589,20 @@ describe("the cost estimates of a bill", () => {
     ]);
   });
 
-  test("are an empty list when the detail has none, and null when nobody looked", async () => {
+  test("say whether they are all that the detail lists", async () => {
     await addBill(db, "hr", 1, { costEstimatesLoaded: true });
-    await addBill(db, "hr", 2);
-    expect((await getBill(db, hr1))?.costEstimates).toEqual([]);
-    expect(
-      (await getBill(db, { ...hr1, number: 2 }))?.costEstimates,
-    ).toBeNull();
+    expect(await getBill(db, hr1)).toMatchObject({
+      costEstimates: [],
+      hasAllCostEstimates: true,
+    });
+    // One of them could not be read.
+    const billId = await addBill(db, "hr", 2);
+    const read = estimate(1, "2025-02-01");
+    await db.insert(billCostEstimates).values({ ...read, billId, position: 0 });
+    expect(await getBill(db, { ...hr1, number: 2 })).toMatchObject({
+      costEstimates: [read],
+      hasAllCostEstimates: false,
+    });
   });
 });
 

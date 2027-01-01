@@ -78,17 +78,16 @@ export interface BillPage extends BillRow {
   summary: { actionDate: string; actionDesc: string; textHtml: string } | null;
   dates: StepDates;
   /**
-   * The Congressional Budget Office's, newest first. Null when this site has not looked for them
-   * yet, which is not the same as none. `title` can hold HTML entities.
+   * The Congressional Budget Office's, newest first. `title` can hold HTML entities.
    */
-  costEstimates:
-    | {
-        title: string;
-        description: string | null;
-        publishedAt: Date;
-        url: string;
-      }[]
-    | null;
+  costEstimates: {
+    title: string;
+    description: string | null;
+    publishedAt: Date;
+    url: string;
+  }[];
+  /** Whether those are all that Congress.gov listed. False too when this site has not looked yet. */
+  hasAllCostEstimates: boolean;
 }
 
 /** When a bill took each step on its way, as YYYY-MM-DD. Null where the record does not say. */
@@ -334,7 +333,8 @@ async function readBill(db: Db, key: BillKey): Promise<BillPage | null> {
     })),
     summary: summary ?? null,
     dates: stepDates(bill, actions),
-    costEstimates: bill.costEstimatesLoaded ? costEstimates : null,
+    costEstimates,
+    hasAllCostEstimates: bill.costEstimatesLoaded,
   };
 }
 

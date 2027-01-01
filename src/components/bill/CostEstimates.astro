@@ -2,6 +2,7 @@
 import {
   amountSentence,
   estimateDay,
+  missingEstimatesSentence,
   noEstimateSentence,
 } from "../../lib/bill-page";
 import { plainText } from "../../lib/plain-text";
@@ -14,11 +15,13 @@ import ExternalLink from "../ExternalLink.astro";
 type Props = {
   bill: string;
   estimates: BillPage["costEstimates"];
+  /** Whether those are all that Congress.gov lists. If not, none is called the newest. */
+  isComplete: boolean;
   asOf?: string | undefined;
 };
 
-const { bill, estimates, asOf } = Astro.props;
-const [newest, ...others] = (estimates ?? []).map((estimate) => ({
+const { bill, estimates, isComplete, asOf } = Astro.props;
+const [newest, ...others] = estimates.map((estimate) => ({
   title: plainText(estimate.title),
   description: estimate.description && plainText(estimate.description),
   day: estimateDay(estimate.publishedAt),
@@ -31,16 +34,16 @@ const [newest, ...others] = (estimates ?? []).map((estimate) => ({
   newest ? (
     <>
       <p class="say">
-        Estimates by the Congressional Budget Office, as Congress.gov lists them{asOf && ` ${asOf}`}. {amountSentence}
+        Estimates by the Congressional Budget Office, as Congress.gov lists them{asOf && ` ${asOf}`}. {amountSentence}{!isComplete && ` ${missingEstimatesSentence}`}
       </p>
       <div class="estimate newest">
-        <p class="when">Newest estimate, <time datetime={newest.time}>{newest.day}</time></p>
+        <p class="when">{isComplete && "Newest estimate, "}<time datetime={newest.time}>{newest.day}</time></p>
         <h3><ExternalLink href={newest.url} showSite>{newest.title}</ExternalLink></h3>
         {newest.description && <p>{newest.description}</p>}
       </div>
       {others.length > 0 && (
         <details open={others.length <= 3}>
-          <summary>Other estimates: {others.length}</summary>
+          <summary>{isComplete ? "Other estimates" : "Other estimates on this site"}: {others.length}</summary>
           <ul class="estimates" role="list">
             {others.map(({ title, description, day, time, url }) => (
               <li class="estimate">
@@ -54,6 +57,6 @@ const [newest, ...others] = (estimates ?? []).map((estimate) => ({
       )}
     </>
   ) : (
-    <p class="say">{noEstimateSentence(bill, { isRead: estimates !== null, asOf })}</p>
+    <p class="say">{noEstimateSentence(bill, { isComplete, asOf })}</p>
   )
 }

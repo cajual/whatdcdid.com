@@ -380,6 +380,8 @@ test("a first run stores every listed bill in full", async () => {
     failed: 0,
     newFailures: 0,
     failedIds: [],
+    droppedEstimates: 0,
+    droppedEstimateIds: [],
     pending: 0,
     requests: 12,
     stoppedBy: null,
@@ -558,6 +560,47 @@ test("a bill stored before its cost estimates were gets them although nothing el
   // A bill that the list does not name is not asked about.
   expect(await estimateTitles(2)).toEqual([]);
   expect(await storedBill(2)).toMatchObject({ costEstimatesLoaded: false });
+});
+
+test("a cost estimate that cannot be read is left out and reported, and its bill still loads", async () => {
+  const api = manyBills(3);
+  addBill(api, 1).bill.cboCostEstimates = [
+    costEstimate(1),
+    { ...costEstimate(2), url: "https://elsewhere.example/2" },
+  ];
+  addBill(api, 2).bill.cboCostEstimates = [
+    { ...costEstimate(3), pubDate: "February 3, 2025" },
+  ];
+  addBill(api, 3).bill.cboCostEstimates = [costEstimate(4)];
+  expect(await runSource(setUp(api).deps, bills)).toEqual(succeeded);
+  expect(await completeNumbers()).toEqual([1, 2, 3]);
+  expect(await estimateTitles(1)).toEqual(["Estimate 1"]);
+  expect(await estimateTitles(2)).toEqual([]);
+  expect((await rowsOf(2)).actions).not.toEqual([]);
+  // The list of a bill is not complete while one of its estimates is missing.
+  expect(await storedBill(1)).toMatchObject({ costEstimatesLoaded: false });
+  expect(await storedBill(2)).toMatchObject({ costEstimatesLoaded: false });
+  expect(await storedBill(3)).toMatchObject({ costEstimatesLoaded: true });
+  // The report names the bills and holds nothing of what was sent.
+  const summary = await latestSummary();
+  expect(summary).toMatchObject({
+    fetched: 3,
+    failed: 0,
+    droppedEstimates: 2,
+    droppedEstimateIds: ["119 hr 1: 1", "119 hr 2: 1"],
+  });
+  expect(JSON.stringify(summary)).not.toContain("elsewhere");
+
+  // Once all can be read, the list is complete again, although nothing else changed.
+  addBill(api, 1).bill.cboCostEstimates = [costEstimate(1), costEstimate(2)];
+  api[list119] = page([listed(1, "2026-12-02")]);
+  expect(await runSource(setUp(api).deps, bills)).toEqual(succeeded);
+  expect(await estimateTitles(1)).toEqual(["Estimate 1", "Estimate 2"]);
+  expect(await storedBill(1)).toMatchObject({ costEstimatesLoaded: true });
+  expect(await latestSummary()).toMatchObject({
+    droppedEstimates: 0,
+    droppedEstimateIds: [],
+  });
 });
 
 test("a listed bill whose detail is unchanged costs one request and is no longer pending", async () => {

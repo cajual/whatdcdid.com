@@ -565,6 +565,12 @@ test("the cost estimates are named, dated, and linked, without an amount", async
   await expect(section(page, "What it would cost").locator("p")).toHaveText(
     "Congress.gov lists no cost estimate for H.R. 139.",
   );
+
+  // The one it lists could not be read, so the page does not say that there is none.
+  await page.goto("/bills/119/hconres/9006");
+  await expect(section(page, "What it would cost").locator("p")).toHaveText(
+    "This site has not loaded every cost estimate that Congress.gov may list for H.Con.Res. 9006.",
+  );
 });
 
 test("a bill in committee is set against all the others", async ({ page }) => {
