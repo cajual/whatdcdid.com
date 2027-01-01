@@ -558,6 +558,10 @@ Design system has new colours for Agencies and for the president in the dark the
 
 Supreme Court has a section on the Court's docket pages: what is stored, when a page is read, the values of the result and the positions, every reason for a null, the counts of a run, and how to confirm the roster of justices. Data model and Architecture say what changed for them. The index now has a line for Supreme Court.
 
+## [2026-12-31] fix | A worktree slot can be taken only once
+
+Conventions says that `scripts/worktree.sh` now refuses a slot another worktree has, and why.
+
 ## [2027-01-01] add | Explainers
 
 Explainers is new: the source that has a model explain each Supreme Court opinion. It needs `EXPLAINERS=on` and a key, stores each paid answer as it arrives, fails the run for a fault of the account instead of marking opinions, and takes nothing for its API client from the environment. Architecture names it as the second source that writes outside the run's transaction, and infrastructure names its two variables.
