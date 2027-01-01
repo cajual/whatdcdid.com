@@ -496,4 +496,4 @@ Data model has a section on eight tables that migration 0012 adds before their s
 
 ## [2026-12-31] fix | A list that skips records fails the run
 
-The Congress.gov API page has a new section on lists that skip records: what was measured, that `bills`, `members`, and `votes` now fail when a list has fewer different records than its `count`, and what that check cannot find. It no longer says that the bill list comes newest first or that its default order cannot skip a bill. Architecture and the page on roll-call votes say when a list fails a run.
+The Congress.gov API page has a new section on lists that skip records: what was measured, that a run of `bills`, `members`, or `votes` now ends as failed when a list has fewer different records than its `count`, which work it still keeps, and what that check cannot find. It no longer says that the bill list comes newest first or that its default order cannot skip a bill. Architecture describes `IncompleteRun`, which commits what a source wrote and records the run as failed, and the page on roll-call votes says when a list fails a run.

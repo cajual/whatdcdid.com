@@ -353,23 +353,42 @@ function overlappingPages(path: string, count: number) {
   return api;
 }
 
-test.each([
-  // The first list has all four members, which must not hide that the second is short.
-  ["/member/congress/119", list119],
-  ["/member/congress/120", list120],
-])(
-  "the list %s with fewer different members than its count fails the run, which stores nothing",
-  async (name, path) => {
-    const { deps, requests } = setUp(overlappingPages(path, 4));
-    expect(await runSource(deps, members)).toEqual({
-      source: "members",
-      status: "failed",
-      error: `members: the list ${name} has 3 of its 4 members`,
-    });
-    expect(requests.at(-1)).toBe(`${path}?offset=250`);
-    expect(await storedMembers()).toEqual([]);
-  },
-);
+test("a list with fewer different members than its count fails the run, and none of them is stored", async () => {
+  const { deps, requests } = setUp(overlappingPages(list119, 4));
+  expect(await runSource(deps, members)).toEqual({
+    source: "members",
+    status: "failed",
+    error: "members: the list /member/congress/119 has 3 of its 4 members",
+  });
+  expect(requests).toEqual([list119, `${list119}?offset=250`, list120]);
+  expect(await storedMembers()).toEqual([]);
+});
+
+test("a short list leaves the other Congress's members and those waiting for a detail to be stored", async () => {
+  // The first list has all four, which must not hide that the second is short.
+  const api = overlappingPages(list120, 4);
+  await insertPending("H001082", null);
+  const { deps, requests } = setUp(api);
+  expect(await runSource(deps, members)).toEqual({
+    source: "members",
+    status: "failed",
+    error: "members: the list /member/congress/120 has 3 of its 4 members",
+  });
+  expect(await latestSummary()).toEqual({});
+  expect(await completeIds()).toEqual([
+    "A000001",
+    "A000002",
+    "A000003",
+    "A000004",
+    "H001082",
+  ]);
+  expect(requests.at(-1)).toBe(hern);
+  // The list did not show this member, so the next one that does is compared with this date.
+  expect((await storedMembers()).at(-1)).toMatchObject({
+    listUpdateDate: "2026-11-01T00:00:00Z",
+    detailSyncedUpdateDate: "2026-11-01T00:00:00Z",
+  });
+});
 
 test.each([3, 2])(
   "three different members on overlapping pages with a count of %i are stored",

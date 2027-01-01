@@ -1059,7 +1059,7 @@ function overlappingPages(
   return api;
 }
 
-test("a list with fewer different votes than its count fails the run, which stores nothing", async () => {
+test("a list with fewer different votes than its count fails the run, which keeps the other session's and the Senate's votes", async () => {
   const api = overlappingPages(4);
   // The votes of another session must not hide the gap.
   api[session1] = page([addVote(api, 9, { session: 1 })]);
@@ -1069,8 +1069,21 @@ test("a list with fewer different votes than its count fails the run, which stor
     status: "failed",
     error: "votes: the list /house-vote/119/2 has 3 of its 4 votes",
   });
-  expect(requests).toEqual([session1, session2, `${session2}?offset=250`]);
-  expect(await storedVotes()).toEqual([]);
+  expect(requests).toEqual([
+    session1,
+    session2,
+    `${session2}?offset=250`,
+    pathOf(9, 1),
+    `${pathOf(9, 1)}/members`,
+  ]);
+  expect(await latestSummary()).toEqual({});
+  const stored = await storedVotes();
+  expect(
+    stored.map(({ chamber, session, number }) => [chamber, session, number]),
+  ).toEqual([
+    ["house", 1, 9],
+    ["senate", 2, 1],
+  ]);
 });
 
 test.each([3, 2])(

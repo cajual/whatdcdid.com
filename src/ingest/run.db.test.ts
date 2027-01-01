@@ -12,7 +12,12 @@ import {
   runSource,
   sanitizeError,
 } from "./run";
-import type { Source, SourceContext, Tx } from "./types";
+import {
+  IncompleteRun,
+  type Source,
+  type SourceContext,
+  type Tx,
+} from "./types";
 
 // test/db/setup.ts has already checked that this is set and names a test database.
 const testDatabaseUrl = process.env.TEST_DATABASE_URL ?? "";
@@ -175,6 +180,33 @@ test("a source that throws rolls back its writes and records the failure", async
   expect(await countRows("probe")).toBe(0);
   expect((await latestRun("a")).status).toBe("failed");
   expect((await latestRun("a")).error).toContain("bad response from feed");
+});
+
+test("a source that returns an IncompleteRun keeps its writes, and its run is failed and moves nothing on", async () => {
+  const seen: (Date | null)[] = [];
+  const incomplete: Source = {
+    id: "a",
+    async run({ tx, since }) {
+      seen.push(since);
+      await insertProbe(tx);
+      return new IncompleteRun("half of the feed is missing");
+    },
+  };
+  for (const _ of [1, 2]) {
+    expect(await runSource(deps, incomplete)).toEqual({
+      source: "a",
+      status: "failed",
+      error: "half of the feed is missing",
+    });
+  }
+  expect(await countRows("probe")).toBe(2);
+  expect(await latestRun("a")).toMatchObject({
+    status: "failed",
+    error: "half of the feed is missing",
+    summary: {},
+    finishedAt: expect.any(Date),
+  });
+  expect(seen).toEqual([null, null]);
 });
 
 test.each([

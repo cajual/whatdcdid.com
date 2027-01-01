@@ -34,11 +34,20 @@ export interface SourceContext {
   delay?: ((ms: number) => Promise<void>) | undefined;
 }
 
+/**
+ * What a source returns instead of a summary when part of what it had to read is missing and
+ * the rest was stored. The writes are committed, and the run is recorded as failed with this
+ * error and no summary, so the next run gets the same `since`. To undo the writes, throw.
+ */
+export class IncompleteRun {
+  constructor(readonly error: string) {}
+}
+
 export interface Source {
   id: string;
   /** The most Congress.gov requests one run may send. None if absent. */
   requestBudget?: number;
-  run(ctx: SourceContext): Promise<RunSummary>;
+  run(ctx: SourceContext): Promise<RunSummary | IncompleteRun>;
 }
 
 export type RunResult = {

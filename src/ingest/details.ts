@@ -4,10 +4,10 @@ import {
   RequestBudgetExhausted,
 } from "../congress/client";
 import { RequestError } from "./fetch";
-import type { SourceContext, Tx } from "./types";
+import { IncompleteRun, type SourceContext, type Tx } from "./types";
 
-// What `members`, `bills`, and `votes` share: checking that a list is whole, fetching details
-// of listed records, and skipping a record that fails. The rules are in
+// What `members`, `bills`, and `votes` share: ending a run that has a short list, fetching
+// details of listed records, and skipping a record that fails. The rules are in
 // docs/wiki/architecture.md, under "Limits on a run", and for lists in
 // docs/wiki/integration-congress-api.md, under "A list can skip records".
 
@@ -66,20 +66,24 @@ function badValueCode(error: unknown): string | null {
   return /^2[23]/.test(cause.code) ? cause.code : null;
 }
 
+/** A list that gave `distinct` different records, fewer than the API counts in it. */
+export type ShortList = { path: string; distinct: number; count: number };
+
 /**
- * Throws if a list gave fewer different records than the API counts in it, because a succeeded
- * run would hide the missing ones. More is no fault: a record can arrive while the list is read.
- * `source` is the source's ID, which is also the plural of what it stores.
+ * The end of a run with short lists, which must not succeed, because that would hide the
+ * missing records. `source` is the source's ID, which is also the plural of what it stores.
  */
-export function checkListIsWhole(
+export function endShort(
   source: string,
-  path: string,
-  distinct: number,
-  count: number,
-) {
-  if (distinct >= count) return;
-  throw new Error(
-    `${source}: the list ${path} has ${distinct} of its ${count} ${source}`,
+  shortLists: ShortList[],
+): IncompleteRun {
+  return new IncompleteRun(
+    shortLists
+      .map(
+        ({ path, distinct, count }) =>
+          `${source}: the list ${path} has ${distinct} of its ${count} ${source}`,
+      )
+      .join("; "),
   );
 }
 

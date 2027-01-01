@@ -2,7 +2,13 @@ import { and, desc, eq, lt, sql } from "drizzle-orm";
 import type { CongressClient } from "../congress/client";
 import type { Db } from "../db/client";
 import { ingestRuns } from "../db/schema";
-import type { RunResult, RunSummary, Source, SourceContext } from "./types";
+import {
+  IncompleteRun,
+  type RunResult,
+  type RunSummary,
+  type Source,
+  type SourceContext,
+} from "./types";
 
 export type RunDeps = {
   db: Db;
@@ -120,6 +126,8 @@ export async function runSource(
       await finish(run.id, { status: "skipped" });
       return { source: source.id, status: "skipped" };
     }
+    // Thrown after the commit, so what the source wrote stays.
+    if (summary instanceof IncompleteRun) throw new Error(summary.error);
     await finish(run.id, { status: "succeeded", summary });
     return { source: source.id, status: "succeeded", summary };
   } catch (cause) {
@@ -137,7 +145,7 @@ export async function runSource(
   }
 }
 
-/** Returns the source's summary, or null if another run of the source holds the lock. */
+/** Returns what the source returned, or null if another run of the source holds the lock. */
 function runInTransaction(
   {
     db,
@@ -150,7 +158,7 @@ function runInTransaction(
   }: RunDeps,
   source: Source,
   now: Date,
-): Promise<RunSummary | null> {
+): Promise<RunSummary | IncompleteRun | null> {
   return db.transaction(async (tx) => {
     const [lock] = await tx.execute<{ acquired: boolean }>(
       sql`select pg_try_advisory_xact_lock(hashtext(${source.id})) as acquired`,

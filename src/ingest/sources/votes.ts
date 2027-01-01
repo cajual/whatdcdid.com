@@ -53,8 +53,8 @@ import {
   voteFileUrl,
 } from "../../senate/schemas";
 import {
-  checkListIsWhole,
   type DetailRecord,
+  endShort,
   type Failure,
   type Fetched,
   failureReason,
@@ -62,6 +62,7 @@ import {
   fetchRecords,
   isLastingFault,
   nameFailures,
+  type ShortList,
   storeDetails,
   summarizeFailures,
 } from "../details";
@@ -97,6 +98,8 @@ type Half = {
   stoppedBy: string | null;
 };
 
+type HouseHalf = Half & { shortLists: ShortList[] };
+
 type SenateHalf = Half & {
   /** The sessions without a menu of their own, which have not begun. */
   menusMissing: string[];
@@ -123,12 +126,15 @@ function possibleSessions(now: Date) {
   });
 }
 
-/** The votes of a session, or none if the API does not have the session yet. */
+/**
+ * The list of a session, or an empty one if the API does not have the session yet. `distinct`
+ * counts each malformed entry, because one may not say which vote it is.
+ */
 async function fetchSession(
   client: CongressClient,
   congress: number,
   session: number,
-): Promise<(HouseVoteListItem | null)[]> {
+): Promise<ShortList & { items: (HouseVoteListItem | null)[] }> {
   const path = `/house-vote/${congress}/${session}`;
   let requests = 0;
   try {
@@ -140,34 +146,38 @@ async function fetchSession(
         requests += 1;
       },
     );
-    // A malformed entry may not say which vote it is, so each one counts.
     const malformed = items.filter((item) => item === null).length;
     const labels = new Set(
       items.flatMap((item) => (item ? labelOf(item) : [])),
     );
-    checkListIsWhole("votes", path, labels.size + malformed, count);
-    return items;
+    return { path, items, distinct: labels.size + malformed, count };
   } catch (error) {
     // A 404 on a later page is a list cut short, not a session without one.
     const isAbsent =
       error instanceof CongressApiError &&
       error.status === 404 &&
       requests === 1;
-    if (isAbsent) return [];
+    if (isAbsent) return { path, items: [], distinct: 0, count: 0 };
     throw error;
   }
 }
 
 /**
  * The House votes of every covered Congress that has started, each once, and the number of
- * malformed entries.
+ * malformed entries. A short list adds neither, so that no run takes it for the whole.
  */
 async function fetchLists(client: CongressClient, now: Date) {
   // Keyed by vote, because a vote can be on two pages when the list changes between them.
   const listed = new Map<string, HouseVoteListItem>();
+  const shortLists: ShortList[] = [];
   let listRejected = 0;
   for (const { congress, session } of possibleSessions(now)) {
-    for (const item of await fetchSession(client, congress, session)) {
+    const { items, ...list } = await fetchSession(client, congress, session);
+    if (list.distinct < list.count) {
+      shortLists.push(list);
+      continue;
+    }
+    for (const item of items) {
       if (item === null) listRejected += 1;
       else listed.set(labelOf(item), item);
     }
@@ -177,7 +187,7 @@ async function fetchLists(client: CongressClient, now: Date) {
       `votes: none of the ${listRejected} listed votes could be read`,
     );
   }
-  return { listed: [...listed.values()], listRejected };
+  return { listed: [...listed.values()], listRejected, shortLists };
 }
 
 /** The summary's field with the votes of a chamber to try last. */
@@ -285,8 +295,11 @@ function readHouseVote(
   return { vote, totalsDiffer };
 }
 
-async function fetchHouse(ctx: SourceContext): Promise<Half> {
-  const { listed, listRejected } = await fetchLists(ctx.congress, ctx.now);
+async function fetchHouse(ctx: SourceContext): Promise<HouseHalf> {
+  const { listed, listRejected, shortLists } = await fetchLists(
+    ctx.congress,
+    ctx.now,
+  );
   const outdated = await findOutdated(ctx.db, "house", listed);
   const { fetched, failures, stoppedBy } = await fetchDetails(
     ctx,
@@ -298,6 +311,7 @@ async function fetchHouse(ctx: SourceContext): Promise<Half> {
   return {
     listed,
     listRejected,
+    shortLists,
     outdated,
     readable,
     failures: [...failures, ...rejected],
@@ -794,6 +808,9 @@ export const votes: Source = {
       "stoppedSummary" in senate
         ? senate.stoppedSummary
         : await storeSenate(tx, senate);
+    if (house.shortLists.length > 0) {
+      return endShort("votes", house.shortLists);
+    }
     return {
       ...houseSummary,
       reclassified,

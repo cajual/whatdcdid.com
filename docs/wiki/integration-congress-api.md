@@ -95,12 +95,20 @@ Measured on 2026-12-31, as different records read against the `pagination.count`
 
 The lists that `bills`, `members`, and `votes` ask for were therefore complete, but nothing in the API promises that. The member list is the most exposed: 107 members had the same update time, across the edge of the first page. All the readings fell within 20 minutes, so they say nothing about other hours. Do not add `sort=updateDate desc` to the bill list, because that is what lost the five bills.
 
-So the three sources read their lists with `getList`, which also gives the `count` of the first page, and a run fails if a list gave fewer different records than that. It fails before it stores anything. Each Congress, and each session of House votes, is checked on its own. More records than the `count` are no fault, because a record can arrive while the list is read. A page without a `count` fails the run too, if it is the first. For bills the failure matters most: a later run asks only for what changed since the last successful one, so a bill skipped by a run that succeeded could stay missing for good. After a failed run, the next one asks from the same time again.
+So the three sources read their lists with `getList`, which also gives the `count` of the first page, and a run with a list that gave fewer different records than that ends as failed. Each Congress, and each session of House votes, is checked on its own. More records than the `count` are no fault, because a record can arrive while the list is read. A page without a `count` fails the run too, if it is the first. For bills the failure matters most: a later run asks only for what changed since the last successful one, so a bill skipped by a run that succeeded could stay missing for good. After a failed run, the next one asks from the same time again.
+
+**What a short list stops.** The run uses none of its records. It still does, and keeps, the work that does not depend on that list:
+
+- `bills` stores the bills of the other Congress and fetches the details of stored bills that were waiting for one. If the Congress with the short list has ended, its unfinished bills keep their stage for now, because the list may have left out their last change, and would otherwise read as died.
+- `members` stores the members of the other Congress and fetches the details of stored members that were waiting for one.
+- `votes` stores the House votes of the other sessions and the Senate votes.
+
+At the end the run is recorded as failed, with an error that names every short list and no summary. We first let a short list stop the whole run. That was wrong for a list that is short every time, because all the other work would have stopped with it. If something else fails the run as well, such as a request for another list, everything is rolled back as usual and the error names that fault.
 
 The check has limits:
 
 - It trusts `count`. It cannot find a record that the API leaves out of both the list and the `count`. A record that arrives while the list is read can also make up for one that was skipped.
-- If the API skips the same record every time, every run fails until the order changes, and the time of the last update that the pages show stops moving. The list then has to be read in windows of update dates that each fit on one page, which is how the source for nominations is meant to read its list.
+- If the API skips the same record every time, every run fails until the order changes, and the time of the last update that the pages show stops moving, although the other work goes on. `bills` then asks for a longer and longer time in the other Congress's list, and each bill on it costs a request in every run. `votes` keeps its list of [failed votes](integration-votes.md#failed-votes) only in the summary of a run that succeeds, so votes that fail meanwhile are not tried last. The list then has to be read in windows of update dates that each fit on one page, which is how the source for nominations is meant to read its list.
 - The actions, cosponsors, and summaries of a bill are read with `getAll` and not checked. Nobody has measured whether they can skip entries. Only a bill with more than 250 of one kind has a second page.
 
 ## Why not the bulk files
