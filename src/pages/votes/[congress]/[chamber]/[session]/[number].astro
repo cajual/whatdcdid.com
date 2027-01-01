@@ -84,7 +84,7 @@ const figures = groups.map(({ key, label, total }) => ({
   lastUpdated={updated}
   sources={sources}
   behind={behind}
-  trail={{ above: [{ label: "Votes", href: votesPath({ congress: vote.congress }) }], current: shortName }}
+  trail={{ congress: vote.congress, above: [{ label: "Votes", href: votesPath({ congress: vote.congress }) }], current: shortName }}
   next={afterVote({ ...vote, bill: bill?.title == null ? null : bill })}
 >
   <p class="label">

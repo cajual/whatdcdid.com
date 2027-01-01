@@ -81,7 +81,7 @@ const partyCounts = [...parties].map(([party, { length }]) => ({
   lastUpdated={updated}
   sources={sources}
   behind={behind}
-  trail={{ above: [{ label: "Bills", href: billsPath({ congress }) }], current: label }}
+  trail={{ congress, above: [{ label: "Bills", href: billsPath({ congress }) }], current: label }}
   next={afterBill({ bill, sponsor: bill.sponsor, topic, votes: votes.length })}
 >
   <h1>{label}</h1>

@@ -37,7 +37,7 @@ const congressName = `${ordinal(congress)} Congress`;
   lastUpdated={updated}
   sources={sources}
   behind={behind}
-  trail={{ current: "Votes" }}
+  trail={{ congress, current: "Votes" }}
   next={[pages.bills, pages.members, pages.president, pages.method]}
 >
   <h1>Roll-call votes in the {congressName}</h1>

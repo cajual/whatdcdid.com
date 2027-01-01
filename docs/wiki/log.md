@@ -541,3 +541,7 @@ Design system says how cards, rows, filters, and charts react, and when a number
 ## [2026-12-31] update | Diagrams
 
 The stage tracker and the stage chart have arrows, a vote's page has a bar with the share that was needed, and the president's page draws the bills that became law or were vetoed as branches. The bills list, page words, votes pages, and design system say what each may show. The methodology page starts with links to its sections, and a test keeps them the same as its headings.
+
+## [2026-12-31] fix | The trail keeps the Congress
+
+Page frame says that the trail's first step keeps the Congress of the page.

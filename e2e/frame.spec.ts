@@ -453,3 +453,8 @@ test("every page below a section leads back to it, and every page leads on", asy
     );
   }
 });
+    // The section keeps the Congress that the reader is looking at.
+    await expect(steps.getByRole("link").first(), path).toHaveAttribute(
+      "href",
+      trail[0] === "Congress" ? "/bills?congress=119" : "/",
+    );

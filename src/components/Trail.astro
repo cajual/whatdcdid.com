@@ -1,19 +1,27 @@
 ---
+import { billsPath } from "../lib/bills-list";
 import { type Section, sectionOf, sections } from "../lib/sections";
 import Icon from "./Icon.astro";
 
 // Where the page is in the site: its section, the pages above it, and the page itself.
 
 type Props = {
+  /** The Congress that the page shows, which the step to the section keeps. */
+  congress?: number;
   /** The pages between the section and this one, from the top down. */
   above?: { label: string; href: string }[];
   /** What this page is called, in a few words. */
   current: string;
 };
 
-const { above = [], current } = Astro.props;
+const { congress, above = [], current } = Astro.props;
 const section: Section | undefined = sectionOf(Astro.url.pathname);
-const start = section ? sections[section] : { label: "Home", href: "/" };
+const start =
+  section === "congress" && congress !== undefined
+    ? { label: sections.congress.label, href: billsPath({ congress }) }
+    : section
+      ? sections[section]
+      : { label: "Home", href: "/" };
 ---
 
 <nav aria-label="Breadcrumb">

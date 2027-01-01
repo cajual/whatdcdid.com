@@ -32,7 +32,7 @@ const congressName = `${ordinal(congress)} Congress`;
   title={`Bills by the sponsor's party, ${congressName} | ${SITE_NAME}`}
   lastUpdated={updated}
   sources={["Congress.gov"]}
-  trail={{ above: [{ label: "Bills", href: billsPath(list) }], current: "By party" }}
+  trail={{ congress, above: [{ label: "Bills", href: billsPath(list) }], current: "By party" }}
   next={[pages.partyVotes, pages.members, pages.president]}
 >
   <h1>Bills by the sponsor's party in the {congressName}</h1>

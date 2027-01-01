@@ -25,7 +25,7 @@ const { member, votes } = record;
   lastUpdated={updated}
   sources={sources}
   behind={behind}
-  trail={{ above: [{ label: "Members", href: membersPath({ congress: votes.congress }) }], current: member.name }}
+  trail={{ congress: votes.congress, above: [{ label: "Members", href: membersPath({ congress: votes.congress }) }], current: member.name }}
   next={afterMember({ ...member, congress: votes.congress, votes: votes.total })}
 >
   <MemberProfile {...record} now={time} />

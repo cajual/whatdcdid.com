@@ -311,6 +311,16 @@ test("a week into a new Congress the default page counts both, with a list for e
     await expect(limit).toHaveCount(0);
     await expect(page.locator(".matching")).toHaveText(/^\s*1\s+vote\s*$/);
 
+    // The first step of the trail keeps the Congress of the page.
+    for (const path of ["/bills/120/hr/90108", "/votes/120/senate/1/90001"]) {
+      await page.goto(`${address}${path}`);
+      await expect(
+        page
+          .getByRole("navigation", { name: "Breadcrumb" })
+          .getByRole("link", { name: "Congress", exact: true }),
+      ).toHaveAttribute("href", "/bills?congress=120");
+    }
+
     // The last run stopped before it had all of the House's votes.
     await page.goto(`${address}/bills/120/hr/90108`);
     await expect(

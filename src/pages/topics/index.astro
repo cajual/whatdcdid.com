@@ -30,7 +30,7 @@ const congressName = `${ordinal(congress)} Congress`;
   title={`Topics, ${congressName} | ${SITE_NAME}`}
   lastUpdated={updated}
   sources={["Congress.gov"]}
-  trail={{ current: "Topics" }}
+  trail={{ congress, current: "Topics" }}
   next={[pages.votes, pages.members, pages.president]}
 >
   <h1>Topics in the {congressName}</h1>

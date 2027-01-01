@@ -37,7 +37,7 @@ const congressName = `${ordinal(congress)} Congress`;
   lastUpdated={updated}
   sources={sources}
   behind={behind}
-  trail={{ above: [{ label: "Votes", href: votesPath({ congress }) }], current: "How the parties voted" }}
+  trail={{ congress, above: [{ label: "Votes", href: votesPath({ congress }) }], current: "How the parties voted" }}
   next={[pages.partyBills, pages.members, pages.bills]}
 >
   <h1>How the parties voted in the {congressName}</h1>
