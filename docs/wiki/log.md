@@ -469,3 +469,7 @@ A new wiki page covers `/votes/parties`: the definition of a party-line vote, th
 ## [2026-12-31] update | How each member voted
 
 The page on how the parties voted now also covers `/votes/members`: why Independents have no share, how members are told apart, the layout on a phone, and the measured times. The methodology page has the definitions. It no longer says that the site makes no share of a member's votes, only that a member's own page makes none.
+
+## [2026-12-31] fix | The newest vote of a member
+
+The page on how the parties and members voted now says which of two votes on one day is the newer, that votes cast as an Independent are not in a share, that a share of nearly all votes is never shown as 100.0%, and that the page mentions rows of senators without an ID.

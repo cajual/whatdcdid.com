@@ -51,6 +51,8 @@ const options = [undefined, ...chambers].map((option) => ({
   current: option === chamber,
 }));
 
+const unlinked = members.filter((member) => member.bioguideId === null).length;
+
 const pages = Math.ceil(members.length / PAGE_SIZE);
 const rows = sortMembers(members, sort).slice(
   (page - 1) * PAGE_SIZE,
@@ -106,6 +108,11 @@ const numbersOf = (member: MemberVoteTally) => [
         {chamber !== "senate" && (
           <>
             <DelegatesNote /> The Speaker, who by custom votes seldom, is listed only in the votes they took part in.{" "}
+          </>
+        )}
+        {unlinked > 0 && (
+          <>
+            {unlinked === 1 ? "1 row is" : `${formatCount(unlinked)} rows are each`} for a senator whom the record does not link to a member. Other votes of the same senator can be in a row of their own.{" "}
           </>
         )}
         <a href="/methodology#party-votes">How this is counted</a>

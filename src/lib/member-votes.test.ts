@@ -65,4 +65,16 @@ describe("the order of the members", () => {
       descending: false,
     });
   });
+
+  test("is the same for whatever order the members come in, so that no page repeats one", () => {
+    const equal = ["A1", "A2", "A3", "A4"].map((bioguideId) => ({
+      ...member("Doe, Pat"),
+      bioguideId,
+    }));
+    for (const sort of ["", "-name", "yes", "-yes", "-with-party", "party"]) {
+      const ids = (all: typeof equal) =>
+        sortMembers(all, parseSort(sort)).map(({ bioguideId }) => bioguideId);
+      expect(ids(equal.toReversed()), sort).toEqual(ids(equal));
+    }
+  });
 });

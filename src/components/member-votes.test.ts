@@ -88,6 +88,21 @@ test("a page has 50 members and keeps the order in its links", async () => {
   );
 });
 
+test("rows without an ID are named as such, because a senator can then have two", async () => {
+  const note = "for a senator whom the record does not link to a member";
+  const one = textOf(
+    await table([member(1), member(2, { bioguideId: null, isStored: false })]),
+  );
+  expect(one).toContain(
+    `1 row is ${note}. Other votes of the same senator can be in a row of their own.`,
+  );
+  const two = [2, 3].map((number) =>
+    member(number, { bioguideId: null, isStored: false }),
+  );
+  expect(textOf(await table(two))).toContain("2 rows are each for a senator");
+  expect(textOf(await table([member(1)]))).not.toContain(note);
+});
+
 test("a chamber without votes gets one sentence", async () => {
   expect(textOf(await table([]))).toContain(
     "This site has no roll-call votes from the 119th Congress yet.",

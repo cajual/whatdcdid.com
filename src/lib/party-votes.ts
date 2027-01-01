@@ -184,10 +184,16 @@ export function shadeOf(share: number): number {
   return Math.min(4, Math.floor(share / 20));
 }
 
-/** The share of votes with the own party has a decimal, because most are close together. */
+/**
+ * The share of votes with the own party has a decimal, because most are close together. Only all
+ * of them are 100.0%, and only none are 0.0%.
+ */
 export function shareText(
   share: { part: number; whole: number } | null,
 ): string {
   if (share === null) return "";
-  return `${((100 * share.part) / share.whole).toFixed(1)}%`;
+  const { part, whole } = share;
+  const percent = (100 * part) / whole;
+  if (part === 0 || part === whole) return `${percent.toFixed(1)}%`;
+  return `${Math.min(99.9, Math.max(0.1, percent)).toFixed(1)}%`;
 }

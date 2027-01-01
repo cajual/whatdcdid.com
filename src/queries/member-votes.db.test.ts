@@ -129,6 +129,111 @@ describe("the members", () => {
     ]);
   });
 
+  /** Ten votes as a Democrat, then one as a Republican, all on one day. */
+  async function changeWithinADay(
+    voter: Partial<Position>,
+    chamber: "house" | "senate",
+  ) {
+    const as = (party: string): Position[] =>
+      cast(party, 1, "yea").map((position) => ({ ...position, ...voter }));
+    const day = { chamber, votedOn: "2026-01-03" };
+    // The numbers start again with the session, so the newest vote has the lowest. It is also
+    // the first that is stored.
+    await addVote(db, 1, as("R"), { ...day, session: 2 });
+    for (let number = 11; number <= 20; number += 1)
+      await addVote(db, number, as("D"), { ...day, session: 1 });
+  }
+
+  test("who change party within a day have that of the vote the list puts first", async () => {
+    await changeWithinADay({ bioguideId: "X000001" }, "house");
+    expect(await members()).toMatchObject([
+      { party: "R", votes: 11, withParty: { part: 11, whole: 11 } },
+    ]);
+  });
+
+  test("and so do those without an ID", async () => {
+    await changeWithinADay({ bioguideId: null, name: "Pat Doe" }, "senate");
+    expect(await members()).toMatchObject([
+      {
+        bioguideId: null,
+        party: "R",
+        votes: 11,
+        withParty: { part: 11, whole: 11 },
+      },
+    ]);
+  });
+
+  test("who became an Independent within a day are one", async () => {
+    const as = (party: string): Position[] =>
+      cast(party, 1, "yea").map((position) => ({
+        ...position,
+        bioguideId: "X000001",
+      }));
+    await addVote(db, 12, as("I"));
+    for (let number = 1; number <= 10; number += 1)
+      await addVote(db, number, as("D"));
+    expect(await members()).toMatchObject([{ party: "I", withParty: null }]);
+  });
+
+  test("who are not stored have the name and state of their newest vote, not of the last one stored", async () => {
+    const as = (name: string, state: string): Position[] =>
+      cast("R", 1, "yea").map((position) => ({ ...position, name, state }));
+    await addVote(db, 2, as("New Name", "UT"), { votedOn: "2025-06-02" });
+    await addVote(db, 1, as("Old Name", "OH"));
+    expect(await members()).toMatchObject([
+      { name: "New Name", state: "UT", votes: 2 },
+    ]);
+  });
+
+  test("who served in both chambers have one row, and with a chamber only its votes", async () => {
+    const as = (party: string): Position[] =>
+      cast(party, 1, "yea").map((position) => ({
+        ...position,
+        bioguideId: "X000001",
+      }));
+    await addVote(db, 1, as("D"));
+    await addVote(db, 1, as("R"), { chamber: "senate", votedOn: "2025-06-02" });
+    expect(await members()).toMatchObject([{ party: "R", votes: 2 }]);
+    expect(await members({ chamber: "house" })).toMatchObject([
+      { party: "D", votes: 1 },
+    ]);
+  });
+
+  test("have no share of the votes they cast as an Independent before they joined a party", async () => {
+    const as = (party: string): Position[] =>
+      cast(party, 1, "yea").map((position) => ({
+        ...position,
+        bioguideId: "X000001",
+      }));
+    await addVote(db, 1, as("I"));
+    for (let number = 2; number <= 11; number += 1)
+      await addVote(db, number, as("R"));
+    expect(await members()).toMatchObject([
+      { party: "R", yes: 11, withParty: { part: 10, whole: 10 } },
+    ]);
+  });
+
+  test("who name nobody in an election have it among those present or not voting", async () => {
+    await addVote(
+      db,
+      1,
+      [
+        ...cast("D", 1, "other"),
+        ...cast("D", 1, "present", 2),
+        ...cast("D", 1, "not-voting", 3),
+      ],
+      { question: "Election of the Speaker", resultText: "Somebody" },
+    );
+    const all = sortMembers(await members(), parseSort(null));
+    expect(
+      all.map(({ votes, present, notVoting }) => [votes, present, notVoting]),
+    ).toEqual([
+      [1, 0, 0],
+      [1, 1, 0],
+      [1, 0, 1],
+    ]);
+  });
+
   test("without an ID are told apart by the name and the state", async () => {
     const unlinked = (name: string, state: string): Position => ({
       bioguideId: null,
