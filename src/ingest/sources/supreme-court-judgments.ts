@@ -308,7 +308,9 @@ export async function fetchEntries(
     knownPage !== null &&
     knownPage !== "none stored" &&
     knownPage !== "deadline";
-  const failedRunsNow = siteWorks ? 0 : failedRuns + (isJudged ? 1 : 0);
+  // If no opinion is without its entry, nothing is missing, and no request could end the count.
+  const failedRunsNow =
+    siteWorks || unstored.length === 0 ? 0 : failedRuns + (isJudged ? 1 : 0);
   const isFailing = failedRunsNow >= maxFailedRuns;
   const inADay = new Date(now.getTime() + day);
   const unresolved = [

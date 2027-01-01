@@ -1537,6 +1537,26 @@ test("runs stay failed while the pages wait, and no page then waits for more tha
   expect(mended.summary).toMatchObject({ judgmentsStored: 2 });
 });
 
+test("runs stop failing once no opinion is without its entry", async () => {
+  await loadAll();
+  // A corrected opinion is due until its page is read again.
+  for (const hours of [1, 1.5]) {
+    await runWith(withStatus(403), hoursAfter(now, hours), newLink);
+  }
+  const failed = await runWith(withStatus(403), hoursAfter(now, 2), newLink);
+  expect(failed.status).toBe("failed");
+  await db.update(courtJudgments).set({ fetchedAt: hoursAfter(now, 2) });
+
+  const { status, events, summary } = await runWith(
+    withStatus(403),
+    hoursAfter(now, 2.5),
+    newLink,
+  );
+  expect(status).toBe("succeeded");
+  expect(askedFor(events)).toEqual([]);
+  expect(summary).toMatchObject({ docketFailedRuns: 0, docketKnownPage: null });
+});
+
 test("a wait from before the runs failed is shortened to a day", async () => {
   const healthy = (name: string) => {
     if (name === "25-459") return withStatus(404)();

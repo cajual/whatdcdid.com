@@ -191,15 +191,14 @@ The waits would also hide a docket that no longer works for us, because each run
 
 **The third failed docket run in a row fails the run.** This notices a site that refuses us, pages that have moved, and a new layout. The run keeps what it wrote and is recorded as failed, so "last updated" on the pages that use this source stops moving, although the lists themselves are current.
 
-Some runs are not judged and leave the count as it is: one that asked for no docket page, one without a stored entry to compare with, and one whose time ran out before step 2.
+Some runs are not judged and leave the count as it is: one that asked for no docket page because all of them wait, one without a stored entry to compare with, and one whose time ran out before step 2.
 
-Once runs fail, every run fails until one finds that the site works. Otherwise the next run, in which all the pages wait, would succeed and hide it. While runs fail, no opinion waits longer than a day, so the source mends itself within a day after the site works again.
+Once runs fail, every run fails until one finds that the site works, or until no opinion is without its entry. In the second case nothing is missing, so the count ends. A run in which all the pages wait fails too, because its success would hide the fault. While runs fail, no opinion waits longer than a day, so the source mends itself within a day after the site works again.
 
 What this does not notice, or gets wrong:
 
 - **While no opinion is due, nothing is asked**, so a site that stops working in the summer is noticed only after the next opinion.
 - **The known page can go bad itself.** If it does, and every page that is due is at fault too, runs fail although the site works. This ends when any docket page can be read.
-- **If runs fail and then no opinion is left without its entry**, as when its term drops out of the two we read, nothing is asked that could end it. Runs fail until the next opinion.
 - **A page that we know but whose entries changed their wording** shows that the site works. The opinions are then counted in `judgmentsMissing`, and nothing alerts on them.
 
 ### The result
