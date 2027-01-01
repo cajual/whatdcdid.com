@@ -502,7 +502,10 @@ export const treasuryMonths = pgTable(
   ],
 );
 
-/** Outlays by purpose, one row for each line of a Monthly Treasury Statement's table 9. */
+/**
+ * Outlays by purpose, from a Monthly Treasury Statement's table 9: one row for each purpose and
+ * one for their total. The table's other lines, receipts by source and headings, are not stored.
+ */
 export const treasuryOutlaysByFunction = pgTable(
   "treasury_outlays_by_function",
   {
@@ -521,7 +524,11 @@ export const treasuryOutlaysByFunction = pgTable(
   (table) => [primaryKey({ columns: [table.statementDate, table.line] })],
 );
 
-/** An opinion of the Supreme Court, as its list of opinions for an October Term gives it. */
+/**
+ * An opinion of the Supreme Court, as its list "Opinions of the Court" for an October Term gives
+ * it. The Court numbers its other lists, such as opinions relating to orders, separately, and
+ * they are not stored here.
+ */
 export const courtOpinions = pgTable(
   "court_opinions",
   {
@@ -556,13 +563,15 @@ export const courtOpinionRevisions = pgTable(
   {
     term: integer().notNull(),
     rNumber: integer("r_number").notNull(),
-    // The Court's link to what changed, which tells two revisions of one opinion apart.
-    diffUrl: text("diff_url").notNull(),
+    // The day tells two revisions of one opinion apart. The link does not, because the Court
+    // can rename a file.
     revisedOn: date("revised_on").notNull(),
+    // The Court's link to what changed.
+    diffUrl: text("diff_url").notNull(),
     firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull(),
   },
   (table) => [
-    primaryKey({ columns: [table.term, table.rNumber, table.diffUrl] }),
+    primaryKey({ columns: [table.term, table.rNumber, table.revisedOn] }),
     foreignKey({
       name: "court_opinion_revisions_opinion_fk",
       columns: [table.term, table.rNumber],
@@ -617,27 +626,28 @@ export const nominations = pgTable(
     isMilitary: boolean("is_military").notNull(),
     // Whether it names a list of people. Null until the detail is loaded.
     isList: boolean("is_list"),
+    // The list leaves the organization out of some military nominations, and the description
+    // out of lists.
     organization: text(),
     description: text(),
-    positionTitle: text("position_title"),
-    // Null until the detail is loaded.
-    nomineeCount: integer("nominee_count"),
     receivedOn: date("received_on").notNull(),
-    latestActionOn: date("latest_action_on").notNull(),
-    latestActionText: text("latest_action_text").notNull(),
+    // Congress.gov can leave the latest action out, as it does for bills.
+    latestActionOn: date("latest_action_on"),
+    latestActionText: text("latest_action_text"),
     // What the Senate's actions show became of it. Null while it is pending or not yet read.
     outcome: text({ enum: nominationOutcomes }),
     outcomeOn: date("outcome_on"),
-    // The Senate roll call the record names, within the session of `outcome_on`. Not a foreign
-    // key: the vote may not be stored.
+    // The Senate roll call the action names, and its session, which is the key of a Senate vote
+    // within a Congress. Not a foreign key: the vote may not be stored. Both are null when the
+    // outcome came without a roll call.
+    outcomeVoteSession: integer("outcome_vote_session"),
     outcomeVoteNumber: integer("outcome_vote_number"),
     // The version of the rules that read the outcome from the actions. Null until the detail is
     // loaded.
     rulesVersion: integer("rules_version"),
-    // Congress.gov's time of the last change, as its list gives it.
-    listUpdateDate: timestamp("list_update_date", {
-      withTimezone: true,
-    }).notNull(),
+    // Congress.gov's `updateDate` as its list gives it, kept as text like those of members and
+    // bills, so that comparing it with the list is an exact match.
+    listUpdateDate: text("list_update_date").notNull(),
     needsDetail: boolean("needs_detail").notNull(),
     detailFailedAt: timestamp("detail_failed_at", { withTimezone: true }),
   },
@@ -658,7 +668,32 @@ export const nominations = pgTable(
       "nominations_outcome_on_check",
       sql`(${table.outcome} is null) = (${table.outcomeOn} is null)`,
     ),
+    check(
+      "nominations_outcome_vote_check",
+      sql`(${table.outcomeVoteSession} is null) = (${table.outcomeVoteNumber} is null)`,
+    ),
   ],
+);
+
+/**
+ * A post that a nomination names, from its detail. Congress.gov calls the entries `nominees`,
+ * but each is a post, or a list of people for one, and a nomination can have several.
+ */
+export const nominationPositions = pgTable(
+  "nomination_positions",
+  {
+    nominationId: bigint("nomination_id", { mode: "number" })
+      .notNull()
+      .references(() => nominations.id, { onDelete: "cascade" }),
+    // Congress.gov's own number of the entry within the nomination.
+    ordinal: integer().notNull(),
+    positionTitle: text("position_title"),
+    organization: text(),
+    // The sentence that introduces a list of people.
+    introText: text("intro_text"),
+    nomineeCount: integer("nominee_count"),
+  },
+  (table) => [primaryKey({ columns: [table.nominationId, table.ordinal] })],
 );
 
 /** An action on a nomination, in the order Congress.gov gives them. */
@@ -671,7 +706,8 @@ export const nominationActions = pgTable(
     position: integer().notNull(),
     actionCode: text("action_code"),
     actedOn: date("acted_on").notNull(),
-    text: text().notNull(),
+    // Congress.gov can leave the text out, as it does for a bill's action.
+    text: text(),
     type: text(),
   },
   (table) => [primaryKey({ columns: [table.nominationId, table.position] })],
