@@ -517,3 +517,7 @@ The president's page says when the newest signing date decides who is president 
 ## [2026-12-31] fix | Undated documents that name another president
 
 The president's page says that such a document always gets the sentence on other presidents, also after a real change of president, and why.
+
+## [2026-12-31] update | Links that leave the site
+
+Page frame says how a page links to another host, and which test fails on a link that does not say it leaves the site.

@@ -132,7 +132,11 @@ test("the sources have a heading and a link to each", async () => {
   const html = await render(Sources, { items });
   expect(html).toMatch(/<h2[^>]*>Sources<\/h2>/);
   expect(linksIn(html)).toEqual(
-    items.map(({ label, href }) => ({ href, current: undefined, text: label })),
+    items.map(({ label, href }) => ({
+      href,
+      current: undefined,
+      text: `${label} (opens in a new tab)`,
+    })),
   );
 });
 
@@ -2352,16 +2356,16 @@ const renderPresident = (changes: Record<string, unknown> = {}) =>
 test("a document has its number, its title, the day it was signed, its links, and its notes", async () => {
   const html = await renderPresident();
   expect(textOf(html)).toContain(
-    "Signed December 11, 2026 Executive Order 14444 A title &amp; more Federal Register page PDF Notes from the Federal Register: Amends: EO 1; See: EO 2",
+    "Signed December 11, 2026 Executive Order 14444 A title &amp; more Federal Register page (opens in a new tab) PDF on GovInfo.gov (opens in a new tab) Notes from the Federal Register: Amends: EO 1; See: EO 2",
   );
   const links = linksIn(html).map(({ href }) => href);
   expect(links).toContain(order.htmlUrl);
   expect(links).toContain(order.pdfUrl);
   expect(html).toContain(
-    'aria-label="PDF of A title &amp; more, signed December 11, 2026"',
+    'aria-label="PDF on GovInfo.gov: A title &amp; more, signed December 11, 2026 (opens in a new tab)"',
   );
   expect(html).toContain(
-    'aria-label="Federal Register page of A title &amp; more, signed December 11, 2026"',
+    'aria-label="Federal Register page of A title &amp; more, signed December 11, 2026 (opens in a new tab)"',
   );
   expect(html).not.toMatch(/\sstyle=/);
 });
@@ -2386,7 +2390,7 @@ test("a document without a signing date, a PDF, or notes says so or leaves them 
   });
   const text = textOf(html);
   expect(html).toContain(
-    'aria-label="Federal Register page of A title &amp; more, published December 17, 2026"',
+    'aria-label="Federal Register page of A title &amp; more, published December 17, 2026 (opens in a new tab)"',
   );
   expect(text).toContain(
     "Published December 17, 2026 (no signing date on this site) Memorandum A",

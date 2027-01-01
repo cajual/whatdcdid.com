@@ -1,4 +1,5 @@
 ---
+import ExternalLink from "../components/ExternalLink.astro";
 import Sources from "../components/Sources.astro";
 import { congressStartYear, coveredCongresses } from "../congress/congresses";
 import {
@@ -464,7 +465,7 @@ const stageMeanings: Record<BillStage, string> = {
     <h2>How to report an error</h2>
     <div>
       <p>
-        The site has no contact address yet. Its code is public, and anyone with a GitHub account can report an error <a href="https://github.com/cajual/whatdcdid.com/issues">as an issue on GitHub</a>. If Congress.gov has the same error, it has to be corrected there first, and this site shows the correction once it has loaded it.
+        The site has no contact address yet. Its code is public, and anyone with a GitHub account can report an error <ExternalLink href="https://github.com/cajual/whatdcdid.com/issues">as an issue on GitHub</ExternalLink>. If Congress.gov has the same error, it has to be corrected there first, and this site shows the correction once it has loaded it.
       </p>
     </div>
   </section>

@@ -1,6 +1,7 @@
 ---
 import ActionText from "../../../../components/ActionText.astro";
 import BillVotes from "../../../../components/BillVotes.astro";
+import ExternalLink from "../../../../components/ExternalLink.astro";
 import MemberDetailNote from "../../../../components/MemberDetailNote.astro";
 import MemberName from "../../../../components/MemberName.astro";
 import PartySplit from "../../../../components/PartySplit.astro";
@@ -131,7 +132,7 @@ const partyCounts = [...parties].map(([party, { length }]) => ({
                 </p>
                 {summaryText.kind === "unshowable" ? (
                   <p>
-                    <a href={sourceUrl}>Congress.gov</a> has a summary of {label} in a form that this site does not show.
+                    <ExternalLink href={sourceUrl}>Congress.gov</ExternalLink> has a summary of {label} in a form that this site does not show.
                   </p>
                 ) : (
                   <>

@@ -84,6 +84,16 @@ a:hover {
   text-decoration-thickness: 2px;
 }
 
+/* Words that the drawing beside them already says to those who see it. */
+.for-screen-readers {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* A panel or a figure. */
 .card {
   padding: var(--space-3) 1.25rem;
