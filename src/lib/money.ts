@@ -131,6 +131,8 @@ export function completeYear(
 
 export interface YearSoFar {
   fiscalYear: number;
+  /** How many months are in it, from October on. */
+  count: number;
   from: string;
   to: string;
   now: Totals;
@@ -156,6 +158,7 @@ export function yearSoFar(months: MoneyMonth[]): YearSoFar | null {
   const before = totalsOf(months, fiscalYear - 1, count);
   return {
     fiscalYear,
+    count,
     ...rangeOf(fiscalYear),
     now,
     before: before && { ...rangeOf(fiscalYear - 1), ...before },
@@ -213,8 +216,21 @@ export type DebtPoint = Pick<
   "recordDate" | "total"
 >;
 
-/** The line of the debt in a box of 100 by 100. The points are in the order of their dates. */
-export function debtChart(records: DebtPoint[]) {
+const dayLength = 86_400_000;
+
+/**
+ * The line of the debt in a box of 100 by 100. `all` has the last record of each calendar year, in
+ * the order of their dates, and so the newest record last. Until that is 60 days past the one
+ * before, the one before has no point, because the two would stand on top of each other.
+ */
+export function debtChart(all: DebtPoint[]) {
+  const [before, newest] = all.slice(-2);
+  const isNear =
+    before !== undefined &&
+    newest !== undefined &&
+    Date.parse(newest.recordDate) - Date.parse(before.recordDate) <=
+      60 * dayLength;
+  const records = isNear ? [...all.slice(0, -2), newest] : all;
   const trillion = 1_000_000n * million;
   const amounts = records.map(({ total }) => toCents(total));
   const largest = amounts.toSorted(compare).at(-1) ?? 0n;
@@ -238,17 +254,19 @@ export function debtChart(records: DebtPoint[]) {
   ) as [number, number];
   const step = last - first > 20 ? 10 : last - first > 8 ? 5 : 1;
   return {
+    /** The day of the record without a point. */
+    leftOut: isNear ? before.recordDate : null,
     /** In trillions of dollars. */
     ticks,
     points,
     path: points
       .map(({ x, y }, index) => `${index === 0 ? "M" : "L"}${x} ${y}`)
       .join(""),
-    /** Where the years that the axis names begin. */
+    /** Where the years that the axis names end, which is where their own points stand. */
     years: Array.from({ length: last - first + 1 }, (_, index) => first + index)
       .filter((year) => year % step === 0)
-      .map((year) => ({ year, x: xOf(`${year}-01-01`) }))
-      .filter(({ x }) => x >= 0),
+      .map((year) => ({ year, x: xOf(`${year}-12-31`) }))
+      .filter(({ x }) => x <= 100),
   };
 }
 

@@ -9,7 +9,7 @@ import {
 } from "../lib/money";
 import Change from "./Change.astro";
 
-// This fiscal year so far beside the same months a year earlier, all on one scale.
+// The months of the newest fiscal year beside the same months a year earlier, all on one scale.
 
 type Props = { now: YearSoFar; before: NonNullable<YearSoFar["before"]> };
 
@@ -134,5 +134,16 @@ const rows = [
 
   .before {
     fill: color-mix(in srgb, var(--measure) 45%, var(--surface));
+  }
+
+  /* The site's ink can be the colour of the background there. */
+  @media (forced-colors: active) {
+    .gap {
+      --measure: CanvasText;
+    }
+
+    .before {
+      fill: color-mix(in srgb, var(--measure) 45%, Canvas);
+    }
   }
 </style>

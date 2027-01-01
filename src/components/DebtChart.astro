@@ -12,7 +12,7 @@ type Props = {
   records: DebtPoint[];
 };
 
-const { ticks, points, path, years } = debtChart(Astro.props.records);
+const { ticks, points, path, years, leftOut } = debtChart(Astro.props.records);
 const top = ticks.at(-1) ?? 1;
 const [first, last] = [points[0], points.at(-1)];
 ---
@@ -36,7 +36,7 @@ const [first, last] = [points[0], points.at(-1)];
         }
         {years.map(({ year, x }) => <text class="year" x={`${x}%`} y="100%" dy="1.8em">{year}</text>)}
         <svg class="line" viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%">
-          <path class="area" d={`${path}L100 100L0 100Z`} />
+          {points.length > 1 && <path class="area" d={`${path}L100 100L0 100Z`} />}
           <path d={path} />
         </svg>
         {points.map(({ x, y }) => <circle cx={`${x}%`} cy={`${y}%`} r="3" />)}
@@ -49,7 +49,9 @@ const [first, last] = [points[0], points.at(-1)];
       />
       </div>
       <p>
-        Each point is the last day on record of a calendar year, and the last point is the newest record. “tn” is short for trillion. Amounts are in the dollars of their time and are not adjusted for inflation, which makes earlier amounts look smaller.
+        Each point is the last day on record of a calendar year, and stands above that year on the axis. The last point is the newest record, of {formatDate(last.recordDate)}.{" "}
+        {leftOut && `The record of ${formatDate(leftOut)} has no point while the newest one is at most 60 days later. `}
+        “tn” is short for trillion. Amounts are in the dollars of their time and are not adjusted for inflation, which makes earlier amounts look smaller.
       </p>
       <details>
         <summary>Every point in numbers</summary>

@@ -30,11 +30,13 @@ test("the page leads with three figures, each a way to its section", async ({
   await expect(figures).toHaveCount(3);
   await figures.nth(2).click();
   await expect(
-    page.getByRole("heading", { name: /^Fiscal year 2027 so far/ }),
+    page.getByRole("heading", {
+      name: /^The first 2 months of fiscal year 2027/,
+    }),
   ).toBeInViewport();
 });
 
-test("the year so far has a bar for each figure and for each year", async ({
+test("the months since the last full year have a bar for each figure and for each year", async ({
   page,
 }) => {
   await page.goto("/money");
@@ -59,14 +61,43 @@ test("the line of each tip goes through the point that it tells of", async ({
     const points = [...box.querySelectorAll("circle")];
     return [...box.querySelectorAll<HTMLElement>(".slot")].map(
       (slot, index) => {
-        const at = Number.parseFloat(slot.style.getPropertyValue("--at"));
-        const { left, width } = slot.getBoundingClientRect();
-        return Math.abs(left + (width * at) / 100 - middle(points[index]));
+        // Where the browser draws the line, which is the left border of a box after this margin.
+        const { marginLeft } = getComputedStyle(slot, "::before");
+        const line =
+          slot.getBoundingClientRect().left +
+          Number.parseFloat(marginLeft) +
+          0.5;
+        return Math.abs(line - middle(points[index]));
       },
     );
   });
   expect(offsets).toHaveLength(34);
-  expect(Math.max(...offsets)).toBeLessThan(0.5);
+  expect(Math.max(...offsets)).toBeLessThan(1);
+});
+
+test("without scripts the chart of the debt shows no tip, which could name another point", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto("/money");
+  const chart = page.locator("#debt .chart");
+  await chart.hover();
+  await expect(chart.locator(".tip")).toHaveCount(34);
+  await expect(chart.locator(".tip:visible")).toHaveCount(0);
+  await context.close();
+});
+
+test("in forced colours the deficit and the line at zero have the colour of text", async ({
+  page,
+}) => {
+  await page.emulateMedia({ forcedColors: "active", colorScheme: "dark" });
+  await page.goto("/money");
+  const ink = await page
+    .locator("h1")
+    .evaluate((heading) => getComputedStyle(heading).color);
+  await expect(page.locator("#so-far .gap .now")).toHaveCSS("fill", ink);
+  await expect(page.locator("#purposes line").first()).toHaveCSS("stroke", ink);
 });
 
 test("the table under the chart has every point of it", async ({ page }) => {

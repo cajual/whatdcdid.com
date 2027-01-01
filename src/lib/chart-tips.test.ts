@@ -11,20 +11,22 @@ test("the keys of a slider move through the points and stop at the ends", () => 
   expect(stepTo("Tab", 5, 30)).toBeNull();
 });
 
-test("a slot reaches half way to the points beside its own", () => {
+test("a slot reaches half way to the points beside its own, and is never too small to point at", () => {
   const slots = slotsOf([0, 40, 90, 100]).map(({ width, at }) => ({
-    width,
+    width: Math.round(width),
     at: Math.round(at),
   }));
   expect(slots).toEqual([
     { width: 20, at: 0 },
     { width: 45, at: 44 },
-    { width: 30, at: 83 },
-    { width: 5, at: 100 },
+    { width: 23, at: 111 },
+    { width: 13, at: 100 },
   ]);
 });
 
 test("one point, or two in one place, have a slot too", () => {
   expect(slotsOf([50])).toEqual([{ width: 100, at: 50 }]);
-  expect(slotsOf([0, 100, 100])[2]).toEqual({ width: 0, at: 0 });
+  const widths = slotsOf([0, 100, 100]).map(({ width }) => width);
+  expect(Math.min(...widths)).toBeCloseTo(100 / 6);
+  expect(widths.reduce((sum, width) => sum + width)).toBeCloseTo(100);
 });

@@ -101,6 +101,13 @@ const { zero, total, purposes } = purposeBars(Astro.props.lines);
     stroke-width: 1;
   }
 
+  /* The site's ink can be the colour of the background there. */
+  @media (forced-colors: active) {
+    line {
+      stroke: CanvasText;
+    }
+  }
+
   /* Where there is room, each purpose is one row with its bar in the middle. */
   @media (min-width: 62rem) {
     ul {

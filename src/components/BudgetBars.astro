@@ -37,7 +37,7 @@ const rows = [
         <span class="value">{formatMoney(amount)}</span>
         <svg aria-hidden="true">
           {/* Inset by half the width of its line, so that the line is inside the drawing. */}
-          {hasGap && gap.width > 0 && <rect class="gap" x={`${gap.x}%`} width={`${gap.width}%`} y="1" height="calc(100% - 2px)" />}
+          {hasGap && gap.width > 0 && <rect class="gap" x={`${gap.x}%`} width={`${gap.width}%`} />}
           <rect class={kind} width={`${width}%`} height="100%" />
         </svg>
         {hasGap && size > 0n && (
@@ -97,7 +97,10 @@ const rows = [
     fill: var(--line2);
   }
 
+  /* Here and not in the markup: as an attribute, only Chromium reads calc(). */
   .gap {
+    y: 1px;
+    height: calc(100% - 2px);
     fill: var(--surface);
     stroke: var(--line2);
     stroke-width: 2;

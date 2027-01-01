@@ -105,6 +105,7 @@ test("the year so far is compared with the same months of the year before", () =
   const months = [...yearOf(2026), ...yearOf(2027, 2)];
   expect(yearSoFar(months)).toEqual({
     fiscalYear: 2027,
+    count: 2,
     from: "2026-10-31",
     to: "2026-11-30",
     now: {
@@ -160,6 +161,17 @@ test("the chart places each record by its date, from zero", () => {
   expect(chart.years.map(({ year }) => year)).toEqual([2000, 2010, 2020]);
 });
 
+test("a year on the axis stands under its own last day", () => {
+  const { points, years } = debtChart(
+    ["2018-12-31", "2019-12-31", "2020-12-31", "2021-06-30"].map(
+      (recordDate) => ({ recordDate, total: "1.00" }),
+    ),
+  );
+  expect(years).toEqual(
+    [2018, 2019, 2020].map((year, index) => ({ year, x: points[index]?.x })),
+  );
+});
+
 test("the top of the chart is above an amount just over a step", () => {
   const { ticks, points } = debtChart([
     { recordDate: "2025-12-31", total: "38000000000000.00" },
@@ -167,6 +179,27 @@ test("the top of the chart is above an amount just over a step", () => {
   ]);
   expect(ticks).toEqual([0, 10, 20, 30, 40, 50]);
   expect(points[1]?.y).toBeCloseTo(20, 1);
+});
+
+test("the last record of a year has no point until the newest is 60 days past it", () => {
+  const chartOf = (newest: string) =>
+    debtChart([
+      { recordDate: "2024-12-31", total: "1.00" },
+      { recordDate: "2025-12-31", total: "2.00" },
+      { recordDate: "2026-12-31", total: "3.00" },
+      { recordDate: newest, total: "4.00" },
+    ]);
+  const daysOf = ({ points }: ReturnType<typeof debtChart>) =>
+    points.map(({ recordDate }) => recordDate);
+  for (const newest of ["2027-01-04", "2027-03-01"]) {
+    const chart = chartOf(newest);
+    expect(daysOf(chart)).toEqual(["2024-12-31", "2025-12-31", newest]);
+    expect(chart.leftOut).toBe("2026-12-31");
+    expect(chart.points.at(-1)).toMatchObject({ amount: 400n, x: 100 });
+  }
+  const later = chartOf("2027-03-02");
+  expect(daysOf(later)).toHaveLength(4);
+  expect(later.leftOut).toBeNull();
 });
 
 test("one record is a point in the middle", () => {

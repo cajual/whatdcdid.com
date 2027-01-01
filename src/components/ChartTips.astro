@@ -1,6 +1,6 @@
 ---
 // What a chart shows at each point, over the chart itself. A mouse or a finger on a point shows
-// its numbers without a script. The script makes the whole a slider, so that the arrow keys move
+// its numbers without a script, unless the points need `places`. The script makes the whole a slider, so that the arrow keys move
 // through the points and a chart takes one press of Tab and not thirty. Put it in the box that
 // the chart fills. The table under a chart has the same numbers.
 
@@ -13,8 +13,8 @@ type Props = {
   edges?: boolean;
   /**
    * Where the points stand, from 0 to 100, if they are not evenly spaced. The script puts the
-   * slots there, because the security policy allows no style in the markup. Without it they are
-   * evenly spaced, and the line of a tip can miss its point.
+   * slots there, because the security policy allows no style in the markup. Until it has, the chart
+   * shows no tips, because one could name the point beside its own.
    */
   places?: number[];
 };
@@ -22,7 +22,7 @@ type Props = {
 const { name, tips, edges = false, places } = Astro.props;
 ---
 
-<div class:list={["tips", { edges: edges && tips.length > 1 }]} data-name={name} data-places={places?.join(" ")} aria-hidden="true">
+<div class:list={["tips", { edges: edges && tips.length > 1 }]} data-name={name} data-places={places?.join(" ")} hidden={places !== undefined} aria-hidden="true">
   {
     tips.map(({ title, lines }, index) => (
       <div class:list={["slot", { late: index >= tips.length / 2 }]}>
@@ -48,6 +48,7 @@ const { name, tips, edges = false, places } = Astro.props;
       slot.style.setProperty("--at", `${at}%`);
     }
     chart.classList.toggle("placed", places.length > 0);
+    chart.hidden = false;
     let at = slots.length - 1;
     // Which input was used last, "keys" or "none" after Escape. Without it the pointer decides.
     const by = (input?: "keys" | "none") => {
@@ -101,6 +102,10 @@ const { name, tips, edges = false, places } = Astro.props;
     inset: 0;
     display: flex;
     border-radius: 4px;
+  }
+
+  .tips[hidden] {
+    display: none;
   }
 
   .slot {

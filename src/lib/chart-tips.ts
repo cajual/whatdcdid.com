@@ -13,14 +13,27 @@ export function stepTo(key: string, at: number, count: number): number | null {
 
 /**
  * The slots of points that are not evenly spaced. `places` are theirs from 0 to 100, in order. A
- * slot reaches half way to the next point on each side, and `at` is where in it its own point is.
+ * slot reaches half way to the next point on each side, but is at least half as wide as in a chart
+ * with even spaces, so that a pointer can reach it. `at` is where its own point is, in percent of
+ * the slot, which is outside it if the point is too near another.
  */
 export function slotsOf(places: number[]): { width: number; at: number }[] {
+  const least = 50 / places.length;
+  const ends: number[] = [];
+  let from = 0;
+  for (const [index, place] of places.entries()) {
+    const middle = (place + (places[index + 1] ?? place)) / 2;
+    // Room is left for the slots that follow.
+    const most = 100 - least * (places.length - 1 - index);
+    from =
+      index === places.length - 1
+        ? 100
+        : Math.min(Math.max(middle, from + least), most);
+    ends.push(from);
+  }
   return places.map((place, index) => {
-    const before = places[index - 1];
-    const after = places[index + 1];
-    const from = before === undefined ? 0 : (before + place) / 2;
-    const width = (after === undefined ? 100 : (place + after) / 2) - from;
-    return { width, at: width > 0 ? (100 * (place - from)) / width : 0 };
+    const start = ends[index - 1] ?? 0;
+    const width = (ends[index] ?? 100) - start;
+    return { width, at: (100 * (place - start)) / width };
   });
 }
