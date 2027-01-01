@@ -12,11 +12,12 @@ const anything = z.unknown();
 const page = z
   .object({
     things: z.array(z.string()),
-    pagination: z.object({ next: z.string().optional() }),
+    pagination: z.object({
+      count: z.number().exactOptional(),
+      next: z.string().exactOptional(),
+    }),
   })
-  .transform(({ things, pagination: { next } }) =>
-    next === undefined ? { items: things } : { items: things, next },
-  );
+  .transform(({ things, pagination }) => ({ items: things, ...pagination }));
 
 function fixture(name: string): string {
   const file = new URL(`../../test/fixtures/congress/${name}`, import.meta.url);
@@ -90,6 +91,41 @@ test("getAll follows next across pages and keeps the order", async () => {
     expect(url.searchParams.get("sort")).toBe("updateDate desc");
     expect(new Headers(init?.headers).get("X-Api-Key")).toBe(apiKey);
   }
+});
+
+test("getList gives the items of every page and the count of the first", async () => {
+  const next = "https://api.congress.gov/v3/bill/119?offset=250";
+  const { client, requests } = setUp([
+    json({ things: ["a", "b"], pagination: { count: 3, next } }),
+    json({ things: ["c", "d"], pagination: { count: 4 } }),
+  ]);
+  const list = await client.getList("/bill/119", page, { sort: "title" });
+  expect(list).toEqual({ items: ["a", "b", "c", "d"], count: 3 });
+  expect(requests[0]?.url.search).toBe("?sort=title&limit=250&format=json");
+  expect(requests[1]?.url.href).toBe(next);
+});
+
+test("getList accepts a count of 0", async () => {
+  const { client } = setUp([json({ things: [], pagination: { count: 0 } })]);
+  expect(await client.getList("/bill/120", page)).toEqual({
+    items: [],
+    count: 0,
+  });
+});
+
+test("getList throws when the first page has no count", async () => {
+  const next = "https://api.congress.gov/v3/bill/119?offset=250";
+  const { client } = setUp([
+    json({ things: ["a"], pagination: { next } }),
+    json({ things: ["b"], pagination: { count: 2 } }),
+  ]);
+  const error = await errorFrom(client.getList("/bill/119", page));
+  expect(error).toMatchObject({
+    name: "CongressApiError",
+    status: 200,
+    isTransient: false,
+  });
+  expect(error.message).toContain("/bill/119");
 });
 
 test("every request counts, and none is sent once the budget is spent", async () => {

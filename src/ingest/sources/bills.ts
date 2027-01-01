@@ -41,6 +41,7 @@ import {
   bills as billsTable,
 } from "../../db/schema";
 import {
+  checkListIsWhole,
   compareFailedAt,
   compareText,
   type DetailRecord,
@@ -119,16 +120,15 @@ async function fetchLists(
     params.fromDateTime = `${from.toISOString().slice(0, 19)}Z`;
   }
   // Keyed by bill, because one insert cannot write the same row twice and a bill can be on
-  // two pages when the list changes between them. The later answer wins. The API's default
-  // order, newest first, is kept because a scan in the other order skips bills.
+  // two pages when the list changes between them. The later answer wins. No `sort` is sent:
+  // with `updateDate desc`, a list of three days lost 5 of its 897 bills on 2026-12-31. The
+  // API's default order, which is not newest first, lost none.
   const listed = new Map<string, BillListItem>();
   for (const congress of coveredCongresses) {
     if (!congressStarted(congress, now)) continue;
-    const items = await client.getAll(
-      `/bill/${congress}`,
-      billListPage,
-      params,
-    );
+    const path = `/bill/${congress}`;
+    const { items, count } = await client.getList(path, billListPage, params);
+    checkListIsWhole("bills", path, new Set(items.map(labelOf)).size, count);
     for (const item of items) listed.set(labelOf(item), item);
   }
   return [...listed.values()];

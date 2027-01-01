@@ -6,8 +6,10 @@ import {
 import { RequestError } from "./fetch";
 import type { SourceContext, Tx } from "./types";
 
-// What `members`, `bills`, and `votes` share: fetching details of listed records, and skipping
-// a record that fails. The rules are in docs/wiki/architecture.md, under "Limits on a run".
+// What `members`, `bills`, and `votes` share: checking that a list is whole, fetching details
+// of listed records, and skipping a record that fails. The rules are in
+// docs/wiki/architecture.md, under "Limits on a run", and for lists in
+// docs/wiki/integration-congress-api.md, under "A list can skip records".
 
 // How many records are fetched at once. The wait is per request and the API answers requests
 // side by side, as the measurements in docs/wiki/architecture.md show.
@@ -62,6 +64,23 @@ function badValueCode(error: unknown): string | null {
   const cause = error instanceof Error ? (error.cause ?? error) : error;
   if (!(cause instanceof PostgresError)) return null;
   return /^2[23]/.test(cause.code) ? cause.code : null;
+}
+
+/**
+ * Throws if a list gave fewer different records than the API counts in it, because a succeeded
+ * run would hide the missing ones. More is no fault: a record can arrive while the list is read.
+ * `source` is the source's ID, which is also the plural of what it stores.
+ */
+export function checkListIsWhole(
+  source: string,
+  path: string,
+  distinct: number,
+  count: number,
+) {
+  if (distinct >= count) return;
+  throw new Error(
+    `${source}: the list ${path} has ${distinct} of its ${count} ${source}`,
+  );
 }
 
 type StopReason = "budget" | "deadline" | "failures";
@@ -119,6 +138,8 @@ export function fetchDetails<R extends DetailRecord, D>(
           client.get(path, schema, params, onRequest),
         getAll: (path, schema, params) =>
           client.getAll(path, schema, params, onRequest),
+        getList: (path, schema, params) =>
+          client.getList(path, schema, params, onRequest),
         get remaining() {
           return client.remaining;
         },

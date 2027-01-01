@@ -34,7 +34,10 @@ type Detail = {
   };
 };
 type ListItem = { bioguideId: string; name: string; updateDate: string };
-type List = { members: ListItem[]; pagination: { next?: string } };
+type List = {
+  members: ListItem[];
+  pagination: { count: number; next?: string };
+};
 
 function fixture<T>(name: string): T {
   const file = new URL(
@@ -47,7 +50,7 @@ function fixture<T>(name: string): T {
 /** The two members of the recorded list, H001082 and T000493, as a list of one page. */
 function recordedList(): List {
   const list = fixture<List>("member-list.current.limit2.json");
-  return { ...list, pagination: {} };
+  return { ...list, pagination: { count: list.members.length } };
 }
 
 /**
@@ -81,7 +84,7 @@ function manyMembers(count: number, answers: Record<number, unknown> = {}) {
       name: bioguideId,
       updateDate: "2026-12-01T00:00:00Z",
     })),
-    pagination: {},
+    pagination: { count },
   };
   ids.forEach((bioguideId, index) => {
     const detail = fixture<Detail>("member.H001082.json");
@@ -94,8 +97,9 @@ function manyMembers(count: number, answers: Record<number, unknown> = {}) {
 const status = (code: number) => new Response("", { status: code });
 
 /**
- * Deps whose client answers from `api` and records the path of each request. A body is sent
- * as JSON with status 200, and a Response is sent as it is.
+ * Deps whose client answers from `api` and records the path of each request. A key with an
+ * `offset` answers that page of a list. A body is sent as JSON with status 200, and a
+ * Response is sent as it is.
  */
 function setUp(
   api: Record<string, unknown>,
@@ -103,10 +107,12 @@ function setUp(
 ) {
   const requests: string[] = [];
   const fakeFetch: typeof fetch = async (input) => {
-    const { pathname } = new URL(String(input));
-    requests.push(pathname);
-    const body = api[pathname];
-    if (body === undefined) throw new Error(`unexpected request: ${pathname}`);
+    const url = new URL(String(input));
+    const offset = url.searchParams.get("offset");
+    const key = url.pathname + (offset === null ? "" : `?offset=${offset}`);
+    requests.push(key);
+    const body = api[key];
+    if (body === undefined) throw new Error(`unexpected request: ${key}`);
     return body instanceof Response ? body.clone() : Response.json(body);
   };
   const deps: RunDeps = {
@@ -253,7 +259,7 @@ test("a member who changed party has a row for each party and no uncovered terms
           updateDate: "2025-01-03T22:05:43Z",
         },
       ],
-      pagination: {},
+      pagination: { count: 1 },
     },
     "/v3/member/S001191": fixture<Detail>("member.S001191.json"),
   };
@@ -330,6 +336,49 @@ test("a member listed under both Congresses is stored and fetched once", async (
     stoppedBy: null,
   });
 });
+
+/**
+ * Four members, with the list of `path` in two pages: the second member is on both, and the
+ * fourth on none.
+ */
+function overlappingPages(path: string, count: number) {
+  const api = manyMembers(4);
+  const { members: all } = api[list119] as List;
+  const secondPage = `${path}?offset=250`;
+  api[path] = {
+    members: all.slice(0, 2),
+    pagination: { count, next: `https://api.congress.gov${secondPage}` },
+  };
+  api[secondPage] = { members: all.slice(1, 3), pagination: { count } };
+  return api;
+}
+
+test.each([
+  // The first list has all four members, which must not hide that the second is short.
+  ["/member/congress/119", list119],
+  ["/member/congress/120", list120],
+])(
+  "the list %s with fewer different members than its count fails the run, which stores nothing",
+  async (name, path) => {
+    const { deps, requests } = setUp(overlappingPages(path, 4));
+    expect(await runSource(deps, members)).toEqual({
+      source: "members",
+      status: "failed",
+      error: `members: the list ${name} has 3 of its 4 members`,
+    });
+    expect(requests.at(-1)).toBe(`${path}?offset=250`);
+    expect(await storedMembers()).toEqual([]);
+  },
+);
+
+test.each([3, 2])(
+  "three different members on overlapping pages with a count of %i are stored",
+  async (count) => {
+    const { deps } = setUp(overlappingPages(list119, count));
+    expect(await runSource(deps, members)).toEqual(succeeded);
+    expect(await completeIds()).toEqual(["A000001", "A000002", "A000003"]);
+  },
+);
 
 test("a run that uses up its budget keeps what it fetched, and the next run fetches the rest", async () => {
   const api = recordedApi();
@@ -712,6 +761,10 @@ test("no table is locked while a request is in flight", async () => {
       getAll: async (...args) => {
         await lockTables();
         return client.getAll(...args);
+      },
+      getList: async (...args) => {
+        await lockTables();
+        return client.getList(...args);
       },
       get remaining() {
         return client.remaining;

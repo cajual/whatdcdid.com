@@ -74,11 +74,16 @@ function shared(roll: number, session: number, updateDate: string) {
   };
 }
 
-function page(items: unknown[], next?: string) {
+/** A page of the House's list. Only the count of the first page is read. */
+function page(items: unknown[], next?: string, count = items.length) {
   return {
     houseRollCallVotes: items,
-    pagination:
-      next === undefined ? {} : { next: `https://api.congress.gov${next}` },
+    pagination: {
+      count,
+      ...(next === undefined
+        ? {}
+        : { next: `https://api.congress.gov${next}` }),
+    },
   };
 }
 
@@ -361,9 +366,11 @@ test("votes run after the bills", () => {
 });
 
 test("a first run stores the recorded votes of both list pages, oldest first", async () => {
+  const list = fixture<{ pagination: object }>("house-vote-list.119.2.p1.json");
   const api: Api = {
     [session1]: status(404),
-    [session2]: fixture("house-vote-list.119.2.p1.json"),
+    // The recorded count is that of the whole list, and the fixture keeps four of its votes.
+    [session2]: { ...list, pagination: { ...list.pagination, count: 4 } },
     [`${session2}?offset=250`]: page([]),
   };
   for (const roll of [1, 72, 74, 123]) {
@@ -868,9 +875,9 @@ test("votes stored under other rules are classified again before the first reque
   const client = deps.createCongressClient(10);
   const createCongressClient = () => ({
     ...client,
-    getAll: async (...args: Parameters<typeof client.getAll>) => {
+    getList: async (...args: Parameters<typeof client.getList>) => {
       atFirstRequest ??= await storedVotes();
-      return client.getAll(...args);
+      return client.getList(...args);
     },
     remaining: 10,
   });
@@ -1038,6 +1045,62 @@ test("a vote on two list pages is fetched once", async () => {
   await runSource(deps, votes);
   expect(requests.filter((path) => path === pathOf(1))).toHaveLength(1);
   expect(await latestSummary()).toMatchObject({ listed: 1, fetched: 1 });
+});
+
+/** Votes 1 and 2 on one page and `second` on the next, with `count` for the whole list. */
+function overlappingPages(
+  count: number,
+  second: (api: Api) => unknown[] = (api) => [addVote(api, 2), addVote(api, 3)],
+) {
+  const api = manyVotes([]);
+  const secondPage = `${session2}?offset=250`;
+  api[session2] = page([addVote(api, 1), addVote(api, 2)], secondPage, count);
+  api[secondPage] = page(second(api));
+  return api;
+}
+
+test("a list with fewer different votes than its count fails the run, which stores nothing", async () => {
+  const api = overlappingPages(4);
+  // The votes of another session must not hide the gap.
+  api[session1] = page([addVote(api, 9, { session: 1 })]);
+  const { deps, requests } = setUp(api, { site: senateSite([1]) });
+  expect(await runSource(deps, votes)).toEqual({
+    source: "votes",
+    status: "failed",
+    error: "votes: the list /house-vote/119/2 has 3 of its 4 votes",
+  });
+  expect(requests).toEqual([session1, session2, `${session2}?offset=250`]);
+  expect(await storedVotes()).toEqual([]);
+});
+
+test.each([3, 2])(
+  "three different votes on overlapping pages with a count of %i are stored",
+  async (count) => {
+    const { deps } = setUp(overlappingPages(count));
+    expect(await runSource(deps, votes)).toEqual(succeeded);
+    expect(await storedRolls()).toEqual([1, 2, 3]);
+  },
+);
+
+test("a malformed entry counts towards the votes of a list", async () => {
+  const withMalformed = (count: number) =>
+    setUp(overlappingPages(count, (api) => [addVote(api, 2), {}])).deps;
+  expect(await runSource(withMalformed(4), votes)).toMatchObject({
+    status: "failed",
+    error: expect.stringContaining("has 3 of its 4 votes"),
+  });
+  expect(await runSource(withMalformed(3), votes)).toEqual(succeeded);
+  expect(await latestSummary()).toMatchObject({ listed: 2, listRejected: 1 });
+});
+
+test("a 404 on a later page of a list fails the run", async () => {
+  const api = overlappingPages(3);
+  api[`${session2}?offset=250`] = status(404);
+  expect(await runSource(setUp(api).deps, votes)).toMatchObject({
+    status: "failed",
+    error: expect.stringContaining("404"),
+  });
+  expect(await storedVotes()).toEqual([]);
 });
 
 test("no table is locked while a request is in flight", async () => {

@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import { RequestError } from "../ingest/fetch";
+import type { Page } from "./schemas";
 
 const apiOrigin = "https://api.congress.gov";
 const apiRoot = `${apiOrigin}/v3`;
@@ -18,8 +19,8 @@ export class RequestBudgetExhausted extends Error {
 export interface CongressClient {
   /**
    * One GET, parsed with `schema`. Throws RequestBudgetExhausted before sending if none
-   * remain. `onRequest` is called for each request sent, here and in `getAll`, so that a
-   * caller can count its own when several share the budget.
+   * remain. `onRequest` is called for each request sent, here and in the other two, so that
+   * a caller can count its own when several share the budget.
    */
   get<T>(
     path: string,
@@ -35,10 +36,20 @@ export interface CongressClient {
    */
   getAll<Item>(
     path: string,
-    pageSchema: z.ZodType<{ items: Item[]; next?: string }>,
+    pageSchema: z.ZodType<Page<Item>>,
     params?: Record<string, string>,
     onRequest?: () => void,
   ): Promise<Item[]>;
+  /**
+   * The list as `getAll` reads it, and how many results the first page says it has. The pages
+   * can repeat some results and skip others, so compare the two. Throws if there is no count.
+   */
+  getList<Item>(
+    path: string,
+    pageSchema: z.ZodType<Page<Item>>,
+    params?: Record<string, string>,
+    onRequest?: () => void,
+  ): Promise<{ items: Item[]; count: number }>;
   readonly remaining: number;
 }
 
@@ -144,32 +155,49 @@ export function createCongressClient(options: {
     return url;
   }
 
+  async function fetchPages<Item>(
+    path: string,
+    pageSchema: z.ZodType<Page<Item>>,
+    params: Record<string, string> = {},
+    onRequest?: () => void,
+  ): Promise<Page<Item>[]> {
+    const pages: Page<Item>[] = [];
+    let url = firstUrl(path, { ...params, limit: pageSize });
+    while (true) {
+      const page = await request(url, pageSchema, onRequest);
+      pages.push(page);
+      if (page.next === undefined) return pages;
+      const next = URL.parse(page.next);
+      // The key goes with every request, so it must not follow a link off the API.
+      if (next?.origin !== apiOrigin) {
+        throw new CongressApiError(
+          `GET ${url.pathname}: the next page is not at ${apiOrigin}`,
+          { status: 200, isTransient: false },
+        );
+      }
+      url = next;
+    }
+  }
+
   return {
     get: async (path, schema, params = {}, onRequest) =>
       request(firstUrl(path, params), schema, onRequest),
 
-    async getAll<Item>(
-      path: string,
-      pageSchema: z.ZodType<{ items: Item[]; next?: string }>,
-      params: Record<string, string> = {},
-      onRequest?: () => void,
-    ) {
-      const items: Item[] = [];
-      let url = firstUrl(path, { ...params, limit: pageSize });
-      while (true) {
-        const page = await request(url, pageSchema, onRequest);
-        items.push(...page.items);
-        if (page.next === undefined) return items;
-        const next = URL.parse(page.next);
-        // The key goes with every request, so it must not follow a link off the API.
-        if (next?.origin !== apiOrigin) {
-          throw new CongressApiError(
-            `GET ${url.pathname}: the next page is not at ${apiOrigin}`,
-            { status: 200, isTransient: false },
-          );
-        }
-        url = next;
+    async getAll(path, pageSchema, params, onRequest) {
+      const pages = await fetchPages(path, pageSchema, params, onRequest);
+      return pages.flatMap(({ items }) => items);
+    },
+
+    async getList(path, pageSchema, params, onRequest) {
+      const pages = await fetchPages(path, pageSchema, params, onRequest);
+      const count = pages[0]?.count;
+      if (count === undefined) {
+        throw new CongressApiError(`GET ${path}: the list has no count`, {
+          status: 200,
+          isTransient: false,
+        });
       }
+      return { items: pages.flatMap(({ items }) => items), count };
     },
 
     get remaining() {

@@ -53,6 +53,7 @@ import {
   voteFileUrl,
 } from "../../senate/schemas";
 import {
+  checkListIsWhole,
   type DetailRecord,
   type Failure,
   type Fetched,
@@ -128,13 +129,31 @@ async function fetchSession(
   congress: number,
   session: number,
 ): Promise<(HouseVoteListItem | null)[]> {
+  const path = `/house-vote/${congress}/${session}`;
+  let requests = 0;
   try {
-    return await client.getAll(
-      `/house-vote/${congress}/${session}`,
+    const { items, count } = await client.getList(
+      path,
       houseVoteListPage,
+      {},
+      () => {
+        requests += 1;
+      },
     );
+    // A malformed entry may not say which vote it is, so each one counts.
+    const malformed = items.filter((item) => item === null).length;
+    const labels = new Set(
+      items.flatMap((item) => (item ? labelOf(item) : [])),
+    );
+    checkListIsWhole("votes", path, labels.size + malformed, count);
+    return items;
   } catch (error) {
-    if (error instanceof CongressApiError && error.status === 404) return [];
+    // A 404 on a later page is a list cut short, not a session without one.
+    const isAbsent =
+      error instanceof CongressApiError &&
+      error.status === 404 &&
+      requests === 1;
+    if (isAbsent) return [];
     throw error;
   }
 }

@@ -14,6 +14,7 @@ import {
   memberTerms,
 } from "../../db/schema";
 import {
+  checkListIsWhole,
   compareFailedAt,
   compareText,
   type DetailRecord,
@@ -94,10 +95,10 @@ async function fetchLists(
   const listed = new Map<string, MemberListItem>();
   for (const congress of coveredCongresses) {
     if (!congressStarted(congress, now)) continue;
-    const items = await client.getAll(
-      `/member/congress/${congress}`,
-      memberListPage,
-    );
+    const path = `/member/congress/${congress}`;
+    const { items, count } = await client.getList(path, memberListPage);
+    const ids = new Set(items.map(({ bioguideId }) => bioguideId));
+    checkListIsWhole("members", path, ids.size, count);
     for (const item of items) listed.set(item.bioguideId, item);
   }
   return [...listed.values()];

@@ -42,14 +42,28 @@ export const billNumber = z
 // Where the API may leave a key out, a null is accepted too and means the same. The API
 // already uses both forms for one field, a reserved bill's latest action, and one null
 // would otherwise fail a whole response.
-export const pagination = z.object({ next: z.string().nullish() });
+export const pagination = z.object({
+  count: z.int().nonnegative().nullish(),
+  next: z.string().nullish(),
+});
 
-/** Leaves `next` out on the last page, so that "absent" has one form. */
+export type Page<Item> = {
+  items: Item[];
+  /** How many results the API says the whole list has. */
+  count?: number;
+  next?: string;
+};
+
+/** Leaves out a `count` or `next` that the API does not give, so that "absent" has one form. */
 export function toPage<Item>(
   items: Item[],
-  { next }: z.infer<typeof pagination>,
-): { items: Item[]; next?: string } {
-  return next == null ? { items } : { items, next };
+  { count, next }: z.infer<typeof pagination>,
+): Page<Item> {
+  return {
+    items,
+    ...(count == null ? {} : { count }),
+    ...(next == null ? {} : { next }),
+  };
 }
 
 /** An absent or null list is an empty one. */

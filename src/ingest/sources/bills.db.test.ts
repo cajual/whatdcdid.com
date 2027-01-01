@@ -52,7 +52,7 @@ type Detail = {
     summaries?: { count: number };
   };
 };
-type List = { bills: unknown[]; pagination: { next?: string } };
+type List = { bills: unknown[]; pagination: { count: number; next?: string } };
 
 function fixture<T>(name: string): T {
   const file = new URL(
@@ -99,11 +99,16 @@ function listed(number: number, updateDate = "2026-12-01") {
   };
 }
 
-function page(items: unknown[], next?: string): List {
+/** A page of the list. Only the count of the first page is read. */
+function page(items: unknown[], next?: string, count = items.length): List {
   return {
     bills: items,
-    pagination:
-      next === undefined ? {} : { next: `https://api.congress.gov${next}` },
+    pagination: {
+      count,
+      ...(next === undefined
+        ? {}
+        : { next: `https://api.congress.gov${next}` }),
+    },
   };
 }
 
@@ -805,6 +810,10 @@ test("no table is locked while a request is in flight", async () => {
         await lockTables();
         return client.getAll(...args);
       },
+      getList: async (...args) => {
+        await lockTables();
+        return client.getList(...args);
+      },
       get remaining() {
         return client.remaining;
       },
@@ -887,13 +896,63 @@ test("a bill without a sponsor is stored with a null sponsor", async () => {
 test("a bill that two list pages carry is stored and fetched once", async () => {
   const api = manyBills(3);
   const secondPage = `${list119}?offset=250`;
-  api[list119] = page([listed(1), listed(2)], `${secondPage}&limit=250`);
+  api[list119] = page([listed(1), listed(2)], `${secondPage}&limit=250`, 3);
   api[secondPage] = page([listed(2), listed(3)]);
   const { deps, requests } = setUp(api);
   expect(await runSource(deps, bills)).toEqual(succeeded);
   expect(detailsIn(requests)).toEqual([1, 2, 3]);
   expect(await storedBills()).toHaveLength(3);
   expect(await latestSummary()).toMatchObject({ listed: 3, fetched: 3 });
+});
+
+test("a list with fewer different bills than its count fails the run, and the next run asks from the same time", async () => {
+  const at = (time: string) => ({ now: new Date(`2026-12-30T${time}:00Z`) });
+  const api = manyBills(4);
+  const whole = api[list119];
+  api[list119] = page([]);
+  expect(await runSource(setUp(api, at("10:00")).deps, bills)).toEqual(
+    succeeded,
+  );
+
+  // Bill 2 is on both pages and bill 4 on none.
+  const secondPage = `${list119}?offset=250`;
+  api[list119] = page([listed(1), listed(2)], secondPage, 4);
+  api[secondPage] = page([listed(2), listed(3)]);
+  const short = setUp(api, at("10:30"));
+  expect(await runSource(short.deps, bills)).toEqual({
+    source: "bills",
+    status: "failed",
+    error: "bills: the list /bill/119 has 3 of its 4 bills",
+  });
+  expect(short.requests).toEqual([list119, secondPage]);
+  expect(await storedBills()).toEqual([]);
+
+  api[list119] = whole;
+  const { deps, urls } = setUp(api, at("11:00"));
+  expect(await runSource(deps, bills)).toEqual(succeeded);
+  expect(urls[0]?.searchParams.get("fromDateTime")).toBe(
+    "2026-12-30T09:00:00Z",
+  );
+  expect(await completeNumbers()).toEqual([1, 2, 3, 4]);
+});
+
+test("a first list that is short is asked for in full again", async () => {
+  const api = manyBills(1);
+  api[list119] = page([listed(1)], undefined, 2);
+  expect((await runSource(setUp(api).deps, bills)).status).toBe("failed");
+  const { deps, urls } = setUp(api);
+  expect((await runSource(deps, bills)).status).toBe("failed");
+  expect(urls[0]?.searchParams.has("fromDateTime")).toBe(false);
+  expect(await storedBills()).toEqual([]);
+});
+
+test("a bill that arrives while the list is read does not fail the run", async () => {
+  const api = manyBills(3);
+  const secondPage = `${list119}?offset=250`;
+  api[list119] = page([listed(1), listed(2)], secondPage, 2);
+  api[secondPage] = page([listed(2), listed(3)]);
+  expect(await runSource(setUp(api).deps, bills)).toEqual(succeeded);
+  expect(await completeNumbers()).toEqual([1, 2, 3]);
 });
 
 test("a run that uses up its budget keeps what it fetched, and the next run fetches the rest", async () => {

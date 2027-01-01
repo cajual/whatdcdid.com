@@ -494,3 +494,6 @@ Federal Register says that a run fails at the deadline and why the other sources
 
 Data model has a section on eight tables that migration 0012 adds before their sources exist, so that three sources can be built side by side: what each holds, and why the courts tables have no votes and there is no table of agencies.
 
+## [2026-12-31] fix | A list that skips records fails the run
+
+The Congress.gov API page has a new section on lists that skip records: what was measured, that `bills`, `members`, and `votes` now fail when a list has fewer different records than its `count`, and what that check cannot find. It no longer says that the bill list comes newest first or that its default order cannot skip a bill. Architecture and the page on roll-call votes say when a list fails a run.
