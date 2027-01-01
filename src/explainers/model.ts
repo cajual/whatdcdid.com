@@ -12,9 +12,8 @@ const model = "claude-opus-5-6";
 // Thinking counts towards this too.
 const maxTokens = 16_000;
 // For the whole answer. The SDK reckons with an hour for 128,000 tokens, which makes 7.5 minutes
-// for `maxTokens`. A run must also end within ten minutes of its deadline. The SDK itself gives
-// up earlier if nothing at all arrives for five minutes.
-const timeoutMs = 8 * 60_000;
+// for `maxTokens`. The SDK itself gives up earlier if nothing at all arrives for five minutes.
+export const requestLimitMs = 8 * 60_000;
 // The SDK would repeat a request that failed, which can be billed and which the limit on requests
 // in a day could not count. The next run is the retry.
 const maxRetries = 0;
@@ -133,15 +132,21 @@ function discardReason(
   }
 }
 
+/** An answer that began and then stopped arriving. */
+class AnswerTimedOut extends Error {
+  override name = "AnswerTimedOut";
+}
+
 /**
  * Asks the model to explain an opinion. The answer is streamed, because a connection on which
- * nothing arrives for minutes can be dropped. Throws the SDK's typed errors. Tests give `signal`.
+ * nothing arrives for minutes can be dropped. Throws the SDK's typed errors,
+ * and `AnswerTimedOut`.
  */
 export async function explainOpinion(
   client: ExplainerClient,
   pdf: Buffer,
   facts: OpinionFacts,
-  signal: AbortSignal = AbortSignal.timeout(timeoutMs),
+  signal: AbortSignal = AbortSignal.timeout(requestLimitMs),
 ): Promise<Explanation> {
   const stream = client.messages.stream(
     {
@@ -175,7 +180,15 @@ export async function explainOpinion(
     },
     { signal },
   );
-  const message = await stream.finalMessage();
+  let hasBegun = false;
+  stream.on("connect", () => {
+    hasBegun = true;
+  });
+  const message = await stream.finalMessage().catch((error: unknown) => {
+    // The SDK throws the same error when it cannot even connect in time.
+    const isTimeout = error instanceof Anthropic.APIConnectionTimeoutError;
+    throw hasBegun && isTimeout ? new AnswerTimedOut() : error;
+  });
   const usage = {
     inputTokens:
       message.usage.input_tokens +
@@ -194,7 +207,8 @@ export async function explainOpinion(
  * What a failed request means for the run. `account`: every later request would fail too, as
  * with a bad key. `request`: the API refused the request and did not say that the document is at
  * fault, so it can be the account, the request, or the document. `temporary`: the next run may
- * succeed. `timedOut`: our own limit on time ended it. `tooLarge` and `rejected`: the API does
+ * succeed. `timedOut`: a limit on time ended it, which says something about the opinion only if
+ * the answer had begun or the whole limit had passed. `tooLarge` and `rejected`: the API does
  * not accept this document. `unexpected`: not an error of the API, so a fault in our code.
  */
 export type CallFailure =
@@ -222,7 +236,7 @@ const temporaryTypes: unknown[] = [
 
 export function classifyCallError(error: unknown): CallFailure {
   if (
-    error instanceof Anthropic.APIConnectionTimeoutError ||
+    error instanceof AnswerTimedOut ||
     // The signal in `explainOpinion`. Nothing else ends a request.
     error instanceof Anthropic.APIUserAbortError
   ) {

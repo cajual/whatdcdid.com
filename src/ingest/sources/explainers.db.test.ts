@@ -1,11 +1,12 @@
 import { eq } from "drizzle-orm";
-import { afterAll, beforeEach, expect, test } from "vitest";
+import { afterAll, beforeEach, expect, test, vi } from "vitest";
 import {
   answer,
   apiError,
   explanation,
   fakeExplainerClient,
   timeOut,
+  unreachable,
 } from "../../../test/explainers";
 import { createCongressClient } from "../../congress/client";
 import { createDb } from "../../db/client";
@@ -426,6 +427,90 @@ test("a second try can succeed", async () => {
   expect(second.summary).toMatchObject({ written: 1, failures: [] });
 });
 
+test("an API that cannot be reached never holds an opinion back", async () => {
+  await addOpinions(1);
+  for (const hours of [0, 1, 2]) {
+    const { status, summary } = await run({
+      api: unreachable,
+      at: hoursLater(hours),
+    });
+    expect(status).toBe("succeeded");
+    expect(summary).toMatchObject({
+      unavailable: 1,
+      timedOut: 0,
+      heldBack: 0,
+      requests: 1,
+    });
+  }
+  expect((await run({ at: hoursLater(3) })).summary).toMatchObject({
+    written: 1,
+  });
+});
+
+const minutesLater = (minutes: number) => hoursLater(minutes / 60);
+
+test.each([
+  // The deadline is after 20 minutes, a request can take 8, and the download gets 1.
+  [5.5, 3, null],
+  [5.6, 2, "deadline"],
+])(
+  "with %f minutes for each answer it writes %i, because one more must fit before the deadline",
+  async (minutes, written, stoppedBy) => {
+    await addOpinions(3);
+    const { status, summary } = await run({
+      clock: (sent) => minutesLater(sent * minutes),
+    });
+    expect(status).toBe("succeeded");
+    expect(summary).toMatchObject({ written, requests: written, stoppedBy });
+  },
+);
+
+test("a request gets no more than the time left, and running out of it then is not the opinion's fault", async () => {
+  await addOpinions(1);
+  const timeout = vi.spyOn(AbortSignal, "timeout");
+  try {
+    await run();
+    expect(timeout).toHaveBeenLastCalledWith(8 * 60_000);
+    await change(1, { courtSummary: "New words." });
+    for (const hours of [1, 2]) {
+      let now = hoursLater(hours);
+      const late = await run({
+        at: now,
+        clock: () => now,
+        court: () => {
+          now = new Date(now.getTime() + 17 * 60_000);
+          return new Response("%PDF-1.6");
+        },
+        api: timeOut,
+      });
+      expect(timeout).toHaveBeenLastCalledWith(3 * 60_000);
+      expect(late.summary).toMatchObject({ unavailable: 1, timedOut: 0 });
+    }
+  } finally {
+    timeout.mockRestore();
+  }
+});
+
+test("a download that ends after the deadline is not followed by a request", async () => {
+  await addOpinions(1);
+  let time = now;
+  const { status, summary, requests } = await run({
+    clock: () => time,
+    court: () => {
+      time = minutesLater(20);
+      return new Response("%PDF-1.6");
+    },
+  });
+  expect(status).toBe("succeeded");
+  expect(requests).toEqual([]);
+  expect(summary).toMatchObject({
+    requests: 0,
+    waiting: 1,
+    stoppedBy: "deadline",
+    failures: [],
+  });
+});
+
 test("an opinion that timed out twice is held back until it changes", async () => {
   await addOpinions(2);
   const api = (name: string) => (name === "Case 2" ? timeOut() : answer());
@@ -711,6 +796,37 @@ test("a 400 for every opinion still fails each run, and what it marked is tried 
 
 const rejection = () =>
   apiError(400, "invalid_request_error", "words", "media_processing_failed");
+
+test.each([
+  ["accepts", () => answer()],
+  ["rejects by its code", () => rejection()],
+])(
+  "what an account fault marked is free once the API %s any opinion",
+  async (_how, clear) => {
+    await addOpinions(3);
+    await run({ api: plain400 });
+    // Marks Case 3 and stops at Case 2, which is then too large and never asked about again.
+    await run({ api: plain400, at: hoursLater(0.5) });
+    const tooLarge = (name: string) =>
+      name === "Case 2" ? apiError(413, "request_too_large") : clear();
+    const third = await run({ api: tooLarge, at: hoursLater(1) });
+    expect(third.asked).toEqual(["Case 2", "Case 1"]);
+    expect(third.summary).toMatchObject({ tooLarge: 1, stoppedAt: null });
+    expect(JSON.stringify(third.summary?.failures)).not.toContain("2026-3");
+    expect((await run({ at: hoursLater(1.5) })).asked).toEqual(["Case 3"]);
+  },
+);
+
+test("a later answer does not free an opinion that was refused beside one that was accepted", async () => {
+  await addOpinions(2);
+  const api = (name: string) => (name === "Case 2" ? plain400() : answer());
+  await run({ api });
+  await run({ api, at: hoursLater(0.5) });
+  await change(1, { courtSummary: "New words." });
+  const third = await run({ api, at: hoursLater(1) });
+  expect(third.summary).toMatchObject({ written: 1, heldBack: 1 });
+  expect((await run({ api, at: hoursLater(1.5) })).asked).toEqual([]);
+});
 
 test("two rejected documents at the start of a run stop and fail it", async () => {
   await addOpinions(4);

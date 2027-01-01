@@ -100,9 +100,22 @@ export function apiError(
   );
 }
 
-/** What `fetch` throws when a limit on time ends the request. */
-export function timeOut(): never {
-  throw new DOMException("This operation was aborted", "AbortError");
+const hung = new WeakSet<Response>();
+
+/** An answer that began and never goes on. The fake client then lets its limit on time pass. */
+export function timeOut(): Response {
+  const response = new Response(new ReadableStream(), {
+    headers: { "content-type": "text/event-stream" },
+  });
+  hung.add(response);
+  return response;
+}
+
+/** What `fetch` throws when it cannot connect to the host in time. */
+export function unreachable(): never {
+  const cause = new Error("Connect Timeout Error");
+  cause.name = "ConnectTimeoutError";
+  throw new TypeError("fetch failed", { cause });
 }
 
 /** A client whose requests `respond` answers. It does not retry, so that no test waits. */
@@ -115,7 +128,8 @@ export function fakeExplainerClient(
     // biome-ignore lint/suspicious/noExplicitAny: the body as it was sent
     body: any;
   }[] = [];
-  const client = createExplainerClient("test-key", {
+  let limit = new AbortController();
+  const real = createExplainerClient("test-key", {
     maxRetries: 0,
     fetch: async (input, init) => {
       const body = String(init?.body);
@@ -124,8 +138,20 @@ export function fakeExplainerClient(
         headers: new Headers(init?.headers),
         body: JSON.parse(body),
       });
-      return respond(body);
+      const response = await respond(body);
+      if (hung.has(response)) limit.abort();
+      return response;
     },
   });
-  return { client, requests };
+  // Every request also ends with `limit`, as if the caller's own signal had fired.
+  const stream: typeof real.messages.stream = (params, options) => {
+    limit = new AbortController();
+    const signals = [limit.signal];
+    if (options?.signal) signals.push(options.signal);
+    return real.messages.stream(params, {
+      ...options,
+      signal: AbortSignal.any(signals),
+    });
+  };
+  return { client: { messages: { stream } }, requests };
 }

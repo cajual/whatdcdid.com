@@ -50,11 +50,13 @@ The SDK also reads other variables that a shell can have for another tool, such 
 
 ## How a run works
 
-An opinion is a candidate if it has no explainer, if its explainer was written with another version of the instructions, or if what the database has on it changed. The newest decision comes first. A run tries at most five. It also stops at the [deadline](architecture.md#limits-on-a-run), after three failures in a row, and when 30 requests were sent in the last 24 hours. In all these cases it succeeds, and `waiting` says how many are left. It runs before `bills` and `votes`, which can use all the time.
+An opinion is a candidate if it has no explainer, if its explainer was written with another version of the instructions, or if what the database has on it changed. The newest decision comes first. A run tries at most five. It also stops nine minutes before the [deadline](architecture.md#limits-on-a-run), after three failures in a row, and when 30 requests were sent in the last 24 hours. In all these cases it succeeds, and `waiting` says how many are left. It runs before `bills` and `votes`, which can use all the time.
 
 Each explainer is stored as soon as its answer arrives, in a statement of its own outside the [run's transaction](architecture.md#fetch-first-write-last). A run that is killed therefore loses at most the answer it was waiting for. It also forgets which opinions failed in it, because it leaves no summary, so those are sent once more.
 
-The answer is streamed, because a connection on which nothing arrives for minutes can be dropped. A request is given up after eight minutes, or when nothing arrives for five. The SDK expects an answer of 16,000 tokens to take at most 7.5 minutes, and a run has to end within ten minutes of its deadline.
+The answer is streamed, because a connection on which nothing arrives for minutes can be dropped. A request is given up after eight minutes, or when nothing arrives for five. The SDK expects an answer of 16,000 tokens to take at most 7.5 minutes. Only an answer that had begun, or a request that had the whole eight minutes, counts as `timedOut`.
+
+An opinion is started only if nine minutes are left before the deadline: eight for the request and one for the download. If the download takes longer, the request gets only the time that is left. So the source ends by the deadline, and starts nothing once 11 of the 20 minutes are over.
 
 The requests of the last 24 hours are added up from the summaries of this source's runs in `ingest_runs`. A run that crashed or was killed left no summary and may have sent its five, so it counts as five. Requests that failed count too, so an outage of the API of about five hours uses up the day. So does a bad key or an empty credit balance after 30 runs, and the runs after that succeed with `daily cap`. Deleting rows from `ingest_runs` weakens the limit, and also makes the source forget what failed.
 
@@ -62,16 +64,24 @@ The requests of the last 24 hours are added up from the summaries of this source
 
 The answer has to match `explainerSchema` in `src/lib/explainers.ts`. The API holds the model to the shape, and the loader checks the lengths and the counts. An answer that breaks them is discarded and not shortened.
 
-What happens after a failure depends on its kind:
+### What happens after a failure
 
-| Failure | Tried again |
-| --- | --- |
-| `unavailable`, or a PDF that the Court's site could not deliver for the moment | In the next run, after all others |
-| `timedOut`, `cutOff`, `schemaFailed`, or `invalid`, the first time. Another try can end differently | In the next run, after all others |
-| A PDF that is not there or is not a PDF, or a fault in our code | After a day |
-| `refused`, `tooLarge`, `rejected`, or a second failure of the kinds above with the same PDF and facts. Its reason then ends in `Twice` | Only when the PDF or the facts change, or the version of the instructions is raised |
+| Reason | Counts against the opinion | Tried again | What frees it |
+| --- | --- | --- | --- |
+| `pdfUnavailable`: the Court's site gave no answer, a 429, or a server error | No | In the next run, after those that have not failed | Nothing needed |
+| `unavailable`: no connection to the API, an answer that broke off, a 408, 409, 429, or server error, or a request cut short by the run's deadline | No | In the next run, after those that have not failed | Nothing needed |
+| `pdfFailed`: the PDF is not there, is not a PDF, or has an address that is not allowed | No | After a day | The day, or a change in the record |
+| `unexpected`: a fault in our code, or an explainer that could not be stored. The run fails | No | After a day | The day, or a change in the record |
+| `timedOut`, `cutOff`, `schemaFailed`, `invalid`, the first time | Once. Another try can end differently | In the next run, after those that have not failed | Nothing needed |
+| One of these four again with the same PDF and facts. The reason then ends in `Twice` | Yes | No | Another PDF or other facts |
+| `refused`, `tooLarge`, or `rejected` with a [code that names the document](#rejected-documents) | Yes | No | Another PDF or other facts |
+| `rejected` with `inferred`: a second [400 without a code](#a-400-without-a-code), and the API gave a clear answer about another opinion | Yes | No | Another PDF or other facts |
+| `rejected` with `suspected`: the same, but the API then refused the next opinion too | Yes, until the account is known to be fine | No | Any clear answer of the API about any opinion, another PDF, or other facts |
+| None: the run stopped at the opinion because the API refused the account or the request, because it was the second of two rejected documents, or because its download used up the time | No | In the next run, in its usual place | Nothing needed |
 
-The last kind would fail again and cost as much. The table has no column for failures, so the summary of a run carries them to the next, in `failures`. Each entry has the version and the start of both hashes, so a new address for the same file costs a download and no request. An entry also keeps the last reason that was about the document itself, with the hash it was about. A failed download or an API that is down does not replace those, so the same document is not paid for again afterwards.
+A new version of the instructions frees every opinion. The record is what the database has on the opinion. If it changes, the PDF is downloaded again, and an opinion that is held back stays so if the PDF and the facts are the same.
+
+The opinions that are held back would fail again and cost as much. The table has no column for failures, so the summary of a run carries them to the next, in `failures`. Each entry has the version and the start of both hashes, so a new address for the same file costs a download and no request. An entry also keeps the last reason that was about the document itself, with the hash it was about. A failure that does not count against the opinion does not replace those, so the same document is not paid for again afterwards.
 
 **To try such an opinion again, raise `EXPLAINER_PROMPT_VERSION`.** That writes every explainer again.
 
@@ -106,10 +116,12 @@ Two things are assumptions until a real request shows them. An empty credit bala
 Such a 400 can be about the account, the request, or the document. The summary keeps where the run stopped in `stoppedAt`: the opinion, the version, and the answer's status, type, and code. If the next run that asks about this opinion gets the same answer, the opinion gets the blame, and the run goes on:
 
 - If the API then accepts another opinion, or has accepted one before in the run, the opinion is held back as `rejected`, and `rejectedInferred` is 1.
-- If the next opinion is refused too, the run fails with `rejections`. The first is held back and the second is not.
+- If the next opinion is refused too, the run fails. The first is held back, but only as `suspected`, and the second is not.
 - If no other opinion gets a clear answer, for example because it is the only one that waits, nothing is held back and the run fails as before.
 
-A fault in the account that lasts therefore holds back one more opinion in most runs. This is undone: once the API accepts the opinion at which the last run stopped, the fault was not in the documents, and all opinions that were held back in this way are tried again.
+A fault in the account that lasts therefore holds back one more opinion in most runs. This is undone: once the API accepts any opinion, or rejects one with a code that names the document, the account is fine, and all `suspected` opinions are tried again. One that is refused again then is held back for good as `inferred`, if the API gives a clear answer about another opinion in the same run. Those are not freed by later answers. Otherwise a document that the API cannot read would be asked about again after every new opinion, and would fail a run each time.
+
+`stoppedAt` is cleared when the API says something else about that opinion, or when the opinion is held back for another reason.
 
 The answers 401, 402, 403, and 404 are always about the account and never hold an opinion back.
 
@@ -132,13 +144,13 @@ An API that is down or limits our rate does not fail a run. It shows only in `un
 | `tooLarge` | The PDF is over our limit of pages or the API's limit of size |
 | `pdfFailed` | The PDF could not be downloaded, or its stored address is not allowed |
 | `unavailable` | No answer from the API, an answer that broke off, a server error, or a rate limit |
-| `timedOut` | Requests that we gave up after our own limit on time. They can be billed, and their tokens are in no count |
+| `timedOut` | Requests whose answer stopped arriving, or that we gave up after eight minutes. They can be billed, and their tokens are in no count |
 | `rejected` | The API said that it cannot use the document, or two runs stopped at it |
 | `rejectedInferred` | How many of `rejected` are of the second kind |
 | `unexpected` | A fault in our code, or an explainer that could not be stored |
 | `requests` | Requests to the model. The SDK's own retries are off, so this is all of them |
 | `inputTokens`, `outputTokens`, `cacheReadTokens` | What the answers report, discarded ones included. Input read from the cache is only in the last |
-| `stoppedBy` | `budget` (five were tried), `daily cap`, `deadline`, `failures`, `account` (or a fault in the request), `rejections`, `error` (counted in `unexpected`), or null |
+| `stoppedBy` | `budget` (five were tried), `daily cap`, `deadline` (too little time for one more), `failures`, `account` (or a fault in the request), `rejections`, `error` (counted in `unexpected`), or null |
 | `stoppedAt` | The opinion at which this run or an earlier one stopped with a [400 without a code](#a-400-without-a-code), and the answer without its words, or null |
 | `firstRejection` | The first rejected opinion of the run, with the answer's status, type, and code, or null |
 | `failures` | Each candidate's last failure: its key, the reason, the time, the version, the start of the record's hash, and the hash and the reason of the last document that was turned down |

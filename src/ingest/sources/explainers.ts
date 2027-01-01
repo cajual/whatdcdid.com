@@ -14,6 +14,7 @@ import {
   type ExplainerClient,
   explainOpinion,
   isTooLarge,
+  requestLimitMs,
   summarizeCallError,
 } from "../../explainers/model";
 import { fetchOpinionPdf, OpinionPdfError } from "../../explainers/opinion-pdf";
@@ -37,6 +38,8 @@ const maxFailuresInARow = 3;
 const dayMs = 24 * 60 * 60 * 1000;
 // The most requests to the model in any 24 hours, which bounds what the source can cost.
 const maxRequestsPerDay = 30;
+// The wait and the 30 seconds that a download gets, with some room.
+const downloadLimitMs = 60_000;
 
 /** Why an opinion got no explanation in a run. */
 type Reason =
@@ -86,8 +89,10 @@ interface Failure {
   /**
    * The last document that the API or our limits turned down, as the start of the hash of what
    * would be sent, and why. A failure that says nothing about the document, such as a failed
-   * download, leaves both as they were. `-` if there is none. The verdict `inferred` is a
-   * `rejected` that the API did not say: two runs stopped at the opinion with the same answer.
+   * download, leaves both as they were. `-` if there is none. Two verdicts are a
+   * `rejected` that the API did not say, because two runs stopped at the opinion with the same
+   * answer. `inferred`: the API then gave a clear answer about another opinion. `suspected`: it
+   * refused the next one too, so the fault can be in the account.
    */
   content: string;
   verdict: string;
@@ -352,7 +357,9 @@ type Outcome =
   /** Two runs stopped at it with the answer that `stop` names, so it gets the blame. */
   | { kind: "inferred"; content: string; stop: string; error: string }
   /** The fault is not the document's, so the opinion stays as it was. */
-  | { kind: "stopped"; by: "account" | "rejections"; error: string };
+  | { kind: "stopped"; by: "account" | "rejections"; error: string }
+  /** The download took all the time that was left. */
+  | { kind: "late" };
 
 type StopReason =
   | "budget"
@@ -387,6 +394,17 @@ export const explainers: Source = {
     const isStoppedAt = (key: string) =>
       stoppedAt?.startsWith(`${key} `) ?? false;
     const queue = orderCandidates(candidates, failures, ctx.now);
+    const isHeld = ({ key }: Candidate) =>
+      isLasting(failures.get(key)?.reason ?? "-");
+    // An opinion that is held back is not asked about again, so no later answer could clear this.
+    for (const candidate of candidates) {
+      if (
+        isStoppedAt(candidate.key) &&
+        isHeld(candidate) &&
+        !queue.includes(candidate)
+      )
+        stoppedAt = null;
+    }
     const requestsLeft =
       maxRequestsPerDay - (await countRecentRequests(ctx.db, ctx.now));
 
@@ -420,8 +438,16 @@ export const explainers: Source = {
           failure: Failure;
         })
       | null = null;
-    // Whether the API took any request, or said that only the document was at fault.
+    let rejectedInferred = 0;
     let isAccountFine = false;
+
+    /** The API took a request, or said that only the document was at fault. */
+    function noteClearAnswer() {
+      isAccountFine = true;
+      for (const [key, { verdict }] of failures) {
+        if (verdict === "suspected") failures.delete(key);
+      }
+    }
 
     function rejectedTwice(described: string): Outcome {
       counts.rejected += 1;
@@ -431,6 +457,8 @@ export const explainers: Source = {
         error: `the API rejected the first two documents, so the fault is probably in the account or the request: ${described}`,
       };
     }
+
+    const timeLeft = () => ctx.deadline.getTime() - ctx.clock().getTime();
 
     async function explain(candidate: Candidate): Promise<Outcome> {
       const { key, facts, stored } = candidate;
@@ -468,21 +496,21 @@ export const explainers: Source = {
       }
       if (isTooLarge(pdf)) return failed("tooLarge");
 
+      const limitMs = Math.min(requestLimitMs, timeLeft());
+      if (limitMs <= 0) return { kind: "late" };
       requests += 1;
       try {
-        const result = await explainOpinion(client, pdf, facts);
+        const result = await explainOpinion(
+          client,
+          pdf,
+          facts,
+          AbortSignal.timeout(limitMs),
+        );
         used.inputTokens += result.usage.inputTokens;
         used.outputTokens += result.usage.outputTokens;
         used.cacheReadTokens += result.usage.cacheReadTokens;
-        isAccountFine = true;
-        if (isStoppedAt(key)) {
-          // The API takes the document that it refused before, so the fault was in the account or
-          // the request. Then it was not in the opinions that such answers marked either.
-          stoppedAt = null;
-          for (const [other, { verdict }] of failures) {
-            if (verdict === "inferred") failures.delete(other);
-          }
-        }
+        noteClearAnswer();
+        if (isStoppedAt(key)) stoppedAt = null;
         if (result.kind === "discarded") return failed(result.reason);
         const { body, model } = result;
         const explanation = { body, model, generatedAt: ctx.clock() };
@@ -518,10 +546,13 @@ export const explainers: Source = {
           case "temporary":
             return failed("unavailable");
           case "timedOut":
-            return failed("timedOut");
+            // With less than the whole limit, the opinion is not to blame.
+            return failed(
+              limitMs < requestLimitMs ? "unavailable" : "timedOut",
+            );
           case "rejected":
             firstRejection ??= `${key}: ${summarizeCallError(error)}`;
-            isAccountFine = true;
+            noteClearAnswer();
             if (isStoppedAt(key)) stoppedAt = null;
             if (requests === 2 && counts.rejected === 1) {
               return rejectedTwice(described);
@@ -541,7 +572,9 @@ export const explainers: Source = {
       if (failuresInARow === maxFailuresInARow) return "failures";
       if (tried === maxPerRun) return "budget";
       if (requests >= requestsLeft) return "daily cap";
-      return ctx.clock() >= ctx.deadline ? "deadline" : null;
+      // The opinion has to be finished by the deadline.
+      const neededMs = downloadLimitMs + requestLimitMs;
+      return timeLeft() < neededMs ? "deadline" : null;
     }
 
     for (const candidate of queue) {
@@ -553,6 +586,10 @@ export const explainers: Source = {
       if (outcome.kind === "stopped") {
         runError = `explainers: ${outcome.error}`;
         stoppedBy = outcome.by;
+        break;
+      }
+      if (outcome.kind === "late") {
+        stoppedBy = "deadline";
         break;
       }
       if (outcome.kind === "finished") {
@@ -608,12 +645,17 @@ export const explainers: Source = {
         counts[reason] += 1;
         failuresInARow += 1;
       }
+      if (isStoppedAt(candidate.key) && isHeld(candidate)) stoppedAt = null;
     }
     // A fault at the last opinion leaves the loop without another look.
     if (counts.unexpected > 0) stoppedBy = "error";
 
     if (inferred && (isAccountFine || stoppedBy === "rejections")) {
-      failures.set(inferred.key, inferred.failure);
+      const isRefusedAfter =
+        stoppedBy === "account" || stoppedBy === "rejections";
+      const verdict = isRefusedAfter ? "suspected" : "inferred";
+      failures.set(inferred.key, { ...inferred.failure, verdict });
+      rejectedInferred = 1;
     } else if (inferred) {
       // No other opinion got a clear answer, so the account can still be at fault. Then the run
       // fails as the last one did. That holds up nothing, because no other opinion got through.
@@ -635,8 +677,7 @@ export const explainers: Source = {
       pdfFailed: pdfFailed + pdfUnavailable,
       requests,
       ...used,
-      rejectedInferred:
-        inferred && failures.get(inferred.key) === inferred.failure ? 1 : 0,
+      rejectedInferred,
       stoppedBy,
       stoppedAt,
       firstRejection,

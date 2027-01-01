@@ -1,3 +1,4 @@
+import Anthropic from "@anthropic-ai/sdk";
 import { afterEach, expect, test, vi } from "vitest";
 import {
   answer,
@@ -6,6 +7,7 @@ import {
   explanation,
   fakeExplainerClient,
   timeOut,
+  unreachable,
 } from "../../test/explainers";
 import { loadIngestEnv } from "../env";
 import {
@@ -173,6 +175,25 @@ test("a limit on time is told apart from a lost connection", async () => {
   expect(classifyCallError("error" in sent ? sent.error : null)).toBe(
     "timedOut",
   );
+  // So does the SDK's own limit, once an answer has begun and nothing more arrives.
+  const silent = await explain(
+    () =>
+      new Response(
+        new ReadableStream({
+          pull: (controller) =>
+            controller.error(new Anthropic.APIConnectionTimeoutError()),
+        }),
+        { headers: { "content-type": "text/event-stream" } },
+      ),
+  );
+  expect(classifyCallError("error" in silent ? silent.error : null)).toBe(
+    "timedOut",
+  );
+  // Without an answer nothing was learned about the opinion.
+  const lost = await explain(unreachable);
+  const lostError = "error" in lost ? lost.error : null;
+  expect(lostError).toBeInstanceOf(Anthropic.APIConnectionTimeoutError);
+  expect(classifyCallError(lostError)).toBe("temporary");
   // The limit on the whole request also ends an answer that has begun and still sends pings.
   const limit = new AbortController();
   let pings = 0;
