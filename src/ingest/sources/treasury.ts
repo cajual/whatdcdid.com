@@ -1,7 +1,18 @@
-import { getTableColumns, gte, lte, max, type SQL, sql } from "drizzle-orm";
+import {
+  and,
+  eq,
+  getTableColumns,
+  gte,
+  inArray,
+  lte,
+  max,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
 import type { z } from "zod";
 import {
+  ingestRuns,
   treasuryDebt,
   treasuryMonths,
   treasuryOutlaysByFunction,
@@ -23,6 +34,8 @@ import {
 } from "../../treasury/schemas";
 import type { Source, SourceContext, Tx } from "../types";
 
+const sourceId = "treasury";
+
 // How far before the newest stored record a run reads again, to pick up what Treasury corrected.
 // It counts from the record and not from the clock, so that a long stop leaves no gap.
 const debtWindowDays = 60;
@@ -34,8 +47,25 @@ function daysBefore(day: string, days: number): string {
   return date.toISOString().slice(0, 10);
 }
 
-/** The newest stored day of the debt and the newest statement. Null asks for the full history. */
-async function newestStored(db: SourceContext["db"]) {
+/** Where the full history starts. A test gives the start of its own. */
+export interface History {
+  firstDebtDay: string;
+  firstStatement: string;
+}
+// The first records that Treasury has, checked on 2026-12-31.
+const fullHistory: History = {
+  firstDebtDay: "1993-04-01",
+  firstStatement: "2015-03-31",
+};
+
+// The full history is read once a day, because a correction can be to a record of any age.
+const fullReadEveryMs = 24 * 60 * 60 * 1000;
+
+/** The first days to ask for, or null for the full history of both. */
+async function windowOf(
+  db: SourceContext["db"],
+  now: Date,
+): Promise<{ debt: string; statement: string } | null> {
   const [debt] = await db
     .select({ day: max(treasuryDebt.recordDate) })
     .from(treasuryDebt);
@@ -45,10 +75,28 @@ async function newestStored(db: SourceContext["db"]) {
   const [outlay] = await db
     .select({ day: max(treasuryOutlaysByFunction.statementDate) })
     .from(treasuryOutlaysByFunction);
+  const [fullRead] = await db
+    .select({ at: max(ingestRuns.startedAt) })
+    .from(ingestRuns)
+    .where(
+      and(
+        eq(ingestRuns.source, sourceId),
+        eq(ingestRuns.status, "succeeded"),
+        sql`${ingestRuns.summary} ->> 'read' = 'full'`,
+      ),
+    );
+  if (
+    !debt?.day ||
+    !month?.day ||
+    !outlay?.day ||
+    !fullRead?.at ||
+    now.getTime() - fullRead.at.getTime() > fullReadEveryMs
+  ) {
+    return null;
+  }
   return {
-    debt: debt?.day ?? null,
-    // A run writes both tables or neither, so their newest statements are the same.
-    statement: month?.day && outlay?.day ? outlay.day : null,
+    debt: daysBefore(debt.day, debtWindowDays),
+    statement: daysBefore(outlay.day, statementWindowDays),
   };
 }
 
@@ -82,7 +130,67 @@ function complete<Row>(
   return rows;
 }
 
-/** Fails unless the two tables have the same statements with the same outlays for the year so far. */
+// Between two days of the debt. The longest gap so far is five days: from December 31, 1997 to
+// January 5, 1998, and from February 18 to 23, 2000.
+const longestGapDays = 7;
+
+/** Fails if days are missing from the list: at its start, if that is known, or in between. */
+function requireDays(days: string[], first: string | undefined) {
+  const inOrder = days.toSorted();
+  requireStart("the debt by day", inOrder[0], first);
+  for (const [index, day] of inOrder.entries()) {
+    const before = inOrder[index - 1];
+    if (before && daysBefore(day, longestGapDays) > before) {
+      throw new Error(
+        `treasury: the list of the debt by day has nothing between ${before} and ${day}`,
+      );
+    }
+  }
+}
+
+/** Fails if a month between two statements has none, or if the first is not `first`. */
+function requireStatements(
+  statementDates: Iterable<string>,
+  first: string | undefined,
+) {
+  const inOrder = [...new Set(statementDates)].toSorted();
+  requireStart("statements", inOrder[0], first);
+  for (const [index, day] of inOrder.entries()) {
+    const before = inOrder[index - 1];
+    const expected = before && monthEndAfter(before);
+    if (expected && day !== expected) {
+      throw new Error(
+        `treasury: the list of statements has none of ${expected}`,
+      );
+    }
+  }
+}
+
+function requireStart(
+  list: string,
+  start: string | undefined,
+  first: string | undefined,
+) {
+  if (first && start !== first) {
+    throw new Error(
+      `treasury: the list of ${list} starts on ${start} and not on ${first}`,
+    );
+  }
+}
+
+/** The last day of the month after that of `day`. */
+function monthEndAfter(day: string): string {
+  const date = new Date(day);
+  // Day 0 of a month is the last day of the one before it.
+  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 2, 0))
+    .toISOString()
+    .slice(0, 10);
+}
+
+/**
+ * Fails unless the two tables have the same statements, with the same outlays for the month of
+ * each and for its fiscal year so far.
+ */
 function requireSameOutlays(months: StatementMonth[], lines: OutlayLine[]) {
   const ofYear = Map.groupBy(
     months.filter(
@@ -94,56 +202,77 @@ function requireSameOutlays(months: StatementMonth[], lines: OutlayLine[]) {
   const totals = new Map(
     lines
       .filter(({ isTotal }) => isTotal)
-      .map(({ statementDate, yearToDate }) => [statementDate, yearToDate]),
+      .map((line) => [line.statementDate, line]),
   );
   for (const day of new Set([...ofYear.keys(), ...totals.keys()])) {
-    const outlays = ofYear.get(day)?.map((month) => month.outlays);
-    if (!outlays || sumOf(outlays) !== totals.get(day)) {
-      throw new Error(
-        `treasury: table 9 of ${day} does not have the outlays of table 1`,
+    const fail = (period: string) =>
+      new Error(
+        `treasury: table 9 of ${day} does not have the outlays of table 1 for ${period}`,
       );
+    const year = ofYear.get(day) ?? [];
+    const total = totals.get(day);
+    if (sumOf(year.map(({ outlays }) => outlays)) !== total?.yearToDate) {
+      throw fail("the year so far");
     }
+    const month = year.find(({ monthEnd }) => monthEnd === day);
+    if (month?.outlays !== total.month) throw fail("its month");
   }
 }
 
-/** Fails if Treasury no longer lists a stored record that the answer should have. */
+/** Fails if a stored day or statement that the answer should have is no longer in it. */
 async function requireStored(
   db: SourceContext["db"],
-  { debt, statement }: { debt: string | null; statement: string | null },
+  window: { debt: string; statement: string } | null,
   days: { recordDate: string }[],
   lines: OutlayLine[],
 ) {
-  if (debt !== null) {
-    const listed = new Set(days.map(({ recordDate }) => recordDate));
-    const stored = await db
-      .select({ day: treasuryDebt.recordDate })
-      .from(treasuryDebt)
-      .where(gte(treasuryDebt.recordDate, debt));
-    const lost = stored.find(({ day }) => !listed.has(day));
-    if (lost) {
-      throw new Error(
-        `treasury: the debt by day no longer has ${lost.day}, which is stored`,
-      );
-    }
-  }
-  if (statement !== null) {
-    const keyOf = (day: string, line: number) => `${day} ${line}`;
-    const listed = new Set(
-      lines.map(({ statementDate, line }) => keyOf(statementDate, line)),
+  const listed = new Set(days.map(({ recordDate }) => recordDate));
+  const storedDays = await db
+    .select({ day: treasuryDebt.recordDate })
+    .from(treasuryDebt)
+    .where(window ? gte(treasuryDebt.recordDate, window.debt) : undefined)
+    .orderBy(treasuryDebt.recordDate);
+  const lostDay = storedDays.find(({ day }) => !listed.has(day));
+  if (lostDay) {
+    throw new Error(
+      `treasury: the debt by day no longer has ${lostDay.day}, which is stored`,
     );
-    const table = treasuryOutlaysByFunction;
-    const stored = await db
-      .select({ day: table.statementDate, line: table.line })
-      .from(table)
-      .where(gte(table.statementDate, statement))
-      .orderBy(table.statementDate, table.line);
-    const lost = stored.find(({ day, line }) => !listed.has(keyOf(day, line)));
-    if (lost) {
-      throw new Error(
-        `treasury: table 9 no longer has line ${lost.line} of ${lost.day}, which is stored`,
-      );
-    }
   }
+  const statements = new Set(lines.map(({ statementDate }) => statementDate));
+  const { statementDate } = treasuryOutlaysByFunction;
+  const storedStatements = await db
+    .selectDistinct({ day: statementDate })
+    .from(treasuryOutlaysByFunction)
+    .where(window ? gte(statementDate, window.statement) : undefined)
+    .orderBy(statementDate);
+  const lost = storedStatements.find(({ day }) => !statements.has(day));
+  if (lost) {
+    throw new Error(
+      `treasury: the statement of ${lost.day}, which is stored, is no longer listed`,
+    );
+  }
+}
+
+/**
+ * Deletes the stored lines that their statement no longer has, and returns how many. Treasury can
+ * give the lines of a statement other numbers, and the old ones would count twice.
+ */
+async function removeOldLines(tx: Tx, lines: OutlayLine[]): Promise<number> {
+  const { statementDate, line } = treasuryOutlaysByFunction;
+  const listed = Map.groupBy(lines, (each) => each.statementDate);
+  const stored = await tx
+    .select({ day: statementDate, line })
+    .from(treasuryOutlaysByFunction)
+    .where(inArray(statementDate, [...listed.keys()]));
+  const old = stored.filter(
+    (row) => !listed.get(row.day)?.some((each) => each.line === row.line),
+  );
+  for (const row of old) {
+    await tx
+      .delete(treasuryOutlaysByFunction)
+      .where(and(eq(statementDate, row.day), eq(line, row.line)));
+  }
+  return old.length;
 }
 
 const excluded = (name: string) => sql`excluded.${sql.identifier(name)}`;
@@ -229,6 +358,7 @@ export async function storeTreasury(
     })),
     lte(treasuryMonths.statementDate, excluded("statement_date")),
   );
+  const linesRemoved = await removeOldLines(tx, lines);
   const linesStored = await store(
     tx,
     treasuryOutlaysByFunction,
@@ -252,6 +382,7 @@ export async function storeTreasury(
     monthsStored,
     linesListed: lines.length,
     linesStored,
+    linesRemoved,
   };
 }
 
@@ -259,32 +390,33 @@ export async function storeTreasury(
  * The national debt by day, and the months and purposes of the Monthly Treasury Statement, from
  * the Treasury's Fiscal Data API. Either all three are complete and add up, or nothing is stored.
  */
-export const treasury: Source = {
-  id: "treasury",
+export const createTreasury = (history: Partial<History> = {}): Source => ({
+  id: sourceId,
   async run({ db, tx, now, fetch }) {
     // Fetch everything before the first use of `tx`, so no table is locked while a request
     // is in flight.
-    const newest = await newestStored(db);
-    const from = {
-      debt: newest.debt && daysBefore(newest.debt, debtWindowDays),
-      statement:
-        newest.statement && daysBefore(newest.statement, statementWindowDays),
-    };
+    const window = await windowOf(db, now);
+    const first = window ? undefined : { ...fullHistory, ...history };
     const client = createTreasuryClient(fetch);
     const days = complete(
       "the debt by day",
-      await client.get(debtUrl(from.debt), debtAnswer),
+      await client.get(debtUrl(window?.debt ?? null), debtAnswer),
       ({ recordDate }) => recordDate,
       ({ recordDate }) => recordDate,
       now,
     );
+    requireDays(
+      days.map(({ recordDate }) => recordDate),
+      first?.firstDebtDay,
+    );
     const lineKey = (row: { statementDate: string; line: number }) =>
       `${row.statementDate} ${row.line}`;
     const statementDay = (row: { statementDate: string }) => row.statementDate;
+    const from = window?.statement ?? null;
     const months = monthsOf(
       complete(
         "table 1",
-        await client.get(table1Url(from.statement), table1Answer),
+        await client.get(table1Url(from), table1Answer),
         lineKey,
         statementDay,
         now,
@@ -293,16 +425,25 @@ export const treasury: Source = {
     const lines = outlaysOf(
       complete(
         "table 9",
-        await client.get(table9Url(from.statement), table9Answer),
+        await client.get(table9Url(from), table9Answer),
         lineKey,
         statementDay,
         now,
       ),
     );
     requireSameOutlays(months, lines);
-    await requireStored(db, from, days, lines);
+    // The same statements as those of table 9, which was just checked.
+    requireStatements(months.map(statementDay), first?.firstStatement);
+    await requireStored(db, window, days, lines);
 
     const counts = await storeTreasury(tx, { days, months, lines }, now);
-    return { ...counts, requests: client.requests };
+    return {
+      // `windowOf` looks for this in the runs before.
+      read: window ? "window" : "full",
+      ...counts,
+      requests: client.requests,
+    };
   },
-};
+});
+
+export const treasury = createTreasury();

@@ -45,6 +45,11 @@ const answer = <T>(row: z.ZodType<T>) =>
       total: meta["total-count"],
     }));
 
+// Every day from this one on has both parts. Before it, 45 days have them and 2,958 do not.
+const firstDayWithParts = "2005-03-31";
+// In cents. The parts of February 1, 2011 are three cents over the total, and no others are off.
+const partsTolerance = 10n;
+
 export const debtAnswer = answer(
   z
     .object({
@@ -59,10 +64,25 @@ export const debtAnswer = answer(
       heldByPublic: row.debt_held_public_amt,
       intragovernmental: row.intragov_hold_amt,
     }))
-    .refine(
-      (row) => (row.heldByPublic === null) === (row.intragovernmental === null),
-      "has one part of the debt without the other",
-    ),
+    .superRefine((row, { addIssue }) => {
+      const { recordDate, total, heldByPublic, intragovernmental } = row;
+      const fail = (problem: string) =>
+        addIssue({
+          code: "custom",
+          message: `the debt of ${recordDate} ${problem}`,
+        });
+      if (total <= 0n) fail("is not above zero");
+      if (heldByPublic === null && intragovernmental === null) {
+        if (recordDate >= firstDayWithParts) fail("has no parts");
+      } else if (heldByPublic === null || intragovernmental === null) {
+        fail("has one part without the other");
+      } else {
+        const difference = heldByPublic + intragovernmental - total;
+        if (difference > partsTolerance || difference < -partsTolerance) {
+          fail("is not the sum of its parts");
+        }
+      }
+    }),
 );
 
 const lineFields = {

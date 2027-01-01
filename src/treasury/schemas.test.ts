@@ -85,9 +85,68 @@ test.each([
   ["a JSON number", { tot_pub_debt_out_amt: 40902130961921.1 }],
   ["no total", { tot_pub_debt_out_amt: "null" }],
   ["one part without the other", { intragov_hold_amt: "null" }],
+  ["neither part", { debt_held_public_amt: "null", intragov_hold_amt: "null" }],
+  [
+    "both parts zero",
+    { debt_held_public_amt: "0.00", intragov_hold_amt: "0.00" },
+  ],
+  ["a total of zero", { tot_pub_debt_out_amt: "0.00" }],
+  [
+    "another total than its parts",
+    { tot_pub_debt_out_amt: "4090213096192.10" },
+  ],
+  [
+    "a total 11 cents over its parts",
+    { tot_pub_debt_out_amt: "40902130961921.21" },
+  ],
+  [
+    "a total 11 cents under its parts",
+    { tot_pub_debt_out_amt: "40902130961920.99" },
+  ],
   ["a day that does not exist", { record_date: "2026-02-30" }],
 ])("a debt record with %s is refused", (_, changes) => {
   const data = [{ ...debt.data.at(-1), ...changes }];
+  expect(debtAnswer.safeParse({ ...debt, data }).success).toBe(false);
+});
+
+test("the parts may be a few cents off the total, as on February 1, 2011", () => {
+  const row = debtAnswer
+    .parse(debt)
+    .rows.find(({ recordDate }) => recordDate === "2011-02-01");
+  expect(
+    (row?.heldByPublic ?? 0n) +
+      (row?.intragovernmental ?? 0n) -
+      (row?.total ?? 0n),
+  ).toBe(3n);
+});
+
+test("the parts may be missing until March 30, 2005, and not a day longer", () => {
+  const recorded = fixture("debt.first-parts.json");
+  const { rows } = debtAnswer.parse(recorded);
+  expect(
+    rows.map(({ recordDate, heldByPublic }) => [
+      recordDate,
+      heldByPublic !== null,
+    ]),
+  ).toEqual([
+    ["2005-03-28", false],
+    ["2005-03-29", false],
+    ["2005-03-30", false],
+    ["2005-03-31", true],
+  ]);
+  const data = recorded.data.map((row) => ({
+    ...row,
+    debt_held_public_amt: "null",
+    intragov_hold_amt: "null",
+  }));
+  const { error } = debtAnswer.safeParse({ ...recorded, data });
+  expect(error?.issues.map(({ message }) => message)).toEqual([
+    "the debt of 2005-03-31 has no parts",
+  ]);
+});
+
+test("a total of zero is refused also where the parts may be missing", () => {
+  const data = [{ ...debt.data[0], tot_pub_debt_out_amt: "0.00" }];
   expect(debtAnswer.safeParse({ ...debt, data }).success).toBe(false);
 });
 
