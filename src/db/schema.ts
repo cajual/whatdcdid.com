@@ -5,9 +5,11 @@ import {
   boolean,
   check,
   date,
+  foreignKey,
   index,
   integer,
   jsonb,
+  numeric,
   pgTable,
   primaryKey,
   text,
@@ -449,4 +451,265 @@ export const presidentialDocuments = pgTable(
       isOneOf(table.kind, presidentialDocumentKinds),
     ),
   ],
+);
+
+/** A dollar amount as Treasury publishes it, to the cent. */
+const dollars = (name: string) => numeric(name, { precision: 20, scale: 2 });
+
+/** Total public debt outstanding, one row for each business day Treasury published a figure. */
+export const treasuryDebt = pgTable(
+  "treasury_debt",
+  {
+    recordDate: date("record_date").primaryKey(),
+    total: dollars("total").notNull(),
+    // Treasury gives the two parts for few days before April 2005.
+    heldByPublic: dollars("held_by_public"),
+    intragovernmental: dollars("intragovernmental"),
+    fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    check(
+      "treasury_debt_parts_check",
+      sql`(${table.heldByPublic} is null) = (${table.intragovernmental} is null)`,
+    ),
+  ],
+);
+
+/**
+ * Receipts, outlays and the deficit of one calendar month, as the newest Monthly Treasury
+ * Statement that contains the month gives them. Treasury restates months, and this keeps only the
+ * latest figures.
+ */
+export const treasuryMonths = pgTable(
+  "treasury_months",
+  {
+    monthEnd: date("month_end").primaryKey(),
+    fiscalYear: integer("fiscal_year").notNull(),
+    receipts: dollars("receipts").notNull(),
+    outlays: dollars("outlays").notNull(),
+    // Outlays less receipts, so a surplus is negative.
+    deficit: dollars("deficit").notNull(),
+    // The last day of the month of the statement the figures come from.
+    statementDate: date("statement_date").notNull(),
+    fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    index("treasury_months_fiscal_year_idx").on(table.fiscalYear),
+    check(
+      "treasury_months_deficit_check",
+      sql`${table.deficit} = ${table.outlays} - ${table.receipts}`,
+    ),
+  ],
+);
+
+/**
+ * Outlays by purpose, from a Monthly Treasury Statement's table 9: one row for each purpose and
+ * one for their total. The table's other lines, receipts by source and headings, are not stored.
+ */
+export const treasuryOutlaysByFunction = pgTable(
+  "treasury_outlays_by_function",
+  {
+    statementDate: date("statement_date").notNull(),
+    // Treasury's line number, which keeps its order.
+    line: integer().notNull(),
+    // Treasury's wording.
+    name: text().notNull(),
+    isTotal: boolean("is_total").notNull(),
+    // An amount can be negative.
+    monthAmount: dollars("month_amount").notNull(),
+    fiscalYearToDateAmount: dollars("fytd_amount").notNull(),
+    priorFiscalYearToDateAmount: dollars("prior_fytd_amount").notNull(),
+    fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.statementDate, table.line] })],
+);
+
+/**
+ * An opinion of the Supreme Court, as its list "Opinions of the Court" for an October Term gives
+ * it. The Court numbers its other lists, such as opinions relating to orders, separately, and
+ * they are not stored here.
+ */
+export const courtOpinions = pgTable(
+  "court_opinions",
+  {
+    // The year the October Term began.
+    term: integer().notNull(),
+    // The Court's own number of the opinion within the term, its "R-" column.
+    rNumber: integer("r_number").notNull(),
+    decidedOn: date("decided_on").notNull(),
+    // As printed. A list entry gives the lead docket number only.
+    docketNumber: text("docket_number").notNull(),
+    caseName: text("case_name").notNull(),
+    // The Court's code for the author, such as "G" or "PC", kept as given.
+    authorCode: text("author_code").notNull(),
+    // As printed, such as "607 U. S. ___".
+    citation: text(),
+    // The Court's own one-sentence summary of the holding, where the list gives one.
+    courtSummary: text("court_summary"),
+    pdfUrl: text("pdf_url").notNull(),
+    firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.term, table.rNumber] }),
+    index("court_opinions_docket_idx").on(table.docketNumber),
+    index("court_opinions_decided_idx").on(table.decidedOn),
+  ],
+);
+
+/** A revision the Court lists for an opinion. It stays after the Court removes the link. */
+export const courtOpinionRevisions = pgTable(
+  "court_opinion_revisions",
+  {
+    term: integer().notNull(),
+    rNumber: integer("r_number").notNull(),
+    // The day tells two revisions of one opinion apart. The link does not, because the Court
+    // can rename a file. Two revisions made on one day are one row with the newer link: the
+    // site shows the days an opinion was revised, which stays true.
+    revisedOn: date("revised_on").notNull(),
+    // The Court's link to what changed.
+    diffUrl: text("diff_url").notNull(),
+    firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.term, table.rNumber, table.revisedOn] }),
+    foreignKey({
+      name: "court_opinion_revisions_opinion_fk",
+      columns: [table.term, table.rNumber],
+      foreignColumns: [courtOpinions.term, courtOpinions.rNumber],
+    }).onDelete("cascade"),
+  ],
+);
+
+/** An oral argument the Supreme Court has posted a transcript for. */
+export const courtArguments = pgTable(
+  "court_arguments",
+  {
+    term: integer().notNull(),
+    // As printed, which is why it is text.
+    docketNumber: text("docket_number").notNull(),
+    arguedOn: date("argued_on").notNull(),
+    caseName: text("case_name").notNull(),
+    transcriptUrl: text("transcript_url").notNull(),
+    firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.term, table.docketNumber, table.arguedOn],
+    }),
+  ],
+);
+
+const nominationOutcomes = [
+  "confirmed",
+  "rejected",
+  "withdrawn",
+  "returned",
+] as const;
+
+export type NominationOutcome = (typeof nominationOutcomes)[number];
+
+/**
+ * A nomination the president sent to the Senate, from Congress.gov. One nomination can name one
+ * person or a list of many, and the Senate can split one into parts.
+ */
+export const nominations = pgTable(
+  "nominations",
+  {
+    id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    congress: integer().notNull(),
+    number: integer().notNull(),
+    // 0 for a nomination that has not been split.
+    partNumber: integer("part_number").notNull(),
+    // As Congress.gov writes it, such as "PN123-2".
+    citation: text().notNull(),
+    isMilitary: boolean("is_military").notNull(),
+    // Whether it names a list of people. Null until the detail is loaded.
+    isList: boolean("is_list"),
+    // The list leaves the organization out of some military nominations, and the description
+    // out of lists.
+    organization: text(),
+    description: text(),
+    receivedOn: date("received_on").notNull(),
+    // Congress.gov can leave the latest action out, as it does for bills.
+    latestActionOn: date("latest_action_on"),
+    latestActionText: text("latest_action_text"),
+    // What the Senate's actions show became of it. Null while it is pending or not yet read.
+    outcome: text({ enum: nominationOutcomes }),
+    outcomeOn: date("outcome_on"),
+    // The Senate roll call the action names, and its session, which is the key of a Senate vote
+    // within a Congress. Not a foreign key: the vote may not be stored. Both are null when the
+    // outcome came without a roll call.
+    outcomeVoteSession: integer("outcome_vote_session"),
+    outcomeVoteNumber: integer("outcome_vote_number"),
+    // The version of the rules that read the outcome from the actions. Null until the detail is
+    // loaded.
+    rulesVersion: integer("rules_version"),
+    // Congress.gov's `updateDate` as its list gives it, kept as text like those of members and
+    // bills, so that comparing it with the list is an exact match.
+    listUpdateDate: text("list_update_date").notNull(),
+    needsDetail: boolean("needs_detail").notNull(),
+    detailFailedAt: timestamp("detail_failed_at", { withTimezone: true }),
+  },
+  (table) => [
+    unique("nominations_congress_number_part_key").on(
+      table.congress,
+      table.number,
+      table.partNumber,
+    ),
+    index("nominations_received_idx").on(table.receivedOn),
+    index("nominations_outcome_on_idx").on(table.outcomeOn),
+    index("nominations_organization_idx").on(table.organization),
+    check(
+      "nominations_outcome_check",
+      isOneOf(table.outcome, nominationOutcomes),
+    ),
+    check(
+      "nominations_outcome_on_check",
+      sql`(${table.outcome} is null) = (${table.outcomeOn} is null)`,
+    ),
+    check(
+      "nominations_outcome_vote_check",
+      sql`(${table.outcomeVoteSession} is null) = (${table.outcomeVoteNumber} is null)`,
+    ),
+  ],
+);
+
+/**
+ * A post that a nomination names, from its detail. Congress.gov calls the entries `nominees`,
+ * but each is a post, or a list of people for one, and a nomination can have several.
+ */
+export const nominationPositions = pgTable(
+  "nomination_positions",
+  {
+    nominationId: bigint("nomination_id", { mode: "number" })
+      .notNull()
+      .references(() => nominations.id, { onDelete: "cascade" }),
+    // Congress.gov's own number of the entry within the nomination.
+    ordinal: integer().notNull(),
+    positionTitle: text("position_title"),
+    organization: text(),
+    // The sentence that introduces a list of people.
+    introText: text("intro_text"),
+    nomineeCount: integer("nominee_count"),
+  },
+  (table) => [primaryKey({ columns: [table.nominationId, table.ordinal] })],
+);
+
+/** An action on a nomination, in the order Congress.gov gives them. */
+export const nominationActions = pgTable(
+  "nomination_actions",
+  {
+    nominationId: bigint("nomination_id", { mode: "number" })
+      .notNull()
+      .references(() => nominations.id, { onDelete: "cascade" }),
+    position: integer().notNull(),
+    actionCode: text("action_code"),
+    actedOn: date("acted_on").notNull(),
+    // Congress.gov can leave the text out, as it does for a bill's action.
+    text: text(),
+    type: text(),
+  },
+  (table) => [primaryKey({ columns: [table.nominationId, table.position] })],
 );
