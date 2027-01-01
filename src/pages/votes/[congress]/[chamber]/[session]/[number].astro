@@ -66,15 +66,15 @@ const castIcons: Record<string, IconName> = {
   present: "present",
   "not-voting": "absent",
 };
+/** The names on this page, limited to a cast and a party. */
+const namesPath = (party: string, cast: string) =>
+  `${votePath(vote)}?${new URLSearchParams({ ...(party && { party }), cast })}#members`;
 const figures = groups.map(({ key, label, total }) => ({
   label,
   value: formatCount(total),
   // In an election the groups are the people voted for.
   icon: castIcons[key] ?? "person",
-  href:
-    total > 0
-      ? `${votePath(vote)}?cast=${encodeURIComponent(key)}#members`
-      : undefined,
+  href: total > 0 ? namesPath("", key) : undefined,
 }));
 ---
 
@@ -129,7 +129,7 @@ const figures = groups.map(({ key, label, total }) => ({
       <h2>The count</h2>
       <KeyFigures figures={figures} />
       <div class="card"><VoteBar groups={bars} /></div>
-      {hasSides && <VotePartyTable groups={groups} />}
+      {hasSides && <VotePartyTable groups={groups} hrefOf={namesPath} />}
     </section>
 
     <section>

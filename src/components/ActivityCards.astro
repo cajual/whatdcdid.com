@@ -25,7 +25,7 @@ const { cards, selected, congress } = Astro.props;
   {
     cards.map(({ key, total, previous, trend }) => (
       <li>
-        <a href={showPath(key, congress)} aria-current={key === selected ? "true" : undefined}>
+        <a class="lifts" href={showPath(key, congress)} aria-current={key === selected ? "true" : undefined}>
           <Icon name={cardIcons[key]} />
           <span class="label">{cardWords[key].label}</span>{" "}
           <b>{cardFigure(key, total)}</b>{" "}
@@ -76,10 +76,6 @@ const { cards, selected, congress } = Astro.props;
     border-radius: 8px;
     background: var(--surface);
     text-decoration: none;
-  }
-
-  a:hover {
-    border-color: var(--accent);
   }
 
   [aria-current] {

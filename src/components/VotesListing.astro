@@ -94,7 +94,7 @@ const congressName = `the ${ordinal(congress)} Congress`;
           {choices.map(({ name, options }) => (
             <nav aria-label={name}>
               <span class="name" aria-hidden="true">{name}</span>
-              <ul role="list">
+              <ul class="segments" role="list">
                 {options.map(({ label, href, current }) => (
                   <li>
                     <a class="button" href={href} aria-current={current ? "true" : undefined}>{label}</a>
@@ -109,7 +109,7 @@ const congressName = `the ${ordinal(congress)} Congress`;
           <ul class="kinds" role="list">
             {kinds.map(({ label, value, count }) => (
               <li>
-                <a href={listPath({ kind: value })} aria-current={value === kind ? "true" : undefined}>
+                <a class="lights" href={listPath({ kind: value })} aria-current={value === kind ? "true" : undefined}>
                   <span class="label">{label}</span>{" "}
                   <span class="count">{formatCount(count)}</span>
                   <svg aria-hidden="true">
@@ -186,15 +186,6 @@ const congressName = `the ${ordinal(congress)} Congress`;
     text-transform: uppercase;
   }
 
-  ul {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
   .note {
     color: var(--muted);
     font: var(--text-sm) / 1.5 var(--sans);
@@ -203,6 +194,9 @@ const congressName = `the ${ordinal(congress)} Congress`;
   .kinds {
     display: grid;
     gap: 0 2rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
     font: var(--text-sm) / 1.4 var(--sans);
   }
 
@@ -249,11 +243,6 @@ const congressName = `the ${ordinal(congress)} Congress`;
 
   li:first-child > a > svg {
     visibility: hidden;
-  }
-
-  .kinds a:hover svg,
-  .kinds [aria-current] svg {
-    fill: var(--ink);
   }
 
   @media (min-width: 62rem) {

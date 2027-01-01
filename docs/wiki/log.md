@@ -529,3 +529,7 @@ Design system is new: a colour for each section of the site, where colour may an
 ## [2026-12-31] update | Where a page leads
 
 Page frame describes the breadcrumb, the cards under "Keep exploring", and how to choose them. The links between related pages are now cards.
+
+## [2026-12-31] update | What answers the pointer and the keys
+
+Design system says how cards, rows, filters, and charts react, and when a number may be a link.

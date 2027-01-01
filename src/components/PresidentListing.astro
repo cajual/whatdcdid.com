@@ -84,14 +84,14 @@ const updates = updateWaitingSentence(
           <nav class="card" aria-label="Kind of document">
             <ul class="kinds" role="list">
               <li>
-                <a href={listPath({ kind: undefined })} aria-current={kind ? undefined : "true"}>
+                <a class="lights" href={listPath({ kind: undefined })} aria-current={kind ? undefined : "true"}>
                   <span class="label">All kinds</span>{" "}
                   <span class="count">{formatCount(countOf(months))}</span>
                 </a>
               </li>
               {counted.map(({ value, count }) => (
                 <li>
-                  <a href={listPath({ kind: value })} aria-current={value === kind ? "true" : undefined}>
+                  <a class="lights" href={listPath({ kind: value })} aria-current={value === kind ? "true" : undefined}>
                     <span class="label">{kindWords[value].many}</span>{" "}
                     <span class="count">{formatCount(count)}</span>
                     <svg aria-hidden="true">
@@ -130,8 +130,8 @@ const updates = updateWaitingSentence(
             <div class="card">
 <ul class="outcomes" role="list">
               {outcomes.map(({ label, detail, count, href }) => (
-                <li>
-                  <a href={href}>
+                <li class="linked lights">
+                  <a class="cover" href={href}>
                     <b>{formatCount(count)}</b>{" "}
                     <span class="label">{label}</span>
                   </a>{" "}
@@ -233,6 +233,7 @@ const updates = updateWaitingSentence(
     grid-template-columns: minmax(0, 1fr) auto;
     gap: var(--space-1) var(--space-3);
     align-items: center;
+    padding-block: var(--space-1);
     text-decoration: none;
   }
 
@@ -265,16 +266,9 @@ const updates = updateWaitingSentence(
     fill: var(--accent);
   }
 
-  a:hover svg,
-  [aria-current] svg {
-    fill: var(--ink);
-  }
-
   /* Forced colours do not reach the fill of a drawing. */
   @media (forced-colors: active) {
-    svg,
-    a:hover svg,
-    [aria-current] svg {
+    svg {
       fill: CanvasText;
     }
   }

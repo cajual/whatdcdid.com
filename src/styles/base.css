@@ -141,6 +141,22 @@ a:hover {
   margin-bottom: 0;
 }
 
+/* Everything that answers the pointer does it in this time, or at once for a reader who asks for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  a,
+  button,
+  .lifts,
+  .lifts .arrow,
+  .lights::before {
+    transition:
+      translate 0.15s ease-out,
+      box-shadow 0.15s ease-out,
+      border-color 0.15s ease-out,
+      background-color 0.15s ease-out,
+      opacity 0.15s ease-out;
+  }
+}
+
 /* A link that covers the card or the row it stands in, so that all of it can be clicked. */
 .linked {
   position: relative;
@@ -150,6 +166,55 @@ a:hover {
   position: absolute;
   inset: 0;
   content: "";
+}
+
+.cover:focus-visible {
+  outline: none;
+}
+
+.cover:focus-visible::after {
+  border-radius: 6px;
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* A second link in the card or the row stays above the one that covers it. */
+.linked a:not(.cover) {
+  position: relative;
+  z-index: 1;
+}
+
+/* A card that leads somewhere rises under the pointer, and its arrow moves on. */
+.lifts:hover {
+  border-color: var(--accent);
+  box-shadow: var(--shadow);
+  translate: 0 -2px;
+}
+
+.lifts:hover .arrow {
+  translate: 4px 0;
+}
+
+/* A row that leads somewhere lights up, a little wider than its text. */
+.lights {
+  position: relative;
+  isolation: isolate;
+}
+
+.lights::before {
+  position: absolute;
+  inset: 0 -0.6rem;
+  z-index: -1;
+  border-left: 4px solid var(--accent);
+  border-radius: 6px;
+  background: var(--highlight);
+  content: "";
+  opacity: 0;
+}
+
+.lights:hover::before,
+.lights[aria-current]::before {
+  opacity: 1;
 }
 
 /* A card with a figure or a link has an edge in the colour of its section. */
@@ -228,6 +293,35 @@ button[type="submit"],
   border-color: var(--ink);
   background: var(--ink);
   color: var(--bg);
+}
+
+/* The choices of a filter, on one track, with the one in force filled. */
+.segments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  width: fit-content;
+  margin: 0;
+  padding: 3px;
+  border: 1px solid var(--rule);
+  border-radius: 9px;
+  background: var(--surface2);
+  list-style: none;
+}
+
+.segments .button {
+  border-color: transparent;
+  background: none;
+}
+
+.segments .button:hover {
+  background: var(--highlight);
+}
+
+.segments .button[aria-current] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--surface);
 }
 
 /* Forced colours remove the filled background, so the current one needs a cue that stays. */

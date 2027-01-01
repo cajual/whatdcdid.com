@@ -1,0 +1,151 @@
+---
+// What a chart shows at each point, over the chart itself. A mouse or a finger on a point shows
+// its numbers without a script. The script makes the whole a slider, so that the arrow keys move
+// through the points and a chart takes one press of Tab and not thirty. Put it in the box that
+// the chart fills. The table under a chart has the same numbers.
+
+type Props = {
+  /** What the keys move through, such as "Day". */
+  name: string;
+  /** One for each point, from the left. */
+  tips: { title: string; lines: string[] }[];
+  /** Whether the first and the last point stand on the edges, as in a chart of lines. */
+  edges?: boolean;
+};
+
+const { name, tips, edges = false } = Astro.props;
+---
+
+<div class:list={["tips", { edges: edges && tips.length > 1 }]} data-name={name} aria-hidden="true">
+  {
+    tips.map(({ title, lines }, index) => (
+      <div class:list={["slot", { late: index >= tips.length / 2 }]}>
+        <p class="tip">
+          <b>{title}</b>{" "}
+          {lines.map((line) => <><span>{line}</span>{" "}</>)}
+        </p>
+      </div>
+    ))
+  }
+</div>
+
+<script>
+  import { stepTo } from "../lib/chart-tips";
+
+  for (const chart of document.querySelectorAll<HTMLElement>(".tips")) {
+    const slots = [...chart.children];
+    let at = slots.length - 1;
+    const show = (next: number) => {
+      slots[at]?.classList.remove("shown");
+      at = next;
+      slots[at]?.classList.add("shown");
+      chart.setAttribute("aria-valuenow", String(at + 1));
+      const words = slots[at]?.querySelectorAll("b, span") ?? [];
+      chart.setAttribute(
+        "aria-valuetext",
+        [...words].map((word) => word.textContent).join(", "),
+      );
+    };
+    chart.removeAttribute("aria-hidden");
+    chart.tabIndex = 0;
+    chart.setAttribute("role", "slider");
+    chart.setAttribute("aria-label", chart.dataset.name ?? "");
+    chart.setAttribute("aria-valuemin", "1");
+    chart.setAttribute("aria-valuemax", String(slots.length));
+    show(at);
+    chart.addEventListener("keydown", (event) => {
+      const next = stepTo(event.key, at, slots.length);
+      if (next === null) return;
+      event.preventDefault();
+      show(next);
+    });
+  }
+</script>
+
+<style>
+  .tips {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    border-radius: 4px;
+  }
+
+  .slot {
+    display: flex;
+    flex: 1;
+    justify-content: center;
+  }
+
+  /* Each point has the middle of its slot, so the two on the edges have half a slot. */
+  .edges .slot:is(:first-child, :last-child) {
+    flex: 0.5;
+  }
+
+  .edges .slot:first-child {
+    justify-content: start;
+  }
+
+  .edges .slot:last-child {
+    justify-content: end;
+  }
+
+  /* The line through the point. */
+  .slot::before {
+    border-left: 1px solid var(--muted);
+    content: "";
+    visibility: hidden;
+  }
+
+  .tip {
+    position: absolute;
+    top: 0.25rem;
+    right: 0.25rem;
+    z-index: 1;
+    display: grid;
+    margin: 0;
+    padding: 0.4rem 0.7rem;
+    border: 1px solid var(--rule);
+    border-left: 4px solid var(--accent);
+    border-radius: 6px;
+    background: var(--surface);
+    box-shadow: var(--shadow);
+    font: var(--text-xs) / 1.45 var(--sans);
+    white-space: nowrap;
+    pointer-events: none;
+    visibility: hidden;
+  }
+
+  /* On a phone it stands in the corner away from the point, where it cannot leave the chart. */
+  .late .tip {
+    right: auto;
+    left: 0.25rem;
+  }
+
+  /* With more room it stands beside the point, on the side with more of the chart. */
+  @media (min-width: 48rem) {
+    .slot {
+      position: relative;
+    }
+
+    .tip {
+      right: auto;
+      left: calc(50% + 0.5rem);
+    }
+
+    .late .tip {
+      right: calc(50% + 0.5rem);
+      left: auto;
+    }
+  }
+
+  b {
+    font: 700 0.95rem / 1.4 var(--head);
+  }
+
+  .slot:hover::before,
+  .slot:hover .tip,
+  .tips:focus-visible:not(:hover) .shown::before,
+  .tips:focus-visible:not(:hover) .shown .tip {
+    visibility: visible;
+  }
+</style>

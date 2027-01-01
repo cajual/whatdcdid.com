@@ -51,7 +51,7 @@ const kept = stillPassed(congress, counts);
     {
       shown.map(({ kind, label, detail, count, href }) => (
         <li>
-          <a class={kind} href={href}>
+          <a class={`${kind} lifts`} href={href}>
             <span class="count"><Icon name={kind === "law" ? "law" : "half"} /> <b>{formatCount(count)}</b></span>{" "}
             <span class="label">{label}</span>{" "}
             <small>{detail}</small>
@@ -67,7 +67,7 @@ const kept = stillPassed(congress, counts);
           <small>{doubts.length > 0 ? "No number to show yet." : "This site has none from the current term yet."}</small>
         </div>
       ) : (
-        <a data-section="president" href={`${presidentPath({ kind: "executive-order" })}#list`}>
+        <a class="lifts" data-section="president" href={`${presidentPath({ kind: "executive-order" })}#list`}>
           <span class="count"><Icon name="president" /> <b>{formatCount(orders)}</b></span>{" "}
           <span class="label">Executive orders</span>{" "}
           <small>Signed since the president's term began on {formatDate(TERM_START)}, and published in the Federal Register</small>
@@ -133,10 +133,6 @@ const kept = stillPassed(congress, counts);
     border-radius: 8px;
     background: var(--surface);
     text-decoration: none;
-  }
-
-  li a:hover {
-    border-color: var(--accent);
   }
 
   /* Green and amber stand for a stage and not for a section. */

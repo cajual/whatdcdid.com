@@ -42,7 +42,7 @@ const selectedStages = selected ? stagesOf(selected) : [];
       <ul role="list">
         {group.map(({ stage, count }) => (
           <li>
-            <a href={hrefOf(stage)} aria-current={selectedStages.includes(stage) ? "true" : undefined}>
+            <a class="lights" href={hrefOf(stage)} aria-current={selectedStages.includes(stage) ? "true" : undefined}>
               <span class="label">{stageLabel(stage, type)}</span>{" "}
               <span class="count">{formatCount(count)}</span>
               <svg aria-hidden="true">
@@ -113,8 +113,4 @@ const selectedStages = selected ? stagesOf(selected) : [];
     forced-color-adjust: none;
   }
 
-  a:hover svg,
-  [aria-current] svg {
-    fill: var(--ink);
-  }
 </style>

@@ -155,7 +155,7 @@ for (const [name, options] of [
     expect((await styleOf("#hatch .stripe")).fill).toBe(solid?.fill);
     expect((await styleOf("#hatch .paper")).fill).toBe(empty?.fill);
     const card = await chart
-      .locator("..")
+      .locator("xpath=ancestor::*[contains(@class, 'card')][1]")
       .evaluate((element) => getComputedStyle(element).backgroundColor);
     expect(empty?.fill).toBe(card);
   });

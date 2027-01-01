@@ -41,11 +41,14 @@ const updates = updateWaitingSentence(undefined, counts);
         <h2>Bills and resolutions by topic</h2>
         <ul role="list" aria-label="Topics">
           {counts.map(({ topic, count, laws }) => (
-            <li>
-              <a class="card" href={topicPath(topic, { congress })}>
-                <span class="label">{topic.label}</span>{" "}
+            <li class="card edged linked lifts">
+                <a class="label cover" href={topicPath(topic, { congress })}>{topic.label}</a>{" "}
                 <span class="count"><b>{formatCount(count)}</b> {count === 1 ? "bill" : "bills"}</span>{" "}
-                <span class="laws">{formatCount(laws)} of these became law</span>
+                {laws > 0 ? (
+                  <a class="laws" href={topicPath(topic, { congress, stage: "became-law" })}>{formatCount(laws)} of these became law</a>
+                ) : (
+                  <span class="laws">{formatCount(laws)} of these became law</span>
+                )}
                 <svg aria-hidden="true">
                   {count > 0 && (
                     <>
@@ -54,7 +57,6 @@ const updates = updateWaitingSentence(undefined, counts);
                     </>
                   )}
                 </svg>
-              </a>
             </li>
           ))}
         </ul>
@@ -78,31 +80,18 @@ const updates = updateWaitingSentence(undefined, counts);
     list-style: none;
   }
 
-  a.card {
+  .card {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-rows: 1fr auto auto;
     gap: var(--space-1) var(--space-3);
     align-items: baseline;
-    height: 100%;
     font: var(--text-sm) / 1.4 var(--sans);
-    text-decoration: none;
-  }
-
-  a.card:hover {
-    border-color: var(--ink);
   }
 
   .label {
     grid-column: 1 / -1;
     font: 700 1.2rem / 1.25 var(--head);
-    text-decoration-line: underline;
-    text-decoration-color: var(--brand);
-    text-underline-offset: 0.2em;
-  }
-
-  a.card:hover .label {
-    text-decoration-thickness: 2px;
   }
 
   b {
@@ -124,10 +113,6 @@ const updates = updateWaitingSentence(undefined, counts);
     fill: var(--accent);
     /* Keeps the bar when a forced-colours mode replaces the colours. */
     forced-color-adjust: none;
-  }
-
-  a.card:hover svg {
-    fill: var(--ink);
   }
 
   @media (min-width: 40rem) {

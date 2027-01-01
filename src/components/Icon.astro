@@ -12,7 +12,7 @@ type Props = {
 const { name, tile = false } = Astro.props;
 ---
 
-<svg class:list={["icon", { tile }]} viewBox="0 0 24 24" aria-hidden="true"><path d={icons[name]} /></svg>
+<svg class:list={["icon", { tile, arrow: name === "arrow" }]} viewBox="0 0 24 24" aria-hidden="true"><path d={icons[name]} /></svg>
 
 <style>
   svg {

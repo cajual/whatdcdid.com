@@ -19,7 +19,7 @@ const { links } = Astro.props;
 <ul role="list">
   {
     links.map(({ label, href, icon, line, isCurrent = false }) => (
-      <li class:list={[isCurrent ? "current" : "linked"]} data-section={sectionOf(href.replace(/[?#].*/, "")) ?? "none"}>
+      <li class:list={isCurrent ? "current" : "linked lifts"} data-section={sectionOf(href.replace(/[?#].*/, "")) ?? "none"}>
         <Icon name={icon} tile />
         <div class="text">
           {isCurrent ? <span aria-current="page" class="label">{label}</span> : <a class="label cover" href={href}>{label}</a>}{" "}

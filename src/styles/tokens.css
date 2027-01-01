@@ -36,7 +36,7 @@
   --agencies: #a8480a;
   --money: #4d6b10;
   /* Behind the thing that is chosen or pointed at. */
-  --highlight: #f4e6c4;
+  --highlight: #f8eed5;
 
   --head: "Archivo Narrow", "Arial Narrow", system-ui, sans-serif;
   --sans: system-ui, sans-serif;
@@ -56,6 +56,8 @@
   --space-6: 4rem;
 
   --radius: 10px;
+  /* Under a card that the pointer lifts, and under the numbers of a chart. */
+  --shadow: 0 4px 14px rgb(0 0 0 / 0.14);
 
   /* The widest a page gets, with its gutters. It grows with the root font size in base.css. */
   --page-width: 100rem;

@@ -12,6 +12,7 @@ import {
   monthLabels,
 } from "../lib/president";
 import type { MonthCount } from "../queries/president";
+import ChartTips from "./ChartTips.astro";
 
 // The documents of each month as one bar. Every position is a share of the drawing, so the text
 // keeps its size when the chart is narrow.
@@ -51,6 +52,7 @@ const kinds = presidentialDocumentKinds.filter(
 ---
 
 <div class="card">
+  <div class="plot">
   <svg class="chart" role="img" aria-label={chartDescription(months)}>
     <defs>
       <pattern id="hatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
@@ -73,6 +75,17 @@ const kinds = presidentialDocumentKinds.filter(
       ))
     }
   </svg>
+    <ChartTips
+      name="Month"
+      tips={months.map(({ month, total, counts: parts }) => ({
+        title: formatMonth(month),
+        lines: [
+          `Total: ${formatCount(total)}`,
+          ...chartParts.map(({ label }, part) => `${label}: ${formatCount(parts[part] ?? 0)}`),
+        ],
+      }))}
+    />
+  </div>
   <ul role="list" aria-label="Parts of each bar, from the bottom up">
     {
       chartParts.map(({ key, label }) => (
@@ -110,11 +123,16 @@ const kinds = presidentialDocumentKinds.filter(
 
 <style>
   /* The values stand in the margin on the left and the months in the one below. */
-  .chart {
-    display: block;
-    width: calc(100% - 2.25rem);
+  .plot {
+    position: relative;
     height: clamp(11rem, 22vw, 17rem);
     margin: 0.75rem 0 2.5rem 2.25rem;
+  }
+
+  .chart {
+    display: block;
+    width: 100%;
+    height: 100%;
     overflow: visible;
   }
 

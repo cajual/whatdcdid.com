@@ -63,13 +63,13 @@ const rows = votes.map((vote) => {
   <ul class={layout} role="list" aria-label={label}>
     {
       rows.map(({ vote, headline, outcome, tie, amendment, bill, title, counts, share }) => (
-        <li>
+        <li class="linked lights">
           <div class="when">
             <time datetime={vote.votedOn}>{formatDate(vote.votedOn)}</time>{" "}
             <span class="chamber">{chamberNames[vote.chamber]}</span>
           </div>{" "}
           <div class="what">
-            <a class="headline" href={votePath(vote)}>{headline}</a>{" "}
+            <a class="headline cover" href={votePath(vote)}>{headline}</a>{" "}
             {(amendment || bill || title) && (
               <p class="about">
                 {amendment}{amendment && bill && ", "}

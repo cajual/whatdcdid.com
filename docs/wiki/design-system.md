@@ -37,6 +37,19 @@ Each has a contrast of at least 4.5 to 1 on the page and on a card in its theme,
 - `card edged` is a card with the accent along its top.
 - `ExternalLink` is for links that leave the site. [Page frame](page-frame.md#using-the-frame) says how it works.
 
+## What answers the pointer and the keys
+
+These classes are in `src/styles/base.css`.
+
+- `linked` on a card or a row, with `cover` on its one main link, makes all of it lead to that link. A second link inside stays above the first and keeps its own page. Never nest links or add a click handler for this.
+- `lifts` is for a card that leads somewhere: it rises, and its arrow moves. `lights` is for a row: `--highlight` appears behind it with a line in the accent, and stays there on the row in force. The light is a little wider than the text, so the text keeps the page's edges.
+- `segments` is the track for the choices of a filter that are links, with the one in force filled. A filter that is a form is followed by `ActiveFilters`, which names each filter in force and takes it off.
+- Every change takes 0.15 seconds, and none for a reader who asks for less motion. Add a new one to the same rule.
+
+`ChartTips` shows the numbers of a chart at the point under the pointer. CSS does that, so it works without scripts. A script makes the chart one slider for the keyboard, because 30 stops for the Tab key would be a trap. The numbers must be ones that the table under the chart has too. Put it beside the drawing, in a box of the same size with `position: relative`.
+
+A number that is a total leads to the list it counts only if that list has exactly as many entries. The counts on `/bills/parties` of bills introduced do not, because the list also has reserved numbers. This site has no list of the bills a member cosponsored, or of the votes a member missed.
+
 ## Forced colours
 
 A forced-colours mode such as Windows High Contrast replaces colours and removes shadows and tints. Headings get a plain border there, and icons are drawn in the text's colour. Check a new piece with Playwright's `forcedColors: "active"`.

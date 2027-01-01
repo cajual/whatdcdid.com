@@ -1,0 +1,102 @@
+import { expect, test } from "@playwright/test";
+
+// What answers the pointer and the keys. Everything here also has a plain link or a table.
+
+test("the whole row of a bill leads to it, and a second link in a row keeps its own page", async ({
+  page,
+}) => {
+  await page.goto("/bills");
+  const row = page
+    .getByRole("list", { name: "Bills and resolutions" })
+    .getByRole("listitem")
+    .first();
+  const href = await row.getByRole("link").getAttribute("href");
+  const box = await row.boundingBox();
+  await row.click({ position: { x: (box?.width ?? 0) - 5, y: 5 } });
+  await expect(page).toHaveURL(href ?? "");
+
+  await page.goto("/votes");
+  const bill = page
+    .getByRole("list", { name: "Votes" })
+    .getByRole("link", { name: /^H\.R\. \d+$/ })
+    .first();
+  const billPage = await bill.getAttribute("href");
+  await bill.click();
+  await expect(page).toHaveURL(billPage ?? "");
+});
+
+for (const [path, name] of [
+  ["/", "Day"],
+  ["/votes/parties", "Month"],
+  ["/president", "Month"],
+] as const) {
+  test(`the chart on ${path} shows its numbers to the pointer and the keys`, async ({
+    page,
+  }) => {
+    await page.goto(path);
+    const chart = page.getByRole("slider", { name });
+    const shown = chart.locator(".tip:visible");
+    await expect(shown).toHaveCount(0);
+
+    await page.keyboard.press("Tab");
+    await chart.focus();
+    await expect(shown).toHaveCount(1);
+    await page.keyboard.press("Home");
+    const first = await chart
+      .locator(".tip")
+      .first()
+      .locator("b")
+      .textContent();
+    await expect(shown.locator("b")).toHaveText(first ?? "");
+    await expect(chart).toHaveAttribute(
+      "aria-valuetext",
+      new RegExp(`^${first}, `),
+    );
+    // The table has the same day or month.
+    await expect(
+      page.locator("details tbody th").filter({ hasText: first ?? "" }),
+    ).toHaveCount(1);
+
+    await chart.blur();
+    await expect(shown).toHaveCount(0);
+    await chart.hover();
+    await expect(shown).toHaveCount(1);
+  });
+}
+
+test("a chart shows its numbers to the pointer without scripts", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto("/president");
+  await page.locator(".tips").hover();
+  await expect(page.locator(".tip:visible")).toHaveCount(1);
+  await context.close();
+});
+
+test("nothing moves for a reader who asks for less motion", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const times = await page
+    .locator("a, button, .lifts, .lights")
+    .evaluateAll((all) =>
+      all.map((element) => getComputedStyle(element).transitionDuration),
+    );
+  expect(new Set(times)).toEqual(new Set(["0s"]));
+});
+
+test("a filter in force is named, and its link takes off only that one", async ({
+  page,
+}) => {
+  await page.goto("/bills?type=hr&stage=in-committee");
+  const inForce = page.getByRole("list", { name: "Filters in force" });
+  await expect(inForce.getByRole("link")).toHaveText([
+    /Stage: In committee/,
+    /Type: House bills/,
+  ]);
+  await inForce.getByRole("link", { name: /Stage/ }).click();
+  await expect(page).toHaveURL("/bills?congress=119&type=hr#list");
+});

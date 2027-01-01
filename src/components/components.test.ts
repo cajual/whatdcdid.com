@@ -2066,6 +2066,7 @@ test("the party table has every cast, a zero for nobody, and the totals", async 
       castGroup("yea", "Yes", [1, 3, 0]),
       castGroup("nay", "No", [1, 0, 1]),
     ],
+    hrefOf: (party: string, cast: string) => `?party=${party}&cast=${cast}`,
   });
   const cells = [...html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)].map(
     ([, row = ""]) => textOf(row),
@@ -2076,6 +2077,13 @@ test("the party table has every cast, a zero for nobody, and the totals", async 
     "R Republican 3 0",
     "ID ID 0 1",
     "All 4 2",
+  ]);
+  // A zero has no names to lead to.
+  expect(linksIn(html).map(({ href, text }) => [href, text])).toEqual([
+    ["?party=D&cast=yea", "1"],
+    ["?party=D&cast=nay", "1"],
+    ["?party=R&cast=yea", "3"],
+    ["?party=ID&cast=nay", "1"],
   ]);
 });
 
@@ -2701,11 +2709,16 @@ describe("topics", () => {
       href?.startsWith("/topics/"),
     );
     expect(cards.map(({ href, text }) => [href, text])).toEqual([
+      ["/topics/schools-and-education?congress=119", "Schools and education"],
       [
-        "/topics/schools-and-education?congress=119",
-        "Schools and education 4 bills 1 of these became law",
+        "/topics/schools-and-education?congress=119&stage=became-law",
+        "1 of these became law",
       ],
-      ["/topics/taxes?congress=119", "Taxes 0 bills 0 of these became law"],
+      ["/topics/taxes?congress=119", "Taxes"],
+    ]);
+    expect(stepsIn(html).map(({ text }) => text)).toEqual([
+      "Schools and education 4 bills 1 of these became law",
+      "Taxes 0 bills 0 of these became law",
     ]);
     // The first is the longest, and a topic without bills has no bar.
     expect(html.match(/<rect\b[^>]*>/g)).toHaveLength(2);

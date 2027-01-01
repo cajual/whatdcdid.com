@@ -20,10 +20,10 @@ const { figures } = Astro.props;
 <dl class="numbers">
   {
     figures.map(({ label, value, icon, href }) => (
-      <div class:list={["figure", { link: href }]}>
+      <div class:list={["figure", { "linked lifts": href }]}>
         <Icon name={icon} tile />
         <div>
-          <dt>{href ? <a href={href}>{label}</a> : label}</dt>{" "}
+          <dt>{href ? <a class="cover" href={href}>{label}</a> : label}</dt>{" "}
           <dd>{value}</dd>{" "}
         </div>
       </div>
@@ -40,7 +40,6 @@ const { figures } = Astro.props;
   }
 
   .figure {
-    position: relative;
     display: flex;
     gap: 0.75rem;
     align-items: flex-start;
