@@ -1,5 +1,6 @@
 ---
 import BranchHeading from "./BranchHeading.astro";
+import MoreLink from "./MoreLink.astro";
 
 // The president's part of the home page's three branches: what the president's page has.
 
@@ -23,7 +24,6 @@ const counts = !hasBills
     kind="president"
     name="President"
     does="carries them out"
-    link={{ label: "President page", href: "/president" }}
   />
   <div class="card">
     <p>
@@ -31,6 +31,7 @@ const counts = !hasBills
     </p>
     <p>The president's travel and meetings with foreign leaders are not on this site yet.</p>
   </div>
+  <MoreLink label="President page" href="/president" />
 </section>
 
 <style>

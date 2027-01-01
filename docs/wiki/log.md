@@ -525,3 +525,7 @@ Page frame says how a page links to another host, and which test fails on a link
 ## [2026-12-31] add | Design system
 
 Design system is new: a colour for each section of the site, where colour may and may not be used, the icons, and the shared pieces. Page frame and the home page no longer describe black rules and a grey line for the Senate.
+
+## [2026-12-31] update | Where a page leads
+
+Page frame describes the breadcrumb, the cards under "Keep exploring", and how to choose them. The links between related pages are now cards.

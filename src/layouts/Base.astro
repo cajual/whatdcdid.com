@@ -2,10 +2,13 @@
 import bold from "../assets/fonts/ArchivoNarrow-Bold.woff2?url";
 import semiBold from "../assets/fonts/ArchivoNarrow-SemiBold.woff2?url";
 import LastUpdated from "../components/LastUpdated.astro";
+import PageCards from "../components/PageCards.astro";
 import SearchForm from "../components/SearchForm.astro";
 import SiteNav from "../components/SiteNav.astro";
 import ThemeToggle from "../components/ThemeToggle.astro";
+import Trail from "../components/Trail.astro";
 import type { VotesBehind } from "../ingest/freshness";
+import type { PageLink } from "../lib/next-pages";
 import { sectionOf } from "../lib/sections";
 import { themeBootScript } from "../lib/theme";
 import "../styles/tokens.css";
@@ -20,6 +23,10 @@ type Props = {
   sources: string[];
   /** On a page with votes, the chambers whose votes may be behind. See `votesFreshness`. */
   behind?: VotesBehind[];
+  /** Where the page is in the site. A page where a section starts has none. */
+  trail?: { above?: { label: string; href: string }[]; current: string };
+  /** Two to four pages to go to from here. */
+  next?: PageLink[];
   /** What the search field holds, on the page of its results. */
   searchQuery?: string;
   /** Asks search engines to leave the page out. */
@@ -32,6 +39,8 @@ const {
   lastUpdated,
   sources,
   behind,
+  trail,
+  next,
   searchQuery,
   noindex,
 } = Astro.props;
@@ -59,9 +68,18 @@ const {
         <ThemeToggle />
       </div>
     </header>
-    <main id="main" class="wrap" tabindex="-1">
+    {trail && <div class="wrap"><Trail {...trail} /></div>}
+    <main id="main" class:list={["wrap", { "under-trail": trail }]} tabindex="-1">
       <slot />
     </main>
+    {
+      next && (
+        <nav class="wrap next" aria-labelledby="next">
+          <h2 id="next">Keep exploring</h2>
+          <PageCards links={next} />
+        </nav>
+      )
+    }
     {
       lastUpdated !== undefined && (
         <footer>
@@ -167,6 +185,14 @@ const {
   main {
     flex-grow: 1;
     padding-block: 2rem var(--space-5);
+  }
+
+  .under-trail {
+    padding-top: 1rem;
+  }
+
+  .next {
+    padding-bottom: var(--space-5);
   }
 
   /* The skip link moves focus here. It is not a control, so it needs no outline. */

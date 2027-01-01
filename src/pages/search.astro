@@ -5,6 +5,7 @@ import Sources from "../components/Sources.astro";
 import { db } from "../db/instance";
 import Base from "../layouts/Base.astro";
 import { congressFromParam } from "../lib/congress-param";
+import { pageLinks } from "../lib/next-pages";
 import { now } from "../lib/now";
 import { normalizeQuery, searchableSentence } from "../lib/search";
 import { SITE_NAME } from "../lib/site";
@@ -15,6 +16,7 @@ import { searchPage } from "../queries/search";
 const time = now();
 const { searchParams } = Astro.url;
 const congress = congressFromParam(searchParams.get("congress"), time);
+const pages = pageLinks(congress);
 const query = normalizeQuery(searchParams.get("q") ?? "");
 
 const results = query
@@ -28,6 +30,8 @@ const results = query
   sources={["Congress.gov"]}
   searchQuery={query}
   noindex
+  trail={{ current: "Search" }}
+  next={[pages.topics, pages.bills, pages.members, pages.votes]}
 >
   <h1>{query ? `Search results for “${query}”` : "Search"}</h1>
   <CongressSwitch current={congress} now={time} />

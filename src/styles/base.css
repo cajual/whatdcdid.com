@@ -141,6 +141,17 @@ a:hover {
   margin-bottom: 0;
 }
 
+/* A link that covers the card or the row it stands in, so that all of it can be clicked. */
+.linked {
+  position: relative;
+}
+
+.cover::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
 /* A card with a figure or a link has an edge in the colour of its section. */
 .card.edged {
   border-top: 4px solid var(--accent);

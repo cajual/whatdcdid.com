@@ -4,11 +4,13 @@ import Sources from "../components/Sources.astro";
 import { db } from "../db/instance";
 import { TERM_START } from "../federal-register/schemas";
 import Base from "../layouts/Base.astro";
+import { billsPath } from "../lib/bills-list";
 import { congressFromParam } from "../lib/congress-param";
 import { formatDate } from "../lib/format";
+import { pageLinks } from "../lib/next-pages";
 import { now } from "../lib/now";
 import { parsePresidentParams } from "../lib/president";
-import { SITE_NAME } from "../lib/site";
+import { SITE_NAME, votesPath } from "../lib/site";
 import { voteSources } from "../lib/votes";
 import { presidentPage } from "../queries/president";
 
@@ -23,9 +25,15 @@ const { updated, sources, ...listing } = await presidentPage(db, {
   page,
   congress,
 });
+const pages = pageLinks(congress);
 ---
 
-<Base title={`President | ${SITE_NAME}`} lastUpdated={updated} sources={sources}>
+<Base title={`President | ${SITE_NAME}`} lastUpdated={updated} sources={sources} next={[
+  { ...pages.bills, label: "Bills that became law", href: billsPath({ congress, stage: "became-law" }), icon: "law", line: "The newest laws of this Congress." },
+  { ...pages.votes, label: "Votes on nominations", href: votesPath({ congress, kind: "nomination" }), line: "Senate votes on the people the president chose." },
+  pages.members,
+  pages.method,
+]}>
   <h1>President</h1>
   {
     listing.president && (

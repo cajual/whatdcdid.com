@@ -1,7 +1,11 @@
 ---
 import ExternalLink from "../components/ExternalLink.astro";
 import Sources from "../components/Sources.astro";
-import { congressStartYear, coveredCongresses } from "../congress/congresses";
+import {
+  congressStartYear,
+  coveredCongresses,
+  currentCongress,
+} from "../congress/congresses";
 import {
   type BillStage,
   billStages,
@@ -11,6 +15,8 @@ import {
 import { TERM_START } from "../federal-register/schemas";
 import Base from "../layouts/Base.astro";
 import { formatDate, ordinal } from "../lib/format";
+import { pageLinks } from "../lib/next-pages";
+import { now } from "../lib/now";
 import { kindDefinitions, kindWords } from "../lib/president";
 import { SITE_NAME } from "../lib/site";
 import { stageLabel } from "../lib/stages";
@@ -59,13 +65,16 @@ const stageMeanings: Record<BillStage, string> = {
     "One chamber agreed to a resolution that only it votes on, or both chambers agreed to a concurrent resolution with the same text.",
   died: "The Congress ended with the bill at “Introduced”, “In committee”, “Passed the House”, “Passed the Senate”, or “House and Senate versions differ”. Bills at every other stage keep it when the Congress ends. A bill listed as “No stage determined” moves here too, with two exceptions. One is a bill that both chambers have passed. The other is a bill for which Congress.gov gives a latest action but no list of actions. A bill with a change waiting does not move before the change is loaded.",
 };
+
+const pages = pageLinks(currentCongress(now()));
 ---
 
 <Base
   title={`Methodology | ${SITE_NAME}`}
   lastUpdated={undefined}
   sources={[]}
->
+
+  trail={{ current: "How this works" }} next={[pages.bills, pages.votes, pages.members, pages.president]}>
   <h1>Methodology</h1>
   <p>
     {SITE_NAME} copies the public record of bills, members, and votes from Congress.gov and from the Senate, and the president's documents from the Federal Register. From that record it works out a few things of its own, such as the stage a bill has reached and the numbers on each page. This page says where everything comes from and how it is worked out. On this page, “bill” means a bill or a resolution of any type.

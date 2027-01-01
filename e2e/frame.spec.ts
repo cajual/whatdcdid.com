@@ -290,14 +290,20 @@ test("in forced colours only the current navigation link has a line under it", a
       links.map((link) => [
         link.textContent?.trim(),
         getComputedStyle(link).borderBottomWidth,
-        link.getBoundingClientRect().height,
       ]),
     );
   expect(
     lines.filter(([, width]) => width !== "0px").map(([label]) => label),
   ).toEqual(["Members"]);
   // The line replaces padding of the same height, so the current link is no taller.
-  expect(new Set(lines.map(([, , height]) => height)).size).toBe(1);
+  const heights = await page
+    .getByRole("banner")
+    .getByRole("navigation")
+    .getByRole("link")
+    .evaluateAll((links) =>
+      links.map((link) => link.getBoundingClientRect().height),
+    );
+  expect(new Set(heights).size).toBe(1);
 });
 
 test("the navigation marks the part of the site that a page belongs to", async ({
@@ -343,7 +349,7 @@ for (const { name, pages } of [
     const row = page.getByRole("navigation", { name });
     for (const [label, path] of pages) {
       await page.goto(path);
-      await expect(row.getByRole("listitem")).toHaveText(
+      await expect(row.getByRole("listitem").locator(".label")).toHaveText(
         pages.map(([each]) => each),
       );
       await expect(row.locator("[aria-current=page]")).toHaveText([label]);
@@ -407,26 +413,43 @@ test("a later page of a list is still the page shown", async ({ page }) => {
   }
 });
 
-test("the labels in a row of related pages stay apart in a browser that draws no dot", async ({
-  page,
-}) => {
+test("the cards in a row of related pages stay apart", async ({ page }) => {
   await page.goto("/bills");
   const list = page
     .getByRole("navigation", { name: "Ways to see the bills" })
     .getByRole("list");
   const gap = await list.evaluate((ul) => getComputedStyle(ul).columnGap);
   expect(Number.parseFloat(gap)).toBeGreaterThan(0);
+});
 
-  // An older browser skips the value with a text for screen readers and needs the plain one.
-  const files = await page
-    .locator('link[rel="stylesheet"]')
-    .evaluateAll((links) =>
-      links.map((link) => (link as HTMLLinkElement).href),
+test("every page below a section leads back to it, and every page leads on", async ({
+  page,
+}) => {
+  for (const path of pagePaths) {
+    // The home page ends with its own cards, under "New here?".
+    if (/^\/($|\?)/.test(path)) continue;
+    await page.goto(path);
+    const next = page.getByRole("navigation", { name: "Keep exploring" });
+    const links = await next
+      .getByRole("link")
+      .evaluateAll((all) => all.map((link) => link.getAttribute("href") ?? ""));
+    expect(links.length, path).toBeGreaterThanOrEqual(2);
+    expect(links.length, path).toBeLessThanOrEqual(4);
+    expect(new Set(links).size, path).toBe(links.length);
+    expect(links, path).not.toContain(path);
+  }
+  for (const [path, trail] of [
+    ["/bills/119/hr/1", ["Congress", "Bills", "H.R. 1"]],
+    ["/bills/parties", ["Congress", "Bills", "By party"]],
+    ["/votes/members", ["Congress", "Votes", "How each member voted"]],
+    ["/members", ["Congress", "Members"]],
+    ["/methodology", ["Home", "How this works"]],
+  ] as const) {
+    await page.goto(path);
+    const steps = page.getByRole("navigation", { name: "Breadcrumb" });
+    await expect(steps.getByRole("listitem"), path).toHaveText([...trail]);
+    await expect(steps.locator("[aria-current=page]")).toHaveText(
+      trail.at(-1) ?? "",
     );
-  const sheets = await Promise.all(
-    files.map(async (file) => (await page.request.get(file)).text()),
-  );
-  const inline = await page.locator("style").allTextContents();
-  const css = [...sheets, ...inline].join("\n");
-  expect(css).toMatch(/content:\s*"·";\s*content:\s*"·"\s*\/\s*""/);
+  }
 });

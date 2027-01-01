@@ -2,6 +2,8 @@
 import MemberProfile from "../../components/MemberProfile.astro";
 import { db } from "../../db/instance";
 import Base from "../../layouts/Base.astro";
+import { membersPath } from "../../lib/members";
+import { afterMember } from "../../lib/next-pages";
 import { now } from "../../lib/now";
 import { pageParam } from "../../lib/page-param";
 import { SITE_NAME } from "../../lib/site";
@@ -15,13 +17,16 @@ const found =
   isMemberId(bioguideId) && (await memberPage(db, bioguideId, page, time));
 if (!found) return new Response(null, { status: 404 });
 const { updated, sources, behind, ...record } = found;
+const { member, votes } = record;
 ---
 
 <Base
-  title={`${record.member.name} | ${SITE_NAME}`}
+  title={`${member.name} | ${SITE_NAME}`}
   lastUpdated={updated}
   sources={sources}
   behind={behind}
+  trail={{ above: [{ label: "Members", href: membersPath({ congress: votes.congress }) }], current: member.name }}
+  next={afterMember({ ...member, congress: votes.congress, votes: votes.total })}
 >
   <MemberProfile {...record} now={time} />
 </Base>

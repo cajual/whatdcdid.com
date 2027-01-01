@@ -12,9 +12,9 @@ import {
   chamberNames,
   formatCount,
   formatDate,
-  ordinal,
 } from "../../../../../lib/format";
 import type { IconName } from "../../../../../lib/icons";
+import { afterVote } from "../../../../../lib/next-pages";
 import { SITE_NAME, votePath, votesPath } from "../../../../../lib/site";
 import { parseVoteParams } from "../../../../../lib/vote-params";
 import {
@@ -83,10 +83,9 @@ const figures = groups.map(({ key, label, total }) => ({
   lastUpdated={updated}
   sources={sources}
   behind={behind}
+  trail={{ above: [{ label: "Votes", href: votesPath({ congress: vote.congress }) }], current: shortName }}
+  next={afterVote({ ...vote, bill: bill?.title == null ? null : bill })}
 >
-  <nav class="trail" aria-label="Breadcrumb">
-    <a href={votesPath({ congress: vote.congress })}>Votes in the {ordinal(vote.congress)} Congress</a>
-  </nav>
   <p class="label">
     {chamberNames[vote.chamber]} · <time datetime={vote.votedOn}>{formatDate(vote.votedOn)}</time> · <span>{shortName}</span>
   </p>
@@ -150,11 +149,6 @@ const figures = groups.map(({ key, label, total }) => ({
 </Base>
 
 <style>
-  .trail {
-    margin-bottom: var(--space-3);
-    font-size: var(--text-sm);
-  }
-
   .label {
     margin-bottom: var(--space-2);
     color: var(--muted);

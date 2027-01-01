@@ -7,6 +7,7 @@ import { db } from "../../db/instance";
 import Base from "../../layouts/Base.astro";
 import { congressFromParam } from "../../lib/congress-param";
 import { ordinal } from "../../lib/format";
+import { pageLinks } from "../../lib/next-pages";
 import { now } from "../../lib/now";
 import { billPages } from "../../lib/related-pages";
 import { SITE_NAME } from "../../lib/site";
@@ -21,6 +22,7 @@ const congress = congressFromParam(
 );
 const { updated, ...counted } = await topicsPage(db, congress);
 
+const pages = pageLinks(congress);
 const congressName = `${ordinal(congress)} Congress`;
 ---
 
@@ -28,6 +30,8 @@ const congressName = `${ordinal(congress)} Congress`;
   title={`Topics, ${congressName} | ${SITE_NAME}`}
   lastUpdated={updated}
   sources={["Congress.gov"]}
+  trail={{ current: "Topics" }}
+  next={[pages.votes, pages.members, pages.president]}
 >
   <h1>Topics in the {congressName}</h1>
   <RelatedPages name="Ways to see the bills" links={billPages({ congress })} />

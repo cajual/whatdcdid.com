@@ -6,6 +6,7 @@ import { billPages, votePages } from "../lib/related-pages";
 import { stageAsOf, stageLabel } from "../lib/stages";
 import type { HomeBill } from "../queries/home";
 import BranchHeading from "./BranchHeading.astro";
+import MoreLink from "./MoreLink.astro";
 
 type Props = {
   congress: number;
@@ -29,7 +30,6 @@ const items = [
     kind="congress"
     name="Congress"
     does="makes the laws"
-    link={{ label: "All bills", href: billsPath({ congress }) }}
   />
   {
     items.length > 0 ? (
@@ -71,6 +71,7 @@ const items = [
       {links.map(({ label, href }) => <a class="button" href={href}>{label}</a>)}
     </p>
   ))}
+  <MoreLink label="All bills" href={billsPath({ congress })} />
 </section>
 
 <style>

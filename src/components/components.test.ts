@@ -192,11 +192,9 @@ test("the row of related pages links to the others and has the one shown as text
       address,
     );
     expect(html).toContain('aria-label="Ways to see the bills"');
-    expect(stepsIn(html).map(({ text }) => text)).toEqual([
-      "List of bills",
-      "Bills by topic",
-      "Bills by party",
-    ]);
+    expect(stepsIn(html).map(({ text }) => text)).toEqual(
+      links.map(({ label, line }) => `${label} ${line.replace("'", "&#39;")}`),
+    );
     expect(linksIn(html).map(({ text }) => text)).toEqual([
       "List of bills",
       "Bills by topic",
@@ -1396,18 +1394,19 @@ test("the Congress column gives each bill's number, title, stage, and the day of
     halfway: [],
   });
   expect(textOf(none)).toBe(
-    "Congress makes the laws All bills No bill loaded so far has become law or is waiting on the second chamber. Bills by topic Bills by party How the parties voted How each member voted",
+    "Congress makes the laws No bill loaded so far has become law or is waiting on the second chamber. Bills by topic Bills by party How the parties voted How each member voted All bills",
   );
   for (const column of [html, none]) {
     expect(
       linksIn(column)
-        .slice(-4)
+        .slice(-5)
         .map(({ text, href }) => [text, href]),
     ).toEqual([
       ["Bills by topic", "/topics?congress=119"],
       ["Bills by party", "/bills/parties?congress=119"],
       ["How the parties voted", "/votes/parties?congress=119"],
       ["How each member voted", "/votes/members?congress=119"],
+      ["All bills", "/bills?congress=119"],
     ]);
   }
 });
@@ -1435,9 +1434,14 @@ test.each([
     });
     expect(textOf(html)).toContain(sentence);
     expect(textOf(html)).not.toContain("no records");
-    expect(linksIn(html).at(-1)?.href).toBe(
+    expect(
+      linksIn(html)
+        .slice(-2)
+        .map(({ href }) => href),
+    ).toEqual([
       `/votes/members?congress=${congress}`,
-    );
+      `/bills?congress=${congress}`,
+    ]);
   },
 );
 

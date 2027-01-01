@@ -12,12 +12,14 @@ import { isConstitutionalAmendment } from "../../../../congress/bill-stage";
 import { db } from "../../../../db/instance";
 import Base from "../../../../layouts/Base.astro";
 import { parseBillParams } from "../../../../lib/bill-params";
+import { billsPath } from "../../../../lib/bills-list";
 import {
   billLabel,
   congressGovUrl,
   formatDate,
   ordinal,
 } from "../../../../lib/format";
+import { afterBill } from "../../../../lib/next-pages";
 import { readSummary } from "../../../../lib/sanitize-summary";
 import { SITE_NAME } from "../../../../lib/site";
 import {
@@ -79,6 +81,8 @@ const partyCounts = [...parties].map(([party, { length }]) => ({
   lastUpdated={updated}
   sources={sources}
   behind={behind}
+  trail={{ above: [{ label: "Bills", href: billsPath({ congress }) }], current: label }}
+  next={afterBill({ bill, sponsor: bill.sponsor, topic, votes: votes.length })}
 >
   <h1>{label}</h1>
   <p class="status">

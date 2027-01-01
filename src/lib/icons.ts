@@ -1,6 +1,7 @@
 // Drawn by hand for this site, as lines in a box of 24 by 24. An icon says what a figure or a
 // link is about and never how good or bad it is.
 export const icons = {
+  arrow: "M4 12h15M13 6l6 6-6 6",
   home: "M3 11l9-8 9 8M5.500 9.500V21h13V9.500M10 21v-6h4v6",
   congress:
     "M3 21h18M5 21v-6h14v6M9 21v-6M15 21v-6M6 15a6 6 0 0 1 12 0M12 9V5M12 5h3V3h-3z",
