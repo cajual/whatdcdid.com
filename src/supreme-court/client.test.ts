@@ -54,6 +54,14 @@ test("two requests are further apart than the second that robots.txt asks for", 
   expect(client.requests).toBe(3);
 });
 
+test("the docket page of a case is requested", async () => {
+  const { client, events } = setUp(() => new Response("a page"));
+  const docket =
+    "https://www.supremecourt.gov/docket/docketfiles/html/public/25-459.html";
+  await client.get(docket);
+  expect(events).toEqual([docket]);
+});
+
 test.each([
   "http://www.supremecourt.gov/opinions/slipopinion/26",
   "https://www.supremecourt.gov.example/opinions/slipopinion/26",
@@ -61,11 +69,14 @@ test.each([
   "https://www.supremecourt.gov/opinions/slipopinion/../../rss/",
   "https://www.supremecourt.gov/images/a.png",
   "https://www.supremecourt.gov/cdn/a.js",
-  "https://www.supremecourt.gov/docket/docketfiles/html/public/25-459.html",
+  "https://www.supremecourt.gov/docket/docketfiles/html/public/",
+  "https://www.supremecourt.gov/docket/docketfiles/html/public/25-459.html?a=b",
+  "https://www.supremecourt.gov/docket/docketfiles/html/public/../../25-459.html",
+  "https://www.supremecourt.gov/DocketPDF/25/25-459/1/a.pdf",
   "nonsense",
 ])("%s is not requested", async (other) => {
   const { client, events } = setUp(() => new Response("a page"));
-  await expect(client.get(other)).rejects.toThrow("is not one of the lists");
+  await expect(client.get(other)).rejects.toThrow("is not one of the pages");
   expect(events).toEqual([]);
 });
 
