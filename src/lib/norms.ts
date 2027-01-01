@@ -37,34 +37,82 @@ const valueFor: Record<
     withParty && withParty.part / withParty.whole,
 };
 
+/** The members of one chamber who are furthest from its median on one measure. */
+export interface NormGroup {
+  chamber: Chamber;
+  measure: NormMeasure;
+  /** How many votes the chamber held. Everyone compared was listed in all of them. */
+  held: number;
+  median: number;
+  /** The furthest first, and by name where they are equally far. Never empty. */
+  members: { member: MemberVoteTally; value: number }[];
+  /** How many more are as far from the median as the last of these. */
+  others: number;
+}
+
 /**
- * Who is furthest from the median on each measure, among the members listed in every vote of the
- * chamber. Someone who came late or left early had fewer votes to miss, and so had a Delegate. A
- * measure on which nobody differs from the median is left out.
+ * Up to `limit` members who are furthest from the median, among those listed in every vote of the
+ * chamber. Someone who came late or left early had fewer votes to miss, and so had a Delegate. It
+ * is null when nobody differs from the median.
  */
+export function furthestGroup(
+  chamber: Chamber,
+  measure: NormMeasure,
+  tallies: MemberVoteTally[],
+  held: number,
+  limit: number,
+): NormGroup | null {
+  const measured = tallies
+    .filter(({ votes }) => votes === held)
+    .flatMap((member) => {
+      const value = valueFor[measure](member);
+      return value === null ? [] : { member, value };
+    });
+  const median = medianOf(measured.map(({ value }) => value));
+  if (median === null) return null;
+  const distance = ({ value }: { value: number }) => Math.abs(value - median);
+  const away = measured
+    .filter((each) => distance(each) > 0)
+    .toSorted(
+      (a, b) =>
+        distance(b) - distance(a) ||
+        a.member.name.localeCompare(b.member.name, "en-US"),
+    );
+  const members = away.slice(0, limit);
+  const last = members.at(-1);
+  if (!last) return null;
+  return {
+    chamber,
+    measure,
+    held,
+    median,
+    members,
+    others: away
+      .slice(limit)
+      .filter((each) => distance(each) === distance(last)).length,
+  };
+}
+
+/** The one member furthest from the median on each measure that has one. */
 export function furthestFromNorm(
   chamber: Chamber,
   tallies: MemberVoteTally[],
   /** How many votes the chamber held. */
   held: number,
 ): Norm[] {
-  const always = tallies.filter(({ votes }) => votes === held);
   return (["missed", "with-party"] as const).flatMap((measure) => {
-    const measured = always.flatMap((member) => {
-      const value = valueFor[measure](member);
-      return value === null ? [] : { member, value };
-    });
-    const median = medianOf(measured.map(({ value }) => value));
-    if (median === null) return [];
-    const distance = Math.max(
-      ...measured.map(({ value }) => Math.abs(value - median)),
-    );
-    if (distance === 0) return [];
-    const [first, ...others] = measured
-      .filter(({ value }) => Math.abs(value - median) === distance)
-      .toSorted((a, b) => a.member.name.localeCompare(b.member.name, "en-US"));
-    return first
-      ? [{ chamber, measure, ...first, others: others.length, median }]
+    const group = furthestGroup(chamber, measure, tallies, held, 1);
+    const [first] = group?.members ?? [];
+    return group && first
+      ? [
+          {
+            chamber,
+            measure,
+            ...first,
+            others: group.others,
+            median: group.median,
+          },
+        ]
       : [];
   });
 }

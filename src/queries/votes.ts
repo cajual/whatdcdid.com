@@ -444,12 +444,14 @@ export async function chambersOfList(
 
 /**
  * What the list of votes shows, in one snapshot. A filter that no vote can match finds
- * nothing. The page drops such a filter before it calls this.
+ * nothing. The page drops such a filter before it calls this. `members` is for a page that also
+ * shows something of the members' own records.
  */
 export function votesListPage(
   db: Db,
   { page, ...filters }: VoteFilters & { page: number },
   now: Date,
+  { members: withMembers = false } = {},
 ): Promise<VotesListPage> {
   return inSnapshot(db, async (snapshot) => {
     const { congress, kind, member } = filters;
@@ -490,6 +492,7 @@ export function votesListPage(
           ? await chambersOfList(snapshot, filters)
           : chambers,
         bills: list.items.some((vote) => voteTitle(vote)?.from === "bill"),
+        members: withMembers,
       })),
     };
   });

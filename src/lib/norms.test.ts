@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { MemberVoteTally } from "../queries/member-votes";
-import { furthestFromNorm, medianOf } from "./norms";
+import { furthestFromNorm, furthestGroup, medianOf } from "./norms";
 
 const member = (
   name: string,
@@ -85,4 +85,34 @@ test("without members, or when all are the same, there is nobody to show", () =>
   expect(
     furthestFromNorm("house", [member("A", 1), member("B", 1)], 20),
   ).toEqual([]);
+});
+
+test("a group has the furthest first, and says how many more are as far as its last", () => {
+  const tallies = [
+    member("A", 2),
+    member("B", 2),
+    member("C", 2),
+    member("D", 9),
+    member("E", 5),
+    member("F", 5),
+    member("G", 2),
+  ];
+  const group = furthestGroup("senate", "missed", tallies, 20, 2);
+  expect(group).toMatchObject({
+    chamber: "senate",
+    held: 20,
+    median: 2,
+    members: [
+      { member: { name: "D" }, value: 9 },
+      { member: { name: "E" }, value: 5 },
+    ],
+    others: 1,
+  });
+});
+
+test("a group leaves out members at the median", () => {
+  const tallies = [member("A", 1), member("B", 1), member("C", 3)];
+  const group = furthestGroup("house", "missed", tallies, 20, 4);
+  expect(group?.members.map(({ member: { name } }) => name)).toEqual(["C"]);
+  expect(group?.others).toBe(0);
 });

@@ -36,6 +36,7 @@ import { presidentPage } from "./president";
 import { searchPage } from "./search";
 import { topicPage, topicsPage } from "./topics";
 import { votePage, votesListPage } from "./votes";
+import { votesPage } from "./votes-page";
 
 // An ingest can commit between any two reads of one page. These tests commit a change after
 // every read, and the page still has to show one state of the database.
@@ -512,6 +513,34 @@ test("the list of votes shows one state of the database", async () => {
     memberName: "Pat M1",
     updated: before,
   });
+});
+
+test("so does its page with the parts about the whole Congress, in a fixed number of reads", async () => {
+  await addMembers();
+  await addVote(1, "yea");
+  await addVoteOf(db, 1, cast("D", 1, "yea"), { chamber: "senate" });
+  const list = { congress: 119, page: 1 };
+  const expected = await votesPage(db, list, before);
+  const changes = commitAfterEachRead(ingestVotes);
+  const page = await votesPage(db, list, before);
+  // The counts by kind, the rows with their total, the update time, the tallies by month, and
+  // those of the members of each chamber.
+  expect(changes()).toBe(6);
+  expect(page).toEqual(expected);
+  expect(page.overview?.tallies).toHaveLength(2);
+});
+
+test("with another filter than the chamber those parts are left out, and so are their reads", async () => {
+  await addMembers();
+  await addVote(1, "yea");
+  const changes = commitAfterEachRead(ingestVotes);
+  const { overview } = await votesPage(
+    db,
+    { congress: 119, kind: "passage", page: 1 },
+    before,
+  );
+  expect(changes()).toBe(3);
+  expect(overview).toBeNull();
 });
 
 test("the page of a vote shows one state of the database", async () => {
