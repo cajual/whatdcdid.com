@@ -1359,33 +1359,21 @@ test("a bill with a change waiting keeps its stage after its Congress ends", asy
   });
 });
 
-describe("after its Congress ends, a bill that still needs its detail", () => {
-  test("dies without being asked for if nothing shows a change, and never without a detail", async () => {
-    const api = manyBills(2);
-    api[pathOf(2)] = status(404);
-    await runSource(setUp(api).deps, bills);
-    // As a migration does to have the stored bills loaded once more. H.R. 2 was only ever listed.
-    await db
-      .update(billsTable)
-      .set({ needsDetail: true, detailFailedAt: null });
-    api[list119] = page([]);
-    // The allowance is enough for the lists only.
-    const { deps, requests } = setUp(api, { now: during120, budget: 2 });
-    await runSource(deps, bills);
-    expect(requests).toEqual([list119, list120]);
-    expect(await storedBills()).toMatchObject([
-      { stage: "died", needsDetail: true, detailFailedAt: null },
-      { stage: null, needsDetail: true, detailVersion: null },
-    ]);
-  });
-
-  test("dies although its detail fails if the list has shown no change since its detail was stored", async () => {
+describe("after its Congress ends, a bill whose detail fails on every run", () => {
+  test("dies if the list has shown no change since its detail was stored", async () => {
     const api = manyBills(1);
     await runSource(setUp(api).deps, bills);
     // As a migration does to have a stored bill loaded once more.
     await db.update(billsTable).set({ needsDetail: true });
     api[list119] = page([]);
     api[pathOf(1)] = status(404);
+    // The allowance is enough for the lists only. A bill that was not asked for has not failed.
+    await runSource(setUp(api, { now: during120, budget: 2 }).deps, bills);
+    expect(await storedBill(1)).toMatchObject({
+      stage: "in-committee",
+      detailFailedAt: null,
+    });
+
     expect(await runSource(setUp(api, { now: during120 }).deps, bills)).toEqual(
       succeeded,
     );
