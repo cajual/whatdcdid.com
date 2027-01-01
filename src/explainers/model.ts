@@ -10,13 +10,16 @@ import { describeOpinion, type OpinionFacts, systemPrompt } from "./prompt";
 const model = "claude-opus-5-6";
 // Thinking counts towards this too.
 const maxTokens = 16_000;
-// One retry of a request that times out ends eight minutes after the first began, which is
-// inside the ten minutes that the ingest leaves after its deadline.
 const timeoutMs = 4 * 60_000;
-const maxRetries = 1;
-// The API takes 600 pages and a request of 32 MB. The rest of the request needs far less than
-// the 100 KB left for it here.
-const maxPages = 600;
+// The SDK would repeat a request that failed, which can be billed and which the limit on requests
+// in a day could not count. The next run is the retry.
+const maxRetries = 0;
+// Bounds what one request can cost. The API itself takes 600 pages.
+const maxPages = 120;
+// For a file whose pages cannot be counted. The Court's files of 50 pages and more had at least
+// 5,200 bytes a page on 2026-12-31, so this is at most about 115 pages.
+const maxBytesUncounted = 600_000;
+// The API takes a request of 32 MB. The rest of it needs far less than the 100 KB left here.
 const maxEncodedBytes = 32_000_000 - 100_000;
 
 /** The part of the SDK's client that the loader uses. */
@@ -53,10 +56,15 @@ export type Explanation = { usage: Usage } & (
   | { kind: "discarded"; reason: Discarded }
 );
 
-/** Whether the API would reject the file for its size. */
+/** Whether the file is over our limit on pages or the API's on size. */
 export function isTooLarge(pdf: Buffer): boolean {
   const encodedBytes = Math.ceil(pdf.byteLength / 3) * 4;
-  return encodedBytes > maxEncodedBytes || countPages(pdf) > maxPages;
+  const pages = countPages(pdf);
+  return (
+    encodedBytes > maxEncodedBytes ||
+    pages > maxPages ||
+    (pages === 0 && pdf.byteLength > maxBytesUncounted)
+  );
 }
 
 /**
@@ -146,11 +154,11 @@ export async function explainOpinion(
 
 /**
  * What a failed request means for the run. `account`: every later request would fail too, as
- * with a bad key. `temporary`: the next run may succeed. `tooLarge` and `rejected`: this request
- * would probably fail again. An error that is not the API's counts as `rejected`, and not as a
- * crash, which would roll back the explanations that the run has already paid for.
+ * with a bad key. `temporary`: the next run may succeed. `tooLarge` and `rejected`: the API does
+ * not accept this document. `unexpected`: not an error of the API, so a fault in our code.
  */
-export type CallFailure = "account" | "temporary" | "tooLarge" | "rejected";
+export type CallFailure =
+  "account" | "temporary" | "tooLarge" | "rejected" | "unexpected";
 
 export function classifyCallError(error: unknown): CallFailure {
   if (
@@ -173,7 +181,7 @@ export function classifyCallError(error: unknown): CallFailure {
   ) {
     return "temporary";
   }
-  return "rejected";
+  return error instanceof Anthropic.APIError ? "rejected" : "unexpected";
 }
 
 /**

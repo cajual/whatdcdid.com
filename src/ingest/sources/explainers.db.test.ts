@@ -14,6 +14,7 @@ import {
   explainers,
   ingestRuns,
 } from "../../db/schema";
+import type { ExplainerClient } from "../../explainers/model";
 import { runSource } from "../run";
 import { explainers as source } from "./explainers";
 
@@ -63,6 +64,8 @@ interface Options {
   /** The time, given how many requests to the model were sent. */
   clock?: (requests: number) => Date;
   hasKey?: boolean;
+  /** In place of the client that `api` answers. */
+  client?: ExplainerClient;
 }
 
 async function run({
@@ -71,6 +74,7 @@ async function run({
   court = (address) => new Response(`%PDF-1.6 ${address} </Type/Page>`),
   clock = () => at,
   hasKey = true,
+  client: otherClient,
 }: Options = {}) {
   const fetched: string[] = [];
   const waits: number[] = [];
@@ -90,7 +94,7 @@ async function run({
       },
       createCongressClient: (budget) =>
         createCongressClient({ fetch, apiKey: "unused", budget }),
-      explainerClient: hasKey ? client : null,
+      explainerClient: hasKey ? (otherClient ?? client) : null,
       secrets: [],
       deadline: new Date(at.getTime() + 20 * 60_000),
     },
@@ -152,11 +156,13 @@ test("writes five in a run, the newest decision first, and the rest in the next"
       pdfFailed: 0,
       unavailable: 0,
       rejected: 0,
+      unexpected: 0,
       requests: 5,
       inputTokens: 5500,
       outputTokens: 250,
       cacheReadTokens: 50,
       stoppedBy: "budget",
+      firstRejection: null,
       failures: [],
     },
   });
@@ -168,22 +174,21 @@ test("writes five in a run, the newest decision first, and the rest in the next"
   expect(third.fetched).toEqual([]);
 });
 
-test("stores what the page needs to say where the text came from", async () => {
-  await addOpinions(1);
-  await db.insert(courtJudgments).values({
+const addJudgment = (rNumber: number) =>
+  db.insert(courtJudgments).values({
     term: 2026,
-    rNumber: 1,
+    rNumber,
     entryOn: "2026-11-01",
     entryText: "Judgment VACATED.",
     docketUrl: "https://www.supremecourt.gov/docket/x",
     rulesVersion: 1,
     fetchedAt: now,
   });
+
+test("stores what the page needs to say where the text came from", async () => {
+  await addOpinions(1);
   const finished = new Date("2026-12-31T12:03:00Z");
-  const { requests } = await run({ clock: (sent) => (sent ? finished : now) });
-  expect(requests[0]?.body.messages[0].content[1].text).toContain(
-    "judgment: Judgment VACATED.",
-  );
+  await run({ clock: (sent) => (sent ? finished : now) });
   expect(await storedRow("2026-1")).toEqual({
     subjectKind: "court-opinion",
     subjectKey: "2026-1",
@@ -193,6 +198,17 @@ test("stores what the page needs to say where the text came from", async () => {
     sourceHash: expect.stringMatching(/^[0-9a-f]{64}\.[0-9a-f]{64}$/),
     generatedAt: finished,
   });
+});
+
+test("the docket's entry is not sent, and its arrival costs nothing", async () => {
+  await addOpinions(2);
+  await addJudgment(2);
+  const first = await run();
+  expect(JSON.stringify(first.requests)).not.toContain("VACATED");
+  await addJudgment(1);
+  const second = await run({ at: hoursLater(1) });
+  expect(second.summary).toMatchObject({ candidates: 0, requests: 0 });
+  expect(second.fetched).toEqual([]);
 });
 
 test("a new address of the same file costs one download and no request", async () => {
@@ -220,15 +236,7 @@ test("writes it again when the file, a fact, or the instructions changed", async
   await run();
   // The fake file's content is its address.
   await change(1, { pdfUrl: addressOf(99) });
-  await db.insert(courtJudgments).values({
-    term: 2026,
-    rNumber: 2,
-    entryOn: "2026-11-02",
-    entryText: "Judgment REVERSED.",
-    docketUrl: "https://www.supremecourt.gov/docket/x",
-    rulesVersion: 1,
-    fetchedAt: now,
-  });
+  await change(2, { courtSummary: "New words." });
   await db
     .update(explainers)
     .set({ promptVersion: 0 })
@@ -294,7 +302,7 @@ test("a success between failures starts the count again", async () => {
   });
 });
 
-test("an answer that cannot be used is counted by reason, not stored, and tried once a day", async () => {
+test("an answer that cannot be used is counted by reason, not stored, and not paid for twice", async () => {
   await addOpinions(5);
   const api = (name: string) => {
     if (name === "Case 5") return answer("", "refusal");
@@ -317,22 +325,116 @@ test("an answer that cannot be used is counted by reason, not stored, and tried 
   });
   expect(await storedKeys()).toEqual(["2026-3"]);
 
-  const second = await run({ api, at: hoursLater(1) });
-  expect(second.fetched).toEqual([]);
+  for (const hours of [1, 24, 24 * 60]) {
+    const later = await run({ at: hoursLater(hours) });
+    expect(later.fetched).toEqual([]);
+    expect(later.summary).toMatchObject({
+      candidates: 4,
+      heldBack: 4,
+      waiting: 4,
+      requests: 0,
+      stoppedBy: null,
+    });
+  }
+  // A change of what is sent ends the wait for that one.
+  await change(1, { courtSummary: "New words." });
+  const changed = await run({ at: hoursLater(24 * 61) });
+  expect(changed.asked).toEqual(["Case 1"]);
+  expect(changed.summary).toMatchObject({ written: 1, heldBack: 3 });
+});
+
+test("a failed opinion with a new address of the same file is not sent again", async () => {
+  await addOpinions(1);
+  const court = () => new Response("%PDF-1.6 the same");
+  await run({ court, api: () => answer("", "refusal") });
+  await change(1, { pdfUrl: addressOf(99) });
+  const second = await run({ court, at: hoursLater(1) });
+  expect(second.fetched).toEqual([addressOf(99)]);
   expect(second.summary).toMatchObject({
-    candidates: 4,
-    heldBack: 4,
-    waiting: 4,
     requests: 0,
+    refused: 0,
+    heldBack: 1,
+    waiting: 1,
+  });
+  // The new address is known now, so the file is not downloaded again either.
+  const third = await run({ court, at: hoursLater(2) });
+  expect(third.fetched).toEqual([]);
+  expect(third.summary).toMatchObject({ heldBack: 1 });
+  // Another file is another opinion to explain.
+  await change(1, { pdfUrl: addressOf(98) });
+  expect((await run({ at: hoursLater(3) })).summary).toMatchObject({
+    written: 1,
+  });
+});
+
+test("raising the version of the instructions ends the wait for all", async () => {
+  await addOpinions(1);
+  const { summary } = await run({ api: () => answer("", "refusal") });
+  // The stored failure is as an older version would have left it.
+  const failures = [summary?.failures ?? []]
+    .flat()
+    .map((entry) => String(entry).replace(" v1 ", " v0 "));
+  await db.update(ingestRuns).set({ summary: { ...summary, failures } });
+  expect((await run({ at: hoursLater(1) })).asked).toEqual(["Case 1"]);
+});
+
+/** A stored run of this source that ended `hours` after `now`. */
+const addRun = (
+  hours: number,
+  values: Partial<typeof ingestRuns.$inferInsert>,
+) =>
+  db.insert(ingestRuns).values({
+    source: "explainers",
+    status: "succeeded",
+    startedAt: hoursLater(hours),
+    finishedAt: hoursLater(hours),
+    ...values,
+  });
+
+test("sends at most 30 requests in 24 hours", async () => {
+  await addOpinions(4);
+  // These two are out of the window, or of another source.
+  await addRun(-24, { summary: { requests: 30 } });
+  await addRun(-1, { source: "bills", summary: { requests: 6000 } });
+  await addRun(-23.9, { summary: { requests: 23 } });
+  await addRun(-2, { status: "failed", summary: { requests: 5 } });
+  await addRun(-1, { summary: { skipped: "no key", waiting: 4 } });
+  const first = await run();
+  expect(first.status).toBe("succeeded");
+  expect(first.asked).toEqual(["Case 4", "Case 3"]);
+  expect(first.fetched).toHaveLength(2);
+  expect(first.summary).toMatchObject({
+    written: 2,
+    waiting: 2,
+    requests: 2,
+    stoppedBy: "daily cap",
+  });
+  // The next run has nothing left, and says so.
+  expect(await run()).toMatchObject({
+    status: "succeeded",
+    fetched: [],
+    summary: { waiting: 2, requests: 0, stoppedBy: "daily cap" },
+  });
+  // The 23 have left the window.
+  expect((await run({ at: hoursLater(1) })).summary).toMatchObject({
+    written: 2,
     stoppedBy: null,
   });
-  // A change of the record ends the wait for that one.
-  await change(1, { courtSummary: "New words." });
-  expect((await run({ at: hoursLater(2) })).asked).toEqual(["Case 1"]);
+});
 
-  const nextDay = await run({ at: hoursLater(24) });
-  expect(nextDay.asked).toEqual(["Case 5", "Case 4", "Case 2"]);
-  expect(nextDay.summary).toMatchObject({ written: 3, failures: [] });
+test("a run that left no summary counts as five requests", async () => {
+  await addOpinions(1);
+  // It may have sent them before it crashed.
+  for (let index = 0; index < 5; index++)
+    await addRun(-1, { status: "failed" });
+  await addRun(-1, { status: "skipped" });
+  expect((await run()).summary).toMatchObject({ requests: 1 });
+  await addRun(-1, { status: "running", finishedAt: null });
+  await change(1, { courtSummary: "New words." });
+  expect((await run()).summary).toMatchObject({
+    requests: 0,
+    stoppedBy: "daily cap",
+  });
 });
 
 test("a run that failed or had no key does not forget what was held back", async () => {
@@ -344,7 +446,7 @@ test("a run that failed or had no key does not forget what was held back", async
     status: "failed",
     startedAt: hoursLater(1),
   });
-  expect((await run({ at: hoursLater(2) })).asked).toEqual([]);
+  expect((await run({ at: hoursLater(48) })).asked).toEqual([]);
 });
 
 test("a bad key stops and fails the run, and what was written before stays", async () => {
@@ -368,31 +470,72 @@ test("a bad key stops and fails the run, and what was written before stays", asy
   expect(await storedKeys()).toEqual(["2026-3"]);
 });
 
-test("a request the API rejects fails the run, which still does the others", async () => {
+test("a document the API rejects is counted, the run succeeds, and it is not sent again", async () => {
   await addOpinions(3);
-  const { status, error, summary } = await run({
+  const words = "messages.0.content.0.pdf: The PDF is encrypted.";
+  const first = await run({
     api: (name) =>
-      name === "Case 3" ? apiError(400, "invalid_request_error") : answer(),
+      name === "Case 3"
+        ? apiError(400, "invalid_request_error", words)
+        : answer(),
   });
-  expect(status).toBe("failed");
-  expect(error).toBe(
-    "explainers: 1 of 3 requests were rejected, the first for 2026-3: 400 invalid_request_error: words of the API",
-  );
-  expect(summary).toMatchObject({ written: 2, rejected: 1, waiting: 1 });
-  expect(await storedKeys()).toEqual(["2026-1", "2026-2"]);
+  expect(first.status).toBe("succeeded");
+  expect(first.error).toBeUndefined();
+  expect(first.summary).toMatchObject({
+    written: 2,
+    rejected: 1,
+    waiting: 1,
+    requests: 3,
+    firstRejection: `2026-3: 400 invalid_request_error: ${words}`,
+  });
+  const later = await run({ at: hoursLater(48) });
+  expect(later.fetched).toEqual([]);
+  expect(later.summary).toMatchObject({
+    heldBack: 1,
+    requests: 0,
+    firstRejection: null,
+  });
 });
 
-test("a file over the limits is not sent", async () => {
+test("a fault in our own code fails the run, keeps its work, and waits a day", async () => {
   await addOpinions(2);
-  const { status, summary, asked } = await run({
-    court: (address) =>
-      new Response(
-        `%PDF-1.6 ${address === addressOf(2) ? "/Type/Page ".repeat(601) : ""}`,
-      ),
+  const clock = { calls: 0 };
+  const { client } = fakeExplainerClient(() => answer());
+  const broken = {
+    messages: {
+      parse: (...args: Parameters<typeof client.messages.parse>) => {
+        clock.calls += 1;
+        if (clock.calls === 2) throw new TypeError("private words");
+        return client.messages.parse(...args);
+      },
+    } as typeof client.messages,
+  };
+  const first = await run({ client: broken });
+  expect(first.status).toBe("failed");
+  expect(first.error).toBe("explainers: unexpected TypeError for 2026-1");
+  expect(first.summary).toMatchObject({
+    written: 1,
+    requests: 2,
+    unexpected: 1,
+    stoppedBy: "error",
   });
+  expect((await run({ at: hoursLater(1) })).asked).toEqual([]);
+  expect((await run({ at: hoursLater(24) })).asked).toEqual(["Case 1"]);
+});
+
+test("a file over the limits is not sent, now or later", async () => {
+  await addOpinions(2);
+  const options = {
+    court: (address: string) =>
+      new Response(
+        `%PDF-1.6 ${"/Type/Page ".repeat(address === addressOf(2) ? 121 : 120)}`,
+      ),
+  };
+  const { status, summary, asked } = await run(options);
   expect(status).toBe("succeeded");
   expect(asked).toEqual(["Case 1"]);
   expect(summary).toMatchObject({ tooLarge: 1, written: 1, requests: 1 });
+  expect((await run({ ...options, at: hoursLater(48) })).fetched).toEqual([]);
 });
 
 test("a PDF that cannot be had is counted, and one on another host is never asked for", async () => {
@@ -408,8 +551,9 @@ test("a PDF that cannot be had is counted, and one on another host is never aske
   expect(fetched).toEqual([addressOf(2), addressOf(1)]);
   expect(asked).toEqual(["Case 1"]);
   expect(summary).toMatchObject({ pdfFailed: 2, written: 1, requests: 1 });
-  // Neither will be there in half an hour, so both wait for a day.
+  // Neither will be there in half an hour, so both wait for a day. Trying again is free.
   expect((await run({ at: hoursLater(0.5) })).fetched).toEqual([]);
+  expect((await run({ at: hoursLater(24) })).fetched).toEqual([addressOf(2)]);
 });
 
 test("the summary holds no text of the documents or of the model", async () => {
@@ -419,7 +563,7 @@ test("the summary holds no text of the documents or of the model", async () => {
   });
   expect(summary?.failures).toEqual([
     expect.stringMatching(
-      /^2026-2 invalid 2026-12-31T12:00:00\.000Z v1 [0-9a-f]{12}$/,
+      /^2026-2 invalid 2026-12-31T12:00:00\.000Z v1 [0-9a-f]{12} [0-9a-f]{12}$/,
     ),
   ]);
   expect(JSON.stringify(summary)).not.toMatch(/private|Case|Court/);

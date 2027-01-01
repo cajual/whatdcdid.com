@@ -7,6 +7,7 @@ import {
 } from "../../test/explainers";
 import {
   classifyCallError,
+  createExplainerClient,
   describeCallError,
   explainOpinion,
   isTooLarge,
@@ -19,7 +20,6 @@ const facts = {
   docketNumber: "25-459",
   decidedOn: "2026-12-09",
   courtSummary: "A summary.",
-  judgmentEntry: null,
 };
 
 const explain = (response: () => Response) => {
@@ -121,8 +121,20 @@ test("no answer is temporary, and any other error is named without its message",
   expect(classifyCallError("error" in sent ? sent.error : null)).toBe(
     "temporary",
   );
-  expect(classifyCallError(new TypeError("bug"))).toBe("rejected");
+  expect(classifyCallError(new TypeError("bug"))).toBe("unexpected");
   expect(describeCallError(new TypeError("bug"))).toBe("TypeError");
+});
+
+test("sends a request once, so that the count of requests is the count of what is billed", async () => {
+  let sent = 0;
+  const client = createExplainerClient("test-key", {
+    fetch: async () => {
+      sent += 1;
+      return apiError(529, "overloaded_error");
+    },
+  });
+  await expect(explainOpinion(client, pdf, facts)).rejects.toThrow();
+  expect(sent).toBe(1);
 });
 
 test("prints nothing, even if the environment asks the SDK for its debug log", async () => {
@@ -138,8 +150,12 @@ test("prints nothing, even if the environment asks the SDK for its debug log", a
 
 test("a file is too large by its encoded size or its pages", () => {
   expect(isTooLarge(pdf)).toBe(false);
-  expect(isTooLarge(Buffer.alloc(23_900_000))).toBe(false);
-  expect(isTooLarge(Buffer.alloc(24_000_000))).toBe(true);
-  expect(isTooLarge(Buffer.from("/Type/Page ".repeat(600)))).toBe(false);
-  expect(isTooLarge(Buffer.from("/Type/Page ".repeat(601)))).toBe(true);
+  expect(isTooLarge(Buffer.from("/Type/Page ".repeat(120)))).toBe(false);
+  expect(isTooLarge(Buffer.from("/Type/Page ".repeat(121)))).toBe(true);
+  const padded = (size: number) => Buffer.concat([pdf, Buffer.alloc(size)]);
+  expect(isTooLarge(padded(23_900_000))).toBe(false);
+  expect(isTooLarge(padded(24_000_000))).toBe(true);
+  // Without a page that can be counted, the size stands for the number of pages.
+  expect(isTooLarge(Buffer.alloc(600_000))).toBe(false);
+  expect(isTooLarge(Buffer.alloc(600_001))).toBe(true);
 });
