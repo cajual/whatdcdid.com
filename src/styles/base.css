@@ -35,6 +35,36 @@ html {
   text-size-adjust: 100%;
 }
 
+/*
+ * The colour of the section that a page, a column, or a card belongs to. Outside every section it
+ * is the brand's. Components use only --accent and --accent-tint and never name a section.
+ */
+body,
+[data-section] {
+  --accent: var(--brand);
+  --accent-tint: color-mix(in srgb, var(--accent) 13%, var(--surface));
+}
+
+[data-section="congress"] {
+  --accent: var(--congress);
+}
+
+[data-section="president"] {
+  --accent: var(--president);
+}
+
+[data-section="courts"] {
+  --accent: var(--courts);
+}
+
+[data-section="agencies"] {
+  --accent: var(--agencies);
+}
+
+[data-section="money"] {
+  --accent: var(--money);
+}
+
 body {
   margin: 0;
   background: var(--bg);
@@ -56,11 +86,16 @@ h1 {
   font: 700 var(--text-2xl) / 1.02 var(--head);
 }
 
-/* A section's heading is a label with a rule under it, and the section's text carries the weight. */
+/*
+ * A section's heading is a label, and the section's text carries the weight. The rule under it
+ * starts in the colour of the section of the site.
+ */
 h2 {
   margin-bottom: 0.9rem;
   padding-bottom: var(--space-2);
-  border-bottom: 3px solid var(--ink);
+  background:
+    linear-gradient(var(--accent), var(--accent)) 0 100% / 3.5rem 3px no-repeat,
+    linear-gradient(var(--rule), var(--rule)) 0 100% / 100% 1px no-repeat;
   font: 700 0.95rem / 1.5 var(--head);
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -104,6 +139,18 @@ a:hover {
 
 .card > :last-child {
   margin-bottom: 0;
+}
+
+/* A card with a figure or a link has an edge in the colour of its section. */
+.card.edged {
+  border-top: 4px solid var(--accent);
+}
+
+/* Forced colours leave no gradient, and the rule under a heading is one. */
+@media (forced-colors: active) {
+  h2 {
+    border-bottom: 1px solid;
+  }
 }
 
 /* A short fact about the thing the page shows, such as a bill's stage. */

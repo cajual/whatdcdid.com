@@ -1,4 +1,5 @@
 ---
+import KeyFigures from "../../../../../components/KeyFigures.astro";
 import Sources from "../../../../../components/Sources.astro";
 import VoteBar from "../../../../../components/VoteBar.astro";
 import VoteMembers from "../../../../../components/VoteMembers.astro";
@@ -13,7 +14,8 @@ import {
   formatDate,
   ordinal,
 } from "../../../../../lib/format";
-import { SITE_NAME, votesPath } from "../../../../../lib/site";
+import type { IconName } from "../../../../../lib/icons";
+import { SITE_NAME, votePath, votesPath } from "../../../../../lib/site";
 import { parseVoteParams } from "../../../../../lib/vote-params";
 import {
   excerpt,
@@ -57,6 +59,23 @@ const hasSides = vote.kind !== "election" && vote.kind !== "quorum";
 const bars = hasSides
   ? groups.filter(({ key }) => key === "yea" || key === "nay")
   : groups;
+
+const castIcons: Record<string, IconName> = {
+  yea: "yes",
+  nay: "no",
+  present: "present",
+  "not-voting": "absent",
+};
+const figures = groups.map(({ key, label, total }) => ({
+  label,
+  value: formatCount(total),
+  // In an election the groups are the people voted for.
+  icon: castIcons[key] ?? "person",
+  href:
+    total > 0
+      ? `${votePath(vote)}?cast=${encodeURIComponent(key)}#members`
+      : undefined,
+}));
 ---
 
 <Base
@@ -109,16 +128,7 @@ const bars = hasSides
   <div class="record">
     <section>
       <h2>The count</h2>
-      <dl class="numbers">
-        {
-          groups.map(({ label, total }) => (
-            <div>
-              <dt>{label}</dt>
-              <dd>{formatCount(total)}</dd>
-            </div>
-          ))
-        }
-      </dl>
+      <KeyFigures figures={figures} />
       <div class="card"><VoteBar groups={bars} /></div>
       {hasSides && <VotePartyTable groups={groups} />}
     </section>
@@ -201,25 +211,6 @@ const bars = hasSides
 
   .record > section {
     margin-top: 0;
-  }
-
-  .numbers {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
-    gap: var(--space-3) 2rem;
-    margin: 0 0 var(--space-3);
-  }
-
-  dt {
-    font: 600 0.95rem / 1.5 var(--head);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-
-  dd {
-    margin: 0;
-    font: 700 2.6rem / 1 var(--head);
-    font-variant-numeric: tabular-nums;
   }
 
   .card {

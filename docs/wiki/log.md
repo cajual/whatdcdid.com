@@ -521,3 +521,7 @@ The president's page says that such a document always gets the sentence on other
 ## [2026-12-31] update | Links that leave the site
 
 Page frame says how a page links to another host, and which test fails on a link that does not say it leaves the site.
+
+## [2026-12-31] add | Design system
+
+Design system is new: a colour for each section of the site, where colour may and may not be used, the icons, and the shared pieces. Page frame and the home page no longer describe black rules and a grey line for the Senate.

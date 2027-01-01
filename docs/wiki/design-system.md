@@ -1,0 +1,42 @@
+# Design system: colours, icons, and shared pieces
+
+Ryan asked on 2026-12-31 for colour, arrows, and drawings that break up the black and white, and for pages that feel connected. His earlier corrections still hold: no full-width bands of colour, light by default, a dark theme in grey and black, and nothing stark. Colour therefore appears only as lines, icons, and marks in a chart. [Page frame](page-frame.md) has the layout and the type.
+
+## A colour for each section
+
+| Token | Section | Light | Dark |
+| --- | --- | --- | --- |
+| `--congress` | Bills, votes, members, and topics | `#0f766e` teal | `#4fd1c0` |
+| `--president` | The president's page | `#6d28d9` violet | `#b9a2fb` |
+| `--courts` | Courts | `#7d5a00` gold | `#e6c04c` |
+| `--agencies` | Agencies | `#a8480a` orange | `#f79a5e` |
+| `--money` | Money, which has no page yet | `#4d6b10` olive | `#b3cf5d` |
+
+Each has a contrast of at least 4.5 to 1 on the page and on a card in its theme, which `src/styles/tokens.test.ts` checks. None is near the blue or the red of a party.
+
+**How a page gets its colour.** `sectionOf` in `src/lib/sections.ts` finds the section from the address, and the layout puts it on `body` as `data-section`. The rules in `src/styles/base.css` turn that into `--accent` and the paler `--accent-tint`. A component uses only those two and never names a section. Outside every section, as on the methodology page, the accent is the brand's gold. Part of a page can belong to another section: put `data-section` on it, as each column of the home page does.
+
+**Where the accent is used:** the start of the rule under a heading, the line under the current link in the header, the top edge of a card with a figure or a link, icons, and the marks in a chart.
+
+**Where it is not:**
+
+- It never says that a number is good or bad. The bar of yes and no votes stays in the ink and a grey for that reason, because teal could be read as approval.
+- It never stands for a party. Where a party is the subject, use `--dem`, `--rep`, and `--ind`, always with a letter or a name.
+- It is never the only sign of something. A chosen card also has `aria-current`, and the two chambers' lines are whole and dashed.
+- Running text stays in `--ink` or `--muted`.
+
+**Other colours.** `--highlight`, a pale gold, stands behind the thing that is chosen or pointed at. `--line2`, a plum, is the Senate's line in a chart, next to the House's in the accent. Green (`--law`) and amber (`--half`) mean "became law" and "passed one chamber", and the trackers on the home page use them in place of the accent.
+
+## Icons
+
+`Icon` draws one of the icons in `src/lib/icons.ts`. They are lines in a box of 24 by 24, drawn by hand for this site, so nothing comes from another host and no licence applies. An icon always stands beside words that say the same, so it is hidden from a screen reader. `tile` puts it on a small square in the accent's tint. To add one, add its path to the file, and choose a picture of the subject, not of a judgement: a failed vote has a crossed circle in the section's colour, and not a red cross.
+
+## Shared pieces
+
+- `KeyFigures` shows a few numbers, each on a card with an icon. Give a figure an `href` only if the list it leads to has exactly what the number counts.
+- `card edged` is a card with the accent along its top.
+- `ExternalLink` is for links that leave the site. [Page frame](page-frame.md#using-the-frame) says how it works.
+
+## Forced colours
+
+A forced-colours mode such as Windows High Contrast replaces colours and removes shadows and tints. Headings get a plain border there, and icons are drawn in the text's colour. Check a new piece with Playwright's `forcedColors: "active"`.

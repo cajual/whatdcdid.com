@@ -2,11 +2,13 @@
 import {
   type CardKey,
   cardFigure,
+  cardIcons,
   cardsNotBuilt,
   cardWords,
   showPath,
 } from "../lib/home";
 import type { HomeCard } from "../queries/home";
+import Icon from "./Icon.astro";
 import TrendLine from "./TrendLine.astro";
 
 type Props = {
@@ -24,6 +26,7 @@ const { cards, selected, congress } = Astro.props;
     cards.map(({ key, total, previous, trend }) => (
       <li>
         <a href={showPath(key, congress)} aria-current={key === selected ? "true" : undefined}>
+          <Icon name={cardIcons[key]} />
           <span class="label">{cardWords[key].label}</span>{" "}
           <b>{cardFigure(key, total)}</b>{" "}
           <TrendLine values={trend} />
@@ -63,30 +66,40 @@ const { cards, selected, congress } = Astro.props;
 
   a,
   div {
+    position: relative;
     display: flex;
     flex-direction: column;
     height: 100%;
     padding: 0.6rem 0.75rem 0.55rem;
     border: 1px solid var(--rule);
+    border-top: 4px solid var(--accent);
     border-radius: 8px;
     background: var(--surface);
     text-decoration: none;
   }
 
   a:hover {
-    border-color: var(--ink);
+    border-color: var(--accent);
   }
 
   [aria-current] {
-    border-color: var(--ink);
-    box-shadow: inset 0 -4px 0 var(--ink);
+    border-color: var(--accent);
+    background: var(--accent-tint);
+    box-shadow: inset 0 0 0 1px var(--accent);
   }
 
-  /* Forced colours remove the shadow and give every card one colour of border. */
+  /* Forced colours remove the tint and the shadow and give every card one colour of border. */
   @media (forced-colors: active) {
     [aria-current] {
       border-width: 4px;
     }
+  }
+
+  /* In the corner, so that the label keeps its line. */
+  li :global(.icon) {
+    position: absolute;
+    top: 2.1rem;
+    right: 0.75rem;
   }
 
   .label {

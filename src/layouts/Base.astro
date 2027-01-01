@@ -6,6 +6,7 @@ import SearchForm from "../components/SearchForm.astro";
 import SiteNav from "../components/SiteNav.astro";
 import ThemeToggle from "../components/ThemeToggle.astro";
 import type { VotesBehind } from "../ingest/freshness";
+import { sectionOf } from "../lib/sections";
 import { themeBootScript } from "../lib/theme";
 import "../styles/tokens.css";
 import "../styles/base.css";
@@ -48,7 +49,7 @@ const {
     {description && <meta name="description" content={description} />}
     {noindex && <meta name="robots" content="noindex" />}
   </head>
-  <body>
+  <body data-section={sectionOf(Astro.url.pathname)}>
     <a class="skip" href="#main">Skip to main content</a>
     <header>
       <div class="wrap">

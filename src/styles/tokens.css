@@ -16,8 +16,8 @@
   --half: #b45309;
   /* A mark that stands for nothing, such as a day without an action. */
   --dot: #cfccc2;
-  /* The Senate's line in a chart, next to the House's in the ink. It stands for no party. */
-  --line2: #827e73;
+  /* The Senate's line in a chart, next to the House's in the section's colour. Of no party. */
+  --line2: #8f4484;
 
   --bar: #ffffff;
   --bar-ink: #17181a;
@@ -29,12 +29,14 @@
   --rep: #b8322a;
   --ind: #666666;
 
-  /* The parts of the site besides Congress. Those with a second t are for text. */
-  --t1: #0f766e;
-  --t2: #6d28d9;
-  --t3: #c2410c;
-  --t1t: #0f766e;
-  --t2t: #6d28d9;
+  /* One for each section of the site. None is near the colour of a party. */
+  --congress: #0f766e;
+  --president: #6d28d9;
+  --courts: #7d5a00;
+  --agencies: #a8480a;
+  --money: #4d6b10;
+  /* Behind the thing that is chosen or pointed at. */
+  --highlight: #f4e6c4;
 
   --head: "Archivo Narrow", "Arial Narrow", system-ui, sans-serif;
   --sans: system-ui, sans-serif;
@@ -71,7 +73,7 @@
   --law: #4ade80;
   --half: #fbbf24;
   --dot: #474b52;
-  --line2: #a39f94;
+  --line2: #dba3d3;
   --bar: #1e2023;
   --bar-ink: #f3f1ea;
   --brand: #f2b632;
@@ -79,9 +81,10 @@
   --dem: #6ea8f7;
   --rep: #f2857b;
   --ind: #a3a3a3;
-  --t1: #0f766e;
-  --t2: #6d28d9;
-  --t3: #c2410c;
-  --t1t: #5eead4;
-  --t2t: #c4b5fd;
+  --congress: #4fd1c0;
+  --president: #b9a2fb;
+  --courts: #e6c04c;
+  --agencies: #f79a5e;
+  --money: #b3cf5d;
+  --highlight: #36301f;
 }

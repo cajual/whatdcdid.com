@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { experimental_AstroContainer as AstroContainer } from "astro/container";
 import { describe, expect, test } from "vitest";
 import Base from "../layouts/Base.astro";
+import { icons } from "../lib/icons";
 import { billPages } from "../lib/related-pages";
 import { securityHeaders } from "../lib/security-headers";
 import { stageLabel, stageSteps } from "../lib/stages";
@@ -1235,10 +1236,11 @@ test("the chart draws an empty window as two lines at zero, and lists all 30 day
     /role="img" aria-label="[^"]* Both lines are at zero on every day\."/,
   );
   expect(textOf(html)).toContain(emptyChart);
-  // The seven small lines, then the two large ones.
-  const paths = [...html.matchAll(/<path[^>]*\bd="([^"]*)"/g)].map(
-    ([, d = ""]) => d,
-  );
+  // The seven small lines, then the two large ones. The cards' icons are paths too.
+  const drawn: string[] = Object.values(icons);
+  const paths = [...html.matchAll(/<path[^>]*\bd="([^"]*)"/g)]
+    .map(([, d = ""]) => d)
+    .filter((d) => !drawn.includes(d));
   expect(paths).toHaveLength(9);
   for (const path of paths) {
     expect(path.match(/ 100(?=L|$)/g)).toHaveLength(30);

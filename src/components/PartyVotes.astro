@@ -93,7 +93,7 @@ const figures = chambers
               <h2>Party-line votes</h2>
               <div class="chambers">
                 {figures.map(({ chamber: each, sum }) => (
-                  <div class="card">
+                  <div class="card edged">
                     <h3>{chamberNames[each]}</h3>{" "}
                     <p class="figure">{partyLineFigure(sum)}</p>{" "}
                     <p class="note">{leftOutSentence(sum)}</p>
