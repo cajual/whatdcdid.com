@@ -1,0 +1,296 @@
+---
+import { emptyListSentence } from "../lib/congress-param";
+import { formatCount } from "../lib/format";
+import {
+  civilianHeading,
+  confirmationTimes,
+  confirmedSentence,
+  daysText,
+  nominationNotes,
+  nominationsPath,
+  organizationNotes,
+  saysVice,
+  stateWords,
+} from "../lib/nominations";
+import type {
+  NominationFilters,
+  NominationState,
+  NominationsPage,
+} from "../queries/nominations";
+import ActiveFilters from "./ActiveFilters.astro";
+import ConfirmationChart from "./ConfirmationChart.astro";
+import FilterLinks from "./FilterLinks.astro";
+import NominationOutcomes from "./NominationOutcomes.astro";
+import NominationRows from "./NominationRows.astro";
+import Pagination from "./Pagination.astro";
+
+// Everything on the page of nominations under its introduction. The page only runs the query.
+
+type Props = Omit<NominationsPage, "updated"> & {
+  /** As asked for. The query drops an organization that the record does not have. */
+  asked: NominationFilters;
+  now: Date;
+};
+
+const { asked, now, ...page } = Astro.props;
+const filters = { ...asked, organization: page.organization };
+const { stateCounts, civilian, military, organizations, list } = page;
+const { organizationCounts, confirmedDays } = page;
+const { congress, state, organization } = filters;
+
+const listPath = (changes: Partial<NominationFilters> & { page?: number }) =>
+  `${nominationsPath({ ...filters, ...changes })}#list`;
+
+const notes = nominationNotes(page);
+const times = confirmationTimes(confirmedDays);
+const countOf = (wanted: NominationState) =>
+  stateCounts.find((counted) => counted.state === wanted)?.count ?? 0;
+
+const mostShown = 8;
+// The largest ones, and the one that is chosen. The form has them all.
+const shown = organizationCounts.filter(
+  (counted, index) =>
+    index < mostShown || counted.organization === organization,
+);
+const largest = Math.max(1, ...shown.map(({ count }) => count));
+
+const outcomeOptions = [
+  { label: "All", href: listPath({ state: undefined }), current: !state },
+  ...stateCounts.map(({ state: option }) => ({
+    label: stateWords[option].many,
+    href: listPath({ state: option }),
+    current: option === state,
+  })),
+];
+---
+
+{page.hasUnknownOrganization && <p>That organization is not in the record.</p>}
+{
+  civilian + military === 0 ? (
+    <p>{emptyListSentence(congress, now)}</p>
+  ) : (
+    <>
+      <section>
+        <h2>What became of them</h2>
+        <NominationOutcomes stateCounts={stateCounts} filters={filters} times={times} />
+        {notes.map((note) => <p class="note">{note}</p>)}
+        <p class="note">
+          These are numbers of nominations, not of people or posts. Someone who is nominated again after a return counts each time. <a href="/methodology#nominations">How nominations are counted</a>
+        </p>
+      </section>
+
+      <div class="beside">
+        <div>
+          <section>
+            <h2>Nominations by organization</h2>
+            <nav class="card" aria-label="Organization">
+              <ul role="list">
+                <li>
+                  <a class="lights" href={listPath({ organization: undefined })} aria-current={organization ? undefined : "true"}>
+                    <span class="label">All organizations</span>
+                  </a>
+                </li>
+                {shown.map(({ organization: name, count }) => (
+                  <li>
+                    <a class="lights" href={listPath({ organization: name })} aria-current={name === organization ? "true" : undefined}>
+                      <span class="label">{name}</span>{" "}
+                      <span class="count">{formatCount(count)}</span>
+                      <svg aria-hidden="true">
+                        {count > 0 && (
+                          <>
+                            <rect width="2" height="100%" />
+                            <rect width={`${(100 * count) / largest}%`} height="100%" />
+                          </>
+                        )}
+                      </svg>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              <form action="/nominations#list" method="get">
+                <input type="hidden" name="congress" value={congress} />
+                {state && <input type="hidden" name="outcome" value={state} />}
+                <label>
+                  Organization on Congress.gov
+                  <select name="organization">
+                    <option value="">All organizations</option>
+                    {organizations.map((option) => (
+                      <option value={option} selected={option === organization}>{option}</option>
+                    ))}
+                  </select>
+                </label>
+                <button type="submit">Apply filter</button>
+              </form>
+            </nav>
+            <p class="note">
+              {organizationCounts.length > mostShown && `The eight with the most${shown.length > mostShown ? ", and the one you chose" : ""}. The form has all. `}{state && `Only nominations under “${stateWords[state].many}” are counted. `}A nomination is under the organization that Congress.gov's list gives for it.
+            </p>
+            {organizationNotes(page).map((note) => <p class="note">{note}</p>)}
+          </section>
+          <section>
+            <h2>Military nominations</h2>
+            <div class="card edged">
+              <p class="total">{formatCount(military)}</p>
+              <p>
+                Kept apart. This site does not load their details, and does not work out what became of them.
+              </p>
+            </div>
+          </section>
+        </div>
+
+        <div>
+          {(times || countOf("confirmed") > 0) && (
+            <section>
+              <h2>How long a confirmation took</h2>
+              {times && <ConfirmationChart times={times} />}
+              <p class="note">
+                {times?.total === 1 && `The one confirmation took ${daysText(times.longest)}. `}{confirmedSentence({ timed: times?.total ?? 0, confirmed: countOf("confirmed"), waiting: countOf("waiting"), unlisted: countOf("unlisted"), organization })}{times && " The days run from the one on which the Senate received a nomination to the one on which it confirmed it. Someone who was nominated again counts from the new nomination."}
+              </p>
+            </section>
+          )}
+
+          <section id="list">
+            <h2>{state ? `Civilian nominations: ${stateWords[state].many.toLowerCase()}` : "Civilian nominations"}</h2>
+            <div class="filters">
+            <FilterLinks name="Outcome" options={outcomeOptions} />
+            <ActiveFilters
+              filters={[
+                ...(state ? [{ name: "Outcome", value: stateWords[state].many, without: listPath({ state: undefined }) }] : []),
+                ...(organization ? [{ name: "Organization", value: organization, without: listPath({ organization: undefined }) }] : []),
+              ]}
+            />
+            </div>
+            <p class="total">{civilianHeading(list.total)}</p>
+            {list.total === 0 && <p>This site has no civilian nominations that match these filters.</p>}
+            {list.total > 0 && list.items.length === 0 && (
+              <p>
+                This list has no page {formatCount(list.page)}. Its last page is page {formatCount(list.pages)}.{" "}
+                <a href={listPath({})}>Go to page 1</a>
+              </p>
+            )}
+            {list.items.length > 0 && (
+              <>
+                <p class="note">
+                  {list.total > 1 && "The one the Senate received last comes first. "}Titles and descriptions are Congress.gov's own.{saysVice(list.items) && " In them, “vice” before a name means “in place of”."}{list.items.some(({ vote }) => vote) && " One Senate vote can decide many nominations."}
+                </p>
+                <NominationRows nominations={list.items} filters={filters} />
+                <Pagination page={list.page} pages={list.pages} hrefOf={(page) => listPath({ page })} />
+              </>
+            )}
+          </section>
+        </div>
+      </div>
+    </>
+  )
+}
+
+<style>
+  .beside {
+    margin-top: var(--space-5);
+  }
+
+  .beside > div > section:first-child {
+    margin-top: 0;
+  }
+
+  #list {
+    scroll-margin-top: var(--space-3);
+  }
+
+  form {
+    display: grid;
+    gap: var(--space-3);
+    margin-top: var(--space-3);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--rule);
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font: var(--text-sm) / 1.4 var(--sans);
+  }
+
+  .card li {
+    padding-block: var(--space-1);
+  }
+
+  .card li + li {
+    border-top: 1px solid var(--rule);
+  }
+
+  .card a {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-1) var(--space-3);
+    align-items: center;
+    padding-block: var(--space-1);
+    text-decoration: none;
+  }
+
+  .card [aria-current] {
+    font-weight: 700;
+  }
+
+  .label {
+    text-decoration-line: underline;
+    text-decoration-color: var(--brand);
+    text-underline-offset: 0.2em;
+  }
+
+  a:hover .label {
+    text-decoration-thickness: 2px;
+  }
+
+  .count {
+    font: 700 1.2rem / 1 var(--head);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* The line on the left is zero, where every bar starts. */
+  .card svg {
+    grid-column: 1 / -1;
+    display: block;
+    width: 100%;
+    height: 0.8rem;
+    border-left: 1px solid var(--ink);
+    fill: var(--accent);
+  }
+
+  /* Forced colours do not reach the fill of a drawing. */
+  @media (forced-colors: active) {
+    .card svg {
+      fill: CanvasText;
+    }
+  }
+
+  .filters {
+    display: grid;
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+  }
+
+  .filters > :global(ul) {
+    margin: 0;
+  }
+
+  .total {
+    margin-bottom: var(--space-1);
+    font: 700 1.45rem / 1.2 var(--head);
+  }
+
+  .card > p:not(.total) {
+    font: var(--text-sm) / 1.5 var(--sans);
+  }
+
+  .note {
+    margin-top: var(--space-3);
+    color: var(--muted);
+    font: var(--text-sm) / 1.5 var(--sans);
+  }
+
+  .total + .note {
+    margin-top: 0;
+  }
+</style>

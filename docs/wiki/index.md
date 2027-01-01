@@ -31,6 +31,8 @@
 - [The president's page](president-page.md): whose documents count and from which day, how the list is ordered, why the bills go by Congress, and the source of the sentence on each kind of document.
 - [The courts page](courts-page.md): what each figure on the Supreme Court counts, which months have no number, what a card says about the result, the winner, and the votes, what the page must not say, how the nine seats are drawn, and what to change when a justice joins or leaves.
 - [The money page](money-page.md): what each figure counts, how large amounts are written, what the page must not say, how the drawings work, and where the definitions come from.
+- [Nominations](integration-nominations.md): the endpoints, how the whole list is read without a gap, when a detail is stored, which codes give an outcome, and what the run reports.
+- [The nominations page](nominations-page.md): what each outcome and share counts, what the drawings show, which notes say that a number may be off, and what the page must not say.
 - [Topics](topics.md): the labels a reader can look bills up by, which policy area each stands for, what an alias may be used for, and what the pages say about bills without a topic.
 - [Search](search.md): which bills and members a search covers, how a query is read, what counts as a match, and how long the queries take.
 - [Queries for pages](queries.md): which Congress a member is described as of, how the stage rule and the events by day are kept the same in SQL, how lists are ordered, what the counts leave out, why each call reads from one snapshot, what a query does with a value no row can have, and what the indexes are for.

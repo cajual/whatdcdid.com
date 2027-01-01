@@ -13,6 +13,7 @@ test.each([
   ["/president", "president"],
   ["/courts", "courts"],
   ["/agencies", "agencies"],
+  ["/nominations", "agencies"],
   ["/money", "money"],
 ])("%s is in the section %s", (pathname, section) => {
   expect(sectionOf(pathname)).toBe(section);

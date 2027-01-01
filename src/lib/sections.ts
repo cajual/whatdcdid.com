@@ -9,7 +9,11 @@ export const sections = {
   },
   president: { label: "President", href: "/president", under: ["/president"] },
   courts: { label: "Courts", href: "/courts", under: ["/courts"] },
-  agencies: { label: "Agencies", href: "/agencies", under: ["/agencies"] },
+  agencies: {
+    label: "Agencies",
+    href: "/agencies",
+    under: ["/agencies", "/nominations"],
+  },
   money: { label: "Money", href: "/money", under: ["/money"] },
 } as const;
 

@@ -41,6 +41,8 @@ export const pagePaths = [
   "/courts?term=2025",
   "/agencies",
   "/methodology",
+  "/nominations",
+  "/nominations?outcome=list",
   "/search",
   "/search?q=test",
   "/search?q=school",

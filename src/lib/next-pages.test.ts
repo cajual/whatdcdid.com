@@ -4,6 +4,7 @@ import {
   afterCourts,
   afterMember,
   afterMoney,
+  afterNominations,
   afterVote,
   pageLinks,
 } from "./next-pages";
@@ -81,6 +82,18 @@ test("a member leads to their votes and to the others from their state", () => {
     "How each member voted",
     "Members of Congress",
     "Roll-call votes",
+  ]);
+});
+
+test("the nominations lead to the Senate's votes, the senators, and the president", () => {
+  expect(namesAndAddresses(afterNominations(118))).toEqual([
+    [
+      "Senate votes on nominations",
+      "/votes?congress=118&chamber=senate&kind=nomination",
+    ],
+    ["How each senator voted", "/votes/members?congress=118&chamber=senate"],
+    ["President", "/president"],
+    ["How this works", "/methodology"],
   ]);
 });
 

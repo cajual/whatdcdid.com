@@ -1,0 +1,88 @@
+---
+import type { NominationState } from "../queries/nominations";
+
+// The pattern of a state, as in the bar of outcomes. The words always stand beside it. All are in
+// the ink and its greys, so that none says that an outcome is good or bad, or whose it is.
+
+type Props = {
+  state: NominationState;
+  /** Where the part stands in the bar. Without it, this is the small mark beside the words. */
+  part?: { x: string; width: string };
+};
+
+const { state, part } = Astro.props;
+// NominationOutcomes.astro has the patterns. A reference to one has to be in the markup.
+const patterns: Partial<Record<NominationState, string>> = {
+  withdrawn: "url(#nomination-dots)",
+  returned: "url(#nomination-stripes)",
+  waiting: "url(#nomination-lines)",
+  unlisted: "url(#nomination-posts)",
+};
+const fill = patterns[state];
+---
+
+{
+  part ? (
+    <rect class="nomination-tone" data-nomination={state} fill={fill} height="100%" {...part} />
+  ) : (
+    <svg class="mark" viewBox="0 0 14 14" aria-hidden="true">
+      <rect class="nomination-tone" data-nomination={state} fill={fill} x="0.5" y="0.5" width="13" height="13" />
+    </svg>
+  )
+}
+
+<style is:global>
+  .nomination-tone[data-nomination="confirmed"] {
+    fill: var(--ink);
+  }
+
+  .nomination-tone[data-nomination="rejected"] {
+    fill: var(--muted);
+  }
+
+  .nomination-tone[data-nomination="list"] {
+    fill: var(--dot);
+  }
+
+  .nomination-tone[data-nomination="no-final-action"] {
+    fill: var(--surface);
+  }
+
+  /* Forced colours do not reach the fill of a drawing. The system's grey can be a green or a red. */
+  @media (forced-colors: active) {
+    .nomination-tone:is([data-nomination="confirmed"], [data-nomination="rejected"], [data-nomination="list"]) {
+      fill: CanvasText;
+    }
+
+    .nomination-tone[data-nomination="rejected"] {
+      fill-opacity: 0.6;
+    }
+
+    .nomination-tone[data-nomination="list"] {
+      fill-opacity: 0.25;
+    }
+
+    .nomination-tone[data-nomination="no-final-action"] {
+      fill: Canvas;
+    }
+  }
+</style>
+
+<style>
+  .mark {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+  }
+
+  .mark rect {
+    stroke: var(--ink);
+    stroke-width: 1;
+  }
+
+  @media (forced-colors: active) {
+    .mark rect {
+      stroke: CanvasText;
+    }
+  }
+</style>

@@ -11,7 +11,7 @@ The page makes one call, `homePage(db, { congress, now, named })` in `src/querie
 | Trackers | `Trackers` | Real for four of the five |
 | Congress, President, Courts | `CongressColumn`, `PresidentColumn`, `CourtsColumn`, `BranchHeading` | Real for Congress and the courts, and one number with a fixed text for the president |
 | Money | `MoneyPart`, `KeyFigures` | Real |
-| Agencies | `NotBuilt` | None |
+| Agencies | `NotBuilt` | None, with a link to [the nominations](nominations-page.md) of the Congress shown |
 | Who is in Congress | `SeatCharts`, `SeatChart` | Real |
 
 ## The last 30 days

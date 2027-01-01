@@ -18,6 +18,7 @@ import Base from "../layouts/Base.astro";
 import { formatDate, ordinal } from "../lib/format";
 import type { IconName } from "../lib/icons";
 import { pageLinks } from "../lib/next-pages";
+import { stateWords } from "../lib/nominations";
 import { now } from "../lib/now";
 import { kindDefinitions, kindWords } from "../lib/president";
 import { SITE_NAME } from "../lib/site";
@@ -89,6 +90,7 @@ const parts: { id: string; label: string; icon: IconName }[] = [
     icon: "parties",
   },
   { id: "president", label: "The president's documents", icon: "president" },
+  { id: "nominations", label: "Nominations", icon: "agencies" },
   { id: "courts", label: "The Supreme Court", icon: "courts" },
   { id: "money", label: "Money", icon: "money" },
   {
@@ -115,7 +117,7 @@ const pages = pageLinks(currentCongress(now()));
   trail={{ current: "How this works" }} next={[pages.bills, pages.votes, pages.members, pages.president]}>
   <h1>Methodology</h1>
   <p>
-    {SITE_NAME} copies the public record of bills, members, and votes from Congress.gov and from the Senate, the president's documents from the Federal Register, the Supreme Court's opinions and arguments from the Court's website, and the figures on the government's money from the US Treasury. From that record it works out a few things of its own, such as the stage a bill has reached and the numbers on each page. This page says where everything comes from and how it is worked out. On this page, “bill” means a bill or a resolution of any type.
+    {SITE_NAME} copies the public record of bills, members, votes, and nominations from Congress.gov and from the Senate, the president's documents from the Federal Register, the Supreme Court's opinions and arguments from the Court's website, and the figures on the government's money from the US Treasury. From that record it works out a few things of its own, such as the stage a bill has reached and the numbers on each page. This page says where everything comes from and how it is worked out. On this page, “bill” means a bill or a resolution of any type.
   </p>
 
   <nav class="card" aria-label="On this page">
@@ -130,7 +132,7 @@ const pages = pageLinks(currentCongress(now()));
     <h2>Where the data comes from</h2>
     <div>
       <p>
-        The facts about bills and members come from the Congress.gov API, the service through which the Library of Congress offers the data behind Congress.gov to other sites. They include titles, actions, sponsors, cosponsors, summaries, and each member's terms and party.
+        The facts about bills, members, and nominations come from the Congress.gov API, the service through which the Library of Congress offers the data behind Congress.gov to other sites. They include titles, actions, sponsors, cosponsors, summaries, and each member's terms and party.
       </p>
       <p>
         Roll-call votes come from two places. Those of the House are in the Congress.gov API, and those of the Senate are in files that the Senate publishes on its own site.
@@ -157,7 +159,7 @@ const pages = pageLinks(currentCongress(now()));
         The site is set to ask Congress.gov, the Senate, the Federal Register, the Supreme Court, and the US Treasury for changes every 30 minutes. A check can fail, for example because Congress.gov does not answer, and one is skipped if the check before it is still running. The pages then keep showing what was loaded before.
       </p>
       <p>
-        The foot of a page that shows bills, members, votes, the president's documents, the Supreme Court's opinions and arguments, or the figures on money says when that data was last updated, which is when the last successful check finished. A check also counts as successful if it stopped before it had loaded every detail, so some bills can still be waiting after it. The checks of the president's documents and of the figures on money are different: one that stops early counts as failed, and nothing from it is stored. The same goes for a check that cannot read the Supreme Court's lists. Once it has stored the lists, that check reads the Court's pages on single cases, and it can succeed although some of those pages could not be read. If none of them can be read in three checks in a row, the check counts as failed, but the lists stay stored, so the courts page can show an opinion that is newer than the time in its foot. All of these are checked separately, so a page that uses more than one shows the oldest of the times.
+        The foot of a page that shows bills, members, votes, nominations, the president's documents, the Supreme Court's opinions and arguments, or the figures on money says when that data was last updated, which is when the last successful check finished. A check also counts as successful if it stopped before it had loaded every detail, so some bills and nominations can still be waiting after it. The checks of the president's documents and of the figures on money are different: one that stops early counts as failed, and nothing from it is stored. The same goes for a check that cannot read the Supreme Court's lists. Once it has stored the lists, that check reads the Court's pages on single cases, and it can succeed although some of those pages could not be read. If none of them can be read in three checks in a row, the check counts as failed, but the lists stay stored, so the courts page can show an opinion that is newer than the time in its foot. All of these are checked separately, so a page that uses more than one shows the oldest of the times.
       </p>
       <p>
         A check loads the House's votes and the Senate's votes separately, and either part can end without every vote. There are two cases. If the last successful check stopped early for a chamber, because of a fault or a limit on how long a check runs or how much it loads, many of its votes may be missing. Every page that shows that chamber's votes, or would show them if there were any, then says when they were last loaded without a stop, or that they may be behind. That earlier check may have left a few votes out too. If the check did not stop, but could not load a few of the chamber's votes or read a few entries in its list of votes, only pages that show votes of that chamber say so, with the number. The time at the foot of a page is moved back only in the first case, and only on pages that show votes of that chamber.
@@ -378,6 +380,36 @@ const pages = pageLinks(currentCongress(now()));
     </div>
   </section>
 
+  <section id="nominations">
+    <h2>Nominations</h2>
+    <div>
+      <p>
+        The page of nominations has every nomination that Congress.gov lists for one Congress and that the site could read. It counts nominations, not people or posts. Someone who is nominated again after a return counts each time, and a nomination for several posts counts once. If the Senate split a nomination into parts, each part counts and the whole does not.
+      </p>
+      <p>
+        What became of a nomination comes from the code that the record gives each action on it. If more than one of these codes stands for an outcome, the latest counts. “{stateWords.confirmed.many}” means that the Senate approved the nomination, “{stateWords.rejected.many}” that it voted against it, “{stateWords.withdrawn.many}” that the president took it back, and “{stateWords.returned.many}” that the Senate sent it back to the president without confirming or rejecting it. “{stateWords["no-final-action"].many}” means that the record shows none of these.
+      </p>
+      <p>
+        Three groups have no outcome here. “{stateWords.list.many}” are nominations that name a list, such as members of the Foreign Service. The site does not load what became of them, although the latest action in their row can say it. “{stateWords.waiting.many}” means that the site has not loaded the current details of a nomination. “{stateWords.unlisted.many}” means that a nomination left Congress.gov's list before the site had loaded its current details, so the site only shows what it last loaded. Military nominations are counted apart from all others. The site does not load their details and does not work out what became of them.
+      </p>
+      <p>
+        The shares and the bar are of the nominations whose outcome the site has read, which includes those without a final action. The three groups without an outcome are not in them. A part of the bar that would be too thin to see is drawn wider than its share, and the page names it.
+      </p>
+      <p>
+        The time a confirmation took runs from the day the Senate received the nomination to the day it confirmed it. It covers only the nominations that the site has recorded as confirmed, so the three groups without an outcome are not in it. The page gives the number of days within which half were confirmed only if there are at least five.
+      </p>
+      <p>
+        One Senate vote can decide many nominations, so a link to a vote does not mean that the vote was on one person alone. The record gives the number of the vote but not its session. The site takes the session from the date, and links to a vote only if the date of the vote matches too.
+      </p>
+      <p>
+        A nomination is under the organization that Congress.gov's list gives for it. The longest of the bars for organizations fills the width, and one that would be too thin to see is drawn 2 pixels wide.
+      </p>
+      <p>
+        The record does not say who holds a post now, whether a person who was confirmed took office, or whether a post is empty, so the site does not say so either.
+      </p>
+    </div>
+  </section>
+
   <section id="courts">
     <h2>The Supreme Court</h2>
     <div>
@@ -563,7 +595,7 @@ const pages = pageLinks(currentCongress(now()));
         The site's own sentences about what happened to a bill come from a fixed set. Which one appears depends on the bill's type and stage, and not on its sponsor or on any party. For a vote it depends on the kind of vote and its outcome. The sentences for the House and the Senate have the same wording. No list of bills or members is ordered by party, though the list of bills can be limited to one party's sponsors.
       </p>
       <p>
-        Bills are listed by the date of their latest action, newest first. Those with the same date are in order of type and number, and those without an action come last. The Congress column on the home page is different: it lists laws by the day they became law and bills that one chamber passed by the day of the passage, each newest first, and one without a recorded day comes last. On a member's page, which covers every Congress on this site, the newer Congress comes before type and number. A bill's history is also newest first, and entries from the same day keep the order of Congress.gov. Cosponsors are in the order in which Congress.gov lists them. Members are listed by last name and then first name, and the terms and parties in a member's record by year, oldest first. The chart and the filter for stages follow the path of a bill, and the entries for bills without a stage come last. The bars and the dots for parties are in alphabetical order, with members whose party is not known last. Votes are listed by day, newest first. On one day those of the House come first, and in each chamber the higher number comes first. The numbers start again with each yearly session, and on a day with votes from two sessions those of the newer session come first. A bill's page lists its votes the other way round, oldest first, and on one day again those of the House come first. The names in a vote are in groups by what each member cast, and by last name in each group. For the Senate that is the order of its own record. Representatives are sorted by the site, and one who is not among the members on this site comes last in the group. The president's documents are listed by the day they were signed, or published if this site has no signing date, newest first. On one day the executive orders with a number come first, highest number first, and then the other documents by the Federal Register's document number, in descending order. The Supreme Court's opinions are listed by the day they were decided, newest first, and on one day the one with the higher number in the Court's list comes first. Its arguments are also listed by day, newest first, and on one day by docket number.
+        Bills are listed by the date of their latest action, newest first. Those with the same date are in order of type and number, and those without an action come last. The Congress column on the home page is different: it lists laws by the day they became law and bills that one chamber passed by the day of the passage, each newest first, and one without a recorded day comes last. On a member's page, which covers every Congress on this site, the newer Congress comes before type and number. A bill's history is also newest first, and entries from the same day keep the order of Congress.gov. Cosponsors are in the order in which Congress.gov lists them. Members are listed by last name and then first name, and the terms and parties in a member's record by year, oldest first. The chart and the filter for stages follow the path of a bill, and the entries for bills without a stage come last. The bars and the dots for parties are in alphabetical order, with members whose party is not known last. Votes are listed by day, newest first. On one day those of the House come first, and in each chamber the higher number comes first. The numbers start again with each yearly session, and on a day with votes from two sessions those of the newer session come first. A bill's page lists its votes the other way round, oldest first, and on one day again those of the House come first. The names in a vote are in groups by what each member cast, and by last name in each group. For the Senate that is the order of its own record. Representatives are sorted by the site, and one who is not among the members on this site comes last in the group. The president's documents are listed by the day they were signed, or published if this site has no signing date, newest first. On one day the executive orders with a number come first, highest number first, and then the other documents by the Federal Register's document number, in descending order. The Supreme Court's opinions are listed by the day they were decided, newest first, and on one day the one with the higher number in the Court's list comes first. Its arguments are also listed by day, newest first, and on one day by docket number. Nominations are listed by the day the Senate received them, newest first. On one day the higher number comes first, and the parts of one number are in order.
       </p>
     </div>
   </section>
@@ -575,7 +607,7 @@ const pages = pageLinks(currentCongress(now()));
         The site has no names for votes that were not taken by roll call, because the record has none. It has no votes taken in committees. The site also has no pages for committees or amendments, and it does not have the text of bills.
       </p>
       <p>
-        Its bills and resolutions start with the {firstCongress}, and so do the terms on a member's page. A member's party history can start earlier, because it is shown as Congress.gov gives it. The site has two kinds of record of what the president does: the documents that the current president has signed in this term and the Federal Register has published, and the president's actions on bills.
+        Its bills and resolutions start with the {firstCongress}, and so do the terms on a member's page. A member's party history can start earlier, because it is shown as Congress.gov gives it. The site has three kinds of record of what the president does: the documents that the current president has signed in this term and the Federal Register has published, the president's actions on bills, and the nominations sent to the Senate. It does not say who holds a post.
       </p>
       <p>
         Of the courts, the site covers only the Supreme Court, with the opinions and arguments in its lists for two terms. It says who won, and how each justice voted, only for the opinions where it could read that from the Court's docket. It never shows the votes on an unsigned opinion or an application. It has nothing from lower courts. The site also does not include what federal agencies do. The figures on money are for the whole government, so the site does not have what a single agency spent.

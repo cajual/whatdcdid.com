@@ -10,7 +10,7 @@ import { formatDate } from "../lib/format";
 import { pageLinks } from "../lib/next-pages";
 import { now } from "../lib/now";
 import { parsePresidentParams } from "../lib/president";
-import { SITE_NAME, votesPath } from "../lib/site";
+import { SITE_NAME } from "../lib/site";
 import { voteSources } from "../lib/votes";
 import { stagesOf } from "../queries/bills";
 import { presidentPage } from "../queries/president";
@@ -34,7 +34,7 @@ const hasLaws = listing.billCounts.some(
 
 <Base title={`President | ${SITE_NAME}`} lastUpdated={updated} sources={sources} next={[
   ...(hasLaws ? [{ ...pages.bills, label: "Bills that became law", href: billsPath({ congress, stage: "became-law" }), icon: "law" as const, line: "The bills of this Congress listed as law." }] : []),
-  { ...pages.votes, label: "Votes on nominations", href: votesPath({ congress, kind: "nomination" }), line: "Senate votes on the people the president chose." },
+  pages.nominations,
   pages.money,
   pages.method,
 ]}>
