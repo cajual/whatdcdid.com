@@ -477,3 +477,7 @@ The page on how the parties voted now also covers `/votes/members`: why Independ
 ## [2026-12-31] fix | The newest vote of a member
 
 The page on how the parties and members voted now says which of two votes on one day is the newer, that votes cast as an Independent are not in a share, that a share of nearly all votes is never shown as 100.0%, and that the page mentions rows of senators without an ID.
+
+## [2026-12-31] update | Links to the topic and party pages
+
+"Topics" is in the header, and the home page's Congress column links to the bills by topic and by party and to how the parties and each member voted. Page frame describes the line of links that the pages about bills and the pages about votes now share, and why the gaps in the header are smaller and its lower breakpoint moved from 1120px to 1200px. The wiki pages on the home page, the bills list, topics, and the party votes say where the links are, and the search page's text now names topics.

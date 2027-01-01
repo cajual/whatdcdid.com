@@ -18,7 +18,7 @@ const members = (page: Page) =>
   page.getByRole("list", { name: "Members" }).getByRole("listitem");
 
 const searchable =
-  "You can search the bills and resolutions of the 119th Congress by number or title, and the members this site has loaded, from any Congress it covers, by name.";
+  "You can search the bills and resolutions of the 119th Congress by number or title, and the members this site has loaded, from any Congress it covers, by name. You can also search for a topic, such as “Taxes”.";
 
 test("every page has the field in its header", async ({ page }) => {
   for (const path of [...pagePaths, "/nowhere"]) {
@@ -252,7 +252,7 @@ for (const width of [1920, 2200, 2560]) {
   });
 }
 
-for (const width of [320, 390, 1280, 1919]) {
+for (const width of [320, 390, 1130, 1199, 1200, 1280, 1919]) {
   test(`at ${width} pixels the field has the full width below the links`, async ({
     page,
   }) => {

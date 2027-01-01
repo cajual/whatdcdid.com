@@ -12,9 +12,7 @@ test("the bills list leads to the page, which counts the same bills", async ({
   page,
 }) => {
   await page.goto("/bills?type=hr");
-  await page
-    .getByRole("link", { name: "See these by the sponsor's party" })
-    .click();
+  await page.getByRole("link", { name: "Bills by party" }).click();
   await expect(page).toHaveURL("/bills/parties?congress=119&type=hr");
   await expect(page).toHaveTitle(
     "Bills by the sponsor's party, 119th Congress | What DC Did",

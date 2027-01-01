@@ -1,6 +1,7 @@
 ---
 import CongressSwitch from "../../components/CongressSwitch.astro";
 import MemberVotesTable from "../../components/MemberVotesTable.astro";
+import RelatedPages from "../../components/RelatedPages.astro";
 import Sources from "../../components/Sources.astro";
 import { db } from "../../db/instance";
 import Base from "../../layouts/Base.astro";
@@ -8,7 +9,8 @@ import { congressFromParam } from "../../lib/congress-param";
 import { ordinal } from "../../lib/format";
 import { parseSort } from "../../lib/member-votes";
 import { now } from "../../lib/now";
-import { partyVotesPath, SITE_NAME, votesPath } from "../../lib/site";
+import { votePages } from "../../lib/related-pages";
+import { SITE_NAME } from "../../lib/site";
 import { parseVotesParams } from "../../lib/vote-params";
 import { voteSources } from "../../lib/votes";
 import { membersVotesPage } from "../../queries/member-votes";
@@ -36,9 +38,7 @@ const congressName = `${ordinal(congress)} Congress`;
   behind={behind}
 >
   <h1>How each member voted in the {congressName}</h1>
-  <p>
-    <a href={partyVotesPath({ congress, chamber })}>How the parties voted</a> · <a href={votesPath({ congress, chamber })}>List of votes</a>
-  </p>
+  <RelatedPages name="Ways to see the votes" links={votePages({ congress, chamber })} />
   <CongressSwitch current={congress} now={time} />
   <MemberVotesTable request={{ congress, chamber, sort, page }} members={members} />
   {sources.length > 0 && <Sources items={voteSources(sources)} />}

@@ -2,6 +2,7 @@
 import { billsPath } from "../lib/bills-list";
 import { emptyListSentence } from "../lib/congress-param";
 import { billLabel, billPath, formatDate } from "../lib/format";
+import { billPages, votePages } from "../lib/related-pages";
 import { stageAsOf, stageLabel } from "../lib/stages";
 import type { HomeBill } from "../queries/home";
 import BranchHeading from "./BranchHeading.astro";
@@ -15,6 +16,8 @@ type Props = {
 };
 
 const { congress, now, hasBills, laws, halfway } = Astro.props;
+const [, ...moreOnBills] = billPages({ congress });
+const [, ...moreOnVotes] = votePages({ congress });
 const items = [
   ...laws.map((bill) => ({ bill, kind: "law" })),
   ...halfway.map((bill) => ({ bill, kind: "half" })),
@@ -63,6 +66,11 @@ const items = [
       </p>
     )
   }
+  {[moreOnBills, moreOnVotes].map((links) => (
+    <p class="more">
+      {links.map(({ label, href }) => <a class="button" href={href}>{label}</a>)}
+    </p>
+  ))}
 </section>
 
 <style>
@@ -110,7 +118,7 @@ const items = [
     fill: var(--surface);
   }
 
-  a {
+  li a {
     display: block;
     text-decoration: none;
   }
@@ -150,6 +158,17 @@ const items = [
     font: 700 0.85rem / 1.5 var(--head);
     letter-spacing: 0.06em;
     text-transform: uppercase;
+  }
+
+  .more {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-block: var(--space-3) 0;
+  }
+
+  .more + .more {
+    margin-top: var(--space-2);
   }
 
   .note {

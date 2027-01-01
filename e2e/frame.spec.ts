@@ -309,3 +309,80 @@ test("in forced colours only the current navigation link has a line under it", a
   // The line replaces padding of the same height, so the current link is no taller.
   expect(new Set(lines.map(([, , height]) => height)).size).toBe(1);
 });
+
+test("the navigation marks the part of the site that a page belongs to", async ({
+  page,
+}) => {
+  for (const [path, label, mark] of [
+    ["/topics", "Topics", "page"],
+    ["/topics/schools-and-education", "Topics", "true"],
+    ["/bills/parties", "Congress", "true"],
+    ["/votes/parties", "Votes", "true"],
+    ["/votes/members", "Votes", "true"],
+  ] as const) {
+    await page.goto(path);
+    const marked = page
+      .getByRole("navigation", { name: "Main" })
+      .locator("[aria-current]");
+    await expect(marked, path).toHaveText([label]);
+    await expect(marked, path).toHaveAttribute("aria-current", mark);
+  }
+});
+
+test("no link of the navigation is broken over two lines", async ({ page }) => {
+  for (const width of [320, 390, 1280, 1920, 2560]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    const lines = await page
+      .getByRole("navigation", { name: "Main" })
+      .getByRole("link")
+      .evaluateAll((links) =>
+        links.map((link) => {
+          const text = document.createRange();
+          text.selectNodeContents(link);
+          return text.getClientRects().length;
+        }),
+      );
+    expect(lines, `${width}`).toEqual(lines.map(() => 1));
+  }
+});
+
+for (const { name, pages } of [
+  {
+    name: "Ways to see the bills",
+    pages: [
+      ["List of bills", "/bills"],
+      ["Bills by topic", "/topics"],
+      ["Bills by party", "/bills/parties"],
+    ],
+  },
+  {
+    name: "Ways to see the votes",
+    pages: [
+      ["List of votes", "/votes"],
+      ["How the parties voted", "/votes/parties"],
+      ["How each member voted", "/votes/members"],
+    ],
+  },
+] as const) {
+  test(`${name}: each page links to the others and not to itself`, async ({
+    page,
+  }) => {
+    const row = page.getByRole("navigation", { name });
+    for (const [label, path] of pages) {
+      await page.goto(path);
+      await expect(row.getByRole("listitem")).toHaveText(
+        pages.map(([each]) => each),
+      );
+      await expect(row.locator("[aria-current=page]")).toHaveText([label]);
+      const hrefs = await row
+        .getByRole("link")
+        .evaluateAll((links) => links.map((link) => link.getAttribute("href")));
+      expect(hrefs).toEqual(
+        pages
+          .filter(([each]) => each !== label)
+          .map(([, other]) => `${other}?congress=119`),
+      );
+    }
+  });
+}

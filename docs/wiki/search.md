@@ -10,7 +10,7 @@ A reader can search for a bill by its number or its title, and for a member by n
 
 ## How a query is read
 
-The query is trimmed, runs of white space become one space, and control and invisible characters are removed, among them NUL, which Postgres rejects. It is then cut to 100 characters. If nothing is left, the page says what can be searched, reads nothing from the database, and so has no footer with an update time.
+The query is trimmed, runs of white space become one space, and control and invisible characters are removed, among them NUL, which Postgres rejects. It is then cut to 100 characters. If nothing is left, the page says what can be searched, which includes the topics, reads nothing from the database, and so has no footer with an update time.
 
 A word of nothing but accents is dropped, because it would match every name once accents are left out.
 

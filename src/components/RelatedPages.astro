@@ -1,0 +1,43 @@
+---
+import type { RelatedPage } from "../lib/related-pages";
+import { navMark } from "../lib/site";
+
+// One line of links between pages that show the same records, with the page shown as text.
+
+type Props = {
+  /** What a screen reader calls the row. */
+  name: string;
+  links: RelatedPage[];
+};
+
+const { name, links } = Astro.props;
+const isShown = (href: string) =>
+  navMark(href.replace(/\?.*/, ""), Astro.url.pathname) === "page";
+---
+
+<nav aria-label={name}>
+  <ul role="list">
+    {
+      links.map(({ label, href }) => (
+        <li>
+          {isShown(href) ? <span aria-current="page">{label}</span> : <a href={href}>{label}</a>}
+        </li>
+      ))
+    }
+  </ul>
+</nav>
+
+<style>
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* The empty text after the slash keeps a screen reader from reading the dot. */
+  li:not(:last-child)::after {
+    margin-inline: 0.35em;
+    content: "·" / "";
+  }
+</style>
