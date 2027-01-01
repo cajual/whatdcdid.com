@@ -6,13 +6,17 @@ import {
   countSentence,
   loadingSentence,
   nothingFoundSentence,
+  otherPartySentence,
+  sponsoredBy,
   stageFilterLabel,
   undatedSentence,
+  unrecordedPartySentence,
   updateWaitingSentence,
   windowSentence,
 } from "../lib/bills-list";
 import { emptyListSentence } from "../lib/congress-param";
 import { billTypeLabel, billTypeName } from "../lib/format";
+import { partyLetters, partyOfLetter } from "../lib/parties";
 import { displayStages } from "../lib/stages";
 import type { BillRow, Page } from "../queries/bill-rows";
 import { type StageCount, type StageFilter, stagesOf } from "../queries/bills";
@@ -28,10 +32,16 @@ type Props = {
   bills: Page<BillRow>;
   /** For every type. */
   congressCounts: StageCount[];
-  /** For the type and the dates in force. */
+  /** For the type, the party, and the dates in force. */
   chartCounts: StageCount[];
+  /** For the type and the dates in force. Needed only with a party. */
+  loadingCounts?: StageCount[];
   /** How many bills lack the date that the list is limited by. */
   undated?: number;
+  /** How many bills a list by party lacks because their sponsor or its party is not known. */
+  unrecorded?: number;
+  /** How many it lacks because their sponsor's party has no filter. */
+  otherParty?: number;
 };
 
 const {
@@ -40,14 +50,17 @@ const {
   bills,
   congressCounts,
   chartCounts,
+  loadingCounts = chartCounts,
   undated = 0,
+  unrecorded = 0,
+  otherParty = 0,
 } = Astro.props;
-const { congress, stage, type, window } = list;
+const { congress, stage, type, party, window } = list;
 
-const chartSubject = type ? `${billTypeName(type)}s` : "Bills and resolutions";
+const chartSubject = `${type ? `${billTypeName(type)}s` : "Bills and resolutions"}${sponsoredBy(party)}`;
 // Waiting to be loaded is not a stage, and the sentence under the chart gives its count.
 const bars = chartCounts.filter((counted) => counted.stage !== "not-loaded");
-const loading = loadingSentence(list, chartCounts);
+const loading = loadingSentence(list, loadingCounts);
 const chartUpdates = updateWaitingSentence(type, bars);
 // Of every bill that matches the filters, not only those on this page.
 const listUpdates = updateWaitingSentence(
@@ -68,6 +81,10 @@ if (stage === "became-law" || stage === "passed-one-chamber") {
 }
 
 const undatedNote = undatedSentence(undated);
+const partyNotes = [
+  unrecordedPartySentence(unrecorded),
+  otherPartySentence(otherParty),
+].filter((note) => note !== null);
 
 /** Whether the column beside the list has anything in it. Without it the list takes the full width. */
 const aside = bars.length > 0 || loading != null || chartUpdates != null;
@@ -102,7 +119,8 @@ const listPath = (changes: Partial<BillsList> & { page?: number }) =>
         {loading && (
           <p class="note">
             {loading.loaded}{" "}
-            <a href={listPath({ stage: "not-loaded" })}>{loading.waiting}</a>.
+            <a href={listPath({ stage: "not-loaded", party: undefined })}>{loading.waiting}</a>.
+            {party && " The sponsor of a bill is known only once its details are loaded."}
           </p>
         )}
         {chartUpdates && <p class="note">{chartUpdates}</p>}
@@ -137,8 +155,19 @@ const listPath = (changes: Partial<BillsList> & { page?: number }) =>
               ))}
             </select>
           </label>
+          <label>
+            Sponsor's party
+            <select name="party">
+              <option value="">All parties</option>
+              {partyLetters.map((option) => (
+                <option value={option} selected={option === party}>
+                  {partyOfLetter(option)}
+                </option>
+              ))}
+            </select>
+          </label>
           <button type="submit">Apply filters</button>
-          {(stage || type) && <a href={listPath({ stage: undefined, type: undefined, window: undefined })} class="button">Clear filters</a>}
+          {(stage || type || party) && <a href={listPath({ stage: undefined, type: undefined, party: undefined, window: undefined })} class="button">Clear filters</a>}
         </form>
 
         {window && (
@@ -148,13 +177,24 @@ const listPath = (changes: Partial<BillsList> & { page?: number }) =>
           </p>
         )}
         {undatedNote && <p class="note">{undatedNote}</p>}
-        {bills.total === 0 && <p>{nothingFoundSentence(list)}</p>}
+        {bills.total === 0 && (
+          party && stage === "not-loaded" ? (
+            <p>
+              A bill waiting to be loaded has no sponsor on this site yet, so it cannot be listed by party.{" "}
+              <a href={listPath({ party: undefined })}>Show all parties</a>
+            </p>
+          ) : (
+            <p>{nothingFoundSentence(list)}</p>
+          )
+        )}
+        {bills.items.length === 0 && partyNotes.map((note) => <p class="note">{note}</p>)}
         <BillRows
           bills={bills}
           label="Bills and resolutions"
           hrefOf={(page) => listPath({ page })}
         >
           <p class="total">{countSentence(list, bills.total)}</p>
+          {partyNotes.map((note) => <p class="note">{note}</p>)}
           {listUpdates && <p class="note">{listUpdates}</p>}
         </BillRows>
       </section>
@@ -185,12 +225,12 @@ const listPath = (changes: Partial<BillsList> & { page?: number }) =>
 
   @media (min-width: 48rem) {
     form {
-      grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+      grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
       align-items: end;
     }
 
     form:has(a) {
-      grid-template-columns: repeat(2, minmax(0, 1fr)) auto auto;
+      grid-template-columns: repeat(3, minmax(0, 1fr)) auto auto;
     }
   }
 </style>

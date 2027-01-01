@@ -465,3 +465,7 @@ Topics is new: 32 plain labels, one for each of the Library of Congress's policy
 ## [2026-12-31] update | How the parties voted
 
 A new wiki page covers `/votes/parties`: the definition of a party-line vote, the choices the definition left open, and the measured time. The methodology page has a section with the definitions.
+
+## [2026-12-31] update | Bills by the sponsor's party
+
+Bills by party is a new page on `/bills/parties`. The bills list says how its new filter by the sponsor's party works and why the sentence on bills waiting ignores it. Queries for pages names the function that gives every member's party in a Congress. The methodology page has a section on what the new page counts.

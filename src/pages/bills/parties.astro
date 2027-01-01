@@ -1,0 +1,35 @@
+---
+import CongressSwitch from "../../components/CongressSwitch.astro";
+import PartyBillsListing from "../../components/PartyBillsListing.astro";
+import Sources from "../../components/Sources.astro";
+import { db } from "../../db/instance";
+import Base from "../../layouts/Base.astro";
+import { congressFromParam } from "../../lib/congress-param";
+import { ordinal } from "../../lib/format";
+import { now } from "../../lib/now";
+import { parsePartyBillsType } from "../../lib/party-bills";
+import { SITE_NAME } from "../../lib/site";
+import { partyBillsPage } from "../../queries/party-bills";
+
+// What each number counts is in docs/wiki/party-bills.md.
+
+const time = now();
+const { searchParams } = Astro.url;
+const congress = congressFromParam(searchParams.get("congress"), time);
+const list = { congress, type: parsePartyBillsType(searchParams) };
+
+const { updated, ...listing } = await partyBillsPage(db, list);
+
+const congressName = `${ordinal(congress)} Congress`;
+---
+
+<Base
+  title={`Bills by the sponsor's party, ${congressName} | ${SITE_NAME}`}
+  lastUpdated={updated}
+  sources={["Congress.gov"]}
+>
+  <h1>Bills by the sponsor's party in the {congressName}</h1>
+  <CongressSwitch current={congress} now={time} />
+  <PartyBillsListing list={list} now={time} {...listing} />
+  <Sources items={[{ label: "Congress.gov", href: "https://www.congress.gov/" }]} />
+</Base>
