@@ -629,3 +629,7 @@ The page of one bill is rebuilt as chapters along one metro line, with the bill'
 ## [2027-01-01] fix | Cost estimates that cannot be read, and the counts on a bill's page
 
 A cost estimate in an unexpected form no longer keeps its bill from loading, and one that Postgres rejects no longer stops a run. Data model says what `cost_estimates_loaded` means for such a bill, Integration with the Congress.gov API and Architecture name the new fields of a run's summary, and The bill page says what the reader sees. The bill page also says which label a stage has under "For scale", and that a bill left unfinished has no such chapter.
+
+## [2027-01-01] update | One reload of bill details for cost estimates
+
+Migration `0017_reload_cost_estimates` marks every bill loaded before cost estimates were stored to have its details loaded once more, because a bill that Congress.gov never lists as changed again would otherwise never get its estimates. Ryan approved the reload on 2027-01-01. Until a bill is loaded again, its page has the note that an update is waiting, and an unfinished bill of an ended Congress keeps its last stage.
