@@ -297,6 +297,38 @@ test("a value that can no longer be read does not replace the one stored", async
   expect(await stored()).toEqual(before);
 });
 
+test("a stored signing date later than the new publication date is not kept", async () => {
+  await run([answer([{ ...order, signing_date: "2026-12-17" }])]);
+  const moved = { ...order, publication_date: "2026-12-16" };
+  await run([answer([{ ...moved, signing_date: "soon" }])], later);
+  expect(await stored()).toEqual([
+    expect.objectContaining({ signedOn: null, publishedOn: "2026-12-16" }),
+  ]);
+});
+
+test("a document published later than tomorrow is rejected, and one stored before stays", async () => {
+  await run([answer([order, { ...order, document_number: "a" }])]);
+  const { summary } = await run(
+    [
+      answer([
+        { ...order, publication_date: "2027-01-01" },
+        { ...order, document_number: "a", publication_date: "2027-01-02" },
+        { ...order, document_number: "b", publication_date: "2062-12-17" },
+      ]),
+    ],
+    later,
+  );
+  expect(summary).toMatchObject({ listed: 3, rejected: 2, unlisted: 0 });
+  expect(
+    (await stored()).map((row) => [row.documentNumber, row.publishedOn]),
+  ).toEqual(
+    expect.arrayContaining([
+      [order.document_number, "2027-01-01"],
+      ["a", order.publication_date],
+    ]),
+  );
+});
+
 test("a field that is now empty does replace the one stored", async () => {
   await run([answer([order])]);
   await run([answer([{ ...order, pdf_url: "", signing_date: null }])], later);
@@ -382,6 +414,13 @@ test("the malformed fields that can change a number are counted one by one, and 
       { ...order, document_number: "b", pdf_url: "ftp://a" },
       { ...order, document_number: "c", subtype: "Royal Decree" },
       { ...order, document_number: "d", president: null },
+      // It counts nowhere, so its kind is missing from no number.
+      {
+        ...order,
+        document_number: "e",
+        president: null,
+        subtype: "Royal Decree",
+      },
     ]),
   ]);
   expect(summary).toMatchObject({
@@ -391,6 +430,6 @@ test("the malformed fields that can change a number are counted one by one, and 
     malformedPresidents: 1,
     // Not the first document, whose kind and president could not be read.
     unknownSubtypes: 1,
-    withoutPresident: 1,
+    withoutPresident: 2,
   });
 });
