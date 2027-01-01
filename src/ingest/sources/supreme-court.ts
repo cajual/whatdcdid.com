@@ -148,6 +148,7 @@ type ArgumentKey = Pick<
   typeof courtArguments.$inferSelect,
   "docketNumber" | "arguedOn"
 >;
+type StoredArgument = ArgumentKey & Pick<Argument, "transcriptUrl">;
 
 /**
  * Fails the run if the Court's numbers no longer mean what they did when they were stored: the
@@ -183,18 +184,15 @@ function checkNumbers(
 }
 
 /**
- * The stored revisions that the list now gives another day, known by their link. Fails the run if
- * an opinion still has revisions but not one that is stored. An opinion whose revisions are all
- * gone is as expected: the Court removes them in time.
+ * The stored revisions that the list now gives another day, known by their link. One that is no
+ * longer listed is as expected: the Court removes the links in time, and not always all at once.
  */
 function findMovedRevisions(
-  term: number,
   items: OpinionItem[],
   stored: StoredRevision[],
 ): { rNumber: number; from: string; to: string }[] {
   return items.flatMap(({ rNumber, opinion }) => {
-    if (!opinion || opinion.revisions.length === 0) return [];
-    const { revisions, malformedRevisions } = opinion;
+    const revisions = opinion?.revisions ?? [];
     const before = stored.filter((revision) => revision.rNumber === rNumber);
     const has = (list: { revisedOn: string }[], day: string) =>
       list.some(({ revisedOn }) => revisedOn === day);
@@ -205,12 +203,7 @@ function findMovedRevisions(
           (revision) =>
             revision.diffUrl === diffUrl && !has(before, revision.revisedOn),
         );
-        if (moved) return { rNumber, from: revisedOn, to: moved.revisedOn };
-        // It can be the one that could not be read.
-        if (malformedRevisions > 0) return [];
-        throw new Error(
-          `supreme-court: the revision of R-${rNumber} of ${term} on ${revisedOn} is stored, but the list no longer has it`,
-        );
+        return moved ? { rNumber, from: revisedOn, to: moved.revisedOn } : [];
       });
   });
 }
@@ -232,38 +225,52 @@ function isCorrection(a: ArgumentKey, b: ArgumentKey): boolean {
 }
 
 /**
- * The stored arguments that the list now has with another day or docket number. Fails the run if
- * it no longer has one that is stored, or if it is not certain which one that is now.
+ * What the list means for the stored arguments: `moved` are those it now has with another day or
+ * docket number. `held` are new entries that can be a stored argument, while an entry of the same
+ * case could not be read: that one can be the stored argument too, so they wait for a run that can
+ * tell. Fails the run if the list no longer has a stored argument, or if it is not certain which
+ * one that is now.
  */
-function findMovedArguments(
+function compareArguments(
   term: number,
   { items, rejected }: TermLists["arguments"],
-  stored: ArgumentKey[],
-): { from: ArgumentKey; to: Argument }[] {
+  stored: StoredArgument[],
+): { moved: { from: StoredArgument; to: Argument }[]; held: Argument[] } {
   const keyOf = (key: ArgumentKey) => `${key.docketNumber} ${key.arguedOn}`;
   const listed = new Set(items.map(keyOf));
   const known = new Set(stored.map(keyOf));
-  // One that could not be read is still listed.
   const unread = new Set(rejected.map((docket) => docketsOf(docket)[0]));
+  const isUnread = ({ docketNumber }: ArgumentKey) =>
+    unread.has(docketsOf(docketNumber)[0]);
   const added = items.filter((item) => !known.has(keyOf(item)));
-  const gone = stored.filter(
-    (argument) =>
-      !listed.has(keyOf(argument)) &&
-      !unread.has(docketsOf(argument.docketNumber)[0]),
-  );
-  return gone.map((from) => {
-    const [to, ...more] = added.filter((item) => isCorrection(item, from));
+  const notListed = stored.filter((argument) => !listed.has(keyOf(argument)));
+  const gone = notListed.filter((argument) => !isUnread(argument));
+
+  const moved = gone.map((from) => {
+    const possible = added.filter((item) => isCorrection(item, from));
+    const [to, ...more] = possible.filter(
+      ({ transcriptUrl }) => transcriptUrl === from.transcriptUrl,
+    );
+    // The transcript tells which one it is, if only one has it.
+    if (to && more.length === 0) return { from, to };
+    const [only] = possible;
     if (
-      !to ||
-      more.length > 0 ||
-      gone.filter((other) => isCorrection(to, other)).length > 1
+      !only ||
+      possible.length > 1 ||
+      gone.filter((other) => isCorrection(only, other)).length > 1
     ) {
       throw new Error(
         `supreme-court: the argument of ${from.docketNumber} on ${from.arguedOn} is stored, but the list of arguments of ${term} no longer has it`,
       );
     }
-    return { from, to };
+    return { from, to: only };
   });
+  const held = added.filter((item) =>
+    notListed.some(
+      (argument) => isUnread(argument) && isCorrection(item, argument),
+    ),
+  );
+  return { moved, held };
 }
 
 /** The opinion, with each value that could not be read this time replaced by the one stored. */
@@ -361,6 +368,8 @@ export async function storeArguments(
   argued: Argument[],
   now: Date,
 ): Promise<number> {
+  // Drizzle rejects an insert of no rows.
+  if (argued.length === 0) return 0;
   const { caseName, transcriptUrl, updatedAt } = courtArguments;
   const written = await tx
     .insert(courtArguments)
@@ -394,16 +403,12 @@ export async function storeArguments(
 export const supremeCourt: Source = {
   id: "supreme-court",
   async run(ctx) {
-    // The sources before this one can have used all the time. Its four requests are few enough to
-    // finish once they have begun.
+    // A run that read nothing must not succeed, because pages show when one last did. The four
+    // requests are few enough to finish once they have begun.
     if (ctx.clock() >= ctx.deadline) {
-      return {
-        opinionsStored: 0,
-        revisionsStored: 0,
-        argumentsStored: 0,
-        requests: 0,
-        stoppedBy: "deadline",
-      };
+      throw new Error(
+        "supreme-court: the deadline had passed before the first request",
+      );
     }
     // Fetch everything before the first use of `tx`, so no table is locked while a request
     // is in flight.
@@ -443,6 +448,7 @@ export const supremeCourt: Source = {
         term: courtArguments.term,
         docketNumber: courtArguments.docketNumber,
         arguedOn: courtArguments.arguedOn,
+        transcriptUrl: courtArguments.transcriptUrl,
       })
       .from(courtArguments)
       .where(inArray(courtArguments.term, numbers))
@@ -465,11 +471,10 @@ export const supremeCourt: Source = {
       return {
         ...lists,
         movedRevisions: findMovedRevisions(
-          term,
           opinions.items,
           ofTerm(storedRevisions, term),
         ),
-        movedArguments: findMovedArguments(
+        compared: compareArguments(
           term,
           lists.arguments,
           ofTerm(storedArguments, term),
@@ -479,8 +484,14 @@ export const supremeCourt: Source = {
 
     const stored = { opinions: 0, revisions: 0, arguments: 0 };
     let summary = {};
-    for (const { term, opinions, arguments: argued, ...moved } of checked) {
-      for (const { rNumber, from, to } of moved.movedRevisions) {
+    for (const {
+      term,
+      opinions,
+      arguments: argued,
+      movedRevisions,
+      compared,
+    } of checked) {
+      for (const { rNumber, from, to } of movedRevisions) {
         await ctx.tx
           .update(courtOpinionRevisions)
           .set({ revisedOn: to })
@@ -492,7 +503,7 @@ export const supremeCourt: Source = {
             ),
           );
       }
-      for (const { from, to } of moved.movedArguments) {
+      for (const { from, to } of compared.moved) {
         await ctx.tx
           .update(courtArguments)
           .set({ ...to, updatedAt: ctx.now })
@@ -504,8 +515,8 @@ export const supremeCourt: Source = {
             ),
           );
       }
-      stored.revisions += moved.movedRevisions.length;
-      stored.arguments += moved.movedArguments.length;
+      stored.revisions += movedRevisions.length;
+      stored.arguments += compared.moved.length;
 
       const before = new Map(
         ofTerm(storedOpinions, term).map((opinion) => [
@@ -527,7 +538,7 @@ export const supremeCourt: Source = {
       stored.arguments += await storeArguments(
         ctx.tx,
         term,
-        argued.items,
+        argued.items.filter((item) => !compared.held.includes(item)),
         ctx.now,
       );
 
@@ -547,7 +558,7 @@ export const supremeCourt: Source = {
             0,
           ),
           argumentsListed: argued.items.length + argued.rejected.length,
-          argumentsRejected: argued.rejected.length,
+          argumentsRejected: argued.rejected.length + compared.held.length,
         }),
       };
     }
@@ -556,7 +567,6 @@ export const supremeCourt: Source = {
       revisionsStored: stored.revisions,
       argumentsStored: stored.arguments,
       requests: client.requests,
-      stoppedBy: null,
       listsMissing: missing.map((what) => `${what} of ${current}`),
       ...summary,
     };

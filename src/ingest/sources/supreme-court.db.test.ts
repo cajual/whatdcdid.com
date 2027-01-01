@@ -8,6 +8,7 @@ import {
   courtOpinionRevisions,
   courtOpinions,
 } from "../../db/schema";
+import { lastUpdated } from "../freshness";
 import { runSource } from "../run";
 import { supremeCourt } from "./supreme-court";
 
@@ -156,7 +157,6 @@ test("a run stores both terms with four requests, each more than a second after 
     revisionsStored: 1,
     argumentsStored: 79,
     requests: 4,
-    stoppedBy: null,
     listsMissing: [],
     opinionsListed2026: 3,
     opinionsRejected2026: 0,
@@ -339,14 +339,14 @@ test("a summary that cannot be read does not replace the one stored, and an empt
   });
 });
 
-/** `arguments2026` with a change to the row of 25-170, argued on October 5. */
-const changeArgument = (from: string | RegExp, to: string) => {
-  const row =
-    /<tr>\s*<td[^>]*><span[^>]*><a[^>]*>25-170<[\s\S]*?<\/tr>/.exec(
-      pages.arguments2026,
-    )?.[0] ?? "";
-  return change(pages.arguments2026, row, change(row, from, to));
-};
+/** The row of 25-170, argued on October 5. */
+const argumentRow =
+  /<tr>\s*<td[^>]*><span[^>]*><a[^>]*>25-170<[\s\S]*?<\/tr>/.exec(
+    pages.arguments2026,
+  )?.[0] ?? "";
+/** `arguments2026` with a change to that row. */
+const changeArgument = (from: string | RegExp, to: string) =>
+  change(pages.arguments2026, argumentRow, change(argumentRow, from, to));
 
 test.each([
   ["day", "10/05/26", "10/06/26", { arguedOn: "2026-10-06" }],
@@ -396,6 +396,66 @@ test("a case argued again has a second argument", async () => {
   expect((await stored()).arguments).toHaveLength(80);
 });
 
+test.each([
+  ["gone", "", ["2026-10-06"]],
+  [
+    "a second argument with its own transcript",
+    argumentRow.replace("10/05/26", "11/30/26").replace("25-170_8m58", "b"),
+    ["2026-10-06", "2026-11-30"],
+  ],
+  [
+    "the same as the other",
+    argumentRow.replace("10/05/26", "10/06/26"),
+    ["2026-10-06"],
+  ],
+])(
+  "a corrected day waits while another entry of the case cannot be read, until that one is %s",
+  async (_, second, days) => {
+    await run();
+    const before = await stored();
+    const corrected = argumentRow.replace("10/05/26", "10/06/26");
+    const listWith = (entry: string) =>
+      change(pages.arguments2026, argumentRow, corrected + entry);
+    const unreadable = argumentRow.replace("10/05/26", "soon");
+    for (let times = 0; times < 2; times += 1) {
+      const { error, summary } = await run(
+        { arguments2026: listWith(unreadable) },
+        later,
+      );
+      expect(error).toBeUndefined();
+      expect(summary).toMatchObject({
+        argumentsStored: 0,
+        argumentsListed2026: 22,
+        argumentsRejected2026: 2,
+      });
+      expect(await stored()).toEqual(before);
+    }
+    const { error } = await run({ arguments2026: listWith(second) }, later);
+    expect(error).toBeUndefined();
+    const ofCase = (await stored()).arguments.filter(
+      ({ docketNumber }) => docketNumber === "25-170",
+    );
+    expect(ofCase.map(({ arguedOn }) => arguedOn)).toEqual(days);
+    // The first one is the stored row.
+    expect(ofCase[0]?.firstSeenAt).toEqual(now);
+  },
+);
+
+test("a second argument of a case is stored beside one that is still listed, whatever else cannot be read", async () => {
+  await run();
+  const rows = ["10/05/26", "11/30/26", "soon"].map((day) =>
+    argumentRow.replace("10/05/26", day),
+  );
+  const { summary } = await run(
+    { arguments2026: change(pages.arguments2026, argumentRow, rows.join("")) },
+    later,
+  );
+  expect(summary).toMatchObject({
+    argumentsStored: 1,
+    argumentsRejected2026: 1,
+  });
+});
+
 test("a revision whose link is now listed under another day is the same row", async () => {
   await run();
   const { summary } = await run(
@@ -420,6 +480,34 @@ test("a revision whose link is now listed under another day is the same row", as
     },
   ]);
 });
+
+test.each([
+  ["that was listed beside it", true],
+  ["that is new", false],
+])(
+  "a stored revision stays when the list has only another one, %s",
+  async (_, wasListed) => {
+    const first = "25-459diff_k5fm.pdf' target='_blank'>12/10/26</a>";
+    const other = "b.pdf'>12/15/26</a>";
+    const both = `${first}, <a href='/opinions/26pdf/${other}`;
+    await run(
+      wasListed
+        ? { opinions2026: change(pages.opinions2026, first, both) }
+        : {},
+    );
+    const opinions2026 = change(pages.opinions2026, first, other);
+    // The second of these finds both stored.
+    for (let times = 0; times < 2; times += 1) {
+      const { error } = await run({ opinions2026 }, later);
+      expect(error).toBeUndefined();
+    }
+    const { revisions } = await stored();
+    expect(revisions.map(({ revisedOn }) => revisedOn)).toEqual([
+      "2026-12-10",
+      "2026-12-15",
+    ]);
+  },
+);
 
 test("a stored revision is not missed while one of its opinion cannot be read", async () => {
   await run();
@@ -641,15 +729,6 @@ test.each<[string, Parameters<typeof run>[0], string]>([
     "the argument of 25-170 on 2026-10-05 is stored, but",
   ],
   [
-    "a revision with another day and link, in place of the one stored",
-    {
-      opinions2026: pages.opinions2026
-        .replace("25-459diff_k5fm", "other")
-        .replace(">12/10/26</a>", ">12/11/26</a>"),
-    },
-    "the revision of R-3 of 2026 on 2026-12-10 is stored, but",
-  ],
-  [
     "a list that lost its newest opinion",
     { opinions2026: onlyFirst },
     "the list of opinions of 2026 goes up to R-1, but R-3 is stored",
@@ -685,22 +764,19 @@ test("an empty list of the term before fails a first run", async () => {
   expect((await stored()).opinions).toEqual([]);
 });
 
-test("a run that starts after the deadline sends nothing, succeeds, and says that it stopped", async () => {
+test("a run that starts after the deadline sends nothing and fails, so the data looks no newer", async () => {
   await run();
   const before = await stored();
-  const { status, summary, events } = await run({}, later, () =>
+  const { status, error, events } = await run({}, later, () =>
     minutesAfter(later, minutesLeft),
   );
-  expect(status).toBe("succeeded");
+  expect(status).toBe("failed");
+  expect(error).toBe(
+    "supreme-court: the deadline had passed before the first request",
+  );
   expect(events).toEqual([]);
-  expect(summary).toEqual({
-    opinionsStored: 0,
-    revisionsStored: 0,
-    argumentsStored: 0,
-    requests: 0,
-    stoppedBy: "deadline",
-  });
   expect(await stored()).toEqual(before);
+  expect(await lastUpdated(db, ["supreme-court"])).toEqual(now);
 });
 
 test("a run that has begun finishes its four requests past the deadline", async () => {
@@ -709,7 +785,7 @@ test("a run that has begun finishes its four requests past the deadline", async 
   );
   expect(status).toBe("succeeded");
   expect(events.filter((event) => event !== 1100)).toHaveLength(4);
-  expect(summary).toMatchObject({ opinionsStored: 76, stoppedBy: null });
+  expect(summary).toMatchObject({ opinionsStored: 76 });
 });
 
 test("an opinion whose link has an odd number of quotation marks is counted, and the rest is stored", async () => {
