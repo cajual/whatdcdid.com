@@ -16,7 +16,6 @@ import {
   JUDGMENT_RULES_VERSION,
   type JudgedCase,
   type Judgment,
-  ROSTER_NOT_CHECKED,
   readJudgment,
 } from "../../supreme-court/judgment";
 import { PER_CURIAM } from "../../supreme-court/justices";
@@ -30,9 +29,8 @@ import type { RunSummary, SourceContext, Tx } from "../types";
 const docketBudget = 20;
 /** The summary's field with the opinions to try last in the next run. */
 const unresolvedKey = "judgmentsUnresolved";
-/** How many refused opinions the summary names, and how much of each reason. */
+/** How many refused opinions the summary names. */
 const maxRefusals = 20;
-const maxReasonLength = 160;
 
 /** An opinion as it will stand after the run. */
 export interface JudgedOpinion {
@@ -228,7 +226,7 @@ export async function fetchEntries(
 async function storeReading(
   tx: Tx,
   { term, rNumber }: Pick<JudgedOpinion, "term" | "rNumber">,
-  { positions, refusal: _refusal, ...reading }: Judgment,
+  { positions, refusal: _refusal, refusalCode: _code, ...reading }: Judgment,
 ) {
   const isOpinion = and(
     eq(courtJudgments.term, term),
@@ -392,9 +390,8 @@ export async function storeJudgments(
     )
     .map((reading) => ({
       label: labelOf(reading),
-      reason:
-        readJudgment(reading.entryText, { ...reading, filer: null }).refusal ??
-        "not placed",
+      reason: readJudgment(reading.entryText, { ...reading, filer: null })
+        .refusalCode,
     }));
   const placed = readings.filter(({ isPlaced }) => isPlaced).length;
   const isOnApplication = (reading: { docketNumber: string }) =>
@@ -416,13 +413,11 @@ export async function storeJudgments(
         (result === "affirmed" || result === "reversed"),
     ).length,
     rosterNotChecked: refused.filter(
-      ({ reason }) => reason === ROSTER_NOT_CHECKED,
+      ({ reason }) => reason === "roster-not-checked",
     ).length,
     signedRefused: refused.length,
     signedRefusals: refused
       .slice(0, maxRefusals)
-      .map(({ label, reason }) =>
-        `${label}: ${reason}`.slice(0, maxReasonLength),
-      ),
+      .map(({ label, reason }) => `${label}: ${reason}`),
   };
 }

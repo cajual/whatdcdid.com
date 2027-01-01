@@ -231,7 +231,7 @@ The day is 2026-12-09, that of *Salazar v. Paramount Global* (25-459), the newes
 | `partyUnread` | Entries that are affirmed or reversed without a `prevailing_party` |
 | `rosterNotChecked` | Unanimous opinions decided after the roster was last checked |
 | `signedRefused` | Signed opinions with an entry and without rows for the justices |
-| `signedRefusals` | The newest 20 of those, each with the reason. Unsigned opinions are left out, because they never have rows, so a new wording or an unknown name shows here |
+| `signedRefusals` | The newest 20 of those, each with a code for the reason, such as `partial-join` or `unrecognised-sentence` (`RefusalCode` in `src/supreme-court/judgment.ts` has all of them). The summary never quotes the entry: `readJudgment` gives the words that were refused. Unsigned opinions are left out, because they never have rows, so a new wording or an unknown name shows here |
 
 The rows from `positionsPlaced` on count everything stored for the two terms, not only what this run wrote. So a run that had nothing to do still says what is not known.
 

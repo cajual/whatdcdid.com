@@ -1067,14 +1067,14 @@ test("four runs load every entry, newest first, and a fifth asks for none", asyn
     rosterNotChecked: 0,
     signedRefused: 8,
     signedRefusals: [
-      "2025-65: no place for Kavanaugh",
-      "2025-64: no place for Thomas",
-      "2025-63: an application",
-      expect.stringMatching(/^2025-60: names "Alito, J, announced/),
-      "2025-54: Gorsuch placed twice",
-      expect.stringMatching(/^2025-12: clause "Sotomayor, Kagan/),
-      expect.stringMatching(/^2025-7: sentence "Jackson, J, delivered/),
-      "2025-4: no place for Barrett",
+      "2025-65: partial-join",
+      "2025-64: partial-join",
+      "2025-63: application",
+      "2025-60: unrecognised-sentence",
+      "2025-54: placed-twice",
+      "2025-12: unrecognised-clause",
+      "2025-7: unrecognised-sentence",
+      "2025-4: partial-join",
     ],
   };
   expect(fourth.summary).toMatchObject({
@@ -1343,9 +1343,7 @@ test("a corrected author takes the earlier positions away, also when the page ca
     positionsPlaced: placedCount - 1,
     signedRefused: 9,
   });
-  expect(summary?.signedRefusals).toContain(
-    "2026-3: another author than the list",
-  );
+  expect(summary?.signedRefusals).toContain("2026-3: author-mismatch");
   // The entry itself is still the case's.
   expect((await judgments())[0]).toMatchObject({
     result: "reversed",
@@ -1355,6 +1353,30 @@ test("a corrected author takes the earlier positions away, also when the page ca
   });
   expect(await positions()).toHaveLength((placedCount - 1) * 9);
 });
+
+// A cut through the middle of such a character leaves half of it, which Postgres does not store
+// in the summary. The two lengths put the cut on either side.
+test.each(["", "a"])(
+  "a refused sentence with characters of two units, after %j, leaves only a code in the summary",
+  async (before) => {
+    const entry = entryOf("25-459");
+    const { status, error, summary } = await runWith((name) =>
+      docketPage(
+        name,
+        name === "25-459" && entry
+          ? {
+              ...entry,
+              entry: `${entry.entry} Thomas, J., filed ${before}${"\u{1D54F}".repeat(200)}.`,
+            }
+          : entryOf(name),
+      ),
+    );
+    expect(error).toBeUndefined();
+    expect(status).toBe("succeeded");
+    expect(summary?.signedRefusals).toContain("2026-3: unrecognised-sentence");
+    expect(await judgments()).toHaveLength(20);
+  },
+);
 
 test("a day with two judgments stores nothing and is counted", async () => {
   const { summary } = await runWith((name) =>

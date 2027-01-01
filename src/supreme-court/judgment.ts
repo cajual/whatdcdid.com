@@ -26,6 +26,23 @@ export type Position =
   | "dissented"
   | "did-not-take-part";
 
+export type RefusalCode =
+  | "application"
+  | "unsigned"
+  | "judgment-unread"
+  | "unrecognised-sentence"
+  | "unrecognised-clause"
+  | "unknown-name"
+  | "author-mismatch"
+  | "roster-not-checked"
+  | "roster-too-large"
+  | "not-sitting"
+  /** A justice is named only as joining a part of a separate opinion. */
+  | "partial-join"
+  | "unplaced"
+  | "placed-twice"
+  | "dissenters-not-fewer";
+
 export interface JusticePosition {
   justiceCode: string;
   position: Position;
@@ -38,8 +55,10 @@ export interface Judgment {
   prevailingParty: Side | null;
   /** Every justice on the Court that day, or null if one of them could not be placed. */
   positions: JusticePosition[] | null;
-  /** Why `positions` is null. */
+  /** Why `positions` is null. It can quote the entry, so it does not go into a run's summary. */
   refusal: string | null;
+  /** The same as a fixed code, for the summary. */
+  refusalCode: RefusalCode | null;
   /**
    * The justices who voted for the judgment: those who joined the opinion of the Court and those
    * who concurred in the judgment. It is not the number who joined the opinion.
@@ -84,7 +103,14 @@ export interface JudgedCase {
 export const ROSTER_NOT_CHECKED = "the roster was not checked for that day";
 
 /** An entry, or a part of one, that the rules do not know. */
-class Refusal extends Error {}
+class Refusal extends Error {
+  constructor(
+    readonly code: RefusalCode,
+    message: string,
+  ) {
+    super(message);
+  }
+}
 
 // What can follow "REMANDED". The opinion can be written with a capital.
 const further =
@@ -182,18 +208,24 @@ function readNames(text: string): string[] {
           (code) => (justices.get(code)?.title === "Chief Justice") !== isChief,
         )
       ) {
-        throw new Refusal(`names "${text}"`);
+        throw new Refusal("unrecognised-clause", `names "${text}"`);
       }
       found.push(...untitled);
       untitled = [];
-    } else if (word !== "and") throw new Refusal(`names "${text}"`);
+    } else if (word !== "and") {
+      // A word in small letters is not a name, so the sentence has another form.
+      throw new Refusal(
+        /^[a-z]/.test(word) ? "unrecognised-sentence" : "unknown-name",
+        `names "${text}"`,
+      );
+    }
   }
   if (
     found.length === 0 ||
     untitled.length > 0 ||
     new Set(found).size !== found.length
   ) {
-    throw new Refusal(`names "${text}"`);
+    throw new Refusal("unrecognised-clause", `names "${text}"`);
   }
   return found;
 }
@@ -205,14 +237,14 @@ const partWord =
 function readJoined(text: string): { codes: string[]; isWhole: boolean } {
   const [names = "", extent, ...more] = text.split(", joined");
   if (extent === undefined || more.length > 0) {
-    throw new Refusal(`clause "${text}"`);
+    throw new Refusal("unrecognised-clause", `clause "${text}"`);
   }
   if (extent !== "") {
     const [lead = ""] =
       /^ (?:as to all but|except as to|except for|as to) /.exec(extent) ?? [];
     const parts = extent.slice(lead.length).split(/,? /);
     if (!lead || !parts.every((word) => partWord.test(word))) {
-      throw new Refusal(`clause "${text}"`);
+      throw new Refusal("unrecognised-clause", `clause "${text}"`);
     }
   }
   return { codes: readNames(names), isWhole: extent === "" };
@@ -234,7 +266,8 @@ const separate = new Map<string, Position>([
 
 /** The sentences, with the full stops of titles and numbers left out. */
 function splitSentences(text: string): string[] {
-  if (!text.endsWith(".")) throw new Refusal("the entry does not end");
+  if (!text.endsWith("."))
+    throw new Refusal("unrecognised-sentence", "the entry does not end");
   return text
     .slice(0, -1)
     .replace(/\bC\. J\./g, "CJ")
@@ -247,14 +280,18 @@ function readPositions(
   { decidedOn, authorCode }: JudgedCase,
 ): JusticePosition[] {
   // Its entry names only justices who wrote or disagreed, and silence is not a vote.
-  if (authorCode === PER_CURIAM) throw new Refusal("unsigned");
+  if (authorCode === PER_CURIAM) throw new Refusal("unsigned", "unsigned");
   const sitting = sittingOn(decidedOn);
-  if (sitting.length > 9) throw new Refusal("more than nine justices");
+  if (sitting.length > 9)
+    throw new Refusal("roster-too-large", "more than nine justices");
   const placed = new Map<string, Position>();
   const place = (codes: string[], position: Position) => {
     for (const code of codes) {
       if ((placed.get(code) ?? position) !== position) {
-        throw new Refusal(`${justices.get(code)?.name} placed twice`);
+        throw new Refusal(
+          "placed-twice",
+          `${justices.get(code)?.name} placed twice`,
+        );
       }
       placed.set(code, position);
     }
@@ -275,13 +312,14 @@ function readPositions(
     const joined = clauses.map(readJoined);
     const [, names = "", what = ""] =
       /^([^()]{1,200}?),? ((?:delivered|filed|took) .*)$/.exec(head) ?? [];
-    if (!what) throw new Refusal(`sentence "${sentence}"`);
+    if (!what)
+      throw new Refusal("unrecognised-sentence", `sentence "${sentence}"`);
     const subjects = readNames(names);
 
     if (what.startsWith("delivered ")) {
       const [by, ...others] = subjects;
       if (author || !by || others.length > 0) {
-        throw new Refusal("more than one author");
+        throw new Refusal("unrecognised-sentence", "more than one author");
       }
       author = by;
       place([by], "majority");
@@ -291,7 +329,7 @@ function readPositions(
       ) {
         isUnanimous = true;
       } else if (what !== "delivered the opinion of the Court") {
-        throw new Refusal(`sentence "${sentence}"`);
+        throw new Refusal("unrecognised-sentence", `sentence "${sentence}"`);
       }
       for (const { codes, isWhole } of joined) {
         place(codes, isWhole ? "majority" : "in-part");
@@ -310,7 +348,7 @@ function readPositions(
       const position = separate.get(kind);
       // Of two opinions in one sentence it is not certain which one was joined.
       if (!position || (joined.length > 0 && subjects.length > 1)) {
-        throw new Refusal(`sentence "${sentence}"`);
+        throw new Refusal("unrecognised-sentence", `sentence "${sentence}"`);
       }
       const isConcurrence = position === "majority";
       const claims = [{ codes: subjects, isWhole: true }, ...joined];
@@ -321,11 +359,12 @@ function readPositions(
     }
   }
 
-  if (!author) throw new Refusal("no author");
-  if (author !== authorCode) throw new Refusal("another author than the list");
+  if (!author) throw new Refusal("unrecognised-sentence", "no author");
+  if (author !== authorCode)
+    throw new Refusal("author-mismatch", "another author than the list");
   if (isUnanimous) {
     if (decidedOn > ROSTER_CHECKED_THROUGH) {
-      throw new Refusal(ROSTER_NOT_CHECKED);
+      throw new Refusal("roster-not-checked", ROSTER_NOT_CHECKED);
     }
     place(
       sitting.filter((code) => placed.get(code) !== "did-not-take-part"),
@@ -335,21 +374,30 @@ function readPositions(
   const names = (codes: string[]) =>
     codes.map((code) => justices.get(code)?.name).join(", ");
   const unplaced = sitting.filter((code) => !placed.has(code));
-  if (unplaced.length > 0) throw new Refusal(`no place for ${names(unplaced)}`);
-  if (placed.size > sitting.length) throw new Refusal("a justice not sitting");
+  if (unplaced.length > 0) {
+    const isNamed = (code: string) =>
+      fitting.some(({ codes }) => codes.includes(code));
+    throw new Refusal(
+      unplaced.every(isNamed) ? "partial-join" : "unplaced",
+      `no place for ${names(unplaced)}`,
+    );
+  }
+  if (placed.size > sitting.length)
+    throw new Refusal("not-sitting", "a justice not sitting");
   for (const { codes, position } of fitting) {
     const others = codes.filter((code) => {
       const own = placed.get(code);
       return own !== position && own !== "in-part";
     });
-    if (others.length > 0) throw new Refusal(`${names(others)} placed twice`);
+    if (others.length > 0)
+      throw new Refusal("placed-twice", `${names(others)} placed twice`);
   }
   // Such an opinion would not be the Court's, so a name was read wrongly or is missing.
   const at = [...placed.values()];
   const dissenters = at.filter((position) => position === "dissented").length;
   const absent = at.filter((position) => position === "did-not-take-part");
   if (dissenters >= at.length - dissenters - absent.length) {
-    throw new Refusal("the dissenters are not fewer");
+    throw new Refusal("dissenters-not-fewer", "the dissenters are not fewer");
   }
   return [...placed].map(([justiceCode, position]) => ({
     justiceCode,
@@ -377,26 +425,25 @@ export function readJudgment(entry: string, judged: JudgedCase): Judgment {
     ? null
     : readDisposition(entry, judged.docketNumber);
   let positions: JusticePosition[] | null = null;
-  let refusal: string | null = null;
+  let refusal: Refusal | null = null;
   try {
     if (!disposition) {
-      throw new Refusal(
-        isApplication(judged.docketNumber)
-          ? "an application"
-          : "the judgment cannot be read",
-      );
+      throw isApplication(judged.docketNumber)
+        ? new Refusal("application", "an application")
+        : new Refusal("judgment-unread", "the judgment cannot be read");
     }
     positions = readPositions(disposition.rest, judged);
   } catch (error) {
     if (!(error instanceof Refusal)) throw error;
-    refusal = error.message;
+    refusal = error;
   }
   return {
     result: disposition?.result ?? null,
     isRemanded: disposition?.isRemanded ?? null,
     prevailingParty: disposition && findPrevailing(disposition, judged.filer),
     positions,
-    refusal,
+    refusal: refusal?.message ?? null,
+    refusalCode: refusal?.code ?? null,
     ...countSides(positions),
   };
 }

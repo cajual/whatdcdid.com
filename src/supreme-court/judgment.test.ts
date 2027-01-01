@@ -201,6 +201,7 @@ test("Trump v. Cook, which a looser parser got wrong, places nobody and has no w
     prevailingParty: null,
     positions: null,
     refusal: "an application",
+    refusalCode: "application",
     majorityCount: null,
     dissentCount: null,
   });
