@@ -2,7 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { e2eNow } from "./fixtures";
 import { databaseWithoutRecords } from "./guard";
 import { lineAndWhatItTouches } from "./metro-line";
-import { sidewaysScroll } from "./pages";
+import { sidewaysScroll, storeThemeChoice } from "./pages";
 import { withServer } from "./servers";
 
 // The seed has 11 recorded documents: 10 of the current president, of which 4 are executive
@@ -431,4 +431,23 @@ test("without a document the page says so, and has no number, chart, or filter",
       }
     },
   );
+});
+
+test("each chapter has its own colour in the built site", async ({ page }) => {
+  await storeThemeChoice(page, "light");
+  await page.goto("/president");
+  const colours = await page
+    .locator(".president-page .chapter")
+    .evaluateAll((all) =>
+      all.map(
+        (chapter) => getComputedStyle(chapter, "::before").backgroundColor,
+      ),
+    );
+  expect(colours).toEqual([
+    "rgb(74, 26, 80)",
+    "rgb(255, 156, 203)",
+    "rgb(255, 182, 148)",
+    "rgb(143, 220, 196)",
+    "rgb(220, 203, 244)",
+  ]);
 });

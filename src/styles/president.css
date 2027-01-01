@@ -1,8 +1,13 @@
 /*
  * The president's page. Its stretches, its chapters, and the openings of its line are those of the
- * list of votes in votes.css, which it also loads. Here are the colours of its own chapters. What
- * each shows is in docs/wiki/president-page.md.
+ * list of votes in votes.css. Here are the colours of its own chapters. What each shows is in
+ * docs/wiki/president-page.md.
+ *
+ * These rules replace some of votes.css with the same weight, so they have to come after it. The
+ * build puts two files that a page imports in an order of its own, and keeps that of an `@import`.
  */
+@import "./votes.css";
+
 .votes-page .month-band {
   --back: #4a1a50;
   --fg: #ffb694;
