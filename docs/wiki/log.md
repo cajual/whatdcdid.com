@@ -633,3 +633,7 @@ A cost estimate in an unexpected form no longer keeps its bill from loading, and
 ## [2027-01-01] update | One reload of bill details for cost estimates
 
 Migration `0017_reload_cost_estimates` marks every bill loaded before cost estimates were stored to have its details loaded once more, because a bill that Congress.gov never lists as changed again would otherwise never get its estimates. Ryan approved the reload on 2027-01-01. Until a bill is loaded again, its page has the note that an update is waiting, and an unfinished bill of an ended Congress keeps its last stage.
+
+## [2027-01-01] update | The page on money in the poster design
+
+`/money` is rebuilt as stops on the line of Money, with the debt and the fiscal years as charts as wide as the page. The money page says what each callout compares, when it is left out, and how a surplus and a deficit are told apart. Page frame and design system have "Keep going" as a piece that two pages share, and the methodology page explains the median and the change of the debt for each day.

@@ -36,6 +36,10 @@ export function formatMoney(cents: bigint): string {
   return text;
 }
 
+/** "$40.90 tn", for a label in a drawing. The note beside the drawing explains it. */
+export const shortMoney = (cents: bigint): string =>
+  formatMoney(cents).replace(" trillion", " tn").replace(" billion", " bn");
+
 /** "$40,902,130,961,921.10" */
 export function formatExactMoney(cents: bigint): string {
   const size = sizeOf(cents);
@@ -117,17 +121,47 @@ function totalsOf(
   };
 }
 
-/** The newest fiscal year of which all twelve months are stored. */
-export function completeYear(
-  months: MoneyMonth[],
-): (Totals & { fiscalYear: number }) | null {
+export type FiscalYear = Totals & { fiscalYear: number };
+
+/** The fiscal years of which all twelve months are stored, oldest first. */
+export function completeYears(months: MoneyMonth[]): FiscalYear[] {
   const years = new Set(months.map(({ fiscalYear }) => fiscalYear));
-  for (const fiscalYear of [...years].toSorted((a, b) => b - a)) {
-    const totals = totalsOf(months, fiscalYear, 12);
-    if (totals) return { fiscalYear, ...totals };
-  }
-  return null;
+  return [...years]
+    .toSorted((a, b) => a - b)
+    .flatMap((fiscalYear) => {
+      const totals = totalsOf(months, fiscalYear, 12);
+      return totals ? { fiscalYear, ...totals } : [];
+    });
 }
+
+/** A fiscal year between two complete ones of which not every month is stored. */
+export interface LeftOutYear {
+  fiscalYear: number;
+  monthsLoaded: number;
+}
+
+export function leftOutYears(months: MoneyMonth[]): LeftOutYear[] {
+  const complete = completeYears(months).map(({ fiscalYear }) => fiscalYear);
+  const [first, last] = [complete[0], complete.at(-1)];
+  if (first === undefined || last === undefined) return [];
+  return Array.from({ length: last - first + 1 }, (_, index) => first + index)
+    .filter((fiscalYear) => !complete.includes(fiscalYear))
+    .map((fiscalYear) => ({
+      fiscalYear,
+      monthsLoaded: months.filter((month) => month.fiscalYear === fiscalYear)
+        .length,
+    }));
+}
+
+/** "3 months loaded", for a year that is not complete. */
+export const loadedWords = (monthsLoaded: number) =>
+  monthsLoaded === 0
+    ? "no month loaded"
+    : `${monthsLoaded} ${monthsLoaded === 1 ? "month" : "months"} loaded`;
+
+/** The newest of them. */
+export const completeYear = (months: MoneyMonth[]): FiscalYear | null =>
+  completeYears(months).at(-1) ?? null;
 
 export interface YearSoFar {
   fiscalYear: number;
@@ -164,6 +198,10 @@ export function yearSoFar(months: MoneyMonth[]): YearSoFar | null {
     before: before && { ...rangeOf(fiscalYear - 1), ...before },
   };
 }
+
+/** "first 2 months". Not "so far": the year can be over before its last statement is loaded. */
+export const firstMonthsWords = (count: number) =>
+  count === 1 ? "first month" : `first ${count} months`;
 
 /** `part` of `whole` from 0 to 100, for a place in a drawing. */
 export const percent = (part: bigint, whole: bigint) =>
@@ -267,6 +305,67 @@ export function debtChart(all: DebtPoint[]) {
       .filter((year) => year % step === 0)
       .map((year) => ({ year, x: xOf(`${year}-12-31`) }))
       .filter(({ x }) => x <= 100),
+  };
+}
+
+/**
+ * The fiscal years as columns in a box of 100 by 100: receipts and outlays above, then a band for
+ * the years, and under it a line from which a surplus goes up and a deficit down. All of them are
+ * on one scale, so that the gap between the first two bars is as long as the third. A year that is
+ * not among them but lies between two of them keeps an empty place.
+ */
+export function yearsChart(years: FiscalYear[]) {
+  // Free above the bars, for the years, and for the amounts at the foot.
+  const room = { above: 4, years: 11, foot: 14 };
+  const most = (amounts: bigint[]) => [0n, ...amounts].toSorted(compare).at(-1);
+  const largest =
+    most(years.flatMap(({ receipts, outlays }) => [receipts, outlays])) ?? 0n;
+  const surplus = most(years.map(({ deficit }) => -deficit)) ?? 0n;
+  const whole =
+    largest + surplus + (most(years.map(({ deficit }) => deficit)) ?? 0n) || 1n;
+  const scale = (100 - room.above - room.years - room.foot) / 100;
+  const heightOf = (amount: bigint) => percent(amount, whole) * scale;
+  const base = room.above + heightOf(largest);
+  const zero = base + room.years + heightOf(surplus);
+  const first = years[0]?.fiscalYear ?? 0;
+  const slot = 100 / ((years.at(-1)?.fiscalYear ?? 0) - first + 1);
+  const middleOf = (fiscalYear: number) => (fiscalYear - first + 0.5) * slot;
+  const trillion = 1_000_000n * million;
+  return {
+    /** Where receipts and outlays start, and where the deficit and the surplus do. */
+    base,
+    zero,
+    middleOf,
+    /** In trillions of dollars. */
+    ticks: axisTicks(Number(largest / trillion) + 1, 4)
+      .map((tick) => ({ tick, y: base - heightOf(BigInt(tick) * trillion) }))
+      .filter(({ y }) => y >= 0),
+    columns: years.map((year) => {
+      const index = year.fiscalYear - first;
+      const size = heightOf(sizeOf(year.deficit));
+      return {
+        ...year,
+        middle: middleOf(year.fiscalYear),
+        receiptsBar: {
+          x: (index + 0.1) * slot,
+          y: base - heightOf(year.receipts),
+          width: 0.38 * slot,
+          height: heightOf(year.receipts),
+        },
+        outlaysBar: {
+          x: (index + 0.52) * slot,
+          y: base - heightOf(year.outlays),
+          width: 0.38 * slot,
+          height: heightOf(year.outlays),
+        },
+        balanceBar: {
+          x: (index + 0.1) * slot,
+          y: year.deficit < 0n ? zero - size : zero,
+          width: 0.8 * slot,
+          height: size,
+        },
+      };
+    }),
   };
 }
 

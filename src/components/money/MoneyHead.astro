@@ -1,0 +1,193 @@
+---
+import { formatDate } from "../../lib/format";
+import {
+  balanceLabel,
+  completeYear,
+  firstMonthsWords,
+  formatMoney,
+  formatMonths,
+  yearSoFar,
+} from "../../lib/money";
+import type { MoneyPage } from "../../queries/money";
+import { toCents } from "../../treasury/cents";
+import Photo from "../home/Photo.astro";
+
+// What stands under the title, on the section's colour: the three main figures, each a way to its
+// part of the page, with the debt as the largest, and the Treasury building.
+
+type Props = Pick<MoneyPage, "debt" | "months">;
+
+const { debt, months } = Astro.props;
+const year = completeYear(months);
+const soFar = yearSoFar(months);
+const sizeOf = (amount: bigint) => (amount < 0n ? -amount : amount);
+const figures = [
+  debt && {
+    href: "#debt",
+    label: "National debt",
+    amount: toCents(debt.newest.total),
+    when: `on ${formatDate(debt.newest.recordDate)}`,
+    next: "See it over time",
+    isLead: true,
+  },
+  year && {
+    href: "#year",
+    label: `${balanceLabel([year.deficit])} in fiscal year ${year.fiscalYear}`,
+    amount: sizeOf(year.deficit),
+    when: `from ${formatMonths(`${year.fiscalYear - 1}-10-31`, `${year.fiscalYear}-09-30`)}`,
+    next: "See money in and money out",
+    isLead: false,
+  },
+  soFar && {
+    href: "#so-far",
+    label: `${balanceLabel([soFar.now.deficit])} in the ${firstMonthsWords(soFar.count)} of fiscal year ${soFar.fiscalYear}`,
+    amount: sizeOf(soFar.now.deficit),
+    when: `${soFar.count === 1 ? "in" : "from"} ${formatMonths(soFar.from, soFar.to)}`,
+    next: soFar.before ? "Compare with a year earlier" : "See the figures",
+    isLead: false,
+  },
+].filter((figure) => figure !== null);
+---
+
+<div class="money-head">
+  {
+    figures.length > 0 && (
+      <nav aria-label="The main figures">
+        {figures.map(({ href, label, amount, when, next, isLead }) => (
+          <div class:list={["linked", { lead: isLead }]}>
+            <p class="label">{label}</p>{" "}
+            <p class="figure">{formatMoney(amount)}</p>{" "}
+            <p>{when}</p>{" "}
+            <a class="cover" href={href}>{next} <span aria-hidden="true">↓</span></a>
+          </div>
+        ))}
+      </nav>
+    )
+  }
+  <div class="coin"><div class="cut"><Photo name="treasury" sizes="(min-width: 62rem) 46vw, 80vw" eager /></div></div>
+</div>
+
+<style>
+  /* Its measures are shares of its own width, which stops growing before the window does. */
+  .money-head {
+    position: relative;
+    container-type: inline-size;
+  }
+
+  nav {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    gap: 1.8rem 3rem;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  .label {
+    font: 800 1.35rem / 1.15 var(--head);
+  }
+
+  .figure {
+    margin-block: 0.12em 0.15em;
+    font: 900 clamp(2.2rem, 4.2cqi, 6rem) / 0.9 var(--sans);
+    letter-spacing: -0.05em;
+    white-space: nowrap;
+  }
+
+  .lead .figure {
+    font-size: 12.4cqi;
+  }
+
+  a {
+    display: inline-flex;
+    gap: 0.3em;
+    align-items: center;
+    min-height: 2.75rem;
+    font: 800 1.05rem / 1.2 var(--head);
+    text-decoration-thickness: 2px;
+  }
+
+  .coin {
+    position: relative;
+    width: min(85cqi, 24rem);
+    margin: 1.6rem calc(-1 * var(--gutter) - 6cqi) 0 auto;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: #f7b917;
+    overflow: hidden;
+  }
+
+  .cut {
+    position: absolute;
+    bottom: -2%;
+    left: -16%;
+    width: 134%;
+  }
+
+  /* The outline of the building, with the flag, as on the home page. */
+  .cut::before,
+  .cut :global(img) {
+    clip-path: polygon(
+      0% 43.5%, 19% 43.3%, 19% 41.4%, 15.5% 38.9%, 19% 36.8%, 19% 34.1%,
+      25% 34.1%, 47% 26.3%, 47.2% 23.6%, 48.7% 23.6%, 48.7% 1.5%, 49.5% 1.5%,
+      49.5% 3.5%, 51.5% 8.2%, 52.4% 11.9%, 49.5% 10%, 49.5% 23.6%, 51.5% 23.6%,
+      51.5% 26.6%, 73% 34.5%, 79.5% 34.3%, 79.5% 37%, 83% 38.9%, 80.5% 41.4%,
+      80.3% 43.9%, 100% 43.9%, 100% 93.5%, 0% 93.5%
+    );
+  }
+
+  .cut::before {
+    position: absolute;
+    inset: 0;
+    background: #ff7b2e;
+    content: "";
+    translate: -2.2% 1.6%;
+  }
+
+  .cut :global(img) {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  :global([data-theme="dark"]) .coin {
+    filter: brightness(0.82);
+  }
+
+  @media (min-width: 48rem) {
+    nav {
+      grid-template-columns: auto auto;
+      justify-content: start;
+    }
+
+    .lead {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @media (min-width: 62rem) {
+    .money-head {
+      min-height: 30rem;
+    }
+
+    nav {
+      grid-template-columns: repeat(2, minmax(0, 28cqi));
+      max-width: 64%;
+    }
+
+    .lead .figure {
+      font-size: 9.1cqi;
+    }
+
+    .coin {
+      position: absolute;
+      right: -5cqi;
+      bottom: 0;
+      width: 38cqi;
+      margin: 0;
+    }
+  }
+</style>

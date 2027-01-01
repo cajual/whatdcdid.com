@@ -21,6 +21,8 @@ export interface MoneyPage {
   /** Null before any record is loaded. */
   debt: {
     newest: Omit<typeof treasuryDebt.$inferSelect, "fetchedAt">;
+    /** The record before the newest one. */
+    previous: DebtPoint | null;
     /** The last record on or before the same day a year earlier. */
     yearBefore: DebtPoint | null;
     /** The last record of each calendar year, oldest first. The last one is the newest record. */
@@ -39,7 +41,7 @@ const point = {
 };
 
 async function debtOf(db: Db): Promise<MoneyPage["debt"]> {
-  const [newest] = await db
+  const [newest, previous] = await db
     .select({
       ...point,
       heldByPublic: treasuryDebt.heldByPublic,
@@ -47,7 +49,7 @@ async function debtOf(db: Db): Promise<MoneyPage["debt"]> {
     })
     .from(treasuryDebt)
     .orderBy(desc(treasuryDebt.recordDate))
-    .limit(1);
+    .limit(2);
   if (!newest) return null;
   const [yearBefore] = await db
     .select(point)
@@ -59,6 +61,9 @@ async function debtOf(db: Db): Promise<MoneyPage["debt"]> {
     .limit(1);
   return {
     newest,
+    previous: previous
+      ? { recordDate: previous.recordDate, total: previous.total }
+      : null,
     yearBefore: yearBefore ?? null,
     byYear: await lastOfYears(db),
   };
