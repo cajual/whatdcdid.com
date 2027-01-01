@@ -37,7 +37,7 @@ async function addRun(
 
 beforeEach(async () => {
   await db.execute(
-    "truncate table court_opinions, court_opinion_revisions, court_arguments, ingest_runs",
+    "truncate table court_opinions, court_opinion_revisions, court_arguments, ingest_runs cascade",
   );
 });
 

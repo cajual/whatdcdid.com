@@ -7,6 +7,7 @@ import Base from "../../layouts/Base.astro";
 import { parseBillsParams } from "../../lib/bills-list";
 import { congressFromParam } from "../../lib/congress-param";
 import { ordinal } from "../../lib/format";
+import { pageLinks } from "../../lib/next-pages";
 import { now } from "../../lib/now";
 import { SITE_NAME } from "../../lib/site";
 import { topicsPath } from "../../lib/topic-pages";
@@ -31,6 +32,7 @@ const { updated, ...listing } = await topicPage(db, {
   page,
 });
 
+const pages = pageLinks(congress);
 const congressName = `${ordinal(congress)} Congress`;
 ---
 
@@ -38,6 +40,8 @@ const congressName = `${ordinal(congress)} Congress`;
   title={`${topic.label}, ${congressName} | ${SITE_NAME}`}
   lastUpdated={updated}
   sources={["Congress.gov"]}
+  trail={{ congress, above: [{ label: "Topics", href: topicsPath(congress) }], current: topic.label }}
+  next={[pages.topics, pages.bills, pages.votes]}
 >
   <h1>{topic.label}</h1>
   <p>

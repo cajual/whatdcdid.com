@@ -47,9 +47,11 @@ test("a party's laws lead to the list of them", async ({ page }) => {
   await expect(page.locator("#list")).toContainText(
     "1 bill or resolution sponsored by a Republican in the 119th Congress listed as “Became law, including over a veto”.",
   );
-  await expect(page.locator("#list").getByRole("listitem")).toContainText(
-    "H.R. 1",
-  );
+  await expect(
+    page
+      .getByRole("list", { name: "Bills and resolutions" })
+      .getByRole("listitem"),
+  ).toContainText("H.R. 1");
   // Three made-up laws have no sponsor.
   await expect(page.locator("#list")).toContainText(
     "3 more bills have no sponsor on record, or a sponsor whose party is not recorded.",
@@ -102,5 +104,9 @@ test("the bills that wait to be loaded cannot be listed by party", async ({
   await expect(list).not.toContainText("This site has no");
   await list.getByRole("link", { name: "Show all parties" }).click();
   await expect(page).toHaveURL("/bills?congress=119&stage=not-loaded#list");
-  await expect(list.getByRole("listitem")).toContainText("H.R. 647");
+  await expect(
+    list
+      .getByRole("list", { name: "Bills and resolutions" })
+      .getByRole("listitem"),
+  ).toContainText("H.R. 647");
 });

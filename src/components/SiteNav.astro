@@ -1,4 +1,5 @@
 ---
+import { sectionOf } from "../lib/sections";
 import { navLinks, navMark } from "../lib/site";
 
 // The address of a missing page can start like that of a section, but the page is in none.
@@ -9,7 +10,7 @@ const isMissing = Astro.routePattern === "/404";
   <ul>
     {
       navLinks.map(({ label, href }) => (
-        <li>
+        <li data-section={sectionOf(href)}>
           <a href={href} aria-current={isMissing ? undefined : navMark(href, Astro.url.pathname)}>
             {label}
           </a>
@@ -53,6 +54,6 @@ const isMissing = Astro.routePattern === "/404";
   }
 
   a[aria-current] {
-    border-bottom-color: var(--brand);
+    border-bottom-color: var(--accent);
   }
 </style>

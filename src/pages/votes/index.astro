@@ -6,6 +6,7 @@ import VotesListing from "../../components/VotesListing.astro";
 import { db } from "../../db/instance";
 import Base from "../../layouts/Base.astro";
 import { ordinal } from "../../lib/format";
+import { pageLinks } from "../../lib/next-pages";
 import { now } from "../../lib/now";
 import { votePages } from "../../lib/related-pages";
 import { SITE_NAME } from "../../lib/site";
@@ -27,6 +28,7 @@ const { updated, sources, behind, ...listing } = await votesListPage(
   time,
 );
 
+const pages = pageLinks(congress);
 const congressName = `${ordinal(congress)} Congress`;
 ---
 
@@ -35,6 +37,8 @@ const congressName = `${ordinal(congress)} Congress`;
   lastUpdated={updated}
   sources={sources}
   behind={behind}
+  trail={{ congress, current: "Votes" }}
+  next={[pages.bills, pages.members, pages.president, pages.method]}
 >
   <h1>Roll-call votes in the {congressName}</h1>
   <p>

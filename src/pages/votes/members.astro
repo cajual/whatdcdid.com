@@ -8,9 +8,10 @@ import Base from "../../layouts/Base.astro";
 import { congressFromParam } from "../../lib/congress-param";
 import { ordinal } from "../../lib/format";
 import { parseSort } from "../../lib/member-votes";
+import { pageLinks } from "../../lib/next-pages";
 import { now } from "../../lib/now";
 import { votePages } from "../../lib/related-pages";
-import { SITE_NAME } from "../../lib/site";
+import { SITE_NAME, votesPath } from "../../lib/site";
 import { parseVotesParams } from "../../lib/vote-params";
 import { voteSources } from "../../lib/votes";
 import { membersVotesPage } from "../../queries/member-votes";
@@ -28,6 +29,7 @@ const { updated, sources, behind, members } = await membersVotesPage(db, {
   chamber,
 });
 
+const pages = pageLinks(congress);
 const congressName = `${ordinal(congress)} Congress`;
 ---
 
@@ -36,6 +38,8 @@ const congressName = `${ordinal(congress)} Congress`;
   lastUpdated={updated}
   sources={sources}
   behind={behind}
+  trail={{ congress, above: [{ label: "Votes", href: votesPath({ congress }) }], current: "How each member voted" }}
+  next={[pages.members, pages.bills, pages.partyBills]}
 >
   <h1>How each member voted in the {congressName}</h1>
   <RelatedPages name="Ways to see the votes" links={votePages({ congress, chamber })} />

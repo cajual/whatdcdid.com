@@ -24,6 +24,8 @@ These apply to every label and sentence, on top of the [writing guide](../writin
 
 ## The stage tracker
 
+The steps are joined by arrows, whole up to the last step reached and dotted after it. The arrows are the usual order and not a record of what happened.
+
 The current step is the last one the record shows the bill reached, not the one it is waiting for. A bill the House passed is therefore at "House", with "Senate" still to come. A constitutional amendment that both chambers passed is at the second chamber, with "States" still to come, because the record shows only the two votes.
 
 "Committee" is a step only while the stage is `introduced` or `in-committee`. Some measures are voted on without going to a committee, as many Senate resolutions are, and a later stage does not say whether this one went. A tick beside "Committee" could be false.

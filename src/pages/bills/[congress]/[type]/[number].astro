@@ -1,6 +1,7 @@
 ---
 import ActionText from "../../../../components/ActionText.astro";
 import BillVotes from "../../../../components/BillVotes.astro";
+import ExternalLink from "../../../../components/ExternalLink.astro";
 import MemberDetailNote from "../../../../components/MemberDetailNote.astro";
 import MemberName from "../../../../components/MemberName.astro";
 import PartySplit from "../../../../components/PartySplit.astro";
@@ -11,12 +12,14 @@ import { isConstitutionalAmendment } from "../../../../congress/bill-stage";
 import { db } from "../../../../db/instance";
 import Base from "../../../../layouts/Base.astro";
 import { parseBillParams } from "../../../../lib/bill-params";
+import { billsPath } from "../../../../lib/bills-list";
 import {
   billLabel,
   congressGovUrl,
   formatDate,
   ordinal,
 } from "../../../../lib/format";
+import { afterBill } from "../../../../lib/next-pages";
 import { readSummary } from "../../../../lib/sanitize-summary";
 import { SITE_NAME } from "../../../../lib/site";
 import {
@@ -78,6 +81,8 @@ const partyCounts = [...parties].map(([party, { length }]) => ({
   lastUpdated={updated}
   sources={sources}
   behind={behind}
+  trail={{ congress, above: [{ label: "Bills", href: billsPath({ congress }) }], current: label }}
+  next={afterBill({ bill, sponsor: bill.sponsor, topic, votes: votes.length })}
 >
   <h1>{label}</h1>
   <p class="status">
@@ -131,7 +136,7 @@ const partyCounts = [...parties].map(([party, { length }]) => ({
                 </p>
                 {summaryText.kind === "unshowable" ? (
                   <p>
-                    <a href={sourceUrl}>Congress.gov</a> has a summary of {label} in a form that this site does not show.
+                    <ExternalLink href={sourceUrl}>Congress.gov</ExternalLink> has a summary of {label} in a form that this site does not show.
                   </p>
                 ) : (
                   <>

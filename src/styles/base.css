@@ -35,6 +35,36 @@ html {
   text-size-adjust: 100%;
 }
 
+/*
+ * The colour of the section that a page, a column, or a card belongs to. Outside every section it
+ * is the brand's. Components use only --accent and --accent-tint and never name a section.
+ */
+body,
+[data-section] {
+  --accent: var(--brand);
+  --accent-tint: color-mix(in srgb, var(--accent) 13%, var(--surface));
+}
+
+[data-section="congress"] {
+  --accent: var(--congress);
+}
+
+[data-section="president"] {
+  --accent: var(--president);
+}
+
+[data-section="courts"] {
+  --accent: var(--courts);
+}
+
+[data-section="agencies"] {
+  --accent: var(--agencies);
+}
+
+[data-section="money"] {
+  --accent: var(--money);
+}
+
 body {
   margin: 0;
   background: var(--bg);
@@ -56,11 +86,16 @@ h1 {
   font: 700 var(--text-2xl) / 1.02 var(--head);
 }
 
-/* A section's heading is a label with a rule under it, and the section's text carries the weight. */
+/*
+ * A section's heading is a label, and the section's text carries the weight. The rule under it
+ * starts in the colour of the section of the site.
+ */
 h2 {
   margin-bottom: 0.9rem;
   padding-bottom: var(--space-2);
-  border-bottom: 3px solid var(--ink);
+  background:
+    linear-gradient(var(--accent), var(--accent)) 0 100% / 3.5rem 3px no-repeat,
+    linear-gradient(var(--rule), var(--rule)) 0 100% / 100% 1px no-repeat;
   font: 700 0.95rem / 1.5 var(--head);
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -84,6 +119,16 @@ a:hover {
   text-decoration-thickness: 2px;
 }
 
+/* Words that the drawing beside them already says to those who see it. */
+.for-screen-readers {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* A panel or a figure. */
 .card {
   padding: var(--space-3) 1.25rem;
@@ -94,6 +139,95 @@ a:hover {
 
 .card > :last-child {
   margin-bottom: 0;
+}
+
+/* Everything that answers the pointer does it in this time, or at once for a reader who asks for less motion. */
+/* Colours are not in the list, or cards would fade behind the page when the theme changes. */
+@media (prefers-reduced-motion: no-preference) {
+  a,
+  button,
+  .lifts,
+  .lifts .arrow,
+  .lights::before {
+    transition:
+      translate 0.15s ease-out,
+      box-shadow 0.15s ease-out,
+      opacity 0.15s ease-out;
+  }
+}
+
+/* A link that covers the card or the row it stands in, so that all of it can be clicked. In a table
+   it covers only its own cell: WebKit does not place anything against a table row. */
+.linked {
+  position: relative;
+}
+
+.cover::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+.cover:focus-visible {
+  outline: none;
+}
+
+.cover:focus-visible::after {
+  border-radius: 6px;
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* A second link in the card or the row stays above the one that covers it, and so does a word that
+   shows its meaning to the pointer. */
+.linked :is(a:not(.cover), [title]) {
+  position: relative;
+  z-index: 1;
+}
+
+/* A card that leads somewhere rises under the pointer, and its arrow moves on. */
+.lifts:hover {
+  border-color: var(--accent);
+  box-shadow: var(--shadow);
+  translate: 0 -2px;
+}
+
+.lifts:hover .arrow {
+  translate: 4px 0;
+}
+
+/* A row that leads somewhere lights up, a little wider than its text. */
+.lights {
+  position: relative;
+  isolation: isolate;
+}
+
+.lights::before {
+  position: absolute;
+  inset: 0 -0.6rem;
+  z-index: -1;
+  border-left: 4px solid var(--accent);
+  border-radius: 6px;
+  background: var(--highlight);
+  content: "";
+  opacity: 0;
+}
+
+.lights:hover::before,
+.lights[aria-current]::before {
+  opacity: 1;
+}
+
+/* A card with a figure or a link has an edge in the colour of its section. */
+.card.edged {
+  border-top: 4px solid var(--accent);
+}
+
+/* Forced colours leave no gradient, and the rule under a heading is one. */
+@media (forced-colors: active) {
+  h2 {
+    border-bottom: 1px solid;
+  }
 }
 
 /* A short fact about the thing the page shows, such as a bill's stage. */
@@ -160,6 +294,38 @@ button[type="submit"],
   border-color: var(--ink);
   background: var(--ink);
   color: var(--bg);
+}
+
+/* The choices of a filter, on one track, with the one in force filled. */
+.segments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  width: fit-content;
+  margin: 0;
+  padding: 3px;
+  border: 1px solid var(--rule);
+  border-radius: 9px;
+  background: var(--surface2);
+  list-style: none;
+}
+
+.segments .button {
+  /* The track is then as tall as a field or a button beside it. */
+  min-height: calc(2.75rem - 8px);
+  padding-block: 0.25rem;
+  border-color: transparent;
+  background: none;
+}
+
+.segments .button:hover {
+  background: var(--highlight);
+}
+
+.segments .button[aria-current] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--surface);
 }
 
 /* Forced colours remove the filled background, so the current one needs a cue that stays. */

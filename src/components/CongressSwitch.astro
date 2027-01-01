@@ -22,7 +22,7 @@ const congresses = startedCongresses(now);
 {
   congresses.length > 1 && (
     <nav aria-label="Choose a Congress">
-      <ul>
+      <ul class="segments">
         {congresses.map((congress) => (
           <li>
             <a
@@ -41,10 +41,6 @@ const congresses = startedCongresses(now);
 
 <style>
   ul {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    padding: 0;
-    list-style: none;
+    margin-bottom: var(--space-3);
   }
 </style>

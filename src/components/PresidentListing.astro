@@ -21,6 +21,7 @@ import { stagesOf } from "../queries/bills";
 import type { presidentPage } from "../queries/president";
 import CongressSwitch from "./CongressSwitch.astro";
 import DocumentRows from "./DocumentRows.astro";
+import Icon from "./Icon.astro";
 import MonthChart from "./MonthChart.astro";
 import Pagination from "./Pagination.astro";
 
@@ -84,14 +85,14 @@ const updates = updateWaitingSentence(
           <nav class="card" aria-label="Kind of document">
             <ul class="kinds" role="list">
               <li>
-                <a href={listPath({ kind: undefined })} aria-current={kind ? undefined : "true"}>
+                <a class="lights" href={listPath({ kind: undefined })} aria-current={kind ? undefined : "true"}>
                   <span class="label">All kinds</span>{" "}
                   <span class="count">{formatCount(countOf(months))}</span>
                 </a>
               </li>
               {counted.map(({ value, count }) => (
                 <li>
-                  <a href={listPath({ kind: value })} aria-current={value === kind ? "true" : undefined}>
+                  <a class="lights" href={listPath({ kind: value })} aria-current={value === kind ? "true" : undefined}>
                     <span class="label">{kindWords[value].many}</span>{" "}
                     <span class="count">{formatCount(count)}</span>
                     <svg aria-hidden="true">
@@ -128,10 +129,11 @@ const updates = updateWaitingSentence(
         ) : (
           <>
             <div class="card">
+<Icon name="president" tile />
 <ul class="outcomes" role="list">
               {outcomes.map(({ label, detail, count, href }) => (
-                <li>
-                  <a href={href}>
+                <li class="linked lifts">
+                  <a class="cover" href={href}>
                     <b>{formatCount(count)}</b>{" "}
                     <span class="label">{label}</span>
                   </a>{" "}
@@ -233,6 +235,7 @@ const updates = updateWaitingSentence(
     grid-template-columns: minmax(0, 1fr) auto;
     gap: var(--space-1) var(--space-3);
     align-items: center;
+    padding-block: var(--space-1);
     text-decoration: none;
   }
 
@@ -262,21 +265,58 @@ const updates = updateWaitingSentence(
     width: 100%;
     height: 0.8rem;
     border-left: 1px solid var(--ink);
-    fill: var(--muted);
-  }
-
-  a:hover svg,
-  [aria-current] svg {
-    fill: var(--ink);
+    fill: var(--accent);
   }
 
   /* Forced colours do not reach the fill of a drawing. */
   @media (forced-colors: active) {
-    svg,
-    a:hover svg,
-    [aria-current] svg {
+    svg {
       fill: CanvasText;
     }
+  }
+
+  .outcomes li {
+    margin-top: 0.75rem;
+    margin-left: 3.2rem;
+    padding: 0.7rem 1rem;
+    border: 1px solid var(--rule);
+    border-top: 4px solid var(--accent);
+    border-radius: var(--radius);
+  }
+
+  /* Down from the president's icon, and across to the box with an arrow. */
+  .outcomes li::before {
+    position: absolute;
+    top: calc(-0.75rem - 4px);
+    left: -2rem;
+    width: 1.5rem;
+    height: 2.9rem;
+    border: solid var(--accent);
+    border-width: 0 0 3px 3px;
+    border-radius: 0 0 0 8px;
+    content: "";
+  }
+
+  /* The way down to the next box, however tall this one is. */
+  .outcomes li:not(:last-child) p::before {
+    position: absolute;
+    top: 0;
+    bottom: -2px;
+    left: -2rem;
+    border-left: 3px solid var(--accent);
+    content: "";
+  }
+
+  .outcomes li::after {
+    position: absolute;
+    top: 1.66rem;
+    left: -0.95rem;
+    width: 0.6rem;
+    height: 0.6rem;
+    border: solid var(--accent);
+    border-width: 3px 3px 0 0;
+    rotate: 45deg;
+    content: "";
   }
 
   .outcomes a {

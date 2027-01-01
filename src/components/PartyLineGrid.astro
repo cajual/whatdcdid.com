@@ -13,8 +13,8 @@ import {
 import { votesPath } from "../lib/site";
 
 // How many votes count in each month, shaded by the share that were party-line. It is a
-// table with its numbers as text, so the shades are never the only sign. They are greys, because
-// a colour could be taken for a party's.
+// table with its numbers as text, so the shades are never the only sign. They are of the
+// section's colour, which is no party's.
 
 type Props = {
   congress: number;
@@ -155,26 +155,26 @@ const described = (month: string, { column, counted, share }: GridCell) =>
     font-size: var(--text-xs);
   }
 
-  /* None is a grey between the third and the fourth, on which neither text colour can be read. */
+  /* None is a shade between the third and the fourth, on which neither text colour can be read. */
   .shade-0 {
-    background: color-mix(in srgb, var(--ink) 6%, var(--surface));
+    background: color-mix(in srgb, var(--accent) 8%, var(--surface));
   }
 
   .shade-1 {
-    background: color-mix(in srgb, var(--ink) 19%, var(--surface));
+    background: color-mix(in srgb, var(--accent) 20%, var(--surface));
   }
 
   .shade-2 {
-    background: color-mix(in srgb, var(--ink) 34%, var(--surface));
+    background: color-mix(in srgb, var(--accent) 36%, var(--surface));
   }
 
   .shade-3 {
-    background: color-mix(in srgb, var(--ink) 70%, var(--surface));
+    background: var(--accent);
     color: var(--surface);
   }
 
   .shade-4 {
-    background: var(--ink);
+    background: color-mix(in srgb, var(--accent) 55%, var(--ink));
     color: var(--surface);
   }
 

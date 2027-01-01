@@ -4,6 +4,7 @@ import { formatDate, formatShortDate } from "../lib/format";
 import { cardFigure, cardWords, chartDescription } from "../lib/home";
 import type { DayWindow } from "../queries/bills";
 import type { HomeCard } from "../queries/home";
+import ChartTips from "./ChartTips.astro";
 
 // The two lines of the selected card. Every position is a share of the drawing, so the text keeps
 // its size when the chart is narrow.
@@ -39,6 +40,7 @@ const yOf = (value: number) => `${100 - (100 * value) / top}%`;
     <p>Pick a card above to chart it here.</p>
   </div>
   {isEmpty && <p class="empty">{empty}</p>}
+  <div class="plot">
   <svg class="chart" role="img" aria-label={chartDescription(card, window)}>
     {
       ticks.map((tick) => (
@@ -66,6 +68,15 @@ const yOf = (value: number) => `${100 - (100 * value) / top}%`;
       )
     }
   </svg>
+    <ChartTips
+      name={`${label}, by day`}
+      edges
+      tips={days.map((day) => ({
+        title: formatDate(day.date),
+        lines: [`${house}: ${dayFigure(day.house)}`, `${senate}: ${dayFigure(day.senate)}`],
+      }))}
+    />
+  </div>
   <ul role="list" aria-label="Lines">
     <li><svg aria-hidden="true"><line class="house" x1="0" x2="100%" y1="50%" y2="50%" /></svg>{house}</li>
     <li><svg aria-hidden="true"><line class="senate" x1="0" x2="100%" y1="50%" y2="50%" /></svg>{senate}</li>
@@ -101,7 +112,7 @@ const yOf = (value: number) => `${100 - (100 * value) / top}%`;
   h2 {
     margin: 0;
     padding: 0;
-    border: 0;
+    background: none;
     font-size: 1.05rem;
     letter-spacing: 0.06em;
   }
@@ -118,11 +129,16 @@ const yOf = (value: number) => `${100 - (100 * value) / top}%`;
   }
 
   /* The values stand in the margin on the left and the days in the one below. */
-  .chart {
-    display: block;
-    width: calc(100% - 4rem);
+  .plot {
+    position: relative;
     height: clamp(10rem, 34cqi, 17rem);
     margin: 1.5rem 1.25rem 2.5rem 2.75rem;
+  }
+
+  .chart {
+    display: block;
+    width: 100%;
+    height: 100%;
     overflow: visible;
   }
 
@@ -158,7 +174,7 @@ const yOf = (value: number) => `${100 - (100 * value) / top}%`;
   }
 
   .house {
-    stroke: var(--ink);
+    stroke: var(--accent);
   }
 
   /* Dashed, so that the lines differ by more than colour and both show where they meet. */
@@ -169,7 +185,7 @@ const yOf = (value: number) => `${100 - (100 * value) / top}%`;
 
   /* A day with no votes on the days beside it. Filled or hollow, as the lines are whole or dashed. */
   circle.house {
-    fill: var(--ink);
+    fill: var(--accent);
   }
 
   circle.senate {

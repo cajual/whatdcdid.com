@@ -1,7 +1,9 @@
 ---
 import { formatDate } from "../lib/format";
+import { siteName } from "../lib/outside";
 import { documentLabel, notesOf } from "../lib/president";
 import type { DocumentRow } from "../queries/president";
+import ExternalLink from "./ExternalLink.astro";
 
 type Props = { documents: DocumentRow[] };
 
@@ -27,8 +29,8 @@ const rows = Astro.props.documents.map((document) => ({
           <span class="label">{label}</span>{" "}
           <h3>{title}</h3>{" "}
           <p class="links">
-            <a href={htmlUrl} aria-label={`Federal Register page of ${subject}`}>Federal Register page</a>{" "}
-            {pdfUrl && <a href={pdfUrl} aria-label={`PDF of ${subject}`}>PDF</a>}
+            <ExternalLink href={htmlUrl} label={`Federal Register page of ${subject}`}>Federal Register page</ExternalLink>{" "}
+            {pdfUrl && <ExternalLink href={pdfUrl} label={`PDF on ${siteName(pdfUrl)}: ${subject}`}>PDF on {siteName(pdfUrl)}</ExternalLink>}
           </p>
           {notes && (notes.isLong ? (
             <details>

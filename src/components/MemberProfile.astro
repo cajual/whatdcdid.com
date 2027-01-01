@@ -15,6 +15,7 @@ import type { LoadCounts } from "../queries/bills";
 import type { MemberPage } from "../queries/members";
 import type { MemberVotes as Votes } from "../queries/votes";
 import BillRows from "./BillRows.astro";
+import KeyFigures from "./KeyFigures.astro";
 import MemberVotes from "./MemberVotes.astro";
 import Sources from "./Sources.astro";
 
@@ -100,16 +101,21 @@ const pagePath = (page: number) =>
       <section>
         <h2>Bills and resolutions</h2>
         <div>
-          <dl class="card">
-            <div>
-              <dt>Sponsored</dt>{" "}
-              <dd>{formatCount(member.sponsoredCount)}</dd>
-            </div>{" "}
-            <div>
-              <dt>Cosponsored</dt>{" "}
-              <dd>{formatCount(member.cosponsoredCount)}</dd>
-            </div>
-          </dl>
+          <KeyFigures
+            figures={[
+              {
+                label: "Sponsored",
+                value: formatCount(member.sponsoredCount),
+                icon: "bill",
+                href: member.sponsoredCount > 0 ? "#sponsored" : undefined,
+              },
+              {
+                label: "Cosponsored",
+                value: formatCount(member.cosponsoredCount),
+                icon: "people",
+              },
+            ]}
+          />
           <p class="note">
             {countsStartSentence()} The cosponsored count leaves out bills and resolutions the member stopped cosponsoring.
           </p>
@@ -223,28 +229,6 @@ const pagePath = (page: number) =>
 
   .note {
     margin-bottom: var(--space-2);
-  }
-
-  dl {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-3);
-    margin: 0 0 var(--space-3);
-  }
-
-  dl > div {
-    display: flex;
-    flex-direction: column-reverse;
-  }
-
-  dt {
-    color: var(--muted);
-    font-size: var(--text-sm);
-  }
-
-  dd {
-    margin: 0;
-    font: 700 var(--text-xl) / 1.1 var(--head);
   }
 
   .plain {

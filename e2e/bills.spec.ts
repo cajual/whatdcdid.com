@@ -153,13 +153,31 @@ test("the chart counts every bill once, and says how many are loaded", async ({
     /^\s*In committee\s+62\s*$/,
     /^\s*Passed the House\s+3\s*$/,
     /^\s*Passed the Senate\s+1\s*$/,
+    /^\s*Passed the House and the Senate\s+0\s*$/,
+    /^\s*Sent to the president\s+0\s*$/,
+    /^\s*Became law\s+4\s*$/,
     /^\s*Failed a House vote\s+2\s*$/,
     /^\s*Failed a Senate vote\s+1\s*$/,
-    /^\s*Became law\s+4\s*$/,
     /^\s*Agreed to\s+1\s*$/,
     /^\s*No stage determined\s+2\s*$/,
     /^\s*No actions recorded\s+2\s*$/,
   ]);
+  // Each arrow is placed against its own row, also in a row without bills, which is no link.
+  const arrows = await bars(page).evaluateAll((items) =>
+    items
+      .filter((item) => item.classList.contains("on"))
+      .map((item) => {
+        const row = item.querySelector(".row");
+        if (!row) return null;
+        const offset = Number.parseFloat(getComputedStyle(row, "::after").left);
+        const isPlacedOnRow = getComputedStyle(row).position === "relative";
+        const from = isPlacedOnRow ? row : item;
+        return Math.round(from.getBoundingClientRect().left + offset);
+      }),
+  );
+  expect(arrows).toHaveLength(5);
+  expect(new Set(arrows).size).toBe(1);
+
   // The chart leaves out the one bill whose detail is not loaded.
   expect(await chartTotal(page)).toBe(86);
   const loading =

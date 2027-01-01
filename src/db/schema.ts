@@ -601,6 +601,105 @@ export const courtArguments = pgTable(
   ],
 );
 
+/**
+ * What the Court's docket says happened to the case an opinion decided: the entry of the day
+ * of the decision, word for word, and what the site reads from it.
+ */
+export const courtJudgments = pgTable(
+  "court_judgments",
+  {
+    term: integer().notNull(),
+    rNumber: integer("r_number").notNull(),
+    entryOn: date("entry_on").notNull(),
+    // The docket's entry as printed. It is the record; the columns after it are the site's
+    // reading of it and are null wherever the rules do not recognise the wording.
+    entryText: text("entry_text").notNull(),
+    docketUrl: text("docket_url").notNull(),
+    // What happened to the judgment of the court below.
+    result: text(),
+    isRemanded: boolean("is_remanded"),
+    // The party the result favours, as the docket names it, and only when the result is
+    // wholly for one side.
+    prevailingParty: text("prevailing_party"),
+    // The number of justices on each side, only when all who took part could be placed.
+    majorityCount: integer("majority_count"),
+    dissentCount: integer("dissent_count"),
+    // The version of the rules that read the columns above from the entry.
+    rulesVersion: integer("rules_version").notNull(),
+    fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.term, table.rNumber] }),
+    foreignKey({
+      name: "court_judgments_opinion_fk",
+      columns: [table.term, table.rNumber],
+      foreignColumns: [courtOpinions.term, courtOpinions.rNumber],
+    }).onDelete("cascade"),
+    check(
+      "court_judgments_result_check",
+      sql`${table.result} in ('affirmed', 'reversed', 'vacated', 'dismissed', 'mixed')`,
+    ),
+    check(
+      "court_judgments_counts_check",
+      sql`(${table.majorityCount} is null) = (${table.dissentCount} is null)`,
+    ),
+  ],
+);
+
+/**
+ * Where a justice stood on an opinion, read from the docket's entry. An opinion has rows only
+ * when the rules could place every justice the entry names; otherwise it has none, and the
+ * entry's own words are what the site shows.
+ */
+export const courtJusticePositions = pgTable(
+  "court_justice_positions",
+  {
+    term: integer().notNull(),
+    rNumber: integer("r_number").notNull(),
+    // The Court's code for the justice, as in `court_opinions.author_code`.
+    justiceCode: text("justice_code").notNull(),
+    position: text().notNull(),
+    // True for the justice who wrote the opinion of the Court.
+    isAuthor: boolean("is_author").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.term, table.rNumber, table.justiceCode] }),
+    foreignKey({
+      name: "court_justice_positions_judgment_fk",
+      columns: [table.term, table.rNumber],
+      foreignColumns: [courtJudgments.term, courtJudgments.rNumber],
+    }).onDelete("cascade"),
+    check(
+      "court_justice_positions_position_check",
+      sql`${table.position} in ('majority', 'concurred-in-judgment', 'in-part', 'dissented', 'did-not-take-part')`,
+    ),
+  ],
+);
+
+/**
+ * A plain-language explanation that a model wrote from a record. It is the one kind of text
+ * on the site that is not a fixed template, so a row keeps what is needed to show where it
+ * came from and to write it again: the model, the version of the instructions, and a hash of
+ * the record's text it was given.
+ */
+export const explainers = pgTable(
+  "explainers",
+  {
+    // What is explained, such as `court-opinion`, and that record's key, such as `2026-3`.
+    subjectKind: text("subject_kind").notNull(),
+    subjectKey: text("subject_key").notNull(),
+    // The explanation, in parts the page lays out: see src/lib/explainers.ts.
+    body: jsonb().notNull(),
+    model: text().notNull(),
+    promptVersion: integer("prompt_version").notNull(),
+    // Of the source text the model was given. A different hash means the record changed and
+    // the explanation has to be written again.
+    sourceHash: text("source_hash").notNull(),
+    generatedAt: timestamp("generated_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.subjectKind, table.subjectKey] })],
+);
+
 const nominationOutcomes = [
   "confirmed",
   "rejected",

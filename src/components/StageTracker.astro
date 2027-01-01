@@ -20,13 +20,23 @@ const marks: Record<StageStep["state"], string> = {
   todo: "",
   ended: "M6 6l8 8M14 6l-8 8",
 };
+
+// How the line to the next step is drawn. Nothing leads on from where a bill was stopped, and a
+// line is dotted unless the bill reached the steps at both its ends.
+const end = steps.findIndex(({ state }) => state === "ended");
+const ways = steps.map(({ state }, index) => {
+  const next = steps[index + 1];
+  if (!next || (end !== -1 && index >= end)) return undefined;
+  return state === "todo" || next.state === "todo" ? "dotted" : "whole";
+});
 ---
 
 <ol class="card" role="list" aria-label={`Progress of ${bill}`}>
   {
-    steps.map(({ label, state }) => (
+    steps.map(({ label, state }, index) => (
       <li
         data-state={state}
+        data-way={ways[index]}
         aria-current={state === "current" || state === "ended" ? "step" : undefined}
       >
         <svg viewBox="0 0 20 20" aria-hidden="true">
@@ -48,7 +58,6 @@ const marks: Record<StageStep["state"], string> = {
 <style>
   ol {
     display: grid;
-    gap: var(--space-1);
     margin-block: var(--space-4);
     list-style: none;
     font: var(--text-sm) / 1.4 var(--sans);
@@ -57,40 +66,84 @@ const marks: Record<StageStep["state"], string> = {
   li {
     position: relative;
     display: grid;
-    grid-template-columns: 1.25rem 1fr;
-    column-gap: var(--space-2);
+    grid-template-columns: 2rem 1fr;
+    column-gap: 0.75rem;
     align-items: center;
-    padding: var(--space-2) 0 var(--space-2) var(--space-3);
-    border-left: 4px solid var(--ink);
+    padding-bottom: 1.5rem;
+  }
+
+  li:last-child {
+    padding-bottom: 0;
   }
 
   li[data-state="todo"] {
-    border-left: 4px dotted var(--muted);
     color: var(--muted);
   }
 
+  /* The way to the next step, which ends in an arrow. */
+  [data-way]::before {
+    position: absolute;
+    top: 2.2rem;
+    bottom: 0.4rem;
+    left: calc(1rem - 2px);
+    border-left: 4px solid var(--accent);
+    content: "";
+  }
+
+  [data-way]::after {
+    position: absolute;
+    bottom: 0.3rem;
+    left: calc(1rem - 0.35rem);
+    width: 0.7rem;
+    height: 0.7rem;
+    border: solid var(--accent);
+    border-width: 0 4px 4px 0;
+    rotate: 45deg;
+    content: "";
+  }
+
+  [data-way="dotted"]::before {
+    border-left: 4px dotted var(--muted);
+  }
+
+  [data-way="dotted"]::after {
+    border-color: var(--muted);
+  }
+
   svg {
-    width: 1.25rem;
-    height: 1.25rem;
+    width: 2rem;
+    height: 2rem;
     fill: none;
-    stroke: currentcolor;
+    stroke: var(--accent);
     stroke-width: 1.75;
   }
 
+  [data-state="todo"] svg {
+    stroke: var(--muted);
+  }
+
+  [data-state="ended"] svg {
+    stroke: var(--ink);
+  }
+
   [data-state="done"] circle {
-    fill: var(--ink);
+    fill: var(--accent);
   }
 
   [data-state="done"] path {
     stroke: var(--surface);
   }
 
+  [data-state="current"] circle {
+    fill: var(--accent-tint);
+  }
+
   [data-state="current"] path {
-    fill: var(--ink);
+    fill: var(--accent);
   }
 
   .label {
-    font: 600 1rem / 1.4 var(--head);
+    font: 600 1.05rem / 1.4 var(--head);
     letter-spacing: 0.06em;
     text-transform: uppercase;
   }
@@ -103,35 +156,64 @@ const marks: Record<StageStep["state"], string> = {
     grid-column: 2;
   }
 
-  .for-screen-readers {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+  /* Forced colours do not reach the fill and the stroke of a drawing. */
+  @media (forced-colors: active) {
+    svg,
+    [data-state] svg {
+      stroke: CanvasText;
+    }
+
+    [data-state="done"] circle,
+    [data-state="current"] path {
+      fill: CanvasText;
+    }
+
+    [data-state="done"] path {
+      stroke: Canvas;
+    }
+
+    [data-state="current"] circle {
+      fill: Canvas;
+    }
   }
 
   @media (min-width: 48rem) {
     ol {
       grid-auto-columns: minmax(0, 1fr);
       grid-auto-flow: column;
-      gap: var(--space-2);
-    }
-
-    li,
-    li[data-state="todo"] {
-      align-content: start;
-      padding: var(--space-2) 0 0;
-      border-left: none;
     }
 
     li {
-      border-top: 4px solid var(--ink);
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-1);
+      align-content: start;
+      padding: 0 1rem 0 0;
     }
 
-    li[data-state="todo"] {
+    .note {
+      grid-column: 1;
+    }
+
+    [data-way]::before {
+      top: calc(1rem - 2px);
+      right: 0.7rem;
+      bottom: auto;
+      left: 2.6rem;
+      border-top: 4px solid var(--accent);
+      border-left: 0;
+    }
+
+    [data-way="dotted"]::before {
       border-top: 4px dotted var(--muted);
+      border-left: 0;
+    }
+
+    [data-way]::after {
+      top: calc(1rem - 0.35rem);
+      right: 0.6rem;
+      bottom: auto;
+      left: auto;
+      rotate: -45deg;
     }
   }
 </style>
