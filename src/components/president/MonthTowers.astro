@@ -206,7 +206,7 @@ const initial = new Intl.DateTimeFormat("en-US", {
   }
 
   /* The largest number is wider than its tower on a phone, and would leave the page. */
-  @container (max-width: 699px) {
+  @container (width < 700px) {
     .count.first {
       text-anchor: start;
     }
@@ -231,7 +231,7 @@ const initial = new Intl.DateTimeFormat("en-US", {
   }
 
   /* A month is narrower than a number on a phone, where the tips and the table have them all. */
-  @container (max-width: 699px) {
+  @container (width < 700px) {
     .count:not(.most) {
       display: none;
     }

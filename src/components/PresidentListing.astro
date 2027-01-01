@@ -335,7 +335,7 @@ const isFirstPage = documents.page <= 1;
     margin-top: 1rem;
   }
 
-  @media (min-width: 48rem) {
+  @media (width >= 48rem) {
     nav ul {
       gap: 0.55rem;
     }
@@ -348,13 +348,13 @@ const isFirstPage = documents.page <= 1;
     }
   }
 
-  @media (min-width: 62rem) {
+  @media (width >= 62rem) {
     dl {
       grid-template-columns: 1fr 1fr;
     }
   }
 
-  @media (min-width: 75rem) {
+  @media (width >= 75rem) {
     .with-facts {
       display: grid;
       grid-template-columns: minmax(0, 1fr) 18rem;

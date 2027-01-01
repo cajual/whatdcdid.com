@@ -459,6 +459,29 @@ test("each chapter has its own colour in the built site", async ({ page }) => {
   ]);
 });
 
+test("a page 699.33 pixels wide, as a zoomed one can be, has the chart of a phone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 720, height: 900 });
+  await page.goto("/president");
+  const numbers = page.locator(".month-band .count:visible");
+  for (const [width, count] of [
+    [699.33, 1],
+    // All but that of the newest month, if it has no document yet.
+    [700, await page.locator(".month-band .count").count()],
+  ] as const) {
+    const measured = await page
+      .locator(".president-page")
+      .evaluate((element, wide) => {
+        if (!(element instanceof HTMLElement)) throw new Error("No page");
+        element.style.width = `${wide}px`;
+        return element.getBoundingClientRect().width;
+      }, width);
+    expect(measured).toBeCloseTo(width, 1);
+    await expect(numbers).toHaveCount(count);
+  }
+});
+
 for (const colorScheme of ["light", "dark"] as const) {
   // The system's colours do not follow the theme that the reader chose for the site.
   for (const theme of ["light", "dark"] as const) {
