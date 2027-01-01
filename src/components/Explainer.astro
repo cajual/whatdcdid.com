@@ -1,0 +1,106 @@
+---
+import { formatTime } from "../lib/format";
+import type { Explainer } from "../queries/explainers";
+import ExternalLink from "./ExternalLink.astro";
+
+// What an opinion of the Supreme Court means, as a model wrote it. This is the only text on the
+// site that is not a fixed template, so the label stands first and is never left out.
+// docs/wiki/integration-explainers.md says what a reader can rely on.
+
+type Props = {
+  explainer: Explainer;
+  /** The case, which tells the link apart from those of other opinions on the page. */
+  caseName: string;
+  opinionUrl: string;
+};
+
+const { explainer, caseName, opinionUrl } = Astro.props;
+const { body, model, generatedAt } = explainer;
+---
+
+<section>
+  <h2>What this means</h2>
+  <div class="label">
+    <p>
+      Plain-language summary written by an AI model from the Court's opinion. It can be wrong: the
+      opinion is the record.
+    </p>
+    <p>
+      Written by {model} on {formatTime(generatedAt)}.{" "}
+      <ExternalLink href={opinionUrl} label={`The Court's opinion in ${caseName}`}>Read the opinion</ExternalLink>
+    </p>
+  </div>
+  <p class="lead">{body.inOneSentence}</p>
+  <h3>What happened</h3>
+  <p>{body.whatHappened.join(" ")}</p>
+  <h3>What the Court decided</h3>
+  <p>{body.whatTheCourtDecided.join(" ")}</p>
+  {
+    body.whatItMeans.length > 0 && (
+      <>
+        <h3>What it means for people</h3>
+        <ul>{body.whatItMeans.map((effect) => <li>{effect}</li>)}</ul>
+      </>
+    )
+  }
+  {
+    (body.precedent || body.overruled) && (
+      <>
+        <h3>The rule for later cases</h3>
+        {body.precedent && <p>{body.precedent}</p>}
+        {body.overruled && (
+          <p>Earlier decisions the opinion says it overrules: {body.overruled.join("; ")}.</p>
+        )}
+      </>
+    )
+  }
+  {
+    body.termsExplained.length > 0 && (
+      <>
+        <h3>Legal words used here</h3>
+        <dl>
+          {body.termsExplained.map(({ term, meaning }) => (
+            <div>
+              <dt>{term}</dt>
+              <dd>{meaning}</dd>
+            </div>
+          ))}
+        </dl>
+      </>
+    )
+  }
+</section>
+
+<style>
+  .label {
+    padding-left: var(--space-3);
+    border-left: 4px solid var(--accent);
+    color: var(--muted);
+    font: var(--text-sm) / 1.5 var(--sans);
+  }
+
+  .label p {
+    margin: 0;
+  }
+
+  .label p + p {
+    margin-top: var(--space-2);
+  }
+
+  .lead {
+    font-size: 1.15em;
+  }
+
+  dl,
+  dd {
+    margin: 0;
+  }
+
+  dl div + div {
+    margin-top: var(--space-2);
+  }
+
+  dt {
+    font-weight: 700;
+  }
+</style>
