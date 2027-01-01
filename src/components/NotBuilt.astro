@@ -1,22 +1,16 @@
 ---
 // A part of the site that has no data yet. It says so and what it will hold, and shows nothing
-// that could be taken for a fact.
+// that could be taken for a fact. The heading above it is the page's.
 
 type Props = {
-  /** Left out where the page has a heading of its own above the panel. */
-  title?: string;
   /** What the part will show, each a few words. */
   holds: string[];
-  /** 1 when the part is the whole page. */
-  level?: 1 | 2;
 };
 
-const { title, holds, level = 2 } = Astro.props;
-const Heading = level === 1 ? "h1" : "h2";
+const { holds } = Astro.props;
 ---
 
 <div class="card">
-  {title && <Heading>{title}</Heading>}
   <p>This part of the site is not built yet. It will show:</p>
   <ul role="list">
     {holds.map((item) => <li>{item}</li>)}

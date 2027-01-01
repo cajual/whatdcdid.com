@@ -1,0 +1,269 @@
+---
+import { type LineStop, type Section, sections } from "../lib/sections";
+
+// A section's metro line across the top of each of its pages, with a station for every page. Where
+// another section's line begins, the station is a capsule, and that line leaves it at 45 degrees.
+// docs/wiki/design-system.md says how the lines are drawn.
+
+type Props = {
+  section: Section;
+  /** From `lineStops`. */
+  stops: LineStop[];
+};
+
+const { section, stops } = Astro.props;
+// Where the line meets the one that the last stations are on.
+const change = stops.findIndex((stop) => stop.section !== section);
+---
+
+<div class:list={["strip", { long: stops.length > 3 }]} data-section={section}>
+  <nav aria-label={`${sections[section].label} line`}>
+    <ol role="list">
+      {
+        stops.map(({ label, href, section: on, current }, index) => (
+          <li
+            class:list={{ change: index === change, beyond: change !== -1 && index > change }}
+            data-section={index === change ? section : on}
+          >
+            {index === change && (
+              <span class="onward" data-section={on}>
+                <svg viewBox="0 0 16 13" aria-hidden="true">
+                  <path class="metro-ink" d="M0 10H2.500Q4.500 10 5.900 8.600L10.100 4.400Q11.500 3 13.500 3H16" />
+                  <path class="metro-colour" d="M0 10H2.500Q4.500 10 5.900 8.600L10.100 4.400Q11.500 3 13.500 3H16" />
+                </svg>
+              </span>
+            )}
+            <a href={href} aria-current={current}>
+              {current && <span class="here">You are here</span>}{" "}
+              <span class="station" aria-hidden="true" />
+              <span class="label">{label}</span>
+            </a>
+          </li>
+        ))
+      }
+    </ol>
+  </nav>
+  <span class="cue" aria-hidden="true">
+    <svg viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6" /></svg>
+  </span>
+</div>
+
+<script>
+  // On a narrow screen the strip opens at the current station, and the arrow goes at the end.
+  for (const strip of document.querySelectorAll<HTMLElement>(".strip.long")) {
+    const track = strip.querySelector("nav");
+    if (!track) continue;
+    const here = track.querySelector("[aria-current]")?.closest("li");
+    if (here) {
+      track.scrollLeft =
+        here.offsetLeft + here.offsetWidth / 2 - track.clientWidth / 2;
+    }
+    const mark = () =>
+      strip.classList.toggle(
+        "at-end",
+        track.scrollLeft + track.clientWidth > track.scrollWidth - 8,
+      );
+    // It also runs once at the start.
+    new ResizeObserver(mark).observe(track);
+    track.addEventListener("scroll", mark, { passive: true });
+  }
+</script>
+
+<style>
+  .strip {
+    position: relative;
+    /* The middle of the line, from the top of the strip, and how wide the line is with its edges. */
+    --level: 3.1rem;
+    --whole: calc(var(--line-width) + 2 * var(--line-edge));
+    /* How far another section's line climbs at 45 degrees: 7 of the units in the drawing. */
+    --climb: calc(7 * var(--line-edge));
+  }
+
+  nav {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  ol {
+    position: relative;
+    display: flex;
+    min-width: 100%;
+    width: max-content;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    position: relative;
+    flex: 1 0 6.1rem;
+    width: 6.1rem;
+  }
+
+  /* The line. One pixel more than the station's width, so that no gap shows between two. */
+  li::before,
+  .onward::after {
+    position: absolute;
+    top: calc(var(--level) - var(--whole) / 2);
+    right: -1px;
+    left: 0;
+    height: var(--whole);
+    border: solid var(--ink);
+    border-width: var(--line-edge) 0;
+    background: var(--line);
+    content: "";
+  }
+
+  li:last-child::before {
+    right: 0;
+  }
+
+  li.change::before {
+    right: 50%;
+  }
+
+  .change:last-child .onward::after {
+    right: 0;
+  }
+
+  .beyond {
+    --level: calc(3.1rem - var(--climb));
+  }
+
+  .onward svg {
+    position: absolute;
+    top: calc(var(--level) - 10 * var(--line-edge));
+    left: 50%;
+    width: calc(16 * var(--line-edge));
+    height: calc(13 * var(--line-edge));
+  }
+
+  .onward::after {
+    top: calc(var(--level) - var(--climb) - var(--whole) / 2);
+    left: calc(50% + 16 * var(--line-edge) - 1px);
+  }
+
+  a {
+    position: relative;
+    display: block;
+    min-height: 6.6rem;
+    padding: 4.5rem 0.3rem 0.9rem;
+    font: 800 1rem / 1.05 var(--head);
+    text-align: center;
+    text-decoration: none;
+    text-transform: uppercase;
+  }
+
+  a:hover .label {
+    text-decoration: underline;
+    text-decoration-thickness: 3px;
+  }
+
+  a:focus-visible {
+    outline-offset: -4px;
+  }
+
+  .station {
+    position: absolute;
+    top: var(--level);
+    left: 50%;
+    width: 1.7rem;
+    height: 1.7rem;
+    border: 0.28rem solid var(--ink);
+    border-radius: 99em;
+    background: var(--surface);
+    translate: -50% -50%;
+  }
+
+  .change .station {
+    width: 3.1rem;
+  }
+
+  [aria-current] .station {
+    width: 2.4rem;
+    height: 2.4rem;
+    border-width: 0.42rem;
+    background: var(--pink);
+  }
+
+  .change [aria-current] .station {
+    width: 3.6rem;
+  }
+
+  .here {
+    position: absolute;
+    top: 0.1rem;
+    left: 50%;
+    padding: 0.25em 0.6em 0.3em;
+    background: var(--ink);
+    color: var(--bg);
+    font-weight: 700;
+    font-size: 0.9rem;
+    text-transform: none;
+    white-space: nowrap;
+    word-spacing: 0.1em;
+    translate: -50% 0;
+    rotate: -2deg;
+  }
+
+  /* Each name stays whole in a narrow place, in narrower letters. */
+  @media (max-width: 74.99rem) {
+    .long a {
+      padding-inline: 0.1rem;
+      font-stretch: 70%;
+      word-spacing: 0.15em;
+      overflow-wrap: normal;
+    }
+  }
+
+  .cue {
+    display: none;
+  }
+
+  /* Where the stations do not all fit: a fade and an arrow say that there are more. */
+  @media (max-width: 49.99rem) {
+    .long .cue {
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      display: block;
+      width: 3.6rem;
+      background: linear-gradient(90deg, transparent, var(--bg) 60%);
+      pointer-events: none;
+    }
+
+    .long.at-end .cue {
+      display: none;
+    }
+
+    .cue svg {
+      position: absolute;
+      top: var(--level);
+      right: 0.4rem;
+      width: 1.9rem;
+      height: 1.9rem;
+      padding: 0.35rem;
+      border-radius: 50%;
+      background: var(--ink);
+      fill: none;
+      stroke: var(--bg);
+      stroke-width: 3.5;
+      translate: 0 -50%;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .station {
+      transition: scale 0.15s ease-out;
+    }
+
+    a:hover .station {
+      scale: 1.2;
+    }
+  }
+</style>

@@ -1,0 +1,56 @@
+---
+// A station on the page's metro line, with its name beside it. It stands in a block with the
+// class `metro`, whose line it is on.
+
+type Props = {
+  /** The element that holds the name. */
+  as?: "h2" | "h3" | "p";
+  id?: string;
+  /** A place where lines meet, drawn as a capsule. */
+  interchange?: boolean;
+};
+
+const { as: Name = "h2", id, interchange = false } = Astro.props;
+---
+
+<Name class="stop" id={id}>
+  <span class:list={["metro-station", { interchange }]} aria-hidden="true"></span>
+  <slot />
+</Name>
+
+<style>
+  .stop {
+    position: relative;
+    margin-bottom: 0.9rem;
+    padding: 0;
+    background: none;
+    font: 900 1.9rem / 1.6rem var(--head);
+    letter-spacing: -0.03em;
+    word-spacing: 0.08em;
+    text-transform: none;
+  }
+
+  h3.stop,
+  p.stop {
+    font-size: 1.4rem;
+  }
+
+  .metro-station {
+    position: absolute;
+    top: 0;
+    left: calc(var(--line-x) - var(--beside));
+    translate: -50% 0;
+  }
+
+  :global(.on-right) .metro-station {
+    right: calc(var(--line-x) - var(--beside));
+    left: auto;
+    translate: 50% 0;
+  }
+
+  @media (forced-colors: active) {
+    .stop {
+      border: 0;
+    }
+  }
+</style>

@@ -234,7 +234,7 @@ function spareWidth(page: Page): Promise<number> {
   });
 }
 
-for (const width of [1920, 2200, 2560]) {
+for (const width of [1200, 1280, 1919, 1920, 2200, 2560]) {
   test(`at ${width} pixels the field is on one row between the links and the theme button`, async ({
     page,
   }) => {
@@ -252,7 +252,7 @@ for (const width of [1920, 2200, 2560]) {
   });
 }
 
-for (const width of [320, 390, 1130, 1199, 1200, 1280, 1919]) {
+for (const width of [320, 390, 820, 1130, 1199]) {
   test(`at ${width} pixels the field has the full width below the links`, async ({
     page,
   }) => {

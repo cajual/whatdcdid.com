@@ -23,9 +23,9 @@ const listing = await courtsPage(db, term);
 ---
 
 <Base title={`Courts | ${SITE_NAME}`} lastUpdated={listing.updated} sources={["Supreme Court"]} {...(term === current ? {} : { trail: { current: `October Term ${term}` } })} next={afterCourts(currentCongress(time))}>
-  <h1>Supreme Court</h1>
-  {unheld && <p><strong>{unheld}</strong></p>}
-  <p>
+  <h1 slot="head">Supreme Court</h1>
+  {unheld && <p slot="head"><strong>{unheld}</strong></p>}
+  <p slot="head">
     The opinions of the Supreme Court and the cases argued before it, from the Court's own website. {termSentence(term, current)}
   </p>
   <CourtsListing term={term} current={current} now={time} {...listing} />

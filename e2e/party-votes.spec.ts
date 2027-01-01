@@ -20,7 +20,7 @@ for (const width of [1280, 390]) {
       page,
     }) => {
       await page.goto("/votes?chamber=house");
-      await page.getByRole("link", { name: "How the parties voted" }).click();
+      await page.getByRole("link", { name: "Party votes" }).click();
       await expect(page).toHaveURL("/votes/parties?congress=119&chamber=house");
       const main = page.getByRole("main");
       await expect(main).toContainText("3 of 3 votes (100%)");
@@ -41,7 +41,7 @@ for (const width of [1280, 390]) {
 
     test("the table of members is sorted by its heads", async ({ page }) => {
       await page.goto("/votes/parties?chamber=senate");
-      await page.getByRole("link", { name: "How each member voted" }).click();
+      await page.getByRole("link", { name: "Member votes" }).click();
       await expect(rows(page)).toHaveCount(4);
       await expect(page.getByRole("contentinfo")).toContainText(
         "Sources: Congress.gov, Senate.gov",

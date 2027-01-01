@@ -62,7 +62,7 @@ test.each([
     if (!value) throw new Error(`No ${name}`);
     return value;
   };
-  for (const section of [...Object.keys(sections), "line2"]) {
+  for (const section of [...Object.keys(sections), "brand", "line2"]) {
     for (const behind of ["--bg", "--surface"]) {
       expect(
         contrast(of(`--${section}`), of(behind)),
@@ -75,6 +75,33 @@ test.each([
   expect(contrast(of("--surface"), of("--ink"))).toBeGreaterThanOrEqual(3);
   for (const text of ["--ink", "--muted"]) {
     expect(contrast(of(text), of("--highlight"))).toBeGreaterThanOrEqual(4.5);
+  }
+});
+
+// A line's colour is a fill and never text, so what has to be read is the text on it, such as a
+// page's title. Its edge in the ink sets the line itself off from the page.
+test.each([
+  ["light", root],
+  ["dark", dark],
+])("text on a fill can be read in the %s theme", (_, tokens) => {
+  const of = (name: string) => tokens.get(name) ?? "";
+  for (const [fill, text] of [
+    ...[...Object.keys(sections), "plain"].map(
+      (line) => [`--${line}-line`, `--${line}-on-line`] as const,
+    ),
+    ["--pink", "--on-pink"],
+    ["--slab", "--on-slab"],
+  ] as const) {
+    expect(contrast(of(fill), of(text)), fill).toBeGreaterThanOrEqual(4.5);
+  }
+  for (const behind of ["--bg", "--surface"]) {
+    expect(contrast(of("--ink"), of(behind))).toBeGreaterThanOrEqual(7);
+  }
+});
+
+test("a section's line has the same colour in both themes", () => {
+  for (const line of Object.keys(sections)) {
+    expect(dark.get(`--${line}-line`)).toBe(root.get(`--${line}-line`));
   }
 });
 
@@ -112,6 +139,16 @@ test.each([
           distance(of(`--${accent}`), of(party)),
           `${accent} and ${party}`,
         ).toBeGreaterThanOrEqual(40);
+      }
+    }
+    // The line colours are the ones Ryan chose. Courts is 36 from the red of the Republicans, and
+    // the president's 39 from the blue of the Democrats, so nothing nearer than that may be added.
+    for (const line of [...Object.keys(sections), "plain"]) {
+      for (const party of ["--dem", "--rep"]) {
+        expect(
+          distance(of(`--${line}-line`), of(party)),
+          `the ${line} line and ${party}`,
+        ).toBeGreaterThanOrEqual(35);
       }
     }
   },

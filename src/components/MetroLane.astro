@@ -1,0 +1,62 @@
+---
+// A free band of a page in which its metro line changes sides: a bend, a 45 degree diagonal, a
+// level stretch, and the same again. Nothing else may stand in it, because a line never crosses
+// text or a chart. It is decoration, so it is hidden from a screen reader.
+
+type Props = {
+  /** From the right side to the left one. */
+  back?: boolean;
+};
+
+const { back = false } = Astro.props;
+// From straight down, through 45 degrees, to level, with rounded corners.
+const bend = "M3 0V2.500Q3 5 4.800 6.800L13.200 15.200Q15 17 17.500 17H24";
+---
+
+<div class:list={["metro-lane", { back }]} aria-hidden="true">
+  <span></span>
+  {[0, 1].map(() => (
+    <svg viewBox="0 0 24 20">
+      <path class="metro-ink" d={bend} />
+      <path class="metro-colour" d={bend} />
+    </svg>
+  ))}
+</div>
+
+<style>
+  /* The level stretch is 17 units down, and the line goes as far again below it. */
+  .metro-lane {
+    position: relative;
+    height: calc(34 * var(--unit));
+  }
+
+  .back {
+    scale: -1 1;
+  }
+
+  svg {
+    position: absolute;
+    top: 0;
+    left: calc(var(--line-x) - 3 * var(--unit));
+    width: calc(24 * var(--unit));
+    height: calc(20 * var(--unit));
+  }
+
+  svg + svg {
+    top: calc(14 * var(--unit));
+    right: calc(var(--line-x) - 3 * var(--unit));
+    left: auto;
+    rotate: 180deg;
+  }
+
+  span {
+    position: absolute;
+    top: calc(14 * var(--unit));
+    right: calc(25 * var(--unit));
+    left: calc(25 * var(--unit));
+    height: calc(6 * var(--unit));
+    border: solid var(--ink);
+    border-width: var(--unit) 0;
+    background: var(--line);
+  }
+</style>

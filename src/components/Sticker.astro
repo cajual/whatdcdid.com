@@ -1,0 +1,80 @@
+---
+// "Did you know": one fact in one sentence, which a query has found. The shape grows with the
+// text, but it is made for a sentence and not for a paragraph.
+
+type Props = {
+  /** A few words above the fact. */
+  lead?: string;
+  /** The number or the name that the sentence is about. */
+  figure: string;
+  /** The rest of the sentence. */
+  text: string;
+};
+
+const { lead = "Did you know", figure, text } = Astro.props;
+---
+
+<p class="sticker">
+  <span class="lead">{lead}</span>{" "}
+  <b>{figure}</b>{" "}
+  <span>{text}</span>
+</p>
+
+<style>
+  .sticker {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    width: 17.5rem;
+    max-width: 100%;
+    min-height: 17.5rem;
+    margin: 0;
+    padding: 3.2rem;
+    color: var(--on-pink);
+    font: 600 1rem / 1.25 var(--head);
+    text-align: center;
+    rotate: -5deg;
+  }
+
+  .sticker::before {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: var(--pink);
+    clip-path: polygon(
+      50% 0%, 57.5% 7.7%, 67.1% 3%, 71.5% 12.8%, 82.1% 11.7%, 82.9% 22.4%,
+      93.3% 25%, 90.4% 35.3%, 99.2% 41.3%, 93% 50%, 99.2% 58.7%, 90.4% 64.7%,
+      93.3% 75%, 82.9% 77.6%, 82.1% 88.3%, 71.5% 87.2%, 67.1% 97%, 57.5% 92.3%,
+      50% 100%, 42.5% 92.3%, 32.9% 97%, 28.5% 87.2%, 17.9% 88.3%, 17.1% 77.6%,
+      6.7% 75%, 9.6% 64.7%, 0.8% 58.7%, 7% 50%, 0.8% 41.3%, 9.6% 35.3%,
+      6.7% 25%, 17.1% 22.4%, 17.9% 11.7%, 28.5% 12.8%, 32.9% 3%, 42.5% 7.7%
+    );
+    content: "";
+  }
+
+  .lead {
+    font-weight: 800;
+    font-size: 0.9rem;
+    text-transform: uppercase;
+  }
+
+  b {
+    display: block;
+    margin-block: 0.15em 0.2em;
+    font-weight: 900;
+    font-size: 2.6rem;
+    line-height: 0.9;
+    letter-spacing: -0.04em;
+    word-spacing: 0.08em;
+  }
+
+  /* Forced colours take the pink away, and the text takes the reader's colour. */
+  @media (forced-colors: active) {
+    .sticker {
+      border: 2px solid;
+      rotate: none;
+    }
+  }
+</style>

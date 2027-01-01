@@ -19,7 +19,7 @@ import KeyFigures from "./KeyFigures.astro";
 import MemberVotes from "./MemberVotes.astro";
 import Sources from "./Sources.astro";
 
-// Everything on a member's page. What each section shows, and when it is left out, is in
+// Everything on a member's page below the name. What each section shows, and when it is left out, is in
 // docs/wiki/members-pages.md.
 
 type Props = {
@@ -70,7 +70,6 @@ const pagePath = (page: number) =>
 ---
 
 <div>
-  <h1>{name}</h1>
   {office && <p class="office">{office}</p>}
   {
     (asOf || serving) && (
@@ -197,12 +196,8 @@ const pagePath = (page: number) =>
 </div>
 
 <style>
-  h1,
   .office {
     margin-bottom: var(--space-2);
-  }
-
-  .office {
     font-size: var(--text-lg);
   }
 

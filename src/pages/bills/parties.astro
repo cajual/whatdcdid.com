@@ -1,7 +1,6 @@
 ---
 import CongressSwitch from "../../components/CongressSwitch.astro";
 import PartyBillsListing from "../../components/PartyBillsListing.astro";
-import RelatedPages from "../../components/RelatedPages.astro";
 import Sources from "../../components/Sources.astro";
 import { db } from "../../db/instance";
 import Base from "../../layouts/Base.astro";
@@ -33,10 +32,10 @@ const congressName = `${ordinal(congress)} Congress`;
   lastUpdated={updated}
   sources={["Congress.gov"]}
   trail={{ congress, above: [{ label: "Bills", href: billsPath(list) }], current: "By party" }}
+  views={billPages(list)}
   next={[pages.partyVotes, pages.members, pages.president]}
 >
-  <h1>Bills by the sponsor's party in the {congressName}</h1>
-  <RelatedPages name="Ways to see the bills" links={billPages(list)} />
+  <h1 slot="head">Bills by the sponsor's party <span class="slab">in the {congressName}</span></h1>
   <CongressSwitch current={congress} now={time} />
   <PartyBillsListing list={list} now={time} {...listing} />
   <Sources items={[{ label: "Congress.gov", href: "https://www.congress.gov/" }]} />

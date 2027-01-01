@@ -1,0 +1,26 @@
+---
+import { type Section, sections } from "../lib/sections";
+
+// Names the section that a record belongs to, in the colour of its line.
+
+type Props = { section: Section };
+
+const { section } = Astro.props;
+---
+
+<span class="badge" data-section={section}>{sections[section].label}</span>
+
+<style>
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    min-height: 1.75rem;
+    padding: 0.1rem 0.8rem;
+    border: 2px solid var(--ink);
+    border-radius: 99em;
+    background: var(--line);
+    color: var(--on-line);
+    font: 800 0.95rem / 1 var(--head);
+    white-space: nowrap;
+  }
+</style>

@@ -1,7 +1,6 @@
 ---
 import CongressSwitch from "../../components/CongressSwitch.astro";
 import MemberVotesTable from "../../components/MemberVotesTable.astro";
-import RelatedPages from "../../components/RelatedPages.astro";
 import Sources from "../../components/Sources.astro";
 import { db } from "../../db/instance";
 import Base from "../../layouts/Base.astro";
@@ -39,10 +38,10 @@ const congressName = `${ordinal(congress)} Congress`;
   sources={sources}
   behind={behind}
   trail={{ congress, above: [{ label: "Votes", href: votesPath({ congress }) }], current: "How each member voted" }}
+  views={votePages({ congress, chamber })}
   next={[pages.members, pages.bills, pages.partyBills]}
 >
-  <h1>How each member voted in the {congressName}</h1>
-  <RelatedPages name="Ways to see the votes" links={votePages({ congress, chamber })} />
+  <h1 slot="head">How each member voted <span class="slab">in the {congressName}</span></h1>
   <CongressSwitch current={congress} now={time} />
   <MemberVotesTable request={{ congress, chamber, sort, page }} members={members} />
   {sources.length > 0 && <Sources items={voteSources(sources)} />}

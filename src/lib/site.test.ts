@@ -12,27 +12,24 @@ test.each([
   ["/bills", "/billspast", undefined],
   ["/bills", "/", undefined],
   ["/bills", "/bills/parties", "true"],
-  ["/bills", "/topics", undefined],
-  ["/topics", "/topics", "page"],
-  ["/topics", "/topics/taxes", "true"],
-  ["/votes", "/votes/parties", "true"],
-  ["/votes", "/votes/members", "true"],
-  ["/", "/", "page"],
-  ["/", "/bills", undefined],
+  // The header leads to the sections, so each marks every page of its own.
+  ["/bills", "/topics", "true"],
+  ["/bills", "/topics/taxes", "true"],
+  ["/bills", "/votes/parties", "true"],
+  ["/bills", "/members", "true"],
+  ["/president", "/president", "page"],
+  ["/president", "/nominations", undefined],
+  ["/methodology", "/methodology", "page"],
+  ["/methodology", "/search", undefined],
 ])("the link to %s on %s is marked %s", (href, pathname, expected) => {
   expect(navMark(href, pathname)).toBe(expected);
 });
 
-test("the navigation covers each branch, in order", () => {
+test("the navigation has the sections and the methodology, in order", () => {
   expect(navLinks.map(({ label, href }) => [label, href])).toEqual([
-    ["Home", "/"],
     ["Congress", "/bills"],
-    ["Votes", "/votes"],
-    ["Members", "/members"],
-    ["Topics", "/topics"],
     ["President", "/president"],
     ["Courts", "/courts"],
-    ["Agencies", "/agencies"],
     ["Money", "/money"],
     ["How this works", "/methodology"],
   ]);

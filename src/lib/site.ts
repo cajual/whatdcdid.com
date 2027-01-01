@@ -1,35 +1,33 @@
 import type { Chamber } from "../db/schema";
 import type { VoteFilters } from "../queries/votes";
 import type { MemberSort } from "./member-votes";
+import { sectionOf } from "./sections";
 
 export const SITE_NAME = "What DC Did";
 
-/** The links in the navigation, in order. Add a page here in the change that builds it. */
+/**
+ * The links in the header, in order. The other pages are stations of a section's line, in
+ * `src/lib/sections.ts`.
+ */
 export const navLinks = [
-  { label: "Home", href: "/" },
   { label: "Congress", href: "/bills" },
-  { label: "Votes", href: "/votes" },
-  { label: "Members", href: "/members" },
-  { label: "Topics", href: "/topics" },
   { label: "President", href: "/president" },
   { label: "Courts", href: "/courts" },
-  { label: "Agencies", href: "/agencies" },
   { label: "Money", href: "/money" },
   { label: "How this works", href: "/methodology" },
 ];
 
 /**
- * The aria-current value of a navigation link: "page" on the page it leads to, and "true" on a
- * page under that one, such as a bill's page under "/bills". Every page is under "/", so the
- * home link is marked only on the home page.
+ * The aria-current value of a header link: "page" on the page it leads to, and "true" on every
+ * other page of the section that starts there, such as a bill or the list of votes.
  */
 export function navMark(
   href: string,
   pathname: string,
 ): "page" | "true" | undefined {
   if (pathname === href || pathname === `${href}/`) return "page";
-  if (href !== "/" && pathname.startsWith(`${href}/`)) return "true";
-  return undefined;
+  const section = sectionOf(href);
+  return section && section === sectionOf(pathname) ? "true" : undefined;
 }
 
 /** A roll-call vote's page on this site. */

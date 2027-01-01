@@ -5,7 +5,7 @@ import { type IconName, icons } from "../lib/icons";
 
 type Props = {
   name: IconName;
-  /** Puts it on a tile in a tint of the section's colour. */
+  /** Puts it on a tile in the colour of the section's line. */
   tile?: boolean;
 };
 
@@ -30,8 +30,8 @@ const { name, tile = false } = Astro.props;
     width: 2.5rem;
     height: 2.5rem;
     padding: 0.5rem;
-    border-radius: 8px;
-    background: var(--accent-tint);
+    background: var(--line);
+    stroke: var(--on-line);
   }
 
   @media (forced-colors: active) {

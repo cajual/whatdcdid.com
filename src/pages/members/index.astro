@@ -36,7 +36,7 @@ const congressName = `${ordinal(congress)} Congress`;
   trail={{ congress, current: "Members" }}
   next={[pages.memberVotes, pages.partyVotes, pages.bills]}
 >
-  <h1>Members of the {congressName}</h1>
+  <h1 slot="head">Members <span class="slab">of the {congressName}</span></h1>
   <CongressSwitch current={congress} now={time} />
   <MembersListing
     list={list}

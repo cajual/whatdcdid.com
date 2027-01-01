@@ -14,7 +14,7 @@ test("on a system set to dark, a first visit gets the light theme, with and with
       await page.goto(path);
       await expect(page.locator("body"), path).toHaveCSS(
         "background-color",
-        "rgb(245, 244, 239)",
+        "rgb(248, 244, 234)",
       );
       await expect(page.locator("html"), path).toHaveCSS(
         "color-scheme",
@@ -99,7 +99,7 @@ test("type and page grow with the window", async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
     await expect(page.locator("html")).toHaveCSS("font-size", `${size}px`);
-    const box = await page.getByRole("main").boundingBox();
+    const box = await page.locator("main > .wrap").boundingBox();
     expect(Math.round(box?.width ?? 0)).toBe(column);
   }
 });
@@ -197,7 +197,7 @@ test("the header, the content, and the footer share their left and right edges",
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
     const edges = await page
-      .locator("header > *, main, footer > *")
+      .locator("header > *, main > .wrap, footer > *")
       .evaluateAll((all) =>
         all.map((element) => {
           const { left, right } = element.getBoundingClientRect();
@@ -233,24 +233,20 @@ test("the heading font comes from the site itself, and nothing from elsewhere", 
       .map(({ family, weight }) => `${family.replaceAll('"', "")} ${weight}`);
   });
   expect(loaded.toSorted()).toEqual([
-    "Archivo Narrow 600",
-    "Archivo Narrow 700",
+    "Archivo 100 900",
+    "Archivo Heading 100 900",
   ]);
   const fonts = requests.filter((url) => url.endsWith(".woff2"));
-  // Once each: a preload that did not match its use would fetch the file twice.
-  expect(fonts.toSorted()).toEqual([
-    expect.stringMatching(/\/_astro\/ArchivoNarrow-Bold\.[\w-]+\.woff2$/),
-    expect.stringMatching(/\/_astro\/ArchivoNarrow-SemiBold\.[\w-]+\.woff2$/),
+  // One file under both names, and once: a preload that did not match its use would fetch it twice.
+  expect(fonts).toEqual([
+    expect.stringMatching(/\/_astro\/Archivo-wdth-wght\.[\w-]+\.woff2$/),
   ]);
   // Named by their contents, so a browser keeps them and headings do not flash on each page.
-  expect(caching).toEqual([
-    "public, max-age=31536000, immutable",
-    "public, max-age=31536000, immutable",
-  ]);
+  expect(caching).toEqual(["public, max-age=31536000, immutable"]);
   expect(requests.filter((url) => !url.startsWith(`${baseURL}/`))).toEqual([]);
   await expect(page.locator("h1")).toHaveCSS(
     "font-family",
-    '"Archivo Narrow", "Arial Narrow", system-ui, sans-serif',
+    '"Archivo Heading", "Arial Narrow", Arial, sans-serif',
   );
 });
 
@@ -285,7 +281,7 @@ test("in forced colours only the current navigation link has a line under it", a
     );
   expect(
     lines.filter(([, width]) => width !== "0px").map(([label]) => label),
-  ).toEqual(["Members"]);
+  ).toEqual(["Congress"]);
   // The line replaces padding of the same height, so the current link is no taller.
   const heights = await page
     .getByRole("banner")
@@ -297,121 +293,196 @@ test("in forced colours only the current navigation link has a line under it", a
   expect(new Set(heights).size).toBe(1);
 });
 
-test("the navigation marks the part of the site that a page belongs to", async ({
+test("the navigation marks the section of a page, and its line the station", async ({
   page,
 }) => {
-  for (const [path, label, mark] of [
-    ["/topics", "Topics", "page"],
-    ["/topics/schools-and-education", "Topics", "true"],
-    ["/bills/parties", "Congress", "true"],
-    ["/votes/parties", "Votes", "true"],
-    ["/votes/members", "Votes", "true"],
-    ["/money", "Money", "page"],
+  for (const [path, section, station, mark] of [
+    ["/topics", "Congress", "Topics", "page"],
+    ["/topics/schools-and-education", "Congress", "Topics", "true"],
+    ["/bills", "Congress", "Bills", "page"],
+    ["/bills?congress=119&page=2", "Congress", "Bills", "page"],
+    ["/bills/119/hr/1", "Congress", "Bills", "true"],
+    ["/bills/parties", "Congress", "Bills by party", "page"],
+    ["/votes?congress=119&page=2", "Congress", "Votes", "page"],
+    ["/votes/parties", "Congress", "Party votes", "page"],
+    ["/votes/members?congress=119&page=2", "Congress", "Member votes", "page"],
+    ["/members", "Congress", "Members", "page"],
+    ["/president", "President", "President", "page"],
+    ["/courts", "Courts", "Supreme Court", "page"],
+    ["/money", "Money", "Money", "page"],
   ] as const) {
     await page.goto(path);
-    const marked = page
-      .getByRole("navigation", { name: "Main" })
+    await expect(
+      page.getByRole("navigation", { name: "Main" }).locator("[aria-current]"),
+      path,
+    ).toHaveText([section]);
+    const here = page
+      .getByRole("navigation", { name: `${section} line` })
       .locator("[aria-current]");
-    await expect(marked, path).toHaveText([label]);
-    await expect(marked, path).toHaveAttribute("aria-current", mark);
+    await expect(here, path).toHaveText([`You are here ${station}`]);
+    await expect(here, path).toHaveAttribute("aria-current", mark);
   }
+  // Agencies is not in the header, and its pages have its line.
+  await page.goto("/nominations");
+  await expect(
+    page
+      .getByRole("navigation", { name: "Agencies line" })
+      .locator("[aria-current]"),
+  ).toHaveText(["You are here Nominations"]);
 });
 
-for (const { name, pages } of [
-  {
-    name: "Ways to see the bills",
-    pages: [
-      ["List of bills", "/bills"],
-      ["Bills by topic", "/topics"],
-      ["Bills by party", "/bills/parties"],
-    ],
-  },
-  {
-    name: "Ways to see the votes",
-    pages: [
-      ["List of votes", "/votes"],
-      ["How the parties voted", "/votes/parties"],
-      ["How each member voted", "/votes/members"],
-    ],
-  },
-] as const) {
-  test(`${name}: each page links to the others and not to itself`, async ({
-    page,
-  }) => {
-    const row = page.getByRole("navigation", { name });
-    for (const [label, path] of pages) {
-      await page.goto(path);
-      await expect(row.getByRole("listitem").locator(".label")).toHaveText(
-        pages.map(([each]) => each),
-      );
-      await expect(row.locator("[aria-current=page]")).toHaveText([label]);
-      const hrefs = await row
-        .getByRole("link")
-        .evaluateAll((links) => links.map((link) => link.getAttribute("href")));
-      expect(hrefs).toEqual(
-        pages
-          .filter(([each]) => each !== label)
-          .map(([, other]) => `${other}?congress=119`),
-      );
-    }
-  });
-}
+test("the line of Congress leads to each of its pages", async ({ page }) => {
+  await page.goto("/bills");
+  const links = page
+    .getByRole("navigation", { name: "Congress line" })
+    .getByRole("link");
+  const hrefs = await links.evaluateAll((all) =>
+    all.map((link) => link.getAttribute("href")),
+  );
+  expect(hrefs).toEqual([
+    "/bills?congress=119",
+    "/topics?congress=119",
+    "/bills/parties?congress=119",
+    "/votes",
+    "/votes/parties",
+    "/votes/members",
+    "/members",
+    "/nominations",
+  ]);
+  for (const href of hrefs)
+    expect((await page.request.get(href ?? "")).status(), href ?? "").toBe(200);
+});
 
 test("a page with filters passes on those that the other page has", async ({
   page,
 }) => {
-  const row = page.getByRole("navigation", { name: /^Ways to see the / });
-  const link = (name: string) => row.getByRole("link", { name });
-  for (const [path, label, href] of [
+  const line = page.getByRole("navigation", { name: "Congress line" });
+  for (const [path, name, href] of [
     [
       "/votes?kind=passage&chamber=house",
-      "How the parties voted",
+      "Party votes",
       "/votes/parties?congress=119&chamber=house&kind=passage",
     ],
     [
       "/votes/parties?kind=passage&chamber=house",
-      "List of votes",
+      "Votes",
       "/votes?congress=119&chamber=house&kind=passage",
     ],
     [
       "/votes/parties?kind=passage&chamber=house",
-      "How each member voted",
+      "Member votes",
       "/votes/members?congress=119&chamber=house",
     ],
     [
       "/votes/members?chamber=house",
-      "How the parties voted",
+      "Party votes",
       "/votes/parties?congress=119&chamber=house",
     ],
     ["/bills?type=hr", "Bills by party", "/bills/parties?congress=119&type=hr"],
-    ["/bills/parties?type=hr", "List of bills", "/bills?congress=119&type=hr"],
+    ["/bills/parties?type=hr", "Bills", "/bills?congress=119&type=hr"],
   ] as const) {
     await page.goto(path);
-    await expect(link(label), path).toHaveAttribute("href", href);
+    await expect(
+      line.getByRole("link", { name, exact: true }),
+      path,
+    ).toHaveAttribute("href", href);
   }
 });
 
-test("a later page of a list is still the page shown", async ({ page }) => {
-  const shown = page
-    .getByRole("navigation", { name: /^Ways to see the / })
-    .locator("[aria-current=page]");
-  for (const [path, label] of [
-    ["/bills?congress=119&page=2", "List of bills"],
-    ["/votes?congress=119&page=2", "List of votes"],
-    ["/votes/members?congress=119&page=2", "How each member voted"],
+test("on a phone a long line opens at the current station, and its arrow goes at the end", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const line = page.getByRole("navigation", { name: "Congress line" });
+  for (const [path, hasMore] of [
+    ["/bills", true],
+    ["/votes", true],
+    ["/members", false],
   ] as const) {
     await page.goto(path);
-    await expect(shown, path).toHaveText([label]);
+    await expect(line.locator("[aria-current]"), path).toBeInViewport({
+      ratio: 1,
+    });
+    const arrow = page.locator(".strip .cue");
+    await expect(arrow, path).toBeVisible({ visible: hasMore });
   }
 });
 
-test("the cards in a row of related pages stay apart", async ({ page }) => {
+test("the arrow of a long line comes back when the window gets narrower", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 844, height: 390 });
   await page.goto("/bills");
-  const list = page
-    .getByRole("navigation", { name: "Ways to see the bills" })
-    .getByRole("list");
-  const gap = await list.evaluate((ul) => getComputedStyle(ul).columnGap);
-  expect(Number.parseFloat(gap)).toBeGreaterThan(0);
+  const arrow = page.locator(".strip .cue");
+  await expect(arrow).toBeHidden();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(arrow).toBeVisible();
+});
+
+test("without scripts a long line can still be moved, and the arrow says so", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    javaScriptEnabled: false,
+    viewport: { width: 390, height: 844 },
+  });
+  const page = await context.newPage();
+  await page.goto("/members");
+  await expect(page.locator(".strip .cue")).toBeVisible();
+  const line = page.getByRole("navigation", { name: "Congress line" });
+  await line.getByRole("link", { name: "Nominations" }).click();
+  await expect(page).toHaveURL("/nominations?congress=119");
+  await context.close();
+});
+
+test("on a phone no word of a page title is broken", async ({ page }) => {
+  // The words that take more than one line, with a hyphen counting as a place to break.
+  const broken = () =>
+    page.locator("h1").evaluate((title) => {
+      const text = title.firstChild as Text;
+      return [...text.data.matchAll(/[^\s-]+/g)]
+        .filter(({ 0: word, index }) => {
+          const range = document.createRange();
+          range.setStart(text, index);
+          range.setEnd(text, index + word.length);
+          const tops = [...range.getClientRects()].map(({ top }) => top);
+          return new Set(tops).size > 1;
+        })
+        .map(([word]) => word);
+    });
+  for (const width of [320, 360]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const path of [
+      "/topics/science-technology-and-communications",
+      "/topics/transportation-and-public-works",
+      "/methodology",
+    ]) {
+      await page.goto(path);
+      expect(await broken(), `${path} at ${width}`).toEqual([]);
+    }
+    // The longest word in a question the House or the Senate has voted on. The seed has no such vote.
+    await page.locator("h1").evaluate((title) => {
+      title.textContent =
+        "Passage, Objections of the President To The Contrary Notwithstanding";
+    });
+    expect(await broken(), `a vote at ${width}`).toEqual([]);
+  }
+});
+
+test("on a phone everything in the header and on the line is at least 44 pixels high", async ({
+  page,
+}) => {
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/votes");
+    const heights = await page
+      .locator("header :is(a, button, input:not([type=hidden])), .strip a")
+      .evaluateAll((all) =>
+        all.map((each) => each.getBoundingClientRect().height),
+      );
+    expect(heights.length).toBeGreaterThan(15);
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
+  }
 });
 
 // WebKit does not place anything against a table row, so a link that covers one would cover the

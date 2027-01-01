@@ -1,18 +1,20 @@
 ---
-import bold from "../assets/fonts/ArchivoNarrow-Bold.woff2?url";
-import semiBold from "../assets/fonts/ArchivoNarrow-SemiBold.woff2?url";
+import font from "../assets/fonts/Archivo-wdth-wght.woff2?url";
 import LastUpdated from "../components/LastUpdated.astro";
+import LineStrip from "../components/LineStrip.astro";
 import PageCards from "../components/PageCards.astro";
 import SearchForm from "../components/SearchForm.astro";
 import SiteNav from "../components/SiteNav.astro";
 import ThemeToggle from "../components/ThemeToggle.astro";
 import Trail from "../components/Trail.astro";
 import type { VotesBehind } from "../ingest/freshness";
+import { congressInQuery } from "../lib/congress-param";
 import type { PageLink } from "../lib/next-pages";
-import { sectionOf } from "../lib/sections";
+import { lineStops, sectionOf } from "../lib/sections";
 import { themeBootScript } from "../lib/theme";
 import "../styles/tokens.css";
 import "../styles/base.css";
+import "../styles/metro.css";
 
 type Props = {
   title: string;
@@ -29,6 +31,8 @@ type Props = {
     above?: { label: string; href: string }[];
     current: string;
   };
+  /** Addresses of other pages of the section that keep this page's filters, for its line. */
+  views?: { href: string }[];
   /** Two to four pages to go to from here. */
   next?: PageLink[];
   /** What the search field holds, on the page of its results. */
@@ -44,10 +48,14 @@ const {
   sources,
   behind,
   trail,
+  views,
   next,
   searchQuery,
   noindex,
 } = Astro.props;
+const { pathname, searchParams } = Astro.url;
+// The address of a missing page can start like that of a section, but the page is in none.
+const section = Astro.routePattern === "/404" ? undefined : sectionOf(pathname);
 ---
 
 <!doctype html>
@@ -56,25 +64,47 @@ const {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width" />
     <script is:inline set:html={themeBootScript()} />
-    <link rel="preload" href={semiBold} as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href={bold} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={font} as="font" type="font/woff2" crossorigin />
     <title>{title}</title>
     {description && <meta name="description" content={description} />}
     {noindex && <meta name="robots" content="noindex" />}
   </head>
-  <body data-section={sectionOf(Astro.url.pathname)}>
+  <body data-section={section}>
     <a class="skip" href="#main">Skip to main content</a>
     <header>
       <div class="wrap">
-        <a class="name" href="/">What <span>DC</span> Did</a>
+        <a class="name" href="/">What DC Did</a>
         <SiteNav />
         <SearchForm query={searchQuery} />
         <ThemeToggle />
       </div>
     </header>
+    {
+      section && (
+        <LineStrip
+          section={section}
+          stops={lineStops(section, {
+            pathname,
+            congress: trail?.congress ?? congressInQuery(searchParams),
+            views,
+          })}
+        />
+      )
+    }
     {trail && <div class="wrap"><Trail {...trail} /></div>}
-    <main id="main" class:list={["wrap", { "under-trail": trail }]} tabindex="-1">
-      <slot />
+    <main id="main" tabindex="-1">
+      {
+        Astro.slots.has("head") && (
+          <div class="poster">
+            <div class="wrap">
+              <slot name="head" />
+            </div>
+          </div>
+        )
+      }
+      <div class="wrap">
+        <slot />
+      </div>
     </main>
     {
       next && (
@@ -112,7 +142,7 @@ const {
 
   .skip {
     position: absolute;
-    z-index: 1;
+    z-index: 2;
     top: var(--space-2);
     left: var(--space-2);
     padding: var(--space-2) var(--space-3);
@@ -125,37 +155,42 @@ const {
   }
 
   header {
-    border-bottom: 1px solid var(--rule);
-    background: var(--bar);
-    color: var(--bar-ink);
+    background: var(--bg);
   }
 
   header .wrap {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-2) 1.25rem;
-    padding-block: 0.9rem;
+    justify-content: space-between;
+    gap: 0.25rem 1.5rem;
+    padding-block: 0.7rem 0.4rem;
   }
 
   .name {
-    font: 700 1.9rem / 1 var(--head);
-    letter-spacing: 0.01em;
+    display: flex;
+    align-items: center;
+    min-height: 2.75rem;
+    font: 900 1.55rem / 1 var(--sans);
+    letter-spacing: -0.04em;
+    word-spacing: 0.08em;
     text-decoration: none;
     text-transform: uppercase;
-  }
-
-  .name span {
-    color: var(--brand);
+    white-space: nowrap;
   }
 
   header :global([role="search"]) {
     flex: 1 1 14rem;
-    max-width: 26rem;
+    max-width: 24rem;
   }
 
-  /* Where the whole placeholder does not fit beside the links, the field gets its own row below. */
-  @media (max-width: 119.99rem) {
+  /* On a narrower screen the button stands beside the name, and the links and the field get rows of their own below. */
+  @media (max-width: 74.99rem) {
+    header :global(nav) {
+      order: 1;
+      width: 100%;
+    }
+
     header :global([role="search"]) {
       order: 2;
       flex-basis: 100%;
@@ -163,36 +198,93 @@ const {
     }
   }
 
-  /* On a narrow screen the button stands beside the name, and the links get the row below. */
-  @media (max-width: 74.99rem) {
-    .name {
-      margin-right: auto;
-    }
-
-    header :global(nav) {
-      order: 1;
-      width: 100%;
-    }
-  }
-
   /* Leaves room for the button beside the name on the narrowest phones. */
-  @media (max-width: 24rem) {
+  @media (max-width: 23rem) {
     header .wrap {
-      column-gap: 0.75rem;
+      column-gap: 0.5rem;
     }
 
     .name {
-      font-size: 1.6rem;
+      font-size: 1.35rem;
     }
   }
 
   main {
     flex-grow: 1;
+  }
+
+  main > .wrap {
     padding-block: 2rem var(--space-5);
   }
 
-  .under-trail {
-    padding-top: 1rem;
+  main > .wrap > :global(:first-child) {
+    margin-top: 0;
+  }
+
+  /* The title of a page on the colour of its section. In the dark theme the two change places with grey. */
+  .poster {
+    --head-bg: var(--line);
+    --head-ink: var(--on-line);
+    --ink: var(--head-ink);
+    --muted: var(--head-ink);
+    --brand: var(--head-ink);
+    margin-top: 1rem;
+    border-radius: 0 100% 0 0 / 0 4vw 0 0;
+    background: var(--head-bg);
+    color: var(--ink);
+  }
+
+  :global([data-theme="dark"]) .poster {
+    --head-bg: var(--surface);
+    --head-ink: var(--accent);
+    --ink: inherit;
+    --muted: inherit;
+  }
+
+  .poster .wrap {
+    padding-block: clamp(2rem, 1rem + 3vw, 4.5rem) clamp(1.75rem, 1rem + 2vw, 3.5rem);
+  }
+
+  .poster .wrap > :global(:last-child) {
+    margin-bottom: 0;
+  }
+
+  .poster :global(h1) {
+    max-width: 16em;
+    margin-bottom: 0;
+    color: var(--head-ink);
+    font: 900 var(--text-poster) / 0.9 var(--sans);
+    font-stretch: 88%;
+    letter-spacing: -0.04em;
+    word-spacing: 0.08em;
+    text-transform: uppercase;
+    text-wrap: balance;
+  }
+
+  .poster :global(h1 + *) {
+    margin-top: 1.4rem;
+  }
+
+  /* The second half of a title, such as the Congress, and a short fact. */
+  .poster :global(.slab),
+  .poster :global(.chip) {
+    background: var(--head-ink);
+    color: var(--head-bg);
+  }
+
+  .poster :global(.slab) {
+    display: block;
+    width: fit-content;
+    margin-top: 0.5em;
+    padding: 0.3em 0.5em 0.35em;
+    font-weight: 800;
+    font-size: clamp(1.3rem, 0.9rem + 1.3vw, 2.2rem);
+    line-height: 1;
+    letter-spacing: -0.01em;
+    word-spacing: normal;
+    text-transform: none;
+    transform-origin: 0 50%;
+    rotate: -2deg;
   }
 
   /* On a short page the room that is left goes under the cards and not above them. */

@@ -5,8 +5,9 @@ import { partyBillsPath } from "./party-bills";
 import { uncountedKinds } from "./party-votes";
 import { membersVotesPath, partyVotesPath, votesPath } from "./site";
 
-// The pages that show the same records in different ways. The pages themselves link to each
-// other with these, and the home page to all but the lists.
+// The pages that show the same records in different ways. The line across the top of each of them
+// takes its addresses from here, which keep the filters, and the home page links to all but the
+// lists.
 
 export type RelatedPage = PageLink;
 

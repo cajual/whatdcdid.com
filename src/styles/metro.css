@@ -1,0 +1,94 @@
+/*
+ * A section's metro line down a page. All of it is plain boxes and fixed drawings, so it needs no
+ * script and no anchor positioning, which Firefox and Safari did not all have when it was drawn.
+ *
+ * Everything is measured in one unit, the edge of the line: the colour is 4 units wide and the
+ * edge in ink 1 on each side. The drawings use the same unit, so they always meet the boxes.
+ *
+ *   .metro             a block with the line in its left margin, or in its right one (.on-right)
+ *   MetroLane          a free band where the line crosses to the other side
+ *   Stop               a heading or a name with its station on the line
+ *   MetroBranch        a short branch that ends at a station, which links to a page
+ */
+
+/* Whole pixels, or the boxes and the drawings are rounded differently and the line has a notch. */
+@supports (width: round(1px, 1px)) {
+  body {
+    --line-edge: round(0.2rem, 1px);
+    --line-width: calc(4 * var(--line-edge));
+  }
+}
+
+.metro,
+.metro-lane {
+  --unit: var(--line-edge);
+  /* The middle of the line, from the edge of the block. */
+  --line-x: calc(5 * var(--unit));
+  /* Where the content starts beside the line. */
+  --beside: calc(17.5 * var(--unit));
+}
+
+.metro {
+  position: relative;
+  /* Keeps the margins of its content inside, so that the line has no gap between two blocks. */
+  display: flow-root;
+  padding-left: var(--beside);
+}
+
+.metro.on-right {
+  padding-right: var(--beside);
+  padding-left: 0;
+}
+
+.metro::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--line-x) - 3 * var(--unit));
+  width: calc(6 * var(--unit));
+  border: solid var(--ink);
+  border-width: 0 var(--unit);
+  background: var(--line);
+  content: "";
+}
+
+.metro.on-right::before {
+  right: calc(var(--line-x) - 3 * var(--unit));
+  left: auto;
+}
+
+/* The line starts at the first stop of a block, or ends at its last. */
+.metro.starts::before {
+  top: 0.8rem;
+}
+
+.metro.ends::before {
+  bottom: auto;
+  height: 0.8rem;
+}
+
+/* The two strokes of a drawn piece of line: the edges, and the colour on top. */
+.metro-ink,
+.metro-colour {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 6;
+}
+
+.metro-colour {
+  stroke: var(--line);
+  stroke-width: 4;
+}
+
+/* A white circle with an edge in ink, and a capsule where lines meet. */
+.metro-station {
+  width: 1.6rem;
+  height: 1.6rem;
+  border: 0.28rem solid var(--ink);
+  border-radius: 99em;
+  background: var(--surface);
+}
+
+.metro-station.interchange {
+  width: 2.6rem;
+}

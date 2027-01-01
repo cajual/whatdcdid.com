@@ -1,0 +1,135 @@
+---
+// "Far from the norm": one value on a scale from zero, next to the median of its group. It gives
+// both numbers as text and no reason, because the record has none.
+
+type Props = {
+  /** Who or what the value belongs to. */
+  name: string;
+  /** That one's page on this site. */
+  href?: string;
+  /** What is measured, such as "Roll-call votes missed". */
+  measure: string;
+  value: number;
+  median: number;
+  /** Whose median it is, such as "members of the House". */
+  group: string;
+  /** Where the scale ends. Without it, at the larger of the two. */
+  max?: number;
+  /** How a number is written. */
+  show?: (value: number) => string;
+};
+
+const {
+  name,
+  href,
+  measure,
+  value,
+  median,
+  group,
+  max = Math.max(value, median),
+  show = (each) => each.toLocaleString("en-US"),
+} = Astro.props;
+// From 4% to 96%, so that neither mark is cut off at an end.
+const at = (each: number) => 4 + (max > 0 ? Math.min(each / max, 1) : 0) * 92;
+const [valueAt, medianAt] = [at(value), at(median)];
+---
+
+<div class="norm">
+  <h3>{href ? <a href={href}>{name}</a> : name}</h3>
+  <p class="measure">{measure}</p>
+  <svg aria-hidden="true">
+    <rect class="scale" x="4%" y="19" width="92%" height="2" />
+    <rect class="gap" x={`${Math.min(valueAt, medianAt)}%`} y="14" width={`${Math.abs(valueAt - medianAt)}%`} height="12" />
+    <circle class="median" cx={`${medianAt}%`} cy="20" r="9" />
+    <circle class="value" cx={`${valueAt}%`} cy="20" r="15" />
+  </svg>
+  <dl>
+    <div class="value"><dt>{name}</dt>{" "}<dd>{show(value)}</dd></div>{" "}
+    <div class="median"><dt>Median for {group}</dt>{" "}<dd>{show(median)}</dd></div>
+  </dl>
+  <p class="why">The record does not say why.</p>
+</div>
+
+<style>
+  h3 {
+    margin-bottom: 0.1rem;
+    font-weight: 900;
+    font-size: 1.8rem;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  .measure {
+    font-weight: 600;
+  }
+
+  svg {
+    display: block;
+    width: 100%;
+    height: 40px;
+    margin-block: 0.6rem;
+  }
+
+  .scale {
+    fill: var(--dot);
+  }
+
+  .gap {
+    fill: var(--ink);
+  }
+
+  circle {
+    fill: var(--surface);
+    stroke: var(--ink);
+    stroke-width: 4;
+  }
+
+  circle.value {
+    fill: var(--line);
+  }
+
+  dl {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 2rem;
+    margin: 0 0 0.6rem;
+  }
+
+  /* The same marks as on the scale say which number is which. */
+  dl > div {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0 0.5rem;
+    align-items: center;
+  }
+
+  dl > div::before {
+    width: 1rem;
+    height: 1rem;
+    border: 3px solid var(--ink);
+    border-radius: 50%;
+    background: var(--surface);
+    content: "";
+  }
+
+  dl > .value::before {
+    background: var(--line);
+  }
+
+  dt {
+    font-size: var(--text-sm);
+  }
+
+  dd {
+    grid-column: 1 / -1;
+    margin: 0;
+    font: 900 2.4rem / 1 var(--head);
+    letter-spacing: -0.03em;
+  }
+
+  .median dd {
+    font-weight: 600;
+  }
+</style>

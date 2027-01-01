@@ -115,8 +115,8 @@ const pages = pageLinks(currentCongress(now()));
   sources={[]}
 
   trail={{ current: "How this works" }} next={[pages.bills, pages.votes, pages.members, pages.president]}>
-  <h1>Methodology</h1>
-  <p>
+  <h1 slot="head">Methodology</h1>
+  <p slot="head">
     {SITE_NAME} copies the public record of bills, members, votes, and nominations from Congress.gov and from the Senate, the president's documents from the Federal Register, the Supreme Court's opinions and arguments from the Court's website, and the figures on the government's money from the US Treasury. From that record it works out a few things of its own, such as the stage a bill has reached and the numbers on each page. This page says where everything comes from and how it is worked out. On this page, “bill” means a bill or a resolution of any type.
   </p>
 

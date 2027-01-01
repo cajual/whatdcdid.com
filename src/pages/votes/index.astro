@@ -1,6 +1,5 @@
 ---
 import CongressSwitch from "../../components/CongressSwitch.astro";
-import RelatedPages from "../../components/RelatedPages.astro";
 import Sources from "../../components/Sources.astro";
 import VotesListing from "../../components/VotesListing.astro";
 import { db } from "../../db/instance";
@@ -38,13 +37,13 @@ const congressName = `${ordinal(congress)} Congress`;
   sources={sources}
   behind={behind}
   trail={{ congress, current: "Votes" }}
+  views={votePages(list)}
   next={[list.kind === "nomination" ? pages.nominations : pages.bills, pages.members, pages.president, pages.method]}
 >
-  <h1>Roll-call votes in the {congressName}</h1>
-  <p>
+  <h1 slot="head">Roll-call votes <span class="slab">in the {congressName}</span></h1>
+  <p slot="head">
     A roll-call vote is one for which the record says how each member voted. <a href="/methodology#votes">How votes are recorded</a>
   </p>
-  <RelatedPages name="Ways to see the votes" links={votePages(list)} />
   <CongressSwitch current={congress} now={time} />
   <VotesListing list={list} {...listing} />
   {sources.length > 0 && <Sources items={voteSources(sources)} />}

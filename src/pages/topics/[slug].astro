@@ -43,8 +43,8 @@ const congressName = `${ordinal(congress)} Congress`;
   trail={{ congress, above: [{ label: "Topics", href: topicsPath(congress) }], current: topic.label }}
   next={[pages.topics, pages.bills, pages.votes, ...(topic.slug === "budget-and-the-economy" ? [pages.money] : [])]}
 >
-  <h1>{topic.label}</h1>
-  <p>
+  <h1 slot="head">{topic.label}</h1>
+  <p slot="head">
     Bills and resolutions in the {congressName}.{" "}
     <a href={topicsPath(congress)}>All topics</a>
   </p>

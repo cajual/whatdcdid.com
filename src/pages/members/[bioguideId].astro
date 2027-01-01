@@ -28,5 +28,6 @@ const { member, votes } = record;
   trail={{ congress: votes.congress, above: [{ label: "Members", href: membersPath({ congress: votes.congress }) }], current: member.name }}
   next={afterMember({ ...member, congress: votes.congress, votes: votes.total })}
 >
+  <h1 slot="head">{member.name}</h1>
   <MemberProfile {...record} now={time} />
 </Base>

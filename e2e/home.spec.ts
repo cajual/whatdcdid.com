@@ -647,15 +647,22 @@ test("every link in the navigation leads to a page", async ({ page }) => {
   }
 });
 
-test("the navigation marks the page being shown", async ({ page }) => {
-  await page.goto("/");
-  await expect(
-    page.getByRole("navigation").getByRole("link", { name: "Home" }),
-  ).toHaveAttribute("aria-current", "page");
+test("the site's name leads home, and the home page is in no section", async ({
+  page,
+}) => {
+  await page.goto("/votes");
+  await page
+    .getByRole("banner")
+    .getByRole("link", { name: "What DC Did" })
+    .click();
+  await expect(page).toHaveURL("/");
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await expect(nav.getByRole("link")).toHaveCount(5);
+  await expect(nav.locator("[aria-current]")).toHaveCount(0);
 });
 
 const palettes = {
-  light: { background: "rgb(245, 244, 239)", text: "rgb(23, 24, 26)" },
+  light: { background: "rgb(248, 244, 234)", text: "rgb(27, 23, 16)" },
   dark: { background: "rgb(20, 21, 23)", text: "rgb(243, 241, 234)" },
 };
 
@@ -699,7 +706,7 @@ function resolvedColors(page: Page) {
       chip: mark("--surface2"),
       header: getComputedStyle(find("header")).backgroundColor,
       name: colorOf(find(".name")),
-      brand: colorOf(find(".name span")),
+      brand: mark("--brand"),
       text: {
         heading: colorOf(find("h1")),
         body: colorOf(find("main")),

@@ -1,6 +1,6 @@
 # Decisions: visual design
 
-The spec asked for a mockup round with Ryan before any page was built. It happened on 2026-12-30, and the site was built in direction D. On 2026-12-31 Ryan rejected that look and approved another, mockup G, which the last section describes. The requirements under "What Ryan chose" still hold; the colours do not.
+The spec asked for a mockup round with Ryan before any page was built. It happened on 2026-12-30, and the site was built in direction D. On 2026-12-31 Ryan rejected that look and approved another, mockup G, which the section on it describes. On 2027-01-01 he chose the poster design, described in the last section, which is being built in stages. The requirements under "What Ryan chose" still hold; the colours do not.
 
 ## What was shown
 
@@ -35,3 +35,9 @@ Board E belongs to the votes plan. Ryan has not commented on it yet.
 ## Mockup G
 
 Ryan's objections to the first look were that it was "way too stark/contrasting", that text ran in a narrow column with everything stacked, and that full-width bands of colour are "NOT good". He asked for a light theme by default and a dark one in grey and black, "not blue". Of [mockup G](../superpowers/specs/2026-12-31-home-mockup-g.html) he said "this new design is much better". It has a warm off-white page with white cards, a narrow bold typeface for headings, type that grows with the window, and sections side by side. How the site applies it is in [Page frame and design tokens](page-frame.md).
+
+## The poster design
+
+Ryan found the site "starting to be overwhelming" and chose a new design from mockups on 2027-01-01, then left the remaining decisions to Claude. [The spec](../superpowers/specs/2027-01-01-redesign/DESIGN.md) has the design, what else was shown, and why it lost. It lifts one of his earlier corrections: a page's title now stands on a full-width field of colour. Light by default and a dark theme in grey and black still hold.
+
+The first stage gives every page the new look without touching its body, so that the site is whole at each step. What it settled beyond the spec is in [Design system](design-system.md) (a readable accent beside each line colour, turquoise for Agencies, where the lines meet) and in [Page frame](page-frame.md) (one font file under two names, the title in the dark theme, the search field in the header).
