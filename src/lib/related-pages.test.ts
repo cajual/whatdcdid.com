@@ -26,3 +26,16 @@ test("the pages about votes keep the Congress, and the filters that each page ha
     },
   ]);
 });
+
+test.each(["quorum", "election"] as const)(
+  "the link to the parties leaves out the kind %s, which that page never counts",
+  (kind) => {
+    const [list, parties] = votePages({
+      congress: 119,
+      chamber: "house",
+      kind,
+    });
+    expect(list.href).toBe(`/votes?congress=119&chamber=house&kind=${kind}`);
+    expect(parties.href).toBe("/votes/parties?congress=119&chamber=house");
+  },
+);

@@ -1383,6 +1383,35 @@ test("the Congress column gives each bill's number, title, stage, and the day of
   }
 });
 
+test.each([
+  [
+    120,
+    inThe120th,
+    "The 120th Congress began on January 3, 2027, and this site has no bills from it yet.",
+  ],
+  [
+    119,
+    inThe120th,
+    "This site has no bills from the 119th Congress, which ended on January 3, 2027.",
+  ],
+])(
+  "without a bill of the %sth Congress the Congress column speaks of bills only, because votes may be loaded",
+  async (congress, now, sentence) => {
+    const html = await render(CongressColumn, {
+      congress,
+      now,
+      hasBills: false,
+      laws: [],
+      halfway: [],
+    });
+    expect(textOf(html)).toContain(sentence);
+    expect(textOf(html)).not.toContain("no records");
+    expect(linksIn(html).at(-1)?.href).toBe(
+      `/votes/members?congress=${congress}`,
+    );
+  },
+);
+
 function renderSeats(changes: Record<string, unknown> = {}) {
   const independent = { letter: "I", name: "Independent" };
   const republican = { letter: "R", name: "Republican" };

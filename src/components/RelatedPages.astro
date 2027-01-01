@@ -31,13 +31,18 @@ const isShown = (href: string) =>
   ul {
     display: flex;
     flex-wrap: wrap;
+    gap: 0 0.35em;
     padding: 0;
     list-style: none;
   }
 
-  /* The empty text after the slash keeps a screen reader from reading the dot. */
+  /*
+   * The empty text after the slash keeps a screen reader from reading the dot. A browser that
+   * does not know the slash uses the line before.
+   */
   li:not(:last-child)::after {
-    margin-inline: 0.35em;
+    margin-left: 0.35em;
+    content: "·";
     content: "·" / "";
   }
 </style>

@@ -616,6 +616,7 @@ describe("when the 120th Congress has begun", () => {
     // The site has votes of the 120th before it has a bill.
     const newer = await readAt(january, true);
     expect(newer.hasRecords).toBe(true);
+    expect(newer.counts).toEqual([]);
     expect(totalsOf(newer)).toMatchObject({ votes: [2, 2], voting: [100, 2] });
     expect(newer.cards.at(-1)?.previous).toBeNull();
     const older = await readAt(january, true, 119);

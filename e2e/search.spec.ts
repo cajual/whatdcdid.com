@@ -4,7 +4,7 @@ import { pagePaths, sidewaysScroll } from "./pages";
 const field = (page: Page) =>
   page
     .getByRole("search")
-    .getByRole("searchbox", { name: "Search bills and members" });
+    .getByRole("searchbox", { name: "Search bills, members, and topics" });
 
 const headings = (page: Page) =>
   page.getByRole("main").getByRole("heading", { level: 2 });

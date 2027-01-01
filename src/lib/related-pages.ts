@@ -1,6 +1,7 @@
 import type { BillsList } from "./bills-list";
 import { billsPath } from "./bills-list";
 import { partyBillsPath } from "./party-bills";
+import { uncountedKinds } from "./party-votes";
 import { membersVotesPath, partyVotesPath, votesPath } from "./site";
 import { topicsPath } from "./topic-pages";
 
@@ -28,7 +29,10 @@ export function billPages({
   ];
 }
 
-/** The pages about the votes of a Congress. Only the members have no filter by kind. */
+/**
+ * The pages about the votes of a Congress. The members have no filter by kind, and the page on
+ * the parties would have nothing to show for a kind it never counts.
+ */
 export function votePages({
   congress,
   chamber,
@@ -42,7 +46,11 @@ export function votePages({
     { label: "List of votes", href: votesPath({ congress, chamber, kind }) },
     {
       label: "How the parties voted",
-      href: partyVotesPath({ congress, chamber, kind }),
+      href: partyVotesPath({
+        congress,
+        chamber,
+        kind: kind && uncountedKinds.includes(kind) ? undefined : kind,
+      }),
     },
     {
       label: "How each member voted",

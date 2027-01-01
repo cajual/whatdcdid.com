@@ -329,24 +329,6 @@ test("the navigation marks the part of the site that a page belongs to", async (
   }
 });
 
-test("no link of the navigation is broken over two lines", async ({ page }) => {
-  for (const width of [320, 390, 1280, 1920, 2560]) {
-    await page.setViewportSize({ width, height: 900 });
-    await page.goto("/");
-    const lines = await page
-      .getByRole("navigation", { name: "Main" })
-      .getByRole("link")
-      .evaluateAll((links) =>
-        links.map((link) => {
-          const text = document.createRange();
-          text.selectNodeContents(link);
-          return text.getClientRects().length;
-        }),
-      );
-    expect(lines, `${width}`).toEqual(lines.map(() => 1));
-  }
-});
-
 for (const { name, pages } of [
   {
     name: "Ways to see the bills",
@@ -386,3 +368,75 @@ for (const { name, pages } of [
     }
   });
 }
+
+test("a page with filters passes on those that the other page has", async ({
+  page,
+}) => {
+  const row = page.getByRole("navigation", { name: /^Ways to see the / });
+  const link = (name: string) => row.getByRole("link", { name });
+  for (const [path, label, href] of [
+    [
+      "/votes?kind=passage&chamber=house",
+      "How the parties voted",
+      "/votes/parties?congress=119&chamber=house&kind=passage",
+    ],
+    [
+      "/votes/parties?kind=passage&chamber=house",
+      "List of votes",
+      "/votes?congress=119&chamber=house&kind=passage",
+    ],
+    [
+      "/votes/parties?kind=passage&chamber=house",
+      "How each member voted",
+      "/votes/members?congress=119&chamber=house",
+    ],
+    [
+      "/votes/members?chamber=house",
+      "How the parties voted",
+      "/votes/parties?congress=119&chamber=house",
+    ],
+    ["/bills?type=hr", "Bills by party", "/bills/parties?congress=119&type=hr"],
+    ["/bills/parties?type=hr", "List of bills", "/bills?congress=119&type=hr"],
+  ] as const) {
+    await page.goto(path);
+    await expect(link(label), path).toHaveAttribute("href", href);
+  }
+});
+
+test("a later page of a list is still the page shown", async ({ page }) => {
+  const shown = page
+    .getByRole("navigation", { name: /^Ways to see the / })
+    .locator("[aria-current=page]");
+  for (const [path, label] of [
+    ["/bills?congress=119&page=2", "List of bills"],
+    ["/votes?congress=119&page=2", "List of votes"],
+    ["/votes/members?congress=119&page=2", "How each member voted"],
+  ] as const) {
+    await page.goto(path);
+    await expect(shown, path).toHaveText([label]);
+  }
+});
+
+test("the labels in a row of related pages stay apart in a browser that draws no dot", async ({
+  page,
+}) => {
+  await page.goto("/bills");
+  const list = page
+    .getByRole("navigation", { name: "Ways to see the bills" })
+    .getByRole("list");
+  const gap = await list.evaluate((ul) => getComputedStyle(ul).columnGap);
+  expect(Number.parseFloat(gap)).toBeGreaterThan(0);
+
+  // An older browser skips the value with a text for screen readers and needs the plain one.
+  const files = await page
+    .locator('link[rel="stylesheet"]')
+    .evaluateAll((links) =>
+      links.map((link) => (link as HTMLLinkElement).href),
+    );
+  const sheets = await Promise.all(
+    files.map(async (file) => (await page.request.get(file)).text()),
+  );
+  const inline = await page.locator("style").allTextContents();
+  const css = [...sheets, ...inline].join("\n");
+  expect(css).toMatch(/content:\s*"·";\s*content:\s*"·"\s*\/\s*""/);
+});

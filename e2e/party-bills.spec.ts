@@ -29,6 +29,9 @@ test("the bills list leads to the page, which counts the same bills", async ({
     .locator(".value")
     .allTextContents();
   expect(values.reduce((sum, value) => sum + Number(value), 0)).toBe(87);
+  await expect(
+    page.getByRole("main").getByRole("link", { name: /list of bills/i }),
+  ).toHaveCount(1);
   await expect(page.getByRole("contentinfo")).toContainText("Congress.gov");
   await expect(page.getByRole("main")).not.toContainText(/null|undefined|NaN/);
 });
