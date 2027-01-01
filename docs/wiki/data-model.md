@@ -91,7 +91,7 @@ One row per bill or resolution, identified by Congress, type, and number togethe
 | `pocket-vetoed` | `30000`, or `E30000` with "Pocket Vetoed" |
 | `sent-to-states` | A constitutional amendment both chambers passed in the same text |
 | `agreed-to` | A simple resolution its own chamber passed, or a concurrent resolution both chambers passed in the same text |
-| `died` | The Congress ended and the bill was not finished, sent to the president, or passed by both chambers in the same text. A bill that failed a vote keeps `failed-house` or `failed-senate`, because that stays true. A stored bill with a change waiting keeps its stage until the detail is stored; [Architecture](architecture.md#loading-bills) says when a bill whose detail fails is closed |
+| `died` | The Congress ended and the bill was not finished, sent to the president, or passed by both chambers in the same text. A bill that failed a vote keeps `failed-house` or `failed-senate`, because that stays true. A stored bill with a change waiting keeps its stage until the detail is stored; [Architecture](architecture.md#loading-bills) says when a bill that needs its detail is closed all the same |
 
 A later passage replaces a failed vote, because the House can bring back a bill that failed under a two-thirds rule and pass it by a majority.
 

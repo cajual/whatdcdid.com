@@ -484,10 +484,10 @@ const noChangeListedSince = and(
 
 /**
  * Works out again the stage of each fetched bill that its Congress left unfinished, so that
- * it becomes "died" even if the API never lists the bill again. That includes a bill whose detail
- * fails, if the list has shown no change since the stored one. With a change it keeps its last
- * stage until the detail is stored, and so does every bill of a Congress in `unread`, whose list
- * may have left out a change.
+ * it becomes "died" even if the API never lists the bill again. That includes a bill that still
+ * needs its detail, if the list has shown no change since the stored one. With a change it keeps
+ * its last stage until the detail is stored, and so does every bill of a Congress in `unread`,
+ * whose list may have left out a change.
  */
 async function closeEndedCongresses(tx: Tx, now: Date, unread: number[]) {
   const ended = coveredCongresses.filter(
@@ -507,10 +507,7 @@ async function closeEndedCongresses(tx: Tx, now: Date, unread: number[]) {
         inArray(billsTable.congress, ended),
         // The stored actions have to be all of them. A bill with a change waiting may have
         // passed since, and one that was only listed has no actions yet.
-        or(
-          eq(billsTable.needsDetail, false),
-          and(isNotNull(billsTable.detailFailedAt), noChangeListedSince),
-        ),
+        or(eq(billsTable.needsDetail, false), noChangeListedSince),
         or(
           isNull(billsTable.stage),
           notInArray(billsTable.stage, stagesThatOutliveCongress),
