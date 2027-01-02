@@ -9,6 +9,7 @@ import {
 } from "../db/schema";
 import {
   hasNominationsUnder,
+  hasNominationVotes,
   nominationStates,
   nominationsPage,
   nominationsSummary,
@@ -472,4 +473,52 @@ test("a Congress has nominations under an organization if their list shows one",
   expect(await judges(120)).toBe(true);
   await add(5);
   expect(await judges()).toBe(true);
+});
+
+test("names the one vote that confirmed the most, and none on a tie", async () => {
+  const by = (outcomeVoteNumber: number, outcomeOn = "2026-12-20") => ({
+    ...confirmed,
+    outcomeOn,
+    outcomeVoteSession: 2,
+    outcomeVoteNumber,
+  });
+  await add(1, by(7));
+  await add(2, confirmed);
+  await add(3, confirmed);
+  await add(4, confirmed);
+  // One confirmed alone is not many, and a voice vote has no number.
+  expect((await show()).largestVote).toBeNull();
+  await add(5, by(7));
+  await add(6, by(8));
+  // The same number in the session before is another vote.
+  await add(7, by(7, "2025-12-20"));
+  await add(8, { ...by(8), needsDetail: true });
+  await add(9, { ...by(8), isMilitary: true });
+  await add(10, { ...by(8), congress: 120 });
+  expect((await show()).largestVote).toEqual({
+    number: 7,
+    votedOn: "2026-12-20",
+    count: 2,
+  });
+  for (const filters of [
+    { page: 2 },
+    { state: "confirmed" },
+    { organization: "The Judiciary" },
+  ] as const) {
+    expect((await show(filters)).largestVote).toBeNull();
+  }
+  await add(11, by(8));
+  expect((await show()).largestVote).toBeNull();
+});
+
+test("a Congress has votes on nominations if the Senate held one", async () => {
+  expect(await hasNominationVotes(db, 119)).toBe(false);
+  await addVote(db, 1, cast("R", 1, "yea"));
+  expect(await hasNominationVotes(db, 119)).toBe(false);
+  await addVote(db, 2, cast("R", 1, "yea"), {
+    chamber: "senate",
+    question: "On the Nomination",
+  });
+  expect(await hasNominationVotes(db, 119)).toBe(true);
+  expect(await hasNominationVotes(db, 120)).toBe(false);
 });

@@ -2,9 +2,7 @@
 import { formatCount } from "../lib/format";
 import {
   barParts,
-  type ConfirmationTimes,
   civilianHeading,
-  daysText,
   nominationsPath,
   outsideBar,
   readCounts,
@@ -17,24 +15,19 @@ import type {
   NominationState,
   NominationsPage,
 } from "../queries/nominations";
-import KeyFigures from "./KeyFigures.astro";
 import NominationMark from "./NominationMark.astro";
 
-// What became of the civilian nominations: three figures, one bar with a part for each outcome,
-// and a link to the list of each. All of it comes from the same counts.
+// What became of the civilian nominations: one bar as wide as the page with a part for each
+// outcome, and a link to the list of each. All of it comes from the same counts. The page's line
+// goes into the ground above it and comes out below.
 
 type Props = Pick<NominationsPage, "stateCounts"> & {
   filters: NominationFilters;
-  times: ConfirmationTimes | null;
 };
 
-const { stateCounts, filters, times } = Astro.props;
-const { state: selected, organization } = filters;
+const { stateCounts, filters } = Astro.props;
+const { state: selected } = filters;
 
-const countOf = (state: NominationState) =>
-  stateCounts.find((counted) => counted.state === state)?.count ?? 0;
-const total = stateCounts.reduce((sum, { count }) => sum + count, 0);
-const confirmed = countOf("confirmed");
 const read = readCounts(stateCounts);
 const whole = `${civilianHeading(read.total)} whose outcome this site has read`;
 const hrefOf = (state: NominationFilters["state"]) =>
@@ -56,54 +49,7 @@ const isPicked = selected !== undefined && isRead(selected);
 const thinParts = thinPartsSentence(parts);
 ---
 
-<div class="outcomes">
-  <KeyFigures
-    figures={[
-      {
-        label: `Civilian ${total === 1 ? "nomination" : "nominations"} sent to the Senate${organization ? `, under ${organization}` : ""}`,
-        value: formatCount(total),
-        icon: "bill",
-        href: hrefOf(undefined),
-      },
-      ...(confirmed > 0
-        ? [{
-            label: `Confirmed, ${shareOf(confirmed)} of the ${formatCount(read.total)} whose outcome this site has read`,
-            value: formatCount(confirmed),
-            icon: "vote" as const,
-            href: hrefOf("confirmed"),
-          }]
-        : []),
-      ...(times?.median != null
-        ? [{
-            label: "Half of those recorded as confirmed took this long or less",
-            value: daysText(times.median),
-            icon: "calendar" as const,
-          }]
-        : []),
-    ]}
-  />
-
-  {/* The marks in the cards and the rows use these too, so they are here without a bar. */}
-  <svg class="patterns" aria-hidden="true">
-    <defs>
-        <pattern id="nomination-dots" width="5" height="5" patternUnits="userSpaceOnUse">
-          <rect class="paper" width="5" height="5" />
-          <circle class="ink" cx="2.5" cy="2.5" r="1.3" />
-        </pattern>
-        <pattern id="nomination-stripes" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-          <rect class="paper" width="5" height="5" />
-          <rect class="ink" width="2" height="5" />
-        </pattern>
-        <pattern id="nomination-lines" width="4" height="4" patternUnits="userSpaceOnUse">
-          <rect class="paper" width="4" height="4" />
-          <rect class="ink" width="4" height="1.2" />
-        </pattern>
-      <pattern id="nomination-posts" width="4" height="4" patternUnits="userSpaceOnUse">
-        <rect class="paper" width="4" height="4" />
-        <rect class="ink" width="1.2" height="4" />
-      </pattern>
-      </defs>
-  </svg>
+<div class="chapter outcomes">
   {read.total > 0 && (
     <svg class="bar" role="img" aria-label={description}>
       {parts.map(({ state, x, width }) => (
@@ -113,54 +59,41 @@ const thinParts = thinPartsSentence(parts);
       ))}
     </svg>
   )}
-  {read.total > 0 && (
-    <p class="key">
-      The whole bar is the {whole}.{outside && ` Not in it: ${outside}.`}{thinParts && ` ${thinParts}`}
-    </p>
-  )}
-
-  <nav aria-label="Outcomes in numbers">
-    <ul role="list">
-      {stateCounts.map(({ state, count }) => (
-        <li class="card edged linked lifts" data-chosen={state === selected ? "" : undefined}>
-          <a class="cover" href={hrefOf(state)} data-nomination={state} aria-current={state === selected ? "true" : undefined}>
-            <NominationMark state={state} /> {stateWords[state].many}
-          </a>{" "}
-          <p class="count"><b>{formatCount(count)}</b>{isRead(state) && <>{" "}<span>{shareOf(count)}</span></>}</p>{" "}
-          <p class="meaning">{stateWords[state].sentence}</p>
-        </li>
-      ))}
-    </ul>
-  </nav>
+  <div class="stretch">
+    {read.total > 0 && (
+      <p class="key">
+        The whole bar is the {whole}.{outside && ` Not in it: ${outside}.`}{thinParts && ` ${thinParts}`}
+      </p>
+    )}
+    <nav aria-label="Outcomes in numbers">
+      <ul role="list">
+        {stateCounts.map(({ state, count }) => (
+          <li class="linked" data-chosen={state === selected ? "" : undefined}>
+            <p class="name">
+              <NominationMark state={state} />
+              <a class="cover" href={hrefOf(state)} data-nomination={state} aria-current={state === selected ? "true" : undefined}>{stateWords[state].many}</a>
+            </p>{" "}
+            <p class="count"><b>{formatCount(count)}</b>{isRead(state) && <>{" "}<span>{shareOf(count)}</span></>}</p>{" "}
+            <p class="meaning">{stateWords[state].sentence}</p>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  </div>
 </div>
 
 <style>
-  .patterns {
-    position: absolute;
-    width: 0;
-    height: 0;
-  }
-
   .bar {
     display: block;
     width: 100%;
-    height: clamp(3rem, 4vw, 4rem);
-    margin-block: var(--space-4) var(--space-2);
-    border: 1px solid var(--ink);
-    border-radius: var(--radius);
+    height: clamp(6rem, 15cqi, 20rem);
+    border-block: 4px solid var(--ink);
+    background: var(--back);
   }
 
   .bar :global(.nomination-tone) {
-    stroke: var(--bg);
+    stroke: var(--ink);
     stroke-width: 2;
-  }
-
-  .paper {
-    fill: var(--surface);
-  }
-
-  .ink {
-    fill: var(--ink);
   }
 
   .off {
@@ -176,85 +109,103 @@ const thinParts = thinPartsSentence(parts);
   .outcomes:has(a[data-nomination="rejected"]:is(:hover, :focus-visible)) g[data-nomination="rejected"],
   .outcomes:has(a[data-nomination="withdrawn"]:is(:hover, :focus-visible)) g[data-nomination="withdrawn"],
   .outcomes:has(a[data-nomination="returned"]:is(:hover, :focus-visible)) g[data-nomination="returned"],
-  .outcomes:has(a[data-nomination="no-final-action"]:is(:hover, :focus-visible)) g[data-nomination="no-final-action"],
-  .outcomes:has(a[data-nomination="list"]:is(:hover, :focus-visible)) g[data-nomination="list"],
-  .outcomes:has(a[data-nomination="waiting"]:is(:hover, :focus-visible)) g[data-nomination="waiting"] {
+  .outcomes:has(a[data-nomination="no-final-action"]:is(:hover, :focus-visible)) g[data-nomination="no-final-action"] {
     opacity: 1;
   }
 
-  .key {
-    color: var(--muted);
-    font: var(--text-sm) / 1.5 var(--sans);
+  p {
+    margin: 0;
   }
 
-  /* The last row fills the width too, and a wide screen has them all in one. */
+  .key {
+    margin-top: 1rem;
+    font-size: 0.95rem;
+  }
+
   ul {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.75rem;
-    margin: var(--space-3) 0 0;
+    display: grid;
+    gap: 0.4rem 3rem;
+    margin: 1rem 0 0;
     padding: 0;
     list-style: none;
-    font: var(--text-sm) / 1.4 var(--sans);
   }
 
   li {
-    flex: 1 1 10rem;
-  }
-
-  @media (min-width: 40rem) {
-    li {
-      flex-basis: 15rem;
-    }
-  }
-
-  @media (min-width: 110rem) {
-    li {
-      flex-basis: 11.5rem;
-    }
-  }
-
-  [data-chosen] {
-    background: var(--highlight);
-  }
-
-  nav a {
-    display: flex;
-    gap: var(--space-2);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.2rem 1rem;
+    align-content: start;
     align-items: center;
-    font: 700 1.05rem / 1.3 var(--head);
+    margin-inline: calc(-0.6rem - 3px);
+    padding: 0.6rem;
+    border: 3px solid transparent;
+  }
+
+  /* The edge stays when a forced-colours mode takes the ground away. */
+  [data-chosen] {
+    --behind: var(--surface);
+    border-color: var(--ink);
+    background: var(--surface);
+  }
+
+  .name {
+    display: flex;
+    gap: 0.6rem;
+    align-items: center;
+    font: 900 1.4rem / 1.05 var(--head);
+  }
+
+  .name a {
+    text-decoration: none;
+  }
+
+  li:hover .name a,
+  .name a[aria-current] {
+    text-decoration: underline;
+    text-decoration-thickness: 3px;
   }
 
   .count {
     display: flex;
-    gap: var(--space-2);
+    gap: 0.5rem;
     align-items: baseline;
-    margin-block: var(--space-2) var(--space-1);
+    font: 700 1.1rem / 1 var(--head);
+    white-space: nowrap;
   }
 
   b {
-    font: 700 1.9rem / 1 var(--head);
-    font-variant-numeric: tabular-nums;
+    font: 900 1.9rem / 1 var(--sans);
+    letter-spacing: -0.045em;
   }
 
-  span,
   .meaning {
-    color: var(--muted);
+    grid-column: 1 / -1;
+    line-height: 1.35;
   }
 
-  /* Forced colours do not reach the fill of a drawing. */
+  @media (width >= 62rem) {
+    ul {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    b {
+      font-size: 2.6rem;
+    }
+  }
+
+  /* Forced colours do not reach the fill of a drawing. A transparent edge would be drawn. */
   @media (forced-colors: active) {
+    li:not([data-chosen]) {
+      border-color: Canvas;
+    }
+
+    .bar {
+      border-color: CanvasText;
+      background: Canvas;
+    }
+
     .bar :global(.nomination-tone) {
       stroke: CanvasText;
-      stroke-width: 1;
-    }
-
-    .paper {
-      fill: Canvas;
-    }
-
-    .ink {
-      fill: CanvasText;
     }
   }
 </style>

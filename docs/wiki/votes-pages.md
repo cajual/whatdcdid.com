@@ -31,7 +31,7 @@ Two callouts, two stickers, and the months of party-line votes count every vote 
 
 The callouts stand after the fifth and the twelfth row. On a shorter list they come after its last row.
 
-"Keep going" replaces "Keep exploring" on this page. It has the next two stations of the line and the one where it meets the line of Agencies, as the strip at the top does.
+"Keep going" replaces "Keep exploring" on this page. It has the next two stations of the line and the one where it meets the president's line, as the strip at the top does.
 
 ## The page of a vote
 
@@ -57,7 +57,7 @@ It is a stretch of the metro line of Congress too, with a stop at each heading a
 
 **The numbers are about the vote and not about the names shown.** They stay when a filter limits the names, also to nobody, and the line above the names then says how many of all are shown.
 
-**"Keep going"** has the bill, or for a vote without a stored bill the members of its chamber, then the votes of that day, and the nominations, where the line meets that of Agencies. The nominations are those of the vote's own Congress. At the start of a Congress the site has votes before it has nominations, and the link then goes to the Congress before.
+**"Keep going"** has the bill, or for a vote without a stored bill the members of its chamber, then the votes of that day, and the nominations, where the line meets the president's. The nominations are those of the vote's own Congress. At the start of a Congress the site has votes before it has nominations, and the link then goes to the Congress before.
 
 **The numbers are counted from the names** and not read from `vote_party_totals`. The page needs the names anyway, the two cannot disagree, and the totals table does not hold who was named in an election.
 

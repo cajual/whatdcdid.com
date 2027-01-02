@@ -308,6 +308,7 @@ test("the navigation marks the section of a page, and its line the station", asy
     ["/votes/members?congress=119&page=2", "Congress", "Member votes", "page"],
     ["/members", "Congress", "Members", "page"],
     ["/president", "President", "President", "page"],
+    ["/nominations", "President", "Nominations", "page"],
     ["/courts", "Courts", "Supreme Court", "page"],
     ["/money", "Money", "Money", "page"],
   ] as const) {
@@ -323,12 +324,12 @@ test("the navigation marks the section of a page, and its line the station", asy
     await expect(here, path).toHaveAttribute("aria-current", mark);
   }
   // Agencies is not in the header, and its pages have its line.
-  await page.goto("/nominations");
+  await page.goto("/agencies");
   await expect(
     page
       .getByRole("navigation", { name: "Agencies line" })
       .locator("[aria-current]"),
-  ).toHaveText(["You are here Nominations"]);
+  ).toHaveText(["You are here Agencies"]);
 });
 
 test("the line of Congress leads to each of its pages", async ({ page }) => {
@@ -513,10 +514,10 @@ test("every page below a section leads back to it, and every page leads on", asy
     // The home page ends with its own cards, under "New here?".
     if (/^\/($|\?)/.test(path)) continue;
     await page.goto(path);
-    // The list of votes, the page of a vote, the page on money, the president's page, the courts
-    // page, and the list of members end with the next stops of their lines.
+    // The list of votes, the page of a vote, the page on money, the president's page, the
+    // nominations, the courts page, and the list of members end with the next stops of their lines.
     const name =
-      /^\/(votes|votes\/119\/.*|money|president|courts|members)($|\?)/.test(
+      /^\/(votes|votes\/119\/.*|money|president|nominations|courts|members)($|\?)/.test(
         path,
       )
         ? "Keep going"

@@ -3,7 +3,7 @@ import type { PageLink } from "../../lib/next-pages";
 import type { Section } from "../../lib/sections";
 
 // Where the page's metro line leads: two more stations, and the one where it meets the line of
-// another section. For the votes that is Agencies, as on the strip at the top of the page. On a
+// another section. For the votes that is the president's, as on the strip at the top of the page. On a
 // phone the line goes on down, and on a wide page it turns and runs level.
 
 type Props = {
@@ -16,7 +16,7 @@ type Props = {
   meets?: Section;
 };
 
-const { stations, meets = "agencies" } = Astro.props;
+const { stations, meets = "president" } = Astro.props;
 // As in MetroLane: from straight down, through 45 degrees, to level.
 const bend = "M3 0V2.500Q3 5 4.800 6.800L13.200 15.200Q15 17 17.500 17H24";
 // As in LineStrip: the other line climbs away at 45 degrees.

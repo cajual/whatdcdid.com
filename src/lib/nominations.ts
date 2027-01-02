@@ -6,7 +6,8 @@ import {
   type NominationsPage,
   nominationStates,
 } from "../queries/nominations";
-import { formatCount } from "./format";
+import { formatCount, formatDate } from "./format";
+import type { Fact } from "./home-facts";
 import { pageParam } from "./page-param";
 import { formatShare } from "./party-bills";
 
@@ -155,6 +156,29 @@ export function confirmationTimes(
     },
   );
   return { total, median, longest, groups };
+}
+
+/** The longest time a confirmation took beside the middle one, or null if they are the same. */
+export function longestFact(times: ConfirmationTimes | null): Fact | null {
+  if (!times || times.median === null || times.longest === times.median) {
+    return null;
+  }
+  return {
+    figure: daysText(times.longest),
+    text: `is the longest that a confirmation recorded here took. Half took ${daysText(times.median)} or less.`,
+  };
+}
+
+/** The Senate vote that confirmed the most nominations. */
+export function largestVoteFact(
+  vote: NominationsPage["largestVote"],
+): Fact | null {
+  return (
+    vote && {
+      figure: formatCount(vote.count),
+      text: `civilian nominations are recorded here as confirmed in one Senate vote, number ${vote.number} on ${formatDate(vote.votedOn)}. No other vote here has as many.`,
+    }
+  );
 }
 
 /** "2 waiting for an update", "1 no longer listed", without those that are none. */
