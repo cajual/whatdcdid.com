@@ -609,6 +609,66 @@ export async function stageCounts(
     .orderBy(displayStageSql);
 }
 
+/** The fewest loaded bills whose median says something. */
+const FEWEST_FOR_MEDIAN = 10;
+
+/** The bill with the most cosponsors, beside the median of every loaded bill of its Congress. */
+export interface CosponsorNorm {
+  bill: Pick<BillRow, "congress" | "type" | "number" | "title">;
+  /** Without those who withdrew. */
+  cosponsors: number;
+  median: number;
+  /** How many bills are loaded, which are all that the two numbers are about. */
+  loaded: number;
+}
+
+/** Null when two bills have the most, or too few are loaded. */
+export async function cosponsorNorm(
+  db: Db,
+  congress: number,
+): Promise<CosponsorNorm | null> {
+  const counted = db.$with("counted").as(
+    db
+      .select({
+        congress: bills.congress,
+        type: bills.type,
+        number: bills.number,
+        title: bills.title,
+        cosponsors: sql<number>`count(${billCosponsors.billId})::int`.as(
+          "cosponsors",
+        ),
+      })
+      .from(bills)
+      .leftJoin(
+        billCosponsors,
+        and(
+          eq(billCosponsors.billId, bills.id),
+          isNull(billCosponsors.withdrawnDate),
+        ),
+      )
+      .where(and(eq(bills.congress, congress), isNotNull(bills.detailVersion)))
+      .groupBy(bills.id),
+  );
+  const [first, second] = await db
+    .with(counted)
+    .select({
+      congress: counted.congress,
+      type: counted.type,
+      number: counted.number,
+      title: counted.title,
+      cosponsors: counted.cosponsors,
+      loaded: sql<number>`(count(*) over ())::int`,
+      median: sql<number>`(select percentile_cont(0.5) within group (order by cosponsors) from counted)`,
+    })
+    .from(counted)
+    .orderBy(desc(counted.cosponsors))
+    .limit(2);
+  if (!first || first.loaded < FEWEST_FOR_MEDIAN) return null;
+  if (first.cosponsors === second?.cosponsors) return null;
+  const { cosponsors, median, loaded, ...bill } = first;
+  return { bill, cosponsors, median, loaded };
+}
+
 /** What the bills list shows, in one snapshot, so that its numbers agree with each other. */
 export function billsListPage(
   db: Db,
@@ -634,9 +694,13 @@ export function billsListPage(
   unrecorded: number;
   /** How many it leaves out because their sponsor's party has no filter. */
   otherParty: number;
+  /** Only on the first page of the list without a filter, because it is about the whole Congress. */
+  norm: CosponsorNorm | null;
   updated: Date | null;
 }> {
   const { congress, type, window } = filters;
+  const coversCongress =
+    page <= 1 && !filters.stage && !type && !party && !window;
   return inSnapshot(db, async (snapshot) => {
     const members =
       party === undefined
@@ -662,6 +726,9 @@ export function billsListPage(
       lastUpdated(snapshot, party ? ["members", "bills"] : ["bills"]),
     ]);
     const loadingCounts = listCounts ?? congressCounts;
+    const loaded = congressCounts
+      .filter(({ stage }) => stage !== "not-loaded")
+      .reduce((sum, { count }) => sum + count, 0);
     return {
       bills,
       congressCounts,
@@ -670,6 +737,10 @@ export function billsListPage(
       undated,
       unrecorded: ofNoFilter?.unrecorded ?? 0,
       otherParty: ofNoFilter?.otherParty ?? 0,
+      norm:
+        coversCongress && loaded >= FEWEST_FOR_MEDIAN
+          ? await cosponsorNorm(snapshot, congress)
+          : null,
       updated,
     };
   });
