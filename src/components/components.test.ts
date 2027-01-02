@@ -477,7 +477,7 @@ test.each([
   });
   const lines = [...html.matchAll(/<line\b[^>]*>/g)].map(([line]) => line);
   expect(lines).toHaveLength(2);
-  // The first is the edge in the card's colour, which the second is drawn on.
+  // The first is the dark edge, which the second is drawn on.
   expect(lines[0]).toContain("halo");
   for (const line of lines) {
     expect(line).toContain(`x1="${at}"`);

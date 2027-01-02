@@ -2,8 +2,9 @@
 import { type ResultScale, resultScale } from "../lib/result-bar";
 import type { CastGroup } from "../lib/votes";
 
-// The yes and no votes as one bar, with a line at the share that was needed. The cards and the
-// sentence beside it give all of this as text, so a screen reader does not get the drawing.
+// The yes and no votes as one bar as wide as the page, with a line at the share that was needed. The
+// page's metro line goes under it. The numbers above it and the sentence below it give all of this
+// as text, so a screen reader does not get the drawing.
 
 type Props = { groups: CastGroup[]; requirement: string | null };
 
@@ -18,8 +19,8 @@ const hasGap =
 const line = scale?.needed != null && {
   x1: `${scale.needed}%`,
   x2: `${scale.needed}%`,
-  y1: "-20%",
-  y2: "120%",
+  y1: "-8%",
+  y2: "108%",
 };
 ---
 
@@ -46,16 +47,17 @@ const line = scale?.needed != null && {
 
 <style>
   .result-bar {
-    margin-bottom: var(--space-3);
-    padding-bottom: var(--space-3);
-    border-bottom: 1px solid var(--rule);
-    font: 700 0.95rem / 1.4 var(--head);
+    font: 900 clamp(1.3rem, 2.4cqi, 3rem) / 1.2 var(--head);
   }
 
   p {
     display: flex;
+    flex-wrap: wrap;
+    gap: 0 1rem;
+    align-items: center;
     justify-content: space-between;
-    margin-bottom: var(--space-2);
+    margin: 0;
+    padding: 0.5rem var(--pad) 0.7rem;
   }
 
   svg {
@@ -64,9 +66,12 @@ const line = scale?.needed != null && {
     overflow: visible;
   }
 
-  /* Yes from the left in the ink, no from the right, as in the rows of votes. */
+  /* Yes from the left in the ink, no from the right. Neither has a colour that judges it. */
   .bar {
-    height: 1.9rem;
+    height: clamp(4.5rem, 11cqi, 15rem);
+    border-block: 4px solid var(--ink);
+    /* So that no light hairline shows between the edge and the parts. */
+    background: var(--ink);
     /* Keeps the bar when a forced-colours mode replaces the colours. */
     forced-color-adjust: none;
   }
@@ -76,53 +81,78 @@ const line = scale?.needed != null && {
   }
 
   .no {
-    fill: var(--dot);
+    fill: var(--surface);
   }
 
   /* Those who did neither, when the share is one of everybody. */
   .rest {
-    fill: var(--surface2);
-    stroke: var(--muted);
+    fill: var(--dot);
   }
 
   .gap {
     display: flex;
     gap: 0.4rem;
     align-items: center;
-    color: var(--muted);
-    font-weight: 600;
+    font-weight: 700;
+    font-size: 1rem;
   }
 
   .gap svg {
-    width: 1rem;
-    height: 1rem;
+    width: 1.1rem;
+    height: 1.1rem;
+    border: 2px solid var(--ink);
     forced-color-adjust: none;
   }
 
+  /* The share that was needed, on an edge that stands out from the ink in either theme. */
   line {
-    stroke: var(--accent);
-    stroke-width: 4;
+    stroke: var(--pink);
+    stroke-width: 7;
   }
 
-  /* The accent is too near the ink in the dark theme, so the line stands on the card's colour. */
   .halo {
-    stroke: var(--surface);
-    stroke-width: 12;
+    stroke: #1b1710;
+    stroke-width: 15;
   }
 
   .needed {
-    height: 1.4rem;
-    margin-top: 0.5rem;
+    height: 1.9rem;
+    margin-top: 0.7rem;
+    font-weight: 800;
+    font-size: 1.1rem;
   }
 
   text {
-    fill: var(--accent);
+    fill: var(--ink);
     text-anchor: middle;
   }
 
   @media (forced-colors: active) {
+    .bar,
+    .gap svg {
+      border-color: CanvasText;
+      background: Canvas;
+    }
+
+    .yes,
     text {
       fill: CanvasText;
+    }
+
+    .no {
+      fill: Canvas;
+    }
+
+    .rest {
+      fill: GrayText;
+    }
+
+    line {
+      stroke: CanvasText;
+    }
+
+    .halo {
+      stroke: Canvas;
     }
   }
 </style>

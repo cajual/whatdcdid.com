@@ -76,6 +76,6 @@ The time in the footer is that of the last successful run. Every successful run 
 
 ## Links to the page
 
-It has no link in the header. It belongs to the president's section, because the president sends the nominations; until 2027-01-02 it belonged to Agencies. It is a station on the lines of the president, Congress, and Agencies. `/agencies`, `/president`, and `/votes` lead to it at the foot, and the home page has their number, how many were confirmed, and a link in its chapter on the president. [The methodology page](methodology-page.md) explains it under `#nominations`.
+It has no link in the header. It belongs to the president's section, because the president sends the nominations; until 2027-01-02 it belonged to Agencies. It is a station on the lines of the president, Congress, and Agencies. `/agencies`, `/president`, `/votes`, and the page of a vote lead to it at the foot, and the home page has their number, how many were confirmed, and a link in its chapter on the president. [The methodology page](methodology-page.md) explains it under `#nominations`.
 
 "Keep going" has the president, the agencies, and the Senate's votes on nominations, where the line meets that of Congress. If the Congress shown for votes has no such vote, as in the first weeks of a new one, the last stop is the list of all votes. The cards for the senators' votes and for the methodology page are gone: the first is a station on the line of Congress, and the second is in the header.

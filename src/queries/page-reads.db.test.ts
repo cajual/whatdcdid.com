@@ -597,7 +597,7 @@ test("the page of a vote shows one state of the database", async () => {
   const expected = await votePage(db, key);
   const changes = commitAfterEachRead(ingestVotes);
   const page = await votePage(db, key);
-  expect(changes()).toBeGreaterThan(1);
+  expect(changes()).toBe(3);
   expect(page).toEqual(expected);
   expect(page).toMatchObject({
     vote: { outcome: "passed", yeas: 1 },

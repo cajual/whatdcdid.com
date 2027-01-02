@@ -698,6 +698,10 @@ Congress.gov did not answer for about 90 minutes in the night of 2027-01-02, and
 
 The list of members has the look of the other rebuilt pages, with its members divided by letter and two callouts. [The members pages](members-pages.md#the-list) says what each part counts, when the callouts are left out, and why there is none on how far a state is from the median.
 
+## [2027-01-02] update | The page of a vote in the poster design
+
+`/votes/119/house/2/74` and the other pages of one vote are rebuilt as a stretch of the line of Congress. The votes pages say in which order the parts come, when the line goes under the result bar, when the page says that a vote was a party-line vote, and where "Keep going" leads at the start of a Congress.
+
 ## [2027-01-02] update | The nominations page in the poster design, on the president's line
 
 `/nominations` is rebuilt as a stretch of the president's line and moved from the section Agencies to the president's. [The nominations page](nominations-page.md#the-line) says where the line goes into the ground, how the marks show the colour behind them, when the two stickers are shown, and where the last stop leads in a Congress without a Senate vote on a nomination. Design system, the votes pages, and the president's page say where the lines meet now. Conventions says which ports the browser tests use.

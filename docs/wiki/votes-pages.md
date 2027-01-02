@@ -35,19 +35,29 @@ The callouts stand after the fifth and the twelfth row. On a shorter list they c
 
 ## The page of a vote
 
+It is a stretch of the metro line of Congress too, with a stop at each heading and at each group of names. `src/styles/vote.css` has its look and imports `votes.css`, because its rules replace some of those and the build keeps the order of an `@import` only. The parts come in this order: the count, the kind of vote, the parties, and the members. The line goes into the ground before the result bar and comes out after it. A vote without a yes or a no has no bar, and then the line goes on without openings.
+
 | Part | Left out when |
 | --- | --- |
 | Outcome word under the heading | The heading already says it, or the vote has no outcome |
 | Title in the Senate's record, title of the bill | There is none. A long title is folded after 160 characters |
-| Numbers and bars | Never. An attendance call has only "Present" and "Did not vote", and an election has one bar for each name given |
+| Numbers and party bars | Never. An attendance call has only "Present" and "Did not vote", and an election has one bar for each name given |
+| Result bar | Nobody voted yes or no |
+| Whether it was a party-line vote, and how many left their party | See [below](#the-parties-in-one-vote) |
 | Party table | The vote is an election or an attendance call, where it would repeat the bars |
 | What was needed to pass | The record does not say. The House's never does, except for two thirds |
 | Tie-breaking vote | Nobody broke a tie |
 | Every member's vote | Never |
 
-**The bars** share one scale, so their lengths can be compared, and each is divided by party. Parties are in alphabetical order. Yes and no have no colours of their own, because green and red would say which is good. A party's colour always comes with its letter and count.
+**The party bars** share one scale, so their lengths can be compared, and each is divided by party. Parties are in alphabetical order. Yes and no have no colours of their own, because green and red would say which is good. A party's colour always comes with its letter and count.
 
-**The result bar** above them sets yes against no, with a line at the share that was needed. Without a stored requirement it has no line. A requirement of `3/5` is a share of all senators, so the bar then stands for everyone in the vote's record, with a gap for those who did neither, which the bar names. `1/2` and `2/3` are shares of those voting yes or no. It is drawn in the ink and a grey, so that no colour judges a side, and only the line has the accent. The line has an edge in the card's colour, because the accent alone can hardly be seen on the ink in the dark theme. Every number in it is in the cards above, and the sentence beside it says what was needed, so a screen reader skips it. `src/lib/result-bar.ts` works it out.
+**The result bar** is as wide as the page and sets yes against no, with a line at the share that was needed. Without a stored requirement it has no line. A requirement of `3/5` is a share of all senators, so the bar then stands for everyone in the vote's record, with a gap for those who did neither, which the bar names. `1/2` and `2/3` are shares of those voting yes or no. Yes has the ink and no the colour of a card, so that no colour judges a side, and only the line is pink. The line has a dark edge, because pink alone can hardly be seen on the ink in the dark theme. Every number in it is above it, and the sentence under it says what was needed, so a screen reader skips it. In forced colours both kinds of bar use the colours of the system. `src/lib/result-bar.ts` works it out.
+
+**On a phone the names stand in two columns**, with the party and the place under each name. One column of 432 names, each high enough for a finger, would be about 19,000 pixels long.
+
+**The numbers are about the vote and not about the names shown.** They stay when a filter limits the names, also to nobody, and the line above the names then says how many of all are shown.
+
+**"Keep going"** has the bill, or for a vote without a stored bill the members of its chamber, then the votes of that day, and the nominations, where the line meets the president's. The nominations are those of the vote's own Congress. At the start of a Congress the site has votes before it has nominations, and the link then goes to the Congress before.
 
 **The numbers are counted from the names** and not read from `vote_party_totals`. The page needs the names anyway, the two cannot disagree, and the totals table does not hold who was named in an election.
 
@@ -56,6 +66,13 @@ The callouts stand after the fifth and the twelfth row. On a shorter list they c
 **The names in each group** are by last name. The Senate's record is in that order already, so senators keep their place in it, stored or not. The House's data is not: in all 745 votes loaded by 2026-12-31 it is in the order of the members' Bioguide IDs, or close to it, with Arrington (`A000375`) before Alford (`A000379`). Representatives are therefore sorted by the name in the member list, such as "De La Cruz, Monica". One who is not stored comes last in the group. We do not guess the last name from the last word, which would put Chris Van Hollen under H. On that day this applied to one name, Matt Gaetz in the first vote of 2025.
 
 **The source's own word** stands beside a name only if it says more than the site's label, such as a paired vote. If a whole group has the same one, such as "Aye", it stands once beside the group's heading.
+
+### The parties in one vote
+
+`partyFacts` in `src/lib/vote-page.ts` works out two highlights from the same counts as the bars, by the definitions of [the page on the parties](party-votes.md).
+
+- **A sentence says whether this was a party-line vote** and which way more than half of each party went. It is left out when either party had no side: in an election, in an attendance call, when nobody of a party voted yes or no, and when a party was split in half.
+- **A sticker counts the Democrats and Republicans who voted differently from more than half of those in their party.** It is left out with the sentence, and when there is nobody to count. Independents have no such count, as on the page on the parties.
 
 ## Words
 

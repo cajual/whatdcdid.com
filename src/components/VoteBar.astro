@@ -78,21 +78,21 @@ const bars = groups.map((group) => {
 
   .label,
   .total {
-    font: 700 1.2rem / 1.2 var(--head);
+    font: 900 1.7rem / 1.1 var(--head);
   }
 
   .total {
     font-variant-numeric: tabular-nums;
   }
 
-  /* The line on the left is zero, where every bar starts. */
+  /* The edge on the left is zero, where every bar starts. */
   svg {
     grid-column: 1 / -1;
     display: block;
     width: 100%;
-    height: 1.6rem;
-    border-left: 1px solid var(--ink);
-    background: var(--surface2);
+    height: clamp(2.4rem, 3.4cqi, 4.5rem);
+    border: 3px solid var(--ink);
+    background: var(--surface);
     fill: var(--ind);
     /* Keeps the bar when a forced-colours mode replaces the colours. */
     forced-color-adjust: none;
@@ -106,12 +106,32 @@ const bars = groups.map((group) => {
     fill: var(--rep);
   }
 
+  /* The parties keep their order there. Each has an edge, and the rest of the track has none, so
+     that an empty one cannot be taken for a party. */
+  @media (forced-colors: active) {
+    svg {
+      border-color: transparent transparent transparent CanvasText;
+      background: Canvas;
+      fill: GrayText;
+      stroke: CanvasText;
+      stroke-width: 2;
+    }
+
+    .democrat {
+      fill: CanvasText;
+    }
+
+    .republican {
+      fill: Canvas;
+    }
+  }
+
   .parties {
     grid-column: 1 / -1;
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-1) var(--space-3);
-    font: var(--text-sm) / 1.5 var(--sans);
+    font: 600 1rem / 1.5 var(--sans);
   }
 
   .parties li {
