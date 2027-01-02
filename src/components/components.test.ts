@@ -2334,6 +2334,23 @@ test("a year under the chart moves to the edge where it has no room to its right
   }
 });
 
+test("of several months with the most, the chart marks the number of the one that its description names", async () => {
+  const months = ["2025-02", "2025-04", "2025-05"].map((month) => ({
+    month,
+    kind: "notice",
+    count: 2,
+  }));
+  for (const kind of [undefined, "notice"]) {
+    const html = await renderPresident({ months, kind });
+    expect(html).toContain("One of the months with the most was May 2025");
+    const marked = [
+      ...html.matchAll(/<text[^>]*class="count most[^"]*"[^>]*x="([\d.]+)%"/g),
+    ].map(([, x]) => Number(x));
+    // May 2025 is the fifth of 24 months.
+    expect(marked, kind).toEqual([expect.closeTo((100 * 4.5) / 24)]);
+  }
+});
+
 test("a month without documents keeps its place in the chart and says 0", async () => {
   const months = [
     { month: "2025-01", kind: "notice", count: 2 },

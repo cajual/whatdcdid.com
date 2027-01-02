@@ -618,6 +618,18 @@ test("later in the term the years under the chart stay on the page and apart", a
   }
 });
 
+test("on a phone the chart has one number, also where several months have the most documents", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.goto("/president?kind=executive-order");
+  // The seed has months that share the largest number.
+  expect(await page.locator(".month-band .tower.most").count()).toBeGreaterThan(
+    1,
+  );
+  await expect(page.locator(".month-band .count:visible")).toHaveCount(1);
+});
+
 for (const width of [320, 390, 1280]) {
   test(`at ${width} pixels a month with three digits has room for its number beside the median`, async ({
     page,

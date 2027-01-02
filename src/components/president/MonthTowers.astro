@@ -35,6 +35,8 @@ const towers = months.map(({ month, counts: parts, total }) => ({
     : total,
 }));
 const most = Math.max(1, ...towers.map(({ count }) => count));
+// The one month whose number a phone keeps: of those with the most, the one the description names.
+const marked = towers.findLastIndex(({ count }) => count === most);
 const slot = 100 / towers.length;
 const yOf = (value: number) => 100 - (100 * value) / most;
 const boxOf = (index: number, from: number, to: number) => ({
@@ -112,7 +114,7 @@ const initial = new Intl.DateTimeFormat("en-US", {
           const isOpen = count === 0 && index === towers.length - 1;
           return (
             <>
-              {!isOpen && <text class:list={["count", { most: count === most, first: index === 0, last: index === towers.length - 1 }]} x={`${slot * (index + 0.5)}%`} y={`${yOf(count)}%`} dy="-0.35em">{formatCount(count)}</text>}
+              {!isOpen && <text class:list={["count", { most: index === marked, first: index === 0, last: index === towers.length - 1 }]} x={`${slot * (index + 0.5)}%`} y={`${yOf(count)}%`} dy="-0.35em">{formatCount(count)}</text>}
               <text class="month" x={`${slot * (index + 0.5)}%`} y="100%" dy="1.35em">{initial.format(new Date(`${month}-01`))}</text>
             </>
           );
