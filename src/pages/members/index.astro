@@ -148,6 +148,15 @@ const left = leftSentence(
     line-height: 1.2;
   }
 
+  /* The browser draws a stroke in the colour of the text there, which would fill the letters. It
+     puts a ground of its own behind text. */
+  @media (forced-colors: active) {
+    .number,
+    .of {
+      -webkit-text-stroke-width: 0;
+    }
+  }
+
   /* A target for a finger. */
   @media (pointer: coarse), (width < 48rem) {
     .sources :global(a) {

@@ -280,6 +280,30 @@ test("no style of the page depends on the order in which the built site loads it
   }
 });
 
+/** How wide the stroke around each text of the title's number is. */
+const strokes = (page: Page, selector: string) =>
+  page
+    .locator(selector)
+    .evaluateAll((all) =>
+      all.map((element) =>
+        getComputedStyle(element).getPropertyValue("-webkit-text-stroke-width"),
+      ),
+    );
+
+test("in forced colours the number and its words have no stroke, which would fill the letters", async ({
+  page,
+}) => {
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ forcedColors: "active", colorScheme });
+    await page.goto("/members");
+    // The number, its words, and the line under them.
+    expect(
+      await strokes(page, ".matching .number, .matching .of, .matching small"),
+      colorScheme,
+    ).toEqual(["0px", "0px", "0px"]);
+  }
+});
+
 for (const colorScheme of ["light", "dark"] as const) {
   for (const theme of ["light", "dark"] as const) {
     test(`in ${colorScheme} forced colours with the ${theme} theme the bars have the colours of the system`, async ({
