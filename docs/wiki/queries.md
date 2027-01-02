@@ -1,6 +1,6 @@
 # Queries for pages
 
-Each page about bills, members, votes, or the president calls a function in `src/queries/`, which reads the database and returns plain objects. `bills.ts`, `party-bills.ts`, `members.ts`, `home.ts`, `president.ts`, `search.ts`, `votes.ts`, `party-votes.ts`, and `topics.ts` hold the functions that pages call. `explainers.ts` is ready for the courts page and no page calls it yet. `bill-rows.ts`, `as-of.ts`, `snapshot.ts`, and `bounds.ts` hold what those nine share. The functions leave dates as stored, and the page formats them.
+Each page about bills, members, votes, or the president calls a function in `src/queries/`, which reads the database and returns plain objects. `bills.ts`, `party-bills.ts`, `members.ts`, `home.ts`, `president.ts`, `search.ts`, `votes.ts`, `party-votes.ts`, and `topics.ts` hold the functions that pages call. `explainers.ts` is called by `courts.ts`, inside its snapshot, which makes up to seven queries for the courts page. `bill-rows.ts`, `as-of.ts`, `snapshot.ts`, and `bounds.ts` hold what those nine share. The functions leave dates as stored, and the page formats them.
 
 ## A member as of a Congress
 

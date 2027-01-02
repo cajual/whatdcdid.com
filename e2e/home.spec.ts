@@ -177,7 +177,7 @@ test("each large number is the total of the list that it opens", async ({
     .getByRole("link", { name: "3 Opinions this term" })
     .click();
   await expect(page).toHaveURL("/courts#opinions");
-  await expect(page.locator("#opinions li.card")).toHaveCount(3);
+  await expect(page.locator("li.opinion")).toHaveCount(3);
 });
 
 test("the topics are those of the topics page, the one with the most bills first", async ({

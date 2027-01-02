@@ -8,6 +8,7 @@ import {
   nominations,
 } from "../db/schema";
 import {
+  hasNominationsUnder,
   nominationStates,
   nominationsPage,
   nominationsSummary,
@@ -454,4 +455,21 @@ test("takes the time and the gaps from the last run that succeeded", async () =>
     unlistedIds: ["PN2"],
     unnamed: 28,
   });
+});
+
+test("a Congress has nominations under an organization if their list shows one", async () => {
+  const judges = (congress = 119) =>
+    hasNominationsUnder(db, congress, "The Judiciary");
+  expect(await judges()).toBe(false);
+  // Others, a military one, one of another Congress, and one whose parts stand for it.
+  await add(1, { organization: "Peace Corps" });
+  await add(2, military);
+  await add(3, { congress: 120 });
+  await add(4);
+  await add(4, { partNumber: 1, organization: "Peace Corps" });
+  expect(await judges()).toBe(false);
+  expect((await show({ organization: "The Judiciary" })).list.total).toBe(0);
+  expect(await judges(120)).toBe(true);
+  await add(5);
+  expect(await judges()).toBe(true);
 });

@@ -59,11 +59,6 @@ export function authorLine(authorCode: string): string {
     : `Opinion by the author with the Court's code ${authorCode}`;
 }
 
-const nameOf = (code: string): string => {
-  const justice = justices.get(code);
-  return justice ? `${justice.title} ${justice.name}` : code;
-};
-
 /**
  * The nine justices of a term as they sit, seen from the front. The Chief Justice has the middle,
  * and the others sit by the time they have served, in turn to the left and the right of it. An
@@ -83,7 +78,7 @@ export function benchOf(term: number): string[] {
   return bench.seats;
 }
 
-/** Where a justice stood, by the values of `court_justice_positions`, and its words in the drawing. */
+/** Where a justice stood, by the values of `court_justice_positions`, and its words on the page. */
 export const positionWords = {
   majority: "In the majority",
   "concurred-in-judgment": "Concurred in the judgment",
@@ -93,79 +88,18 @@ export const positionWords = {
 } as const;
 
 export type Position = keyof typeof positionWords;
-export type Sides = Readonly<Record<string, Position>>;
 
-/** The positions of an opinion as the drawing takes them. */
-export const sidesOf = (
-  positions: { justiceCode: string; position: Position }[],
-): Sides =>
-  Object.fromEntries(
-    positions.map(({ justiceCode, position }) => [justiceCode, position]),
+/** The positions that these opinions have, in the order of the key. */
+export const positionsIn = (
+  opinions: { positions: { position: Position }[] }[],
+): Position[] => {
+  const used = new Set(
+    opinions.flatMap(({ positions }) => positions.map((each) => each.position)),
   );
-
-/** What a seat in the drawing can say, in the order of the key. */
-export const markWords = {
-  author: "Wrote the opinion",
-  ...positionWords,
-  unknown: "Position not shown",
-} as const;
-
-export type Mark = keyof typeof markWords;
-
-/** Whose opinion a drawing of the bench is about, and the positions that are known. */
-export interface Bench {
-  term: number;
-  /** The Court's code for the author, such as "NG", or "PC" for an unsigned opinion. */
-  authorCode: string;
-  sides?: Sides | undefined;
-}
-
-/** Without a position, the drawing says something only if the author has a seat. */
-export const hasDrawing = ({ term, authorCode, sides = {} }: Bench): boolean =>
-  benchOf(term).includes(authorCode) || Object.keys(sides).length > 0;
-
-/** How each seat is drawn, from the left. */
-export const seatMarks = ({
-  term,
-  authorCode,
-  sides = {},
-}: Bench): { code: string; isAuthor: boolean; mark: Mark }[] =>
-  benchOf(term).map((code) => {
-    const isAuthor = code === authorCode;
-    return {
-      code,
-      isAuthor,
-      mark: sides[code] ?? (isAuthor ? "author" : "unknown"),
-    };
-  });
-
-/** The marks that these drawings use, for the key. */
-export function marksIn(drawings: Bench[]): Mark[] {
-  const seats = drawings.flatMap(seatMarks);
-  const used = new Set<Mark>(seats.map(({ mark }) => mark));
-  if (seats.some(({ isAuthor }) => isAuthor)) used.add("author");
-  return (Object.keys(markWords) as Mark[]).filter((mark) => used.has(mark));
-}
-
-/** The drawing of the bench in words. */
-export function benchDescription(drawing: Bench): string {
-  const { authorCode } = drawing;
-  const seats = seatMarks(drawing);
-  const namesAt = (wanted: Mark) =>
-    seats.filter(({ mark }) => mark === wanted).map(({ code }) => nameOf(code));
-  const hasPositions = Object.keys(drawing.sides ?? {}).length > 0;
-  return [
-    "The nine seats of the Court.",
-    isSigned(authorCode)
-      ? `${nameOf(authorCode)} wrote the opinion.`
-      : "The opinion names no author.",
-    ...(hasPositions
-      ? (Object.keys(markWords) as Mark[])
-          .filter((mark) => mark !== "author" && namesAt(mark).length > 0)
-          .map((mark) => `${markWords[mark]}: ${namesAt(mark).join(", ")}.`)
-      : ["The drawing does not show how the justices voted."]),
-  ].join(" ");
-}
+  return (Object.keys(positionWords) as Position[]).filter((each) =>
+    used.has(each),
+  );
+};
 
 /** How many opinions each justice signed, in the order of the bench, and then any other author. */
 export function signedByJustice(
@@ -256,6 +190,33 @@ export function lastReadSentence(
     return null;
   }
   return `The Court's list was last read on ${formatDate(lastDay)}, so ${hasUnread ? "the months after that have no number yet" : "a later opinion is not here yet"}.`;
+}
+
+/** Whether the site has every opinion of a term: it read the list after the term's end, and all of it. */
+export const hasWholeTerm = (
+  term: number,
+  counts: TermCounts | null,
+  readAt: Date | null,
+): boolean =>
+  counts?.opinionsRejected === 0 &&
+  readAt !== null &&
+  dayInWashington(readAt) > termEnd(term);
+
+/**
+ * What an old last read leaves out of the arguments, or null. After the end of a term no transcript
+ * is added to it, but a case of it that waits can get its opinion in a later term.
+ */
+export function argumentsReadSentence(
+  term: number,
+  hasWaiting: boolean,
+  readAt: Date | null,
+  now: Date,
+): string | null {
+  if (!readAt || !isOld(readAt, now)) return null;
+  const lastDay = dayInWashington(readAt);
+  const hasEnded = lastDay > termEnd(term);
+  if (hasEnded && !hasWaiting) return null;
+  return `The Court's lists were last read on ${formatDate(lastDay)}, so a later ${hasEnded ? "opinion" : "transcript or opinion"} is not here yet.`;
 }
 
 /** The month of a day, as 2026-12. */

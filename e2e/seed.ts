@@ -31,6 +31,7 @@ import {
   courtJudgments,
   courtJusticePositions,
   courtOpinions,
+  explainers,
   ingestRuns,
   memberParties,
   members,
@@ -58,6 +59,7 @@ import {
 } from "../src/supreme-court/judgment";
 import { readArguments, readOpinions } from "../src/supreme-court/pages";
 import { summarizeTerm } from "../src/supreme-court/summary";
+import { addExplainer } from "../test/db/courts";
 import { treasuryRecords } from "../test/treasury";
 import {
   dataUpdatedAt,
@@ -232,7 +234,7 @@ export async function seedDatabase(
     await requireE2eDatabase(tx);
     // `cascade` also empties the tables that refer to these.
     await tx.execute(
-      sql`truncate ${ingestRuns}, ${bills}, ${members}, ${votes}, ${presidentialDocuments}, ${nominations}, ${courtOpinions}, ${courtArguments}, ${treasuryDebt}, ${treasuryMonths}, ${treasuryOutlaysByFunction} restart identity cascade`,
+      sql`truncate ${ingestRuns}, ${bills}, ${members}, ${votes}, ${presidentialDocuments}, ${nominations}, ${courtOpinions}, ${courtArguments}, ${explainers}, ${treasuryDebt}, ${treasuryMonths}, ${treasuryOutlaysByFunction} restart identity cascade`,
     );
     // Members first, because bills refer to them.
     for (const member of seedMembers) await insertSeedMember(tx, member);
@@ -293,6 +295,8 @@ async function seedCourts(tx: Tx) {
     };
   }
   await seedJudgments(tx);
+  // One opinion has an explainer, and no other.
+  await addExplainer(tx, 2026, 3, { generatedAt: dataUpdatedAt });
   await tx.insert(ingestRuns).values({
     source: "supreme-court",
     status: "succeeded",

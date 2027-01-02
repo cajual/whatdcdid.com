@@ -649,3 +649,39 @@ At a width such as 699.33 pixels the home page had none of its lines, and at 767
 ## [2027-01-01] fix | The president's page in the built site, in forced colours, and with few documents
 
 [The president's page](president-page.md#the-parts) says why `president.css` imports `votes.css`, what its hollow shapes show, and why the parts about the whole term keep all three stretches of the list. It also says which documents the stickers and the shares compare. Conventions has the ports of the browser tests' servers.
+
+## [2027-01-01] update | The courts page in the poster design
+
+`/courts` is rebuilt as a stretch of the line of the courts, with an opinion at each stop. The courts page says in which order its parts come, when each callout is shown, and how the justices stand in groups by position, which replaced the drawing of the bench. It now shows the explainers that are stored, so Explainers says that a text is public once it is stored. Queries has the new number of reads, 7, and Conventions the sixth server of the browser tests.
+
+## [2027-01-01] fix | The courts page in forced colours and with few records
+
+The drawings of the courts page have the colours of the system in forced colours, and what is hollow in them has the colour behind it. The courts page says this, which queries are left out for an empty list, when a justice is left out of the shares, and which sources are shown.
+
+## [2027-01-01] fix | Months without a number, and styles that do not depend on their order
+
+The key of the chart by month on the courts page says why a month has no number. The courts page also says that its styles may not compete with those of the components.
+
+## [2027-01-01] fix | The order of the styles of the courts page
+
+The courts page says why `courts.css` imports `votes.css`, and that the colours of its parts are checked in the built site.
+
+## [2027-01-01] fix | Ties on either side of a median
+
+Two shares equally far above and below the median did not count as a tie, because their distances were compared as floating-point numbers. The courts page then named one justice, and the home page and the page on votes did not count the other member. [The home page](home-page.md#far-from-the-norm) says how distances are compared now.
+
+## [2027-01-01] fix | No explainer of another text under an opinion
+
+The courts page showed whatever explainer was stored under an opinion's number, also after the Court had revised the opinion, after the instructions had a new version, and for another case that got the number. [Explainers](integration-explainers.md#when-a-text-is-shown) says when a text is shown now, and which texts that are still right this hides for a time.
+
+## [2027-01-01] fix | The day of the last read in a term without an opinion
+
+The courts page gave the day of an old last read only beside the chart by month, which a term without an opinion does not have. The courts page says where the sentence stands then.
+
+## [2027-01-01] fix | The courts page leads to nominations of judges only if there are any
+
+"Keep going" on the courts page led to the nominations under "The Judiciary" even if the Congress shown had none. The courts page says where it leads then, and that this takes one read more.
+
+## [2027-01-01] fix | No part of a term counted as the whole of it
+
+Several places on the courts page gave the number of opinions the site has as the number in the term or on the Court's list, also when the last read was before the end of the term or an opinion could not be read. The courts page has the rule for every number about a term.

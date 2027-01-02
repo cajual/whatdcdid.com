@@ -1,3 +1,4 @@
+import { and, eq } from "drizzle-orm";
 import type { Db } from "../../src/db/client";
 import {
   courtArguments,
@@ -5,8 +6,12 @@ import {
   courtJusticePositions,
   courtOpinionRevisions,
   courtOpinions,
+  explainers,
 } from "../../src/db/schema";
+import { readRecord, recordColumns } from "../../src/explainers/record";
+import { EXPLAINER_PROMPT_VERSION, opinionKey } from "../../src/lib/explainers";
 import { JUDGMENT_RULES_VERSION } from "../../src/supreme-court/judgment";
+import { explanation } from "../explainers";
 
 // Hand-built rows of the Supreme Court's lists. A test gives only the fields it is about.
 
@@ -92,4 +97,31 @@ export async function addJudgment(
       .insert(courtJusticePositions)
       .values({ term, rNumber, justiceCode, position, isAuthor: false });
   }
+}
+
+/** Stores an explanation of an opinion as the database has it now. */
+export async function addExplainer(
+  db: Db,
+  term: number,
+  rNumber: number,
+  fields: Partial<typeof explainers.$inferInsert> = {},
+): Promise<void> {
+  const [row] = await db
+    .select(recordColumns)
+    .from(courtOpinions)
+    .where(
+      and(eq(courtOpinions.term, term), eq(courtOpinions.rNumber, rNumber)),
+    );
+  if (!row) throw new Error(`no opinion ${term}-${rNumber}`);
+  await db.insert(explainers).values({
+    subjectKind: "court-opinion",
+    subjectKey: opinionKey(row),
+    body: explanation,
+    model: "claude-opus-5-6",
+    promptVersion: EXPLAINER_PROMPT_VERSION,
+    // The first part is of the PDF, which the database does not have.
+    sourceHash: `pdf.${readRecord(row).recordHash}`,
+    generatedAt: at,
+    ...fields,
+  });
 }

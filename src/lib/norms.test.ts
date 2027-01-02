@@ -116,3 +116,20 @@ test("a group leaves out members at the median", () => {
   expect(group?.members.map(({ member: { name } }) => name)).toEqual(["C"]);
   expect(group?.others).toBe(0);
 });
+
+test("members equally far on either side of the median share a distance", () => {
+  // As floating-point numbers, 0.9 - 0.8 and 0.8 - 0.7 differ.
+  const tallies = [
+    member("A", 0, { part: 18, whole: 20 }),
+    member("B", 0, { part: 8, whole: 10 }),
+    member("C", 0, { part: 14, whole: 20 }),
+  ];
+  expect(furthestFromNorm("house", tallies, 20)).toMatchObject([
+    { measure: "with-party", member: { name: "A" }, median: 0.8, others: 1 },
+  ]);
+  const group = furthestGroup("house", "with-party", tallies, 20, 4);
+  expect(group?.members.map(({ member: { name } }) => name)).toEqual([
+    "A",
+    "C",
+  ]);
+});

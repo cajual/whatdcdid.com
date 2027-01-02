@@ -1,16 +1,20 @@
 ---
 import CourtsListing from "../components/CourtsListing.astro";
+import CourtsHead from "../components/courts/CourtsHead.astro";
 import Sources from "../components/Sources.astro";
+import KeepGoing from "../components/votes/KeepGoing.astro";
 import { db } from "../db/instance";
 import Base from "../layouts/Base.astro";
-import { parseTerm, termSentence, unheldSentence } from "../lib/courts";
-import { afterCourts } from "../lib/next-pages";
+import { parseTerm, unheldSentence } from "../lib/courts";
+import { afterCourts, JUDICIARY } from "../lib/next-pages";
 import { now } from "../lib/now";
 import { SITE_NAME } from "../lib/site";
 import { courtsPage } from "../queries/courts";
+import { hasNominationsUnder } from "../queries/nominations";
 import { shownCongresses } from "../queries/shown-congresses";
 import { argumentsUrl, opinionsUrl } from "../supreme-court/pages";
 import { currentTerm } from "../supreme-court/terms";
+import "../styles/courts.css";
 
 // What counts, and what the page must not say, is in docs/wiki/courts-page.md.
 
@@ -20,20 +24,59 @@ const asked = Astro.url.searchParams.get("term");
 const term = parseTerm(asked, time);
 const unheld = unheldSentence(asked, time);
 const listing = await courtsPage(db, term);
+// Only the lists that the site has read, so that no source stands under a page without its data.
+const sources = [
+  ...(listing.counts || listing.opinions.length > 0
+    ? [
+        {
+          label: `Supreme Court: Opinions of the Court, ${term}`,
+          href: opinionsUrl(term),
+        },
+      ]
+    : []),
+  ...(listing.counts || listing.arguments.length > 0
+    ? [
+        {
+          label: `Supreme Court: Argument Transcripts, ${term}`,
+          href: argumentsUrl(term),
+        },
+      ]
+    : []),
+];
 const shown = await shownCongresses(db, null, time);
+const hasJudges = await hasNominationsUnder(db, shown.nominations, JUDICIARY);
 ---
 
-<Base title={`Courts | ${SITE_NAME}`} lastUpdated={listing.updated} sources={["Supreme Court"]} {...(term === current ? {} : { trail: { current: `October Term ${term}` } })} next={afterCourts(shown)}>
-  <h1 slot="head">Supreme Court</h1>
-  {unheld && <p slot="head"><strong>{unheld}</strong></p>}
-  <p slot="head">
-    The opinions of the Supreme Court and the cases argued before it, from the Court's own website. {termSentence(term, current)}
-  </p>
-  <CourtsListing term={term} current={current} now={time} {...listing} />
-  <Sources
-    items={[
-      { label: `Supreme Court: Opinions of the Court, ${term}`, href: opinionsUrl(term) },
-      { label: `Supreme Court: Argument Transcripts, ${term}`, href: argumentsUrl(term) },
-    ]}
-  />
+<Base
+  title={`Courts | ${SITE_NAME}`}
+  lastUpdated={listing.updated}
+  sources={["Supreme Court"]}
+  credit="Photographs: Carol M. Highsmith Archive, Library of Congress"
+  {...(term === current ? {} : { trail: { current: `October Term ${term}` } })}
+>
+  <CourtsHead slot="head" term={term} current={current} now={time} unheld={unheld} opinions={listing.opinions} counts={listing.counts} readAt={listing.readAt} />
+  <div slot="wide" class="votes-page courts-page">
+    <CourtsListing term={term} current={current} now={time} {...listing} />
+    <KeepGoing stations={afterCourts(shown, term, current, hasJudges)} meets="money" />
+    {sources.length > 0 && <div class="stretch sources"><Sources items={sources} /></div>}
+  </div>
 </Base>
+
+<style>
+  .sources {
+    padding-block: 2rem;
+  }
+
+  .sources :global(h2) {
+    font-size: 1.6rem;
+    line-height: 1.2;
+  }
+
+  /* A target for a finger. */
+  @media (pointer: coarse), (width < 48rem) {
+    .sources :global(a) {
+      display: inline-block;
+      padding-block: 0.75rem;
+    }
+  }
+</style>

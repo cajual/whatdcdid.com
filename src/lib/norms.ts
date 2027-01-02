@@ -28,13 +28,57 @@ export function medianOf(values: number[]): number | null {
   return low === undefined || high === undefined ? null : (low + high) / 2;
 }
 
-const valueFor: Record<
+/** A count, or a share of one. `whole` is above zero. */
+export interface Fraction {
+  part: number;
+  whole: number;
+}
+
+/**
+ * The median of some fractions and how far each is from it. The distances are compared in whole
+ * numbers, because 18 and 14 of 20 are equally far from 16 of 20, but 0.9 and 0.7 are not equally
+ * far from 0.8 as floating-point numbers. Null without any.
+ */
+export function aroundMedian(fractions: Fraction[]): {
+  median: number;
+  isAway: (fraction: Fraction) => boolean;
+  /** Sorts the furthest first, and gives 0 for two that are equally far. */
+  compare: (a: Fraction, b: Fraction) => number;
+} | null {
+  const sorted = fractions.toSorted(
+    (a, b) => a.part * b.whole - b.part * a.whole,
+  );
+  const low = sorted[Math.ceil(sorted.length / 2) - 1];
+  const high = sorted[Math.floor(sorted.length / 2)];
+  const median = medianOf(fractions.map(({ part, whole }) => part / whole));
+  if (!low || !high || median === null) return null;
+  // The median is `part / whole`.
+  const part =
+    BigInt(low.part) * BigInt(high.whole) +
+    BigInt(high.part) * BigInt(low.whole);
+  const whole = 2n * BigInt(low.whole) * BigInt(high.whole);
+  // The distance times `whole` and the fraction's own `whole`.
+  const scaled = (fraction: Fraction) => {
+    const apart = BigInt(fraction.part) * whole - part * BigInt(fraction.whole);
+    return apart < 0n ? -apart : apart;
+  };
+  return {
+    median,
+    isAway: (fraction) => scaled(fraction) > 0n,
+    compare: (a, b) => {
+      const ofA = scaled(a) * BigInt(b.whole);
+      const ofB = scaled(b) * BigInt(a.whole);
+      return ofA === ofB ? 0 : ofA > ofB ? -1 : 1;
+    },
+  };
+}
+
+const fractionFor: Record<
   NormMeasure,
-  (member: MemberVoteTally) => number | null
+  (member: MemberVoteTally) => Fraction | null
 > = {
-  missed: ({ notVoting }) => notVoting,
-  "with-party": ({ withParty }) =>
-    withParty && withParty.part / withParty.whole,
+  missed: ({ notVoting }) => ({ part: notVoting, whole: 1 }),
+  "with-party": ({ withParty }) => withParty,
 };
 
 /** The members of one chamber who are furthest from its median on one measure. */
@@ -65,17 +109,16 @@ export function furthestGroup(
   const measured = tallies
     .filter(({ votes }) => votes === held)
     .flatMap((member) => {
-      const value = valueFor[measure](member);
-      return value === null ? [] : { member, value };
+      const fraction = fractionFor[measure](member);
+      return fraction ? [{ member, fraction }] : [];
     });
-  const median = medianOf(measured.map(({ value }) => value));
-  if (median === null) return null;
-  const distance = ({ value }: { value: number }) => Math.abs(value - median);
+  const norm = aroundMedian(measured.map(({ fraction }) => fraction));
+  if (!norm) return null;
   const away = measured
-    .filter((each) => distance(each) > 0)
+    .filter(({ fraction }) => norm.isAway(fraction))
     .toSorted(
       (a, b) =>
-        distance(b) - distance(a) ||
+        norm.compare(a.fraction, b.fraction) ||
         a.member.name.localeCompare(b.member.name, "en-US"),
     );
   const members = away.slice(0, limit);
@@ -85,11 +128,15 @@ export function furthestGroup(
     chamber,
     measure,
     held,
-    median,
-    members,
+    median: norm.median,
+    members: members.map(({ member, fraction: { part, whole } }) => ({
+      member,
+      value: part / whole,
+    })),
     others: away
       .slice(limit)
-      .filter((each) => distance(each) === distance(last)).length,
+      .filter(({ fraction }) => norm.compare(fraction, last.fraction) === 0)
+      .length,
   };
 }
 

@@ -1,8 +1,6 @@
-import { createHash } from "node:crypto";
 import { and, desc, eq, gt, inArray, isNotNull, sql } from "drizzle-orm";
 import type { Db } from "../../db/client";
 import {
-  courtOpinionRevisions,
   courtOpinions,
   explainers as explainersTable,
   ingestRuns,
@@ -19,6 +17,13 @@ import {
 } from "../../explainers/model";
 import { fetchOpinionPdf, OpinionPdfError } from "../../explainers/opinion-pdf";
 import type { OpinionFacts } from "../../explainers/prompt";
+import {
+  isCurrent,
+  readRecord,
+  recordColumns,
+  sha256,
+  underItsNumber,
+} from "../../explainers/record";
 import {
   EXPLAINER_PROMPT_VERSION,
   type ExplainerBody,
@@ -98,12 +103,6 @@ interface Failure {
   verdict: string;
 }
 
-function sha256(...parts: (string | Buffer)[]): string {
-  const hash = createHash("sha256");
-  for (const part of parts) hash.update(part);
-  return hash.digest("hex");
-}
-
 /**
  * `source_hash` has two parts. The first is the hash of what the model is given: the facts and
  * the bytes of the PDF. The second is the candidate's `recordHash`.
@@ -120,38 +119,12 @@ const shorten = (hash: string) => hash.slice(0, 12);
 async function findCandidates(db: Db): Promise<Candidate[]> {
   const rows = await db
     .select({
-      term: courtOpinions.term,
-      rNumber: courtOpinions.rNumber,
-      pdfUrl: courtOpinions.pdfUrl,
-      caseName: courtOpinions.caseName,
-      docketNumber: courtOpinions.docketNumber,
-      decidedOn: courtOpinions.decidedOn,
-      courtSummary: courtOpinions.courtSummary,
-      // The Court can revise a file without giving it another address. Two revisions on one day
-      // are one row with the newer link, so the day alone would miss the second.
-      revisions: sql<[day: string, link: string][] | null>`(
-        select json_agg(
-          json_build_array(${courtOpinionRevisions.revisedOn}, ${courtOpinionRevisions.diffUrl})
-          order by ${courtOpinionRevisions.revisedOn}
-        )
-        from ${courtOpinionRevisions}
-        where ${courtOpinionRevisions.term} = ${courtOpinions.term}
-          and ${courtOpinionRevisions.rNumber} = ${courtOpinions.rNumber}
-      )`,
+      ...recordColumns,
       promptVersion: explainersTable.promptVersion,
       sourceHash: explainersTable.sourceHash,
     })
     .from(courtOpinions)
-    .leftJoin(
-      explainersTable,
-      and(
-        eq(explainersTable.subjectKind, kind),
-        eq(
-          explainersTable.subjectKey,
-          sql`${courtOpinions.term} || '-' || ${courtOpinions.rNumber}`,
-        ),
-      ),
-    )
+    .leftJoin(explainersTable, underItsNumber)
     .orderBy(
       desc(courtOpinions.decidedOn),
       desc(courtOpinions.term),
@@ -159,18 +132,11 @@ async function findCandidates(db: Db): Promise<Candidate[]> {
     );
   return rows
     .map((row): Candidate => {
-      const { pdfUrl, revisions, promptVersion, sourceHash } = row;
-      const facts: OpinionFacts = {
-        caseName: row.caseName,
-        docketNumber: row.docketNumber,
-        decidedOn: row.decidedOn,
-        courtSummary: row.courtSummary,
-      };
+      const { pdfUrl, promptVersion, sourceHash } = row;
       return {
         key: opinionKey(row),
-        facts,
         pdfUrl,
-        recordHash: sha256(JSON.stringify([facts, pdfUrl, revisions])),
+        ...readRecord(row),
         stored:
           promptVersion === null || sourceHash === null
             ? null
@@ -178,9 +144,7 @@ async function findCandidates(db: Db): Promise<Candidate[]> {
       };
     })
     .filter(
-      ({ stored, recordHash }) =>
-        stored?.promptVersion !== EXPLAINER_PROMPT_VERSION ||
-        stored.sourceHash.split(".")[1] !== recordHash,
+      ({ stored, recordHash }) => !stored || !isCurrent(stored, recordHash),
     );
 }
 

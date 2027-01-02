@@ -1,6 +1,7 @@
 import type { BillType, Chamber } from "../db/schema";
 import { billsPath } from "./bills-list";
 import { allOf, type Congresses } from "./congress-param";
+import { courtsPath } from "./courts";
 import { billLabel, billPath, memberPath, placeName } from "./format";
 import type { IconName } from "./icons";
 import { membersPath } from "./members";
@@ -166,18 +167,42 @@ export function afterBill({
   return [...links, bills, ...(links.length === 0 ? [topics, allVotes] : [])];
 }
 
-/** From the Supreme Court: the votes on the president's nominees, the president, and the method. */
-export function afterCourts(shown: Congresses): PageLink[] {
-  const { votes, president, method } = pageLinks(shown);
+/** How Congress.gov names the organization of judges in a nomination. */
+export const JUDICIARY = "The Judiciary";
+
+/** From the Supreme Court: its other term, nominations of judges, and where money begins. */
+export function afterCourts(
+  shown: Congresses,
+  term: number,
+  current: number,
+  /** Whether the Congress shown for nominations has one under `JUDICIARY`. */
+  hasJudges: boolean,
+): PageLink[] {
+  const { nominations, money } = pageLinks(shown);
+  const other = term === current ? current - 1 : current;
   return [
     {
-      ...votes,
-      label: "Votes on nominations",
-      href: votesPath({ congress: shown.votes, kind: "nomination" }),
-      line: "Senate votes on the people the president chose.",
+      label: `October Term ${other}`,
+      href: courtsPath(other, current),
+      icon: "courts",
+      line: `The Supreme Court's opinions and arguments of the ${other === current ? "current term" : "term before"}.`,
     },
-    president,
-    method,
+    hasJudges
+      ? {
+          ...nominations,
+          label: "Nominations to the courts",
+          href: nominationsPath({
+            congress: shown.nominations,
+            organization: JUDICIARY,
+          }),
+          line: `The president's nominations that Congress.gov lists under “${JUDICIARY}”.`,
+        }
+      : {
+          ...nominations,
+          // This page is of a term, so it names no Congress that "this Congress" could mean.
+          line: "The president's nominations, by outcome and by organization.",
+        },
+    money,
   ];
 }
 

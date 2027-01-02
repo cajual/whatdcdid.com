@@ -213,6 +213,26 @@ export async function nominationsSummary(
   return { stateCounts, updated };
 }
 
+/** Whether the list of a Congress has a civilian nomination under an organization. */
+export async function hasNominationsUnder(
+  db: Db,
+  congress: number,
+  organization: string,
+): Promise<boolean> {
+  const found = await db
+    .select({ one: sql`1` })
+    .from(nominations)
+    .where(
+      and(
+        current(db, congress),
+        eq(nominations.isMilitary, false),
+        eq(nominations.organization, organization),
+      ),
+    )
+    .limit(1);
+  return found.length > 0;
+}
+
 /** What the page of nominations shows, in one snapshot. */
 export function nominationsPage(
   db: Db,

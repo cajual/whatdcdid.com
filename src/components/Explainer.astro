@@ -5,7 +5,8 @@ import ExternalLink from "./ExternalLink.astro";
 
 // What an opinion of the Supreme Court means, as a model wrote it. This is the only text on the
 // site that is not a fixed template, so the label stands first and is never left out.
-// docs/wiki/integration-explainers.md says what a reader can rely on.
+// docs/wiki/integration-explainers.md says what a reader can rely on. It stands on the card of an
+// opinion, under the name of the case, and only its first sentence is open there.
 
 type Props = {
   explainer: Explainer;
@@ -19,7 +20,7 @@ const { body, model, generatedAt } = explainer;
 ---
 
 <section>
-  <h2>What this means</h2>
+  <h5>What this means</h5>
   <div class="label">
     <p>
       Plain-language summary written by an AI model from the Court's opinion. It can be wrong: the
@@ -31,47 +32,83 @@ const { body, model, generatedAt } = explainer;
     </p>
   </div>
   <p class="lead">{body.inOneSentence}</p>
-  <h3>What happened</h3>
-  <p>{body.whatHappened.join(" ")}</p>
-  <h3>What the Court decided</h3>
-  <p>{body.whatTheCourtDecided.join(" ")}</p>
-  {
-    body.whatItMeans.length > 0 && (
-      <>
-        <h3>What it means for people</h3>
-        <ul>{body.whatItMeans.map((effect) => <li>{effect}</li>)}</ul>
-      </>
-    )
-  }
-  {
-    (body.precedent || body.overruled) && (
-      <>
-        <h3>The rule for later cases</h3>
-        {body.precedent && <p>{body.precedent}</p>}
-        {body.overruled && (
-          <p>Earlier decisions the opinion says it overrules: {body.overruled.join("; ")}.</p>
-        )}
-      </>
-    )
-  }
-  {
-    body.termsExplained.length > 0 && (
-      <>
-        <h3>Legal words used here</h3>
-        <dl>
-          {body.termsExplained.map(({ term, meaning }) => (
-            <div>
-              <dt>{term}</dt>
-              <dd>{meaning}</dd>
-            </div>
-          ))}
-        </dl>
-      </>
-    )
-  }
+  <details>
+    <summary>Read the whole summary</summary>
+    <h6>What happened</h6>
+    <p>{body.whatHappened.join(" ")}</p>
+    <h6>What the Court decided</h6>
+    <p>{body.whatTheCourtDecided.join(" ")}</p>
+    {
+      body.whatItMeans.length > 0 && (
+        <>
+          <h6>What it means for people</h6>
+          <ul>{body.whatItMeans.map((effect) => <li>{effect}</li>)}</ul>
+        </>
+      )
+    }
+    {
+      (body.precedent || body.overruled) && (
+        <>
+          <h6>The rule for later cases</h6>
+          {body.precedent && <p>{body.precedent}</p>}
+          {body.overruled && (
+            <p>Earlier decisions the opinion says it overrules: {body.overruled.join("; ")}.</p>
+          )}
+        </>
+      )
+    }
+    {
+      body.termsExplained.length > 0 && (
+        <>
+          <h6>Legal words used here</h6>
+          <dl>
+            {body.termsExplained.map(({ term, meaning }) => (
+              <div>
+                <dt>{term}</dt>
+                <dd>{meaning}</dd>
+              </div>
+            ))}
+          </dl>
+        </>
+      )
+    }
+  </details>
 </section>
 
 <style>
+  section {
+    margin: 0;
+  }
+
+  h5,
+  h6 {
+    margin: 0 0 0.3rem;
+    font: 800 1.2rem / 1.2 var(--head);
+  }
+
+  h6 {
+    font-size: 1.05rem;
+  }
+
+  details > :not(summary) {
+    margin-bottom: 0.9rem;
+  }
+
+  details > h6 {
+    margin-bottom: 0.2rem;
+  }
+
+  summary {
+    display: flex;
+    align-items: center;
+    width: fit-content;
+    min-height: 2.75rem;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+
   .label {
     padding-left: var(--space-3);
     border-left: 4px solid var(--accent);
@@ -87,8 +124,18 @@ const { body, model, generatedAt } = explainer;
     margin-top: var(--space-2);
   }
 
+  @media (pointer: coarse), (width < 48rem) {
+    /* So that it can be chosen with a finger. */
+    .label :global(a) {
+      display: inline-block;
+      padding-block: 0.85rem;
+    }
+  }
+
   .lead {
-    font-size: 1.15em;
+    margin: 0.8rem 0 0;
+    font: 700 1.25rem / 1.3 var(--head);
+    text-wrap: pretty;
   }
 
   dl,

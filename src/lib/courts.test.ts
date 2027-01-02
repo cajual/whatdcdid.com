@@ -3,14 +3,13 @@ import { justices } from "../supreme-court/justices";
 import {
   argumentGapSentences,
   authorLine,
-  benchDescription,
   benches,
   benchOf,
   courtsPath,
-  hasDrawing,
   notLoadedSentence,
   opinionGapSentences,
   parseTerm,
+  positionsIn,
   revisedLine,
   signedByJustice,
   termMonths,
@@ -154,39 +153,14 @@ describe("the bench", () => {
     expect(() => benchOf(2024)).toThrow("no bench for October Term 2024");
   });
 
-  test("its description names the author, and each position only if it is known", () => {
-    const term = 2026;
-    expect(benchDescription({ term, authorCode: "NG" })).toBe(
-      "The nine seats of the Court. Justice Gorsuch wrote the opinion. The drawing does not show how the justices voted.",
-    );
+  test("the key has each position that an opinion uses once, in its own order", () => {
+    expect(positionsIn([{ positions: [] }])).toEqual([]);
     expect(
-      benchDescription({
-        term,
-        authorCode: "R",
-        sides: {
-          R: "majority",
-          T: "majority",
-          KJ: "dissented",
-          A: "did-not-take-part",
-          EK: "concurred-in-judgment",
-          SS: "in-part",
-          AB: "majority",
-          NG: "majority",
-        },
-      }),
-    ).toBe(
-      "The nine seats of the Court. Chief Justice Roberts wrote the opinion. In the majority: Justice Barrett, Justice Gorsuch, Justice Thomas, Chief Justice Roberts. Concurred in the judgment: Justice Kagan. Agreed in part: Justice Sotomayor. Dissented: Justice Jackson. Did not take part: Justice Alito. Position not shown: Justice Kavanaugh.",
-    );
-  });
-
-  test("it is drawn if the author has a seat or a position is known", () => {
-    const term = 2026;
-    expect(hasDrawing({ term, authorCode: "NG" })).toBe(true);
-    expect(hasDrawing({ term, authorCode: "PC" })).toBe(false);
-    expect(hasDrawing({ term, authorCode: "X" })).toBe(false);
-    expect(
-      hasDrawing({ term, authorCode: "PC", sides: { T: "dissented" } }),
-    ).toBe(true);
+      positionsIn([
+        { positions: [{ position: "dissented" }, { position: "majority" }] },
+        { positions: [{ position: "in-part" }, { position: "dissented" }] },
+      ]),
+    ).toEqual(["majority", "in-part", "dissented"]);
   });
 
   test("the opinions each justice signed add up, and one who has left is added", () => {

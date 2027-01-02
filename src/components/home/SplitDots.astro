@@ -50,7 +50,6 @@ const drawings = [
 
   svg {
     width: 100%;
-    forced-color-adjust: none;
   }
 
   circle {
@@ -72,6 +71,23 @@ const drawings = [
     fill: var(--fg);
     font: 600 0.8px var(--head);
     text-anchor: middle;
+  }
+
+  /* Forced colours do not reach the fill and the stroke of a drawing. */
+  @media (forced-colors: active) {
+    circle,
+    text {
+      fill: CanvasText;
+    }
+
+    .against {
+      fill: Canvas;
+    }
+
+    .against,
+    line {
+      stroke: CanvasText;
+    }
   }
 
   .split {

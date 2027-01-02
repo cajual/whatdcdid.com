@@ -1,192 +1,281 @@
 ---
-import {
-  resultCounts,
-  resultWords,
-  splitCounts,
-  splitsLeaveOut,
-  splitsSentence,
-} from "../lib/court-results";
+import { resultCounts, resultWords } from "../lib/court-results";
+import { ENOUGH, resultBand } from "../lib/courts-overview";
 import { formatCount } from "../lib/format";
 import type { OpinionRow } from "../queries/courts";
+import Banner from "./Banner.astro";
+import OutcomeMark from "./courts/OutcomeMark.astro";
 
-// What happened to the judgments of a term, with what each result means, and how the justices
-// split. The two count different opinions, so each says how many it is about.
+// What happened to the judgments of a term: a band as wide as the page, with a block for each
+// result, and under it what each of them means. The line of the page goes into the ground above
+// the band and comes out below it.
 
 type Props = { opinions: OpinionRow[] };
 
 const { opinions } = Astro.props;
 const results = resultCounts(opinions);
-const splits = splitCounts(opinions);
-const listed = formatCount(opinions.length);
-const share = (count: number, of: number) => `${(100 * count) / of}%`;
+const band = resultBand(results);
+const stored = formatCount(opinions.length);
+const reversed =
+  results.rows.find(({ result }) => result === "reversed")?.count ?? 0;
+// Each block asks for a length far beyond the page, and all are shrunk in proportion to it. That
+// gives every share its size without a style attribute, which the Content-Security-Policy forbids.
+const lengthOf = (count: number) => Math.round((40_000 * count) / results.read);
 ---
 
 {results.read > 0 && (
-  <section class="card edged">
-    <h2>How the cases came out</h2>
-    <p class="note">
-      {results.read === 1
-        ? `This is the 1 opinion whose result this site has read, of ${listed} listed.`
-        : `These are the ${formatCount(results.read)} opinions whose result this site has read, of ${listed} listed.`}{" "}
-      {results.applications > 0 && `${formatCount(results.applications)} ${results.applications === 1 ? "opinion on an application has" : "opinions on applications have"} no such result.`}{" "}
-      {results.unread > 0 && `The result of ${formatCount(results.unread)} more is not known to this site.`}
-    </p>
-    <dl class="results">
-      {results.rows.map(({ result, count }) => (
-        <div class:list={{ none: count === 0 }}>
-          <dt>{resultWords[result].word}</dt>{" "}
-          <dd class="count">
-            <b>{formatCount(count)}</b>
-            <svg class="bar" aria-hidden="true"><rect class="track" width="100%" height="100%" />{count > 0 && <rect width={share(count, results.read)} height="100%" />}</svg>
-          </dd>{" "}
-          <dd class="meaning">{resultWords[result].meaning}</dd>
+  <section class="results" aria-labelledby="results">
+    <div class="stretch">
+      <div class="metro">
+        <h2 id="results">How the cases came out</h2>
+        <p class="note">
+          {results.read === 1
+            ? `This is the 1 opinion whose result this site has read, of ${stored} on this site.`
+            : `These are the ${formatCount(results.read)} opinions whose result this site has read, of ${stored} on this site.`}{" "}
+          {results.applications > 0 && `${formatCount(results.applications)} ${results.applications === 1 ? "opinion on an application has" : "opinions on applications have"} no such result.`}{" "}
+          {results.unread > 0 && `The result of ${formatCount(results.unread)} more is not known to this site.`}
+        </p>
+        {results.read >= ENOUGH && reversed > 0 && (
+          <div class="banner">
+            <Banner
+              section="courts"
+              title={`${resultWords.reversed.word}: ${formatCount(reversed)} of the ${formatCount(results.read)} results this site has read`}
+              href="#opinions"
+              link="Go to the opinions"
+            >
+              <p>{resultWords.reversed.meaning}</p>
+            </Banner>
+          </div>
+        )}
+        <span class="port into" aria-hidden="true"></span>
+      </div>
+    </div>
+    <div class="band" aria-hidden="true">
+      {band.map(({ result, count, isNamed }) => (
+        <div class={result}>
+          <svg class="size" width={lengthOf(count)} height={lengthOf(count)} />
+          {isNamed && <p><OutcomeMark result={result} /><b>{formatCount(count)}</b> <span>{resultWords[result].word}</span></p>}
         </div>
       ))}
-    </dl>
-    <p class="note">
-      A judgment is a court's decision on the outcome of a case, and the court below is the one whose judgment the Supreme Court reviewed. “Sent back” means that the case returns to that court, which has to act on it in line with the Supreme Court's decision. That can mean ending the case. Opinions here that sent a case back: {formatCount(results.sentBack)}.
-    </p>
-  </section>
-)}{" "}
-{splits.read > 0 && (
-  <section class="card edged">
-    <h2>How the justices split</h2>
-    <p class="note">
-      {splitsSentence(splits.read, opinions.length)}{" "}
-      The first number is the votes for the judgment, and the second is those against it.
-    </p>
-    <ul class="splits" role="list" aria-label="Opinions by split">
-      {splits.rows.map(({ forJudgment, against, count }) => (
-        <li>
-          <span class="split">{forJudgment} to {against}</span>{" "}
-          <svg class="votes" viewBox="0 0 106 12" aria-hidden="true">
-            {Array.from({ length: forJudgment + against }, (_, index) => (
-              <circle class:list={{ against: index >= forJudgment }} cx={6 + index * 11.75} cy="6" r="4.6" />
-            ))}
-          </svg>
-          <svg class="bar" aria-hidden="true"><rect class="track" width="100%" height="100%" /><rect width={share(count, splits.read)} height="100%" /></svg>
-          <b>{formatCount(count)}</b>
-        </li>
-      ))}
-    </ul>
-    {splits.read < opinions.length && (
-      <p class="note">
-        {splitsLeaveOut}
-      </p>
-    )}
+    </div>
+    <div class="stretch">
+      <div class="metro">
+        <span class="port out" aria-hidden="true"></span>
+        <dl>
+          {results.rows.map(({ result, count }) => (
+            <div>
+              <dt><OutcomeMark result={result} />{resultWords[result].word}</dt>{" "}
+              <dd class="number"><b>{formatCount(count)}</b></dd>{" "}
+              <dd>{resultWords[result].meaning}</dd>
+            </div>
+          ))}
+        </dl>
+        <p class="note">
+          A judgment is a court's decision on the outcome of a case, and the court below is the one whose judgment the Supreme Court reviewed. “Sent back” means that the case returns to that court, which has to act on it in line with the Supreme Court's decision. That can mean ending the case. Opinions here that sent a case back: {formatCount(results.sentBack)}.
+        </p>
+      </div>
+    </div>
   </section>
 )}
 
 <style>
-  section {
-    margin-top: 0;
+  .banner {
+    margin-top: 1.5rem;
+  }
+
+  .banner :global(.title) {
+    margin-bottom: 0.6rem;
+  }
+
+  .band {
+    display: flex;
+    flex-direction: column;
+    height: 24rem;
+  }
+
+  .band > div {
+    --back: #f8f4ea;
+    --fore: #1b1710;
+    --ground: var(--back);
+    position: relative;
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow: hidden;
+    background: var(--ground);
+    color: var(--fore);
+  }
+
+  .band > div:has(p) {
+    min-height: 2.75rem;
+  }
+
+  .size {
+    display: block;
+  }
+
+  @media (width < 43.75rem) {
+    .size {
+      width: 1px;
+    }
+  }
+
+  /* No colour stands for a good or a bad result. */
+  .band .reversed {
+    --back: #1b1710;
+    --fore: #f8f4ea;
+  }
+
+  .band .affirmed {
+    --back: #8fdcc4;
+  }
+
+  .band .vacated {
+    --back: #ff9ccb;
+  }
+
+  .band .dismissed {
+    --back: #cfc6b0;
+  }
+
+  .band .mixed {
+    --back: #dccbf4;
+  }
+
+  /* In the dark theme the colour moves from the ground to the type, as in the rest of the page. */
+  :global([data-theme="dark"]) .band > div {
+    --fore: var(--back);
+    --ground: #1e2023;
+    box-shadow: inset 0 0.35rem var(--back);
+  }
+
+  :global([data-theme="dark"]) .band > div:nth-child(even) {
+    --ground: #26292d;
+  }
+
+  :global([data-theme="dark"]) .band .reversed {
+    --back: #f3f1ea;
+  }
+
+  .band p {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    gap: 0.7rem;
+    align-items: center;
+    margin: 0;
+    padding-inline: var(--pad);
+  }
+
+  .band :global(.mark) {
+    --ink: var(--fore);
+    flex: none;
+    width: 1.9rem;
+  }
+
+  .band b {
+    font: 900 2.6rem / 0.8 var(--sans);
+    letter-spacing: -0.05em;
+  }
+
+  .band span {
+    font: 800 1.1rem / 1.05 var(--head);
+  }
+
+  dl {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: 1.4rem 2rem;
+    margin: 2rem 0 0;
+  }
+
+  dl > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: start;
+    gap: 0.3rem 0.8rem;
+    align-items: center;
+    padding-top: 0.6rem;
+    border-top: 3px solid var(--ink);
+  }
+
+  dt {
+    display: flex;
+    gap: 0.6rem;
+    align-items: center;
+    font: 900 1.35rem / 1.1 var(--head);
+  }
+
+  dt :global(.mark) {
+    flex: none;
+    width: 1.8rem;
+  }
+
+  dd {
+    grid-column: 1 / -1;
+    margin: 0;
+    line-height: 1.4;
+  }
+
+  .number {
+    grid-column: 2;
+  }
+
+  dd b {
+    font: 900 2.2rem / 1 var(--sans);
+    letter-spacing: -0.05em;
   }
 
   .note {
-    color: var(--muted);
-    font: var(--text-sm) / 1.5 var(--sans);
+    margin: 1.2rem 0 0;
   }
 
-  dl,
-  dd,
-  ul {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .results {
-    display: grid;
-    gap: var(--space-2);
-    margin-block: var(--space-3);
-  }
-
-  .results div {
-    display: grid;
-    grid-template-columns: 7rem minmax(0, 1fr);
-    gap: 0 var(--space-3);
-    align-items: center;
-    padding-bottom: var(--space-2);
-    border-bottom: 1px solid var(--rule);
-  }
-
-  dt,
-  .split {
-    font: 700 1.15rem / 1.3 var(--head);
-  }
-
-  .count {
-    display: flex;
-    gap: 0.75rem;
-    align-items: center;
-  }
-
-  b {
-    min-width: 2ch;
-    font: 700 1.5rem / 1.2 var(--head);
-  }
-
-  .none b {
-    color: var(--muted);
-  }
-
-  .meaning {
-    grid-column: 1 / -1;
-    color: var(--muted);
-    font: var(--text-sm) / 1.5 var(--sans);
-  }
-
-  @media (min-width: 40rem) {
-    .meaning {
-      grid-column: 2;
+  @media (width >= 75rem) {
+    dl {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
     }
   }
 
-  .bar {
-    flex: 1;
-    width: 100%;
-    height: 1.1rem;
-    fill: var(--accent);
+  @media (width >= 43.75rem) {
+    .band {
+      flex-direction: row;
+      height: clamp(9rem, 15vw, 24rem);
+    }
+
+    .band > div,
+    .band > div:has(p) {
+      min-width: 0;
+      min-height: 0;
+    }
+
+    .size {
+      height: 1px;
+    }
+
+    .band p {
+      flex-wrap: wrap;
+      gap: 0.4rem 0.7rem;
+      align-content: end;
+      padding: 0 0.2rem 1rem 1vw;
+    }
+
+    .band > div:first-child p {
+      padding-left: var(--pad);
+    }
+
+    .band p span {
+      flex: 0 0 100%;
+      font-size: clamp(0.9rem, 1.35vw, 1.5rem);
+    }
+
+    .band b {
+      font-size: clamp(2rem, 4.6vw, 7rem);
+    }
   }
 
-  .bar .track {
-    fill: var(--surface2);
-  }
-
-  .splits {
-    display: grid;
-    gap: var(--space-2);
-    margin-block: var(--space-3);
-  }
-
-  .splits li {
-    display: grid;
-    grid-template-columns: 3.5rem 6.6rem minmax(0, 1fr) 2rem;
-    gap: 0.75rem;
-    align-items: center;
-  }
-
-  .votes {
-    fill: var(--accent);
-    stroke: var(--accent);
-    stroke-width: 1.5;
-  }
-
-  .votes .against {
-    fill: var(--surface);
-  }
-
-  /* Forced colours do not reach the fill and the stroke of a drawing. */
+  /* Without their colours, an edge keeps the blocks apart. */
   @media (forced-colors: active) {
-    .bar,
-    .votes {
-      fill: CanvasText;
-      stroke: CanvasText;
-    }
-
-    .bar .track,
-    .votes .against {
-      fill: Canvas;
+    .band > div {
+      border: 1px solid;
     }
   }
 </style>

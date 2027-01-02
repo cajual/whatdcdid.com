@@ -16,8 +16,9 @@ import whiteHouseSmall from "../assets/photos/white-house-640.webp";
 import whiteHouse from "../assets/photos/white-house-1280.webp";
 import whiteHouseDoor from "../assets/photos/white-house-door-500.webp";
 
-// The pictures of the home page, the list of votes, the page on money, and the president's page, each
-// from the smallest to the largest. How they were made, and the licence, is in docs/wiki/home-page.md.
+// The pictures of the home page, the list of votes, the page on money, the president's page, and the
+// courts page, each from the smallest to the largest. How they were made, and the licence, is in
+// docs/wiki/home-page.md.
 
 export const photos = {
   dome: [domeSmall, dome],

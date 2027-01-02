@@ -1,11 +1,13 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { Db } from "../db/client";
-import { explainers } from "../db/schema";
+import { courtOpinions, explainers } from "../db/schema";
 import {
-  type ExplainerBody,
-  type ExplainerKind,
-  explainerSchema,
-} from "../lib/explainers";
+  isCurrent,
+  readRecord,
+  recordColumns,
+  underItsNumber,
+} from "../explainers/record";
+import { type ExplainerBody, explainerSchema } from "../lib/explainers";
 
 export interface Explainer {
   body: ExplainerBody;
@@ -15,35 +17,35 @@ export interface Explainer {
 }
 
 /**
- * The explanations of these records, by key. A record without one is not in the map. Nor is one
- * whose stored text no longer has the shape that the page lays out: the loader writes it again
- * once the version of the instructions is raised.
+ * The explanations of a term's opinions, by the Court's number. One is left out if it was written
+ * under other instructions or from another state of the opinion, because it can then be about a
+ * text that the Court has replaced, or about another case that had the number. The row stays
+ * until the loader writes it again. One whose stored text does not have the shape that the page
+ * lays out is left out too.
  */
-export async function explainersFor(
+export async function opinionExplainers(
   db: Db,
-  kind: ExplainerKind,
-  keys: string[],
-): Promise<Map<string, Explainer>> {
-  if (keys.length === 0) return new Map();
+  term: number,
+): Promise<Map<number, Explainer>> {
   const rows = await db
     .select({
-      key: explainers.subjectKey,
+      ...recordColumns,
       body: explainers.body,
       model: explainers.model,
+      promptVersion: explainers.promptVersion,
+      sourceHash: explainers.sourceHash,
       generatedAt: explainers.generatedAt,
     })
-    .from(explainers)
-    .where(
-      and(
-        eq(explainers.subjectKind, kind),
-        inArray(explainers.subjectKey, keys),
-      ),
-    );
+    .from(courtOpinions)
+    .innerJoin(explainers, underItsNumber)
+    .where(eq(courtOpinions.term, term));
   return new Map(
-    rows.flatMap(({ key, body, model, generatedAt }) => {
-      const parsed = explainerSchema.safeParse(body);
+    rows.flatMap((row) => {
+      if (!isCurrent(row, readRecord(row).recordHash)) return [];
+      const { rNumber, model, generatedAt } = row;
+      const parsed = explainerSchema.safeParse(row.body);
       return parsed.success
-        ? [[key, { body: parsed.data, model, generatedAt }] as const]
+        ? [[rNumber, { body: parsed.data, model, generatedAt }] as const]
         : [];
     }),
   );

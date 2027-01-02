@@ -245,11 +245,11 @@ export function splitCounts(opinions: Counted[]) {
   };
 }
 
-/** Which opinions the splits are counted from, of those the Court listed. */
-export function splitsSentence(read: number, listed: number): string {
+/** Which opinions the splits are counted from. The Court can list more than the site has. */
+export function splitsSentence(read: number, stored: number): string {
   return read === 1
-    ? `This is the 1 opinion with a count of the votes on this site, of ${formatCount(listed)} listed.`
-    : `These are the ${formatCount(read)} opinions with a count of the votes on this site, of ${formatCount(listed)} listed.`;
+    ? `This is the 1 opinion with a count of the votes, of ${formatCount(stored)} on this site.`
+    : `These are the ${formatCount(read)} opinions with a count of the votes, of ${formatCount(stored)} on this site.`;
 }
 
 /** Said where a term has opinions that the splits leave out. */

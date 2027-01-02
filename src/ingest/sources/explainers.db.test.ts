@@ -21,6 +21,7 @@ import type {
   ExplainerClient,
   ExplainersSkipped,
 } from "../../explainers/model";
+import { courtsPage } from "../../queries/courts";
 import { runSource } from "../run";
 import { explainers as source } from "./explainers";
 
@@ -285,6 +286,30 @@ test("writes it again when the file, a fact, or the instructions changed", async
     promptVersion: 1,
     generatedAt: hoursLater(1),
   });
+});
+
+test("the page shows what was written until the opinion is revised, and again once it is rewritten", async () => {
+  const shown = async () =>
+    (await courtsPage(db, 2026)).opinions[0]?.explainer?.generatedAt;
+  await addOpinions(1);
+  await run();
+  expect(await shown()).toEqual(now);
+  await db.insert(courtOpinionRevisions).values({
+    term: 2026,
+    rNumber: 1,
+    revisedOn: "2026-12-30",
+    diffUrl: "https://www.supremecourt.gov/opinions/26pdf/diff1.pdf",
+    firstSeenAt: now,
+  });
+  expect(await shown()).toBeUndefined();
+  // The opinion keeps failing, so the old text stays stored, and hidden.
+  const court = () => new Response("%PDF-1.6 revised");
+  await run({ court, api: () => answer("", "refusal"), at: hoursLater(1) });
+  expect(await storedKeys()).toEqual(["2026-1"]);
+  expect(await shown()).toBeUndefined();
+  await change(1, { courtSummary: "New words." });
+  await run({ court, at: hoursLater(2) });
+  expect(await shown()).toEqual(hoursLater(2));
 });
 
 test("stops at the deadline and keeps what it has", async () => {

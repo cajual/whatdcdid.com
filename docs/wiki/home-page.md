@@ -52,7 +52,7 @@ While bills are loading, a count of zero can be a number that is missing. New la
 
 ## Far from the norm
 
-`furthestFromNorm` in `src/lib/norms.ts` takes the tallies that [the page on how each member voted](party-votes.md) has, from the same query. It compares only members listed in every vote of their chamber. It names the member furthest from the median in either direction. Of several equally far it takes the first by name and says how many more there are. A measure on which nobody differs is left out. The first votes of a Congress can leave nobody far from the median. The members are then from the Congress before, and the chapter says so, unless the reader chose the Congress. The page gives no reason, and says that the record has none.
+`furthestFromNorm` in `src/lib/norms.ts` takes the tallies that [the page on how each member voted](party-votes.md) has, from the same query. It compares only members listed in every vote of their chamber. It names the member furthest from the median in either direction. Of several equally far it takes the first by name and says how many more there are. `aroundMedian` in the same file compares the distances in whole numbers, because shares as floating-point numbers can differ where the counts are equally far on either side of the median. [The courts page](courts-page.md) uses it too. A measure on which nobody differs is left out. The first votes of a Congress can leave nobody far from the median. The members are then from the Congress before, and the chapter says so, unless the reader chose the Congress. The page gives no reason, and says that the record has none.
 
 ## Explanations
 

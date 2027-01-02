@@ -19,6 +19,7 @@ import {
   type TermCounts,
   termCounts,
 } from "../supreme-court/summary";
+import { type Explainer, opinionExplainers } from "./explainers";
 import { inSnapshot } from "./snapshot";
 
 // The rules are in docs/wiki/courts-page.md.
@@ -47,6 +48,8 @@ export interface OpinionRow {
   } | null;
   /** Of every justice on the Court that day, or none. */
   positions: { justiceCode: string; position: Position }[];
+  /** What a model wrote about it as it is now, or null. */
+  explainer: Explainer | null;
 }
 
 export interface ArgumentRow {
@@ -234,14 +237,18 @@ export function courtsPage(db: Db, term: number): Promise<CourtsPage> {
       .leftJoin(courtJudgments, readJudgment)
       .where(eq(courtOpinions.term, term))
       .orderBy(desc(courtOpinions.decidedOn), desc(courtOpinions.rNumber));
-    const revisions = await snapshot
-      .select({
-        rNumber: courtOpinionRevisions.rNumber,
-        revisedOn: courtOpinionRevisions.revisedOn,
-      })
-      .from(courtOpinionRevisions)
-      .where(eq(courtOpinionRevisions.term, term))
-      .orderBy(asc(courtOpinionRevisions.revisedOn));
+    // What belongs to a list is read only if the list has a record.
+    const hasOpinions = opinions.length > 0;
+    const revisions = hasOpinions
+      ? await snapshot
+          .select({
+            rNumber: courtOpinionRevisions.rNumber,
+            revisedOn: courtOpinionRevisions.revisedOn,
+          })
+          .from(courtOpinionRevisions)
+          .where(eq(courtOpinionRevisions.term, term))
+          .orderBy(asc(courtOpinionRevisions.revisedOn))
+      : [];
     const argued = await snapshot
       .select({
         docketNumber: courtArguments.docketNumber,
@@ -252,26 +259,35 @@ export function courtsPage(db: Db, term: number): Promise<CourtsPage> {
       .from(courtArguments)
       .where(eq(courtArguments.term, term));
     // All of them, because a docket number as printed can name several cases. A term has under 100.
-    const ofArguments = await snapshot
-      .select({
-        docketNumber: courtOpinions.docketNumber,
-        term: courtOpinions.term,
-        rNumber: courtOpinions.rNumber,
-        decidedOn: courtOpinions.decidedOn,
-      })
-      .from(courtOpinions)
-      .where(gte(courtOpinions.term, term))
-      .orderBy(asc(courtOpinions.term), asc(courtOpinions.rNumber));
+    const ofArguments =
+      argued.length > 0
+        ? await snapshot
+            .select({
+              docketNumber: courtOpinions.docketNumber,
+              term: courtOpinions.term,
+              rNumber: courtOpinions.rNumber,
+              decidedOn: courtOpinions.decidedOn,
+            })
+            .from(courtOpinions)
+            .where(gte(courtOpinions.term, term))
+            .orderBy(asc(courtOpinions.term), asc(courtOpinions.rNumber))
+        : [];
 
-    const ofOpinions = await snapshot
-      .select({
-        docketNumber: courtArguments.docketNumber,
-        arguedOn: courtArguments.arguedOn,
-        transcriptUrl: courtArguments.transcriptUrl,
-      })
-      .from(courtArguments)
-      .where(lte(courtArguments.term, term))
-      .orderBy(asc(courtArguments.arguedOn));
+    const ofOpinions = hasOpinions
+      ? await snapshot
+          .select({
+            docketNumber: courtArguments.docketNumber,
+            arguedOn: courtArguments.arguedOn,
+            transcriptUrl: courtArguments.transcriptUrl,
+          })
+          .from(courtArguments)
+          .where(lte(courtArguments.term, term))
+          .orderBy(asc(courtArguments.arguedOn))
+      : [];
+
+    const explained = hasOpinions
+      ? await opinionExplainers(snapshot, term)
+      : new Map<number, Explainer>();
 
     const counts = termCounts(run?.summary ?? null, term);
     const next = termCounts(run?.summary ?? null, term + 1);
@@ -290,6 +306,7 @@ export function courtsPage(db: Db, term: number): Promise<CourtsPage> {
               arguedOn <= opinion.decidedOn,
           )
           .map(({ docketNumber: _, ...argument }) => argument),
+        explainer: explained.get(opinion.rNumber) ?? null,
       })),
       arguments: argued
         .toSorted(

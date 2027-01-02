@@ -1,44 +1,44 @@
 ---
 import { positionMeanings } from "../lib/court-results";
-import { type Bench, type Mark, marksIn, markWords } from "../lib/courts";
+import { type Position, positionWords } from "../lib/courts";
 import JusticeSeat from "./JusticeSeat.astro";
 
-// The key to the drawings of the bench on a page or a card, with only the marks they use.
+// The key to the seats on the cards, with only the positions they have.
 
-type Props = { drawings: Bench[] };
+type Props = { positions: Position[] };
 
-const marks = marksIn(Astro.props.drawings);
-const meanings: Partial<Record<Mark, string>> = positionMeanings;
+const { positions } = Astro.props;
 ---
 
 <ul role="list" aria-label="Key to the seats">
   {
-    marks.map((mark) => (
-      <li><svg viewBox="0 -9 24 33" aria-hidden="true"><JusticeSeat mark={mark} /></svg><span><b>{markWords[mark]}</b>{meanings[mark] && <>: {meanings[mark]}</>}</span></li>
+    positions.map((position) => (
+      <li><svg viewBox="0 0 24 24" aria-hidden="true"><JusticeSeat mark={position} /></svg><span><b>{positionWords[position]}</b>: {positionMeanings[position]}</span></li>
     ))
   }
 </ul>
 
 <style>
   ul {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.2rem 1.4rem;
-    margin: var(--space-2) 0 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    gap: 0.6rem 1.8rem;
+    margin: 1rem 0 0;
     padding: 0;
-    color: var(--muted);
-    font: var(--text-sm) / 1.5 var(--sans);
+    font-size: 0.95rem;
+    line-height: 1.35;
     list-style: none;
   }
 
   li {
     display: flex;
-    gap: 0.5rem;
+    gap: 0.6rem;
     align-items: center;
   }
 
   svg {
-    width: 1.5rem;
+    flex: none;
+    width: 1.7rem;
     overflow: visible;
   }
 </style>
