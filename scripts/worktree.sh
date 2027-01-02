@@ -46,7 +46,7 @@ fi
 taken=$(git -C "$root" worktree list --porcelain | sed -n 's/^worktree //p' | node -e '
 const { readFileSync } = require("node:fs");
 const { parseEnv } = require("node:util");
-const port = String(4329 + 20 * Number(process.argv[1]));
+const port = 4329 + 20 * Number(process.argv[1]);
 const databases = [`whatdcdid_w${process.argv[1]}_test`, `whatdcdid_w${process.argv[1]}_e2e_test`];
 for (const path of readFileSync(0, "utf8").split("\n").filter(Boolean)) {
   let text;
@@ -63,7 +63,9 @@ for (const path of readFileSync(0, "utf8").split("\n").filter(Boolean)) {
       return "";
     }
   });
-  if (values.E2E_PORT === port || names.some((name) => databases.includes(name)))
+  // Within twenty ports, so that a worktree made when the slots were ten apart counts too.
+  const isNear = values.E2E_PORT !== undefined && Math.abs(Number(values.E2E_PORT) - port) < 20;
+  if (isNear || names.some((name) => databases.includes(name)))
     console.log(path);
 }' "$slot")
 if [[ -n $taken ]]; then
