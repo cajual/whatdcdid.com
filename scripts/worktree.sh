@@ -8,7 +8,7 @@
 # test databases and browser-test ports of its own. <slot> is a number from 1 to 9 that no
 # other worktree has (the script refuses a taken one, and a worktree keeps its slot until it
 # is removed); it names the databases (whatdcdid_w<slot>_test and
-# whatdcdid_w<slot>_e2e_test) and sets the ports (4329 + 10 x slot, and the two above it).
+# whatdcdid_w<slot>_e2e_test) and sets the ports (4329 + 20 x slot, and the nineteen above it).
 # The tests create those databases when they first run. The development database is shared;
 # start and stop it (`pnpm run db:up`, `pnpm run db:down`) only in the main checkout.
 #
@@ -46,7 +46,7 @@ fi
 taken=$(git -C "$root" worktree list --porcelain | sed -n 's/^worktree //p' | node -e '
 const { readFileSync } = require("node:fs");
 const { parseEnv } = require("node:util");
-const port = String(4329 + 10 * Number(process.argv[1]));
+const port = String(4329 + 20 * Number(process.argv[1]));
 const databases = [`whatdcdid_w${process.argv[1]}_test`, `whatdcdid_w${process.argv[1]}_e2e_test`];
 for (const path of readFileSync(0, "utf8").split("\n").filter(Boolean)) {
   let text;
@@ -103,7 +103,7 @@ for (const [name, database] of [
   address.pathname = `/${database}`;
   lines.push(`${name}=${address.href}`);
 }
-lines.push(`E2E_PORT=${4329 + 10 * Number(slot)}`);
+lines.push(`E2E_PORT=${4329 + 20 * Number(slot)}`);
 console.log(lines.join("\n"));
 NODE
 

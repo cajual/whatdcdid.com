@@ -705,3 +705,7 @@ The list of members has the look of the other rebuilt pages, with its members di
 ## [2027-01-02] update | The nominations page in the poster design, on the president's line
 
 `/nominations` is rebuilt as a stretch of the president's line and moved from the section Agencies to the president's. [The nominations page](nominations-page.md#the-line) says where the line goes into the ground, how the marks show the colour behind them, when the two stickers are shown, and where the last stop leads in a Congress without a Senate vote on a nomination. Design system, the votes pages, and the president's page say where the lines meet now. Conventions says which ports the browser tests use.
+
+## [2027-01-02] fix | Twenty ports for each worktree's browser tests
+
+`scripts/worktree.sh` now spaces the slots twenty ports apart. The specs of the list of bills and of nominations use offsets 10 and 11, which were the first two ports of the next slot, so the browser tests of two neighbouring worktrees could answer each other. See [conventions](conventions.md).
