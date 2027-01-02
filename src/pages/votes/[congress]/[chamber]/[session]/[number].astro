@@ -1,10 +1,13 @@
 ---
-import KeyFigures from "../../../../../components/KeyFigures.astro";
+import Photo from "../../../../../components/home/Photo.astro";
+import MetroLane from "../../../../../components/MetroLane.astro";
 import ResultBar from "../../../../../components/ResultBar.astro";
 import Sources from "../../../../../components/Sources.astro";
+import Sticker from "../../../../../components/Sticker.astro";
 import VoteBar from "../../../../../components/VoteBar.astro";
 import VoteMembers from "../../../../../components/VoteMembers.astro";
 import VotePartyTable from "../../../../../components/VotePartyTable.astro";
+import KeepGoing from "../../../../../components/votes/KeepGoing.astro";
 import { db } from "../../../../../db/instance";
 import Base from "../../../../../layouts/Base.astro";
 import {
@@ -14,9 +17,11 @@ import {
   formatCount,
   formatDate,
 } from "../../../../../lib/format";
-import type { IconName } from "../../../../../lib/icons";
 import { afterVote } from "../../../../../lib/next-pages";
+import { now } from "../../../../../lib/now";
+import { resultScale } from "../../../../../lib/result-bar";
 import { SITE_NAME, votePath, votesPath } from "../../../../../lib/site";
+import { partyFacts } from "../../../../../lib/vote-page";
 import { parseVoteParams } from "../../../../../lib/vote-params";
 import {
   excerpt,
@@ -28,7 +33,9 @@ import {
   voteKindLabels,
   voteShortName,
 } from "../../../../../lib/votes";
+import { shownCongresses } from "../../../../../queries/shown-congresses";
 import { votePage } from "../../../../../queries/votes";
+import "../../../../../styles/vote.css";
 
 // What each part shows, and when it is left out, is in docs/wiki/votes-pages.md.
 
@@ -42,6 +49,7 @@ const found =
     cast: searchParams.get("cast") ?? undefined,
   }));
 if (!found) return new Response(null, { status: 404 });
+const shown = await shownCongresses(db, null, now());
 const { updated, sources, behind, ...names } = found;
 const { vote, groups } = names;
 
@@ -61,22 +69,20 @@ const bars = hasSides
   ? groups.filter(({ key }) => key === "yea" || key === "nay")
   : groups;
 
-const castIcons: Record<string, IconName> = {
-  yea: "yes",
-  nay: "no",
-  present: "present",
-  "not-voting": "absent",
-};
+// Without a yes or a no there is no bar, and the line has nothing to go under.
+const scale = hasSides ? resultScale(groups, vote.requirement) : null;
+const facts = hasSides ? partyFacts(groups) : null;
+
 /** The names on this page, limited to a cast and a party. */
 const namesPath = (party: string, cast: string) =>
   `${votePath(vote)}?${new URLSearchParams({ ...(party && { party }), cast })}#members`;
 const figures = groups.map(({ key, label, total }) => ({
   label,
   value: formatCount(total),
-  // In an election the groups are the people voted for.
-  icon: castIcons[key] ?? "person",
+  isSide: hasSides && (key === "yea" || key === "nay"),
   href: total > 0 ? namesPath("", key) : undefined,
 }));
+const about = subject || amendment || bill;
 ---
 
 <Base
@@ -85,139 +91,174 @@ const figures = groups.map(({ key, label, total }) => ({
   sources={sources}
   behind={behind}
   trail={{ congress: vote.congress, above: [{ label: "Votes", href: votesPath({ congress: vote.congress }) }], current: shortName }}
-  next={afterVote({ ...vote, bill: bill?.title == null ? null : bill })}
+  credit="Photographs: Carol M. Highsmith Archive, Library of Congress"
 >
-  <p class="label" slot="head">
-    {chamberNames[vote.chamber]} · <time datetime={vote.votedOn}>{formatDate(vote.votedOn)}</time> · <span>{shortName}</span>
-  </p>
-  <h1 slot="head">{headline}</h1>
-  {outcome && <p class="outcome" slot="head">{outcome}</p>}
-  <div class="about">
-    {
-      subject && (
-        <p>
-          <span class="note">Title in the Senate's record:</span>{" "}
-          {lead ?? subject}
-        </p>
-      )
-    }
-    {
-      lead && (
-        <details>
-          <summary>Read the whole title</summary>
-          <p>{subject}</p>
-        </details>
-      )
-    }
-    {amendment && <p><span class="note">Amendment:</span> {amendment}</p>}
-    {
-      bill && (
-        <p>
-          {bill.title === null ? billLabel(bill.type, bill.number) : (
-            <>
-              <a class="bill" href={billPath(bill.congress, bill.type, bill.number)}>{billLabel(bill.type, bill.number)}</a>{" "}
-              <span class="note">Title on Congress.gov:</span>{" "}
-              <cite>{bill.title}</cite>
-            </>
-          )}
-        </p>
-      )
-    }
+  <div slot="head" class="poster-of-vote">
+    <h1>{headline}</h1>
+    <div class="when">
+      {outcome && <p class="outcome">{outcome}</p>}
+      <p class="label">
+        {chamberNames[vote.chamber]} · <time datetime={vote.votedOn}>{formatDate(vote.votedOn)}</time> · <span>{shortName}</span>
+      </p>
+    </div>
+    <div class="dome"><Photo name="dome-cut" sizes="(min-width: 700px) 18vw, 31vw" eager /></div>
   </div>
-
-  <div class="record">
-    <section>
-      <h2>The count</h2>
-      <KeyFigures figures={figures} />
-      <div class="card">
-        {hasSides && <ResultBar groups={groups} requirement={vote.requirement} />}
-        <VoteBar groups={bars} />
+  <div slot="wide" class="votes-page vote-page">
+    <section class="stretch" aria-labelledby="count">
+      <div class="metro first">
+        <span class="port out" aria-hidden="true"></span>
+        {about && (
+          <div class="about">
+            {subject && (
+              <p>
+                <span class="note">Title in the Senate's record:</span>{" "}
+                {lead ?? subject}
+              </p>
+            )}
+            {lead && (
+              <details>
+                <summary>Read the whole title</summary>
+                <p>{subject}</p>
+              </details>
+            )}
+            {amendment && <p><span class="note">Amendment:</span> {amendment}</p>}
+            {bill && (
+              <p>
+                {bill.title === null ? billLabel(bill.type, bill.number) : (
+                  <>
+                    <a class="bill" href={billPath(bill.congress, bill.type, bill.number)}>{billLabel(bill.type, bill.number)}</a>{" "}
+                    <span class="note">Title on Congress.gov:</span>{" "}
+                    <cite>{bill.title}</cite>
+                  </>
+                )}
+              </p>
+            )}
+          </div>
+        )}
+        <h2 id="count"><span class="metro-station" aria-hidden="true"></span>The count</h2>
+        <dl class="numbers">
+          {figures.map(({ label, value, isSide, href }) => (
+            <div class:list={["figure", { side: isSide, linked: href }]}>
+              <dt>{href ? <a class="cover" href={href}>{label}</a> : label}</dt>{" "}
+              <dd>{value}</dd>{" "}
+            </div>
+          ))}
+        </dl>
+        {scale && <span class="port into" aria-hidden="true"></span>}
       </div>
-      {hasSides && <VotePartyTable groups={groups} hrefOf={namesPath} />}
     </section>
-
-    <section>
-      <h2>What kind of vote this is</h2>
-      <p class="kind">{voteKindLabels[vote.kind]}</p>
-      {sentence && <p>{sentence}</p>}
-      {requirement && <p>{requirement}</p>}
-      {tie && <p>{tie}</p>}
-      <p>Recorded result: {vote.resultText}</p>
-      <p class="note"><a href="/methodology#votes">How votes are recorded</a></p>
+    {scale && <ResultBar groups={groups} requirement={vote.requirement} />}
+    <section class="stretch" aria-labelledby="kind">
+      <div class="metro">
+        {scale && <span class="port out" aria-hidden="true"></span>}
+        <h2 id="kind"><span class="metro-station" aria-hidden="true"></span>What kind of vote this is</h2>
+        <div class="kind">
+          <p class="name">{voteKindLabels[vote.kind]}</p>
+          <div>
+            {sentence && <p>{sentence}</p>}
+            {requirement && <p>{requirement}</p>}
+            {tie && <p>{tie}</p>}
+            <p>Recorded result: {vote.resultText}</p>
+            <p class="how"><a href="/methodology#votes">How votes are recorded</a></p>
+          </div>
+        </div>
+      </div>
     </section>
+    <div class="stretch"><MetroLane /></div>
+    <section class="stretch chapter split" aria-labelledby="by-party">
+      <div class="metro on-right">
+        <h2 id="by-party"><span class="metro-station" aria-hidden="true"></span>By party</h2>
+        <div class:list={["charts", { "with-table": hasSides }]}>
+          <div>
+            {facts && (
+              <div class="sides">
+                <p class="say">{facts.sentence}</p>
+                <p class="how"><a href="/methodology#party-votes">How this is counted</a></p>
+              </div>
+            )}
+            <VoteBar groups={bars} />
+          </div>
+          {hasSides && (
+            <div>
+              {facts?.crossed && <div class="fact"><Sticker {...facts.crossed} /></div>}
+              <VotePartyTable groups={groups} hrefOf={namesPath} />
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+    <div class="stretch"><MetroLane back /></div>
+    <VoteMembers {...names} />
+    <KeepGoing stations={afterVote({ ...vote, bill: bill?.title == null ? null : bill }, shown)} />
+    {source && <div class="stretch sources"><Sources items={[{ label: `See this vote on ${source.label}`, href: source.href }]} /></div>}
   </div>
-
-  <VoteMembers {...names} />
-
-  {source && <Sources items={[{ label: `See this vote on ${source.label}`, href: source.href }]} />}
 </Base>
 
 <style>
-  .label {
-    margin-bottom: var(--space-2);
-    color: var(--muted);
-    font: 600 0.95rem / 1.5 var(--head);
-    letter-spacing: 0.02em;
-    text-transform: uppercase;
+  /* The dome stands on the lower edge of the title's colour, which is this far below. */
+  .poster-of-vote {
+    --below: clamp(1.75rem, 1rem + 2vw, 3.5rem);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 31vw;
+    column-gap: 1rem;
+  }
+
+  h1 {
+    grid-column: 1 / -1;
+  }
+
+  .when {
+    display: grid;
+    align-content: end;
+    gap: 0.8rem;
+  }
+
+  .dome {
+    margin: 0.5rem calc(-0.5 * var(--gutter)) calc(-1 * var(--below)) 0;
+    filter: drop-shadow(-0.5rem 0.4rem 0 #ff7b2e);
+  }
+
+  .dome :global(img) {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  :global([data-theme="dark"]) .dome {
+    filter: brightness(0.82) drop-shadow(-0.5rem 0.4rem 0 #7a5800);
+  }
+
+  .when p {
+    margin: 0;
+  }
+
+  .when .outcome {
+    font: 900 clamp(2rem, 1.2rem + 2.6vw, 4rem) / 1 var(--head);
+  }
+
+  .when .label {
+    font: 700 1.1rem / 1.4 var(--head);
   }
 
   .label > * {
     white-space: nowrap;
   }
 
-  .outcome {
-    font: 700 var(--text-xl) / 1.1 var(--head);
-  }
+  @media (width >= 700px) {
+    .poster-of-vote {
+      grid-template-columns: minmax(0, 1fr) 18vw;
+      grid-template-rows: auto 1fr;
+      column-gap: 3rem;
+    }
 
-  .about p {
-    margin-bottom: var(--space-2);
-    text-wrap: pretty;
-  }
+    h1 {
+      grid-column: 1;
+    }
 
-  .bill {
-    font-weight: 700;
-    white-space: nowrap;
-  }
-
-  .note {
-    color: var(--muted);
-    font-size: var(--text-sm);
-  }
-
-  cite {
-    font-style: normal;
-  }
-
-  summary {
-    padding-block: var(--space-2);
-    font-size: var(--text-sm);
-    font-weight: 600;
-    cursor: pointer;
-  }
-
-  .record {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-5) 2rem;
-    align-items: start;
-    margin-top: var(--space-4);
-  }
-
-  .record > section {
-    margin-top: 0;
-  }
-
-  .card {
-    margin-bottom: var(--space-3);
-  }
-
-  .kind {
-    font: 700 1.45rem / 1.1 var(--head);
-  }
-
-  @media (min-width: 62rem) {
-    .record {
-      grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+    .dome {
+      grid-area: 1 / 2 / 3 / 3;
+      align-self: end;
+      margin: 0 0 calc(-1 * var(--below));
     }
   }
 </style>
