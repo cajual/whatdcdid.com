@@ -689,3 +689,7 @@ Several places on the courts page gave the number of opinions the site has as th
 ## [2027-01-01] fix | The home page does not count a part of the Court's term as the whole
 
 The home page gave the number of opinions the site has as the number in the last complete term, also when the lists were last read before its end or an opinion could not be read. [The home page](home-page.md#the-terms-of-the-court) says what it says instead.
+
+## [2027-01-02] update | The list of members in the poster design
+
+The list of members has the look of the other rebuilt pages, with its members divided by letter and two callouts. [The members pages](members-pages.md#the-list) says what each part counts, when the callouts are left out, and why there is none on how far a state is from the median.
