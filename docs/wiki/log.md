@@ -694,6 +694,10 @@ The home page gave the number of opinions the site has as the number in the last
 
 Congress.gov did not answer for about 90 minutes in the night of 2027-01-02, and Railway reported three runs as crashes. [Architecture](architecture.md#the-exit-code) says which failures of a source now leave the exit code at 0, why the limit is 6 hours, and which outages still give 1.
 
+## [2027-01-02] update | The list of members in the poster design
+
+The list of members has the look of the other rebuilt pages, with its members divided by letter and two callouts. [The members pages](members-pages.md#the-list) says what each part counts, when the callouts are left out, and why there is none on how far a state is from the median.
+
 ## [2027-01-02] update | The page of a vote in the poster design
 
 `/votes/119/house/2/74` and the other pages of one vote are rebuilt as a stretch of the line of Congress. The votes pages say in which order the parts come, when the line goes under the result bar, when the page says that a vote was a party-line vote, and where "Keep going" leads at the start of a Congress.
