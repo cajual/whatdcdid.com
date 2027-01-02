@@ -4,7 +4,7 @@ import type { resultCounts, splitCounts } from "./court-results";
 import { monthOf } from "./courts";
 import { formatCount } from "./format";
 import { type Fact, opinionsMonthFact } from "./home-facts";
-import { medianOf } from "./norms";
+import { aroundMedian } from "./norms";
 
 // What the page on the Supreme Court works out from the opinions of a term, besides its lists.
 // The rules are in docs/wiki/courts-page.md.
@@ -107,16 +107,14 @@ export function majorityNorm(opinions: Pick<OpinionRow, "positions">[]): {
           },
         ];
   });
-  const median = medianOf(shares.map(({ part, whole }) => part / whole));
-  if (median === null) return null;
-  const distance = ({ part, whole }: MajorityShare) =>
-    Math.abs(part / whole - median);
-  const sorted = shares.toSorted((a, b) => distance(b) - distance(a));
+  const norm = aroundMedian(shares);
+  if (!norm) return null;
+  const sorted = shares.toSorted(norm.compare);
   const [first, second] = sorted;
-  if (!first || distance(first) === 0) return null;
+  if (!first || !norm.isAway(first)) return null;
   return {
     read: read.length,
-    median,
+    median: norm.median,
     shares: sorted,
     leftOut:
       new Set(
@@ -124,7 +122,7 @@ export function majorityNorm(opinions: Pick<OpinionRow, "positions">[]): {
           positions.map(({ justiceCode }) => justiceCode),
         ),
       ).size - shares.length,
-    furthest: second && distance(first) === distance(second) ? null : first,
+    furthest: second && norm.compare(first, second) === 0 ? null : first,
   };
 }
 

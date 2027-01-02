@@ -665,3 +665,7 @@ The key of the chart by month on the courts page says why a month has no number.
 ## [2027-01-01] fix | The order of the styles of the courts page
 
 The courts page says why `courts.css` imports `votes.css`, and that the colours of its parts are checked in the built site.
+
+## [2027-01-01] fix | Ties on either side of a median
+
+Two shares equally far above and below the median did not count as a tie, because their distances were compared as floating-point numbers. The courts page then named one justice, and the home page and the page on votes did not count the other member. [The home page](home-page.md#far-from-the-norm) says how distances are compared now.

@@ -167,6 +167,33 @@ test("there is no norm with few opinions or when nobody differs, and no furthest
   expect(tie?.furthest).toBeNull();
 });
 
+/** One opinion for each index, in which each justice was in the majority so many times of 20. */
+const inMajority = (counts: Record<string, number>) =>
+  Array.from({ length: 20 }, (_, index) => ({
+    positions: Object.entries(counts).map(([justiceCode, count]) => ({
+      justiceCode,
+      position: index < count ? ("majority" as const) : ("dissented" as const),
+    })),
+  }));
+
+test("justices equally far on either side of the median are a tie, which names nobody", () => {
+  // As floating-point numbers, 0.9 - 0.8 and 0.8 - 0.7 differ.
+  const odd = majorityNorm(inMajority({ R: 18, T: 16, KJ: 14 }));
+  expect(odd?.median).toBe(0.8);
+  expect(odd?.furthest).toBeNull();
+  // The median is halfway between 15 and 17 of 20.
+  const even = majorityNorm(inMajority({ R: 18, T: 17, KJ: 15, EK: 14 }));
+  expect(even?.median).toBe(0.8);
+  expect(even?.furthest).toBeNull();
+  // One opinion more is further, on either side.
+  expect(
+    majorityNorm(inMajority({ R: 19, T: 16, KJ: 14 }))?.furthest?.name,
+  ).toBe("Roberts");
+  expect(
+    majorityNorm(inMajority({ R: 18, T: 16, KJ: 13 }))?.furthest?.name,
+  ).toBe("Jackson");
+});
+
 test("the callout stands after whole months with at least five opinions", () => {
   const months = (opinions: OpinionRow[]) =>
     opinionStretches(opinions).map((stretch) =>
