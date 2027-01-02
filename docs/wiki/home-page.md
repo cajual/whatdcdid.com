@@ -13,7 +13,7 @@ The page is a row of chapters, each on its own colour, with four metro lines run
 | Bills by topic | The topics that have a bill | No bill has a topic |
 | Far from the norm | The member furthest from the median, for each chamber and measure | No votes are stored |
 | President | Executive orders, documents, the orders by month, nominations | `noPresidentSentences` gives the reason |
-| Courts | The last complete term, the current one, the splits, the results | The dots without a count of votes, and the banner without a reversal |
+| Courts | The last complete term, the current one, the splits, the results | The dots without a count of votes, and the banner without a reversal. The words of a number, if [the site has only a part of the term](#the-terms-of-the-court) |
 | Money | The debt, the deficit, the debt by year | One sentence before the first load |
 | Who is in Congress | The two seat charts | As on [the members list](members-pages.md#the-list) |
 | Where to go next | A search field and five doors | Never |
@@ -53,6 +53,12 @@ While bills are loading, a count of zero can be a number that is missing. New la
 ## Far from the norm
 
 `furthestFromNorm` in `src/lib/norms.ts` takes the tallies that [the page on how each member voted](party-votes.md) has, from the same query. It compares only members listed in every vote of their chamber. It names the member furthest from the median in either direction. Of several equally far it takes the first by name and says how many more there are. `aroundMedian` in the same file compares the distances in whole numbers, because shares as floating-point numbers can differ where the counts are equally far on either side of the median. [The courts page](courts-page.md) uses it too. A measure on which nobody differs is left out. The first votes of a Congress can leave nobody far from the median. The members are then from the Congress before, and the chapter says so, unless the reader chose the Congress. The page gives no reason, and says that the record has none.
+
+## The terms of the Court
+
+"The last complete term" has ended, but this site can have only a part of it: the lists may have been read last before its end, or an opinion could not be read. `hasWholeTerm` decides that, as on [the courts page](courts-page.md#what-each-figure-counts). Without the whole term the large figure, the sticker, and the strip count the opinions "this site has so far from" it, and the branch says "so far". `courtsSummary` gets the time of the last read in the query it already had.
+
+One run reads both terms, so the day of an old read is given once for both. It is there only if a number can still grow: the current term has one, or the last term was read before its end. A rejected opinion alone does not count, because no later one is added to a term that has ended. An opinion of the current term that could not be read is named beside that term's number, because under the large figure it would seem to be missing from the last term. A term whose list was read, but none of its opinions could be, is not called "not loaded". While the current term has no number, a sentence that names the term says why, also beside the number of the last one. The splits and the results count "on this site" and "this site has read", which holds for a part of a term too.
 
 ## Explanations
 

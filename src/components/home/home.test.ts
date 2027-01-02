@@ -57,6 +57,7 @@ const empty: HomePage = {
     opinions: null,
     counts: null,
     missing: [],
+    readAt: null,
     last: { term: 2025, opinions: [], counts: null },
     updated: null,
   },
@@ -401,13 +402,34 @@ describe("the courts", () => {
     majorityCount: number | null,
     dissentCount: number | null,
   ) => opinion({ result, isRemanded: false, majorityCount, dissentCount });
-  const withLast = (opinions: HomePage["courts"]["last"]["opinions"]) => ({
+  const counts = {
+    opinionsListed: 3,
+    opinionsRejected: 0,
+    decrees: 0,
+    summariesMalformed: 0,
+    citationsMalformed: 0,
+    revisionsMalformed: 0,
+    argumentsListed: 0,
+    argumentsRejected: 0,
+  };
+  /** Both terms were read half an hour ago, and all of them. */
+  const withLast = (
+    opinions: HomePage["courts"]["last"]["opinions"],
+    changes: Partial<HomePage["courts"]> = {},
+    lastCounts: typeof counts | null = counts,
+  ) => ({
     courts: {
       ...empty.courts,
       opinions: 3,
-      last: { ...empty.courts.last, opinions },
+      counts,
+      readAt: new Date("2026-12-15T11:30:00Z"),
+      last: { ...empty.courts.last, opinions, counts: lastCounts },
+      ...changes,
     },
   });
+  const inJune = { readAt: new Date("2026-06-10T12:00:00Z") };
+  const two = [opinion(null), opinion(null)];
+  const oneRejected = { ...counts, opinionsRejected: 1 };
 
   test("show only what the stored results support", async () => {
     const text = chapter(
@@ -438,6 +460,144 @@ describe("the courts", () => {
     );
     expect(text).toContain("Reversed: 2 of the 3 results this site has read");
     expect(text).toContain("The result of 1 more is not known to this site.");
+  });
+
+  test("give a number for the last term only if the site has all of it", async () => {
+    const whole = textOf(await render(withLast(two)));
+    expect(whole).toContain("2 Supreme Court opinions in the last complete");
+    expect(whole).toContain("2 of the 2 opinions in October Term 2025 came");
+    expect(whole).toMatch(/Last complete term 2 opinions(?! so far)/);
+    expect(whole).not.toMatch(/so far from|last read/);
+    for (const partial of [
+      withLast(two, inJune),
+      withLast(two, {}, oneRejected),
+      withLast(two, {}, null),
+      // The term ended on October 4, and a read on that day can miss an opinion of it.
+      withLast(two, { readAt: new Date("2026-10-04T20:00:00Z") }),
+    ]) {
+      const text = textOf(await render(partial));
+      expect(text).toContain(
+        "2 Supreme Court opinions this site has so far from the last complete term",
+      );
+      expect(text).toContain(
+        "2 of the 2 opinions this site has so far from October Term 2025 came",
+      );
+      expect(text).toContain("Last complete term 2 opinions so far");
+      expect(text).not.toMatch(/opinions in (the last complete|October) term/i);
+    }
+  });
+
+  test("say once how far an old read goes, for the last term and the current one", async () => {
+    const old = (day: string) =>
+      `The Court's list was last read on ${day}, so a later opinion is not here yet.`;
+    for (const [readAt, day] of [
+      [inJune.readAt, "June 10, 2026"],
+      // The last term is whole by then, and the current one is not.
+      [new Date("2026-11-20T12:00:00Z"), "November 20, 2026"],
+    ] as const) {
+      const text = chapter(await render(withLast(two, { readAt })), "courts");
+      expect(text.split(old(day))).toHaveLength(2);
+    }
+    expect(
+      chapter(
+        await render(
+          withLast(two, {
+            opinions: null,
+            readAt: new Date("2026-11-20T12:00:00Z"),
+          }),
+        ),
+        "courts",
+      ),
+    ).not.toContain("last read");
+  });
+
+  // The days of the last read: the last term ended on October 4, 2026.
+  const reads = [
+    { read: "2026-06-10T12:00:00Z", at: now, isOld: true, hasEnded: false },
+    { read: "2026-11-20T12:00:00Z", at: now, isOld: true, hasEnded: true },
+    {
+      read: "2026-10-04T20:00:00Z",
+      at: new Date("2026-10-05T12:00:00Z"),
+      isOld: false,
+      hasEnded: false,
+    },
+    { read: "2026-12-15T11:30:00Z", at: now, isOld: false, hasEnded: true },
+  ];
+  test.each(
+    reads.flatMap((each) =>
+      [0, 1].flatMap((opinionsRejected) =>
+        [3, null].map((opinions) => ({ ...each, opinionsRejected, opinions })),
+      ),
+    ),
+  )(
+    "read on $read with $opinionsRejected rejected and $opinions this term, give the day of an old read only if a number can grow",
+    async ({ read, at, isOld, hasEnded, opinionsRejected, opinions }) => {
+      const text = chapter(
+        await render(
+          withLast(
+            two,
+            { opinions, readAt: new Date(read) },
+            { ...counts, opinionsRejected },
+          ),
+          at,
+        ),
+        "courts",
+      );
+      const canGrow = !hasEnded || opinions !== null;
+      expect(text.includes("so a later opinion is not here yet")).toBe(
+        isOld && canGrow,
+      );
+    },
+  );
+
+  test("put an unread opinion of the current term beside that term's number", async () => {
+    const text = chapter(
+      await render(withLast(two, { counts: oneRejected })),
+      "courts",
+    );
+    expect(text).toContain(
+      "3 Opinions this term Listed by the Court since the term began on October 5, 2026. 1 opinion in the Court's list could not be read, so the number of opinions may be up to 1 too low.",
+    );
+    expect(text.match(/could not be read/g)).toHaveLength(1);
+  });
+
+  test("say why the current term has no number beside that of the last one", async () => {
+    const current = async (changes: Partial<HomePage["courts"]>) =>
+      chapter(
+        await render(withLast(two, { opinions: null, ...changes })),
+        "courts",
+      );
+    const unread = await current({
+      counts: { ...counts, opinionsListed: 2, opinionsRejected: 2 },
+    });
+    expect(unread).toContain("2 Supreme Court opinions in the last complete");
+    expect(unread).toContain(
+      "This site could not read any opinion in the Court's list for October Term 2026.",
+    );
+    expect(unread).not.toMatch(/Opinions this term|too low/);
+    expect(await current({ counts: null })).toContain(
+      "This site has not loaded the Court's lists for October Term 2026 yet.",
+    );
+    expect(
+      await current({ counts: null, missing: ["opinions", "arguments"] }),
+    ).toContain(
+      "The Court had not posted its lists of opinions and arguments for October Term 2026 when this site last looked.",
+    );
+  });
+
+  test("do not say that a list was not loaded when its opinions could not be read", async () => {
+    const text = chapter(
+      await render(
+        withLast([], { opinions: null, counts: oneRejected }, oneRejected),
+      ),
+      "courts",
+    );
+    for (const term of [2025, 2026]) {
+      expect(text).toContain(
+        `This site could not read any opinion in the Court's list for October Term ${term}.`,
+      );
+    }
+    expect(text).not.toContain("has not loaded");
   });
 });
 

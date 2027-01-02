@@ -1,7 +1,7 @@
 import type { HomePage } from "../queries/home";
 import { toCents } from "../treasury/cents";
 import { billsPath } from "./bills-list";
-import { courtsPath, monthOf } from "./courts";
+import { courtsPath, hasWholeTerm, monthOf } from "./courts";
 import { formatCount, ordinal } from "./format";
 import { trackers } from "./home";
 import { balanceLabel, formatMoney } from "./money";
@@ -69,18 +69,22 @@ export function ordersMonthFact(months: HomePage["months"]): Fact | null {
       };
 }
 
-/** The month in which the Court decided the most cases of its last complete term. */
-export function opinionsMonthFact({
-  term,
-  opinions,
-}: HomePage["courts"]["last"]): Fact | null {
+/** What a count of a term's opinions is of. Unless the site has the whole term, the Court can have more. */
+const ofTerm = (term: number, isWhole: boolean) =>
+  `${isWhole ? "in" : "this site has so far from"} October Term ${term}`;
+
+/** The month in which the Court decided the most cases of a term. */
+export function opinionsMonthFact(
+  { term, opinions }: Pick<HomePage["courts"]["last"], "term" | "opinions">,
+  isWhole: boolean,
+): Fact | null {
   const months = Map.groupBy(opinions, ({ decidedOn }) => monthOf(decidedOn));
   const most = largestOf([...months], ([, decided]) => decided.length);
   return !most || most[1].length < 2
     ? null
     : {
         figure: formatCount(most[1].length),
-        text: `of the ${formatCount(opinions.length)} opinions in October Term ${term} came in ${formatMonth(most[0])}.`,
+        text: `of the ${formatCount(opinions.length)} opinions ${ofTerm(term, isWhole)} came in ${formatMonth(most[0])}.`,
       };
 }
 
@@ -129,11 +133,12 @@ export function stripFacts({
       presidentPath({}),
     );
   }
-  const { term, opinions } = courts.last;
+  const { term, opinions, counts: listed } = courts.last;
+  const from = ofTerm(term, hasWholeTerm(term, listed, courts.readAt));
   add(
     opinions.length,
-    `Supreme Court opinion in October Term ${term}`,
-    `Supreme Court opinions in October Term ${term}`,
+    `Supreme Court opinion ${from}`,
+    `Supreme Court opinions ${from}`,
     courtsPath(term, courts.term),
   );
   if (money.year) {

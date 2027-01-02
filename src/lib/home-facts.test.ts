@@ -66,14 +66,17 @@ test("the month with the most opinions of the last complete term", () => {
   });
   const last = {
     term: 2025,
-    counts: null,
     opinions: ["2026-01-14", "2026-06-26", "2026-06-30"].map(opinion),
   };
-  expect(opinionsMonthFact(last)).toEqual({
+  expect(opinionsMonthFact(last, true)).toEqual({
     figure: "2",
     text: "of the 3 opinions in October Term 2025 came in June 2026.",
   });
-  expect(opinionsMonthFact({ ...last, opinions: [] })).toBeNull();
+  // The Court can have more than the site does.
+  expect(opinionsMonthFact(last, false)?.text).toBe(
+    "of the 3 opinions this site has so far from October Term 2025 came in June 2026.",
+  );
+  expect(opinionsMonthFact({ ...last, opinions: [] }, true)).toBeNull();
 });
 
 const empty = {
@@ -88,6 +91,7 @@ const empty = {
     opinions: null,
     counts: null,
     missing: [],
+    readAt: null,
     last: { term: 2025, opinions: [], counts: null },
     updated: null,
   },
@@ -114,4 +118,34 @@ test("the strip leaves out what the site does not have, so it never has a zero",
       href: "/money#year",
     },
   ]);
+});
+
+test("the strip gives a number for a term of the Court only if the site has all of it", () => {
+  const { last, ...courts } = empty.courts;
+  const opinion = {
+    decidedOn: "2026-06-30",
+    docketNumber: "25-1",
+    judgment: null,
+  };
+  const stripOf = (readAt: string, opinionsRejected = 0) =>
+    stripFacts({
+      ...empty,
+      courts: {
+        ...courts,
+        readAt: new Date(readAt),
+        last: {
+          ...last,
+          opinions: [opinion, opinion],
+          counts: { opinionsRejected } as NonNullable<typeof last.counts>,
+        },
+      },
+    }).map(({ text }) => text);
+  const partial = [
+    "2 Supreme Court opinions this site has so far from October Term 2025",
+  ];
+  expect(stripOf("2026-12-15T11:30:00Z")).toEqual([
+    "2 Supreme Court opinions in October Term 2025",
+  ]);
+  expect(stripOf("2026-06-10T12:00:00Z")).toEqual(partial);
+  expect(stripOf("2026-12-15T11:30:00Z", 1)).toEqual(partial);
 });

@@ -685,3 +685,7 @@ The courts page gave the day of an old last read only beside the chart by month,
 ## [2027-01-01] fix | No part of a term counted as the whole of it
 
 Several places on the courts page gave the number of opinions the site has as the number in the term or on the Court's list, also when the last read was before the end of the term or an opinion could not be read. The courts page has the rule for every number about a term.
+
+## [2027-01-01] fix | The home page does not count a part of the Court's term as the whole
+
+The home page gave the number of opinions the site has as the number in the last complete term, also when the lists were last read before its end or an opinion could not be read. [The home page](home-page.md#the-terms-of-the-court) says what it says instead.

@@ -15,6 +15,9 @@ import {
 } from "../../lib/court-results";
 import {
   courtsPath,
+  hasWholeTerm,
+  lastReadSentence,
+  noneSentence,
   notLoadedSentence,
   opinionGapSentences,
   termSentence,
@@ -77,7 +80,7 @@ import { titlesNote, votesBehindSentence } from "../../lib/votes";
 import { stagesOf } from "../../queries/bills";
 import type { HomePage } from "../../queries/home";
 import type { Result } from "../../supreme-court/judgment";
-import { termStart } from "../../supreme-court/terms";
+import { dayInWashington, termEnd, termStart } from "../../supreme-court/terms";
 import { toCents } from "../../treasury/cents";
 import Banner from "../Banner.astro";
 import CongressSwitch from "../CongressSwitch.astro";
@@ -204,7 +207,31 @@ const facts = stripFacts(page);
 const topicFact = topicLawsFact(congresses.topics, topics.counts);
 const nominationFact = nominationVotesFact(congresses.votes, held);
 const ordersFact = ordersMonthFact(page.months);
-const opinionsFact = opinionsMonthFact(last);
+const hasWhole = hasWholeTerm(last.term, last.counts, courts.readAt);
+const opinionsFact = opinionsMonthFact(last, hasWhole);
+// One run reads both terms, so what it is too old for is said once, if a number here can lack it.
+// After the end of the last term no opinion is added to it, also if one of them could not be read.
+const canLastGrow =
+  last.counts !== null &&
+  courts.readAt !== null &&
+  dayInWashington(courts.readAt) <= termEnd(last.term);
+const lastRead =
+  canLastGrow || (courts.counts && courts.opinions !== null)
+    ? lastReadSentence(courts.term, [], courts.readAt, time)
+    : null;
+// What is missing from the current term stands with its number, and not with that of the last one.
+const listedNote = [
+  `Listed by the Court since the term began on ${formatDate(termStart(courts.term))}.`,
+  ...unreadOpinionSentences(courts.counts),
+].join(" ");
+const nothingOf = (
+  term: number,
+  counts: typeof last.counts,
+  missing: typeof courts.missing,
+) =>
+  counts
+    ? noneSentence("opinion", term, counts)
+    : notLoadedSentence(term, missing);
 
 const doors = [
   {
@@ -505,21 +532,21 @@ const doors = [
             <>
               <a class="num" href={courtsPath(last.term, courts.term)}>{formatCount(last.opinions.length)}</a>
               <div class="two">
-                <p class="say">Supreme Court opinions in the last complete term <small>{termSentence(last.term, courts.term)} An opinion is the Court's written decision.</small></p>
-                {courts.opinions !== null && (
-                  <p class="stat"><a href="/courts#opinions"><b>{formatCount(courts.opinions)}</b> Opinions this term</a> <small>Listed by the Court since the term began on {formatDate(termStart(courts.term))}</small></p>
+                <p class="say">Supreme Court opinions {hasWhole ? "in" : "this site has so far from"} the last complete term <small>{termSentence(last.term, courts.term)} An opinion is the Court's written decision.</small></p>
+                {courts.opinions === null ? <p>{nothingOf(courts.term, courts.counts, courts.missing)}</p> : (
+                  <p class="stat"><a href="/courts#opinions"><b>{formatCount(courts.opinions)}</b> Opinions this term</a> <small>{listedNote}</small></p>
                 )}
               </div>
             </>
           ) : (
             <>
-              <p class="say">{notLoadedSentence(last.term, [])}</p>
-              {courts.opinions === null ? <p>{notLoadedSentence(courts.term, courts.missing)}</p> : (
-                <p class="stat"><a href="/courts#opinions"><b>{formatCount(courts.opinions)}</b> Opinions this term</a> <small>Listed by the Court since the term began on {formatDate(termStart(courts.term))}</small></p>
+              <p class="say">{nothingOf(last.term, last.counts, [])}</p>
+              {courts.opinions === null ? <p>{nothingOf(courts.term, courts.counts, courts.missing)}</p> : (
+                <p class="stat"><a href="/courts#opinions"><b>{formatCount(courts.opinions)}</b> Opinions this term</a> <small>{listedNote}</small></p>
               )}
             </>
           )}
-          {[...opinionGapSentences(last.counts), ...unreadOpinionSentences(courts.counts)].map((sentence) => <p class="note">{sentence}</p>)}
+          {[...(lastRead ? [lastRead] : []), ...opinionGapSentences(last.counts)].map((sentence) => <p class="note">{sentence}</p>)}
         </div>
         {opinionsFact && <div class="fact"><Sticker {...opinionsFact} /></div>}
       </div>
@@ -538,7 +565,7 @@ const doors = [
           side="left"
           label="More on the courts"
           links={[
-            { label: "Last complete term", href: courtsPath(last.term, courts.term), line: last.opinions.length > 0 ? `${formatCount(last.opinions.length)} opinions` : undefined },
+            { label: "Last complete term", href: courtsPath(last.term, courts.term), line: last.opinions.length > 0 ? `${formatCount(last.opinions.length)} opinions${hasWhole ? "" : " so far"}` : undefined },
             { label: "Current term", href: "/courts", line: `Began on ${formatDate(termStart(courts.term))}` },
           ]}
         />

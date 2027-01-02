@@ -94,17 +94,17 @@ const storedLists = and(
   ),
 );
 
-/** The summary of the last run that stored the lists. */
-function listsSummary(db: Db) {
-  const latest = db
-    .select({ summary: ingestRuns.summary })
+/** A column of the last run that stored the lists. */
+function ofListsRun(
+  db: Db,
+  column: typeof ingestRuns.summary | typeof ingestRuns.finishedAt,
+) {
+  return db
+    .select({ value: column })
     .from(ingestRuns)
     .where(storedLists)
     .orderBy(desc(ingestRuns.finishedAt))
     .limit(1);
-  return sql<Record<string, unknown> | null>`${latest}`.mapWith(
-    ingestRuns.summary,
-  );
 }
 
 /** An opinion as far as the home page counts it. */
@@ -124,8 +124,10 @@ export interface CourtsSummary {
   opinions: number | null;
   counts: TermCounts | null;
   missing: CourtList[];
-  /** The last complete term, with every opinion of it that the site has. */
+  /** The last complete term, with every opinion of it that the site has. `hasWholeTerm` says if that is all. */
   last: { term: number; opinions: JudgedOpinion[]; counts: TermCounts | null };
+  /** When the last run that stored the lists finished. It can be later than `updated`. */
+  readAt: Date | null;
   updated: Date | null;
 }
 
@@ -173,7 +175,16 @@ export async function courtsSummary(
       last: sql<
         JudgedOpinion[]
       >`(select coalesce(json_agg(j), '[]') from ${judged})`,
-      summary: listsSummary(db),
+      summary: sql<Record<
+        string,
+        unknown
+      > | null>`${ofListsRun(db, ingestRuns.summary)}`.mapWith(
+        ingestRuns.summary,
+      ),
+      readAt:
+        sql<Date | null>`${ofListsRun(db, ingestRuns.finishedAt)}`.mapWith(
+          ingestRuns.finishedAt,
+        ),
       updated: latestFinish(db, "supreme-court"),
     })
     .from(sql`(select 1) as one`);
@@ -189,6 +200,7 @@ export async function courtsSummary(
       opinions: row.last,
       counts: termCounts(row.summary, term - 1),
     },
+    readAt: row.readAt,
     updated: row.updated,
   };
 }
