@@ -372,7 +372,7 @@ test("without a bill the page says so, and has no number, chart, or source", asy
   test.slow();
   await withServer(
     page,
-    9,
+    10,
     {
       DATABASE_URL: databaseWithoutRecords(process.env.E2E_DATABASE_URL ?? ""),
       E2E_NOW: e2eNowInThe120th,
