@@ -113,6 +113,11 @@ export interface NominationsPage {
   organizationCounts: { organization: string; count: number }[];
   /** How many of the confirmed ones took how many days from their receipt, the fewest first. */
   confirmedDays: { days: number; count: number }[];
+  /**
+   * The roll call that confirmed more of them than any other. Null if two confirmed as many, if it
+   * confirmed one, and on a page that is not the first of the whole list.
+   */
+  largestVote: { number: number; votedOn: string; count: number } | null;
   /** Those without an outcome that have an action of a kind the rules do not know. */
   unknownActions: number;
   list: Page<NominationRow>;
@@ -233,6 +238,25 @@ export async function hasNominationsUnder(
   return found.length > 0;
 }
 
+/** Whether a Congress has a Senate roll call on a nomination, which the list of votes would show. */
+export async function hasNominationVotes(
+  db: Db,
+  congress: number,
+): Promise<boolean> {
+  const found = await db
+    .select({ one: sql`1` })
+    .from(votes)
+    .where(
+      and(
+        eq(votes.congress, congress),
+        eq(votes.chamber, "senate"),
+        eq(votes.kind, "nomination"),
+      ),
+    )
+    .limit(1);
+  return found.length > 0;
+}
+
 /** What the page of nominations shows, in one snapshot. */
 export function nominationsPage(
   db: Db,
@@ -344,6 +368,39 @@ export function nominationsPage(
       .groupBy(days)
       .orderBy(days);
 
+    const isWhole = page === 1 && !only && organization === undefined;
+    const confirmed = stateCounts.find(
+      (counted) => counted.state === "confirmed",
+    );
+    const [first, second] =
+      isWhole && confirmed && confirmed.count > 1
+        ? await snapshot
+            .select({
+              number: nominations.outcomeVoteNumber,
+              votedOn: nominations.outcomeOn,
+              count: count(),
+            })
+            .from(nominations)
+            .where(
+              and(
+                ofCivilians,
+                eq(state, "confirmed"),
+                isNotNull(nominations.outcomeVoteNumber),
+              ),
+            )
+            // The numbers start again with each session, which the day tells apart.
+            .groupBy(nominations.outcomeVoteNumber, nominations.outcomeOn)
+            .orderBy(desc(count()))
+            .limit(2)
+        : [];
+    const largestVote =
+      first?.number != null &&
+      first.votedOn !== null &&
+      first.count > 1 &&
+      first.count !== second?.count
+        ? { number: first.number, votedOn: first.votedOn, count: first.count }
+        : null;
+
     const rows =
       total > (page - 1) * PAGE_SIZE
         ? await snapshot
@@ -412,6 +469,7 @@ export function nominationsPage(
       ),
       organizationCounts,
       confirmedDays,
+      largestVote,
       unknownActions: sum(ofOrganization, "unknownActions"),
       list: {
         items: rows.map(

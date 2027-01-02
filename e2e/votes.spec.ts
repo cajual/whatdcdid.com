@@ -259,10 +259,9 @@ test("an amendment shows the record's own word for a yes", async ({ page }) => {
     "On Agreeing to the Amendment",
   );
   await expect(page.locator("p.outcome")).toHaveText("Failed");
-  await expect(page.getByRole("heading", { level: 3 })).toHaveText([
-    /^\s*Yes\s+5\s+recorded as “Aye”\s*$/,
-    /^\s*No\s+6\s*$/,
-  ]);
+  await expect(
+    page.locator("#members").getByRole("heading", { level: 3 }),
+  ).toHaveText([/^\s*Yes\s+5\s+recorded as “Aye”\s*$/, /^\s*No\s+6\s*$/]);
 });
 
 test("an attendance call has no yes, no, or outcome", async ({ page }) => {

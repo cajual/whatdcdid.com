@@ -48,7 +48,7 @@ The page is one stretch of the president's metro line in [the poster design](des
 
 The introduction says that the page counts bills only if the site has a bill of that Congress. Congress.gov is named as a source once a run on bills has finished or a bill is stored, so the page names no source before anything is loaded.
 
-**"Keep going"** has Nominations, where the lines of Congress and Agencies meet this one, then Agencies, and then Courts, the next chapter of the home page. It replaced "Keep exploring", and with it the cards for the laws, for Money, and for the methodology page. The laws are a branch of the page, and the other two are in the header.
+**"Keep going"** has Nominations, where the line of Congress meets this one, then Agencies, and then Courts, the next chapter of the home page. It replaced "Keep exploring", and with it the cards for the laws, for Money, and for the methodology page. The laws are a branch of the page, and the other two are in the header.
 
 Until the first run of `presidential-documents` has succeeded, the page says that it has no documents yet, and its footer covers only `bills`. If it is the other way round and only the documents were ever loaded, the footer has their time and names only the Federal Register. As soon as any other source of the page has run, but not all of them, the footer says that no data is loaded and names them all, as on the other pages. The home page does the same.
 

@@ -13,13 +13,19 @@ import type { NominationFilters, NominationRow } from "../queries/nominations";
 import Icon from "./Icon.astro";
 import NominationMark from "./NominationMark.astro";
 
-// The list of civilian nominations. Titles, organizations, descriptions, and actions are the
-// record's own words, and a person is named only in them. The organization and the outcome of a
-// row lead to the others that have the same.
+// The civilian nominations as stops of the page's metro line. It stands in a block with the class
+// `metro`, whose line it is on. Titles, organizations, descriptions, and actions are the record's
+// own words, and a person is named only in them. The organization and the outcome of a row lead to
+// the others that have the same.
 
-type Props = { nominations: NominationRow[]; filters: NominationFilters };
+type Props = {
+  nominations: NominationRow[];
+  filters: NominationFilters;
+  /** What the list is called for a reader who cannot see the heading. */
+  label?: string;
+};
 
-const { nominations, filters } = Astro.props;
+const { nominations, filters, label = "Nominations" } = Astro.props;
 const { congress } = filters;
 const listPath = (changes: Partial<NominationFilters>) =>
   `${nominationsPath({ ...filters, ...changes })}#list`;
@@ -30,17 +36,18 @@ const rows = nominations.map((nomination) => ({
 }));
 ---
 
-<ul role="list" aria-label="Nominations">
+<ul role="list" aria-label={label}>
   {
     rows.map(({ citation, receivedOn, titles, lists, organization, description, state, outcomeOn, vote, latestActionOn, latestActionText }) => (
       <li>
-        <div class="when">
-          <span>Received</span>{" "}
-          <time datetime={receivedOn}>{formatDate(receivedOn)}</time>{" "}
-          <span class="citation">{citation}</span>
-        </div>{" "}
+        <span class="at"><NominationMark state={state} /></span>
         <div class="what">
-          {titles.map((title) => <p class="title">{title}</p>)}
+          <p class="meta">
+            <a class="outcome" href={listPath({ state })}>{stateWords[state].one}</a>{" "}
+            <span>Received <time datetime={receivedOn}>{formatDate(receivedOn)}</time></span>{" "}
+            <span class="citation">{citation}</span>
+          </p>{" "}
+          {titles.map((title) => <p class="title">{title}</p>)}{" "}
           {organization && <p class="organization"><a href={listPath({ organization })}>{organization}</a></p>}{" "}
           {description && <p>{description}</p>}
           {lists.map(({ introText, nomineeCount }) => (
@@ -50,15 +57,18 @@ const rows = nominations.map((nomination) => ({
           ))}
         </div>{" "}
         <div class="result">
-          <a class="outcome" href={listPath({ state })}><NominationMark state={state} /> {stateWords[state].one}</a>{" "}
-          {outcomeOn && <time datetime={outcomeOn}>{formatDate(outcomeOn)}</time>}{" "}
-          {outcomeOn && state === "confirmed" && outcomeOn >= receivedOn && (
-            <span class="took">{daysText(daysBetween(receivedOn, outcomeOn))} after it was received</span>
+          {outcomeOn && (
+            <p>
+              <b>{stateWords[state].one} <time datetime={outcomeOn}>{formatDate(outcomeOn)}</time></b>{" "}
+              {state === "confirmed" && outcomeOn >= receivedOn && (
+                <span class="took">{daysText(daysBetween(receivedOn, outcomeOn))} after it was received</span>
+              )}
+            </p>
           )}{" "}
           {vote && (vote.isStored ? (
             <a class="button" href={votePath({ congress, chamber: "senate", session: vote.session, number: vote.number })}>Senate vote {vote.number} <Icon name="arrow" /></a>
           ) : (
-            <span>Senate vote {vote.number}</span>
+            <p>Senate vote {vote.number}</p>
           ))}
           {!outcomeOn && latestActionText && (
             <p>
@@ -76,37 +86,76 @@ const rows = nominations.map((nomination) => ({
     margin: 0;
     padding: 0;
     list-style: none;
-    container-type: inline-size;
   }
 
   li {
+    position: relative;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-2) 2rem;
-    padding-block: var(--space-3);
-    border-top: 1px solid var(--rule);
-    font: var(--text-sm) / 1.5 var(--sans);
+    gap: 0.4rem 3rem;
+    padding-block: 0.9rem;
+    line-height: 1.4;
     overflow-wrap: anywhere;
   }
 
   p {
-    margin: var(--space-1) 0 0;
+    margin: 0.3rem 0 0;
   }
 
-  .when,
-  .result p,
-  .result time,
-  .took {
-    color: var(--muted);
+  /* On the middle of the line, which is to the left of the block's content. */
+  .at {
+    --size: 2.1rem;
+    position: absolute;
+    z-index: 2;
+    top: 1.2rem;
+    left: calc(var(--line-x) - var(--beside));
+    width: var(--size);
+    height: var(--size);
+    translate: -50% 0;
+  }
+
+  .at :global(svg) {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 0.8rem;
+    align-items: center;
+    margin: 0;
+    font: 650 0.95rem / 1.2 var(--head);
+  }
+
+  .outcome {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0.25em 0.6em;
+    border: 3px solid var(--ink);
+    background: var(--surface);
+    font-weight: 900;
+    text-decoration: none;
+    text-transform: uppercase;
+  }
+
+  .outcome:hover {
+    background: var(--highlight);
+    text-decoration: underline;
   }
 
   .title {
-    margin: 0;
-    font: 700 1.2rem / 1.25 var(--head);
+    margin-top: 0.5rem;
+    font: 800 1.3rem / 1.16 var(--head);
+    letter-spacing: -0.01em;
+    word-spacing: 0.06em;
+    text-wrap: pretty;
   }
 
   .organization {
-    font-weight: 600;
+    font-weight: 700;
   }
 
   .citation {
@@ -117,31 +166,37 @@ const rows = nominations.map((nomination) => ({
     display: block;
   }
 
-  .outcome {
-    display: flex;
-    gap: var(--space-2);
-    align-items: center;
-    width: fit-content;
-    font: 700 0.95rem / 1.5 var(--head);
-    letter-spacing: 0.02em;
-    text-transform: uppercase;
-  }
-
   .button {
     gap: 0.5em;
-    min-height: 2.2rem;
-    margin-top: var(--space-2);
-    padding-block: 0.3rem;
+    margin-top: 0.5rem;
   }
 
-  @container (min-width: 46rem) {
+  /* A target for a finger. */
+  @media (pointer: coarse), (width < 48rem) {
+    .organization a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 2.75rem;
+    }
+  }
+
+  @media (width >= 48rem) {
     li {
-      grid-template-columns: 9rem minmax(0, 1fr) 15rem;
+      grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+      padding-block: 1.1rem;
     }
 
-    .when > *,
-    .result > :is(time, span) {
-      display: block;
+    .at {
+      --size: 2.4rem;
+      top: 1.3rem;
+    }
+
+    .title {
+      font-size: 1.5rem;
+    }
+
+    .result {
+      padding-top: 0.4rem;
     }
   }
 </style>

@@ -207,74 +207,98 @@ export function afterCourts(
   ];
 }
 
-/** From a vote: the bill, the votes of that day, and the ways to see every vote. */
-export function afterVote({
-  congress,
-  votedOn,
-  chamber,
-  bill,
-}: {
-  congress: number;
-  votedOn: string;
-  chamber: Chamber;
-  /** One that has a page. */
-  bill: Bill | null;
-}): PageLink[] {
-  const { votes, memberVotes } = pageLinks(congress);
-  const links: PageLink[] = [
+/**
+ * From a vote, as the stations of its line: its bill, or else the members of its chamber, then the
+ * votes of that day, and the nominations, where the line meets the president's.
+ */
+export function afterVote(
+  {
+    congress,
+    votedOn,
+    chamber,
+    bill,
+  }: {
+    congress: number;
+    votedOn: string;
+    chamber: Chamber;
+    /** One that has a page. */
+    bill: Bill | null;
+  },
+  shown: Congresses,
+): PageLink[] {
+  const { memberVotes, nominations } = pageLinks(congress);
+  return [
+    bill
+      ? {
+          label: billLabel(bill.type, bill.number),
+          href: billPath(bill.congress, bill.type, bill.number),
+          icon: "bill",
+          line: "The measure this vote names.",
+        }
+      : { ...memberVotes, href: membersVotesPath({ congress, chamber }) },
     {
       label: "Votes on the same day",
       href: votesPath({ congress, window: { from: votedOn, to: votedOn } }),
       icon: "calendar",
       line: "The roll-call votes in Congress that day.",
     },
-    { ...memberVotes, href: membersVotesPath({ congress, chamber }) },
-    votes,
-  ];
-  if (!bill) return links;
-  return [
     {
-      label: billLabel(bill.type, bill.number),
-      href: billPath(bill.congress, bill.type, bill.number),
-      icon: "bill",
-      line: "The measure this vote names.",
+      ...nominations,
+      // Those of the vote's own Congress, or of the one before while the site has none from it.
+      href: nominationsPath({
+        congress: Math.min(congress, shown.nominations),
+      }),
+      line: "The president's nominations, by outcome and by organization.",
     },
-    ...links,
-  ];
-}
-
-/** From the nominations: the Senate's votes on them, its members, and who sent them. */
-export function afterNominations(shown: Congresses): PageLink[] {
-  const { votes, memberVotes, president, method } = pageLinks(shown);
-  const congress = shown.votes;
-  return [
-    {
-      ...votes,
-      label: "Senate votes on nominations",
-      href: votesPath({ congress, chamber: "senate", kind: "nomination" }),
-    },
-    {
-      ...memberVotes,
-      label: "How each senator voted",
-      href: membersVotesPath({ congress, chamber: "senate" }),
-      line: "Each senator's votes, counted in one table.",
-    },
-    president,
-    method,
   ];
 }
 
 /**
- * From the list of bills: their topics, the votes, and the president, where the two lines meet. In
- * the newest Congress that the reader named, a list can still be empty, so each page then chooses
- * its own Congress.
+ * From the nominations, as the stations of their line: who sent them, the agencies, and the
+ * Senate's votes on them, where the line meets that of Congress.
+ */
+export function afterNominations(
+  shown: Congresses,
+  /** Whether the Congress shown for votes has a Senate vote on a nomination. */
+  hasVotes: boolean,
+): PageLink[] {
+  const { votes, president, agencies } = pageLinks(shown);
+  return [
+    president,
+    agencies,
+    hasVotes
+      ? {
+          ...votes,
+          label: "Senate votes on nominations",
+          href: votesPath({
+            congress: shown.votes,
+            chamber: "senate",
+            kind: "nomination",
+          }),
+        }
+      : votes,
+  ];
+}
+
+/**
+ * From the list of bills: their topics, the votes, and the nominations, where the line meets the
+ * president's. In the newest Congress that the reader named, a list can still be empty, so each page
+ * then chooses its own Congress.
  */
 export function afterBills(shown: Congresses, now: Date): PageLink[] {
   const isNewest = shown.named && shown.bills === currentCongress(now);
-  const { topics, votes, president } = isNewest
+  const { topics, votes, nominations } = isNewest
     ? pageLinksWithoutCongress()
     : pageLinks(shown);
-  return [topics, votes, president];
+  return [
+    topics,
+    votes,
+    {
+      ...nominations,
+      // They can be of another Congress than the bills.
+      line: "The president's nominations, by outcome and by organization.",
+    },
+  ];
 }
 
 /** From a member: their votes, the members of the same state, and every member. */

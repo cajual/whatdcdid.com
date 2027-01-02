@@ -5,8 +5,10 @@ import { votePath } from "../lib/site";
 import { groupKey, sourceCast } from "../lib/votes";
 import type { MemberFilters, VotePage } from "../queries/votes";
 import PartyMark from "./PartyMark.astro";
+import Stop from "./Stop.astro";
 
 // How each member voted, with filters that are links and one form, so that no script is needed.
+// Each group is a stop of the page's metro line.
 
 type Props = Pick<
   VotePage,
@@ -59,101 +61,114 @@ const shown = groups.flatMap(({ key, label }) => {
 });
 ---
 
-<section id="members">
-  <h2>How each member voted</h2>
-  <div class="card filters">
-    {
-      choices.map(({ name, filter, options }) => (
-        <nav aria-label={name}>
-          <span class="name" aria-hidden="true">{name}</span>
-          <ul class="segments" role="list">
-            <li>
-              <a class="button" href={hrefOf({ [filter]: undefined })} aria-current={filters[filter] ? undefined : "true"}>All</a>
-            </li>
-            {options.map(({ value, label }) => (
+<section id="members" class="stretch" aria-labelledby="members-title">
+  <div class="metro">
+    <h2 id="members-title"><span class="metro-station" aria-hidden="true"></span>How each member voted</h2>
+    <div class="filters">
+      {
+        choices.map(({ name, filter, options }) => (
+          <nav aria-label={name}>
+            <span class="name" aria-hidden="true">{name}</span>
+            <ul role="list">
               <li>
-                <a class="button" href={hrefOf({ [filter]: value })} aria-current={filters[filter] === value ? "true" : undefined}>{label}</a>
+                <a class="button" href={hrefOf({ [filter]: undefined })} aria-current={filters[filter] ? undefined : "true"}>All</a>
               </li>
-            ))}
+              {options.map(({ value, label }) => (
+                <li>
+                  <a class="button" href={hrefOf({ [filter]: value })} aria-current={filters[filter] === value ? "true" : undefined}>{label}</a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ))
+      }
+      <form action={`${path}#members`} method="get">
+        {filters.party && <input type="hidden" name="party" value={filters.party} />}
+        {filters.cast && <input type="hidden" name="cast" value={filters.cast} />}
+        <label>
+          State or territory
+          <select name="state">
+            <option value="">All</option>
+            {
+              states.map((state) => (
+                <option value={state} selected={state === filters.state}>{placeName(state)}</option>
+              ))
+            }
+          </select>
+        </label>
+        <button type="submit">Show</button>
+      </form>
+    </div>
+
+    <p class="shown">
+      {
+        isFiltered ? (
+          <>
+            Showing {formatCount(members.length)} of {formatCount(total)} members.{" "}
+            <a href={`${path}#members`}>Show all</a>
+          </>
+        ) : (
+          `Showing all ${formatCount(total)} members.`
+        )
+      }
+    </p>
+
+    {
+      shown.map(({ label, members, shared }) => (
+        <div class="group">
+          <Stop as="h3">
+            {label}{" "}<span class="count">{formatCount(members.length)}</span>{" "}
+            {shared && <span class="word">recorded as “{shared}”</span>}
+          </Stop>
+          <ul class="names" role="list" aria-label={label}>
+            {members.map((member) => {
+              const word = sourceCast(member.cast, member.castText);
+              return (
+                <li class={member.memberId ? "linked lights" : undefined}>
+                  {member.memberId ? <a class="cover" href={memberPath(member.memberId)}>{member.name}</a> : <span>{member.name}</span>}{" "}
+                  <PartyMark letter={member.party} />{" "}
+                  <span class="state">{placeName(member.state)}</span>
+                  {word && !shared && <span class="state">{" "}· {word}</span>}
+                </li>
+              );
+            })}
           </ul>
-        </nav>
+        </div>
       ))
     }
-    <form action={`${path}#members`} method="get">
-      {filters.party && <input type="hidden" name="party" value={filters.party} />}
-      {filters.cast && <input type="hidden" name="cast" value={filters.cast} />}
-      <label>
-        State or territory
-        <select name="state">
-          <option value="">All</option>
-          {
-            states.map((state) => (
-              <option value={state} selected={state === filters.state}>{placeName(state)}</option>
-            ))
-          }
-        </select>
-      </label>
-      <button type="submit">Show</button>
-    </form>
   </div>
-
-  <p class="shown">
-    {
-      isFiltered ? (
-        <>
-          Showing {formatCount(members.length)} of {formatCount(total)} members.{" "}
-          <a href={`${path}#members`}>Show all</a>
-        </>
-      ) : (
-        `Showing all ${formatCount(total)} members.`
-      )
-    }
-  </p>
-
-  {
-    shown.map(({ label, members, shared }) => (
-      <div class="group">
-        <h3>
-          {label} <span class="count">{formatCount(members.length)}</span>{" "}
-          {shared && <span class="word">recorded as “{shared}”</span>}
-        </h3>
-        <ul class="names" role="list" aria-label={label}>
-          {members.map((member) => {
-            const word = sourceCast(member.cast, member.castText);
-            return (
-              <li class={member.memberId ? "linked lights" : undefined}>
-                {member.memberId ? <a class="cover" href={memberPath(member.memberId)}>{member.name}</a> : <span>{member.name}</span>}{" "}
-                <PartyMark letter={member.party} />{" "}
-                <span class="state">{placeName(member.state)}</span>
-                {word && !shared && <span class="state">{" "}· {word}</span>}
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-    ))
-  }
 </section>
 
 <style>
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
   .filters {
     display: grid;
-    gap: var(--space-3) 2rem;
+    gap: 1.1rem 3.4rem;
     align-items: end;
+    margin-top: 1.4rem;
+  }
+
+  .filters ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .filters .button {
+    padding-inline: 1.1rem;
+    border-width: 3px;
+    font-size: 1.05rem;
   }
 
   .name {
     display: block;
-    margin-bottom: var(--space-1);
-    font: 600 0.85rem / 1.5 var(--head);
-    letter-spacing: 0.02em;
-    text-transform: uppercase;
-  }
-
-  .names {
-    margin: 0;
-    padding: 0;
-    list-style: none;
+    margin-bottom: 0.4rem;
+    font: 800 1.1rem / 1.4 var(--head);
   }
 
   form {
@@ -162,44 +177,86 @@ const shown = groups.flatMap(({ key, label }) => {
     gap: var(--space-2);
     align-items: end;
     min-width: 0;
+    max-width: 30rem;
   }
 
   .shown {
-    margin-top: var(--space-3);
-    font: 700 1.2rem / 1.3 var(--head);
+    margin: 1.8rem 0 1.4rem;
+    font: 800 1.45rem / 1.2 var(--head);
   }
 
   .group + .group {
-    margin-top: var(--space-4);
+    margin-top: 2.2rem;
   }
 
-  .count,
+  .group :global(.stop) {
+    font-size: 1.9rem;
+  }
+
+  /* Above the line, which is above the colours. */
+  .group :global(.metro-station) {
+    z-index: 2;
+  }
+
+  .count {
+    margin-left: 0.3rem;
+  }
+
   .word {
-    color: var(--muted);
+    font: 500 1rem / 1.5 var(--sans);
+    letter-spacing: 0;
   }
 
-  .word {
-    font: var(--text-sm) / 1.5 var(--sans);
-  }
-
-  /* Read down each column, as names in alphabetical order are. */
+  /* Read down each column, as names in alphabetical order are. On a phone two fit, with the name
+     over the party and the place. */
   .names {
-    columns: 17rem;
-    column-gap: 2rem;
-    font: var(--text-sm) / 1.5 var(--sans);
+    columns: 7rem;
+    column-gap: 0.5rem;
+    font: var(--text-sm) / 1.35 var(--sans);
   }
 
   .names li {
-    padding-block: 0.3rem;
+    min-height: 2.75rem;
+    padding-block: 0.4rem;
     border-top: 1px solid var(--rule);
     break-inside: avoid;
+  }
+
+  .names :is(a, li > span:first-child) {
+    display: block;
+    font-weight: 700;
   }
 
   .state {
     color: var(--muted);
   }
 
-  @media (min-width: 62rem) {
+  @media (width < 48rem) {
+    /* So that it can be chosen with a finger. */
+    .shown a {
+      display: inline-block;
+      padding-block: 0.6rem;
+    }
+  }
+
+  @media (width >= 48rem) {
+    .names {
+      columns: 17rem;
+      column-gap: 2rem;
+      line-height: 1.5;
+    }
+
+    .names li {
+      min-height: 0;
+      padding-block: 0.3rem;
+    }
+
+    .names :is(a, li > span:first-child) {
+      display: inline;
+    }
+  }
+
+  @media (width >= 62rem) {
     .filters {
       grid-template-columns: auto auto minmax(14rem, 1fr);
     }

@@ -13,7 +13,7 @@ The site is being rebuilt in the poster design that Ryan chose on 2027-01-01 ([t
 | Money | `#16805a` green | white | `#10704d` | `#3fb08a` |
 | None, such as the methodology page | `#dccbf4` lilac, in the dark theme `#e4cdf0` | ink | `--brand`, `#7a5800` | `#f7b917` |
 
-**Why three.** The line colours are Ryan's choice. Mustard has a contrast of 1.6 to 1 with the page and orange 2.4, so neither can be a word, an icon, or a thin line in a chart. A line colour is therefore only ever a fill, with an edge in the ink or text on it, and the accent is a darker relative of it (in the dark theme a lighter one) for everything that has to be read. We rejected darkening the line colours, which would have lost the look, and drawing every chart in ink as the mockups do, because the line on the result bar and the darkest boxes of the party-line grid need a colour that is not the ink.
+**Why three.** The line colours are Ryan's choice. Mustard has a contrast of 1.6 to 1 with the page and orange 2.4, so neither can be a word, an icon, or a thin line in a chart. A line colour is therefore only ever a fill, with an edge in the ink or text on it, and the accent is a darker relative of it (in the dark theme a lighter one) for everything that has to be read. We rejected darkening the line colours, which would have lost the look, and drawing every chart in ink as the mockups do, because the darkest boxes of the party-line grid need a colour that is not the ink.
 
 **A line has one colour in both themes**, because the colour is its name. Only its edge changes, with the ink. The lilac has another value in the dark theme because the first is 33 from the light blue of the Democrats there.
 
@@ -27,7 +27,7 @@ The site is being rebuilt in the poster design that Ryan chose on 2027-01-01 ([t
 
 **Where neither is used:**
 
-- They never say that a number is good or bad. The bar of yes and no votes stays in the ink and a grey for that reason, because a colour could be read as approval.
+- They never say that a number is good or bad. The bar of yes and no votes has the ink and the colour of a card for that reason, because a colour could be read as approval.
 - They never stand for a party. Where a party is the subject, use `--dem`, `--rep`, and `--ind`, always with a letter or a name.
 - They are never the only sign of something. A chosen card also has `aria-current`, the lines of two series are whole and dashed, and the bars of the two chambers on the home page go up and down.
 - Running text stays in `--ink` or `--muted`.
@@ -52,11 +52,11 @@ Ryan asked for a line like those of the Washington metro, because it "makes ever
 
 **Across the top: `LineStrip`.** The layout draws it on every page of a section, from `stations` in `src/lib/sections.ts`. To add a page to a section, add its station there. `lineStops` marks the station the reader is at: the most exact address wins, so `/votes/parties` marks "Party votes" and one vote marks "Votes". As in the header, `aria-current` is `page` on the page itself and `true` on a page under it. The stations keep the Congress in the address. A page with filters passes `views` to the layout, the addresses from `src/lib/related-pages.ts` that keep those filters too.
 
-- A station that belongs to another section stands at the end of the line as a capsule, and that section's line leaves it. Congress and the president meet the Agencies line at "Nominations". That is also the way from the header to `/agencies`, which is a station on the president's line.
+- A station that belongs to another section stands at the end of the line as a capsule, and that section's line leaves it. Congress meets the president's line at "Nominations", a page of the president's section since 2027-01-02, and the president's line meets that of Agencies at "Agencies". That is also the way from the header to `/agencies`.
 - Courts and Money have one page each, so their line has one station. We kept it, so that every section looks the same and has room for more.
 - On a narrow screen the strip can be swiped. A fade and an arrow say so. A small script opens it at the current station and takes the arrow away at the end. Without the script it opens at its start, and the arrow stays.
 
-**Down a page:** the class `metro` on a block, `Stop`, `MetroLane`, and `MetroBranch`, with their rules in `src/styles/metro.css`. The lists of votes and of bills, the page on money, the president's page, and the courts page use `metro` and `MetroLane`, and the list of members `metro` and `Stop`. The home page has [its own](#the-trunk-of-the-home-page). `metro` draws the line in the left margin, or the right one with `on-right`, and `starts` or `ends` cut it at the first or last stop. `MetroLane` is a free band between two such blocks, where the line changes sides. Nothing else may stand in it, because a line never crosses text or a chart.
+**Down a page:** the class `metro` on a block, `Stop`, `MetroLane`, and `MetroBranch`, with their rules in `src/styles/metro.css`. The lists of votes and of bills, the page of a vote, the page on money, the president's page, and the courts page use `metro` and `MetroLane`, the list of members `metro` and `Stop`, and the nominations `metro`. The home page has [its own](#the-trunk-of-the-home-page). `metro` draws the line in the left margin, or the right one with `on-right`, and `starts` or `ends` cut it at the first or last stop. `MetroLane` is a free band between two such blocks, where the line changes sides. Nothing else may stand in it, because a line never crosses text or a chart.
 
 - The mockups place these parts with CSS anchor positioning, which was tested only in Chromium. Here they are boxes and drawings of a fixed size, all measured in one unit, the edge of the line. We looked at them in Chromium and Firefox. Playwright's WebKit does not start on Ryan's machine, because a system library is missing, so Safari is still to be checked.
 - The unit is rounded to whole pixels. Without that, the browser rounds the borders of a box and not the strokes of a drawing, and the line has a notch where the two meet.

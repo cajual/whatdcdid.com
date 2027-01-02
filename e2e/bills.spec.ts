@@ -390,7 +390,7 @@ test("the page's headings follow its sections", async ({ page }) => {
     "Keep going",
     "Bills by topic",
     "Roll-call votes",
-    "President",
+    "Nominations",
     "Sources",
   ]);
   await expect(page.getByRole("main").locator("h2")).toHaveCount(5);

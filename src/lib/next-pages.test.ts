@@ -44,8 +44,12 @@ test("the list of bills keeps its Congress, and promises no list that may be emp
   const in120th = new Date("2027-01-10T12:00:00Z");
   const hrefs = (...args: Parameters<typeof afterBills>) =>
     afterBills(...args).map(({ href }) => href);
-  const of119th = ["/topics?congress=119", "/votes?congress=119", "/president"];
-  const ofTheirOwn = ["/topics", "/votes", "/president"];
+  const of119th = [
+    "/topics?congress=119",
+    "/votes?congress=119",
+    "/nominations?congress=119",
+  ];
+  const ofTheirOwn = ["/topics", "/votes", "/nominations"];
   expect(hrefs(allOf(119), in120th)).toEqual(of119th);
   expect(hrefs({ ...allOf(119), bills: 120, named: false }, in120th)).toEqual(
     of119th,
@@ -79,20 +83,40 @@ test("without a nomination of a judge the Supreme Court leads to all nominations
   });
 });
 
-test("a vote leads to its bill, to its day, and to the members of its chamber", () => {
-  const vote = { congress: 119, votedOn: "2026-12-01", chamber: "senate" };
-  expect(
-    namesAndAddresses(afterVote({ ...vote, chamber: "senate", bill })),
-  ).toEqual([
+test("a vote leads to its bill or its chamber's members, to its day, and to nominations", () => {
+  const vote = {
+    congress: 119,
+    votedOn: "2026-12-01",
+    chamber: "senate",
+  } as const;
+  const day = [
+    "Votes on the same day",
+    "/votes?congress=119&from=2026-12-01&to=2026-12-01",
+  ];
+  const nominations = ["Nominations", "/nominations?congress=119"];
+  expect(namesAndAddresses(afterVote({ ...vote, bill }, allOf(119)))).toEqual([
     ["H.R. 1", "/bills/119/hr/1"],
-    [
-      "Votes on the same day",
-      "/votes?congress=119&from=2026-12-01&to=2026-12-01",
-    ],
-    ["How each member voted", "/votes/members?congress=119&chamber=senate"],
-    ["Roll-call votes", "/votes?congress=119"],
+    day,
+    nominations,
   ]);
-  expect(afterVote({ ...vote, chamber: "senate", bill: null })).toHaveLength(3);
+  expect(
+    namesAndAddresses(afterVote({ ...vote, bill: null }, allOf(119))),
+  ).toEqual([
+    ["How each member voted", "/votes/members?congress=119&chamber=senate"],
+    day,
+    nominations,
+  ]);
+});
+
+test("a vote never leads to the nominations of a Congress without any, or of a later one", () => {
+  const nominationsAfter = (congress: number, newest: number) =>
+    afterVote(
+      { congress, votedOn: "2027-01-06", chamber: "house", bill: null },
+      { ...allOf(120), named: false, nominations: newest },
+    ).at(-1)?.href;
+  expect(nominationsAfter(120, 119)).toBe("/nominations?congress=119");
+  expect(nominationsAfter(120, 120)).toBe("/nominations?congress=120");
+  expect(nominationsAfter(119, 120)).toBe("/nominations?congress=119");
 });
 
 test("a member leads to their votes and to the others from their state", () => {
@@ -120,16 +144,19 @@ test("a member leads to their votes and to the others from their state", () => {
   ]);
 });
 
-test("the nominations lead to the Senate's votes, the senators, and the president", () => {
-  expect(namesAndAddresses(afterNominations(allOf(118)))).toEqual([
+test("the nominations lead to the president, the agencies, and the Senate's votes on them", () => {
+  expect(namesAndAddresses(afterNominations(allOf(118), true))).toEqual([
+    ["President", "/president"],
+    ["Agencies", "/agencies"],
     [
       "Senate votes on nominations",
       "/votes?congress=118&chamber=senate&kind=nomination",
     ],
-    ["How each senator voted", "/votes/members?congress=118&chamber=senate"],
-    ["President", "/president"],
-    ["How this works", "/methodology"],
   ]);
+  // A new Congress can have votes of the House before the Senate votes on a nomination.
+  expect(namesAndAddresses(afterNominations(allOf(120), false)).at(-1)).toEqual(
+    ["Roll-call votes", "/votes?congress=120"],
+  );
 });
 
 test("the card of the page on money has its address", () => {

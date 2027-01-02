@@ -1,0 +1,195 @@
+/*
+ * The page of one vote. Its frame is that of the list of votes in votes.css: stretches as wide as
+ * the window, with the metro line down one side. What each part shows is in
+ * docs/wiki/votes-pages.md.
+ *
+ * It has to come after votes.css, whose rules it replaces. The build puts two files that a page
+ * imports in an order of its own, and keeps that of an `@import`.
+ */
+@import "./votes.css";
+
+.votes-page.vote-page .metro.first {
+  padding-top: 2.6rem;
+}
+
+/* ---------- a heading is a stop ---------- */
+.votes-page.vote-page .metro > h2 {
+  position: relative;
+  font-size: clamp(2.5rem, 6cqi, 8rem);
+}
+
+.votes-page.vote-page h2 > .metro-station {
+  position: absolute;
+  z-index: 2;
+  top: 0.43em;
+  left: calc(var(--line-x) - var(--beside));
+  width: 2.2rem;
+  height: 2.2rem;
+  border-width: 0.36rem;
+  translate: -50% -50%;
+}
+
+.votes-page.vote-page .on-right h2 > .metro-station {
+  right: calc(var(--line-x) - var(--beside));
+  left: auto;
+  translate: 50% -50%;
+}
+
+/* ---------- the count ---------- */
+.vote-page .about {
+  max-width: 62rem;
+  margin-bottom: 2.4rem;
+  font-size: 1.15rem;
+}
+
+.vote-page .about p {
+  margin: 0 0 0.5rem;
+  text-wrap: pretty;
+}
+
+.vote-page .about .note {
+  font-size: 1rem;
+}
+
+.vote-page .about cite {
+  font-style: normal;
+}
+
+.vote-page .about .bill {
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.vote-page .about summary {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  min-height: 2.75rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.vote-page .numbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.4rem clamp(1.2rem, 4cqi, 6rem);
+  align-items: flex-end;
+  margin: 1.8rem 0 1rem;
+}
+
+/* The number stands above what it counts. */
+.vote-page .figure {
+  display: flex;
+  flex-direction: column-reverse;
+  min-width: 2.75rem;
+  max-width: 100%;
+}
+
+.vote-page .figure dt {
+  margin-top: 0.5rem;
+  font: 800 1.2rem / 1.2 var(--head);
+}
+
+.vote-page .figure dd {
+  margin: 0;
+  font: 900 clamp(2.6rem, 6cqi, 9rem) / 0.8 var(--sans);
+  letter-spacing: -0.055em;
+}
+
+.vote-page .figure.side dt {
+  font-size: 1.7rem;
+}
+
+.vote-page .figure.side dd {
+  font-size: clamp(3.4rem, 1.5rem + 11cqi, 18rem);
+}
+
+/* ---------- the kind of vote ---------- */
+.vote-page .kind {
+  display: grid;
+  gap: 0.8rem 4rem;
+  margin-top: 1.4rem;
+}
+
+.vote-page .kind p {
+  margin: 0 0 0.5rem;
+  font-size: 1.1rem;
+}
+
+.votes-page.vote-page .kind .name {
+  font: 900 2rem / 1.05 var(--head);
+}
+
+/* ---------- by party ---------- */
+.votes-page .chapter.split {
+  --back: #8fdcc4;
+  --up: 3cqi;
+  --shape: polygon(0 0, 100% 3cqi, 100% 100%, 0 calc(100% - 2cqi));
+}
+
+[data-theme="dark"] .votes-page .chapter.split {
+  --back: #1e2023;
+  --fg: #8fdcc4;
+}
+
+.votes-page.vote-page .split .metro {
+  padding-block: 2rem calc(2cqi + 1.5rem);
+}
+
+.vote-page .split .sides {
+  margin-bottom: 2rem;
+}
+
+.vote-page .split .fact {
+  margin-bottom: 1.6rem;
+}
+
+.vote-page .split .how {
+  margin: 0.6rem 0 0;
+}
+
+.vote-page .split .charts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem 4rem;
+  margin-top: 1.4rem;
+}
+
+.vote-page .sources {
+  padding-block: 2rem;
+}
+
+.votes-page.vote-page .sources h2 {
+  font-size: 1.6rem;
+  line-height: 1.2;
+}
+
+/* A target for a finger. */
+@media (pointer: coarse), (width < 48rem) {
+  .vote-page :is(.how, .sources, .about) a {
+    display: inline-block;
+    padding-block: 0.7rem;
+  }
+}
+
+/* So that no number stands in a row of its own. */
+@media (width < 48rem) {
+  .vote-page .numbers:has(.side) {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: start;
+  }
+}
+
+@media (width >= 62rem) {
+  .vote-page .kind {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
+
+  .vote-page .split .with-table {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}

@@ -6,6 +6,8 @@ import {
   confirmationTimes,
   confirmedSentence,
   daysBetween,
+  largestVoteFact,
+  longestFact,
   nominationNotes,
   nominationsPath,
   organizationNotes,
@@ -343,4 +345,37 @@ test("a part too thin to see is drawn wider, and the page says so", () => {
 test("counts the days between two dates", () => {
   expect(daysBetween("2026-06-01", "2026-12-10")).toBe(192);
   expect(daysBetween("2026-03-07", "2026-03-09")).toBe(2);
+});
+
+test("the longest time stands beside the middle one, and only if it is longer", () => {
+  const fact = (days: { days: number; count: number }[]) =>
+    longestFact(confirmationTimes(days));
+  expect(
+    fact([
+      { days: 9, count: 3 },
+      { days: 350, count: 2 },
+    ]),
+  ).toEqual({
+    figure: "350 days",
+    text: "is the longest that a confirmation recorded here took. Half took 9 days or less.",
+  });
+  // All alike, too few for a middle, and none.
+  expect(fact([{ days: 9, count: 5 }])).toBeNull();
+  expect(
+    fact([
+      { days: 9, count: 1 },
+      { days: 350, count: 3 },
+    ]),
+  ).toBeNull();
+  expect(fact([])).toBeNull();
+});
+
+test("the vote that confirmed the most has its number and its day", () => {
+  expect(largestVoteFact(null)).toBeNull();
+  expect(
+    largestVoteFact({ number: 547, votedOn: "2025-10-07", count: 107 }),
+  ).toEqual({
+    figure: "107",
+    text: "civilian nominations are recorded here as confirmed in one Senate vote, number 547 on October 7, 2025. No other vote here has as many.",
+  });
 });

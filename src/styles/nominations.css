@@ -1,0 +1,92 @@
+/*
+ * The page of nominations. Its frame is that of the list of votes, in votes.css: stretches as wide
+ * as the window, each on a flat colour, with the metro line down one side. This file has the
+ * colours and the edges of its own parts. What each shows is in docs/wiki/nominations-page.md.
+ *
+ * It has to come after votes.css, whose rules it replaces. The build puts two files that a page
+ * imports in an order of its own, and keeps that of an `@import`.
+ */
+@import "./votes.css";
+
+.nominations-page .metro.first {
+  padding-top: 2.6rem;
+}
+
+/* The left edge stays level, because the line goes into the ground there and comes out again. */
+.nominations-page .chapter.outcomes {
+  --back: #ffb694;
+  --behind: var(--back);
+  --shape: polygon(0 0, 100% 0, 100% calc(100% - 2cqi), 0 100%);
+  padding-bottom: calc(2cqi + 1rem);
+}
+
+.nominations-page .chapter.time-band {
+  --back: #4a1a50;
+  --fg: #ffb694;
+  --second: #f7b917;
+  --shape: polygon(0 0, 100% 2cqi, 100% calc(100% - 1.5cqi), 0 100%);
+}
+
+.nominations-page .chapter.organizations {
+  --back: #8fdcc4;
+  --up: 2cqi;
+  --shape: polygon(0 2cqi, 100% 0, 100% 100%, 0 calc(100% - 2cqi));
+}
+
+.nominations-page .organizations .metro {
+  padding-block: 2.4rem calc(2cqi + 2rem);
+}
+
+[data-theme="dark"] .nominations-page .chapter.outcomes {
+  --back: #1e2023;
+}
+
+[data-theme="dark"] .nominations-page .chapter.time-band {
+  --back: #0c0d0e;
+  --fg: #d98af0;
+}
+
+[data-theme="dark"] .nominations-page .chapter.organizations {
+  --back: #26292d;
+  --fg: #8fdcc4;
+}
+
+/* "Organization" and "confirmation" stay whole at 320 pixels. */
+.votes-page.nominations-page h2 {
+  font-size: max(min(8.6cqi, 2.7rem), min(6cqi, 7rem));
+}
+
+.votes-page.nominations-page h2.small {
+  font-size: max(min(8.6cqi, 2.2rem), min(3cqi, 3.6rem));
+}
+
+/* A number of its own beside the words that say what it counts. */
+.nominations-page .stat {
+  margin: 1.2rem 0 0;
+  font: 700 1.15rem / 1.2 var(--head);
+}
+
+.nominations-page .stat a {
+  display: block;
+  width: fit-content;
+  text-decoration-color: currentcolor;
+}
+
+/* An inline block takes no underline from the link around it. */
+.nominations-page .stat b {
+  display: inline-block;
+  width: fit-content;
+  margin-bottom: 0.15em;
+  font: 900 clamp(3.4rem, 8cqi, 10rem) / 0.8 var(--sans);
+  letter-spacing: -0.055em;
+}
+
+.nominations-page .stat b + span {
+  display: block;
+}
+
+/* Shared pieces that are lower elsewhere: here each is a target for a finger. */
+.nominations-page .segments .button,
+.nominations-page [aria-label="Filters in force"] a {
+  min-height: 2.75rem;
+}
