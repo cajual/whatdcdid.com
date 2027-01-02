@@ -419,6 +419,14 @@ test("a week into a new Congress the chart counts both, with a list for each, th
       ).toHaveAttribute("href", "/bills?congress=120");
     }
 
+    // No nomination of the 120th Congress is stored yet, so its vote leads to those before.
+    await page.goto(`${address}/votes/120/senate/1/90001`);
+    await expect(
+      page
+        .getByRole("navigation", { name: "Keep going" })
+        .getByRole("link", { name: "Nominations" }),
+    ).toHaveAttribute("href", "/nominations?congress=119");
+
     // No bill of the 120th Congress is law yet, and the page on the president counts only that one.
     for (const [congress, number] of [
       [119, /^[1-9]\d*$/],

@@ -206,39 +206,49 @@ export function afterCourts(
   ];
 }
 
-/** From a vote: the bill, the votes of that day, and the ways to see every vote. */
-export function afterVote({
-  congress,
-  votedOn,
-  chamber,
-  bill,
-}: {
-  congress: number;
-  votedOn: string;
-  chamber: Chamber;
-  /** One that has a page. */
-  bill: Bill | null;
-}): PageLink[] {
-  const { votes, memberVotes } = pageLinks(congress);
-  const links: PageLink[] = [
+/**
+ * From a vote, as the stations of its line: its bill, or else the members of its chamber, then the
+ * votes of that day, and the nominations, where the line meets that of Agencies.
+ */
+export function afterVote(
+  {
+    congress,
+    votedOn,
+    chamber,
+    bill,
+  }: {
+    congress: number;
+    votedOn: string;
+    chamber: Chamber;
+    /** One that has a page. */
+    bill: Bill | null;
+  },
+  shown: Congresses,
+): PageLink[] {
+  const { memberVotes, nominations } = pageLinks(congress);
+  return [
+    bill
+      ? {
+          label: billLabel(bill.type, bill.number),
+          href: billPath(bill.congress, bill.type, bill.number),
+          icon: "bill",
+          line: "The measure this vote names.",
+        }
+      : { ...memberVotes, href: membersVotesPath({ congress, chamber }) },
     {
       label: "Votes on the same day",
       href: votesPath({ congress, window: { from: votedOn, to: votedOn } }),
       icon: "calendar",
       line: "The roll-call votes in Congress that day.",
     },
-    { ...memberVotes, href: membersVotesPath({ congress, chamber }) },
-    votes,
-  ];
-  if (!bill) return links;
-  return [
     {
-      label: billLabel(bill.type, bill.number),
-      href: billPath(bill.congress, bill.type, bill.number),
-      icon: "bill",
-      line: "The measure this vote names.",
+      ...nominations,
+      // Those of the vote's own Congress, or of the one before while the site has none from it.
+      href: nominationsPath({
+        congress: Math.min(congress, shown.nominations),
+      }),
+      line: "The president's nominations, by outcome and by organization.",
     },
-    ...links,
   ];
 }
 

@@ -689,3 +689,7 @@ Several places on the courts page gave the number of opinions the site has as th
 ## [2027-01-01] fix | The home page does not count a part of the Court's term as the whole
 
 The home page gave the number of opinions the site has as the number in the last complete term, also when the lists were last read before its end or an opinion could not be read. [The home page](home-page.md#the-terms-of-the-court) says what it says instead.
+
+## [2027-01-02] update | The page of a vote in the poster design
+
+`/votes/119/house/2/74` and the other pages of one vote are rebuilt as a stretch of the line of Congress. The votes pages say in which order the parts come, when the line goes under the result bar, when the page says that a vote was a party-line vote, and where "Keep going" leads at the start of a Congress.

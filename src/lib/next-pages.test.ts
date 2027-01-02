@@ -62,20 +62,40 @@ test("without a nomination of a judge the Supreme Court leads to all nominations
   });
 });
 
-test("a vote leads to its bill, to its day, and to the members of its chamber", () => {
-  const vote = { congress: 119, votedOn: "2026-12-01", chamber: "senate" };
-  expect(
-    namesAndAddresses(afterVote({ ...vote, chamber: "senate", bill })),
-  ).toEqual([
+test("a vote leads to its bill or its chamber's members, to its day, and to nominations", () => {
+  const vote = {
+    congress: 119,
+    votedOn: "2026-12-01",
+    chamber: "senate",
+  } as const;
+  const day = [
+    "Votes on the same day",
+    "/votes?congress=119&from=2026-12-01&to=2026-12-01",
+  ];
+  const nominations = ["Nominations", "/nominations?congress=119"];
+  expect(namesAndAddresses(afterVote({ ...vote, bill }, allOf(119)))).toEqual([
     ["H.R. 1", "/bills/119/hr/1"],
-    [
-      "Votes on the same day",
-      "/votes?congress=119&from=2026-12-01&to=2026-12-01",
-    ],
-    ["How each member voted", "/votes/members?congress=119&chamber=senate"],
-    ["Roll-call votes", "/votes?congress=119"],
+    day,
+    nominations,
   ]);
-  expect(afterVote({ ...vote, chamber: "senate", bill: null })).toHaveLength(3);
+  expect(
+    namesAndAddresses(afterVote({ ...vote, bill: null }, allOf(119))),
+  ).toEqual([
+    ["How each member voted", "/votes/members?congress=119&chamber=senate"],
+    day,
+    nominations,
+  ]);
+});
+
+test("a vote never leads to the nominations of a Congress without any, or of a later one", () => {
+  const nominationsAfter = (congress: number, newest: number) =>
+    afterVote(
+      { congress, votedOn: "2027-01-06", chamber: "house", bill: null },
+      { ...allOf(120), named: false, nominations: newest },
+    ).at(-1)?.href;
+  expect(nominationsAfter(120, 119)).toBe("/nominations?congress=119");
+  expect(nominationsAfter(120, 120)).toBe("/nominations?congress=120");
+  expect(nominationsAfter(119, 120)).toBe("/nominations?congress=119");
 });
 
 test("a member leads to their votes and to the others from their state", () => {
