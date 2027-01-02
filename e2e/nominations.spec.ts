@@ -553,7 +553,7 @@ test("without a nomination the page says so, and has no number, chart, or filter
 }) => {
   await withServer(
     page,
-    9,
+    11,
     {
       DATABASE_URL: databaseWithoutRecords(process.env.E2E_DATABASE_URL ?? ""),
       E2E_NOW: e2eNow,
