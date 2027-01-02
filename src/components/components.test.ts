@@ -2298,6 +2298,42 @@ test("the chart of one kind counts only that kind, with a floor for each documen
   );
 });
 
+test("a year under the chart moves to the edge where it has no room to its right", async () => {
+  // A year is 50 pixels wide with the space beside it: 16% of 320, and 7.5% of 700.
+  for (const [now, count, onPhone, onWide] of [
+    ["2027-01-15", 25, true, true],
+    ["2027-03-15", 27, true, false],
+    ["2027-05-15", 29, false, false],
+    ["2028-07-15", 43, false, false],
+    ["2028-06-15", 42, true, false],
+  ] as const) {
+    const html = await renderPresident({ now: new Date(`${now}T12:00:00Z`) });
+    const last = (width: string) =>
+      [
+        ...html.matchAll(
+          new RegExp(
+            `<text[^>]*class="year ${width}( late)?"[^>]*x="([^"]*)%"[^>]*>(\\d+)<`,
+            "g",
+          ),
+        ),
+      ].at(-1);
+    const january = now.startsWith("2027") ? 24 : 36;
+    for (const [width, isLate] of [
+      ["on-phone", onPhone],
+      ["on-wide", onWide],
+    ] as const) {
+      const [, late, x, year] = last(width) ?? [];
+      expect([year, late !== undefined], `${now} ${width}`).toEqual([
+        now.slice(0, 4),
+        isLate,
+      ]);
+      expect(Number(x), `${now} ${width}`).toBeCloseTo(
+        isLate ? 100 : (100 * january) / count,
+      );
+    }
+  }
+});
+
 test("a month without documents keeps its place in the chart and says 0", async () => {
   const months = [
     { month: "2025-01", kind: "notice", count: 2 },

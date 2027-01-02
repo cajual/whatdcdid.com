@@ -582,6 +582,42 @@ test("a page 699.33 pixels wide, as a zoomed one can be, has the chart of a phon
   }
 });
 
+test("later in the term the years under the chart stay on the page and apart", async ({
+  page,
+}) => {
+  for (const clock of ["2027-03-15", "2028-06-15"]) {
+    await withServer(
+      page,
+      7,
+      {
+        DATABASE_URL: process.env.E2E_DATABASE_URL ?? "",
+        E2E_NOW: `${clock}T12:00:00Z`,
+      },
+      async (address) => {
+        for (const width of [320, 390, 699, 700, 1280]) {
+          await page.setViewportSize({ width, height: 900 });
+          await page.goto(`${address}/president`);
+          const years = await page
+            .locator(".month-band .year:visible")
+            .evaluateAll((all) =>
+              all.map((year) => {
+                const { left, right } = year.getBoundingClientRect();
+                return { year: year.textContent, left, right };
+              }),
+            );
+          const at = `${clock} at ${width}`;
+          expect(years.at(-1)?.year, at).toBe(clock.slice(0, 4));
+          expect(years.length, at).toBe(Number(clock.slice(0, 4)) - 2024);
+          for (const [index, { left, right }] of years.entries()) {
+            expect(left, at).toBeGreaterThan(years[index - 1]?.right ?? 0);
+            expect(right, at).toBeLessThanOrEqual(width);
+          }
+        }
+      },
+    );
+  }
+});
+
 for (const colorScheme of ["light", "dark"] as const) {
   // The system's colours do not follow the theme that the reader chose for the site.
   for (const theme of ["light", "dark"] as const) {
