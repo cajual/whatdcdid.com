@@ -522,6 +522,30 @@ describe("the courts", () => {
     expect(text.match(/could not be read/g)).toHaveLength(1);
   });
 
+  test("say why the current term has no number beside that of the last one", async () => {
+    const current = async (changes: Partial<HomePage["courts"]>) =>
+      chapter(
+        await render(withLast(two, { opinions: null, ...changes })),
+        "courts",
+      );
+    const unread = await current({
+      counts: { ...counts, opinionsListed: 2, opinionsRejected: 2 },
+    });
+    expect(unread).toContain("2 Supreme Court opinions in the last complete");
+    expect(unread).toContain(
+      "This site could not read any opinion in the Court's list for October Term 2026.",
+    );
+    expect(unread).not.toMatch(/Opinions this term|too low/);
+    expect(await current({ counts: null })).toContain(
+      "This site has not loaded the Court's lists for October Term 2026 yet.",
+    );
+    expect(
+      await current({ counts: null, missing: ["opinions", "arguments"] }),
+    ).toContain(
+      "The Court had not posted its lists of opinions and arguments for October Term 2026 when this site last looked.",
+    );
+  });
+
   test("do not say that a list was not loaded when its opinions could not be read", async () => {
     const text = chapter(
       await render(

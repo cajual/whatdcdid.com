@@ -58,7 +58,7 @@ While bills are loading, a count of zero can be a number that is missing. New la
 
 "The last complete term" has ended, but this site can have only a part of it: the lists may have been read last before its end, or an opinion could not be read. `hasWholeTerm` decides that, as on [the courts page](courts-page.md#what-each-figure-counts). Without the whole term the large figure, the sticker, and the strip count the opinions "this site has so far from" it, and the branch says "so far". `courtsSummary` gets the time of the last read in the query it already had.
 
-One run reads both terms, so the day of an old read is given once for both. An opinion of the current term that could not be read is named beside that term's number, because under the large figure it would seem to be missing from the last term. A term whose list was read, but none of its opinions could be, is not called "not loaded". The splits and the results count "on this site" and "this site has read", which holds for a part of a term too.
+One run reads both terms, so the day of an old read is given once for both. An opinion of the current term that could not be read is named beside that term's number, because under the large figure it would seem to be missing from the last term. A term whose list was read, but none of its opinions could be, is not called "not loaded". While the current term has no number, a sentence that names the term says why, also beside the number of the last one. The splits and the results count "on this site" and "this site has read", which holds for a part of a term too.
 
 ## Explanations
 

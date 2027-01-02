@@ -528,7 +528,7 @@ const doors = [
               <a class="num" href={courtsPath(last.term, courts.term)}>{formatCount(last.opinions.length)}</a>
               <div class="two">
                 <p class="say">Supreme Court opinions {hasWhole ? "in" : "this site has so far from"} the last complete term <small>{termSentence(last.term, courts.term)} An opinion is the Court's written decision.</small></p>
-                {courts.opinions !== null && (
+                {courts.opinions === null ? <p>{nothingOf(courts.term, courts.counts, courts.missing)}</p> : (
                   <p class="stat"><a href="/courts#opinions"><b>{formatCount(courts.opinions)}</b> Opinions this term</a> <small>{listedNote}</small></p>
                 )}
               </div>
