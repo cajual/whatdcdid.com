@@ -2150,7 +2150,7 @@ test("without a president, the page says why there is no number", async () => {
   expect(none).not.toMatch(/stored here|could not be read/);
 });
 
-test("the switch keeps the kind and the page of the list of documents", async () => {
+test("the switch keeps the kind and the page of the list of documents, and leads to the bills", async () => {
   const links = linksIn(
     await renderPresident({
       kind: "notice",
@@ -2163,8 +2163,8 @@ test("the switch keeps the kind and the page of the list of documents", async ()
       .filter(({ text }) => text.endsWith("Congress"))
       .map(({ href }) => href),
   ).toEqual([
-    "/president?kind=notice&congress=119&page=3",
-    "/president?kind=notice&congress=120&page=3",
+    "/president?kind=notice&congress=119&page=3#bills",
+    "/president?kind=notice&congress=120&page=3#bills",
   ]);
 });
 
@@ -2296,6 +2296,59 @@ test("the chart of one kind counts only that kind, with a floor for each documen
   expect(textOf(html)).toContain(
     "Notices by month Usually says that a national emergency declared earlier continues for another year.",
   );
+});
+
+test("a year under the chart moves to the edge where it has no room to its right", async () => {
+  // A year is 50 pixels wide with the space beside it: 16% of 320, and 7.5% of 700.
+  for (const [now, count, onPhone, onWide] of [
+    ["2027-01-15", 25, true, true],
+    ["2027-03-15", 27, true, false],
+    ["2027-05-15", 29, false, false],
+    ["2028-07-15", 43, false, false],
+    ["2028-06-15", 42, true, false],
+  ] as const) {
+    const html = await renderPresident({ now: new Date(`${now}T12:00:00Z`) });
+    const last = (width: string) =>
+      [
+        ...html.matchAll(
+          new RegExp(
+            `<text[^>]*class="year ${width}( late)?"[^>]*x="([^"]*)%"[^>]*>(\\d+)<`,
+            "g",
+          ),
+        ),
+      ].at(-1);
+    const january = now.startsWith("2027") ? 24 : 36;
+    for (const [width, isLate] of [
+      ["on-phone", onPhone],
+      ["on-wide", onWide],
+    ] as const) {
+      const [, late, x, year] = last(width) ?? [];
+      expect([year, late !== undefined], `${now} ${width}`).toEqual([
+        now.slice(0, 4),
+        isLate,
+      ]);
+      expect(Number(x), `${now} ${width}`).toBeCloseTo(
+        isLate ? 100 : (100 * january) / count,
+      );
+    }
+  }
+});
+
+test("of several months with the most, the chart marks the number of the one that its description names", async () => {
+  const months = ["2025-02", "2025-04", "2025-05"].map((month) => ({
+    month,
+    kind: "notice",
+    count: 2,
+  }));
+  for (const kind of [undefined, "notice"]) {
+    const html = await renderPresident({ months, kind });
+    expect(html).toContain("One of the months with the most was May 2025");
+    const marked = [
+      ...html.matchAll(/<text[^>]*class="count most[^"]*"[^>]*x="([\d.]+)%"/g),
+    ].map(([, x]) => Number(x));
+    // May 2025 is the fifth of 24 months.
+    expect(marked, kind).toEqual([expect.closeTo((100 * 4.5) / 24)]);
+  }
 });
 
 test("a month without documents keeps its place in the chart and says 0", async () => {

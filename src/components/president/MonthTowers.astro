@@ -35,6 +35,8 @@ const towers = months.map(({ month, counts: parts, total }) => ({
     : total,
 }));
 const most = Math.max(1, ...towers.map(({ count }) => count));
+// The one month whose number a phone keeps: of those with the most, the one the description names.
+const marked = towers.findLastIndex(({ count }) => count === most);
 const slot = 100 / towers.length;
 const yOf = (value: number) => 100 - (100 * value) / most;
 const boxOf = (index: number, from: number, to: number) => ({
@@ -46,6 +48,25 @@ const boxOf = (index: number, from: number, to: number) => ({
 // The stylesheet gives the other two their fill. A reference to a pattern has to be in the markup.
 const fillOf = (key: string) =>
   key === "proclamations" ? "url(#hatch)" : undefined;
+// A year stands to the right of its January, or ends at the edge if it has no room there: 50
+// pixels with the space beside it, as a share of the narrowest phone and of the narrowest wide page.
+const years = [
+  { width: "on-phone", room: 16 },
+  { width: "on-wide", room: 7.5 },
+].flatMap(({ width, room }) =>
+  towers.flatMap(({ month }, index) =>
+    index === 0 || month.endsWith("-01")
+      ? [
+          {
+            width,
+            year: month.slice(0, 4),
+            x: slot * index,
+            isLate: 100 - slot * index < room,
+          },
+        ]
+      : [],
+  ),
+);
 const initial = new Intl.DateTimeFormat("en-US", {
   month: "narrow",
   timeZone: "UTC",
@@ -89,21 +110,19 @@ const initial = new Intl.DateTimeFormat("en-US", {
       <line class="ground" x1="0" x2="100%" y1="100%" y2="100%" />
       {
         towers.map(({ month, count }, index) => {
-          // The last months have no room for a year to their right.
-          const isLate = index > towers.length - 3;
           // A month that has just begun can have documents that are not published yet.
           const isOpen = count === 0 && index === towers.length - 1;
           return (
             <>
-              {!isOpen && <text class:list={["count", { most: count === most, first: index === 0, last: index === towers.length - 1 }]} x={`${slot * (index + 0.5)}%`} y={`${yOf(count)}%`} dy="-0.35em">{formatCount(count)}</text>}
+              {!isOpen && <text class:list={["count", { most: index === marked, first: index === 0, last: index === towers.length - 1 }]} x={`${slot * (index + 0.5)}%`} y={`${yOf(count)}%`} dy="-0.35em">{formatCount(count)}</text>}
               <text class="month" x={`${slot * (index + 0.5)}%`} y="100%" dy="1.35em">{initial.format(new Date(`${month}-01`))}</text>
-              {(index === 0 || month.endsWith("-01")) && (
-                <text class:list={["year", { late: isLate }]} x={`${isLate ? 100 : slot * index}%`} y="100%" dx={isLate ? "-0.25em" : "0.25em"} dy="2.9rem">{month.slice(0, 4)}</text>
-              )}
             </>
           );
         })
       }
+      {years.map(({ width, year, x, isLate }) => (
+        <text class:list={["year", width, { late: isLate }]} x={`${isLate ? 100 : x}%`} y="100%" dx={isLate ? "-0.25em" : "0.25em"} dy="2.9rem">{year}</text>
+      ))}
     </svg>
     <ChartTips
       name={kind ? `${kindWords[kind].many} by month` : "Documents by month"}
@@ -224,6 +243,18 @@ const initial = new Intl.DateTimeFormat("en-US", {
 
   .year.late {
     text-anchor: end;
+  }
+
+  @container (width < 700px) {
+    .on-wide {
+      display: none;
+    }
+  }
+
+  @container (width >= 700px) {
+    .on-phone {
+      display: none;
+    }
   }
 
   .plot :global(.tips) {

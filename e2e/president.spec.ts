@@ -183,6 +183,12 @@ test("the large number is that of the executive orders, and leads to them", asyn
   await number.click();
   await expect(page).toHaveURL("/president?kind=executive-order#list");
   await expect(rows(page)).toHaveCount(4);
+  // As every link of the list does, it keeps a Congress that the address has.
+  await page.goto("/president?congress=119");
+  await expect(number).toHaveAttribute(
+    "href",
+    "/president?kind=executive-order&congress=119#list",
+  );
 });
 
 test("a kind changes the chart too, and its table keeps every kind", async ({
@@ -463,6 +469,9 @@ test("each chapter has its own colour in the built site", async ({ page }) => {
 test("no style of the page depends on the order in which the built site loads its stylesheets", async ({
   page,
 }) => {
+  // Reads every computed style of every element eight times, which takes GitHub's runner
+  // longer than the usual limit.
+  test.slow();
   await page.emulateMedia({ reducedMotion: "reduce" });
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 900 });
@@ -524,6 +533,92 @@ test("a page 699.33 pixels wide, as a zoomed one can be, has the chart of a phon
     await expect(numbers).toHaveCount(count);
   }
 });
+
+test("later in the term the years under the chart stay on the page and apart", async ({
+  page,
+}) => {
+  for (const clock of ["2027-03-15", "2028-06-15"]) {
+    await withServer(
+      page,
+      7,
+      {
+        DATABASE_URL: process.env.E2E_DATABASE_URL ?? "",
+        E2E_NOW: `${clock}T12:00:00Z`,
+      },
+      async (address) => {
+        for (const width of [320, 390, 699, 700, 1280]) {
+          await page.setViewportSize({ width, height: 900 });
+          await page.goto(`${address}/president`);
+          const years = await page
+            .locator(".month-band .year:visible")
+            .evaluateAll((all) =>
+              all.map((year) => {
+                const { left, right } = year.getBoundingClientRect();
+                return { year: year.textContent, left, right };
+              }),
+            );
+          const at = `${clock} at ${width}`;
+          expect(years.at(-1)?.year, at).toBe(clock.slice(0, 4));
+          expect(years.length, at).toBe(Number(clock.slice(0, 4)) - 2024);
+          for (const [index, { left, right }] of years.entries()) {
+            expect(left, at).toBeGreaterThan(years[index - 1]?.right ?? 0);
+            expect(right, at).toBeLessThanOrEqual(width);
+          }
+        }
+      },
+    );
+  }
+});
+
+test("on a phone the chart has one number, also where several months have the most documents", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.goto("/president?kind=executive-order");
+  // The seed has months that share the largest number.
+  expect(await page.locator(".month-band .tower.most").count()).toBeGreaterThan(
+    1,
+  );
+  await expect(page.locator(".month-band .count:visible")).toHaveCount(1);
+});
+
+for (const width of [320, 390, 1280]) {
+  test(`at ${width} pixels a month with three digits has room for its number beside the median`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/president");
+    const norm = region(page, "Documents in a month");
+    const room = await norm.locator("ul").boundingBox();
+    if (!room) throw new Error("not on the page");
+    // The largest month is at this place on the scale, whatever its number.
+    const number = norm.locator('li svg text[x="82%"]').first();
+    await number.evaluate((text) => {
+      text.textContent = "888";
+    });
+    const largest = await number.boundingBox();
+    if (!largest) throw new Error("not on the page");
+    expect(largest.x + largest.width).toBeLessThanOrEqual(room.x + room.width);
+    // And a small one below the median is near the start of it.
+    await number.evaluate((text) => {
+      text.textContent = "88";
+      text.setAttribute("x", "17%");
+      text.setAttribute("dx", "-24");
+      text.classList.add("below");
+    });
+    const least = await norm.locator('li svg text[x="17%"]').boundingBox();
+    expect(least?.x).toBeGreaterThanOrEqual(0);
+    await page.goto("/president");
+    await number.evaluate((text) => {
+      text.textContent = "888";
+    });
+    const { touched } = await lineAndWhatItTouches(page, {
+      root: ".president-page",
+      charts: ".month-norm li svg",
+    });
+    expect(touched).toEqual([]);
+  });
+}
 
 for (const colorScheme of ["light", "dark"] as const) {
   // The system's colours do not follow the theme that the reader chose for the site.

@@ -232,7 +232,7 @@ const isFirstPage = documents.page <= 1;
   billCounts={billCounts}
   shown={shown}
   now={now}
-  hrefOf={(other) => presidentPath({ kind, congress: other, page: documents.page })}
+  hrefOf={(other) => `${presidentPath({ kind, congress: other, page: documents.page })}#bills`}
 />
 
 <style>

@@ -33,6 +33,8 @@ const { updated, sources, ...listing } = await presidentPage(db, {
   page,
   congress,
 });
+// Whether the address has the Congress, so that the links keep it.
+const named = shown.named && searchParams.has("congress");
 const pages = pageLinks(shown);
 const orders = countOf(listing.months, "executive-order");
 const { one, many } = kindWords["executive-order"];
@@ -51,7 +53,7 @@ const { one, many } = kindWords["executive-order"];
     <div class="house"><div class="slices"><Photo name="white-house" sizes="(min-width: 700px) 46vw, 92vw" eager /></div></div>
     {listing.president && (
       <p class="orders">
-        <a class="number" href={`${presidentPath({ kind: "executive-order" })}#list`} aria-label={`${formatCount(orders)} ${(orders === 1 ? one : many).toLowerCase()}`}>{formatCount(orders)}</a>{" "}
+        <a class="number" href={`${presidentPath({ kind: "executive-order", congress: named ? congress : undefined })}#list`} aria-label={`${formatCount(orders)} ${(orders === 1 ? one : many).toLowerCase()}`}>{formatCount(orders)}</a>{" "}
         <span class="of"><b>{orders === 1 ? one : many}</b> <small>Signed since the president's term began on {formatDate(TERM_START)}, and published in the Federal Register</small></span>
       </p>
     )}
@@ -60,7 +62,7 @@ const { one, many } = kindWords["executive-order"];
     <PresidentListing
       kind={kind}
       congress={congress}
-      named={shown.named && searchParams.has("congress")}
+      named={named}
       shown={shown}
       now={time}
       {...listing}

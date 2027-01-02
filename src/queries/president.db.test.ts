@@ -474,6 +474,7 @@ test("the facts count notices that continue an emergency and orders that revoke,
     "Revoked by: EO 4",
     "See: EO 5",
     null,
+    "See: EO 7\n \t Revokes: EO 8",
   ].entries()) {
     await addDocument(db, `o${index}`, {
       dispositionNotes,
@@ -486,6 +487,6 @@ test("the facts count notices that continue an emergency and orders that revoke,
   });
   expect(await factsOf()).toMatchObject({
     emergencyNotices: 2,
-    revokingOrders: 2,
+    revokingOrders: 3,
   });
 });

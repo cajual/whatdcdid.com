@@ -416,7 +416,7 @@ test("without a record the page says so, and has no number", async ({
 }) => {
   await withServer(
     page,
-    7,
+    8,
     {
       DATABASE_URL: databaseWithoutRecords(process.env.E2E_DATABASE_URL ?? ""),
       E2E_NOW: e2eNow,
@@ -782,6 +782,9 @@ test("every part of the built page has its own colour and shape in both themes",
 test("no style of the page depends on the order in which the built site loads its stylesheets", async ({
   page,
 }) => {
+  // Reads every computed style of every element eight times, which takes GitHub's runner
+  // longer than the usual limit.
+  test.slow();
   await page.emulateMedia({ reducedMotion: "reduce" });
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 900 });
