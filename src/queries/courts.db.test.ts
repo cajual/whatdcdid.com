@@ -295,6 +295,7 @@ test("the home page gets the term's number and every opinion of the term before"
     counts: null,
     missing: [],
     last: { term: 2025, opinions: [], counts: null },
+    readAt: null,
     updated: null,
   });
   await addOpinion(db, 2026, 1);
@@ -307,6 +308,7 @@ test("the home page gets the term's number and every opinion of the term before"
   await addRun(2, {}, "failed");
   expect(await courtsSummary(db, 2026)).toMatchObject({
     opinions: 2,
+    readAt: at,
     updated: at,
     last: {
       term: 2025,

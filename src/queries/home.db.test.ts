@@ -547,8 +547,10 @@ test("the Supreme Court is that of its current term, whichever Congress is shown
     startedAt: finishedAt,
     finishedAt,
   });
+  expect((await read()).courts.readAt).toBeNull();
   await db.insert(ingestRuns).values(run("supreme-court", courtsAt));
   expect(await read()).toMatchObject({
+    courts: { readAt: courtsAt },
     lastUpdated: courtsAt,
     sources: ["Supreme Court"],
   });
@@ -559,6 +561,24 @@ test("the Supreme Court is that of its current term, whichever Congress is shown
   expect(await read()).toMatchObject({
     lastUpdated: courtsAt,
     sources: ["Congress.gov", "Senate.gov", "Supreme Court"],
+  });
+  // A run that failed after it stored the lists read them, and one that stored nothing did not.
+  const failedAt = new Date("2026-12-02T00:00:00Z");
+  await db.insert(ingestRuns).values([
+    {
+      ...run("supreme-court", failedAt),
+      status: "failed",
+      summary: { opinionsStored: 1, opinionsListed2025: 1 },
+    },
+    {
+      ...run("supreme-court", new Date("2026-12-03T00:00:00Z")),
+      status: "failed",
+    },
+  ]);
+  expect((await read()).courts).toMatchObject({
+    readAt: failedAt,
+    updated: courtsAt,
+    last: { counts: { opinionsListed: 1 } },
   });
 });
 

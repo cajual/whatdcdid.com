@@ -45,19 +45,9 @@ export function busiestMonthFact(
   opinions: OpinionRow[],
   isWhole: boolean,
 ): Fact | null {
-  if (opinions.length < ENOUGH) return null;
-  const fact = opinionsMonthFact({ term, opinions, counts: null });
-  return (
-    fact && {
-      ...fact,
-      text: isWhole
-        ? fact.text
-        : fact.text.replace(
-            "opinions in",
-            "opinions this site has so far from",
-          ),
-    }
-  );
+  return opinions.length < ENOUGH
+    ? null
+    : opinionsMonthFact({ term, opinions }, isWhole);
 }
 
 /** The results that an opinion of the term had, the most frequent first, with room for a name or not. */
