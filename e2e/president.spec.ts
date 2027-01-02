@@ -618,6 +618,44 @@ test("later in the term the years under the chart stay on the page and apart", a
   }
 });
 
+for (const width of [320, 390, 1280]) {
+  test(`at ${width} pixels a month with three digits has room for its number beside the median`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/president");
+    const norm = region(page, "Documents in a month");
+    const room = await norm.locator("ul").boundingBox();
+    if (!room) throw new Error("not on the page");
+    // The largest month is at this place on the scale, whatever its number.
+    const number = norm.locator('li svg text[x="82%"]').first();
+    await number.evaluate((text) => {
+      text.textContent = "888";
+    });
+    const largest = await number.boundingBox();
+    if (!largest) throw new Error("not on the page");
+    expect(largest.x + largest.width).toBeLessThanOrEqual(room.x + room.width);
+    // And a small one below the median is near the start of it.
+    await number.evaluate((text) => {
+      text.textContent = "88";
+      text.setAttribute("x", "17%");
+      text.setAttribute("dx", "-24");
+      text.classList.add("below");
+    });
+    const least = await norm.locator('li svg text[x="17%"]').boundingBox();
+    expect(least?.x).toBeGreaterThanOrEqual(0);
+    await page.goto("/president");
+    await number.evaluate((text) => {
+      text.textContent = "888";
+    });
+    const { touched } = await lineAndWhatItTouches(page, {
+      root: ".president-page",
+      charts: ".month-norm li svg",
+    });
+    expect(touched).toEqual([]);
+  });
+}
+
 for (const colorScheme of ["light", "dark"] as const) {
   // The system's colours do not follow the theme that the reader chose for the site.
   for (const theme of ["light", "dark"] as const) {
