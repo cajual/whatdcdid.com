@@ -150,6 +150,73 @@ test("the words under the large number stand clear of the picture", async ({
   }
 });
 
+for (const count of ["21,060", "8,888"]) {
+  test(`the large number ${count} covers neither its words nor the picture`, async ({
+    page,
+  }) => {
+    for (const width of [320, 390, 699, 700, 820, 1280, 1600, 2560]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/bills");
+      const { lines, number, words, picture } = await page.evaluate((text) => {
+        const element =
+          document.querySelector<HTMLElement>(".matching .number");
+        const caption = document.querySelector(".matching .words");
+        const photo = document.querySelector(".rotunda");
+        const context = document.createElement("canvas").getContext("2d");
+        if (!element || !caption || !photo || !context) {
+          throw new Error("The title has no number, words, or picture");
+        }
+        element.textContent = text;
+        const textBox = (node: Element) => {
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          return range.getBoundingClientRect();
+        };
+        const { left, right, height } = textBox(element);
+        // A comma hangs below the box of its line, so what is painted is measured from the
+        // baseline, where an empty inline block stands.
+        const style = getComputedStyle(element);
+        context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+        const ink = context.measureText(text);
+        const mark = document.createElement("span");
+        mark.style.display = "inline-block";
+        element.append(mark);
+        const baseline = mark.getBoundingClientRect().bottom;
+        mark.remove();
+        const sides = ({ left, right, top, bottom }: DOMRect) => ({
+          left,
+          right,
+          top,
+          bottom,
+        });
+        return {
+          lines: Math.round(
+            height / (ink.fontBoundingBoxAscent + ink.fontBoundingBoxDescent),
+          ),
+          number: {
+            left,
+            right,
+            top: baseline - ink.actualBoundingBoxAscent,
+            bottom: baseline + ink.actualBoundingBoxDescent,
+          },
+          words: sides(textBox(caption)),
+          picture: sides(photo.getBoundingClientRect()),
+        };
+      }, count);
+      const meets = (other: typeof number) =>
+        number.left < other.right &&
+        number.right > other.left &&
+        number.top < other.bottom &&
+        number.bottom > other.top;
+      expect.soft(lines, `${width} pixels`).toBe(1);
+      expect.soft(meets(words), `the words at ${width} pixels`).toBe(false);
+      expect.soft(meets(picture), `the picture at ${width} pixels`).toBe(false);
+      expect.soft(number.left, `${width} pixels`).toBeGreaterThanOrEqual(0);
+      expect.soft(number.right, `${width} pixels`).toBeLessThanOrEqual(width);
+    }
+  });
+}
+
 test("long numbers and names stay inside a screen 320 pixels wide", async ({
   page,
 }) => {

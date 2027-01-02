@@ -8,6 +8,8 @@ The [line of links](page-frame.md#using-the-frame) at the top leads to [the topi
 
 The page was rebuilt in the [poster design](design-system.md) on 2027-01-02. `src/styles/bills.css` imports `votes.css`, whose stretches, chapters, and openings of the line it uses, and adds its own colours. From the top the page has the number of bills that the list holds, with the Congress they are of because the site covers several, the stage chart, the filters with the first eight rows, the bill with the most cosponsors, the other rows, and the next stops.
 
+**The large number** stands on neither the picture nor its words. Beside the picture, or above it on a phone, it has a column of its own, and its size follows the width of that column, so that five digits with a comma fit on one line. The comma hangs below the line, and the space under the number is for it. The browser tests put counts of four and five digits there, because the count in the test data is too short to show either fault.
+
 **The chart stands beside the line, without a tunnel.** The stages on the way to becoming law are stations of the page's metro line, so the chart needs no opening for the line to go into. Stages off that way have no station. `StageChart` draws this when it gets `wide`; the topics and the bills by party keep the card.
 
 **Marks.** A law has a filled circle with a check, and a bill that failed a vote or was vetoed has a diamond with a cross. Every other stage has an empty circle. The stage is always a word too.
