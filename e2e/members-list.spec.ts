@@ -304,6 +304,21 @@ test("in forced colours the number and its words have no stroke, which would fil
   }
 });
 
+test("the words beside the number are readable in a browser that ignores paint-order", async ({
+  page,
+}) => {
+  await page.goto("/members");
+  // Such a browser draws a stroke in the ground's colour over the letters.
+  expect(await strokes(page, ".matching .of, .matching small")).toEqual([
+    "0px",
+    "0px",
+  ]);
+  // What keeps them apart from the picture instead is drawn behind them in every browser.
+  for (const words of [".matching .of", ".matching small"]) {
+    await expect(page.locator(words)).not.toHaveCSS("text-shadow", "none");
+  }
+});
+
 for (const colorScheme of ["light", "dark"] as const) {
   for (const theme of ["light", "dark"] as const) {
     test(`in ${colorScheme} forced colours with the ${theme} theme the bars have the colours of the system`, async ({

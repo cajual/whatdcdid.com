@@ -121,15 +121,26 @@ const left = leftSentence(
     letter-spacing: -0.055em;
   }
 
-  /* Keeps the digits and the words apart from the picture behind them. */
-  .number,
-  .of {
+  /* Keeps the digits apart from the picture behind them. A browser that ignores `paint-order` draws
+     it over them, which only makes them a little thinner. */
+  .number {
     -webkit-text-stroke: 0.05em var(--head-bg);
     paint-order: stroke fill;
   }
 
+  /* The words are too small for that: the stroke would cover them. A shadow is always behind. */
   .of {
-    -webkit-text-stroke-width: 0.35em;
+    --out: 0.16em;
+    --in: -0.16em;
+    text-shadow:
+      var(--out) 0 var(--head-bg),
+      var(--in) 0 var(--head-bg),
+      0 var(--out) var(--head-bg),
+      0 var(--in) var(--head-bg),
+      var(--out) var(--out) var(--head-bg),
+      var(--in) var(--out) var(--head-bg),
+      var(--out) var(--in) var(--head-bg),
+      var(--in) var(--in) var(--head-bg);
   }
 
   small {
@@ -148,11 +159,10 @@ const left = leftSentence(
     line-height: 1.2;
   }
 
-  /* The browser draws a stroke in the colour of the text there, which would fill the letters. It
+  /* The browser draws a stroke in the colour of the text there, which would fill the digits. It
      puts a ground of its own behind text. */
   @media (forced-colors: active) {
-    .number,
-    .of {
+    .number {
       -webkit-text-stroke-width: 0;
     }
   }
