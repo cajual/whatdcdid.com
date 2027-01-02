@@ -468,6 +468,9 @@ test("each chapter has its own colour in the built site", async ({ page }) => {
 test("no style of the page depends on the order in which the built site loads its stylesheets", async ({
   page,
 }) => {
+  // Reads every computed style of every element eight times, which takes GitHub's runner
+  // longer than the usual limit.
+  test.slow();
   await page.emulateMedia({ reducedMotion: "reduce" });
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 900 });
