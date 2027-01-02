@@ -9,12 +9,14 @@ type Props = {
     member: MemberRow /** Shown in bold after the member. */;
     mark?: string | undefined;
   }[];
+  /** What the list is called for a reader who cannot see the heading. */
+  label?: string;
 };
 
-const { members } = Astro.props;
+const { members, label = "Members" } = Astro.props;
 ---
 
-<ul role="list" aria-label="Members">
+<ul role="list" aria-label={label}>
   {
     members.map(({ member, mark }) => (
       <li class="linked lights">

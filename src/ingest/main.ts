@@ -2,7 +2,9 @@ import { createCongressClient } from "../congress/client";
 import { createDb } from "../db/client";
 import { loadIngestEnv } from "../env";
 import { chooseExplainerClient } from "../explainers/model";
+import { judgeResults } from "./exit";
 import { withTimeout } from "./fetch";
+import { latestSuccesses } from "./freshness";
 import { sources } from "./registry";
 import {
   describeError,
@@ -21,7 +23,7 @@ const timeLimitMs = 20 * 60 * 1000;
 // Filled once the environment is read. No error before that can contain the key.
 const secrets: string[] = [];
 
-/** Returns whether every source succeeded or was skipped. */
+/** Returns whether the command succeeded, which `judgeResults` decides. */
 async function ingest(): Promise<boolean> {
   const clock = () => new Date();
   const deadline = new Date(clock().getTime() + timeLimitMs);
@@ -46,8 +48,22 @@ async function ingest(): Promise<boolean> {
       deadline,
     };
     const results = await runAll(deps, sources);
-    for (const result of results) console.log(describeResult(result));
-    return results.every(({ status }) => status !== "failed");
+    const unavailable = results
+      .filter(({ isTransient }) => isTransient)
+      .map(({ source }) => source);
+    let verdict = judgeResults(results, [], clock());
+    try {
+      if (unavailable.length > 0) {
+        const successes = await latestSuccesses(db, unavailable);
+        verdict = judgeResults(results, successes, clock());
+      }
+    } finally {
+      // Also if that query fails, or the log would not say what the run did.
+      for (const result of results) {
+        console.log(describeResult(result, verdict.notes.get(result.source)));
+      }
+    }
+    return verdict.isOk;
   } finally {
     await close();
   }

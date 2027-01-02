@@ -4,6 +4,14 @@
 
 ## The list
 
+The page is a stretch of the metro line of Congress, in the frame of [the votes pages](votes-pages.md) (`src/styles/votes.css`), with its own colours in `src/styles/members.css`. After the title come the figures by party, which the line passes under, then the list, then "Keep going".
+
+- **The number in the title is that of the list**, so it follows the filters. It is more than the number of seats, because the list has everyone with a term in the Congress. While the Congress lasts, the line under the number says how many of them no longer hold the seat shown.
+- **Each party has a bar of its own**, drawn by `PartyShares`, and not a part of one bar. One Independent of 437 members would have no room for a name in a shared bar.
+- **The list is divided by the first letter of the last name**, with a stop for each letter and links to them above, because on a phone the whole list is about 41,000 pixels long. The members of one state are few, so they stand in one list. `MemberRow` has `lastName` for this, which is also what the query sorts by. An accent or a small letter does not start a group of its own.
+
+**The callouts.** Two stickers are counted from the rows that the page has already read, in `src/lib/members-overview.ts`: the state with the most members of the House, and who had a term in both chambers in the same Congress. Both are about whole chambers, so they are left out with a filter in force, and while a member may be missing. No state is named on a tie, or while the seat of a member of the House is not settled. There is no "Far from the norm" for the members of a state: the callout says that the record gives no reason, and here the reason is known, because seats go by population.
+
 **Who the party figures count.** In a Congress that has not ended, a chamber's figure counts the members whose `serving` is true. For one that has ended, `serving` says nothing about it, so the figure counts everyone who served in the chamber, and its caption says that this can be more than the number of seats. The figures ignore the filters, because they describe the chamber, and while a filter is in force the page says so. A line under them says what a bar is a share of.
 
 [The home page](home-page.md) draws the same figures as dots. Both pages call `chamberFigures`.

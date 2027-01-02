@@ -63,6 +63,7 @@ describe("listMembers", () => {
     expect(list[1]).toEqual({
       bioguideId: "M2",
       name: "Zoe Adams",
+      lastName: "Adams",
       party: { letter: "D", name: "Democrat" },
       title: "Delegate",
       chamber: "house",

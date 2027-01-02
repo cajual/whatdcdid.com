@@ -1018,6 +1018,70 @@ test("in a Congress that has ended nobody is marked and everyone is counted", as
   expect(text).not.toMatch(/\bnow\b|no longer|serving/i);
 });
 
+test("the callouts are about whole chambers, so a filter or a member not loaded takes them away", async () => {
+  const members = [houseMember, { ...houseMember, bioguideId: "X000004" }];
+  const senate = [{ ...houseMember, chamber: "senate" }];
+  const facts = async (changes: Record<string, unknown>) =>
+    textOf(
+      await renderMembers(inThe119th, {
+        list: { congress: 119 },
+        members,
+        byChamber: { house: members, senate },
+        ...changes,
+      }),
+    ).match(/Did you know \d+/g);
+  expect(await facts({})).toHaveLength(2);
+  for (const changes of [
+    { list: { congress: 119, chamber: "house" } },
+    { list: { congress: 119, state: "WY" } },
+    { list: { congress: 119, state: "TX" }, members: [] },
+    { loading: { notLoaded: 1, updatesWithoutTerm: 0 } },
+    { loading: { notLoaded: 0, updatesWithoutTerm: 1 } },
+  ]) {
+    expect(await facts(changes)).toBeNull();
+  }
+});
+
+test("the members stand by letter, and those of one state in one list", async () => {
+  const members = ["Adams", "Álvarez", "Brown"].map((lastName, index) => ({
+    ...houseMember,
+    bioguideId: `X00001${index}`,
+    lastName,
+  }));
+  const html = await renderMembers(inThe119th, { members });
+  const letters = linksIn(html).filter(({ href }) => href?.startsWith("#"));
+  expect(letters.map(({ href, text }) => [href, text])).toEqual([
+    ["#letter-A", "A"],
+    ["#letter-B", "B"],
+  ]);
+  expect(html.match(/id="letter-[^"]*"/g)).toEqual([
+    'id="letter-A"',
+    'id="letter-B"',
+  ]);
+  const ofState = await renderMembers(inThe119th, {
+    members,
+    list: { congress: 119, state: "WY" },
+  });
+  expect(ofState).not.toContain("letter-");
+  expect(ofState.match(/aria-label="Members"/g)).toHaveLength(1);
+});
+
+test("where the line goes into the ground it comes out again, in every state of the members list", async () => {
+  const none = { members: [], byChamber: { house: [], senate: [] } };
+  for (const [changes, into, out] of [
+    [{}, 1, 2],
+    [{ members: [] }, 1, 2],
+    [{ byChamber: { house: [], senate: [houseMember] } }, 1, 2],
+    // Nobody is counted in either chamber.
+    [{ byChamber: { house: [unsettled], senate: [] } }, 1, 2],
+    [none, 0, 1],
+  ] as const) {
+    const html = await renderMembers(inThe119th, changes);
+    expect(html.match(/class="port into"/g) ?? []).toHaveLength(into);
+    expect(html.match(/class="port out"/g) ?? []).toHaveLength(out);
+  }
+});
+
 test("a Congress without members gets one sentence, with no figures or filters", async () => {
   const html = await render(MembersListing, {
     list: { congress: 120, chamber: "house", state: "WY" },

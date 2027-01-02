@@ -60,6 +60,8 @@ import { inSnapshot } from "./snapshot";
 import { type MemberVotes, memberVotes } from "./votes";
 
 export type MemberRow = MemberAsOf & {
+  /** What the list is in order of. Null until the detail is fetched. */
+  lastName: string | null;
   /** Whether Congress.gov lists them as a member now, whichever Congress is asked for. */
   currentMember: boolean | null;
   /**
@@ -133,6 +135,7 @@ export function memberRow(
   const { currentMember } = member;
   return {
     ...describeMember(member, shown, party),
+    lastName: member.lastName,
     currentMember,
     serving: currentMember && (last ? shown === last : null),
     updateWaiting: memberDetailState(member) === "update-waiting",
