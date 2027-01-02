@@ -80,7 +80,7 @@ import { titlesNote, votesBehindSentence } from "../../lib/votes";
 import { stagesOf } from "../../queries/bills";
 import type { HomePage } from "../../queries/home";
 import type { Result } from "../../supreme-court/judgment";
-import { termStart } from "../../supreme-court/terms";
+import { dayInWashington, termEnd, termStart } from "../../supreme-court/terms";
 import { toCents } from "../../treasury/cents";
 import Banner from "../Banner.astro";
 import CongressSwitch from "../CongressSwitch.astro";
@@ -210,8 +210,13 @@ const ordersFact = ordersMonthFact(page.months);
 const hasWhole = hasWholeTerm(last.term, last.counts, courts.readAt);
 const opinionsFact = opinionsMonthFact(last, hasWhole);
 // One run reads both terms, so what it is too old for is said once, if a number here can lack it.
+// After the end of the last term no opinion is added to it, also if one of them could not be read.
+const canLastGrow =
+  last.counts !== null &&
+  courts.readAt !== null &&
+  dayInWashington(courts.readAt) <= termEnd(last.term);
 const lastRead =
-  (last.counts && !hasWhole) || (courts.counts && courts.opinions !== null)
+  canLastGrow || (courts.counts && courts.opinions !== null)
     ? lastReadSentence(courts.term, [], courts.readAt, time)
     : null;
 // What is missing from the current term stands with its number, and not with that of the last one.

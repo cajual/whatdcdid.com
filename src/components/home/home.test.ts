@@ -511,6 +511,45 @@ describe("the courts", () => {
     ).not.toContain("last read");
   });
 
+  // The days of the last read: the last term ended on October 4, 2026.
+  const reads = [
+    { read: "2026-06-10T12:00:00Z", at: now, isOld: true, hasEnded: false },
+    { read: "2026-11-20T12:00:00Z", at: now, isOld: true, hasEnded: true },
+    {
+      read: "2026-10-04T20:00:00Z",
+      at: new Date("2026-10-05T12:00:00Z"),
+      isOld: false,
+      hasEnded: false,
+    },
+    { read: "2026-12-15T11:30:00Z", at: now, isOld: false, hasEnded: true },
+  ];
+  test.each(
+    reads.flatMap((each) =>
+      [0, 1].flatMap((opinionsRejected) =>
+        [3, null].map((opinions) => ({ ...each, opinionsRejected, opinions })),
+      ),
+    ),
+  )(
+    "read on $read with $opinionsRejected rejected and $opinions this term, give the day of an old read only if a number can grow",
+    async ({ read, at, isOld, hasEnded, opinionsRejected, opinions }) => {
+      const text = chapter(
+        await render(
+          withLast(
+            two,
+            { opinions, readAt: new Date(read) },
+            { ...counts, opinionsRejected },
+          ),
+          at,
+        ),
+        "courts",
+      );
+      const canGrow = !hasEnded || opinions !== null;
+      expect(text.includes("so a later opinion is not here yet")).toBe(
+        isOld && canGrow,
+      );
+    },
+  );
+
   test("put an unread opinion of the current term beside that term's number", async () => {
     const text = chapter(
       await render(withLast(two, { counts: oneRejected })),
