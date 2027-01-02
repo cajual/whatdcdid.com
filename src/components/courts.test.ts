@@ -222,6 +222,21 @@ test("a term whose list is empty is not one that was never loaded", async () => 
   expect(unknown.html).toContain('href="/courts?term=2025"');
 });
 
+test("a term without an opinion says when its list was last read, if that was long ago", async () => {
+  const at = (readAt: string) =>
+    render({
+      opinions: [],
+      counts: { ...counts, opinionsListed: 0 },
+      readAt: new Date(readAt),
+    });
+  expect((await at("2026-10-07T12:00:00Z")).text).toContain(
+    "The Court's list had no opinion for October Term 2026 when this site last read it. The Court's list was last read on October 7, 2026, so a later opinion is not here yet.",
+  );
+  expect((await at("2026-12-15T11:30:00Z")).text).not.toContain(
+    "was last read",
+  );
+});
+
 test("arguments that could not be read are not a list without arguments", async () => {
   const none = await render({
     arguments: [],

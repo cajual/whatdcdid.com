@@ -179,7 +179,10 @@ const hasResults = resultCounts(opinions).read > 0;
         <div class="metro">
           <h2 id="opinions-title">Opinions</h2>
           {opinions.length === 0 ? (
-            <p class="say">{noneSentence("opinion", term, counts)}</p>
+            <>
+              <p class="say">{noneSentence("opinion", term, counts)}</p>
+              {lastRead && <p class="note">{lastRead}</p>}
+            </>
           ) : (
             <>
               <p class="note">

@@ -673,3 +673,7 @@ Two shares equally far above and below the median did not count as a tie, becaus
 ## [2027-01-01] fix | No explainer of another text under an opinion
 
 The courts page showed whatever explainer was stored under an opinion's number, also after the Court had revised the opinion, after the instructions had a new version, and for another case that got the number. [Explainers](integration-explainers.md#when-a-text-is-shown) says when a text is shown now, and which texts that are still right this hides for a time.
+
+## [2027-01-01] fix | The day of the last read in a term without an opinion
+
+The courts page gave the day of an old last read only beside the chart by month, which a term without an opinion does not have. The courts page says where the sentence stands then.
