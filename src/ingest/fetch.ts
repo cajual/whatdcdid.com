@@ -16,6 +16,22 @@ export class RequestError extends Error {
   }
 }
 
+/**
+ * Whether `error` is a transient request error, or was caused by one. The first request error
+ * among the causes decides, so one that is not transient is never excused by one before it.
+ */
+export function isTransientFailure(error: unknown): boolean {
+  // Stop at a repeated cause, so a cycle cannot loop forever.
+  const seen = new Set<unknown>();
+  let current = error;
+  while (current instanceof Error && !seen.has(current)) {
+    if (current instanceof RequestError) return current.isTransient;
+    seen.add(current);
+    current = current.cause;
+  }
+  return false;
+}
+
 /** Wraps `fetchFn` so that a request, including reading its body, aborts after `timeoutMs`. */
 export function withTimeout(
   fetchFn: typeof fetch,

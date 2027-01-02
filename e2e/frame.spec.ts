@@ -513,9 +513,11 @@ test("every page below a section leads back to it, and every page leads on", asy
     // The home page ends with its own cards, under "New here?".
     if (/^\/($|\?)/.test(path)) continue;
     await page.goto(path);
-    // The lists of bills and of votes, the page on money, the president's page, and the courts page
-    // end with the next stops of their lines.
-    const name = /^\/(bills|votes|money|president|courts)($|\?)/.test(path)
+    // The lists of bills, of votes, and of members, the page on money, the president's page, and the
+    // courts page end with the next stops of their lines.
+    const name = /^\/(bills|votes|money|president|courts|members)($|\?)/.test(
+      path,
+    )
       ? "Keep going"
       : "Keep exploring";
     const next = page.getByRole("navigation", { name, exact: true });

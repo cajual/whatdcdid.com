@@ -162,6 +162,7 @@ describe("members", () => {
       expect(members, q).toEqual([
         {
           bioguideId: "M1",
+          lastName: "Arrington",
           name: "Jodey C. Arrington",
           title: "Representative",
           chamber: "house",
