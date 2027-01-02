@@ -681,3 +681,7 @@ The courts page gave the day of an old last read only beside the chart by month,
 ## [2027-01-01] fix | The courts page leads to nominations of judges only if there are any
 
 "Keep going" on the courts page led to the nominations under "The Judiciary" even if the Congress shown had none. The courts page says where it leads then, and that this takes one read more.
+
+## [2027-01-01] fix | No part of a term counted as the whole of it
+
+Several places on the courts page gave the number of opinions the site has as the number in the term or on the Court's list, also when the last read was before the end of the term or an opinion could not be read. The courts page has the rule for every number about a term.

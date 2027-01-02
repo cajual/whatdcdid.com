@@ -35,24 +35,27 @@ export function commonSplitFact({ read, rows }: Splits): Fact | null {
     ? null
     : {
         figure: `${first.forJudgment} to ${first.against}`,
-        text: `was the most common split, in ${formatCount(first.count)} of the ${formatCount(read)} opinions with a count of the votes.`,
+        text: `was the most common split, in ${formatCount(first.count)} of the ${formatCount(read)} opinions with a count of the votes on this site.`,
       };
 }
 
-/** The month with the most opinions. A term that is not over can still have more. */
+/** The month with the most opinions. Unless the site has the whole term, the Court can have more. */
 export function busiestMonthFact(
   term: number,
   opinions: OpinionRow[],
-  isOver: boolean,
+  isWhole: boolean,
 ): Fact | null {
   if (opinions.length < ENOUGH) return null;
   const fact = opinionsMonthFact({ term, opinions, counts: null });
   return (
     fact && {
       ...fact,
-      text: isOver
+      text: isWhole
         ? fact.text
-        : fact.text.replace("opinions", "opinions so far"),
+        : fact.text.replace(
+            "opinions in",
+            "opinions this site has so far from",
+          ),
     }
   );
 }

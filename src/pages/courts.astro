@@ -54,7 +54,7 @@ const hasJudges = await hasNominationsUnder(db, shown.nominations, JUDICIARY);
   credit="Photographs: Carol M. Highsmith Archive, Library of Congress"
   {...(term === current ? {} : { trail: { current: `October Term ${term}` } })}
 >
-  <CourtsHead slot="head" term={term} current={current} unheld={unheld} opinions={listing.opinions} counts={listing.counts} />
+  <CourtsHead slot="head" term={term} current={current} now={time} unheld={unheld} opinions={listing.opinions} counts={listing.counts} readAt={listing.readAt} />
   <div slot="wide" class="votes-page courts-page">
     <CourtsListing term={term} current={current} now={time} {...listing} />
     <KeepGoing stations={afterCourts(shown, term, current, hasJudges)} meets="money" />

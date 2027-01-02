@@ -469,7 +469,7 @@ test("the term's results and votes each say of how many they are", async () => {
     ],
   });
   expect(text).toContain(
-    "These are the 2 opinions whose result this site has read, of 4 listed.",
+    "These are the 2 opinions whose result this site has read, of 4 on this site.",
   );
   expect(text).toMatch(
     /Affirmed 0 The Court left .* Reversed 1 The Court .* Vacated 1 The Court/,
@@ -477,7 +477,7 @@ test("the term's results and votes each say of how many they are", async () => {
   expect(text).toContain("1 opinion on an application has no such result.");
   expect(text).toContain("The result of 1 more is not known to this site.");
   expect(text).toContain(
-    "This is the 1 opinion with a count of the votes on this site, of 4 listed.",
+    "This is the 1 opinion with a count of the votes, of 4 on this site.",
   );
   expect(text).toContain("The other opinions can differ");
   expect(html).toContain(
@@ -572,22 +572,100 @@ test("the callouts count the term, and a short one has none of them", async () =
   const { text } = await render({ opinions: term });
   expect(text).toContain("Reversed: 12 of the 12 results this site has read");
   expect(text).toContain(
-    "Did you know 7 to 1 was the most common split, in 12 of the 12 opinions with a count of the votes.",
+    "Did you know 7 to 1 was the most common split, in 12 of the 12 opinions with a count of the votes on this site.",
   );
   expect(text).toContain(
-    "Did you know 12 of the 12 opinions so far in October Term 2026 came in December 2026.",
+    "Did you know 12 of the 12 opinions this site has so far from October Term 2026 came in December 2026.",
   );
   expect(text).toContain(
     "Justice Jackson was the furthest from the median: in the majority in 6 of 12 opinions.",
   );
   expect(text).toContain("The record does not say why.");
   expect(text).toContain(
-    "These are the 12 opinions for which this site has read where every justice stood, of 12 listed.",
+    "These are the 12 opinions for which this site has read where every justice stood, of 12 on this site.",
   );
   const short = await render({ opinions: term.slice(0, 9) });
   expect(short.text).not.toMatch(
     /Did you know|Far from the norm|Important to know/,
   );
+});
+
+/** The term before the current one, with twelve opinions of May 2026. */
+const earlier = (changes: Record<string, unknown> = {}) =>
+  render({
+    term: 2025,
+    opinions: term.map((each) => ({ ...each, decidedOn: "2026-05-20" })),
+    counts: { ...counts, opinionsListed: 12 },
+    readAt: new Date("2026-12-15T11:30:00Z"),
+    ...changes,
+  });
+const readInJune = { readAt: new Date("2026-06-10T12:00:00Z") };
+const oneRejected = {
+  counts: { ...counts, opinionsListed: 13, opinionsRejected: 1 },
+};
+
+test("the count of the busiest month is final only for a term that was read whole and after its end", async () => {
+  const whole =
+    "Did you know 12 of the 12 opinions in October Term 2025 came in May 2026.";
+  const partial =
+    "Did you know 12 of the 12 opinions this site has so far from October Term 2025 came in May 2026.";
+  expect((await earlier()).text).toContain(whole);
+  for (const changes of [readInJune, oneRejected, { counts: null }]) {
+    const { text } = await earlier(changes);
+    expect(text).toContain(partial);
+    expect(text).not.toContain(whole);
+  }
+  // The term ended on October 4, and a read on that day can miss an opinion of it.
+  const now = new Date("2026-10-05T12:00:00Z");
+  const onTheLastDay = new Date("2026-10-04T20:00:00Z");
+  expect((await earlier({ now, readAt: onTheLastDay })).text).toContain(
+    partial,
+  );
+});
+
+test("the figure in the title and the heading of a month say how far an old read goes", async () => {
+  const old = await earlier(readInJune);
+  expect(old.text).toMatch(
+    /12 Opinions listed by the Court 12 signed by a justice, 0 unsigned \(per curiam\) The Court's list was last read on June 10, 2026, so a later opinion is not here yet\./,
+  );
+  expect(old.text).toMatch(/May 2026 12 opinions(?! to)/);
+  const cut = await earlier({ readAt: new Date("2026-05-20T22:00:00Z") });
+  expect(cut.text).toContain("May 2026 12 opinions to May 20");
+  const { text } = await earlier();
+  expect(text).not.toMatch(/last read|opinions to/);
+});
+
+test("no part counts from what the Court listed when the site has less of it", async () => {
+  for (const changes of [readInJune, oneRejected]) {
+    const { text } = await earlier(changes);
+    expect(text).not.toMatch(/of 12 listed/);
+    expect(text).toContain("with a count of the votes, of 12 on this site.");
+    expect(text).toContain("this site has read, of 12 on this site.");
+    expect(text).toContain("every justice stood, of 12 on this site.");
+    expect(text).toContain("These are the 12 signed opinions on this site.");
+  }
+  const { text } = await render();
+  expect(text).toContain("This is the 1 signed opinion on this site.");
+});
+
+test("the arguments say how old the last read is while it can leave something out", async () => {
+  const both =
+    "The Court's lists were last read on June 10, 2026, so a later transcript or opinion is not here yet.";
+  expect((await earlier(readInJune)).text).toContain(both);
+  const none = await earlier({
+    ...readInJune,
+    arguments: [],
+    counts: { ...counts, argumentsListed: 0 },
+  });
+  expect(none.text).toContain(both);
+  // After the end of the term only an opinion can come, for a case that has none.
+  const afterTheEnd = { readAt: new Date("2026-11-10T12:00:00Z") };
+  expect((await earlier(afterTheEnd)).text).toContain(
+    "The Court's lists were last read on November 10, 2026, so a later opinion is not here yet.",
+  );
+  const decided = await earlier({ ...afterTheEnd, arguments: [argument] });
+  expect(decided.text).not.toContain("last read");
+  expect((await earlier()).text).not.toContain("last read");
 });
 
 test("the median's words hold for an even number, and a justice left out is mentioned", async () => {

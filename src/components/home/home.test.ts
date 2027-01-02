@@ -430,7 +430,7 @@ describe("the courts", () => {
     );
     const text = chapter(html, "courts");
     expect(text).toContain(
-      "These are the 2 opinions with a count of the votes on this site, of 4 listed.",
+      "These are the 2 opinions with a count of the votes, of 4 on this site.",
     );
     expect(text).toContain("The other opinions can differ from these");
     expect(html).toContain(

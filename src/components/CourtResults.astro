@@ -15,7 +15,7 @@ type Props = { opinions: OpinionRow[] };
 const { opinions } = Astro.props;
 const results = resultCounts(opinions);
 const band = resultBand(results);
-const listed = formatCount(opinions.length);
+const stored = formatCount(opinions.length);
 const reversed =
   results.rows.find(({ result }) => result === "reversed")?.count ?? 0;
 // Each block asks for a length far beyond the page, and all are shrunk in proportion to it. That
@@ -30,8 +30,8 @@ const lengthOf = (count: number) => Math.round((40_000 * count) / results.read);
         <h2 id="results">How the cases came out</h2>
         <p class="note">
           {results.read === 1
-            ? `This is the 1 opinion whose result this site has read, of ${listed} listed.`
-            : `These are the ${formatCount(results.read)} opinions whose result this site has read, of ${listed} listed.`}{" "}
+            ? `This is the 1 opinion whose result this site has read, of ${stored} on this site.`
+            : `These are the ${formatCount(results.read)} opinions whose result this site has read, of ${stored} on this site.`}{" "}
           {results.applications > 0 && `${formatCount(results.applications)} ${results.applications === 1 ? "opinion on an application has" : "opinions on applications have"} no such result.`}{" "}
           {results.unread > 0 && `The result of ${formatCount(results.unread)} more is not known to this site.`}
         </p>

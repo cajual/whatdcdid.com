@@ -52,7 +52,7 @@ test("names the most common split only if there is one, and enough opinions", ()
     ),
   ).toEqual({
     figure: "6 to 3",
-    text: "was the most common split, in 6 of the 10 opinions with a count of the votes.",
+    text: "was the most common split, in 6 of the 10 opinions with a count of the votes on this site.",
   });
   expect(
     commonSplitFact(
@@ -74,9 +74,9 @@ test("names the month with the most opinions only once there are enough", () => 
     figure: "9",
     text: "of the 10 opinions in October Term 2025 came in June 2026.",
   });
-  // A term in progress can still have more.
+  // The Court can have more than the site does.
   expect(busiestMonthFact(2025, ten, false)?.text).toBe(
-    "of the 10 opinions so far in October Term 2025 came in June 2026.",
+    "of the 10 opinions this site has so far from October Term 2025 came in June 2026.",
   );
 });
 

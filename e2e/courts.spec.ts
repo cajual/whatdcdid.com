@@ -174,7 +174,7 @@ test("the results and the splits of a term each add up to the number they name",
   const results = page.getByRole("region", { name: "How the cases came out" });
   // Of the 73, 8 are on applications, and the seed has two without a result.
   await expect(results).toContainText(
-    "These are the 63 opinions whose result this site has read, of 73 listed. 8 opinions on applications have no such result. The result of 2 more is not known to this site.",
+    "These are the 63 opinions whose result this site has read, of 73 on this site. 8 opinions on applications have no such result. The result of 2 more is not known to this site.",
   );
   await expect(results.locator("dd b")).toHaveText([
     "18",
@@ -185,7 +185,7 @@ test("the results and the splits of a term each add up to the number they name",
   ]);
   const splits = page.getByRole("region", { name: "How the justices split" });
   await expect(splits).toContainText(
-    "These are the 43 opinions with a count of the votes on this site, of 73 listed.",
+    "These are the 43 opinions with a count of the votes, of 73 on this site.",
   );
   await expect(splits.getByRole("img")).toHaveAccessibleName(
     "Opinions by how the justices split: 21 at 9 to 0, 1 at 8 to 0, 6 at 8 to 1, 2 at 7 to 2, 10 at 6 to 3, 3 at 5 to 4.",

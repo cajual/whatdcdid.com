@@ -7,7 +7,9 @@ import {
 } from "../lib/court-results";
 import {
   argumentGapSentences,
+  argumentsReadSentence,
   courtsPath,
+  hasWholeTerm,
   isSigned,
   knownCount,
   lastReadSentence,
@@ -26,7 +28,7 @@ import {
   majorityNorm,
   opinionStretches,
 } from "../lib/courts-overview";
-import { formatCount } from "../lib/format";
+import { formatCount, formatDate } from "../lib/format";
 import { formatMonth } from "../lib/president";
 import type { CourtsPage } from "../queries/courts";
 import { ordersUrl } from "../supreme-court/pages";
@@ -81,6 +83,14 @@ const lastRead = lastReadSentence(
   readAt,
   now,
 );
+// The day that the cards of a month go up to, if the last read fell in it and is old.
+const { month: cutMonth, readTo } = months.find((each) => each.readTo) ?? {};
+const argumentsRead = argumentsReadSentence(
+  term,
+  waiting.length > 0,
+  readAt,
+  now,
+);
 // Why a month of the chart has a broken line and no number.
 const isAhead = months.some(({ state }) => state === "ahead");
 const isUnread = months.some(({ state }) => state === "unread");
@@ -92,7 +102,11 @@ const empty = isUnread
 const splits = splitCounts(opinions);
 const { noneAgainst, narrow } = agreementCounts(splits);
 const splitFact = commonSplitFact(splits);
-const monthFact = busiestMonthFact(term, opinions, term !== current);
+const monthFact = busiestMonthFact(
+  term,
+  opinions,
+  hasWholeTerm(term, counts, readAt),
+);
 const norm = majorityNorm(opinions);
 const positions = positionsIn(opinions);
 const stretches = opinionStretches(opinions).filter(
@@ -206,7 +220,7 @@ const hasResults = resultCounts(opinions).read > 0;
             <div class="metro">
               {stretch.map(([month, ofMonth]) => (
                 <div class="month" id={monthId(term, month)}>
-                  <Stop as="h3">{formatMonth(month)} <span>{formatCount(ofMonth.length)} {ofMonth.length === 1 ? "opinion" : "opinions"}</span></Stop>
+                  <Stop as="h3">{formatMonth(month)} <span>{formatCount(ofMonth.length)} {ofMonth.length === 1 ? "opinion" : "opinions"}{readTo && month === cutMonth && ` to ${formatDate(readTo).split(",")[0]}`}</span></Stop>
                   <ul role="list" aria-label={`Opinions of ${formatMonth(month)}`}>
                     {ofMonth.map((opinion) => <CourtOpinionCard opinion={opinion} term={term} />)}
                   </ul>
@@ -228,7 +242,7 @@ const hasResults = resultCounts(opinions).read > 0;
                           {norm.furthest && <p class="say">{norm.furthest.fullName} was the furthest from the median: in the majority in {formatCount(norm.furthest.part)} of {formatCount(norm.furthest.whole)} opinions.</p>}
                           <p>The median is the middle justice when all of them are put in order, or halfway between the two in the middle. {norm.furthest && "The record does not say why."}</p>
                         </div>
-                        <p>These are the {formatCount(norm.read)} opinions for which this site has read where every justice stood, of {formatCount(opinions.length)} listed. {norm.read < opinions.length && splitsLeaveOut} “In the majority” means that the justice joined the whole of the Court's opinion, or wrote it. One who agreed only with the outcome, or only in part, is not counted. Opinions in which a justice took no part are left out for that justice. {norm.leftOut > 0 && `${norm.leftOut === 1 ? "A justice" : "Justices"} who took part in fewer than ${ENOUGH} of these opinions ${norm.leftOut === 1 ? "is" : "are"} not shown.`}</p>
+                        <p>These are the {formatCount(norm.read)} opinions for which this site has read where every justice stood, of {formatCount(opinions.length)} on this site. {norm.read < opinions.length && splitsLeaveOut} “In the majority” means that the justice joined the whole of the Court's opinion, or wrote it. One who agreed only with the outcome, or only in part, is not counted. Opinions in which a justice took no part are left out for that justice. {norm.leftOut > 0 && `${norm.leftOut === 1 ? "A justice" : "Justices"} who took part in fewer than ${ENOUGH} of these opinions ${norm.leftOut === 1 ? "is" : "are"} not shown.`}</p>
                       </div>
                       <MajorityNorm norm={norm} />
                     </>
@@ -236,6 +250,7 @@ const hasResults = resultCounts(opinions).read > 0;
                   {signed > 0 && (
                     <div class:list={{ signers: norm }}>
                       {norm ? <h3>Who signed the opinions</h3> : <h2 id="justices">Who signed the opinions</h2>}
+                      <p class="note">{signed === 1 ? "This is the 1 signed opinion" : `These are the ${formatCount(signed)} signed opinions`} on this site.</p>
                       <SignedByJustice opinions={opinions} term={term} />
                     </div>
                   )}
@@ -259,6 +274,7 @@ const hasResults = resultCounts(opinions).read > 0;
               </div>
             )}
             {hasArguments && argumentGapSentences(counts, argued.length > 0 ? unreadOpinions : 0).map((sentence) => <p class="note">{sentence}</p>)}{" "}
+            {argumentsRead && <p class="note">{argumentsRead}</p>}{" "}
             {argued.length === 0 ? (
               <p class="say none">{noneSentence("argument", term, counts)}</p>
             ) : (

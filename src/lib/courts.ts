@@ -192,6 +192,33 @@ export function lastReadSentence(
   return `The Court's list was last read on ${formatDate(lastDay)}, so ${hasUnread ? "the months after that have no number yet" : "a later opinion is not here yet"}.`;
 }
 
+/** Whether the site has every opinion of a term: it read the list after the term's end, and all of it. */
+export const hasWholeTerm = (
+  term: number,
+  counts: TermCounts | null,
+  readAt: Date | null,
+): boolean =>
+  counts?.opinionsRejected === 0 &&
+  readAt !== null &&
+  dayInWashington(readAt) > termEnd(term);
+
+/**
+ * What an old last read leaves out of the arguments, or null. After the end of a term no transcript
+ * is added to it, but a case of it that waits can get its opinion in a later term.
+ */
+export function argumentsReadSentence(
+  term: number,
+  hasWaiting: boolean,
+  readAt: Date | null,
+  now: Date,
+): string | null {
+  if (!readAt || !isOld(readAt, now)) return null;
+  const lastDay = dayInWashington(readAt);
+  const hasEnded = lastDay > termEnd(term);
+  if (hasEnded && !hasWaiting) return null;
+  return `The Court's lists were last read on ${formatDate(lastDay)}, so a later ${hasEnded ? "opinion" : "transcript or opinion"} is not here yet.`;
+}
+
 /** The month of a day, as 2026-12. */
 export const monthOf = (day: string): string => day.slice(0, 7);
 

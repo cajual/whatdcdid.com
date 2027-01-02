@@ -2,6 +2,7 @@
 import {
   isSigned,
   knownCount,
+  lastReadSentence,
   opinionGapSentences,
   termSentence,
 } from "../../lib/courts";
@@ -11,16 +12,19 @@ import Photo from "../home/Photo.astro";
 
 // The title of the page on the colour of the section, with the number of opinions of the term.
 
-type Props = Pick<CourtsPage, "opinions" | "counts"> & {
+type Props = Pick<CourtsPage, "opinions" | "counts" | "readAt"> & {
   term: number;
   current: number;
+  now: Date;
   /** That the address asks for a term the site does not hold. */
   unheld: string | null;
 };
 
-const { term, current, unheld, opinions, counts } = Astro.props;
+const { term, current, now, unheld, opinions, counts, readAt } = Astro.props;
 const count = knownCount(opinions.length, counts?.opinionsListed);
 const signed = opinions.filter(({ authorCode }) => isSigned(authorCode)).length;
+// The chart of months, which says more, is not beside this figure.
+const lastRead = lastReadSentence(term, [], counts && readAt, now);
 ---
 
 <h1>Supreme Court <span class="slab">October Term {term}</span></h1>
@@ -37,6 +41,7 @@ const signed = opinions.filter(({ authorCode }) => isSigned(authorCode)).length;
         {count > 0 && (
           <p><strong>{formatCount(signed)}</strong> signed by a justice, <strong>{formatCount(count - signed)}</strong> unsigned (per curiam)</p>
         )}{" "}
+        {lastRead && <p class="gap">{lastRead}</p>}{" "}
         {opinionGapSentences(counts).map((sentence) => <p class="gap">{sentence}</p>)}
       </div>
     )
