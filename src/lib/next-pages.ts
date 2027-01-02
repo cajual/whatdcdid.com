@@ -1,3 +1,4 @@
+import { currentCongress } from "../congress/congresses";
 import type { BillType, Chamber } from "../db/schema";
 import { billsPath } from "./bills-list";
 import { allOf, type Congresses } from "./congress-param";
@@ -276,6 +277,27 @@ export function afterNominations(
           }),
         }
       : votes,
+  ];
+}
+
+/**
+ * From the list of bills: their topics, the votes, and the nominations, where the line meets the
+ * president's. In the newest Congress that the reader named, a list can still be empty, so each page
+ * then chooses its own Congress.
+ */
+export function afterBills(shown: Congresses, now: Date): PageLink[] {
+  const isNewest = shown.named && shown.bills === currentCongress(now);
+  const { topics, votes, nominations } = isNewest
+    ? pageLinksWithoutCongress()
+    : pageLinks(shown);
+  return [
+    topics,
+    votes,
+    {
+      ...nominations,
+      // They can be of another Congress than the bills.
+      line: "The president's nominations, by outcome and by organization.",
+    },
   ];
 }
 

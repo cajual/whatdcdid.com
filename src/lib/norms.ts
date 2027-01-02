@@ -28,6 +28,14 @@ export function medianOf(values: number[]): number | null {
   return low === undefined || high === undefined ? null : (low + high) / 2;
 }
 
+/**
+ * Whether one value is far enough from the median to say so: at least a quarter of the median. No
+ * share of a median of zero says how far something is, so nothing is far from it.
+ */
+export function isFarFrom(median: number, value: number): boolean {
+  return median > 0 && Math.abs(value - median) >= median / 4;
+}
+
 /** A count, or a share of one. `whole` is above zero. */
 export interface Fraction {
   part: number;

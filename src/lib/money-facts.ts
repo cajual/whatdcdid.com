@@ -2,7 +2,7 @@ import { toCents } from "../treasury/cents";
 import { formatDate } from "./format";
 import type { Fact } from "./home-facts";
 import { type DebtPoint, type FiscalYear, formatMoney } from "./money";
-import { medianOf } from "./norms";
+import { isFarFrom, medianOf } from "./norms";
 
 // The callouts of the page on money. Each is arithmetic on stored amounts, says which dates or
 // years it compares, and is left out when the records cannot settle it. What the page must not say
@@ -80,7 +80,7 @@ export interface DeficitNorm {
   /** In cents. Both are exact as numbers up to 90 trillion dollars. */
   value: number;
   median: number;
-  /** Whether they are at least a quarter of the median apart. */
+  /** By the rule of `isFarFrom`. */
   isFar: boolean;
 }
 
@@ -98,6 +98,6 @@ export function deficitNorm(years: FiscalYear[]): DeficitNorm | null {
     year,
     value,
     median,
-    isFar: Math.abs(value - median) >= median / 4,
+    isFar: isFarFrom(median, value),
   };
 }

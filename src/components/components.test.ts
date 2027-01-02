@@ -760,7 +760,7 @@ test("a Congress without bills gets one sentence, with no chart, filters, or lis
   }
 });
 
-test("a type with no bills gets the list at full width, with no empty column beside it", async () => {
+test("a type with no bills gets the list, with no empty chart above it", async () => {
   const html = await render(BillsListing, {
     list: { congress: 119, type: "sconres" },
     now: inThe120th,
@@ -769,7 +769,7 @@ test("a type with no bills gets the list at full width, with no empty column bes
     chartCounts: [],
   });
   expect(html).toContain("<form");
-  expect(html).not.toContain('class="beside"');
+  expect(html).not.toMatch(/class="[^"]*\bstages\b/);
   expect(html).not.toMatch(/<div[^>]*>\s*<\/div>/);
 });
 
@@ -862,6 +862,100 @@ test("a party with the bills that wait to be loaded gets the reason and a way ou
     "This site has no House bills sponsored by Democrats",
   );
   expect(vetoed).not.toContain("Show all parties");
+});
+
+test("the parts about the whole Congress stand only on the first page without a filter", async () => {
+  const counts = [
+    { stage: "in-committee", count: 50, awaitingUpdate: 0 },
+    { stage: "law", count: 10, awaitingUpdate: 0 },
+  ];
+  const items = Array.from({ length: 12 }, (_, index) => ({
+    congress: 119,
+    type: "hr",
+    number: index + 1,
+    title: "A <b>title</b>",
+    pending: false,
+    latestActionDate: null,
+    displayStage: "law",
+  }));
+  const norm = {
+    bill: { congress: 119, type: "hr", number: 7, title: "B <i>title</i>" },
+    cosponsors: 192,
+    median: 1.5,
+    loaded: 60,
+  };
+  const show = (list: object, page = 1, withNorm = true) =>
+    render(BillsListing, {
+      list: { congress: 119, ...list },
+      now: inThe119th,
+      bills: { items, total: 60, page, pages: 2 },
+      congressCounts: counts,
+      chartCounts: counts,
+      norm: withNorm ? norm : null,
+    });
+  const html = await show({});
+  const text = textOf(html);
+  expect(text).toContain(
+    "10 of the 60 bills and resolutions that this site has loaded from the 119th Congress have become law.",
+  );
+  expect(text).toContain(
+    "No other bill or resolution has as many, of the 60 whose details this site has loaded from the 119th Congress.",
+  );
+  expect(text).toContain("Median for the bills and resolutions loaded 1.5");
+  expect(html).toContain("A &lt;b&gt;title&lt;/b&gt;");
+  expect(html).toContain("B &lt;i&gt;title&lt;/i&gt;");
+  expect(html.match(/class="linked"/g)).toHaveLength(12);
+  // The line changes sides and comes back.
+  expect(html.match(/class="metro-lane/g)).toHaveLength(2);
+
+  const without = await show({}, 1, false);
+  expect(without.match(/class="linked"/g)).toHaveLength(12);
+  expect(without).not.toContain("metro-lane");
+  // The fact stands after the eighth row with the callout and without it, and not after them all.
+  for (const each of [html, without]) {
+    const sticker = each.search(/class="sticker/);
+    expect(sticker).toBeGreaterThan(each.indexOf("/bills/119/hr/8"));
+    expect(sticker).toBeLessThan(each.indexOf("/bills/119/hr/9"));
+    expect(each.match(/id="list"/g)).toHaveLength(1);
+  }
+
+  for (const [list, page] of [
+    [{ type: "hr" }, 1],
+    [{ stage: "law" }, 1],
+    [{ party: "D" }, 1],
+    [{}, 2],
+  ] as const) {
+    expect(textOf(await show(list, page, false))).not.toContain("Did you know");
+  }
+});
+
+test("every link of the list keeps its Congress after the next one has begun", async () => {
+  const counts = [
+    { stage: "law", count: 60, awaitingUpdate: 0 },
+    { stage: "not-loaded", count: 3, awaitingUpdate: 0 },
+  ];
+  const window = { event: "law", from: "2026-01-01", to: "2026-12-31" };
+  const item = { congress: 119, type: "hr", number: 1, title: "A title" };
+  const row = { ...item, pending: false, latestActionDate: null };
+  for (const page of [1, 2, 9]) {
+    const html = await render(BillsListing, {
+      list: { congress: 119, type: "hr", stage: "law", party: "D", window },
+      now: inThe120th,
+      bills: {
+        items: page === 9 ? [] : [{ ...row, displayStage: "law" }],
+        total: 120,
+        page,
+        pages: 3,
+      },
+      congressCounts: counts,
+      chartCounts: counts,
+    });
+    const hrefs = linksIn(html)
+      .map(({ href }) => href)
+      .filter((href) => href !== "/bills/119/hr/1");
+    expect(hrefs.length).toBeGreaterThan(6);
+    for (const href of hrefs) expect(href).toContain("congress=119");
+  }
 });
 
 test("both ways of becoming law count in the list's update sentence", async () => {

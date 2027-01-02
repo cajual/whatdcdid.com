@@ -2,6 +2,8 @@ import { expect, test } from "vitest";
 import {
   billsPath,
   countSentence,
+  headCount,
+  lawsFact,
   loadingSentence,
   nothingFoundSentence,
   otherPartySentence,
@@ -333,4 +335,36 @@ test("a list by party says how many bills are of a party it has no filter for", 
   expect(otherPartySentence(1200)).toBe(
     "1,200 more bills have a sponsor who is not a Democrat, an Independent, or a Republican.",
   );
+});
+
+test("the words beside the large number say what it counts", () => {
+  expect(headCount({ congress: 119 }, 21_060)).toBe(
+    "bills and resolutions of the 119th Congress on this site",
+  );
+  expect(headCount({ congress: 119 }, 1)).toBe(
+    "bill or resolution of the 119th Congress on this site",
+  );
+  expect(headCount({ congress: 120, type: "hr" }, 1)).toBe(
+    "House bill of the 120th Congress matches the filters",
+  );
+  expect(headCount({ congress: 119, stage: "law" }, 2)).toBe(
+    "bills and resolutions of the 119th Congress match the filters",
+  );
+});
+
+test("the fact on laws counts both ways of becoming law among the loaded bills", () => {
+  expect(
+    lawsFact(119, [
+      { stage: "in-committee", count: 1500 },
+      { stage: "law", count: 3 },
+      { stage: "veto-overridden", count: 1 },
+      { stage: "not-loaded", count: 18_000 },
+    ]),
+  ).toEqual({
+    figure: "4",
+    text: "of the 1,504 bills and resolutions that this site has loaded from the 119th Congress have become law.",
+  });
+  // Neither a single law nor none, which could be one that is not loaded yet, makes a fact.
+  expect(lawsFact(119, [{ stage: "law", count: 1 }])).toBeNull();
+  expect(lawsFact(119, [{ stage: "not-loaded", count: 9 }])).toBeNull();
 });

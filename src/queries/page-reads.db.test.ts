@@ -85,7 +85,7 @@ function commitAfterEachRead(change: () => Promise<void>) {
     function (this: PostgresJsPreparedQuery<never>, ...args) {
       // The queries of the change itself run at once. So does the statement that sets the
       // isolation level, because a snapshot starts at the first read after it.
-      const isRead = this.getQuery().sql.startsWith("select");
+      const isRead = /^(select|with) /.test(this.getQuery().sql);
       if (changing || !isRead) return execute.apply(this, args);
       const result = queue.then(async () => {
         const rows = await execute.apply(this, args);
@@ -123,13 +123,46 @@ const waiting = (counts: StageCount[]) =>
 test("the bills list shows one state of the database, whatever commits between its reads", async () => {
   const changes = commitAfterEachRead(ingest);
   const all = await billsListPage(db, { congress: 119, page: 1 });
-  expect(changes()).toBeGreaterThan(1);
+  // The bills and their total, the stages, and the update time.
+  expect(changes()).toBe(4);
   expect(all.bills.total).toBe(4);
   expect(all.bills.items).toHaveLength(4);
   expect(sum(all.congressCounts)).toBe(4);
   expect(waiting(all.congressCounts)).toBe(2);
   expect(all.chartCounts).toEqual(all.congressCounts);
   expect(all.updated).toEqual(before);
+});
+
+test("the bill with the most cosponsors is one read more, and only beside the whole list", async () => {
+  for (let number = 10; number < 20; number++) await addBill(db, "s", number);
+  await addMembers();
+  await db.execute(
+    sql`insert into bill_cosponsors (bill_id, position, bioguide_id, sponsorship_date, is_original_cosponsor)
+      select id, 1, 'M1', '2026-01-01', false from bills where number = 10`,
+  );
+  // One cosponsor beside a median of none is not far, although it is the most.
+  expect((await billsListPage(db, { congress: 119, page: 1 })).norm).toBeNull();
+  await db.execute(
+    sql`insert into bill_cosponsors (bill_id, position, bioguide_id, sponsorship_date, is_original_cosponsor)
+      select id, 2, 'M2', date '2026-01-01', false from bills where detail_version is not null
+      union all select id, 3, 'M3', date '2026-01-01', false from bills where number = 10`,
+  );
+  const list = { congress: 119, page: 1 };
+  const expected = await billsListPage(db, list);
+  const changes = commitAfterEachRead(ingestMembers);
+  const page = await billsListPage(db, list);
+  expect(changes()).toBe(5);
+  expect(page).toEqual(expected);
+  expect(page.norm).toMatchObject({ cosponsors: 3, median: 1, loaded: 12 });
+  // With a stage the page has the same reads as before, and on a later page too.
+  for (const other of [
+    { ...list, stage: "in-committee" as const },
+    { ...list, page: 2 },
+  ]) {
+    const before = changes();
+    expect((await billsListPage(db, other)).norm).toBeNull();
+    expect(changes() - before).toBe(4);
+  }
 });
 
 test("so does the list of one type at one stage", async () => {

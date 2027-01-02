@@ -97,7 +97,7 @@ test("type and page grow with the window", async ({ page }) => {
     [2560, 23, 2300],
   ] as const) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/bills");
+    await page.goto("/bills/parties");
     await expect(page.locator("html")).toHaveCSS("font-size", `${size}px`);
     const box = await page.locator("main > .wrap").boundingBox();
     expect(Math.round(box?.width ?? 0)).toBe(column);
@@ -162,7 +162,7 @@ test("links in figures and charts are underlined without a hover", async ({
 }) => {
   for (const [path, labels] of [
     ["/", "main .stat a"],
-    ["/bills", ".card a .label"],
+    ["/bills", ".stages a .label"],
   ] as const) {
     await page.goto(path);
     await expect(page.locator(labels).first()).toHaveCSS(
@@ -195,7 +195,7 @@ test("the header, the content, and the footer share their left and right edges",
 }) => {
   for (const width of [390, 1280, 2560]) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/bills");
+    await page.goto("/bills/parties");
     const edges = await page
       .locator("header > *, main > .wrap, footer > *")
       .evaluateAll((all) =>
@@ -514,10 +514,10 @@ test("every page below a section leads back to it, and every page leads on", asy
     // The home page ends with its own cards, under "New here?".
     if (/^\/($|\?)/.test(path)) continue;
     await page.goto(path);
-    // The list of votes, the page of a vote, the page on money, the president's page, the
-    // nominations, the courts page, and the list of members end with the next stops of their lines.
+    // The lists of bills, of votes, and of members, the page of a vote, the page on money, the
+    // president's page, the nominations, and the courts page end with the next stops of their lines.
     const name =
-      /^\/(votes|votes\/119\/.*|money|president|nominations|courts|members)($|\?)/.test(
+      /^\/(bills|votes|votes\/119\/.*|money|president|nominations|courts|members)($|\?)/.test(
         path,
       )
         ? "Keep going"

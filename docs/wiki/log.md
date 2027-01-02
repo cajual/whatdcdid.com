@@ -709,3 +709,15 @@ The list of members has the look of the other rebuilt pages, with its members di
 ## [2027-01-02] fix | Twenty ports for each worktree's browser tests
 
 `scripts/worktree.sh` now spaces the slots twenty ports apart. The specs of the list of bills and of nominations use offsets 10 and 11, which were the first two ports of the next slot, so the browser tests of two neighbouring worktrees could answer each other. See [conventions](conventions.md).
+
+## [2027-01-02] update | The list of bills in the poster design
+
+`/bills` is rebuilt as a stretch of the line of Congress, with the stages of the chart as its stations and a bill at each stop. The bills list says when its two facts are shown, why the chart has no tunnel, and where the next stops lead in a new Congress. The last of them is the nominations, where the line meets the president's. Queries has the number of reads.
+
+## [2027-01-02] update | When the most cosponsors are far from the norm
+
+The list of bills called any bill that alone had the most cosponsors far from the norm, even one cosponsor beside a median of zero. It now follows the rule of the page on money, which both share in `isFarFrom`. Recorded it in the bills list and money pages.
+
+## [2027-01-02] fix | The number of bills covers neither its words nor the picture
+
+With a count of five digits the comma covered a letter of the words under it, and on a phone the digits stood on the photograph. [The bills list](bills-list.md#the-poster-design) says how the number gets its place and size.

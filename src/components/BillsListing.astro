@@ -4,6 +4,7 @@ import {
   type BillsList,
   billsPath,
   countSentence,
+  lawsFact,
   loadingSentence,
   nothingFoundSentence,
   otherPartySentence,
@@ -15,17 +16,27 @@ import {
   windowSentence,
 } from "../lib/bills-list";
 import { emptyListSentence } from "../lib/congress-param";
-import { billTypeLabel, billTypeName } from "../lib/format";
+import { billTypeLabel, billTypeName, formatCount } from "../lib/format";
 import { partyLetters, partyOfLetter } from "../lib/parties";
 import { displayStages } from "../lib/stages";
 import type { BillRow, Page } from "../queries/bill-rows";
-import { type StageCount, type StageFilter, stagesOf } from "../queries/bills";
+import {
+  type CosponsorNorm,
+  type StageCount,
+  type StageFilter,
+  stagesOf,
+} from "../queries/bills";
 import ActiveFilters from "./ActiveFilters.astro";
-import BillRows from "./BillRows.astro";
+import BillStops from "./bills/BillStops.astro";
+import CosponsorCallout from "./bills/CosponsorCallout.astro";
+import MetroLane from "./MetroLane.astro";
+import Pagination from "./Pagination.astro";
 import StageChart from "./StageChart.astro";
+import Sticker from "./Sticker.astro";
 
-// Everything on the bills list under its heading. The page only runs the queries, so the
-// states its database cannot show in a browser test are tested here.
+// Everything on the bills list between its title and "Keep going". The page only runs the queries, so
+// the states its database cannot show in a browser test are tested here. The metro line runs through
+// all of it, and its look is in src/styles/bills.css.
 
 type Props = {
   list: BillsList;
@@ -43,6 +54,7 @@ type Props = {
   unrecorded?: number;
   /** How many it lacks because their sponsor's party has no filter. */
   otherParty?: number;
+  norm?: CosponsorNorm | null;
 };
 
 const {
@@ -55,6 +67,7 @@ const {
   undated = 0,
   unrecorded = 0,
   otherParty = 0,
+  norm = null,
 } = Astro.props;
 const { congress, stage, type, party, window } = list;
 
@@ -87,8 +100,17 @@ const partyNotes = [
   otherPartySentence(otherParty),
 ].filter((note) => note !== null);
 
-/** Whether the column beside the list has anything in it. Without it the list takes the full width. */
-const aside = bars.length > 0 || loading != null || chartUpdates != null;
+const hasChart = bars.length > 0 || loading != null;
+
+// The facts about the whole Congress stand only on the first page of the list without a filter.
+const isWhole = !stage && !type && !party && !window && bills.page <= 1;
+const fact =
+  isWhole && bills.items.length > 0 ? lawsFact(congress, congressCounts) : null;
+/** The rows before the callout and beside the fact, and those after them. */
+const stretches =
+  norm || (fact && bills.items.length > 8)
+    ? [bills.items.slice(0, 8), bills.items.slice(8)]
+    : [bills.items];
 
 /** Leads past the chart to the list, which a reader who follows a bar or a page wants to see. */
 const listPath = (changes: Partial<BillsList> & { page?: number }) =>
@@ -97,39 +119,59 @@ const listPath = (changes: Partial<BillsList> & { page?: number }) =>
 
 {
   congressCounts.length === 0 ? (
-    <p>{emptyListSentence(congress, now)}</p>
+    <div class="stretch"><div class="metro first"><span class="port out" aria-hidden="true"></span><slot name="switch" /><p class="say">{emptyListSentence(congress, now)}</p></div></div>
   ) : (
-    <div class={aside ? "beside" : undefined}>
-      {aside && <div>
-        {bars.length > 0 && (
-          <section>
-            <h2>{chartSubject} at each stage</h2>
-            <StageChart
-              counts={bars}
-              type={type}
-              selected={stage}
-              hrefOf={(chosen) => listPath({ stage: chosen })}
-            />
-          </section>
-        )}
-        {window && bars.length > 0 && (
-          <p class="note">
-            The chart counts only the bills within the dates of this list.
-          </p>
-        )}
-        {loading && (
-          <p class="note">
-            {loading.loaded}{" "}
-            <a href={listPath({ stage: "not-loaded", party: undefined })}>{loading.waiting}</a>.
-            {party && " The sponsor of a bill is known only once its details are loaded."}
-          </p>
-        )}
-        {chartUpdates && <p class="note">{chartUpdates}</p>}
-      </div>}
+    <>
+      {hasChart && (
+        <section class="stretch chapter stages" aria-label="Stages">
+          <div class="metro first">
+            <span class="port out" aria-hidden="true"></span>
+            <slot name="switch" />
+            {bars.length > 0 && (
+              <>
+                <h2>{chartSubject} at each stage</h2>
+                <StageChart
+                  wide
+                  counts={bars}
+                  type={type}
+                  selected={stage}
+                  hrefOf={(chosen) => listPath({ stage: chosen })}
+                />
+              </>
+            )}
+            {window && bars.length > 0 && (
+              <p class="note">
+                The chart counts only the bills within the dates of this list.
+              </p>
+            )}
+            {loading && (
+              <p class="note">
+                {loading.loaded}{" "}
+                <a href={listPath({ stage: "not-loaded", party: undefined })}>{loading.waiting}</a>.
+                {party && " The sponsor of a bill is known only once its details are loaded."}
+              </p>
+            )}
+            {chartUpdates && <p class="note">{chartUpdates}</p>}
+          </div>
+        </section>
+      )}
 
-      <section id="list">
-        <h2>Bills and resolutions</h2>
-        <form class="card" action="/bills#list" method="get">
+      {stretches.map((rows, index) => (
+        <>
+          {index > 0 && norm && (
+            <>
+              <div class="stretch"><MetroLane /></div>
+              <CosponsorCallout norm={norm} />
+              <div class="stretch"><MetroLane back /></div>
+            </>
+          )}
+          <section class="stretch" id={index === 0 ? "list" : undefined} aria-label={index === 0 ? undefined : "More of the list"}>
+            <div class="metro">
+              {index === 0 && (
+                <>
+                  {!hasChart && <><span class="port out" aria-hidden="true"></span><slot name="switch" /></>}
+                  <h2>Bills and resolutions</h2>
+        <form action="/bills#list" method="get">
           <input type="hidden" name="congress" value={congress} />
           {window && Object.entries(window).map(([name, value]) => (
             <input type="hidden" name={name} value={value} />
@@ -196,42 +238,66 @@ const listPath = (changes: Partial<BillsList> & { page?: number }) =>
           )
         )}
         {bills.items.length === 0 && partyNotes.map((note) => <p class="note">{note}</p>)}
-        <BillRows
-          bills={bills}
-          label="Bills and resolutions"
-          hrefOf={(page) => listPath({ page })}
-        >
-          <p class="total">{countSentence(list, bills.total)}</p>
-          {partyNotes.map((note) => <p class="note">{note}</p>)}
-          {listUpdates && <p class="note">{listUpdates}</p>}
-        </BillRows>
-      </section>
-    </div>
+        {bills.total > 0 && bills.items.length === 0 && (
+          <p>
+            This list has no page {formatCount(bills.page)}. Its last page is page {formatCount(bills.pages)}.{" "}
+            <a href={listPath({})}>Go to page 1</a>
+          </p>
+        )}
+        {bills.items.length > 0 && (
+          <>
+            <p class="total">{countSentence(list, bills.total)}</p>
+            {partyNotes.map((note) => <p class="note">{note}</p>)}
+            {listUpdates && <p class="note">{listUpdates}</p>}
+            <p class="note">{bills.total > 1 && "The newest action comes first."} Titles are the ones on Congress.gov.</p>
+          </>
+        )}
+                </>
+              )}
+              {rows.length > 0 && (
+                <div class:list={{ "with-fact": index === 0 && fact }}>
+                  <BillStops bills={rows} label={index === 0 ? "Bills and resolutions" : "Bills and resolutions, continued"} />
+                  {index === 0 && fact && <div class="fact"><Sticker {...fact} /></div>}
+                </div>
+              )}
+              {index === stretches.length - 1 && bills.items.length > 0 && (
+                <Pagination page={bills.page} pages={bills.pages} hrefOf={(page) => listPath({ page })} />
+              )}
+            </div>
+          </section>
+        </>
+      ))}
+    </>
   )
 }
 
 <style>
   .note {
-    color: var(--muted);
-    font: var(--text-sm) / 1.5 var(--sans);
-  }
-
-  section + .note {
-    margin-top: var(--space-3);
+    margin: 0.8rem 0 0;
+    font-size: 0.95rem;
   }
 
   form {
     display: grid;
     gap: var(--space-3);
-    margin-bottom: var(--space-4);
+    margin-block: 1.4rem var(--space-4);
+    padding: 1.2rem 1.3rem 1.3rem;
+    border: 3px solid var(--ink);
+    background: var(--surface);
   }
 
   .total {
-    margin-bottom: var(--space-1);
-    font: 700 1.45rem / 1.2 var(--head);
+    margin: 1.4rem 0 0;
+    font: 800 1.45rem / 1.2 var(--head);
   }
 
-  @media (min-width: 48rem) {
+  .fact {
+    display: grid;
+    justify-items: center;
+    margin-top: 1rem;
+  }
+
+  @media (width >= 48rem) {
     form {
       grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
       align-items: end;
@@ -239,6 +305,19 @@ const listPath = (changes: Partial<BillsList> & { page?: number }) =>
 
     form:has(a) {
       grid-template-columns: repeat(3, minmax(0, 1fr)) auto auto;
+    }
+  }
+
+  @media (width >= 75rem) {
+    .with-fact {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 18rem;
+      gap: 3rem;
+    }
+
+    .fact {
+      align-content: center;
+      margin: 0;
     }
   }
 </style>

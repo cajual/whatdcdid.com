@@ -1,0 +1,52 @@
+---
+import { billLabel, billPath, formatCount, ordinal } from "../../lib/format";
+import type { CosponsorNorm } from "../../queries/bills";
+import NormTrack from "../NormTrack.astro";
+
+// "Far from the norm" between the rows of the list of bills: the one bill with the most cosponsors,
+// beside the median. The page's line runs down its right side.
+
+type Props = { norm: CosponsorNorm };
+
+const {
+  norm: { bill, cosponsors, median, loaded },
+} = Astro.props;
+---
+
+<section class="stretch chapter cosponsored" aria-labelledby="cosponsored">
+  <div class="metro on-right">
+    <p class="slab">Far from the norm</p>
+    <h2 id="cosponsored">The most cosponsors</h2>
+    <div class="about">
+      <p class="say">No other bill or resolution has as many, of the {formatCount(loaded)} whose details this site has loaded from the {ordinal(bill.congress)} Congress.</p>
+      <p>A cosponsor is a member who signed on to another member's bill. Those who withdrew are left out. The median is the middle number when the numbers of cosponsors are put in order, or halfway between the two in the middle. <a href="/methodology#cosponsors">How cosponsors are counted</a></p>
+    </div>
+    <NormTrack
+      name={billLabel(bill.type, bill.number)}
+      href={billPath(bill.congress, bill.type, bill.number)}
+      about={bill.title}
+      measure="Cosponsors"
+      value={cosponsors}
+      median={median}
+      group="the bills and resolutions loaded"
+    />
+  </div>
+</section>
+
+<style>
+  .about {
+    display: grid;
+    gap: 0.8rem 4rem;
+    margin-block: 1rem 1.8rem;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  @media (width >= 62rem) {
+    .about {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+</style>

@@ -660,50 +660,63 @@ const longTitle = `A bill that exists only in the test data, number 90028, to sh
  * H.R. 90001 to 90061, which do not exist: enough bills for a second page of the list. All
  * are in committee, with their latest actions in February 2025, before those of the other
  * bills. They are the only ones labeled with education, which gives a topic a second page too.
+ * Each has one cosponsor, so that the median of all bills is one and not zero: the list of bills
+ * shows the bill with the most cosponsors only when it is far from a median above zero.
  */
-export const madeUpBills: { detail: BillDetail; actions: BillActionItem[] }[] =
-  Array.from({ length: 61 }, (_, index) => {
-    const number = 90001 + index;
-    const date = `2025-02-${String((index % 28) + 1).padStart(2, "0")}`;
-    const text = "Referred to the committee that exists only in the test data.";
-    return {
-      detail: {
-        congress: 119,
-        type: "hr",
-        number,
-        title:
-          number === 90028
-            ? longTitle
-            : `A bill that exists only in the test data, number ${number}.`,
-        originChamber: "house",
-        introducedDate: date,
-        latestActionDate: date,
-        latestActionText: text,
-        updateDate: `${date}T00:00:00Z`,
-        sponsorBioguideId: "X009002",
-        policyArea: "Education",
-        laws: [],
-        sourceUrl: `https://www.congress.gov/bill/119th-congress/house-bill/${number}`,
-        actionCount: 1,
-        cosponsorCount: 0,
-        summaryCount: 0,
-        costEstimates: [],
-        costEstimatesDropped: 0,
+export const madeUpBills: {
+  detail: BillDetail;
+  actions: BillActionItem[];
+  cosponsors: BillCosponsorItem[];
+}[] = Array.from({ length: 61 }, (_, index) => {
+  const number = 90001 + index;
+  const date = `2025-02-${String((index % 28) + 1).padStart(2, "0")}`;
+  const text = "Referred to the committee that exists only in the test data.";
+  return {
+    detail: {
+      congress: 119,
+      type: "hr",
+      number,
+      title:
+        number === 90028
+          ? longTitle
+          : `A bill that exists only in the test data, number ${number}.`,
+      originChamber: "house",
+      introducedDate: date,
+      latestActionDate: date,
+      latestActionText: text,
+      updateDate: `${date}T00:00:00Z`,
+      sponsorBioguideId: "X009002",
+      policyArea: "Education",
+      laws: [],
+      sourceUrl: `https://www.congress.gov/bill/119th-congress/house-bill/${number}`,
+      actionCount: 1,
+      cosponsorCount: 1,
+      summaryCount: 0,
+      costEstimates: [],
+      costEstimatesDropped: 0,
+    },
+    cosponsors: [
+      {
+        bioguideId: "X009002",
+        sponsorshipDate: date,
+        isOriginalCosponsor: true,
+        withdrawnDate: null,
       },
-      actions: [
-        {
-          actionDate: date,
-          actionTime: null,
-          text,
-          type: "IntroReferral",
-          actionCode: null,
-          sourceSystemCode: null,
-          sourceSystemName: null,
-          recordedVotes: [],
-        },
-      ],
-    };
-  });
+    ],
+    actions: [
+      {
+        actionDate: date,
+        actionTime: null,
+        text,
+        type: "IntroReferral",
+        actionCode: null,
+        sourceSystemCode: null,
+        sourceSystemName: null,
+        recordedVotes: [],
+      },
+    ],
+  };
+});
 
 /** What happens to a made-up bill, with the Library of Congress's code for it. */
 const events = {
