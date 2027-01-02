@@ -1,0 +1,174 @@
+---
+import { billLabel, billPath, formatDate } from "../../lib/format";
+import { type DisplayStage, stageAsOf, stageLabel } from "../../lib/stages";
+import type { BillRow } from "../../queries/bill-rows";
+
+// The bills as stops of the page's metro line, for the list of bills. It stands in a block with the
+// class `metro`, whose line it is on. The stage is always a word, and two outcomes have a mark of
+// their own too: a law has a check, and a bill that failed a vote or was vetoed a cross.
+
+type Props = {
+  bills: BillRow[];
+  /** What the list is called for a reader who cannot see the heading. */
+  label: string;
+};
+
+const { bills, label } = Astro.props;
+
+const marks: Partial<Record<DisplayStage, "law" | "stopped">> = {
+  law: "law",
+  "veto-overridden": "law",
+  "failed-house": "stopped",
+  "failed-senate": "stopped",
+  vetoed: "stopped",
+  "pocket-vetoed": "stopped",
+};
+---
+
+<ul role="list" aria-label={label}>
+  {
+    bills.map((bill) => {
+      const mark = marks[bill.displayStage];
+      return (
+        <li class="linked">
+          <svg class:list={["mark", mark]} viewBox="0 0 48 48" aria-hidden="true">
+            {mark === "law" && <><circle cx="24" cy="24" r="21" /><path d="M13 25l8 8 15-17" /></>}
+            {mark === "stopped" && <><path class="shape" d="M24 2L46 24 24 46 2 24z" /><path d="M17 17l14 14M31 17L17 31" /></>}
+            {!mark && <circle cx="24" cy="24" r="16" />}
+          </svg>
+          <div class="what">
+            <a class="name cover" href={billPath(bill.congress, bill.type, bill.number)}>{billLabel(bill.type, bill.number)}</a>{" "}
+            <cite>{bill.title}</cite>
+          </div>{" "}
+          <div class="status">
+            <p><span class:list={["stage", mark]}>{stageLabel(bill.displayStage, bill.type)}</span>{" "}{stageAsOf(bill)}</p>{" "}
+            {bill.latestActionDate && (
+              <p>Latest action: <time datetime={bill.latestActionDate}>{formatDate(bill.latestActionDate)}</time></p>
+            )}
+          </div>
+        </li>
+      );
+    })
+  }
+</ul>
+
+<style>
+  ul {
+    margin: 0.8rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem 3rem;
+    padding-block: 0.8rem;
+  }
+
+  /* On the middle of the line, which is to the left of the block's content. */
+  .mark {
+    --size: 2.3rem;
+    position: absolute;
+    z-index: 2;
+    top: 0.65rem;
+    left: calc(var(--line-x) - var(--beside));
+    width: var(--size);
+    height: var(--size);
+    overflow: visible;
+    fill: var(--bg);
+    stroke: var(--ink);
+    stroke-width: 6;
+    translate: -50% 0;
+  }
+
+  .mark.law {
+    fill: var(--ink);
+  }
+
+  .mark.law path {
+    stroke: var(--bg);
+  }
+
+  .mark path:not(.shape) {
+    fill: none;
+  }
+
+  .name {
+    font: 900 1.7rem / 1.05 var(--head);
+    letter-spacing: -0.02em;
+    text-decoration: none;
+  }
+
+  li:hover .name {
+    text-decoration: underline;
+    text-decoration-thickness: 3px;
+  }
+
+  cite {
+    display: block;
+    min-width: 0;
+    margin-top: 0.2rem;
+    font-style: normal;
+    line-height: 1.35;
+  }
+
+  p {
+    margin: 0;
+    font: 650 0.95rem / 1.5 var(--head);
+  }
+
+  .stage {
+    display: inline-block;
+    padding: 0.2em 0.5em;
+    border: 3px solid var(--ink);
+    font: 900 0.95rem / 1.1 var(--head);
+    text-transform: uppercase;
+  }
+
+  .stage.law {
+    background: var(--ink);
+    color: var(--bg);
+  }
+
+  @media (width >= 48rem) {
+    li {
+      grid-template-columns: minmax(0, 1fr) 15rem;
+      padding-block: 1.1rem;
+    }
+
+    .mark {
+      --size: 2.7rem;
+      top: 0.8rem;
+    }
+
+    .name {
+      font-size: 2rem;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .mark {
+      fill: Canvas;
+      stroke: CanvasText;
+    }
+
+    .mark.law {
+      fill: CanvasText;
+    }
+
+    .mark.law path {
+      stroke: Canvas;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .mark {
+      transition: scale 0.15s ease-out;
+    }
+
+    li:hover .mark {
+      scale: 1.2;
+    }
+  }
+</style>

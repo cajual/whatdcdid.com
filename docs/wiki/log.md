@@ -689,3 +689,7 @@ Several places on the courts page gave the number of opinions the site has as th
 ## [2027-01-01] fix | The home page does not count a part of the Court's term as the whole
 
 The home page gave the number of opinions the site has as the number in the last complete term, also when the lists were last read before its end or an opinion could not be read. [The home page](home-page.md#the-terms-of-the-court) says what it says instead.
+
+## [2027-01-02] update | The list of bills in the poster design
+
+`/bills` is rebuilt as a stretch of the line of Congress, with the stages of the chart as its stations and a bill at each stop. The bills list says when its two facts are shown, why the chart has no tunnel, and where the next stops lead in a new Congress. Queries has the number of reads, and Conventions the seventh spec of the browser tests with a server of its own.

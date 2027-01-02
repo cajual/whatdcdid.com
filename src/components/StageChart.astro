@@ -19,9 +19,11 @@ type Props = {
   selected: StageFilter | undefined;
   /** The address of the list filtered by a stage. */
   hrefOf: (stage: DisplayStage) => string;
+  /** Beside the metro line of a page, whose stations are then the stages on the way. */
+  wide?: boolean;
 };
 
-const { counts, type, selected, hrefOf } = Astro.props;
+const { counts, type, selected, hrefOf, wide = false } = Astro.props;
 
 // One linear scale from zero, on which the largest count fills the width. A bar is never
 // thinner than 2 pixels, so the number beside it is what gives the exact count.
@@ -75,7 +77,7 @@ const leadsOn = (index: number) => {
 const selectedStages = selected ? stagesOf(selected) : [];
 ---
 
-<div class="card">
+<div class={wide ? "wide" : "card"}>
   {
     groups.map(({ isPath, group }) => (
       <ul class={isPath ? "path" : undefined} role="list">
@@ -201,4 +203,90 @@ const selectedStages = selected ? stagesOf(selected) : [];
     forced-color-adjust: none;
   }
 
+  /* Beside the line of a page the bars run to the edge of the window. */
+  .wide ul {
+    font: 800 1.1rem / 1.25 var(--head);
+  }
+
+  .wide ul + ul {
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top-width: 3px;
+  }
+
+  .wide .path li {
+    padding-left: 0;
+  }
+
+  .wide .path li::before {
+    z-index: 1;
+    top: 0.55rem;
+    left: calc(var(--line-x) - var(--beside));
+    width: 1.7rem;
+    height: 1.7rem;
+    border: 0.3rem solid var(--ink);
+    background: var(--surface);
+    translate: -50% 0;
+  }
+
+  .wide .path li:not(:last-child)::after {
+    content: none;
+  }
+
+  /* On the line, between two stations. */
+  .wide .path .on > .row::after {
+    bottom: 0.1rem;
+    left: calc(var(--line-x) - var(--beside));
+    width: 0.45rem;
+    height: 0.45rem;
+    border-color: #1b1710;
+    border-width: 0 3px 3px 0;
+    translate: -50% 0;
+  }
+
+  .wide .row {
+    min-height: 2.75rem;
+  }
+
+  .wide .count {
+    font: 900 1.9rem / 0.9 var(--sans);
+    letter-spacing: -0.045em;
+  }
+
+  .wide svg {
+    width: calc(100% + var(--pad));
+    height: 1.5rem;
+    border-left-width: 3px;
+  }
+
+  @media (width >= 62rem) {
+    .wide .row {
+      grid-template-columns: 17rem 7.5rem minmax(0, 1fr);
+      gap: 1.2rem;
+    }
+
+    .wide .count {
+      font-size: 2.6rem;
+    }
+
+    .wide svg {
+      grid-column: auto;
+      height: 2.6rem;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .wide svg {
+      border-color: CanvasText;
+      fill: CanvasText;
+    }
+
+    .wide .path .on > .row::after {
+      border-color: CanvasText;
+    }
+
+    .wide [aria-current] {
+      outline: 3px solid;
+    }
+  }
 </style>

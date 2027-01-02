@@ -1,14 +1,29 @@
 # The bills list
 
-`src/pages/bills/index.astro` shows the bills and resolutions of one Congress at `/bills`, 50 to a page. The page makes one call, to `billsListPage`, and `BillsListing` draws everything under the heading. They are apart so that a test can show the list of a Congress without bills, which the browser tests' clock cannot reach. `BillRows` draws the rows and the page links, which a [member's page](members-pages.md) uses too, and [the search page](search.md) uses it for the rows. `src/lib/bills-list.ts` reads the address and writes the page's sentences. The order of the list and the counts come from [Queries for pages](queries.md).
+`src/pages/bills/index.astro` shows the bills and resolutions of one Congress at `/bills`, 50 to a page. The page makes one call, to `billsListPage`, and `BillsListing` draws everything between the title and "Keep going". They are apart so that a test can show the list of a Congress without bills, which the browser tests' clock cannot reach. `BillStops` draws the rows as stops of the metro line. The topics, a [member's page](members-pages.md), and [the search page](search.md) still have the plain rows of `BillRows`. `src/lib/bills-list.ts` reads the address and writes the page's sentences. The order of the list and the counts come from [Queries for pages](queries.md).
 
-A [line of links](page-frame.md#using-the-frame) under the heading leads to [the topics](topics.md) of the same Congress, whose pages use the chart and the rows too, and to [the bills by party](party-bills.md), which keeps the type filter.
+The [line of links](page-frame.md#using-the-frame) at the top leads to [the topics](topics.md) of the same Congress, whose pages use the chart too, and to [the bills by party](party-bills.md), which keeps the type filter.
+
+## The poster design
+
+The page was rebuilt in the [poster design](design-system.md) on 2027-01-02. `src/styles/bills.css` imports `votes.css`, whose stretches, chapters, and openings of the line it uses, and adds its own colours. From the top the page has the number of bills that the list holds, the stage chart, the filters with the first eight rows, the bill with the most cosponsors, the other rows, and the next stops.
+
+**The chart stands beside the line, without a tunnel.** The stages on the way to becoming law are stations of the page's metro line, so the chart needs no opening for the line to go into. Stages off that way have no station. `StageChart` draws this when it gets `wide`; the topics and the bills by party keep the card.
+
+**Marks.** A law has a filled circle with a check, and a bill that failed a vote or was vetoed has a diamond with a cross. Every other stage has an empty circle. The stage is always a word too.
+
+**The parts about the whole Congress** are on the first page of the list without a filter, because beside the bills of one type or party they would be read as being about those.
+
+- "Did you know" has the number of laws among the loaded bills. It comes from the counts of the chart, and is left out below two.
+- "Far from the norm" has the bill with the most cosponsors beside the median of every loaded bill, from `cosponsorNorm`. Both numbers leave out cosponsors who withdrew. It is left out if two bills share the most, or if fewer than ten bills are loaded. It says how many bills are loaded, because one that is still waiting could have more. Without it the rows are one list.
+
+**The next stops** are the topics, the votes, and the president. If the reader named the newest Congress, the links to the topics and the votes name none, because that Congress can have bills and no vote yet. Those pages then choose the newest Congress that has some.
 
 ## The stage chart
 
 **Scale.** Every bar uses one linear scale that starts at zero, and the largest count fills the width. We rejected a logarithmic scale and a cut axis, because both make a small count look closer to a large one than it is. Most bills are in committee, so a stage with a few bills would have a bar too thin to see. Every bar is therefore at least 2 pixels wide, and two short bars can look the same although their counts differ. The number beside the bar carries the exact value.
 
-**Order.** The stages on the way to becoming law come first, in the order of `billStages`, each with a dot and an arrow to the next. The two chambers share a place, because a bill can start in either, so the line between them has no arrow. The stages that stop a bill or end elsewhere, such as "Failed a House vote" and "Agreed to", follow under a rule without arrows. "No stage determined" and "No actions recorded" come last, under a rule, because they are not stages. A stage on the way without bills shows 0, with no bar and no link, so that an arrow never skips a stage. Any other stage without bills is left out. The chart of one type of resolution that no president signs has no such way, so it shows only the stages that have bills.
+**Order.** The stages on the way to becoming law come first, in the order of `billStages`, each with a dot, or a station of the line, and an arrow to the next. The two chambers share a place, because a bill can start in either, so the line between them has no arrow. The stages that stop a bill or end elsewhere, such as "Failed a House vote" and "Agreed to", follow under a rule without arrows. "No stage determined" and "No actions recorded" come last, under a rule, because they are not stages. A stage on the way without bills shows 0, with no bar and no link, so that an arrow never skips a stage. Any other stage without bills is left out. The chart of one type of resolution that no president signs has no such way, so it shows only the stages that have bills.
 
 **What it counts.** The chart follows the type filter, the party filter, and the [dates](#dates) and ignores the stage filter, so a reader can go from one stage to another and see each count against the rest. The sentence under it, which says how many bills are loaded, covers the same bills as the bars and names the type in force. When all of them are loaded there is no sentence, even if bills of other types are still waiting.
 
@@ -65,7 +80,7 @@ The other sentences say "within the dates of this list", because without that th
 
 | Case | What the page says |
 | --- | --- |
-| The Congress has no bills at all | `emptyListSentence`, without a chart or filters |
+| The Congress has no bills at all | `emptyListSentence`, without a number, a chart, filters, or a source |
 | No bill matches the filters | That this site has none, with the filters named |
 | A party is chosen with "Waiting to be loaded" | That such a bill has no sponsor yet, with a link that drops the party. The address keeps both, because dropping the party without a word would show a reader a list they did not ask for |
 | The page is past the end | Which page is the last, with a link to page 1 |

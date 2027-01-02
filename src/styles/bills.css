@@ -1,0 +1,98 @@
+/*
+ * The list of bills. Its stretches, its chapters, and the openings of its line are those of the list
+ * of votes in votes.css. Here are the colours of its own chapters. What each shows is in
+ * docs/wiki/bills-list.md.
+ *
+ * These rules replace some of votes.css, so they have to come after it. The build puts two files
+ * that a page imports in an order of its own, and keeps that of an `@import`.
+ */
+@import "./votes.css";
+
+.bills-page .metro.first {
+  padding-top: 2.6rem;
+}
+
+/* The chart and the choice of a Congress take their colours from these. */
+.bills-page .chapter.stages {
+  --back: #1b1710;
+  --fg: #f8f4ea;
+  --ink: #f8f4ea;
+  --bg: #1b1710;
+  --surface: #1b1710;
+  --surface2: #332c1f;
+  --highlight: #4d4023;
+  --muted: #f8f4ea;
+  --rule: #857c6b;
+  --accent: #f7b917;
+  --brand: #f7b917;
+  --shape: polygon(0 0, 100% 0, 100% calc(100% - 3cqi), 0 100%);
+}
+
+.bills-page .stages .metro {
+  padding-bottom: calc(3cqi + 1.5rem);
+}
+
+.bills-page .stages .port {
+  border-color: #f8f4ea;
+}
+
+/* "Resolutions" fits on one line at 320 pixels. */
+.bills-page h2 {
+  max-width: 14em;
+  font-size: clamp(2.3rem, 6cqi, 8rem);
+}
+
+.bills-page .stages h2 {
+  margin-bottom: 1.6rem;
+  color: #f7b917;
+}
+
+.bills-page .chapter.cosponsored {
+  --back: #ff9ccb;
+  --surface: var(--back);
+  --dot: var(--fg);
+  --up: 3cqi;
+  --shape: polygon(0 3cqi, 100% 0, 100% calc(100% - 2cqi), 0 100%);
+}
+
+.bills-page .cosponsored .metro {
+  padding-block: 2rem calc(2cqi + 1.5rem);
+}
+
+.bills-page .cosponsored .norm dl {
+  align-items: end;
+}
+
+.bills-page .cosponsored .norm .value dd {
+  font: 900 clamp(5rem, 15cqi, 15rem) / 0.8 var(--sans);
+  letter-spacing: -0.055em;
+}
+
+/* A target for a finger. */
+.bills-page [aria-label="Filters in force"] a {
+  min-height: 2.75rem;
+}
+
+.bills-page .cosponsored .norm h3 a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+/* The mark at the end of the scale is wider than the room beside it on a phone. */
+.bills-page .cosponsored .norm svg {
+  overflow: visible;
+}
+
+[data-theme="dark"] .bills-page .chapter.stages {
+  --back: #0c0d0e;
+  --bg: #0c0d0e;
+  --surface: #0c0d0e;
+  --fg: #f3f1ea;
+  --ink: #f3f1ea;
+}
+
+[data-theme="dark"] .bills-page .chapter.cosponsored {
+  --back: #1e2023;
+  --fg: #ff9ccb;
+}

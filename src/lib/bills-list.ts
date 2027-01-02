@@ -7,6 +7,7 @@ import {
   type StageCount,
   type StageFilter,
   stageFilters,
+  stagesOf,
 } from "../queries/bills";
 import { isDate } from "../queries/bounds";
 import {
@@ -16,6 +17,7 @@ import {
   formatDateRange,
   ordinal,
 } from "./format";
+import type { Fact } from "./home-facts";
 import { pageParam } from "./page-param";
 import { partyLetters, partyOfLetter, type SponsorParty } from "./parties";
 import { isConcurrent, stageLabel } from "./stages";
@@ -161,6 +163,32 @@ export function sponsoredBy(party: SponsorParty | undefined, count = 2) {
   if (!party) return "";
   const name = partyOfLetter(party);
   return ` sponsored by ${count === 1 ? `a${party === "I" ? "n" : ""} ${name}` : `${name}s`}`;
+}
+
+/** What the large number at the top counts. */
+export function headCount(list: BillsList, total: number): string {
+  const { stage, type, party, window } = list;
+  const isLimited = stage || type || party || window;
+  return `${counted(type, total)} ${isLimited ? `${total === 1 ? "matches" : "match"} the filters` : "on this site"}`;
+}
+
+/** How many of the loaded bills became law, for the list without a filter. Null below two. */
+export function lawsFact(
+  congress: number,
+  counts: Pick<StageCount, "stage" | "count">[],
+): Fact | null {
+  const sum = (rows: typeof counts) =>
+    rows.reduce((total, { count }) => total + count, 0);
+  const laws = sum(
+    counts.filter(({ stage }) => stagesOf("became-law").includes(stage)),
+  );
+  const loaded = sum(counts.filter(({ stage }) => stage !== "not-loaded"));
+  return laws < 2
+    ? null
+    : {
+        figure: formatCount(laws),
+        text: `of the ${formatCount(loaded)} bills and resolutions that this site has loaded from the ${ordinal(congress)} Congress have become law.`,
+      };
 }
 
 /** What the list counts, such as "12 House bills in the 119th Congress." */

@@ -135,7 +135,7 @@ test("each row leads to its bill's page", async ({ page }) => {
     }
   }
   await page.goto("/bills");
-  await page.getByRole("link", { name: "H.R. 139", exact: true }).click();
+  await rows(page).getByRole("link", { name: "H.R. 139", exact: true }).click();
   await expect(page).toHaveURL("/bills/119/hr/139");
   await expect(
     page.getByRole("navigation", { name: "Main" }).getByRole("link", {
@@ -385,9 +385,15 @@ test("the page's headings follow its sections", async ({ page }) => {
     "Bills and resolutions in the 119th Congress",
     "Bills and resolutions at each stage",
     "Bills and resolutions",
+    "The most cosponsors",
+    "H.R. 139",
+    "Keep going",
+    "Bills by topic",
+    "Roll-call votes",
+    "President",
     "Sources",
   ]);
-  await expect(page.getByRole("main").locator("h2")).toHaveCount(3);
+  await expect(page.getByRole("main").locator("h2")).toHaveCount(5);
 });
 
 const updateWaiting = (subject: string) =>

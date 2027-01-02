@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { allOf } from "./congress-param";
 import {
   afterBill,
+  afterBills,
   afterCourts,
   afterMember,
   afterMoney,
@@ -36,6 +37,22 @@ test("a bill without votes, a sponsor, or a topic still leads on", () => {
       ({ label }) => label,
     ),
   ).toEqual(["All bills", "Bills by topic", "Roll-call votes"]);
+});
+
+test("the list of bills keeps its Congress, and promises no list that may be empty", () => {
+  const in119th = new Date("2026-12-15T12:00:00Z");
+  const in120th = new Date("2027-01-10T12:00:00Z");
+  const hrefs = (...args: Parameters<typeof afterBills>) =>
+    afterBills(...args).map(({ href }) => href);
+  const of119th = ["/topics?congress=119", "/votes?congress=119", "/president"];
+  const ofTheirOwn = ["/topics", "/votes", "/president"];
+  expect(hrefs(allOf(119), in120th)).toEqual(of119th);
+  expect(hrefs({ ...allOf(119), bills: 120, named: false }, in120th)).toEqual(
+    of119th,
+  );
+  // The newest Congress can have bills and no votes yet.
+  expect(hrefs(allOf(120), in120th)).toEqual(ofTheirOwn);
+  expect(hrefs(allOf(119), in119th)).toEqual(ofTheirOwn);
 });
 
 test("the Supreme Court leads to its other term, to nominations, and to the next section", () => {
