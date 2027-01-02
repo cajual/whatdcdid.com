@@ -182,6 +182,12 @@ test("the large number is that of the executive orders, and leads to them", asyn
   await number.click();
   await expect(page).toHaveURL("/president?kind=executive-order#list");
   await expect(rows(page)).toHaveCount(4);
+  // As every link of the list does, it keeps a Congress that the address has.
+  await page.goto("/president?congress=119");
+  await expect(number).toHaveAttribute(
+    "href",
+    "/president?kind=executive-order&congress=119#list",
+  );
 });
 
 test("a kind changes the chart too, and its table keeps every kind", async ({
