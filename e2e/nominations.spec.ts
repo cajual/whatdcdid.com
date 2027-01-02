@@ -22,7 +22,7 @@ test("the outcomes add up to all civilian nominations, and each leads to its lis
   const parts = (
     await outcomes(page).locator(".count b").allTextContents()
   ).map(Number);
-  expect(parts).toEqual([1, 1, 1, 1, 90, 1, 2, 1]);
+  expect(parts).toEqual([7, 1, 1, 1, 84, 1, 2, 1]);
   expect(parts.reduce((sum, count) => sum + count, 0)).toBe(98);
   await expect(list(page)).toContainText("98 civilian nominations");
   for (const [index, count] of parts.entries()) {
@@ -55,8 +55,9 @@ test("a confirmation links to the vote that this site has, and no other", async 
   await expect(rows(page).getByRole("link", { name: /vote/ })).toHaveCount(0);
 
   await page.goto("/nominations?outcome=confirmed");
-  await expect(rows(page)).toContainText("December 10, 2026");
-  await rows(page).getByRole("link", { name: "Senate vote 90001" }).click();
+  const row = rows(page).filter({ hasText: /PN90001\b/ });
+  await expect(row).toContainText("December 10, 2026");
+  await row.getByRole("link", { name: "Senate vote 90001" }).click();
   await expect(page).toHaveURL("/votes/119/senate/2/90001");
   await expect(page.getByRole("main")).toContainText("Test Nominee, of Ohio");
 });
@@ -92,18 +93,18 @@ test("leads with the figures and a bar of the outcomes that this site has read",
   await page.goto("/nominations");
   await expect(
     page.getByRole("img", {
-      name: /^94 civilian nominations whose outcome this site has read\. Confirmed: 1, 1\.1%\./,
+      name: /^94 civilian nominations whose outcome this site has read\. Confirmed: 7, 7\.4%\./,
     }),
   ).toBeVisible();
   await expect(page.locator(".stat").first()).toContainText(
-    "Confirmed, 1.1% of the 94 whose outcome this site has read",
+    "Confirmed, 7.4% of the 94 whose outcome this site has read",
   );
   const main = page.getByRole("main");
   await expect(main).toContainText(
     "The whole bar is the 94 civilian nominations whose outcome this site has read. Not in it: 1 list of people, 2 waiting for an update, and 1 no longer listed.",
   );
   await expect(main).toContainText(
-    "In the bar, “Confirmed” (1.1%), “Rejected” (1.1%), “Withdrawn” (1.1%), and “Returned” (1.1%) are drawn wider than their shares",
+    "In the bar, “Rejected” (1.1%), “Withdrawn” (1.1%), and “Returned” (1.1%) are drawn wider than their shares",
   );
   // No share for those whose outcome this site does not state.
   for (const name of [
@@ -127,11 +128,35 @@ test("says whose days the chart counts, without a middle for so few", async ({
   const days = page.locator("section").filter({
     has: page.getByRole("heading", { name: "How long a confirmation took" }),
   });
-  await expect(days).toContainText("The one confirmation took 192 days.");
   await expect(days).toContainText(
-    "Counts the 1 civilian nomination that this site has recorded as confirmed; lists of people are not in it, nor are 2 waiting for an update and 1 no longer listed.",
+    "Counts the 7 civilian nominations that this site has recorded as confirmed; lists of people are not in it, nor are 2 waiting for an update and 1 no longer listed.",
+  );
+  await expect(days.locator(".stat")).toHaveText(
+    /^98 days\s*Half of those recorded as confirmed took this long or less$/,
+  );
+  await expect(days.locator(".half-label")).toHaveText("Half by day 98");
+  await page.goto("/nominations?organization=Test+Commission");
+  await expect(days).toContainText("The one confirmation took 60 days.");
+  await expect(days).toContainText(
+    "Counts the 1 civilian nomination under Test Commission that this site has recorded as confirmed; lists of people are not in it.",
   );
   await expect(page.getByRole("main")).not.toContainText(/\bhalf\b/i);
+});
+
+test("the two facts are on the first page of all nominations", async ({
+  page,
+}) => {
+  const facts = page.locator(".sticker");
+  await page.goto("/nominations");
+  await expect(facts).toHaveText([
+    /192 days\s+is the longest that a confirmation recorded here took\. Half took 98 days or less\./,
+    /2\s+civilian nominations are recorded here as confirmed in one Senate vote, number 90997 on September 15, 2026\. No other vote here has as many\./,
+  ]);
+  for (const query of ["page=2", "outcome=confirmed"]) {
+    await page.goto(`/nominations?${query}`);
+    await expect(rows(page).first()).toBeVisible();
+    await expect(facts, query).toHaveCount(0);
+  }
 });
 
 test("says what the last run could not read, and no more than the page has", async ({
@@ -342,6 +367,14 @@ for (const width of [320, 390, 820, 1280, 2560]) {
     await page.setViewportSize({ width, height: 900 });
     for (const path of states) {
       await page.goto(path);
+      if (path === "/nominations") {
+        // What only a record with several confirmations has, so that the checks below cover it.
+        await expect(page.locator(".sticker")).toHaveCount(2);
+        await expect(page.locator(".time-band .half")).toHaveCount(1);
+        await expect(
+          page.getByRole("list", { name: "Nominations, continued" }),
+        ).toHaveCount(1);
+      }
       expect(await sidewaysScroll(page), path).toBe(0);
       const { lines, pathsWithoutPoints, touched } = await lineAndWhatItTouches(
         page,
@@ -682,14 +715,19 @@ test("no style of the page depends on the order in which the built site loads it
     await page.setViewportSize({ width, height: 900 });
     for (const theme of ["light", "dark"] as const) {
       await storeThemeChoice(page, theme);
-      // Fewer rows, and every part of the page.
-      await page.goto("/nominations?outcome=confirmed");
-      const { sheets, changed } = await stylesInTheOtherOrder(
-        page,
-        ".poster *, .nominations-page, .nominations-page *",
-      );
-      expect(sheets).toBeGreaterThan(3);
-      expect(changed, `${theme} at ${width}`).toEqual([]);
+      for (const [path, selector] of [
+        // Few rows, and every part of the page but the facts.
+        [
+          "/nominations?outcome=confirmed",
+          ".poster *, .nominations-page, .nominations-page *",
+        ],
+        ["/nominations", ".with-fact, .fact, .fact *"],
+      ] as const) {
+        await page.goto(path);
+        const { sheets, changed } = await stylesInTheOtherOrder(page, selector);
+        expect(sheets).toBeGreaterThan(3);
+        expect(changed, `${path}, ${theme} at ${width}`).toEqual([]);
+      }
     }
   }
 });

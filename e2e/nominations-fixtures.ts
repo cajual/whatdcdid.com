@@ -11,7 +11,8 @@ import type { Tx } from "../src/ingest/types";
 
 // Made-up nominations, whose titles say so. Each state of the page has one, and the civilian
 // ones without an outcome fill a second page. They are enough for the other outcomes to have a
-// share too small to see in the bar.
+// share too small to see in the bar. Seven are confirmed, so that the page has a middle number of
+// days, and one vote confirmed two of them, more than any other.
 
 type Seed = {
   number: number;
@@ -111,9 +112,29 @@ const seeds: Seed[] = [
     description: officer(90010),
     isWaiting: true,
   },
+  ...[
+    { number: 90011, receivedOn: "2026-08-16" },
+    {
+      number: 90012,
+      receivedOn: "2026-07-17",
+      organization: "Test Commission",
+    },
+    { number: 90013, receivedOn: "2026-06-09", vote: 90997 },
+    { number: 90014, receivedOn: "2026-06-09", vote: 90997 },
+    { number: 90015, receivedOn: "2026-05-18" },
+    { number: 90016, receivedOn: "2026-04-28" },
+  ].map(({ vote, ...seed }) => ({
+    ...seed,
+    description: officer(seed.number),
+    final: {
+      code: "S05310",
+      on: "2026-09-15",
+      text: `Confirmed by the Senate by ${vote ? `Yea-Nay Vote. 53 - 47. Record Vote Number: ${vote}` : "Voice Vote"}.`,
+    },
+  })),
   { number: 90007, organization: "Air Force", isMilitary: true },
   { number: 90008, organization: "Navy", isMilitary: true },
-  ...Array.from({ length: 90 }, (_, index) => ({
+  ...Array.from({ length: 84 }, (_, index) => ({
     number: 90101 + index,
     description: officer(90101 + index),
   })),
