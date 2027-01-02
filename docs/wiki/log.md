@@ -690,6 +690,10 @@ Several places on the courts page gave the number of opinions the site has as th
 
 The home page gave the number of opinions the site has as the number in the last complete term, also when the lists were last read before its end or an opinion could not be read. [The home page](home-page.md#the-terms-of-the-court) says what it says instead.
 
+## [2027-01-02] fix | A short outage of a feed is not reported as a crash
+
+Congress.gov did not answer for about 90 minutes in the night of 2027-01-02, and Railway reported three runs as crashes. [Architecture](architecture.md#the-exit-code) says which failures of a source now leave the exit code at 0, why the limit is 6 hours, and which outages still give 1.
+
 ## [2027-01-02] update | The list of members in the poster design
 
 The list of members has the look of the other rebuilt pages, with its members divided by letter and two callouts. [The members pages](members-pages.md#the-list) says what each part counts, when the callouts are left out, and why there is none on how far a state is from the median.
