@@ -4,6 +4,8 @@ import { z } from "zod";
 import { createCongressClient } from "../congress/client";
 import { createDb } from "../db/client";
 import { ingestRuns, type RunStatus } from "../db/schema";
+import { RequestError } from "./fetch";
+import { latestSuccesses } from "./freshness";
 import {
   describeError,
   describeResult,
@@ -210,6 +212,61 @@ test("a source that returns an IncompleteRun keeps its writes, and its run is fa
   expect(seen).toEqual([null, null]);
 });
 
+test("a source that throws a transient request error, wrapped or not, is marked so, and its record is as for any failure", async () => {
+  const unavailable = new RequestError("GET /bill: no response", {
+    status: null,
+    isTransient: true,
+  });
+  for (const error of [
+    unavailable,
+    new Error("the list", { cause: unavailable }),
+  ]) {
+    const result = await runSource(deps, throwsAfterProbe("a", error));
+    expect(result).toMatchObject({ status: "failed", isTransient: true });
+    expect(await latestRun("a")).toMatchObject({
+      status: "failed",
+      error: result.error,
+      finishedAt: now,
+    });
+  }
+});
+
+test("a source that throws any other error is not marked as transient", async () => {
+  const refused = new RequestError("GET /bill: 403", {
+    status: 403,
+    isTransient: false,
+  });
+  for (const error of [refused, new Error("x")]) {
+    const result = await runSource(deps, throwsAfterProbe("a", error));
+    expect(result.status).toBe("failed");
+    expect(result).not.toHaveProperty("isTransient");
+  }
+});
+
+test("an IncompleteRun is marked as transient only if its source says so", async () => {
+  const incomplete = (isTransient?: boolean): Source => ({
+    id: "a",
+    run: async () => new IncompleteRun("no feed", {}, isTransient),
+  });
+  expect(await runSource(deps, incomplete(true))).toMatchObject({
+    status: "failed",
+    isTransient: true,
+  });
+  expect(await runSource(deps, incomplete())).not.toHaveProperty("isTransient");
+});
+
+test("a note is at the end of a result's line", () => {
+  const result = {
+    source: "a",
+    status: "failed" as const,
+    error: "x\n  y",
+    summary: { failed: 3 },
+  };
+  expect(describeResult(result, "it was\nunavailable")).toBe(
+    'a failed: x y, 3 failed {"failed":3}; it was unavailable',
+  );
+});
+
 test.each([
   [
     { status: "succeeded" as const, summary: { failed: 3 } },
@@ -252,6 +309,19 @@ test("since is the start of the last successful run, and null before one", async
   await runSource(advancing, recordsSince("a", seen));
   // The first run started at the clock's first time.
   expect(seen).toEqual([null, now]);
+});
+
+test("the latest success of each source asked for, by the clock of its run", async () => {
+  const runAt = (time: string, source: Source) =>
+    runSource({ ...deps, clock: () => new Date(time) }, source);
+  await runAt("2027-01-02T05:35:00Z", recordsSince("a", []));
+  await runAt("2027-01-02T06:05:00Z", recordsSince("a", []));
+  await runAt("2027-01-02T06:35:00Z", writesProbeThenThrows("a", "x"));
+  await runAt("2027-01-02T06:35:00Z", writesProbeThenThrows("b", "x"));
+  await runAt("2027-01-02T06:35:00Z", recordsSince("c", []));
+  expect(await latestSuccesses(db, ["a", "b"])).toEqual([
+    { source: "a", finishedAt: new Date("2027-01-02T06:05:00Z") },
+  ]);
 });
 
 test("a run that overlaps another run of the same source is skipped", async () => {

@@ -10,7 +10,24 @@ A source is one feed, or one part of a feed, that can fail without affecting the
 
 Each run also has a row in `ingest_runs`, which starts as `running` and ends as `succeeded`, `failed`, or `skipped`. That row is written outside the source's transaction, because a rollback would otherwise erase the record of the failure along with the data. The recorded error starts with the underlying reason, has the Congress.gov key, and anything else that looks like an API key, replaced with `REDACTED`, and is cut to 2,000 characters.
 
-There are no alerts. Ryan decided on 2026-12-30 that a side project does not need them yet. A failed run shows in `ingest_runs`, in the service log, and in the command's exit code, which is 1 if any source failed.
+There are no alerts. Ryan decided on 2026-12-30 that a side project does not need them yet. A failed run shows in `ingest_runs` and in the service log, and most failures also in the command's exit code.
+
+### The exit code
+
+Railway reports a run that exits with 1 as a crash and sends Ryan an email. So the command exits with 1 only if a failure needs someone to look at it. A source's failure does not count if both of these hold:
+
+- **An outside service was unavailable for now.** The source failed because of a `RequestError` whose `isTransient` is true: a 429, a 5xx, a timeout, or a network error.
+- **The source last succeeded at most 6 hours ago**, by the time its run finished in `ingest_runs`.
+
+Every other failure gives 1: a 4xx such as a revoked key, an answer that does not match its schema, a failed check, a database error, a fault in our code, and an outage that has kept a source from succeeding for more than 6 hours.
+
+The reason is the night of 2027-01-02. Congress.gov did not answer for about 90 minutes, three runs exited with 1, and Railway's emails arrived at 3 am. Nothing was wrong with our code, and the next run caught up. With the limit of 6 hours, a long outage is still reported.
+
+Only the exit code changed. The run's row in `ingest_runs` still says `failed` and has the error, and "last updated" does not move. The log line of a failure that did not count ends by saying so, with the time of the last success. `judgeResults` in `src/ingest/exit.ts` makes the decision.
+
+`runSource` finds the request error by following the causes of what the source threw, and the first one it meets decides. A source that catches a request error and throws another must therefore pass it on as the `cause`, or the failure counts. An `IncompleteRun` has only the text of its error, so a source that returns one because of such a request has to set its `isTransient`. No source does today: theirs report lists that are too short, docket pages that failed in three runs, and faults of the explainers' account or code, which all count.
+
+Two kinds of outage still give 1. If the service fails only some requests, so that ten or more records fail for the first time and outnumber the good ones, the source throws an error of its own about the records. And a list that arrives with records missing is a short list, whatever the reason.
 
 ## Fetch first, write last
 

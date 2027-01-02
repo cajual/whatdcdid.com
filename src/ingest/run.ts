@@ -2,6 +2,7 @@ import { and, desc, eq, lt, sql } from "drizzle-orm";
 import type { CongressClient } from "../congress/client";
 import type { Db } from "../db/client";
 import { ingestRuns } from "../db/schema";
+import { isTransientFailure } from "./fetch";
 import {
   IncompleteRun,
   type RunResult,
@@ -131,7 +132,13 @@ export async function runSource(
       const { summary } = outcome;
       const error = sanitizeError(outcome.error, deps.secrets);
       await finish(run.id, { status: "failed", error, summary });
-      return { source: source.id, status: "failed", error, summary };
+      return {
+        source: source.id,
+        status: "failed",
+        error,
+        summary,
+        ...(outcome.isTransient && { isTransient: true }),
+      };
     }
     await finish(run.id, { status: "succeeded", summary: outcome });
     return { source: source.id, status: "succeeded", summary: outcome };
@@ -146,7 +153,12 @@ export async function runSource(
         // interrupted.
       }
     }
-    return { source: source.id, status: "failed", error };
+    return {
+      source: source.id,
+      status: "failed",
+      error,
+      ...(isTransientFailure(cause) && { isTransient: true }),
+    };
   }
 }
 
@@ -219,13 +231,14 @@ function runInTransaction(
   });
 }
 
-/** One line for the log. The error in a result has already been sanitized. */
-export function describeResult({
-  source,
-  status,
-  error,
-  summary,
-}: RunResult): string {
+/**
+ * One line for the log, with `note` at its end. The error in a result has already been
+ * sanitized.
+ */
+export function describeResult(
+  { source, status, error, summary }: RunResult,
+  note?: string,
+): string {
   let line = `${source} ${status}`;
   if (error) line += `: ${error}`;
   // A run succeeds even when it skipped records, so say so here.
@@ -235,6 +248,7 @@ export function describeResult({
   if (summary && Object.keys(summary).length > 0) {
     line += ` ${JSON.stringify(summary)}`;
   }
+  if (note) line += `; ${note}`;
   return oneLine(line);
 }
 

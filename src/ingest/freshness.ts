@@ -2,15 +2,12 @@ import { and, desc, eq, inArray, max, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { type Chamber, ingestRuns } from "../db/schema";
 
-/**
- * The oldest of each source's latest successful finish, so a page never looks fresher than
- * its stalest source. Null if any of the sources has never succeeded.
- */
-export async function lastUpdated(
+/** When each source last finished a successful run. One that never did has no row. */
+export async function latestSuccesses(
   db: Db,
   sourceIds: string[],
-): Promise<Date | null> {
-  const latest = await db
+): Promise<{ source: string; finishedAt: Date | null }[]> {
+  return db
     .select({
       source: ingestRuns.source,
       finishedAt: max(ingestRuns.finishedAt),
@@ -23,8 +20,17 @@ export async function lastUpdated(
       ),
     )
     .groupBy(ingestRuns.source);
+}
 
-  return oldestOf(latest, sourceIds);
+/**
+ * The oldest of each source's latest successful finish, so a page never looks fresher than
+ * its stalest source. Null if any of the sources has never succeeded.
+ */
+export async function lastUpdated(
+  db: Db,
+  sourceIds: string[],
+): Promise<Date | null> {
+  return oldestOf(await latestSuccesses(db, sourceIds), sourceIds);
 }
 
 function oldestOf(
