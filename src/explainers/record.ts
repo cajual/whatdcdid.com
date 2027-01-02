@@ -23,14 +23,17 @@ export const recordColumns = {
   courtSummary: courtOpinions.courtSummary,
   // The Court can revise a file without giving it another address. Two revisions on one day
   // are one row with the newer link, so the day alone would miss the second.
+  // In a query without a join, Drizzle drops the table's name from the columns that stand directly
+  // in this text, and the opinion's would then mean the revision's own. Inside another `sql` they
+  // keep it.
   revisions: sql<[day: string, link: string][] | null>`(
     select json_agg(
       json_build_array(${courtOpinionRevisions.revisedOn}, ${courtOpinionRevisions.diffUrl})
       order by ${courtOpinionRevisions.revisedOn}
     )
     from ${courtOpinionRevisions}
-    where ${courtOpinionRevisions.term} = ${courtOpinions.term}
-      and ${courtOpinionRevisions.rNumber} = ${courtOpinions.rNumber}
+    where ${courtOpinionRevisions.term} = ${sql`${courtOpinions.term}`}
+      and ${courtOpinionRevisions.rNumber} = ${sql`${courtOpinions.rNumber}`}
   )`,
 };
 
