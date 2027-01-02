@@ -41,7 +41,7 @@ const total = stateCounts.reduce((sum, { count }) => sum + count, 0);
 
 <Base congresses={shown} title={`Nominations, ${congressName} | ${SITE_NAME}`} lastUpdated={updated} sources={sources} trail={{ congress, current: "Nominations" }} credit="Photographs: Carol M. Highsmith Archive, Library of Congress">
   <h1 slot="head">Nominations <span class="slab">in the {congressName}</span></h1>
-  <p slot="head">
+  <p slot="head" class="what">
     The nominations that the president sent to the Senate, and what became of those whose outcome this site has read. It has not read the outcome of lists of people or of military nominations. The record does not say who holds a post now.
   </p>
   <div slot="head" class="count">
@@ -151,6 +151,11 @@ const total = stateCounts.reduce((sum, { count }) => sum + count, 0);
   }
 
   @media (width >= 700px) {
+    /* Left of the picture, which is 30vw wide and can stand as high as this. */
+    .what {
+      max-width: min(52em, calc(100% - 30vw - 1.5rem));
+    }
+
     .count {
       min-height: 14vw;
     }

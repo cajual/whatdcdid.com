@@ -379,6 +379,40 @@ for (const width of [320, 390, 820, 1280, 2560]) {
   });
 }
 
+/** The lines of the title's text that reach into the box of the picture beside it. */
+const textUnderThePicture = (page: Page) =>
+  page.locator(".poster").evaluate((head) => {
+    const picture = head.querySelector(".dome img")?.getBoundingClientRect();
+    if (!picture) throw new Error("The title has no picture");
+    const found: string[] = [];
+    const walker = document.createTreeWalker(head, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.textContent?.trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      for (const { left, right, top, bottom } of range.getClientRects()) {
+        if (
+          right > picture.left &&
+          left < picture.right &&
+          bottom > picture.top &&
+          top < picture.bottom
+        )
+          found.push(node.textContent.trim().slice(0, 40));
+      }
+    }
+    return found;
+  });
+// On a narrower page the picture stands beside the number's label, and the number over it.
+const widthsBesideThePicture = [700, 820, 1024, 1200, 1280];
+
+test("the picture covers no text of the title", async ({ page }) => {
+  for (const width of widthsBesideThePicture) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/nominations");
+    expect(await textUnderThePicture(page), `at ${width}`).toEqual([]);
+  }
+});
+
 test("long numbers stay on a narrow page", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 900 });
   await page.goto("/nominations?organization=Test+Bank");
@@ -516,6 +550,12 @@ test("without a nomination the page says so, and has no number, chart, or filter
             .getByRole("link"),
         ).toHaveText(["President", "Agencies", "Roll-call votes"]);
         expect(await sidewaysScroll(page)).toBe(0);
+      }
+      // Without the number the picture stands higher.
+      for (const width of widthsBesideThePicture) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(`${address}/nominations`);
+        expect(await textUnderThePicture(page), `at ${width}`).toEqual([]);
       }
     },
   );
