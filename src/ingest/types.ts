@@ -47,6 +47,8 @@ export class IncompleteRun {
   constructor(
     readonly error: string,
     readonly summary: RunSummary,
+    /** Set it only if what is missing is missing because of a transient request error. */
+    readonly isTransient = false,
   ) {}
 }
 
@@ -61,6 +63,8 @@ export type RunResult = {
   source: string;
   status: "succeeded" | "failed" | "skipped";
   error?: string;
+  /** Present when the run failed because an outside service was unavailable for now. */
+  isTransient?: true;
   /** Present when the run succeeded, or failed as an `IncompleteRun`. */
   summary?: RunSummary;
 };

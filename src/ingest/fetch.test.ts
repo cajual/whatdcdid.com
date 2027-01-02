@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { withTimeout } from "./fetch";
+import { isTransientFailure, RequestError, withTimeout } from "./fetch";
 
 const url = "https://feed.example/bills";
 // Long enough that it cannot pass while a test runs. No test waits for it.
@@ -41,4 +41,39 @@ test("passes the other init fields through unchanged", async () => {
   await withTimeout(fetchFn, timeoutMs)(url, { method: "POST", headers });
   expect(calls[0]?.method).toBe("POST");
   expect(calls[0]?.headers).toBe(headers);
+});
+
+const unavailable = new RequestError("GET /bill: 503", {
+  status: 503,
+  isTransient: true,
+});
+const refused = (cause?: unknown) =>
+  new RequestError("GET /bill: 403", {
+    status: 403,
+    isTransient: false,
+    cause,
+  });
+
+function cycle(): Error {
+  const inner = new Error("inner");
+  const outer = new Error("outer", { cause: inner });
+  inner.cause = outer;
+  return outer;
+}
+
+test.each([
+  ["a transient request error", unavailable, true],
+  [
+    "one wrapped twice",
+    new Error("x", { cause: new Error("y", { cause: unavailable }) }),
+    true,
+  ],
+  ["a request error that is not transient", refused(), false],
+  ["one that followed a transient one", refused(unavailable), false],
+  ["another error", new Error("x"), false],
+  ["another error with a cause", new Error("x", { cause: "503" }), false],
+  ["a cycle of causes", cycle(), false],
+  ["something that is not an error", "503", false],
+])("%s: is the failure transient", (_name, error, isTransient) => {
+  expect(isTransientFailure(error)).toBe(isTransient);
 });
