@@ -1,7 +1,7 @@
 ---
 import { type Chamber, chambers } from "../db/schema";
 import { emptyListSentence } from "../lib/congress-param";
-import { chamberNames, placeName, places } from "../lib/format";
+import { chamberNames, formatCount, placeName, places } from "../lib/format";
 import {
   chamberFigures,
   type MembersList,
@@ -12,13 +12,22 @@ import {
   noLongerServingSentence,
   noMembersSentence,
 } from "../lib/members";
+import {
+  bothChambersFact,
+  byLetter,
+  largestStateFact,
+  leftCount,
+} from "../lib/members-overview";
 import type { MemberRow, MembersLeftOut } from "../queries/members";
 import ActiveFilters from "./ActiveFilters.astro";
 import MemberRows from "./MemberRows.astro";
-import PartySplit from "./PartySplit.astro";
+import PartyShares from "./members/PartyShares.astro";
+import Sticker from "./Sticker.astro";
+import Stop from "./Stop.astro";
 
-// Everything on the members list under its heading, apart from the page for the same reason
-// as BillsListing.
+// Everything on the members list between its title and "Keep going", apart from the page for the
+// same reason as BillsListing. The metro line runs through all of it, and its look is in
+// src/styles/votes.css and src/styles/members.css.
 
 type Props = {
   list: MembersList;
@@ -41,160 +50,302 @@ const { ended, partial, figures, leftOut, updates } = chamberFigures(
 
 // `serving` says nothing about a Congress that has ended.
 const hasLeft = (member: MemberRow) => !ended && member.serving === false;
-const leftNote = noLongerServingSentence(members.filter(hasLeft).length);
+const leftNote = noLongerServingSentence(leftCount(members, ended));
 
 const listLeftOut = membersLeftOutSentences("list", congress, loading);
 const listUpdates = memberUpdatesSentence(
   "listed",
   members.filter(({ updateWaiting }) => updateWaiting).length,
 );
+
+const isFiltered = Boolean(chamber || state);
+// Both are about whole chambers, so they need every member, and do not stand beside a part.
+const isWhole = !partial && !isFiltered;
+const stateFact = isWhole && largestStateFact(congress, byChamber.house, ended);
+const movedFact = isWhole && bothChambersFact(congress, byChamber, ended);
+
+// The members from one state are few enough to read without the letters.
+const groups = state ? [[null, members] as const] : byLetter(members);
+const letters = groups.flatMap(([letter]) => letter ?? []);
 ---
 
 {
   chambers.every((each) => byChamber[each].length === 0) ? (
-    <>
-      <p>{emptyListSentence(congress, now)}</p>
-      {listLeftOut.map((sentence) => (
-        <p class="note">{sentence}</p>
-      ))}
-    </>
-  ) : (
-    <div class="beside">
-      <section>
-        <h2>Members by party</h2>
-        {leftOut.map((sentence) => (
+    <div class="stretch">
+      <div class="metro first">
+        <span class="port out" aria-hidden="true"></span>
+        <slot name="switch" />
+        <p class="say">{emptyListSentence(congress, now)}</p>
+        {listLeftOut.map((sentence) => (
           <p class="note">{sentence}</p>
         ))}
-        <div class="chambers">
-          {figures.map(({ name, total, count, parties, notes, empty }) => (
-            <div class="chamber card">
-              <h3>{name}</h3>
-              {total === 0 ? (
-                <p class="note">{empty}</p>
-              ) : (
-                <>
-                  <p class="count">{count}</p>
-                  <PartySplit counts={parties} />
-                  {notes.map((note) => (
-                    <p class="note">{note}</p>
-                  ))}
-                </>
+      </div>
+    </div>
+  ) : (
+    <>
+      <section aria-labelledby="by-party">
+        <div class="stretch">
+          <div class="metro first">
+            <span class="port out" aria-hidden="true"></span>
+            <slot name="switch" />
+            <div class:list={{ "with-fact": stateFact }}>
+              <div>
+                <h2 id="by-party">Members by party</h2>
+                {leftOut.map((sentence) => (
+                  <p class="note">{sentence}</p>
+                ))}
+                {figures.some(({ total }) => total > 0) && (
+                  <p class="say">
+                    Each bar shows a party's share of the members counted in its chamber.{" "}
+                    {isFiltered && "The filters change the list and not these figures."}
+                  </p>
+                )}
+                {updates && <p class="note">{updates}</p>}
+              </div>
+              {stateFact && <Sticker {...stateFact} />}
+            </div>
+            <span class="port into" aria-hidden="true"></span>
+          </div>
+        </div>
+        <div class="stretch chapter by-party">
+          <div class="chambers">
+            {figures.map(({ name, total, count, parties, notes, empty }) => (
+              <div class="chamber">
+                <h3>{name}</h3>
+                {total === 0 ? (
+                  <p class="note">{empty}</p>
+                ) : (
+                  <>
+                    <p class="count"><b>{formatCount(total)}</b>{count.slice(formatCount(total).length)}</p>
+                    <PartyShares counts={parties} label={`${name} by party`} />
+                    {notes.map((note) => (
+                      <p class="note">{note}</p>
+                    ))}
+                  </>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section class="stretch" id="list" aria-labelledby="list-title">
+        <div class="metro">
+          <span class="port out" aria-hidden="true"></span>
+          <div class:list={{ "with-fact": movedFact }}>
+            <div>
+              <h2 id="list-title">Members</h2>
+              <form action="/members#list" method="get">
+                <input type="hidden" name="congress" value={congress} />
+                <label>
+                  Chamber
+                  <select name="chamber">
+                    <option value="">Both chambers</option>
+                    {chambers.map((option) => (
+                      <option value={option} selected={option === chamber}>
+                        {chamberNames[option]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  State or territory
+                  <select name="state">
+                    <option value="">All states and territories</option>
+                    {places.map(({ code, name }) => (
+                      <option value={code} selected={code === state}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button type="submit">Apply filters</button>
+                {isFiltered && <a href={`${membersPath({ congress })}#list`} class="button">Clear filters</a>}
+              </form>
+              <div class="in-force">
+                <ActiveFilters
+                  filters={[
+                    ...(chamber ? [{ name: "Chamber", value: chamberNames[chamber], without: `${membersPath({ congress, state })}#list` }] : []),
+                    ...(state ? [{ name: "State or territory", value: placeName(state), without: `${membersPath({ congress, chamber })}#list` }] : []),
+                  ]}
+                />
+              </div>
+              <p class:list={members.length > 0 ? "total" : "say"}>
+                {members.length > 0 ? memberCountSentence(list, members.length, partial) : noMembersSentence(list, partial)}
+              </p>
+              {listLeftOut.map((sentence) => (
+                <p class="note">{sentence}</p>
+              ))}
+              {listUpdates && <p class="note">{listUpdates}</p>}
+              {members.length > 0 && (
+                <p class="note">
+                  Listed by last name. {leftNote}
+                </p>
               )}
+              {letters.length > 1 && (
+                <nav aria-label="First letter of the last name">
+                  <ul role="list">
+                    {letters.map((letter) => (
+                      <li><a href={`#letter-${letter}`}>{letter}</a></li>
+                    ))}
+                  </ul>
+                </nav>
+              )}
+            </div>
+            {movedFact && <Sticker {...movedFact} />}
+          </div>
+          {members.length > 0 && groups.map(([letter, named]) => (
+            <div class:list={["group", { lettered: letter }]} id={letter ? `letter-${letter}` : undefined}>
+              {letter && <Stop as="h3">{letter}</Stop>}
+              <MemberRows
+                label={letter ? `Members, ${letter}` : "Members"}
+                members={named.map((member) => ({
+                  member,
+                  mark: hasLeft(member) ? "No longer serving" : undefined,
+                }))}
+              />
             </div>
           ))}
         </div>
-        {figures.some(({ total }) => total > 0) && (
-          <p class="note under">
-            Each bar shows a party's share of the members counted in its chamber.{" "}
-            {(chamber || state) && "The filters change the list and not these figures."}
-          </p>
-        )}
-        {updates && <p class="note">{updates}</p>}
       </section>
-
-      <section id="list">
-        <h2>Members</h2>
-        <form class="card" action="/members#list" method="get">
-          <input type="hidden" name="congress" value={congress} />
-          <label>
-            Chamber
-            <select name="chamber">
-              <option value="">Both chambers</option>
-              {chambers.map((option) => (
-                <option value={option} selected={option === chamber}>
-                  {chamberNames[option]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            State or territory
-            <select name="state">
-              <option value="">All states and territories</option>
-              {places.map(({ code, name }) => (
-                <option value={code} selected={code === state}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button type="submit">Apply filters</button>
-          {(chamber || state) && <a href={`${membersPath({ congress })}#list`} class="button">Clear filters</a>}
-        </form>
-        <ActiveFilters
-          filters={[
-            ...(chamber ? [{ name: "Chamber", value: chamberNames[chamber], without: `${membersPath({ congress, state })}#list` }] : []),
-            ...(state ? [{ name: "State or territory", value: placeName(state), without: `${membersPath({ congress, chamber })}#list` }] : []),
-          ]}
-        />
-
-        {members.length === 0 ? (
-          <>
-            <p>{noMembersSentence(list, partial)}</p>
-            {listLeftOut.map((sentence) => (
-              <p class="note">{sentence}</p>
-            ))}
-          </>
-        ) : (
-          <>
-            <p class="total">{memberCountSentence(list, members.length, partial)}</p>
-            {listLeftOut.map((sentence) => (
-              <p class="note">{sentence}</p>
-            ))}
-            {listUpdates && <p class="note">{listUpdates}</p>}
-            <p class="note">
-              Listed by last name. {leftNote}
-            </p>
-            <MemberRows
-              members={members.map((member) => ({
-                member,
-                mark: hasLeft(member) ? "No longer serving" : undefined,
-              }))}
-            />
-          </>
-        )}
-      </section>
-    </div>
+    </>
   )
 }
 
 <style>
-  .chambers {
-    display: grid;
-    gap: var(--space-3);
-  }
-
-  h3 {
-    margin-bottom: var(--space-1);
-  }
-
-  .count {
-    font: 700 1.2rem / 1.2 var(--head);
+  /* Stronger than the space around every block of the line in votes.css. */
+  .metro.first {
+    padding-top: 2.6rem;
   }
 
   .note {
-    margin-bottom: var(--space-2);
-    color: var(--muted);
-    font: var(--text-sm) / 1.5 var(--sans);
+    margin: 0.8rem 0 0;
+    font-size: 0.95rem;
   }
 
-  .note + .chambers,
-  .under {
-    margin-top: var(--space-3);
+  /* With .say, whose own rule in votes.css would otherwise win or lose by the order of the files. */
+  h2 ~ .say {
+    margin-top: 1rem;
+  }
+
+  .with-fact {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem 3rem;
+    justify-items: center;
+  }
+
+  .with-fact > div {
+    width: 100%;
+  }
+
+  .chambers {
+    display: grid;
+    gap: 2.8rem clamp(3rem, 6cqi, 9rem);
+  }
+
+  .chamber h3 {
+    margin: 0;
+    font-weight: 900;
+    font-size: 2rem;
+    text-transform: uppercase;
+  }
+
+  .count {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.8rem;
+    align-items: baseline;
+    margin: 0.5rem 0 1.4rem;
+    font: 800 1.45rem / 1.2 var(--head);
+  }
+
+  .count b {
+    font: 900 clamp(5.5rem, 13cqi, 17rem) / 0.8 var(--sans);
+    letter-spacing: -0.055em;
   }
 
   form {
     display: grid;
     gap: var(--space-3);
-    margin-bottom: var(--space-4);
+    margin-block: 1.4rem 1.2rem;
+  }
+
+  label {
+    font-size: 1.1rem;
+  }
+
+  select {
+    min-height: 3rem;
+    border-width: 3px;
+    font-weight: 600;
+    font-size: 1rem;
   }
 
   .total {
-    margin-bottom: var(--space-1);
-    font: 700 1.45rem / 1.2 var(--head);
+    margin: 1.4rem 0 0;
+    font: 800 1.45rem / 1.2 var(--head);
   }
 
-  @media (min-width: 48rem) {
+  nav ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 1.2rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  nav li {
+    border: 3px solid var(--ink);
+    background: var(--surface);
+  }
+
+  nav a {
+    display: grid;
+    place-items: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    font: 900 1.15rem / 1 var(--head);
+    text-decoration: none;
+  }
+
+  nav a:hover {
+    background: var(--highlight);
+  }
+
+  .group {
+    margin-top: 2.2rem;
+    scroll-margin-top: 1rem;
+  }
+
+  .group :global(.stop) {
+    margin-bottom: 0.6rem;
+    font-size: 3.4rem;
+    line-height: 0.8;
+  }
+
+  /* Beside the middle of the letter, and above the line. */
+  .group :global(.stop .metro-station) {
+    z-index: 2;
+    top: calc(0.4em - 0.8rem);
+  }
+
+  /* In the narrow letters most of them take one line, which makes a long list shorter. */
+  @media (width < 48rem) {
+    .group :global(.known) {
+      font: 500 0.9rem / 1.35 var(--head);
+    }
+  }
+
+  /* A target for a finger. */
+  @media (pointer: coarse), (width < 48rem) {
+    .in-force :global(a) {
+      min-height: 2.75rem;
+    }
+  }
+
+  @media (width >= 48rem) {
     form {
       grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
       align-items: end;
@@ -202,6 +353,32 @@ const listUpdates = memberUpdatesSentence(
 
     form:has(a) {
       grid-template-columns: repeat(2, minmax(0, 1fr)) auto auto;
+    }
+
+    .chambers {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .first .with-fact {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+    }
+
+    .lettered {
+      display: grid;
+      grid-template-columns: 5.5rem minmax(0, 1fr);
+      align-items: start;
+    }
+
+    .group :global(.stop) {
+      font-size: 5rem;
+    }
+  }
+
+  @media (width >= 62rem) {
+    .with-fact {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
     }
   }
 </style>

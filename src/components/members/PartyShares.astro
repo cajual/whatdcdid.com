@@ -1,0 +1,104 @@
+---
+import { formatCount } from "../../lib/format";
+import {
+  type PartyCount,
+  partiesInNameOrder,
+  partyClass,
+  partyLabel,
+} from "../../lib/parties";
+
+// The members of one chamber by party, each with a bar that shows its share of them. It is the
+// large form of PartySplit, which a bill's page has.
+
+type Props = { counts: PartyCount[]; label: string };
+
+const { label } = Astro.props;
+const counts = partiesInNameOrder(Astro.props.counts);
+const total = counts.reduce((sum, { count }) => sum + count, 0);
+---
+
+<ul role="list" aria-label={label}>
+  {
+    counts.map(({ party, count }) => (
+      <li class={partyClass(party)}>
+        <span class="letter" aria-hidden="true">{party?.charAt(0) ?? "–"}</span>{" "}
+        <span class="what"><b>{formatCount(count)}</b>{" "}{partyLabel({ party, count })}</span>
+        <svg aria-hidden="true">
+          <rect width={`${(100 * count) / total}%`} height="100%" />
+        </svg>
+      </li>
+    ))
+  }
+</ul>
+
+<style>
+  ul {
+    display: grid;
+    gap: 1.1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    --party: var(--ind);
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.45rem 0.7rem;
+    align-items: center;
+  }
+
+  .democrat {
+    --party: var(--dem);
+  }
+
+  .republican {
+    --party: var(--rep);
+  }
+
+  .letter {
+    width: 2.1rem;
+    border: 3px solid var(--mark-edge);
+    background: var(--party);
+    color: var(--surface);
+    font: 900 1.15rem / 1.75rem var(--sans);
+    text-align: center;
+  }
+
+  .what {
+    font: 700 1.25rem / 1.1 var(--head);
+  }
+
+  b {
+    font: 900 2.1rem / 1 var(--sans);
+    letter-spacing: -0.045em;
+    margin-right: 0.12em;
+  }
+
+  /* The full width stands for everyone counted in the chamber. */
+  svg {
+    grid-column: 1 / -1;
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    height: clamp(2rem, 3.4cqi, 4.5rem);
+    border: 3px solid var(--mark-edge);
+    background: var(--mark);
+  }
+
+  rect {
+    fill: var(--party);
+  }
+
+  /* Forced colours do not reach the fill and the ground of a drawing. Each bar has its letter and its name. */
+  @media (forced-colors: active) {
+    svg {
+      border-color: CanvasText;
+      background: Canvas;
+    }
+
+    rect {
+      fill: CanvasText;
+    }
+  }
+</style>
