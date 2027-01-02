@@ -693,3 +693,7 @@ The home page gave the number of opinions the site has as the number in the last
 ## [2027-01-02] update | The list of bills in the poster design
 
 `/bills` is rebuilt as a stretch of the line of Congress, with the stages of the chart as its stations and a bill at each stop. The bills list says when its two facts are shown, why the chart has no tunnel, and where the next stops lead in a new Congress. Queries has the number of reads, and Conventions the seventh spec of the browser tests with a server of its own.
+
+## [2027-01-02] update | When the most cosponsors are far from the norm
+
+The list of bills called any bill that alone had the most cosponsors far from the norm, even one cosponsor beside a median of zero. It now follows the rule of the page on money, which both share in `isFarFrom`. Recorded it in the bills list and money pages.

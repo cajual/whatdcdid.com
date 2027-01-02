@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq, gte, ne } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
 import {
   addBill,
@@ -993,8 +993,39 @@ describe("the bill with the most cosponsors", () => {
     });
   });
 
+  test("is left out when it is near the median, or the median is zero", async () => {
+    // Less than a quarter of the median apart.
+    await addCosponsored(9, [8, 8, 8, 8, 8, 8, 8, 8, 8]);
+    expect(await cosponsorNorm(db, 119)).toBeNull();
+    // A quarter of it apart.
+    await db.delete(billCosponsors).where(eq(billCosponsors.position, 0));
+    await db.delete(billCosponsors).where(gte(billCosponsors.position, 6));
+    const [first] = await db
+      .select({ id: bills.id })
+      .from(bills)
+      .where(eq(bills.number, 1));
+    await db
+      .delete(billCosponsors)
+      .where(
+        and(
+          ne(billCosponsors.billId, first?.id ?? 0),
+          eq(billCosponsors.position, 5),
+        ),
+      );
+    expect(await cosponsorNorm(db, 119)).toMatchObject({
+      cosponsors: 5,
+      median: 4,
+    });
+    // One cosponsor beside none, as in the first days of a Congress.
+    await db.delete(billCosponsors).where(gte(billCosponsors.position, 2));
+    await db
+      .delete(billCosponsors)
+      .where(ne(billCosponsors.billId, first?.id ?? 0));
+    expect(await cosponsorNorm(db, 119)).toBeNull();
+  });
+
   test("is left out when two have the most, or fewer than ten bills are loaded", async () => {
-    await addCosponsored(3, [3, 0, 0, 0, 0, 0, 0, 0, 0]);
+    await addCosponsored(3, [3, 1, 1, 1, 1, 1, 1, 1, 1]);
     expect(await cosponsorNorm(db, 119)).toBeNull();
     await db.delete(bills).where(eq(bills.number, 2));
     expect(await cosponsorNorm(db, 119)).toBeNull();

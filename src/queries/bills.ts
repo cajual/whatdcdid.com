@@ -35,6 +35,7 @@ import {
   type VotesFreshness,
   votesFreshness,
 } from "../ingest/freshness";
+import { isFarFrom } from "../lib/norms";
 import { type SponsorParty, sponsorPartyOf } from "../lib/parties";
 import type { DisplayStage } from "../lib/stages";
 import { policyAreas } from "../lib/topics";
@@ -622,7 +623,7 @@ export interface CosponsorNorm {
   loaded: number;
 }
 
-/** Null when two bills have the most, or too few are loaded. */
+/** Null when two bills have the most, it is not far from the median, or too few are loaded. */
 export async function cosponsorNorm(
   db: Db,
   congress: number,
@@ -666,6 +667,7 @@ export async function cosponsorNorm(
   if (!first || first.loaded < FEWEST_FOR_MEDIAN) return null;
   if (first.cosponsors === second?.cosponsors) return null;
   const { cosponsors, median, loaded, ...bill } = first;
+  if (!isFarFrom(median, cosponsors)) return null;
   return { bill, cosponsors, median, loaded };
 }
 

@@ -140,13 +140,20 @@ test("the bill with the most cosponsors is one read more, and only beside the wh
     sql`insert into bill_cosponsors (bill_id, position, bioguide_id, sponsorship_date, is_original_cosponsor)
       select id, 1, 'M1', '2026-01-01', false from bills where number = 10`,
   );
+  // One cosponsor beside a median of none is not far, although it is the most.
+  expect((await billsListPage(db, { congress: 119, page: 1 })).norm).toBeNull();
+  await db.execute(
+    sql`insert into bill_cosponsors (bill_id, position, bioguide_id, sponsorship_date, is_original_cosponsor)
+      select id, 2, 'M2', date '2026-01-01', false from bills where detail_version is not null
+      union all select id, 3, 'M3', date '2026-01-01', false from bills where number = 10`,
+  );
   const list = { congress: 119, page: 1 };
   const expected = await billsListPage(db, list);
   const changes = commitAfterEachRead(ingestMembers);
   const page = await billsListPage(db, list);
   expect(changes()).toBe(5);
   expect(page).toEqual(expected);
-  expect(page.norm).toMatchObject({ cosponsors: 1, median: 0, loaded: 12 });
+  expect(page.norm).toMatchObject({ cosponsors: 3, median: 1, loaded: 12 });
   // With a stage the page has the same reads as before, and on a later page too.
   for (const other of [
     { ...list, stage: "in-committee" as const },

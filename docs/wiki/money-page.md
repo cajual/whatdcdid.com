@@ -42,7 +42,7 @@ The anchors `#debt`, `#year`, `#so-far`, and `#purposes` are linked from the hom
 | The last surplus | The newest complete year with one | No stored year has one, as on 2027-01-01 |
 | The newest year beside the median | `NormTrack`, with the newest complete year and the median of all of them, itself included | Fewer than three years, or either number is a surplus, because the scale starts at zero |
 
-"Far from the norm" stands above the last one only from a quarter of the median on, a limit we chose. Below it the two numbers stand without those words. The callout ends with "The record does not say why."
+"Far from the norm" stands above the last one only from a quarter of the median on, a limit we chose. [The list of bills](bills-list.md#the-poster-design) uses the same one. Below it the two numbers stand without those words. The callout ends with "The record does not say why."
 
 ## How amounts are written
 
