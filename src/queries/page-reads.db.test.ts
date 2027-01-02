@@ -838,6 +838,11 @@ test("the page of nominations shows one state of the database", async () => {
       (congress, number, part_number, citation, is_military, received_on, list_update_date, needs_detail)
       values (119, ${number}, 0, ${`PN${number}`}, false, '2026-02-01', 'x', true)`);
   await add(1);
+  // Two that one vote confirmed, without which the page does not look for the largest vote.
+  await db.execute(sql`insert into nominations
+    (congress, number, part_number, citation, is_military, is_list, received_on, list_update_date, needs_detail, rules_version, outcome, outcome_on, outcome_vote_session, outcome_vote_number)
+    select 119, number, 0, 'PN' || number, false, false, '2026-01-01', 'x', false, 1, 'confirmed', '2026-06-01', 2, 7
+    from generate_series(900, 901) as number`);
   await db.insert(ingestRuns).values({
     source: "nominations",
     status: "succeeded",
@@ -858,10 +863,15 @@ test("the page of nominations shows one state of the database", async () => {
     });
   });
   const page = await nominationsPage(db, { congress: 119, page: 1 });
-  // The counts, the days to a confirmation, the nominations, their posts, and the last run.
-  expect(changes()).toBe(5);
+  // The counts, the days to a confirmation, the vote that confirmed the most, the nominations,
+  // their posts, and the last run.
+  expect(changes()).toBe(6);
   expect(page).toEqual(expected);
-  expect(page).toMatchObject({ list: { total: 1 }, updated: before });
+  expect(page).toMatchObject({
+    list: { total: 3 },
+    largestVote: { number: 7, count: 2 },
+    updated: before,
+  });
 });
 
 // The judgment and the positions come with their opinion, so they take no read of their own.

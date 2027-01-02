@@ -204,9 +204,9 @@ test("a section's line links to every page and marks the one shown", async () =>
     { href: pathname, current: "page", text: "You are here Bills by party" },
   ]);
   expect(html.match(/You are here/g)).toHaveLength(1);
-  // One place where the line meets that of the agencies, which then goes on in its own colour.
+  // One place where the line meets that of the president, which then goes on in its own colour.
   expect(html.match(/class="change"/g)).toHaveLength(1);
-  expect(html).toMatch(/class="onward" data-section="agencies"/);
+  expect(html).toMatch(/class="onward" data-section="president"/);
 });
 
 test("a line with one page has one station and meets no other", async () => {

@@ -31,7 +31,7 @@ Two callouts, two stickers, and the months of party-line votes count every vote 
 
 The callouts stand after the fifth and the twelfth row. On a shorter list they come after its last row.
 
-"Keep going" replaces "Keep exploring" on this page. It has the next two stations of the line and the one where it meets the line of Agencies, as the strip at the top does.
+"Keep going" replaces "Keep exploring" on this page. It has the next two stations of the line and the one where it meets the president's line, as the strip at the top does.
 
 ## The page of a vote
 

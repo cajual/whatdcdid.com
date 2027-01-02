@@ -1,12 +1,18 @@
 import { experimental_AstroContainer as AstroContainer } from "astro/container";
 import { expect, test } from "vitest";
-import type { NominationsPage } from "../queries/nominations";
+import type { NominationRow, NominationsPage } from "../queries/nominations";
 import NominationsListing from "./NominationsListing.astro";
 
 const container = await AstroContainer.create();
 
 /** A Congress with three confirmed nominations and one that was returned. */
-const render = (confirmedDays: NominationsPage["confirmedDays"]) => {
+const render = (
+  confirmedDays: NominationsPage["confirmedDays"],
+  {
+    asked = {},
+    ...changes
+  }: Partial<NominationsPage> & { asked?: object } = {},
+) => {
   const page: Omit<NominationsPage, "updated"> = {
     organization: undefined,
     hasUnknownOrganization: false,
@@ -20,6 +26,7 @@ const render = (confirmedDays: NominationsPage["confirmedDays"]) => {
     withoutOrganization: 0,
     organizationCounts: [],
     confirmedDays,
+    largestVote: null,
     unknownActions: 0,
     list: { items: [], total: 0, page: 1, pages: 0 },
     gaps: {
@@ -34,7 +41,12 @@ const render = (confirmedDays: NominationsPage["confirmedDays"]) => {
     },
   };
   return container.renderToString(NominationsListing, {
-    props: { asked: { congress: 119 }, now: new Date("2026-12-31"), ...page },
+    props: {
+      asked: { congress: 119, ...asked },
+      now: new Date("2026-12-31"),
+      ...page,
+      ...changes,
+    },
   });
 };
 
@@ -56,4 +68,34 @@ test("says why there is no chart when no confirmation has dates in order", async
   expect(await render([{ days: 9, count: 3 }])).toContain(
     "Confirmations by the days they took",
   );
+});
+
+test("the two facts stand only beside the first page of all nominations", async () => {
+  const days = [
+    { days: 9, count: 4 },
+    { days: 90, count: 2 },
+  ];
+  const row: NominationRow = {
+    citation: "PN1",
+    organization: null,
+    description: null,
+    receivedOn: "2026-01-01",
+    latestActionOn: null,
+    latestActionText: null,
+    state: "confirmed",
+    outcomeOn: "2026-01-10",
+    vote: null,
+    posts: [],
+  };
+  const list = { items: [row], total: 60, page: 1, pages: 2 };
+  const largestVote = { number: 7, votedOn: "2026-06-01", count: 3 };
+  const facts = async (changes: Parameters<typeof render>[1]) =>
+    (await render(days, { list, largestVote, ...changes })).match(
+      /class="sticker/g,
+    )?.length ?? 0;
+  expect(await facts({})).toBe(2);
+  expect(await facts({ largestVote: null })).toBe(1);
+  expect(await facts({ asked: { state: "confirmed" } })).toBe(0);
+  expect(await facts({ organization: "Test Bank" })).toBe(0);
+  expect(await facts({ list: { ...list, page: 2 } })).toBe(0);
 });

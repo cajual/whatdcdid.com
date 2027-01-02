@@ -103,16 +103,19 @@ test("a member leads to their votes and to the others from their state", () => {
   ]);
 });
 
-test("the nominations lead to the Senate's votes, the senators, and the president", () => {
-  expect(namesAndAddresses(afterNominations(allOf(118)))).toEqual([
+test("the nominations lead to the president, the agencies, and the Senate's votes on them", () => {
+  expect(namesAndAddresses(afterNominations(allOf(118), true))).toEqual([
+    ["President", "/president"],
+    ["Agencies", "/agencies"],
     [
       "Senate votes on nominations",
       "/votes?congress=118&chamber=senate&kind=nomination",
     ],
-    ["How each senator voted", "/votes/members?congress=118&chamber=senate"],
-    ["President", "/president"],
-    ["How this works", "/methodology"],
   ]);
+  // A new Congress can have votes of the House before the Senate votes on a nomination.
+  expect(namesAndAddresses(afterNominations(allOf(120), false)).at(-1)).toEqual(
+    ["Roll-call votes", "/votes?congress=120"],
+  );
 });
 
 test("the card of the page on money has its address", () => {

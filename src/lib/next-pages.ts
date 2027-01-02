@@ -242,24 +242,30 @@ export function afterVote({
   ];
 }
 
-/** From the nominations: the Senate's votes on them, its members, and who sent them. */
-export function afterNominations(shown: Congresses): PageLink[] {
-  const { votes, memberVotes, president, method } = pageLinks(shown);
-  const congress = shown.votes;
+/**
+ * From the nominations, as the stations of their line: who sent them, the agencies, and the
+ * Senate's votes on them, where the line meets that of Congress.
+ */
+export function afterNominations(
+  shown: Congresses,
+  /** Whether the Congress shown for votes has a Senate vote on a nomination. */
+  hasVotes: boolean,
+): PageLink[] {
+  const { votes, president, agencies } = pageLinks(shown);
   return [
-    {
-      ...votes,
-      label: "Senate votes on nominations",
-      href: votesPath({ congress, chamber: "senate", kind: "nomination" }),
-    },
-    {
-      ...memberVotes,
-      label: "How each senator voted",
-      href: membersVotesPath({ congress, chamber: "senate" }),
-      line: "Each senator's votes, counted in one table.",
-    },
     president,
-    method,
+    agencies,
+    hasVotes
+      ? {
+          ...votes,
+          label: "Senate votes on nominations",
+          href: votesPath({
+            congress: shown.votes,
+            chamber: "senate",
+            kind: "nomination",
+          }),
+        }
+      : votes,
   ];
 }
 

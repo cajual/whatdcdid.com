@@ -689,3 +689,7 @@ Several places on the courts page gave the number of opinions the site has as th
 ## [2027-01-01] fix | The home page does not count a part of the Court's term as the whole
 
 The home page gave the number of opinions the site has as the number in the last complete term, also when the lists were last read before its end or an opinion could not be read. [The home page](home-page.md#the-terms-of-the-court) says what it says instead.
+
+## [2027-01-02] update | The nominations page in the poster design, on the president's line
+
+`/nominations` is rebuilt as a stretch of the president's line and moved from the section Agencies to the president's. [The nominations page](nominations-page.md#the-line) says where the line goes into the ground, how the marks show the colour behind them, when the two stickers are shown, and where the last stop leads in a Congress without a Senate vote on a nomination. Design system, the votes pages, and the president's page say where the lines meet now. Conventions has the tenth port of the browser tests.

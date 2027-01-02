@@ -18,7 +18,7 @@ test.each([
   ["/bills", "/votes/parties", "true"],
   ["/bills", "/members", "true"],
   ["/president", "/president", "page"],
-  ["/president", "/nominations", undefined],
+  ["/president", "/nominations", "true"],
   ["/methodology", "/methodology", "page"],
   ["/methodology", "/search", undefined],
 ])("the link to %s on %s is marked %s", (href, pathname, expected) => {
