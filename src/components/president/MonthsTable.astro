@@ -1,0 +1,95 @@
+---
+import { presidentialDocumentKinds } from "../../db/schema";
+import { formatCount } from "../../lib/format";
+import {
+  type ChartMonth,
+  countOf,
+  formatMonth,
+  kindWords,
+} from "../../lib/president";
+import type { MonthCount } from "../../queries/president";
+
+// The numbers behind the chart of months, with a column for every kind, whatever the filter.
+
+type Props = { months: ChartMonth[]; counts: MonthCount[] };
+
+const { months, counts } = Astro.props;
+const kinds = presidentialDocumentKinds.filter(
+  (kind) => countOf(counts, kind) > 0,
+);
+---
+
+<details>
+  <summary>Every month in numbers</summary>
+  <div class="scroll" tabindex="0" role="region" aria-label="Every month in numbers">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Month</th>
+          <th scope="col">Total</th>
+          {kinds.map((kind) => <th scope="col">{kindWords[kind].many}</th>)}
+        </tr>
+      </thead>
+      <tbody>
+        {months.toReversed().map(({ month, total }) => {
+          const inMonth = counts.filter((counted) => counted.month === month);
+          return (
+            <tr>
+              <th scope="row">{formatMonth(month)}</th>
+              <td>{formatCount(total)}</td>
+              {kinds.map((kind) => <td>{formatCount(countOf(inMonth, kind))}</td>)}
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  </div>
+</details>
+
+<style>
+  summary {
+    display: flex;
+    align-items: center;
+    width: fit-content;
+    min-height: 2.75rem;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+
+  /* The table has a column for each kind, so on a phone it scrolls in its own box. */
+  .scroll {
+    overflow-x: auto;
+  }
+
+  table {
+    width: 100%;
+    margin-top: var(--space-2);
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
+  th,
+  td {
+    padding: 0.25rem 0.5rem;
+    border-top: 1px solid var(--rule);
+    text-align: right;
+  }
+
+  thead th {
+    font: 700 0.95rem / 1.2 var(--head);
+    vertical-align: bottom;
+  }
+
+  th:first-child {
+    padding-left: 0;
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  tbody th {
+    font-weight: 400;
+  }
+</style>

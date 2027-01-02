@@ -404,14 +404,41 @@ test("the president's page shows one state of the database", async () => {
   const expected = await presidentPage(db, list);
   const changes = commitAfterEachRead(ingestDocuments);
   const page = await presidentPage(db, list);
-  // The president, the bills by stage, the update time, the documents by month, and the list.
-  expect(changes()).toBe(5);
+  // The president, the bills by stage, the update time, the documents by month, the list, and the
+  // facts about the whole term.
+  expect(changes()).toBe(6);
   expect(page).toEqual(expected);
   expect(page).toMatchObject({
     months: [{ count: 1 }],
     documents: { total: 1, items: [{ title: "Title of 2026-1" }] },
     updated: before,
   });
+});
+
+test("with a kind or on a later page those facts are left out, and so is their read", async () => {
+  await addDocument(db, "2026-1");
+  const changes = commitAfterEachRead(ingestDocuments);
+  const { facts } = await presidentPage(db, {
+    congress: 119,
+    page: 1,
+    kind: "executive-order",
+  });
+  expect(changes()).toBe(5);
+  expect(facts).toBeNull();
+  expect(
+    (await presidentPage(db, { congress: 119, page: 2 })).facts,
+  ).toBeNull();
+  expect(changes()).toBe(10);
+});
+
+test("without a document of the term only the president, the bills, and the update time are read", async () => {
+  const changes = commitAfterEachRead(async () => {});
+  const { president, facts } = await presidentPage(db, {
+    congress: 119,
+    page: 1,
+  });
+  expect(changes()).toBe(3);
+  expect([president, facts]).toEqual([null, null]);
 });
 
 test("the search page of a named bill shows one state of the database", async () => {

@@ -10,13 +10,15 @@ type Props = {
   label?: string | undefined;
   /** Names the site after the link, where the text does not. */
   showSite?: boolean;
+  /** Makes the whole row or card it stands in lead there, as the class `cover` does. */
+  cover?: boolean;
 };
 
-const { href, label, showSite = false } = Astro.props;
+const { href, label, showSite = false, cover = false } = Astro.props;
 ---
 
 <a
-  class="external"
+  class:list={["external", { cover }]}
   href={href}
   target="_blank"
   rel="noopener noreferrer"

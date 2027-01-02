@@ -1,0 +1,195 @@
+---
+import { TERM_START } from "../../federal-register/schemas";
+import { formatCount, formatDate } from "../../lib/format";
+import { formatMonth } from "../../lib/president";
+import type { MonthNorm } from "../../lib/president-overview";
+
+// "Far from the norm" between the rows: a few months of the term beside the median month. The
+// page's line runs down its right side.
+
+type Props = { norm: MonthNorm };
+
+const {
+  norm: { median, rows, others },
+} = Astro.props;
+// On a scale from zero. A number stands beside its mark, on the side away from the median.
+const most = Math.max(median, ...rows.map(({ total }) => total));
+const at = (value: number) => 15 + (67 * value) / most;
+const medianAt = at(median);
+const firstMonth = TERM_START.slice(0, 7);
+---
+
+<section class="stretch chapter month-norm" aria-labelledby="month-norm">
+  <div class="metro on-right">
+    <p class="slab">Far from the norm</p>
+    <h2 id="month-norm">Documents in a month</h2>
+    <div class="about">
+      <p class="say">How many documents a month has, beside the median month of this term.</p>
+      <p>The median is the middle month when all finished months of the term are put in order, or halfway between the two in the middle. Documents appear here only after they are published, so the number of a new month can still grow.</p>
+    </div>
+    <p class="median"><i aria-hidden="true"></i>Median month <b>{formatCount(median)}</b></p>
+    <ul role="list" aria-label="Months beside the median">
+      {
+        rows.map(({ name, month, total }) => {
+          const x = at(total);
+          const isAbove = total >= median;
+          return (
+            <li>
+              <p><strong>{formatMonth(month)}</strong> <span>{name}</span> <span class="for-screen-readers">{formatCount(total)} {total === 1 ? "document" : "documents"}</span></p>
+              <svg aria-hidden="true">
+                <line x1={`${medianAt}%`} x2={`${medianAt}%`} y1="0" y2="100%" />
+                <rect x={`${Math.min(x, medianAt)}%`} y="50%" width={`${Math.abs(x - medianAt)}%`} height="12" transform="translate(0 -6)" />
+                <circle class="middle" cx={`${medianAt}%`} cy="50%" r="8" />
+                <circle cx={`${x}%`} cy="50%" r="14" />
+                <text class:list={{ below: !isAbove }} x={`${x}%`} y="50%" dx={isAbove ? 24 : -24} dy="0.36em">{formatCount(total)}</text>
+              </svg>
+              {month === firstMonth && <p>It counts from {formatDate(TERM_START)}, when the term began.</p>}
+            </li>
+          );
+        })
+      }
+    </ul>
+    {others > 0 && <p>{formatCount(others)} {others === 1 ? "other month is" : "other months are"} as far from the median as the first of these.</p>}
+    <div class="end">
+      <p class="say">The record does not say why.</p>
+      <a class="go" href="/methodology#president">How documents are counted</a>
+    </div>
+  </div>
+</section>
+
+<style>
+  .about {
+    display: grid;
+    gap: 0.8rem 4rem;
+    margin-top: 1rem;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  .median {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.5rem;
+    align-items: center;
+    margin: 1.6rem 0 0.6rem;
+    font-weight: 700;
+    font-size: 1.1rem;
+  }
+
+  .median b {
+    font: 900 2.2rem / 1 var(--sans);
+    letter-spacing: -0.04em;
+  }
+
+  /* The mark that the median has in the chart. */
+  i {
+    width: 1.1rem;
+    height: 1.1rem;
+    border: 4px solid var(--mark-edge);
+    border-radius: 50%;
+    background: var(--mark);
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li + li {
+    margin-top: 0.7rem;
+  }
+
+  strong {
+    font: 900 1.4rem / 1.1 var(--head);
+  }
+
+  svg {
+    display: block;
+    width: 100%;
+    height: 3.2rem;
+    overflow: visible;
+  }
+
+  line {
+    stroke: var(--fg);
+    stroke-width: 4;
+  }
+
+  rect {
+    fill: var(--fg);
+  }
+
+  circle {
+    fill: var(--line);
+    stroke: var(--mark-edge);
+    stroke-width: 4;
+  }
+
+  .middle {
+    fill: var(--mark);
+  }
+
+  text {
+    fill: var(--fg);
+    font: 900 1.9rem var(--sans);
+    letter-spacing: -0.045em;
+  }
+
+  .below {
+    text-anchor: end;
+  }
+
+  /* On a phone the number has no room beside its mark, so it stands over it and the line of the
+     median. The first length of a move takes back the `dx` in the markup. */
+  @container (width < 700px) {
+    svg {
+      margin-top: 1.9rem;
+    }
+
+    text {
+      text-anchor: middle;
+      transform: translate(-24px, -2.4rem);
+    }
+
+    .below {
+      transform: translate(24px, -2.4rem);
+    }
+  }
+
+  .end {
+    margin-top: 1.6rem;
+  }
+
+  @media (width >= 62rem) {
+    .about {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    text {
+      font-size: 2.4rem;
+    }
+  }
+
+  @media (forced-colors: active) {
+    line {
+      stroke: CanvasText;
+    }
+
+    circle {
+      stroke: CanvasText;
+    }
+
+    text,
+    rect,
+    circle {
+      fill: CanvasText;
+    }
+
+    .middle {
+      fill: Canvas;
+    }
+  }
+</style>

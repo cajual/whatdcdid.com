@@ -48,7 +48,7 @@ test("a modifier key with an arrow is left to the browser while a chart has the 
 }) => {
   await page.goto("/president");
   const chart = page.getByRole("slider", {
-    name: "Documents signed, by month",
+    name: "Documents by month",
   });
   await chart.focus();
   const before = await chart.getAttribute("aria-valuenow");
@@ -70,7 +70,7 @@ test("a modifier key with an arrow is left to the browser while a chart has the 
 for (const [path, name] of [
   ["/", "Bills with an action, by day"],
   ["/votes/parties", "Share of party-line votes, by month"],
-  ["/president", "Documents signed, by month"],
+  ["/president", "Documents by month"],
   ["/money", "National debt, by date"],
 ] as const) {
   test(`the chart on ${path} shows its numbers to the pointer and the keys`, async ({
@@ -112,7 +112,7 @@ test("the last input used decides which point a chart shows, and Escape hides it
 }) => {
   await page.goto("/president");
   const chart = page.getByRole("slider", {
-    name: "Documents signed, by month",
+    name: "Documents by month",
   });
   const shown = chart.locator(".tip:visible");
   const firstTip = chart.locator(".tip").first();

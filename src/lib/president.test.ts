@@ -10,9 +10,9 @@ import {
   documentLabel,
   documentsHeading,
   formatMonth,
+  kindChartDescription,
   kindDefinitions,
   kindWords,
-  monthLabels,
   noPresidentSentences,
   notesOf,
   parsePresidentParams,
@@ -115,31 +115,23 @@ test("of several months with the most, the chart in words names the last and say
   );
 });
 
-test("months are named in full, and an axis names one in six or one in twelve", () => {
+test("months are named in full", () => {
   expect(formatMonth("2025-01")).toBe("January 2025");
-  const labels = (count: number) =>
-    monthLabels(
-      Array.from(
-        { length: count },
-        (_, index) =>
-          `${2025 + Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`,
-      ),
+});
+
+test("the chart of one kind says its largest month, a tie, or that there are none", () => {
+  const describe = (...counts: number[]) =>
+    kindChartDescription(
+      "proclamation",
+      counts.map((count, index) => ({ month: `2025-0${index + 1}`, count })),
     );
-  expect(labels(24)).toEqual([
-    { index: 0, text: "Jan 2025" },
-    { index: 6, text: "Jul 2025" },
-    { index: 12, text: "Jan 2026" },
-    { index: 18, text: "Jul 2026" },
-  ]);
-  expect(labels(48).map(({ index }) => index)).toEqual([0, 12, 24, 36]);
-  // A label at the right edge would leave the chart, so it waits for room.
-  expect(labels(22).at(-1)?.index).toBe(12);
-  expect(labels(23).at(-1)?.index).toBe(18);
-  // From here one in six would run together at 320 pixels.
-  expect(labels(25).map(({ index }) => index)).toEqual([0, 12]);
-  expect(labels(29).at(-1)?.index).toBe(12);
-  expect(labels(30).at(-1)?.index).toBe(24);
-  expect(labels(1).map(({ index }) => index)).toEqual([0]);
+  expect(describe(2, 7)).toBe(
+    "Bar chart of the proclamations signed in each month from January 2025 to February 2025. A document without a signing date is in the month it was published. The month with the most was February 2025, with 7.",
+  );
+  expect(describe(7, 7)).toMatch(
+    /One of the months with the most was February 2025, with 7\.$/,
+  );
+  expect(describe(0, 0)).toMatch(/There are none\.$/);
 });
 
 test("the notes are given line by line, and long ones are folded", () => {

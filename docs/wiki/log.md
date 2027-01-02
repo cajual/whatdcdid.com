@@ -641,3 +641,11 @@ Migration `0017_reload_cost_estimates` marks every bill loaded before cost estim
 ## [2027-01-01] fix | Widths between two layouts
 
 At a width such as 699.33 pixels the home page had none of its lines, and at 767.9 pixels the list of votes showed both the phone's control for the kinds and the open list of links. Conventions has the rule for queries on a width.
+
+## [2027-01-01] update | The president's page in the poster design
+
+`/president` is rebuilt as a stretch of the president's line. [The president's page](president-page.md#the-parts) says how the filter changes the chart, where `#list` leads, and when the parts about the whole term are shown. Queries has the new number of reads, 6 on the first page and 5 on others. The methodology page says what the new figures count.
+
+## [2027-01-01] fix | The president's page in the built site, in forced colours, and with few documents
+
+[The president's page](president-page.md#the-parts) says why `president.css` imports `votes.css`, what its hollow shapes show, and why the parts about the whole term keep all three stretches of the list. It also says which documents the stickers and the shares compare. Conventions has the ports of the browser tests' servers.

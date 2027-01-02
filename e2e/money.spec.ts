@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { e2eNow } from "./fixtures";
 import { databaseWithoutRecords } from "./guard";
+import { lineAndWhatItTouches } from "./metro-line";
 import { sidewaysScroll, storeThemeChoice } from "./pages";
 import { withServer } from "./servers";
 
@@ -379,7 +380,7 @@ test("the header, the home page, the president, and the budget topic lead to the
 }) => {
   for (const [path, where] of [
     ["/votes", page.getByRole("navigation", { name: "Main" })],
-    ["/president", page.getByRole("navigation", { name: "Keep exploring" })],
+    ["/president", page.getByRole("navigation", { name: "Main" })],
     [
       "/topics/budget-and-the-economy",
       page.getByRole("navigation", { name: "Keep exploring" }),
@@ -454,88 +455,10 @@ test("the callouts name the dates they compare and say that amounts are not adju
 
 /** What the page's line runs through: each piece of text and each chart that it touches. */
 const touchedByLine = (page: Page) =>
-  page.evaluate(() => {
-    const isShown = (element: Element) =>
-      element.getClientRects().length > 0 &&
-      getComputedStyle(element).visibility !== "hidden";
-    const root = document.querySelector(".money-page") ?? document.body;
-    type Box = { left: number; right: number; top: number; bottom: number };
-    const boxes: Box[] = [];
-    // The straight parts are drawn in CSS, before the content of their block.
-    for (const element of root.querySelectorAll(
-      ".metro, .keep-going li, .onward",
-    )) {
-      for (const pseudo of ["::before", "::after"]) {
-        const style = getComputedStyle(element, pseudo);
-        if (style.content === "none" || style.position !== "absolute") continue;
-        const parent = (
-          element.matches(".onward") ? element.closest("li") : element
-        )?.getBoundingClientRect();
-        if (!parent) continue;
-        const left = parent.left + Number.parseFloat(style.left);
-        const top = parent.top + Number.parseFloat(style.top);
-        boxes.push({
-          left,
-          top,
-          right: left + Number.parseFloat(style.width),
-          bottom: top + Number.parseFloat(style.height),
-        });
-      }
-    }
-    for (const level of root.querySelectorAll(".metro-lane > span")) {
-      boxes.push(level.getBoundingClientRect());
-    }
-    const straight = boxes.length;
-    let pathsWithoutPoints = 0;
-    for (const path of root.querySelectorAll<SVGGeometryElement>(
-      "path.metro-colour",
-    )) {
-      const matrix = path.getScreenCTM();
-      if (!isShown(path) || !matrix) continue;
-      const length = path.getTotalLength();
-      // Not `matrix.a`, which is below zero in a mirrored or turned drawing.
-      const scale = Math.hypot(matrix.a, matrix.b);
-      const count = Math.ceil((length * scale) / 6);
-      if (!(count > 0)) pathsWithoutPoints++;
-      for (let index = 0; index <= count; index++) {
-        const at = path.getPointAtLength((length * index) / count);
-        const { x, y } = new DOMPoint(at.x, at.y).matrixTransform(matrix);
-        boxes.push({ left: x, right: x, top: y, bottom: y });
-      }
-    }
-    const things: { box: Box; what: string }[] = [];
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const parent = node.parentElement;
-      if (!node.textContent?.trim() || !parent || !isShown(parent)) continue;
-      // A closed table has places for its text too, although nothing of it is drawn.
-      if (parent.closest("details:not([open]) > :not(summary)")) continue;
-      const range = document.createRange();
-      range.selectNodeContents(node);
-      for (const box of range.getClientRects()) {
-        things.push({ box, what: node.textContent.trim().slice(0, 40) });
-      }
-    }
-    for (const chart of root.querySelectorAll(
+  lineAndWhatItTouches(page, {
+    root: ".money-page",
+    charts:
       ".chart, .years, #year li svg, #so-far dd svg, #purposes li svg, .sticker",
-    )) {
-      things.push({ box: chart.getBoundingClientRect(), what: "a chart" });
-    }
-    return {
-      lines: [straight, boxes.length - straight] as const,
-      pathsWithoutPoints,
-      touched: things
-        .filter(({ box }) =>
-          boxes.some(
-            (line) =>
-              line.right > box.left &&
-              line.left < box.right &&
-              line.bottom > box.top &&
-              line.top < box.bottom,
-          ),
-        )
-        .map(({ what }) => what),
-    };
   });
 
 for (const width of [320, 390, 820, 1280, 2560]) {

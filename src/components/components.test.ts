@@ -2150,7 +2150,7 @@ test("without a president, the page says why there is no number", async () => {
   expect(none).not.toMatch(/stored here|could not be read/);
 });
 
-test("the switch keeps the kind and the page of the list of documents", async () => {
+test("the switch keeps the kind and the page of the list of documents, and leads to the bills", async () => {
   const links = linksIn(
     await renderPresident({
       kind: "notice",
@@ -2163,8 +2163,8 @@ test("the switch keeps the kind and the page of the list of documents", async ()
       .filter(({ text }) => text.endsWith("Congress"))
       .map(({ href }) => href),
   ).toEqual([
-    "/president?kind=notice&congress=119&page=3",
-    "/president?kind=notice&congress=120&page=3",
+    "/president?kind=notice&congress=119&page=3#bills",
+    "/president?kind=notice&congress=120&page=3#bills",
   ]);
 });
 
@@ -2194,6 +2194,7 @@ const renderPresident = (changes: Record<string, unknown> = {}) =>
       { month: "2025-02", kind: "notice", count: 6 },
     ],
     documents: { items: [order], total: 66, page: 1, pages: 2 },
+    facts: null,
     billCounts: [
       { stage: "law", count: 4, awaitingUpdate: 0 },
       { stage: "not-loaded", count: 7, awaitingUpdate: 0 },
@@ -2284,6 +2285,222 @@ test("each part of a bar has one class and one fill in the markup, and the legen
   expect(html.match(/<pattern[^>]*id="hatch"/g)).toHaveLength(1);
 });
 
+test("the chart of one kind counts only that kind, with a floor for each document", async () => {
+  const html = await renderPresident({ kind: "notice" });
+  expect(html).toContain(
+    "Bar chart of the notices signed in each month from January 2025 to December 2026. A document without a signing date is in the month it was published. The month with the most was February 2025, with 6.",
+  );
+  expect(html).not.toContain("Parts of each bar");
+  expect(html.match(/<rect[^>]*class="tower/g)).toHaveLength(1);
+  expect(html.match(/<line[^>]*class="floor"/g)).toHaveLength(6);
+  expect(textOf(html)).toContain(
+    "Notices by month Usually says that a national emergency declared earlier continues for another year.",
+  );
+});
+
+test("a year under the chart moves to the edge where it has no room to its right", async () => {
+  // A year is 50 pixels wide with the space beside it: 16% of 320, and 7.5% of 700.
+  for (const [now, count, onPhone, onWide] of [
+    ["2027-01-15", 25, true, true],
+    ["2027-03-15", 27, true, false],
+    ["2027-05-15", 29, false, false],
+    ["2028-07-15", 43, false, false],
+    ["2028-06-15", 42, true, false],
+  ] as const) {
+    const html = await renderPresident({ now: new Date(`${now}T12:00:00Z`) });
+    const last = (width: string) =>
+      [
+        ...html.matchAll(
+          new RegExp(
+            `<text[^>]*class="year ${width}( late)?"[^>]*x="([^"]*)%"[^>]*>(\\d+)<`,
+            "g",
+          ),
+        ),
+      ].at(-1);
+    const january = now.startsWith("2027") ? 24 : 36;
+    for (const [width, isLate] of [
+      ["on-phone", onPhone],
+      ["on-wide", onWide],
+    ] as const) {
+      const [, late, x, year] = last(width) ?? [];
+      expect([year, late !== undefined], `${now} ${width}`).toEqual([
+        now.slice(0, 4),
+        isLate,
+      ]);
+      expect(Number(x), `${now} ${width}`).toBeCloseTo(
+        isLate ? 100 : (100 * january) / count,
+      );
+    }
+  }
+});
+
+test("of several months with the most, the chart marks the number of the one that its description names", async () => {
+  const months = ["2025-02", "2025-04", "2025-05"].map((month) => ({
+    month,
+    kind: "notice",
+    count: 2,
+  }));
+  for (const kind of [undefined, "notice"]) {
+    const html = await renderPresident({ months, kind });
+    expect(html).toContain("One of the months with the most was May 2025");
+    const marked = [
+      ...html.matchAll(/<text[^>]*class="count most[^"]*"[^>]*x="([\d.]+)%"/g),
+    ].map(([, x]) => Number(x));
+    // May 2025 is the fifth of 24 months.
+    expect(marked, kind).toEqual([expect.closeTo((100 * 4.5) / 24)]);
+  }
+});
+
+test("a month without documents keeps its place in the chart and says 0", async () => {
+  const months = [
+    { month: "2025-01", kind: "notice", count: 2 },
+    { month: "2025-03", kind: "notice", count: 1 },
+  ];
+  const now = new Date("2025-04-10T12:00:00Z");
+  for (const kind of [undefined, "notice"]) {
+    const html = await renderPresident({ months, now, kind });
+    const numbers = [
+      ...html.matchAll(
+        /<text[^>]*class="count[^"]*"[^>]*x="([^"]*)"[^>]*>(\d+)</g,
+      ),
+    ].map(([, x, number]) => [x, number]);
+    // Four months of a quarter of the width each. The newest is not over, so it has no 0.
+    expect(numbers, kind).toEqual([
+      ["12.5%", "2"],
+      ["37.5%", "0"],
+      ["62.5%", "1"],
+    ]);
+    const bars = [
+      ...html.matchAll(
+        /<rect[^>]*class="(?:part others|tower[^"]*)"[^>]*x="([\d.]+)%"/g,
+      ),
+    ].map(([, x]) => Math.round(100 * Number(x)) / 100);
+    expect(bars, kind).toEqual([1.25, 51.25]);
+  }
+});
+
+const facts = {
+  busiestDay: { day: "2025-01-20", count: 41 },
+  emergencyNotices: 5,
+  revokingOrders: 12,
+};
+
+test("the parts about the whole term stand between the rows, and only with their facts", async () => {
+  const items = Array.from({ length: 20 }, (_, index) => ({
+    ...order,
+    documentNumber: `2026-${index}`,
+    title: `Title ${index}`,
+  }));
+  const documents = { items, total: 66, page: 1, pages: 2 };
+  const text = textOf(await renderPresident({ documents, facts }));
+  const parts = [
+    "Title 4",
+    "Far from the norm",
+    "Title 5",
+    "What gets signed",
+    "Title 12",
+    "Bills of the",
+  ];
+  expect(parts.map((part) => text.indexOf(part))).toEqual(
+    parts.map((part) => text.indexOf(part)).toSorted((a, b) => a - b),
+  );
+  for (const sentence of [
+    "60 documents are from January 2025.",
+    "41 documents were signed on January 20, 2025.",
+    "5 of the 6 notices continue a national emergency declared earlier.",
+    "12 of the 60 executive orders revoke an earlier document or part of one",
+    "January 2025 Furthest from the median 60 documents",
+    "It counts from January 20, 2025, when the term began.",
+    "Executive orders 91% 60",
+    "The record does not say why.",
+  ]) {
+    expect(text).toContain(sentence);
+  }
+  // The shares have what each kind is, so it is not said twice.
+  expect(text).not.toContain("What each kind is");
+  const without = textOf(await renderPresident({ documents }));
+  expect(without).not.toMatch(/Did you know|Far from the norm|gets signed/);
+  expect(without).toContain("What each kind is");
+  for (let index = 0; index < items.length; index += 1) {
+    expect(without).toContain(`Title ${index} `);
+    expect(text).toContain(`Title ${index} `);
+  }
+});
+
+test("a short list keeps its parts, and its pages stand after all of them", async () => {
+  const text = textOf(await renderPresident({ facts }));
+  const order = ["A title", "Far from the norm", "gets signed", "Page 1 of 2"];
+  const places = order.map((part) => text.indexOf(part));
+  expect(places).not.toContain(-1);
+  expect(places).toEqual(places.toSorted((a, b) => a - b));
+});
+
+test("the line comes out of every opening that it goes into, whatever the page shows", async () => {
+  const items = (count: number) =>
+    Array.from({ length: count }, (_, index) => ({
+      ...order,
+      documentNumber: `2026-${index}`,
+    }));
+  const listOf = (count: number, page = 1) => ({
+    items: items(count),
+    total: count,
+    page,
+    pages: 1,
+  });
+  const oneMonth = [{ month: "2026-12", kind: "executive-order", count: 1 }];
+  const noFacts = { busiestDay: null, emergencyNotices: 0, revokingOrders: 0 };
+  const states: Record<string, Record<string, unknown>> = {
+    "a long list": { documents: listOf(50), facts },
+    "a short list": { documents: listOf(6), facts },
+    "one document": {
+      documents: listOf(1),
+      months: oneMonth,
+      facts: noFacts,
+    },
+    "one document in the first month": {
+      documents: listOf(1),
+      months: [{ month: "2025-01", kind: "notice", count: 1 }],
+      facts: noFacts,
+      now: new Date("2025-01-25T12:00:00Z"),
+    },
+    "one kind": { kind: "notice" },
+    "a kind without documents": { kind: "other", documents: listOf(0) },
+    "a later page": { documents: listOf(3, 2) },
+    "no president": { president: null, months: [], documents: listOf(0) },
+  };
+  for (const [name, changes] of Object.entries(states)) {
+    const html = await renderPresident(changes);
+    const ports = [...html.matchAll(/class="port (out|into)"/g)].map(
+      ([, way]) => way,
+    );
+    // The first is where the line comes out of the title, and the last leaves it above the ground.
+    expect(
+      ports.map((way, index) => way === (index % 2 === 0 ? "out" : "into")),
+      name,
+    ).toEqual(ports.map(() => true));
+    expect(ports.length % 2, name).toBe(1);
+    // A reader who cannot see the page finds no list without rows.
+    expect(html, name).not.toMatch(
+      /<section[^>]*aria-label="More of the list"[^>]*>\s*<div[^>]*>\s*(<span[^>]*><\/span>\s*)*<\/div>/,
+    );
+  }
+  const single = textOf(await renderPresident(states["one document"]));
+  expect(single).toContain("Executive orders 100% 1");
+  expect(single).toContain("A numbered order from the president");
+});
+
+test("the links of the list lead to the chart on its first page and to the rows on a later one", async () => {
+  const first = await renderPresident();
+  const later = await renderPresident({
+    documents: { items: [order], total: 66, page: 2, pages: 2 },
+  });
+  for (const html of [first, later]) {
+    expect(html.match(/id="list"/g)).toHaveLength(1);
+  }
+  expect(first.indexOf('id="list"')).toBeLessThan(first.indexOf("<pattern"));
+  expect(later.indexOf('id="list"')).toBeGreaterThan(later.indexOf("<pattern"));
+});
+
 test("long notes are folded", async () => {
   const long = { ...order, dispositionNotes: "See: EO 1; ".repeat(40) };
   const html = await renderPresident({
@@ -2309,7 +2526,7 @@ test("each kind links to its list, with its count, and the links keep a Congress
     },
   ]);
   expect(links.find(({ current }) => current)?.text).toBe("Notices 6");
-  expect(links.at(-1)?.href).toBe(
+  expect(links.find(({ text }) => text === "Next page")?.href).toBe(
     "/president?kind=notice&congress=119&page=2#list",
   );
 });
@@ -2332,7 +2549,7 @@ test("without a document the page has no chart, list, or number of them", async 
   expect(text).toContain(
     "This site has no presidential documents from the current term yet.",
   );
-  expect(text).not.toMatch(/Kinds of document|each month/);
+  expect(text).not.toMatch(/Kind of document|by month|each month/);
 });
 
 test("a Congress without bills has none, which says nothing about its votes", async () => {

@@ -303,6 +303,15 @@ test("the page is as old as the older of its sources, and names the documents' o
   });
 });
 
+test("before anything is loaded the page names no source, and bills are one without a finished run", async () => {
+  expect(await read()).toMatchObject({ updated: null, sources: [] });
+  await addBill(db, "hr", 1, { stage: "law" });
+  expect(await read()).toMatchObject({
+    updated: null,
+    sources: ["Congress.gov"],
+  });
+});
+
 test("the gaps are those of the last run that succeeded, also for the home page", async () => {
   const run = (
     day: number,
@@ -417,4 +426,67 @@ test("with one of the other sources never loaded, the pages keep saying so and n
   await db.execute("delete from ingest_runs where source = 'votes'");
   expect((await home()).lastUpdated).toBeNull();
   expect((await home()).sources).toContain("Congress.gov");
+});
+
+const factsOf = async () => (await read()).facts;
+
+test("the facts about the term name the busiest day, unless two have as many", async () => {
+  await addDocument(db, "a", { signedOn: "2025-01-20" });
+  await addDocument(db, "b", { signedOn: "2025-01-20" });
+  await addDocument(db, "c", { signedOn: "2025-02-01" });
+  // None of these has a day on which it was signed in this term by this president.
+  for (const name of ["d", "e", "f"]) {
+    await addDocument(db, name, { signedOn: null, publishedOn: "2025-03-01" });
+    await addDocument(db, `before ${name}`, { signedOn: "2025-01-10" });
+  }
+  expect((await factsOf())?.busiestDay).toEqual({
+    day: "2025-01-20",
+    count: 2,
+  });
+  await addDocument(db, "g", { signedOn: "2025-02-01" });
+  expect((await factsOf())?.busiestDay).toBeNull();
+});
+
+test("without any signing date there is no busiest day", async () => {
+  await addDocument(db, "a", { signedOn: null });
+  expect(await factsOf()).toEqual({
+    busiestDay: null,
+    emergencyNotices: 0,
+    revokingOrders: 0,
+  });
+});
+
+test("the facts count notices that continue an emergency and orders that revoke, on every day", async () => {
+  const notice = { kind: "notice" as const };
+  const continues = "Continuation of the National Emergenc";
+  await addDocument(db, "n1", { ...notice, title: `${continues}y on A` });
+  await addDocument(db, "n2", {
+    ...notice,
+    title: `${continues}ies on B`,
+    signedOn: "2025-03-01",
+  });
+  await addDocument(db, "n3", { ...notice, title: "On Declaring One" });
+  // Another kind with such a title.
+  await addDocument(db, "n4", { kind: "other", title: `${continues}y on C` });
+  for (const [index, dispositionNotes] of [
+    "Revokes: EO 1, May 1, 2020",
+    "See: EO 2\r\nRevokes in part: EO 3",
+    "Revoked by: EO 4",
+    "See: EO 5",
+    null,
+    "See: EO 7\n \t Revokes: EO 8",
+  ].entries()) {
+    await addDocument(db, `o${index}`, {
+      dispositionNotes,
+      signedOn: `2025-04-0${index + 1}`,
+    });
+  }
+  await addDocument(db, "m", {
+    kind: "memorandum",
+    dispositionNotes: "Revokes: EO 6",
+  });
+  expect(await factsOf()).toMatchObject({
+    emergencyNotices: 2,
+    revokingOrders: 3,
+  });
 });
