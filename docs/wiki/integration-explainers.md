@@ -2,7 +2,7 @@
 
 The source `explainers` has a model explain each opinion of the Supreme Court in plain language, through the Claude API, and stores the result in the table [`explainers`](data-model.md#explainers). Ryan decided this on 2026-12-31: a reader should learn what an opinion means for them, and which rule it sets, without waiting for someone to write it by hand.
 
-**No real request has been sent yet**, because no key was available when this was built on 2026-12-31. The tests use the real SDK with made-up answers. [The courts page](courts-page.md#the-card-of-an-opinion) shows every text that is stored, since 2027-01-01, so a text is public as soon as a run has stored it. Run the source with a key for a few opinions on a local database first, and read each text against its opinion. Look first at the question under [Most of the files are encrypted](#most-of-the-files-are-encrypted).
+**No real request has been sent yet**, because no key was available when this was built on 2026-12-31. The tests use the real SDK with made-up answers. [The courts page](courts-page.md#the-card-of-an-opinion) shows every stored text that is [up to date](#when-a-text-is-shown), since 2027-01-01, so a text is public as soon as a run has stored it. Run the source with a key for a few opinions on a local database first, and read each text against its opinion. Look first at the question under [Most of the files are encrypted](#most-of-the-files-are-encrypted).
 
 ## An exception, and its limits
 
@@ -40,7 +40,7 @@ The fallback to build then is to send the text of the opinion in place of the PD
 
 ## Turning it on
 
-The source does nothing unless two variables are set where the ingest runs: `EXPLAINERS=on` and `ANTHROPIC_API_KEY`. In production, set both on the `ingest` service with `railway variable set`. The next scheduled run then starts to write. To turn it off, remove `EXPLAINERS` or set it to anything else. The explainers already stored stay.
+The source does nothing unless two variables are set where the ingest runs: `EXPLAINERS=on` and `ANTHROPIC_API_KEY`. In production, set both on the `ingest` service with `railway variable set`. The next scheduled run then starts to write. To turn it off, remove `EXPLAINERS` or set it to anything else. The explainers already stored stay, and each is shown until its opinion changes.
 
 The key alone is not enough, because a shell often has one for another tool, and a local run would then spend money. Without `EXPLAINERS=on` the key is not even read.
 
@@ -63,6 +63,12 @@ The requests of the last 24 hours are added up from the summaries of this source
 `source_hash` holds two hashes with a full stop between them. The first is of what the model was given: the facts and the bytes of the PDF. The second is of what the database has: the facts, the PDF's address, and the day and the link of each revision. With only the first, every run would have to download every PDF to find out whether it changed. When the second differs, the run downloads the PDF, and if the first is still the same it stores the new second hash and sends nothing to the API. **A PDF that the Court replaces under the same address, without listing a revision, is not noticed.**
 
 The answer has to match `explainerSchema` in `src/lib/explainers.ts`. The API holds the model to the shape, and the loader checks the lengths and the counts. An answer that breaks them is discarded and not shortened.
+
+### When a text is shown
+
+The page shows an explainer only if it was written with the current `EXPLAINER_PROMPT_VERSION` and the second part of its `source_hash` is that of the opinion as it is stored now. Any other text can be wrong under the case where it would stand: the Court may have revised the opinion, or another case may have got the number. Nothing stands in its place, and the row stays stored until a run writes it again. The loader finds its candidates with the same function, `isCurrent` in `src/explainers/record.ts`, so what the page hides is exactly what the loader would write again. The query of the page is in `src/queries/explainers.ts`.
+
+This hides some texts that are still right. If only the PDF's address or a fact such as the Court's summary changed, the text is hidden until a run has looked at the opinion again. If the source is off, or the new document is held back, it stays hidden. We accept that, because the page cannot tell such a change from one of substance. It also cannot see a PDF that was replaced under the same address without a listed revision, which the loader does not notice either.
 
 ### What happens after a failure
 
@@ -173,9 +179,9 @@ The limits are on requests, pages, and bytes, and not on dollars. A monthly limi
 
 ## Writing them again
 
-Raise `EXPLAINER_PROMPT_VERSION` in `src/lib/explainers.ts`. Every explainer is then written again, five in a run, at the cost of a first load, and the old ones stay until then. `src/explainers/prompt.test.ts` fails if the instructions or the schema change without a new version. A page leaves out a stored text that no longer fits the schema.
+Raise `EXPLAINER_PROMPT_VERSION` in `src/lib/explainers.ts`. Every explainer is then written again, five in a run, at the cost of a first load. Until then [the page hides the old ones](#when-a-text-is-shown), so for about three days after a change of the version most opinions of a full term have no explainer. `src/explainers/prompt.test.ts` fails if the instructions or the schema change without a new version. A page leaves out a stored text that no longer fits the schema.
 
-To have one written again, delete its row: `delete from explainers where subject_key = '2026-3';`. Do this too when you delete an opinion to [repair the Court's numbers](integration-supreme-court.md#when-the-court-corrects-its-lists). The key has no foreign key behind it, so an opinion that later gets the same number would show the old text until its own is written.
+To have one written again, delete its row: `delete from explainers where subject_key = '2026-3';`. The key has no foreign key behind it, so the row of an opinion that was deleted to [repair the Court's numbers](integration-supreme-court.md#when-the-court-corrects-its-lists) stays. An opinion that later gets the same number does not show that text, because [the record differs](#when-a-text-is-shown), and its own replaces the row.
 
 ## Instructions hidden in a document
 

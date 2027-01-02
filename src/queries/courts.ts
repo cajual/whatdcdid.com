@@ -10,7 +10,6 @@ import {
 } from "../db/schema";
 import { latestFinish } from "../ingest/freshness";
 import { knownCount, type Position } from "../lib/courts";
-import { opinionKey } from "../lib/explainers";
 import { shareDocket } from "../supreme-court/dockets";
 import type { Result, Side } from "../supreme-court/judgment";
 import { JUDGMENT_RULES_VERSION } from "../supreme-court/judgment";
@@ -20,7 +19,7 @@ import {
   type TermCounts,
   termCounts,
 } from "../supreme-court/summary";
-import { type Explainer, explainersFor } from "./explainers";
+import { type Explainer, opinionExplainers } from "./explainers";
 import { inSnapshot } from "./snapshot";
 
 // The rules are in docs/wiki/courts-page.md.
@@ -49,7 +48,7 @@ export interface OpinionRow {
   } | null;
   /** Of every justice on the Court that day, or none. */
   positions: { justiceCode: string; position: Position }[];
-  /** What a model wrote about it, or null. */
+  /** What a model wrote about it as it is now, or null. */
   explainer: Explainer | null;
 }
 
@@ -286,11 +285,9 @@ export function courtsPage(db: Db, term: number): Promise<CourtsPage> {
           .orderBy(asc(courtArguments.arguedOn))
       : [];
 
-    const explained = await explainersFor(
-      snapshot,
-      "court-opinion",
-      opinions.map(({ rNumber }) => opinionKey({ term, rNumber })),
-    );
+    const explained = hasOpinions
+      ? await opinionExplainers(snapshot, term)
+      : new Map<number, Explainer>();
 
     const counts = termCounts(run?.summary ?? null, term);
     const next = termCounts(run?.summary ?? null, term + 1);
@@ -309,8 +306,7 @@ export function courtsPage(db: Db, term: number): Promise<CourtsPage> {
               arguedOn <= opinion.decidedOn,
           )
           .map(({ docketNumber: _, ...argument }) => argument),
-        explainer:
-          explained.get(opinionKey({ term, rNumber: opinion.rNumber })) ?? null,
+        explainer: explained.get(opinion.rNumber) ?? null,
       })),
       arguments: argued
         .toSorted(

@@ -51,7 +51,6 @@ import {
 } from "../src/ingest/sources/supreme-court";
 import { storeTreasury } from "../src/ingest/sources/treasury";
 import { storeVote } from "../src/ingest/sources/votes";
-import { EXPLAINER_PROMPT_VERSION, opinionKey } from "../src/lib/explainers";
 import { docketUrl } from "../src/supreme-court/docket";
 import {
   JUDGMENT_RULES_VERSION,
@@ -60,7 +59,7 @@ import {
 } from "../src/supreme-court/judgment";
 import { readArguments, readOpinions } from "../src/supreme-court/pages";
 import { summarizeTerm } from "../src/supreme-court/summary";
-import { explanation } from "../test/explainers";
+import { addExplainer } from "../test/db/courts";
 import { treasuryRecords } from "../test/treasury";
 import {
   dataUpdatedAt,
@@ -297,15 +296,7 @@ async function seedCourts(tx: Tx) {
   }
   await seedJudgments(tx);
   // One opinion has an explainer, and no other.
-  await tx.insert(explainers).values({
-    subjectKind: "court-opinion",
-    subjectKey: opinionKey({ term: 2026, rNumber: 3 }),
-    body: explanation,
-    model: "claude-opus-5-6",
-    promptVersion: EXPLAINER_PROMPT_VERSION,
-    sourceHash: "seed",
-    generatedAt: dataUpdatedAt,
-  });
+  await addExplainer(tx, 2026, 3, { generatedAt: dataUpdatedAt });
   await tx.insert(ingestRuns).values({
     source: "supreme-court",
     status: "succeeded",

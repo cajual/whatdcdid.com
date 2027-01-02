@@ -669,3 +669,7 @@ The courts page says why `courts.css` imports `votes.css`, and that the colours 
 ## [2027-01-01] fix | Ties on either side of a median
 
 Two shares equally far above and below the median did not count as a tie, because their distances were compared as floating-point numbers. The courts page then named one justice, and the home page and the page on votes did not count the other member. [The home page](home-page.md#far-from-the-norm) says how distances are compared now.
+
+## [2027-01-01] fix | No explainer of another text under an opinion
+
+The courts page showed whatever explainer was stored under an opinion's number, also after the Court had revised the opinion, after the instructions had a new version, and for another case that got the number. [Explainers](integration-explainers.md#when-a-text-is-shown) says when a text is shown now, and which texts that are still right this hides for a time.

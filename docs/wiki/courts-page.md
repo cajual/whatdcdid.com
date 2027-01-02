@@ -56,7 +56,7 @@ What is hollow in a drawing has the colour behind it, in both themes: the page's
 
 The result is a word in a box, and a shape on the line beside it (`OutcomeMark.astro`). Each result has a shape of its own, and an opinion without a result has a plain circle.
 
-If an [explainer](integration-explainers.md) is stored for the opinion, `Explainer.astro` stands before the links with its label. Only its first sentence is open, because a term has up to 73 cards and the whole text is longer than the rest of a card. Nothing is there if none is stored.
+If an [explainer](integration-explainers.md) is stored for the opinion and [up to date](integration-explainers.md#when-a-text-is-shown), `Explainer.astro` stands before the links with its label. Only its first sentence is open, because a term has up to 73 cards and the whole text is longer than the rest of a card. Nothing is there otherwise.
 
 ### The result, the winner, and the votes
 

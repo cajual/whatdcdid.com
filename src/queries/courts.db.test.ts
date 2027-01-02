@@ -1,8 +1,19 @@
 import { afterAll, beforeEach, expect, test } from "vitest";
-import { addArgument, addJudgment, addOpinion } from "../../test/db/courts";
+import {
+  addArgument,
+  addExplainer,
+  addJudgment,
+  addOpinion,
+} from "../../test/db/courts";
 import { explanation } from "../../test/explainers";
 import { createDb } from "../db/client";
-import { explainers, ingestRuns } from "../db/schema";
+import {
+  courtOpinionRevisions,
+  courtOpinions,
+  explainers,
+  ingestRuns,
+} from "../db/schema";
+import { EXPLAINER_PROMPT_VERSION } from "../lib/explainers";
 import { JUDGMENT_RULES_VERSION } from "../supreme-court/judgment";
 import { summarizeTerm } from "../supreme-court/summary";
 import { courtsPage, courtsSummary } from "./courts";
@@ -396,27 +407,67 @@ test("an opinion has its own judgment and positions, or none", async () => {
   expect(byNumber.slice(1).map(({ positions }) => positions)).toEqual([[], []]);
 });
 
+const explainersOf = async (term: number) =>
+  (await courtsPage(db, term)).opinions
+    .toSorted((a, b) => a.rNumber - b.rNumber)
+    .map(({ explainer }) => explainer);
+
 test("an opinion has the explainer of its own term and number, or none", async () => {
-  await addOpinion(db, 2026, 1);
+  await addOpinion(db, 2026, 1, { revisedOn: ["2026-12-10", "2026-12-05"] });
   await addOpinion(db, 2026, 2);
   await addOpinion(db, 2025, 2);
   const generatedAt = new Date("2026-12-31T12:00:00Z");
-  await db.insert(explainers).values({
-    subjectKind: "court-opinion",
-    subjectKey: "2026-1",
-    body: explanation,
-    model: "claude-opus-5-6",
-    promptVersion: 1,
-    sourceHash: "a.b",
-    generatedAt,
-  });
-  const explained = async (term: number) =>
-    (await courtsPage(db, term)).opinions
-      .toSorted((a, b) => a.rNumber - b.rNumber)
-      .map(({ explainer }) => explainer);
-  expect(await explained(2026)).toEqual([
+  await addExplainer(db, 2026, 1, { generatedAt });
+  expect(await explainersOf(2026)).toEqual([
     { body: explanation, model: "claude-opus-5-6", generatedAt },
     null,
   ]);
-  expect(await explained(2025)).toEqual([null]);
+  expect(await explainersOf(2025)).toEqual([null]);
+});
+
+test("an explainer written under other instructions is not shown", async () => {
+  await addOpinion(db, 2026, 1);
+  await addExplainer(db, 2026, 1, {
+    promptVersion: EXPLAINER_PROMPT_VERSION - 1,
+  });
+  expect(await explainersOf(2026)).toEqual([null]);
+});
+
+test("an explainer of an opinion that the Court has revised since is not shown", async () => {
+  await addOpinion(db, 2026, 1);
+  await addExplainer(db, 2026, 1);
+  await db.insert(courtOpinionRevisions).values({
+    term: 2026,
+    rNumber: 1,
+    revisedOn: "2026-12-20",
+    diffUrl: "https://www.supremecourt.gov/opinions/diff.pdf",
+    firstSeenAt: new Date("2026-12-20T12:00:00Z"),
+  });
+  expect(await explainersOf(2026)).toEqual([null]);
+});
+
+test.each([
+  ["address", { pdfUrl: "https://www.supremecourt.gov/opinions/new.pdf" }],
+  ["summary", { courtSummary: "Other words." }],
+])(
+  "an explainer is not shown once its opinion has another %s",
+  async (_, change) => {
+    await addOpinion(db, 2026, 1);
+    await addExplainer(db, 2026, 1);
+    await db.update(courtOpinions).set(change);
+    expect(await explainersOf(2026)).toEqual([null]);
+  },
+);
+
+test("a case that gets the number of another does not get its explainer", async () => {
+  await addOpinion(db, 2026, 1);
+  await addExplainer(db, 2026, 1);
+  await db.delete(courtOpinions);
+  await addOpinion(db, 2026, 1, {
+    caseName: "Second v. Case",
+    docketNumber: "25-900",
+  });
+  expect(await explainersOf(2026)).toEqual([null]);
+  // The row is still there, and the page does not delete it.
+  expect(await db.$count(explainers)).toBe(1);
 });
