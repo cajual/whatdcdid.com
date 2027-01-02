@@ -179,11 +179,12 @@ async function termFacts(db: Db, presidentId: string): Promise<TermFacts> {
           sql`${title} ~* '^Continuation of the National Emergenc(y|ies) '`,
         ),
       ),
-      // Each note is a line of its own, and "Revoked by" is the other way round.
+      // Each note is a line of its own, and "Revoked by" is the other way round. Not a backslash
+      // and an s, because the tag would drop the backslash.
       revokingOrders: inAll(
         and(
           eq(kind, "executive-order"),
-          sql`${dispositionNotes} ~ '(^|\n)\s*Revokes( in part)?:'`,
+          sql`${dispositionNotes} ~ '(^|\n)[[:space:]]*Revokes( in part)?:'`,
         ),
       ),
     })
