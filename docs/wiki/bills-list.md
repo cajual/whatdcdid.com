@@ -15,7 +15,7 @@ The page was rebuilt in the [poster design](design-system.md) on 2027-01-02. `sr
 **The parts about the whole Congress** are on the first page of the list without a filter, because beside the bills of one type or party they would be read as being about those.
 
 - "Did you know" has the number of laws among the loaded bills. It comes from the counts of the chart, and is left out below two.
-- "Far from the norm" has the bill with the most cosponsors beside the median of every loaded bill, from `cosponsorNorm`. Both numbers leave out cosponsors who withdrew. It is left out if two bills share the most, or if fewer than ten bills are loaded. It says how many bills are loaded, because one that is still waiting could have more. Without it the rows are one list.
+- "Far from the norm" has the bill with the most cosponsors beside the median of every loaded bill, from `cosponsorNorm`. Both numbers leave out cosponsors who withdrew. It is left out if two bills share the most, or if fewer than ten bills are loaded. It says how many bills are loaded, because one that is still waiting could have more. Without it the line stays on its side, and the rows after the eighth still start a new stretch if the page has the other fact, so that the sticker does not stand after the last row.
 
 **The next stops** are the topics, the votes, and the president. If the reader named the newest Congress, the links to the topics and the votes name none, because that Congress can have bills and no vote yet. Those pages then choose the newest Congress that has some.
 

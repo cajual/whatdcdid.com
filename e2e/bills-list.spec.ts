@@ -78,6 +78,53 @@ for (const width of [320, 390, 820, 1280, 2560]) {
   });
 }
 
+for (const width of [320, 390, 820, 1280, 2560]) {
+  test(`at ${width} pixels the line is whole without the bill with the most cosponsors`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/bills");
+    // The seed has no tie for the most. Without the callout the page has the same markup but for
+    // these three parts, which components.test.ts checks.
+    await page.evaluate(() => {
+      for (const part of document.querySelectorAll(
+        ".cosponsored, .stretch:has(> .metro-lane)",
+      ))
+        part.remove();
+    });
+    await expect(page.locator(".bills-page li .mark")).toHaveCount(50);
+    const { pathsWithoutPoints, touched } = await lineAndWhatItTouches(page, {
+      root: ".bills-page",
+      charts: ".stages .row svg",
+    });
+    expect(pathsWithoutPoints).toBe(0);
+    expect(touched).toEqual([]);
+    await expect(page.locator(".port.out")).toHaveCount(1);
+    await expect(page.locator(".port.into")).toHaveCount(0);
+    expect(await sidewaysScroll(page)).toBe(0);
+    const { gaps, sticker, ninth } = await page.evaluate(() => {
+      const blocks = [
+        ...document.querySelectorAll(".bills-page .metro:not(.keep-going *)"),
+      ].map((block) => block.getBoundingClientRect());
+      const topOf = (selector: string) =>
+        document.querySelector(selector)?.getBoundingClientRect().top ?? 0;
+      return {
+        gaps: blocks
+          .slice(1)
+          .map(({ top }, index) =>
+            Math.abs(top - (blocks[index]?.bottom ?? 0)),
+          ),
+        sticker: topOf(".sticker"),
+        ninth: topOf("#list + section li"),
+      };
+    });
+    // The chart, the first rows, and the other rows, each from where the one before ends.
+    expect(gaps).toHaveLength(2);
+    expect(Math.max(...gaps)).toBeLessThan(1);
+    expect(sticker).toBeLessThan(ninth);
+  });
+}
+
 test("long numbers and names stay inside a screen 320 pixels wide", async ({
   page,
 }) => {

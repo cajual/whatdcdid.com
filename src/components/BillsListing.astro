@@ -106,10 +106,11 @@ const hasChart = bars.length > 0 || loading != null;
 const isWhole = !stage && !type && !party && !window && bills.page <= 1;
 const fact =
   isWhole && bills.items.length > 0 ? lawsFact(congress, congressCounts) : null;
-/** The rows before the callout, and those after it. */
-const stretches = norm
-  ? [bills.items.slice(0, 8), bills.items.slice(8)]
-  : [bills.items];
+/** The rows before the callout and beside the fact, and those after them. */
+const stretches =
+  norm || (fact && bills.items.length > 8)
+    ? [bills.items.slice(0, 8), bills.items.slice(8)]
+    : [bills.items];
 
 /** Leads past the chart to the list, which a reader who follows a bar or a page wants to see. */
 const listPath = (changes: Partial<BillsList> & { page?: number }) =>

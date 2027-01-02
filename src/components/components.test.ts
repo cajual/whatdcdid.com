@@ -911,6 +911,13 @@ test("the parts about the whole Congress stand only on the first page without a 
   const without = await show({}, 1, false);
   expect(without.match(/class="linked"/g)).toHaveLength(12);
   expect(without).not.toContain("metro-lane");
+  // The fact stands after the eighth row with the callout and without it, and not after them all.
+  for (const each of [html, without]) {
+    const sticker = each.search(/class="sticker/);
+    expect(sticker).toBeGreaterThan(each.indexOf("/bills/119/hr/8"));
+    expect(sticker).toBeLessThan(each.indexOf("/bills/119/hr/9"));
+    expect(each.match(/id="list"/g)).toHaveLength(1);
+  }
 
   for (const [list, page] of [
     [{ type: "hr" }, 1],
