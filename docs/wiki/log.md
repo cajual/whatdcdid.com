@@ -677,3 +677,7 @@ The courts page showed whatever explainer was stored under an opinion's number, 
 ## [2027-01-01] fix | The day of the last read in a term without an opinion
 
 The courts page gave the day of an old last read only beside the chart by month, which a term without an opinion does not have. The courts page says where the sentence stands then.
+
+## [2027-01-01] fix | The courts page leads to nominations of judges only if there are any
+
+"Keep going" on the courts page led to the nominations under "The Judiciary" even if the Congress shown had none. The courts page says where it leads then, and that this takes one read more.

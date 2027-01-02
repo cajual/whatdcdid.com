@@ -168,13 +168,15 @@ export function afterBill({
 }
 
 /** How Congress.gov names the organization of judges in a nomination. */
-const JUDICIARY = "The Judiciary";
+export const JUDICIARY = "The Judiciary";
 
 /** From the Supreme Court: its other term, nominations of judges, and where money begins. */
 export function afterCourts(
   shown: Congresses,
   term: number,
   current: number,
+  /** Whether the Congress shown for nominations has one under `JUDICIARY`. */
+  hasJudges: boolean,
 ): PageLink[] {
   const { nominations, money } = pageLinks(shown);
   const other = term === current ? current - 1 : current;
@@ -185,15 +187,21 @@ export function afterCourts(
       icon: "courts",
       line: `The Supreme Court's opinions and arguments of the ${other === current ? "current term" : "term before"}.`,
     },
-    {
-      ...nominations,
-      label: "Nominations to the courts",
-      href: nominationsPath({
-        congress: shown.nominations,
-        organization: JUDICIARY,
-      }),
-      line: `The president's nominations that Congress.gov lists under “${JUDICIARY}”.`,
-    },
+    hasJudges
+      ? {
+          ...nominations,
+          label: "Nominations to the courts",
+          href: nominationsPath({
+            congress: shown.nominations,
+            organization: JUDICIARY,
+          }),
+          line: `The president's nominations that Congress.gov lists under “${JUDICIARY}”.`,
+        }
+      : {
+          ...nominations,
+          // This page is of a term, so it names no Congress that "this Congress" could mean.
+          line: "The president's nominations, by outcome and by organization.",
+        },
     money,
   ];
 }

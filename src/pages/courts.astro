@@ -6,10 +6,11 @@ import KeepGoing from "../components/votes/KeepGoing.astro";
 import { db } from "../db/instance";
 import Base from "../layouts/Base.astro";
 import { parseTerm, unheldSentence } from "../lib/courts";
-import { afterCourts } from "../lib/next-pages";
+import { afterCourts, JUDICIARY } from "../lib/next-pages";
 import { now } from "../lib/now";
 import { SITE_NAME } from "../lib/site";
 import { courtsPage } from "../queries/courts";
+import { hasNominationsUnder } from "../queries/nominations";
 import { shownCongresses } from "../queries/shown-congresses";
 import { argumentsUrl, opinionsUrl } from "../supreme-court/pages";
 import { currentTerm } from "../supreme-court/terms";
@@ -43,6 +44,7 @@ const sources = [
     : []),
 ];
 const shown = await shownCongresses(db, null, time);
+const hasJudges = await hasNominationsUnder(db, shown.nominations, JUDICIARY);
 ---
 
 <Base
@@ -55,7 +57,7 @@ const shown = await shownCongresses(db, null, time);
   <CourtsHead slot="head" term={term} current={current} unheld={unheld} opinions={listing.opinions} counts={listing.counts} />
   <div slot="wide" class="votes-page courts-page">
     <CourtsListing term={term} current={current} now={time} {...listing} />
-    <KeepGoing stations={afterCourts(shown, term, current)} meets="money" />
+    <KeepGoing stations={afterCourts(shown, term, current, hasJudges)} meets="money" />
     {sources.length > 0 && <div class="stretch sources"><Sources items={sources} /></div>}
   </div>
 </Base>

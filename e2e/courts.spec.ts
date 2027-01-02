@@ -306,9 +306,14 @@ test("the next stops are the other term, nominations, and money", async ({
   const next = page.getByRole("navigation", { name: "Keep going" });
   await expect(next.getByRole("link")).toHaveText([
     "October Term 2026",
-    "Nominations to the courts",
+    "Nominations",
     "Money",
   ]);
+  // The seeded nominations have none of a judge, so the link is to all of them.
+  await expect(next.getByRole("link", { name: "Nominations" })).toHaveAttribute(
+    "href",
+    "/nominations?congress=119",
+  );
   await next.getByRole("link", { name: "October Term 2026" }).click();
   await expect(page).toHaveURL("/courts");
 });

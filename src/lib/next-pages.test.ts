@@ -39,7 +39,7 @@ test("a bill without votes, a sponsor, or a topic still leads on", () => {
 });
 
 test("the Supreme Court leads to its other term, to nominations, and to the next section", () => {
-  expect(namesAndAddresses(afterCourts(allOf(119), 2026, 2026))).toEqual([
+  expect(namesAndAddresses(afterCourts(allOf(119), 2026, 2026, true))).toEqual([
     ["October Term 2025", "/courts?term=2025"],
     [
       "Nominations to the courts",
@@ -47,10 +47,18 @@ test("the Supreme Court leads to its other term, to nominations, and to the next
     ],
     ["Money", "/money"],
   ]);
-  expect(afterCourts(allOf(119), 2025, 2026)[0]).toMatchObject({
+  expect(afterCourts(allOf(119), 2025, 2026, true)[0]).toMatchObject({
     label: "October Term 2026",
     href: "/courts",
     line: "The Supreme Court's opinions and arguments of the current term.",
+  });
+});
+
+test("without a nomination of a judge the Supreme Court leads to all nominations", () => {
+  expect(afterCourts(allOf(120), 2026, 2026, false)[1]).toMatchObject({
+    label: "Nominations",
+    href: "/nominations?congress=120",
+    line: "The president's nominations, by outcome and by organization.",
   });
 });
 
