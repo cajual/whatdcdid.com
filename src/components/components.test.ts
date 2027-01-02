@@ -2150,7 +2150,7 @@ test("without a president, the page says why there is no number", async () => {
   expect(none).not.toMatch(/stored here|could not be read/);
 });
 
-test("the switch keeps the kind and the page of the list of documents", async () => {
+test("the switch keeps the kind and the page of the list of documents, and leads to the bills", async () => {
   const links = linksIn(
     await renderPresident({
       kind: "notice",
@@ -2163,8 +2163,8 @@ test("the switch keeps the kind and the page of the list of documents", async ()
       .filter(({ text }) => text.endsWith("Congress"))
       .map(({ href }) => href),
   ).toEqual([
-    "/president?kind=notice&congress=119&page=3",
-    "/president?kind=notice&congress=120&page=3",
+    "/president?kind=notice&congress=119&page=3#bills",
+    "/president?kind=notice&congress=120&page=3#bills",
   ]);
 });
 
