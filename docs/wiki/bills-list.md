@@ -6,7 +6,7 @@ The [line of links](page-frame.md#using-the-frame) at the top leads to [the topi
 
 ## The poster design
 
-The page was rebuilt in the [poster design](design-system.md) on 2027-01-02. `src/styles/bills.css` imports `votes.css`, whose stretches, chapters, and openings of the line it uses, and adds its own colours. From the top the page has the number of bills that the list holds, the stage chart, the filters with the first eight rows, the bill with the most cosponsors, the other rows, and the next stops.
+The page was rebuilt in the [poster design](design-system.md) on 2027-01-02. `src/styles/bills.css` imports `votes.css`, whose stretches, chapters, and openings of the line it uses, and adds its own colours. From the top the page has the number of bills that the list holds, with the Congress they are of because the site covers several, the stage chart, the filters with the first eight rows, the bill with the most cosponsors, the other rows, and the next stops.
 
 **The chart stands beside the line, without a tunnel.** The stages on the way to becoming law are stations of the page's metro line, so the chart needs no opening for the line to go into. Stages off that way have no station. `StageChart` draws this when it gets `wide`; the topics and the bills by party keep the card.
 

@@ -165,11 +165,14 @@ export function sponsoredBy(party: SponsorParty | undefined, count = 2) {
   return ` sponsored by ${count === 1 ? `a${party === "I" ? "n" : ""} ${name}` : `${name}s`}`;
 }
 
-/** What the large number at the top counts. */
+/**
+ * What the large number at the top counts. It names the Congress, because the site has the bills of
+ * others too and the filters say nothing of it.
+ */
 export function headCount(list: BillsList, total: number): string {
-  const { stage, type, party, window } = list;
+  const { congress, stage, type, party, window } = list;
   const isLimited = stage || type || party || window;
-  return `${counted(type, total)} ${isLimited ? `${total === 1 ? "matches" : "match"} the filters` : "on this site"}`;
+  return `${counted(type, total)} of the ${ordinal(congress)} Congress ${isLimited ? `${total === 1 ? "matches" : "match"} the filters` : "on this site"}`;
 }
 
 /** How many of the loaded bills became law, for the list without a filter. Null below two. */

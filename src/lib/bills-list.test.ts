@@ -339,16 +339,16 @@ test("a list by party says how many bills are of a party it has no filter for", 
 
 test("the words beside the large number say what it counts", () => {
   expect(headCount({ congress: 119 }, 21_060)).toBe(
-    "bills and resolutions on this site",
+    "bills and resolutions of the 119th Congress on this site",
   );
   expect(headCount({ congress: 119 }, 1)).toBe(
-    "bill or resolution on this site",
+    "bill or resolution of the 119th Congress on this site",
   );
-  expect(headCount({ congress: 119, type: "hr" }, 1)).toBe(
-    "House bill matches the filters",
+  expect(headCount({ congress: 120, type: "hr" }, 1)).toBe(
+    "House bill of the 120th Congress matches the filters",
   );
   expect(headCount({ congress: 119, stage: "law" }, 2)).toBe(
-    "bills and resolutions match the filters",
+    "bills and resolutions of the 119th Congress match the filters",
   );
 });
 

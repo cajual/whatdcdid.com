@@ -26,7 +26,7 @@ test("the page has its count, a fact, and the bill with the most cosponsors", as
 }) => {
   await page.goto("/bills");
   await expect(page.locator(".matching")).toHaveText(
-    /^\s*87\s+bills and resolutions on this site\s*$/,
+    /^\s*87\s+bills and resolutions of the 119th Congress on this site\s*$/,
   );
   await expect(page.locator(".sticker")).toHaveText(
     /Did you know\s+4\s+of the 86 bills and resolutions that this site has loaded from the 119th Congress have become law\./,
@@ -48,7 +48,7 @@ test("beside a filtered list, an empty one, or a later page nothing is about all
   }
   await page.goto("/bills?type=hr");
   await expect(page.locator(".matching")).toHaveText(
-    /^\s*72\s+House bills match the filters\s*$/,
+    /^\s*72\s+House bills of the 119th Congress match the filters\s*$/,
   );
   await page.goto("/bills?stage=vetoed&type=s");
   await expect(page.locator(".matching")).toHaveCount(0);
@@ -124,6 +124,31 @@ for (const width of [320, 390, 820, 1280, 2560]) {
     expect(sticker).toBeLessThan(ninth);
   });
 }
+
+test("the words under the large number stand clear of the picture", async ({
+  page,
+}) => {
+  for (const width of [320, 390, 699, 700, 1280, 2560]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/bills?type=hconres");
+    const overlaps = await page.evaluate(() => {
+      const words = document.querySelector(".matching .words");
+      const picture = document.querySelector(".rotunda");
+      if (!words || !picture) throw new Error("The title has no words");
+      // The longest that the page can have.
+      words.textContent =
+        "House concurrent resolutions of the 119th Congress match the filters";
+      const range = document.createRange();
+      range.selectNodeContents(words);
+      const box = picture.getBoundingClientRect();
+      return [...range.getClientRects()].some(
+        ({ right, top, bottom }) =>
+          right > box.left && bottom > box.top && top < box.bottom,
+      );
+    });
+    expect(overlaps, `${width} pixels`).toBe(false);
+  }
+});
 
 test("long numbers and names stay inside a screen 320 pixels wide", async ({
   page,

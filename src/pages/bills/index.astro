@@ -42,7 +42,7 @@ const hasBills = listing.congressCounts.length > 0;
   <h1 slot="head">Bills and resolutions <span class="slab">in the {congressName}</span></h1>
   <div slot="head" class="count">
     <div class="rotunda"><Photo name="rotunda" sizes="(min-width: 700px) 30vw, 50vw" eager /></div>
-    {total > 0 && <p class="matching"><span class="number">{formatCount(total)}</span> {headCount(list, total)}</p>}
+    {total > 0 && <p class="matching"><span class="number">{formatCount(total)}</span> <span class="words">{headCount(list, total)}</span></p>}
   </div>
   <div slot="wide" class="votes-page bills-page">
     <BillsListing list={list} now={time} {...listing}>
@@ -54,19 +54,18 @@ const hasBills = listing.congressCounts.length > 0;
 </Base>
 
 <style>
+  /* On a phone the number stands over the picture, and its words under both, on as many lines as
+     they need. */
   .count {
-    position: relative;
     display: grid;
-    align-items: end;
-    min-height: calc(50vw + 5rem);
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.9rem;
     margin-top: 1.5rem;
   }
 
-  /* On a phone the words under the number have room for two lines below it. */
   .rotunda {
-    position: absolute;
-    right: 0;
-    bottom: 3.8rem;
+    grid-area: 1 / 1;
+    justify-self: end;
     width: 50vw;
     filter: drop-shadow(-0.5rem 0.4rem 0 #ff7b2e);
   }
@@ -83,15 +82,18 @@ const hasBills = listing.congressCounts.length > 0;
   }
 
   .matching {
-    position: relative;
-    max-width: none;
-    margin: 0;
+    display: contents;
+  }
+
+  .words {
+    grid-area: 2 / 1;
     font: 800 1.5rem / 1.1 var(--head);
   }
 
   .number {
-    display: block;
-    margin-bottom: 0.12em;
+    position: relative;
+    grid-area: 1 / 1;
+    align-self: end;
     color: var(--head-ink);
     font: 900 min(27vw, 24rem) / 0.8 var(--sans);
     letter-spacing: -0.055em;
@@ -120,15 +122,16 @@ const hasBills = listing.congressCounts.length > 0;
 
   @media (width >= 700px) {
     .count {
-      min-height: 26vw;
+      grid-template-rows: 1fr auto;
+      gap: 1.6rem;
     }
 
-    .matching {
-      max-width: 66%;
+    .words {
+      max-width: 62%;
     }
 
     .rotunda {
-      bottom: 0;
+      grid-area: 1 / 1 / 3 / 2;
       width: 28vw;
     }
 
